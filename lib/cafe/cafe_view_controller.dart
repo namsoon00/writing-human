@@ -197,6 +197,7 @@ class CafeViewController extends ChangeNotifier {
     final eye = actorCamera;
     final previous = _avatar;
     final frame = useFrame;
+    final atDesk = (seat ?? arrival?.seat ?? _departure?.seat) != null;
     final meditation =
         inCourtyard &&
             (meditating ||
@@ -217,6 +218,7 @@ class CafeViewController extends ChangeNotifier {
         previous.settleProgress == settleProgress &&
         previous.barefoot == barefoot &&
         previous.meditation == meditation &&
+        previous.atDesk == atDesk &&
         previous.use?.id == frame?.id &&
         previous.use?.kind == frame?.kind &&
         previous.use?.progress == frame?.progress &&
@@ -234,6 +236,7 @@ class CafeViewController extends ChangeNotifier {
       use: frame,
       barefoot: barefoot,
       meditation: meditation,
+      atDesk: atDesk,
       object: world.objects[frame?.id],
     );
   }

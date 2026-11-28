@@ -58,14 +58,25 @@ CafeCamera cafeChaseCamera(
   double hands = 0,
 }) {
   final seated = CafeBody.seated(actor);
-  final shoulder = actor.right * (.13 + seated * .13 + hands * .20);
+  final floor = CafeBody.meditation(actor);
+  final shoulder =
+      actor.right * (.13 + seated * .13 - floor * .21 + hands * .20);
   final rawFocus = CafePoint(
     actor.position.x + shoulder.x,
-    actor.position.y < 1 ? .45 : .73 + seated * .04,
+    (.70 + seated * .035) * (1 - floor) + .45 * floor,
     actor.position.z + shoulder.z,
   );
-  var yaw = actor.yaw - hands * .85;
-  var pitch = (actor.pitch * .45 - .16 - seated * .17).clamp(-.62, .10);
+  // As the avatar settles on the mat, orbit far enough around to frame
+  // the crossed legs without taking control of the user's drag.
+  var yaw =
+      actor.yaw -
+      hands * .85 +
+      seated * (1 - floor) * .42 +
+      (math.pi - .63) * CafeBody.ease(floor);
+  var pitch = (actor.pitch * .42 - .27 - seated * .055 - floor * .055).clamp(
+    -.66,
+    .07,
+  );
   final bounds = world.walkBounds.inflate(.11);
   final focus = CafePoint(
     rawFocus.x.clamp(bounds.left + .02, bounds.right - .02),
@@ -115,13 +126,13 @@ CafeCamera cafeChaseCamera(
     for (final turn in [.45, -.45, .9, -.9, 1.4, -1.4, 2.0, -2.0, math.pi]) {
       final candidate = CafeCamera(
         position: focus,
-        yaw: actor.yaw + turn,
+        yaw: yaw + turn,
         pitch: pitch,
       ).forward;
       final d = boom(candidate);
       if (d > bestDistance) {
         bestDistance = d;
-        bestYaw = actor.yaw + turn;
+        bestYaw = yaw + turn;
       }
       if (d >= .8) break;
     }
@@ -139,6 +150,6 @@ CafeCamera cafeChaseCamera(
     position: focus - direction * distance,
     yaw: yaw,
     pitch: pitch,
-    lens: math.min(1.0, math.max(.10, distance / 2.6)),
+    lens: math.min(1.0, math.max(.10, distance / (2.6 - floor * .30))),
   );
 }

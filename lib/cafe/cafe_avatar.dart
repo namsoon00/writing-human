@@ -19,6 +19,7 @@ class CafeAvatar {
     this.use,
     this.object,
     this.barefoot = false,
+    this.atDesk = true,
     this.meditation = 0,
     this.settleFrom = 0,
     this.settleProgress = 1,
@@ -28,7 +29,7 @@ class CafeAvatar {
   final double yaw, phase, stride;
   final CafeUseFrame? use;
   final CafeObject? object;
-  final bool barefoot;
+  final bool barefoot, atDesk;
   final double meditation;
   final double settleFrom, settleProgress;
   late final CafeSkeleton skeleton = CafeSkeleton(this);

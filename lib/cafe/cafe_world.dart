@@ -787,6 +787,8 @@ class CafeWorld {
   void _chair(double x, double z, {double angle = 0, bool padded = false}) {
     final id = _buildingObject ?? '';
     final faceStart = faces.length;
+    final seatHeight = CafeBody.chairSeatHeight;
+    final timberTop = seatHeight - (padded ? .040 : 0);
     final timber = [dark, oak, const Color(0xff514b41)][space.finish(id)];
     final timberSurface = space.finish(id) == 1
         ? CafeSurface.oak
@@ -819,24 +821,24 @@ class CafeWorld {
       for (final face in faces.skip(start)) {
         for (var i = 0; i < face.points.length; i++) {
           final p = face.points[i];
-          face.points[i] = rot(p.x - x, p.y, p.z - z);
+          face.points[i] = rot(p.x - x, p.y, p.z - z + .029);
         }
       }
     }
 
     seat(
-      top: .4575,
+      top: timberTop,
       width: .47,
-      depth: .45,
+      depth: .36,
       thickness: .055,
       surface: CafeSurface.cord,
       color: const Color(0xffd8c095),
     );
     if (padded) {
       seat(
-        top: .498,
+        top: seatHeight,
         width: .425,
-        depth: .395,
+        depth: .33,
         thickness: .044,
         color: [
           const Color(0xff858a6b),
@@ -846,10 +848,10 @@ class CafeWorld {
       );
     }
     for (final dx in [-.18, .18]) {
-      for (final dz in [-.16, .16]) {
+      for (final dz in [-.13, .16]) {
         _rod(
           rot(dx, .015, dz),
-          rot(dx * .92, .44, dz * .92),
+          rot(dx * .92, timberTop - .025, dz * .92),
           .019,
           timber,
           surface: timberSurface,
@@ -858,7 +860,7 @@ class CafeWorld {
         shadow(foot.x, foot.z, .065, .065, strength: .14);
       }
       _rod(
-        rot(dx, .43, .16),
+        rot(dx, timberTop - .025, .16),
         rot(dx, .77, .16),
         .019,
         timber,

@@ -34,7 +34,7 @@ void main() {
       }
     },
   );
-  test('Seated hands rest flat above the table instead of pointing upward', () {
+  test('Seated hands reach the tabletop and both feet reach the floor', () {
     final a = CafeAvatar(
       eye: const CafeCamera(position: CafePoint(0, 1.18, 0)),
       yaw: 0,
@@ -44,6 +44,15 @@ void main() {
         .expand((f) => f.points);
     expect(hand.map((p) => p.y).reduce(math.min), greaterThan(.7525));
     expect(hand.map((p) => p.y).reduce(math.max), lessThan(.82));
+    for (final side in [-1, 1]) {
+      final palm = hand.where((p) => p.x * side > 0).toList();
+      expect(palm.map((p) => p.z).reduce(math.min), lessThan(-.445));
+      final sole = a.faces
+          .where((f) => f.part == 'shoe.sole')
+          .expand((f) => f.points)
+          .where((p) => p.x * side > 0);
+      expect(sole.map((p) => p.y).reduce(math.min), inInclusiveRange(0, .009));
+    }
   });
   test('Resting transitions fold and rise in place before walking away', () {
     final c = CafeViewController();
@@ -110,48 +119,53 @@ void main() {
     },
   );
 
-  test('Meditation separates the calves and turns feet out onto the mat', () {
-    final a = CafeAvatar(
-      eye: const CafeCamera(position: CafePoint(0, .78, 0)),
-      yaw: 0,
-      meditation: 1,
-    );
-    final left = a.skeleton.legs[0], right = a.skeleton.legs[1];
-    expect(left.knee.x, lessThan(-.12));
-    expect(right.knee.x, greaterThan(.12));
-    expect(left.ankle.x, lessThan(-.055));
-    expect(right.ankle.x, greaterThan(.055));
-    expect(math.max(left.ankle.y, right.ankle.y), lessThan(.115));
-    expect((left.ankle.z - right.ankle.z).abs(), greaterThan(.10));
-    var gap = double.infinity;
-    for (var i = 1; i < 10; i++) {
-      for (var j = 1; j < 10; j++) {
-        gap = math.min(
-          gap,
-          (CafePoint.lerp(left.knee, left.ankle, i / 10) -
-                  CafePoint.lerp(right.knee, right.ankle, j / 10))
-              .length,
+  test(
+    'Meditation crosses both shins and grounds the outer edges of both feet',
+    () {
+      final a = CafeAvatar(
+        eye: const CafeCamera(position: CafePoint(0, .78, 0)),
+        yaw: 0,
+        meditation: 1,
+      );
+      final left = a.skeleton.legs[0], right = a.skeleton.legs[1];
+      expect(left.knee.x, lessThan(-.10));
+      expect(right.knee.x, greaterThan(.11));
+      expect(left.ankle.x, greaterThan(.065));
+      expect(right.ankle.x, lessThan(-.065));
+      expect(math.max(left.ankle.y, right.ankle.y), lessThan(.115));
+      expect((left.ankle.z - right.ankle.z).abs(), greaterThan(.10));
+      var gap = double.infinity;
+      for (var i = 1; i < 10; i++) {
+        for (var j = 1; j < 10; j++) {
+          gap = math.min(
+            gap,
+            (CafePoint.lerp(left.knee, left.ankle, i / 10) -
+                    CafePoint.lerp(right.knee, right.ankle, j / 10))
+                .length,
+          );
+        }
+      }
+      expect(gap, greaterThan(.073));
+      expect(left.yaw, greaterThan(1));
+      expect(right.yaw, lessThan(-1));
+      expect(left.roll, greaterThan(.75));
+      expect(right.roll, lessThan(-.75));
+      final feet = a.faces.where((f) => f.part == 'foot').toList();
+      final first = feet.take(feet.length ~/ 2).expand((f) => f.points);
+      final second = feet.skip(feet.length ~/ 2).expand((f) => f.points);
+      for (final foot in [first, second]) {
+        expect(
+          foot.map((p) => p.y).reduce(math.min),
+          inInclusiveRange(.045, .060),
         );
       }
-    }
-    expect(gap, greaterThan(.085));
-    expect(left.yaw, greaterThan(1));
-    expect(right.yaw, lessThan(-1));
-    final feet = a.faces.where((f) => f.part == 'foot').toList();
-    final first = feet.take(feet.length ~/ 2).expand((f) => f.points);
-    final second = feet.skip(feet.length ~/ 2).expand((f) => f.points);
-    for (final foot in [first, second]) {
-      expect(
-        foot.map((p) => p.y).reduce(math.min),
-        inInclusiveRange(.045, .060),
-      );
-    }
-    // Check the rendered soles, not just their joint targets. The front foot
-    // must end before the rear one starts, including the rounded edges.
-    final frontEnd = first.map((p) => p.z).reduce(math.max);
-    final rearStart = second.map((p) => p.z).reduce(math.min);
-    expect(rearStart - frontEnd, greaterThan(.02));
-  });
+      // Check the rendered soles, not just their joint targets. The front foot
+      // must end before the rear one starts, including the rounded edges.
+      final frontEnd = first.map((p) => p.z).reduce(math.max);
+      final rearStart = second.map((p) => p.z).reduce(math.min);
+      expect(rearStart - frontEnd, greaterThan(.02));
+    },
+  );
 
   test(
     'Stopping keeps position and settles one foot before the support foot',

@@ -39,35 +39,30 @@ extension _CozyAvatar on CafeAvatar {
       'trousers',
       slices: 14,
       rings: 5,
+      axes: [
+        rig.pelvisNormal(const CafePoint(1, 0, 0)),
+        const CafePoint(0, 1, 0),
+        rig.pelvisNormal(const CafePoint(0, 0, 1)),
+      ],
     );
     for (final s in [-1.0, 1.0]) {
       final leg = rig.legs[s < 0 ? 0 : 1];
       final hip = leg.hip, knee = leg.knee, ankle = leg.ankle;
-      // Separate segments overlap in a rounded knee instead of twisting a
-      // single wide tube through a sharp bend into the other leg.
+      final fold = rig.fold;
       mesh.tube(
-        [hip, CafePoint.lerp(hip, knee, .48), knee],
-        [.061, .060, .047],
+        _roundedLimb(hip, knee, ankle),
+        [
+          .061,
+          .060 - .006 * fold,
+          .052 - .012 * fold,
+          .048 - .010 * fold,
+          .046 - .012 * fold,
+          .043 - .011 * fold,
+          .034 - .004 * fold,
+        ],
         _pants,
         'trousers',
         sides: 12,
-        caps: false,
-      );
-      mesh.ellipsoid(
-        knee,
-        const CafePoint(.048, .047, .048),
-        _pants,
-        'knee',
-        slices: 10,
-        rings: 5,
-      );
-      mesh.tube(
-        [knee, CafePoint.lerp(knee, ankle, .53), ankle],
-        [.046, .044, .036],
-        _pants,
-        'trousers',
-        sides: 12,
-        caps: false,
       );
       final shin = (knee - ankle).normalized;
       final naked = rig.bareFeet;
@@ -93,7 +88,7 @@ extension _CozyAvatar on CafeAvatar {
           ankle +
               turn(CafePoint(0, naked ? rig.bareFootCenter.y : -.060, -.014)),
         ],
-        naked ? [.031, .030, .028] : [.031, .033, .034],
+        naked ? [.019, .022, .024] : [.031, .033, .034],
         naked ? _skin : _cream,
         naked ? 'ankle' : 'sock',
         sides: 10,
@@ -138,7 +133,7 @@ extension _CozyAvatar on CafeAvatar {
         );
       }
       mesh.faces.addAll(foot.faces);
-      if (ankle.y < .16) _footShadow(mesh, ankle);
+      if (ankle.y < .16 && !meditating) _footShadow(mesh, ankle);
       _cozyArm(mesh, s);
     }
     return [...coat.faces, ...head.faces, ...mesh.faces];
@@ -152,7 +147,11 @@ extension _CozyAvatar on CafeAvatar {
         skeleton.torsoPoint(CafePoint(s * .163, .815, swing * .013)) -
         CafePoint(0, .02 * skeleton.fold, 0);
     var wrist = skeleton.torsoPoint(
-      CafePoint(s * .190, .491 + .008 * swing.abs(), -.012 + swing * .052),
+      CafePoint(
+        s * (.190 + .014 * skeleton.moving),
+        .491 + .008 * swing.abs(),
+        -.012 + swing * .054,
+      ),
     );
     final frame = use, obj = object;
     var reach = 0.0, grip = false;
@@ -239,11 +238,16 @@ extension _CozyAvatar on CafeAvatar {
       final knee = skeleton.legs[s < 0 ? 0 : 1].knee;
       wrist = CafePoint.lerp(
         wrist,
-        knee + CafePoint(-s * .025, .08, .01),
+        knee + CafePoint(-s * .018, .062, .022),
         skeleton.fold,
       );
     } else if (seated > 0) {
-      wrist = CafePoint.lerp(wrist, CafePoint(s * .145, .785, -.23), seated);
+      final lap = skeleton.legs[s < 0 ? 0 : 1];
+      final rest = atDesk
+          ? CafePoint(s * .134, .781, -.407)
+          : CafePoint.lerp(lap.hip, lap.knee, .65) +
+                const CafePoint(0, .075, 0);
+      wrist = CafePoint.lerp(wrist, rest, skeleton.seated);
     }
     if ((wrist - shoulder).length > .35) {
       wrist = shoulder + (wrist - shoulder).normalized * .35;
@@ -253,7 +257,7 @@ extension _CozyAvatar on CafeAvatar {
       wrist,
       .19,
       .165,
-      CafePoint(s * .12, -.35, .045),
+      CafePoint(s * (.12 + .38 * skeleton.desk * (1 - reach)), -.35, .045),
     );
     mesh.ellipsoid(
       shoulder + CafePoint(-s * .006, 0, 0),
@@ -264,14 +268,8 @@ extension _CozyAvatar on CafeAvatar {
       rings: 5,
     );
     mesh.tube(
-      [
-        shoulder,
-        CafePoint.lerp(shoulder, elbow, .55),
-        elbow,
-        CafePoint.lerp(elbow, wrist, .60),
-        wrist,
-      ],
-      [.056, .061, .054, .048, .042],
+      _roundedLimb(shoulder, elbow, wrist),
+      [.053, .058, .054, .051, .048, .042, .036],
       _knit,
       'knit.sleeve',
       sides: 12,
@@ -279,7 +277,7 @@ extension _CozyAvatar on CafeAvatar {
     final towardElbow = (elbow - wrist).normalized;
     mesh.tube(
       [wrist, wrist + towardElbow * .035],
-      [.044, .045],
+      [.040, .042],
       const Color(0xffcdb894),
       'knit.cuff',
       sides: 12,
@@ -318,7 +316,9 @@ extension _CozyAvatar on CafeAvatar {
       final weight = folding ? skeleton.fold : CafeBody.ease(seated);
       direction = CafePoint.lerp(
         direction,
-        (folding ? CafePoint(s * .23, -.35, -.90) : const CafePoint(0, 0, -1))
+        (folding
+                ? CafePoint(s * .24, -.25, -.90)
+                : CafePoint(0, atDesk ? 0 : -.22, -1))
             .normalized,
         weight,
       ).normalized;
@@ -332,6 +332,21 @@ extension _CozyAvatar on CafeAvatar {
     }
     _cozyHand(mesh, wrist, across, direction, normal, s, gripAmount);
   }
+}
+
+// Two extra rings round the cloth over the joint as the bones bend.
+List<CafePoint> _roundedLimb(CafePoint start, CafePoint joint, CafePoint end) {
+  final before = CafePoint.lerp(start, joint, .73);
+  final after = CafePoint.lerp(joint, end, .27);
+  return [
+    start,
+    CafePoint.lerp(start, joint, .44),
+    before,
+    CafePoint.lerp(joint, CafePoint.lerp(before, after, .5), .28),
+    after,
+    CafePoint.lerp(joint, end, .65),
+    end,
+  ];
 }
 
 void _cozyHand(

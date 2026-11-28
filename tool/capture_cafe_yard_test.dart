@@ -118,17 +118,22 @@ void main() {
     await save('barefoot-390');
     c.visit(CafeTarget.meditation);
     await save('meditation-390');
-    c.look(math.pi, 0);
+    c.look(-.63, 0);
     await save('meditation-front-390');
-    c.look(.63, 0);
-    await save('meditation-front-left-390');
-    c.look(-1.26, 0);
+    c.look(-.63, 0);
     await save('meditation-front-right-390');
-    c.look(.63, 0);
-    c.look(-math.pi, 0);
+    c.look(1.26, 0);
     c.stand();
     c.visit(CafeTarget.trailRest);
     await save('rest-390');
+    c.stand();
+    expect(c.visit(CafeTarget.cafeReturn), isTrue);
+    expect(c.inCourtyard, isFalse);
+    expect(c.visit(CafeTarget.forSeat(CafeSeat.window)), isTrue);
+    expect(c.seat, CafeSeat.window);
+    await save('desk-390');
+    c.look(1.22, 0);
+    await save('desk-side-390');
     await tester.runAsync(() async {
       final path = const String.fromEnvironment(
         'CAFE_CAPTURE',

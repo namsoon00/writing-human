@@ -17,41 +17,65 @@ class CafeLegPose {
 class CafeSkeleton {
   CafeSkeleton(this.avatar);
   final CafeAvatar avatar;
-  static const thigh = .193, shin = .193;
+  static const thigh = .203, shin = .203;
   static const _bareFootRadii = CafePoint(.036, .026, .073);
   late final fold = CafeBody.ease(avatar.meditation);
   late final seated = CafeBody.ease(avatar.seated);
   late final bareFeet = avatar.barefoot || avatar.meditating;
   // A resting foot lies alongside the lower leg, rather than keeping the
   // raised ankle of an upright stance above the foot.
-  late final bareFootCenter = CafePoint(0, -.067 + .040 * fold, -.030);
+  late final bareFootCenter = CafePoint(0, -.067 + .045 * fold, -.030);
   late final moving = avatar.stride * (1 - fold) * (1 - seated);
+  late final desk = avatar.atDesk ? seated : 0.0;
   late final drop =
-      .0245 * seated + .252 * fold + (avatar.barefoot ? .016 * (1 - fold) : 0);
+      .0245 * (seated - desk) +
+      (.391 - CafeBody.chairSeatHeight) * desk +
+      .252 * fold +
+      (avatar.barefoot ? .016 * (1 - fold) * (1 - desk) : 0);
+  late final hipHeight =
+      .517 - drop - .020 * (fold + seated * (1 - fold)) - .068 * desk;
   late final bob = moving == 0
       ? 0.0
-      : math.min(-.018 * moving, _supportHip - (.497 - drop));
+      : math.min(-.009 * moving, _supportHip - hipHeight);
   // Keep the hips as high as the current step allows. This avoids the
   // permanent crouch while both feet can still reach their contact points.
   late final _supportHip = [-1.0, 1.0]
       .map((side) {
         final (z, lift, pitch) = _step(side);
         final foot = footSupport(bareFeet, pitch, 0);
-        final distance = z - lean;
+        final hip = _hipOffset(side);
+        final dx = side * .081 - hip.x;
+        final dz = z - hip.z;
         const reach = thigh + shin - .003;
         return foot +
             lift +
-            math.sqrt(math.max(0, reach * reach - distance * distance - .0001));
+            math.sqrt(math.max(0, reach * reach - dx * dx - dz * dz));
       })
       .reduce(math.min);
-  late final sway = .003 * moving * math.sin(avatar.phase);
-  late final lean = .02 * math.sin(math.pi * fold);
-  late final bend = -.12 * math.sin(math.pi * fold) - .025 * moving;
+  late final sway = .012 * moving * math.sin(avatar.phase);
+  late final _pelvicYaw = -.063 * math.cos(avatar.phase) * moving;
+  late final lean = -.019 * desk + .02 * math.sin(math.pi * fold);
+  late final bend =
+      -.19 * desk - .12 * math.sin(math.pi * fold) - .036 * moving;
   late final _bendCos = math.cos(bend), _bendSin = math.sin(bend);
-  CafePoint torsoNormal(CafePoint p) => CafePoint(
-    p.x,
-    p.y * _bendCos - p.z * _bendSin,
-    p.y * _bendSin + p.z * _bendCos,
+  late final _pelvisCos = math.cos(_pelvicYaw),
+      _pelvisSin = math.sin(_pelvicYaw);
+  late final _torsoCos = math.cos(-_pelvicYaw * .82);
+  late final _torsoSin = math.sin(-_pelvicYaw * .82);
+  CafePoint _yaw(CafePoint p, double c, double s) =>
+      CafePoint(p.x * c - p.z * s, p.y, p.x * s + p.z * c);
+
+  CafePoint pelvisNormal(CafePoint p) => _yaw(p, _pelvisCos, _pelvisSin);
+  CafePoint _hipOffset(double side) =>
+      pelvisNormal(CafePoint(side * .076, 0, 0)) + CafePoint(sway, 0, lean);
+  CafePoint torsoNormal(CafePoint p) => _yaw(
+    CafePoint(
+      p.x,
+      p.y * _bendCos - p.z * _bendSin,
+      p.y * _bendSin + p.z * _bendCos,
+    ),
+    _torsoCos,
+    _torsoSin,
   );
   CafePoint torsoPoint(CafePoint p) =>
       torsoNormal(p - const CafePoint(0, .454, 0)) +
@@ -73,10 +97,15 @@ class CafeSkeleton {
             : span / 2 - span * CafeBody.ease(swing)) *
         weight;
     var z = travel(moving);
-    var lift = .015 * math.pow(math.sin(math.pi * swing), 2) * moving;
-    var pitch = cycle < CafeBody.stance
-        ? .075 * math.sin((cycle / CafeBody.stance - .5) * math.pi) * moving
-        : .075 * math.cos(math.pi * swing) * moving;
+    var lift = .020 * math.pow(math.sin(math.pi * swing), 2) * moving;
+    final stance = cycle / CafeBody.stance;
+    const heel = .135, toe = -.18;
+    var pitch =
+        (stance < 1
+            ? heel * (1 - CafeBody.ease(stance / .24)) +
+                  toe * CafeBody.ease((stance - .72) / .28)
+            : toe + (heel - toe) * CafeBody.ease(swing)) *
+        moving;
     if (avatar.settleFrom > 0 && avatar.settleProgress < 1) {
       final support = (avatar.phase / (math.pi * 2)) % 1 < CafeBody.stance;
       final goesFirst = (side > 0) != support;
@@ -97,29 +126,36 @@ class CafeSkeleton {
 
   CafeLegPose _leg(double side) {
     final (z, lift, pitch) = _step(side);
-    final footYaw = -side * 1.17 * fold;
-    final roll = side * .48 * fold;
+    // The nearer shin moves first when folding, leaving the far foot room
+    // to pass behind it. Both soles turn inward onto their outside edges.
+    final t = CafeBody.ease((avatar.meditation - (side < 0 ? 0 : .10)) / .90);
+    final footYaw = -side * 1.39 * t;
+    final roll = -side * .86 * t;
     final footHeight = footSupport(bareFeet, pitch, roll);
-    final hip = CafePoint(side * .076 + sway, .497 + bob - drop, lean);
+    final hip = _hipOffset(side) + CafePoint(0, hipHeight + bob, 0);
     var ankle = CafePoint(side * .081, footHeight + lift, z);
     ankle = CafePoint.lerp(
       ankle,
-      CafePoint(side * .087, footHeight, -.125),
+      CafePoint(
+        side * (.087 + .009 * desk),
+        footHeight,
+        -.125 - (side < 0 ? .078 : .059) * desk,
+      ),
       seated,
     );
     ankle = CafePoint.lerp(
       ankle,
       CafePoint(
-        // Keep the ankles apart and rest the feet at different depths.
-        side < 0 ? -.072 : .075,
-        footSupport(true, 0, roll) + .046,
-        side < 0 ? -.260 : -.147,
+        // Each ankle crosses the centre; the shins clear one another in depth.
+        side < 0 ? .077 : -.082,
+        footSupport(true, 0, roll) + .046 + .014 * math.sin(math.pi * t),
+        side < 0 ? -.240 : -.105,
       ),
-      fold,
+      t,
     );
     final pole = CafePoint.lerp(
       const CafePoint(0, 0, -1),
-      CafePoint(side * .9, -.65, -.1),
+      CafePoint(side, -.29, -.46),
       fold,
     );
     final reach = ankle - hip;

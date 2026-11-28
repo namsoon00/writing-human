@@ -42,6 +42,7 @@ class CafeSpace {
   const CafeSpace({
     this.atmosphere = const CafeAtmosphere(),
     this.soundEnabled = false,
+    this.focusMusicEnabled = false,
     this.home = const CafeHome(),
     this.poses = const {},
     this.amounts = const {},
@@ -66,7 +67,7 @@ class CafeSpace {
   });
   final CafeHome home;
   final CafeAtmosphere atmosphere;
-  final bool soundEnabled;
+  final bool soundEnabled, focusMusicEnabled;
   final Map<String, CafePose> poses;
   final Map<String, int> amounts;
   final Map<String, bool> uses;
@@ -129,6 +130,7 @@ class CafeSpace {
   CafeSpace copy({
     CafeAtmosphere? atmosphere,
     bool? soundEnabled,
+    bool? focusMusicEnabled,
     CafeHome? home,
     Map<String, CafePose>? poses,
     Map<String, int>? amounts,
@@ -154,6 +156,7 @@ class CafeSpace {
   }) => CafeSpace(
     atmosphere: atmosphere ?? this.atmosphere,
     soundEnabled: soundEnabled ?? this.soundEnabled,
+    focusMusicEnabled: focusMusicEnabled ?? this.focusMusicEnabled,
     home: home ?? this.home,
     poses: poses ?? this.poses,
     amounts: amounts ?? this.amounts,
@@ -180,6 +183,7 @@ class CafeSpace {
     'version': 7,
     'atmosphere': atmosphere.toJson(),
     'soundEnabled': soundEnabled,
+    if (focusMusicEnabled) 'focusMusicEnabled': true,
     'home': home.toJson(),
     'amounts': amounts,
     'uses': uses,
@@ -261,6 +265,8 @@ class CafeSpace {
 
     return CafeSpace(
       soundEnabled: j.containsKey('soundEnabled') && flag('soundEnabled'),
+      focusMusicEnabled:
+          j.containsKey('focusMusicEnabled') && flag('focusMusicEnabled'),
       atmosphere: j['version'] < 5
           ? const CafeAtmosphere()
           : CafeAtmosphere.read(j['atmosphere'], legacy: j['version'] == 5),

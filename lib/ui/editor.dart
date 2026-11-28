@@ -42,13 +42,14 @@ class PageEditor extends StatefulWidget {
     this.onHighlight,
     this.paperTool = PaperTool.writing,
     this.keyboardOverlap = 0,
+    this.cafeFocus = false,
     this.originals = const [],
     this.guidedOriginal,
     this.reveal,
     this.startAtTopRequest,
   });
   final FocusNode? focusNode;
-  final bool showFirstWritingHint;
+  final bool showFirstWritingHint, cafeFocus;
   final VoidCallback? onAddOriginal, onWriteWithoutOriginal;
   final ValueChanged<String>? onRemoveOriginal;
   final ValueChanged<double>? onFontSizeChanged;
@@ -529,7 +530,8 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
     final style = _zoomSize == null
         ? widget.style
         : widget.style.copy(fontSize: _zoomSize);
-    final daily = CafeEditorial.isDailyRecord(widget.page.recordId);
+    final daily =
+        widget.cafeFocus || CafeEditorial.isDailyRecord(widget.page.recordId);
     final bodyStyle = writingTextStyle(
       style.fontIndex,
       size: style.fontSize,

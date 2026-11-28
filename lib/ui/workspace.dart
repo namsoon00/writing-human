@@ -38,6 +38,8 @@ import '../cafe/cafe_home.dart';
 import '../cafe/cafe_visit.dart';
 import '../cafe/cafe_space.dart';
 import 'cafe_screen.dart';
+import 'cafe_focus_header.dart';
+import 'cafe_stroke_review.dart';
 import 'cafe_ritual.dart';
 
 const _firstWritingExampleLine = '창가에 앉아 저녁빛을 바라보았다.';
@@ -93,7 +95,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   bool _openingFromPanel = false;
   bool _editorComposing = false;
   CafeSeat? _cafeSeat;
+  ({String recordId, CafeSpaceStore room})? _cafeFocus;
   bool _openingCafe = false;
+  bool _reviewOpening = false;
   PaperTool _paperTool = PaperTool.writing;
   ({String pageId, int offset, int request})? _reveal;
   int _revealRequest = 0;
@@ -443,6 +447,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       editorFocus.unfocus();
       _paperTool = PaperTool.writing;
       _cafeSeat = null;
+      _cafeFocus = null;
       _originalByPage.clear();
       _originalByVolume.clear();
       _bookLeaf = null;
@@ -466,6 +471,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       if (fresh && !userFresh && c.library.activePage != null) fresh = false;
       if (_accountLocked) {
         _cafeSeat = null;
+        _cafeFocus = null;
         _originalByPage.clear();
         _originalByVolume.clear();
       }
@@ -945,7 +951,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   route?.isCurrent != true) {
                 return false;
               }
-              setState(() => _cafeSeat = seat);
+              setState(() {
+                _cafeSeat = seat;
+                _cafeFocus = (recordId: page.recordId, room: roomStore);
+              });
               route!.navigator!.pop();
               await _finishWritingNavigation();
               _focusTranscription(owner, pageId);
@@ -980,7 +989,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             },
             onLeave: () {
               if (c != owner || _accountLocked) return;
-              setState(() => _cafeSeat = null);
+              setState(() {
+                _cafeSeat = null;
+                _cafeFocus = null;
+              });
               Navigator.pop(context);
             },
             onWrite: (seat, bookId) async {
@@ -2385,6 +2397,50 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _reviewCafeWriting(String pageId) async {
+    final owner = c;
+    if (_reviewOpening ||
+        !_canLeaveInput() ||
+        _pageNavigationBusy ||
+        _accountLocked ||
+        ModalRoute.isCurrentOf(context) != true) {
+      return;
+    }
+    _reviewOpening = true;
+    try {
+      _blur();
+      await owner.settled;
+      if (!mounted ||
+          c != owner ||
+          _accountLocked ||
+          owner.saveError != null ||
+          page.id != pageId ||
+          page.text.trim().isEmpty ||
+          ModalRoute.isCurrentOf(context) != true) {
+        return;
+      }
+      final style = _paperStyle(book);
+      final savedText = page.text;
+      await Navigator.of(context).push<void>(
+        paperSheetRoute(
+          (_) => CafeStrokeReview(
+            text: savedText,
+            style: writingTextStyle(
+              style.fontIndex,
+              size: style.fontSize.clamp(18, 36),
+              color: penColors[style.penIndex],
+              useDevelopmentTypeface: style.useDevelopmentTypeface,
+            ),
+            paperColor: panelPaperColor(paperColors[style.paperIndex]),
+            useStrokePaths: style.penMotion && style.useDevelopmentTypeface,
+          ),
+        ),
+      );
+    } finally {
+      _reviewOpening = false;
+    }
+  }
+
   Widget _paperSurface(
     WritingPage currentPage,
     int index,
@@ -2441,6 +2497,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             bookId: bookId,
             recordId: currentPage.recordId,
           );
+    final session = _cafeFocus;
+    final focusRoom =
+        !preview &&
+            _cafeSeat != null &&
+            session?.recordId == currentPage.recordId
+        ? session?.room
+        : null;
+    final focus = focusRoom != null;
     final surface = PaperBackdrop(
       binding: book == null
           ? const BookDetailChoice(enabled: false)
@@ -2458,20 +2522,35 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              WritingHeader(
-                ribbon: style.bookDetails.ribbon,
-                bookmarked: book != null && record != null,
-                useDevelopmentTypeface: c.library.style.useDevelopmentTypeface,
-                compact: compact,
-                showInkMark: keyboardInset == 0,
-                bookTitle: book?.title,
-                loosePage: book == null && record != null,
-                onCollection: _collection,
-                onAdd: book == null
-                    ? () => _newWriting()
-                    : () => _appendPage(addAfterDraft: false),
-              ),
-              if (!preview && _cafeSeat != null)
+              if (focus)
+                CafeFocusHeader(
+                  room: focusRoom,
+                  showWindow:
+                      keyboardInset == 0 &&
+                      MediaQuery.sizeOf(context).height > 490,
+                  onBack: navigationEnabled ? _cafe : null,
+                  onBookshelf: navigationEnabled ? _collection : null,
+                  onReview:
+                      navigationEnabled && currentPage.text.trim().isNotEmpty
+                      ? () => _reviewCafeWriting(currentPage.id)
+                      : null,
+                )
+              else
+                WritingHeader(
+                  ribbon: style.bookDetails.ribbon,
+                  bookmarked: book != null && record != null,
+                  useDevelopmentTypeface:
+                      c.library.style.useDevelopmentTypeface,
+                  compact: compact,
+                  showInkMark: keyboardInset == 0,
+                  bookTitle: book?.title,
+                  loosePage: book == null && record != null,
+                  onCollection: _collection,
+                  onAdd: book == null
+                      ? () => _newWriting()
+                      : () => _appendPage(addAfterDraft: false),
+                ),
+              if (!focus && !preview && _cafeSeat != null)
                 Padding(
                   key: const ValueKey('cafe-writing-session'),
                   padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -2575,6 +2654,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         page: example?.page ?? currentPage,
                         style: style,
                         focusNode: editorFocus,
+                        cafeFocus: focus,
                         showFirstWritingHint:
                             !showExample &&
                             fresh &&

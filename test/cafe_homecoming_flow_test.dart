@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_home.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
+import 'package:writing_human/cafe/cafe_space.dart';
 import 'package:writing_human/data/demo_store.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/main.dart';
@@ -32,6 +33,22 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
   }
+
+  test(
+    'focus piano preference belongs to the room and survives serialization',
+    () {
+      final room = const CafeSpace(
+        soundEnabled: true,
+      ).copy(focusMusicEnabled: true);
+      final restored = CafeSpace.decode(room.encode());
+      expect(restored.focusMusicEnabled, isTrue);
+      expect(restored.soundEnabled, isTrue);
+      expect(
+        CafeSpace.decode(const CafeSpace().encode()).focusMusicEnabled,
+        isFalse,
+      );
+    },
+  );
 
   testWidgets('today opens at the window and resumes the same saved page', (
     tester,
@@ -71,6 +88,8 @@ void main() {
     await tester.tap(card);
     await tester.pumpAndSettle();
     expect(find.byType(CafeScreen), findsNothing);
+    expect(find.byKey(const ValueKey('cafe-focus-window')), findsOneWidget);
+    expect(find.byKey(const ValueKey('cafe-focus-music')), findsOneWidget);
     final reference = find.byType(TranscriptionReference);
     expect(reference, findsOneWidget);
     expect(
@@ -83,6 +102,15 @@ void main() {
     final editor = find.byKey(const ValueKey('page-text'));
     await tester.enterText(editor, '창가에 앉아 한 줄을 남겼다.');
     await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('cafe-focus-review')));
+    await tester.pumpAndSettle();
+    expect(find.text('첫 문장 다시 보기'), findsOneWidget);
+    expect(find.bySemanticsLabel('창가에 앉아 한 줄을 남겼다.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('paper-back')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('cafe-focus-window')), findsOneWidget);
+    expect((await store.load()).activePage!.text, '창가에 앉아 한 줄을 남겼다.');
 
     await visit();
     expect(find.text('이어서 쓰기  ›'), findsOneWidget);

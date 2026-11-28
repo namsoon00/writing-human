@@ -22,6 +22,98 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('A book leaves its shelf, then opens its existing contents', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final store = MemoryStore()
+      ..data = const Library(
+        books: [
+          Book(
+            id: 'face',
+            title: '표지 노트',
+            shelfPlacement: (row: 1, order: 0, display: ShelfDisplay.cover),
+          ),
+          Book(
+            id: 'spine',
+            title: '책등 노트',
+            shelfPlacement: (row: 1, order: 1, display: ShelfDisplay.spine),
+          ),
+          Book(
+            id: 'stack',
+            title: '눕힌 노트',
+            shelfPlacement: (row: 1, order: 2, display: ShelfDisplay.stack),
+          ),
+        ],
+        records: [WritingRecord(id: 'r', bookId: 'face', title: '쓰던 글')],
+        pages: [WritingPage(id: 'p', recordId: 'r', number: 1, text: '전에 쓴 글')],
+        activePageId: 'p',
+        writing: true,
+      );
+    await tester.pumpWidget(WritingHumanApp(store: store));
+    await tester.pumpAndSettle();
+    await shelf(tester);
+    final writes = store.writes;
+    for (final id in ['face', 'spine', 'stack']) {
+      final contents = find.byKey(ValueKey('book-contents-$id'));
+      final lifted = find.byKey(ValueKey('shelf-lifted-$id'));
+      final neighbor = cover(id == 'face' ? 'spine' : 'face');
+      await tester.ensureVisible(cover(id));
+      await tester.pumpAndSettle();
+      final origin = tester.getTopLeft(cover(id));
+      final neighborOrigin = tester.getTopLeft(neighbor);
+      await tester.tap(cover(id));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 90));
+      expect(lifted, findsOneWidget);
+      expect(tester.getTopLeft(lifted).dy, lessThan(origin.dy));
+      expect(tester.getTopLeft(neighbor), neighborOrigin);
+      expect(contents, findsNothing);
+      await tester.pumpAndSettle();
+      expect(contents, findsOneWidget);
+      expect(lifted, findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+    expect(store.data.activePageId, 'p');
+    expect(store.writes, writes);
+
+    await tester.tap(cover('face'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('책 검색'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('shelf-title-search')), findsOneWidget);
+    expect(find.byKey(const ValueKey('book-contents-face')), findsNothing);
+  });
+
+  testWidgets('Reduced motion opens contents without a shelf transition', (
+    tester,
+  ) async {
+    final store = MemoryStore()
+      ..data = const Library(
+        books: [Book(id: 'a', title: '한 권')],
+        records: [WritingRecord(id: 'r', bookId: 'a', title: '필사')],
+        pages: [WritingPage(id: 'p', recordId: 'r', number: 1)],
+        activePageId: 'p',
+        writing: true,
+      );
+    tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(
+      tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue,
+    );
+    await tester.pumpWidget(WritingHumanApp(store: store));
+    await tester.pumpAndSettle();
+    await shelf(tester);
+    await tester.tap(cover('a'));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('shelf-lifted-a')), findsNothing);
+    expect(find.byKey(const ValueKey('book-contents-a')), findsOneWidget);
+  });
+
   testWidgets(
     'Opening covers preserves the last writing position of each book',
     (tester) async {

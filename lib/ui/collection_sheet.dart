@@ -750,6 +750,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
                     controller: c,
                     scrollController: query.trim().isEmpty ? shelfScroll : null,
                     query: query,
+                    animateOpening: !showSearch,
                     onOpen: (book) {
                       if (book.id == c.practiceBook.id) {
                         _openPractice();

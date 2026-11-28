@@ -55,7 +55,7 @@ int _shelfUnits(ShelfDisplay display) => switch (display) {
   ShelfDisplay.stack => 3,
 };
 
-class Bookshelf extends StatelessWidget {
+class Bookshelf extends StatefulWidget {
   const Bookshelf({
     super.key,
     required this.controller,
@@ -64,6 +64,7 @@ class Bookshelf extends StatelessWidget {
     this.scrollController,
     this.selectedBookId,
     this.organizing = false,
+    this.animateOpening = true,
   });
 
   final LibraryController controller;
@@ -71,10 +72,208 @@ class Bookshelf extends StatelessWidget {
   final String query;
   final ScrollController? scrollController;
   final String? selectedBookId;
-  final bool organizing;
+  final bool organizing, animateOpening;
+
+  @override
+  State<Bookshelf> createState() => _BookshelfState();
+}
+
+class _BookshelfState extends State<Bookshelf>
+    with SingleTickerProviderStateMixin {
+  final _stage = GlobalKey();
+  late final AnimationController _motion;
+  _BookPull? _pull;
+
+  @override
+  void initState() {
+    super.initState();
+    _motion = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 240),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final isCurrent = ModalRoute.isCurrentOf(context) != false;
+    final enablesTicking = TickerMode.valuesOf(context).enabled;
+    if (!isCurrent || !enablesTicking) _cancelPull();
+  }
+
+  void _cancelPull() {
+    if (_pull == null) return;
+    _motion.stop();
+    _pull = null;
+  }
+
+  @override
+  void didUpdateWidget(Bookshelf oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.animateOpening ||
+        widget.organizing ||
+        oldWidget.query != widget.query ||
+        oldWidget.controller != widget.controller) {
+      _cancelPull();
+    }
+  }
+
+  @override
+  void dispose() {
+    _motion.dispose();
+    super.dispose();
+  }
+
+  Future<void> _open(
+    BuildContext tileContext,
+    Book book,
+    Widget tile, {
+    Widget? front,
+  }) async {
+    if (_pull != null) return;
+    if (widget.organizing ||
+        !widget.animateOpening ||
+        !widget.controller.library.style.pageMotion ||
+        MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.accessibleNavigationOf(context) ||
+        !TickerMode.valuesOf(context).enabled) {
+      widget.onOpen(book);
+      return;
+    }
+
+    final stage = _stage.currentContext?.findRenderObject();
+    final source = tileContext.findRenderObject();
+    if (stage is! RenderBox ||
+        source is! RenderBox ||
+        !stage.hasSize ||
+        !source.hasSize) {
+      widget.onOpen(book);
+      return;
+    }
+
+    final origin =
+        source.localToGlobal(Offset.zero, ancestor: stage) & source.size;
+    final width = front == null ? origin.width * 1.04 : origin.height / 1.28;
+    final direction = origin.center.dx < stage.size.width / 2 ? 1.0 : -1.0;
+    final center = (origin.center.dx + 11 * direction)
+        .clamp(width / 2, math.max(width / 2, stage.size.width - width / 2))
+        .toDouble();
+    final pull = (
+      id: book.id,
+      source: origin,
+      destination: Rect.fromCenter(
+        center: Offset(center, origin.center.dy - 13),
+        width: width,
+        height: origin.height * 1.035,
+      ),
+      tile: tile,
+      front: front,
+      direction: direction,
+    );
+    setState(() => _pull = pull);
+    try {
+      await _motion.forward(from: 0).orCancel;
+    } on TickerCanceled {
+      return;
+    }
+    if (!mounted || _pull != pull) return;
+    setState(() => _pull = null);
+    if (ModalRoute.isCurrentOf(context) == false) return;
+    final controller = widget.controller;
+    final current = book.id == controller.practiceBook.id
+        ? controller.practiceBook
+        : controller.library.books
+              .where((item) => item.id == book.id)
+              .firstOrNull;
+    if (current != null) widget.onOpen(current);
+  }
+
+  Widget _liftedBook(_BookPull pull) => AnimatedBuilder(
+    animation: _motion,
+    builder: (context, _) {
+      final progress = Curves.easeOutCubic.transform(_motion.value);
+      final rect = Rect.lerp(pull.source, pull.destination, progress)!;
+      final reveal = pull.front == null
+          ? 0.0
+          : ((progress - .12) / .49).clamp(0.0, 1.0);
+      return Positioned.fromRect(
+        key: ValueKey('shelf-lifted-${pull.id}'),
+        rect: rect,
+        child: IgnorePointer(
+          child: ExcludeSemantics(
+            child: Transform(
+              alignment: Alignment.center,
+              transform: Matrix4.identity()
+                ..setEntry(3, 2, .0012)
+                ..rotateY(pull.direction * progress * .18)
+                ..rotateZ(-pull.direction * progress * .045),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(4),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(
+                        0xff422c1d,
+                      ).withValues(alpha: progress * .24),
+                      blurRadius: 10 * progress,
+                      offset: Offset(3 * progress, 7 * progress),
+                    ),
+                  ],
+                ),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  fit: StackFit.expand,
+                  children: [
+                    if (progress > 0)
+                      Positioned(
+                        top: 4,
+                        bottom: 4,
+                        right: -3 * progress,
+                        width: 6 * progress,
+                        child: const DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.horizontal(
+                              right: Radius.circular(2),
+                            ),
+                            gradient: LinearGradient(
+                              colors: [
+                                Color(0xffb6a38b),
+                                Color(0xffefe5cf),
+                                Color(0xffcbbc9f),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (reveal < 1)
+                      Opacity(
+                        opacity: 1 - reveal,
+                        child: FittedBox(
+                          fit: BoxFit.fill,
+                          child: SizedBox.fromSize(
+                            size: pull.source.size,
+                            child: pull.tile,
+                          ),
+                        ),
+                      ),
+                    if (pull.front case final front? when reveal > 0)
+                      Opacity(
+                        opacity: reveal,
+                        child: FittedBox(fit: BoxFit.contain, child: front),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
+    final controller = widget.controller;
     final library = controller.library;
     final practice = controller.practiceBook;
     final books = {
@@ -82,7 +281,7 @@ class Bookshelf extends StatelessWidget {
       practice.id: practice,
     };
     final placements = resolveShelfPlacements(controller);
-    final term = query.trim().toLowerCase();
+    final term = widget.query.trim().toLowerCase();
     final ids =
         placements.keys
             .where((id) => books[id]!.title.toLowerCase().contains(term))
@@ -174,22 +373,24 @@ class Bookshelf extends StatelessWidget {
           final active = library.activeBook?.id == id;
           final variant = controller.coverIndexFor(book);
           final isPractice = id == practice.id;
-          final selected = selectedBookId == id;
-          void onTap() => onOpen(book);
+          final selected = widget.selectedBookId == id;
+          final pulling = _pull?.id == id;
+          final pageCount =
+              (pageCounts[id] ?? 0) + (isPractice ? pageCounts[null] ?? 0 : 0);
+          Widget cover(double width) => BookCover(
+            title: book.title,
+            width: width,
+            variant: variant,
+            details: details,
+            pageCount: pageCount,
+            materialPreview: true,
+            bookmarked: active,
+          );
           final tile = switch (item.display) {
             ShelfDisplay.cover => Transform.translate(
               offset: Offset(0, item.width * .035),
               transformHitTests: false,
-              child: BookCover(
-                title: book.title,
-                width: item.width,
-                variant: variant,
-                details: details,
-                pageCount:
-                    (pageCounts[id] ?? 0) +
-                    (isPractice ? pageCounts[null] ?? 0 : 0),
-                bookmarked: active,
-              ),
+              child: cover(item.width),
             ),
             ShelfDisplay.spine || ShelfDisplay.stack => _ShelfSpine(
               title: book.title,
@@ -203,84 +404,111 @@ class Bookshelf extends StatelessWidget {
               active: active,
             ),
           };
-          return Semantics(
-            label: '${book.title} ${organizing ? '고르기' : '펼치기'}',
-            value: active ? '쓰던 책' : null,
-            selected: organizing ? selected : null,
-            excludeSemantics: true,
-            button: true,
-            onTap: onTap,
-            child: Tooltip(
-              message: book.title,
-              excludeFromSemantics: true,
-              child: InkWell(
-                key: isPractice
-                    ? const ValueKey('shelf-practice-book')
-                    : ValueKey('shelf-book-$id'),
-                borderRadius: BorderRadius.circular(4),
-                onTap: onTap,
-                child: DecoratedBox(
-                  position: DecorationPosition.foreground,
-                  decoration: BoxDecoration(
+          return Builder(
+            builder: (context) {
+              void onTap() => _open(
+                context,
+                book,
+                tile,
+                front: item.display == ShelfDisplay.spine
+                    ? cover(bookHeight / 1.36)
+                    : null,
+              );
+              return Semantics(
+                label: '${book.title} ${widget.organizing ? '고르기' : '펼치기'}',
+                value: active ? '쓰던 책' : null,
+                selected: widget.organizing ? selected : null,
+                excludeSemantics: true,
+                button: true,
+                onTap: _pull == null ? onTap : null,
+                child: Tooltip(
+                  message: book.title,
+                  excludeFromSemantics: true,
+                  child: InkWell(
+                    key: isPractice
+                        ? const ValueKey('shelf-practice-book')
+                        : ValueKey('shelf-book-$id'),
                     borderRadius: BorderRadius.circular(4),
-                    border: selected
-                        ? Border.all(color: paper, width: 2)
-                        : null,
+                    onTap: _pull == null ? onTap : null,
+                    child: DecoratedBox(
+                      position: DecorationPosition.foreground,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(4),
+                        border: selected
+                            ? Border.all(color: brandInk, width: 2)
+                            : null,
+                      ),
+                      child: Opacity(opacity: pulling ? 0 : 1, child: tile),
+                    ),
                   ),
-                  child: tile,
                 ),
-              ),
-            ),
+              );
+            },
           );
         }
 
-        return ListView.builder(
-          key: const ValueKey('bookshelf-scroll'),
-          controller: scrollController,
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.only(top: 11, bottom: 20),
-          itemCount: rows.length + 2,
-          itemBuilder: (context, index) {
-            final Widget child;
-            if (index == 0) {
-              child = const _WalnutBoard(top: true);
-            } else if (index > rows.length) {
-              child = const _WalnutFeet();
-            } else {
-              final row = rows[index - 1];
-              child = _WalnutShelf(
-                minimumHeight: row.featured ? 0 : bookHeight + 17,
-                child: Row(
-                  mainAxisAlignment: row.featured
-                      ? MainAxisAlignment.center
-                      : MainAxisAlignment.start,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  spacing: gap,
-                  children: [
-                    for (final item in row.items)
-                      if (item.display == ShelfDisplay.stack)
-                        Column(
-                          mainAxisSize: MainAxisSize.min,
+        return Stack(
+          key: _stage,
+          fit: StackFit.expand,
+          children: [
+            AbsorbPointer(
+              absorbing: _pull != null,
+              child: ListView.builder(
+                key: const ValueKey('bookshelf-scroll'),
+                controller: widget.scrollController,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.only(top: 11, bottom: 24),
+                itemCount: rows.length,
+                itemBuilder: (context, index) {
+                  final row = rows[index];
+                  return Center(
+                    child: SizedBox(
+                      width: width,
+                      child: _WalnutShelf(
+                        minimumHeight: row.featured ? 0 : bookHeight + 17,
+                        child: Row(
+                          mainAxisAlignment: row.featured
+                              ? MainAxisAlignment.center
+                              : MainAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          spacing: gap,
                           children: [
-                            for (final id in item.ids.reversed)
-                              bookTile(id, item),
+                            for (final item in row.items)
+                              if (item.display == ShelfDisplay.stack)
+                                Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    for (final id in item.ids.reversed)
+                                      bookTile(id, item),
+                                  ],
+                                )
+                              else
+                                bookTile(item.ids.single, item),
                           ],
-                        )
-                      else
-                        bookTile(item.ids.single, item),
-                  ],
-                ),
-              );
-            }
-            return Center(
-              child: SizedBox(width: width, child: child),
-            );
-          },
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            if (_pull case final pull?) _liftedBook(pull),
+          ],
         );
       },
     );
   }
 }
+
+typedef _BookPull = ({
+  String id,
+  Rect source,
+  Rect destination,
+  Widget tile,
+  Widget? front,
+  double direction,
+});
 
 typedef _ShelfItem = ({List<String> ids, ShelfDisplay display, double width});
 
@@ -322,7 +550,7 @@ class _ShelfSpine extends StatelessWidget {
           borderRadius: BorderRadius.circular(4),
           boxShadow: const [
             BoxShadow(
-              color: Color(0x660f0805),
+              color: Color(0x30503a28),
               blurRadius: 5,
               offset: Offset(1, 2),
             ),
@@ -342,9 +570,9 @@ class _ShelfSpine extends StatelessWidget {
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [
-                      Color(0x3f000000),
+                      Color(0x24000000),
                       Color(0x0dffffff),
-                      Color(0x38000000),
+                      Color(0x26000000),
                     ],
                     stops: [0, .35, 1],
                   ),
@@ -387,42 +615,53 @@ class _ShelfSpine extends StatelessWidget {
 
 const _walnutAsset = 'assets/images/cafe-walnut-longgrain.jpg';
 
-class _WalnutSurface extends StatelessWidget {
-  const _WalnutSurface({required this.shading, this.horizontal = false});
-  final Gradient shading;
-  final bool horizontal;
-
-  @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      const ColoredBox(color: Color(0xff725038)),
-      RotatedBox(
-        quarterTurns: horizontal ? 1 : 0,
-        child: Image.asset(_walnutAsset, fit: BoxFit.fill, cacheWidth: 700),
-      ),
-      DecoratedBox(decoration: BoxDecoration(gradient: shading)),
-    ],
-  );
-}
-
 class _WalnutBoard extends StatelessWidget {
-  const _WalnutBoard({this.top = false});
-  final bool top;
+  const _WalnutBoard();
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.vertical(top: Radius.circular(top ? 4 : 0)),
-    child: SizedBox(
-      width: double.infinity,
-      height: top ? 18 : 12,
-      child: const _WalnutSurface(
-        horizontal: true,
-        shading: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0x42ffe4bb), Color(0x0cffe4bb), Color(0x55130905)],
-          stops: [0, .27, 1],
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(2),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x304e3625),
+          blurRadius: 4,
+          offset: Offset(0, 2),
+        ),
+      ],
+    ),
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(2),
+      child: SizedBox(
+        width: double.infinity,
+        height: 8,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            const ColoredBox(color: Color(0xff735640)),
+            RotatedBox(
+              quarterTurns: 1,
+              child: Image.asset(
+                _walnutAsset,
+                fit: BoxFit.fill,
+                cacheWidth: 700,
+              ),
+            ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0x3dffedda),
+                    Color(0x0cffe4bb),
+                    Color(0x46230e08),
+                  ],
+                  stops: [0, .35, 1],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     ),
@@ -437,80 +676,17 @@ class _WalnutShelf extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      Stack(
-        children: [
-          const Positioned.fill(
-            child: _WalnutSurface(
-              shading: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Color(0x650e0804),
-                  Color(0x071c0d05),
-                  Color(0x36251508),
-                ],
-                stops: [0, .3, 1],
-              ),
-            ),
+      ConstrainedBox(
+        constraints: BoxConstraints(minHeight: minimumHeight),
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 15, 20, 0),
+            child: child,
           ),
-          const Positioned.fill(left: 0, right: null, child: _WalnutPost()),
-          const Positioned.fill(left: null, right: 0, child: _WalnutPost()),
-          ConstrainedBox(
-            constraints: BoxConstraints(minHeight: minimumHeight),
-            child: Align(
-              alignment: Alignment.bottomCenter,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 15, 20, 0),
-                child: child,
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
       const _WalnutBoard(),
     ],
-  );
-}
-
-class _WalnutPost extends StatelessWidget {
-  const _WalnutPost();
-
-  @override
-  Widget build(BuildContext context) => const SizedBox(
-    width: 13,
-    child: _WalnutSurface(
-      shading: LinearGradient(
-        colors: [Color(0x45120b05), Color(0x30ffe1b5), Color(0x461c1005)],
-        stops: [0, .68, 1],
-      ),
-    ),
-  );
-}
-
-class _WalnutFeet extends StatelessWidget {
-  const _WalnutFeet();
-
-  @override
-  Widget build(BuildContext context) => const SizedBox(
-    height: 25,
-    child: Stack(
-      fit: StackFit.expand,
-      children: [
-        Positioned.fill(
-          top: 8,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0x1f422917), Color(0x00422917)],
-              ),
-            ),
-          ),
-        ),
-        Positioned.fill(left: 0, right: null, child: _WalnutPost()),
-        Positioned.fill(left: null, right: 0, child: _WalnutPost()),
-      ],
-    ),
   );
 }

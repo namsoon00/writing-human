@@ -234,6 +234,7 @@ void main() {
         await first.close();
         final old = await databaseFactoryFfi.openDatabase(file);
         await old.execute('ALTER TABLE records DROP COLUMN title_is_manual');
+        await old.execute('ALTER TABLE books DROP COLUMN shelf_placement');
         await old.execute('PRAGMA user_version = 13');
         await old.close();
         final upgraded = await SqliteLibraryStore.open(

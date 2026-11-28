@@ -71,7 +71,12 @@ void main() {
     await tester.tap(card);
     await tester.pumpAndSettle();
     expect(find.byType(CafeScreen), findsNothing);
-    expect(find.byType(TranscriptionReference), findsOneWidget);
+    final reference = find.byType(TranscriptionReference);
+    expect(reference, findsOneWidget);
+    expect(
+      tester.getBottomLeft(reference).dy,
+      lessThan(tester.getTopLeft(find.byKey(const ValueKey('page-text'))).dy),
+    );
     final newPage = (await store.load()).activePage!;
     expect(newPage.recordId, today.id);
     expect(newPage.passages.single.source, today.text);

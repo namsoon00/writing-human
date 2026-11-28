@@ -38,19 +38,24 @@ class TranscriptionReference extends StatefulWidget {
     required TextStyle style,
     required TextScaler scaler,
     required double availableHeight,
+    String? text,
+    double? width,
   }) {
     final measure = TextPainter(
-      text: TextSpan(style: style),
+      text: TextSpan(text: text, style: style),
       textDirection: TextDirection.ltr,
       textScaler: scaler,
       strutStyle: _strut(style),
     );
     final lineHeight = measure.preferredLineHeight;
+    final requiredLines = text != null && width != null && width > 0
+        ? (measure..layout(maxWidth: width)).computeLineMetrics().length
+        : 4;
     measure.dispose();
     final padding = _verticalPadding * 2;
     final lines = ((availableHeight - padding) / lineHeight).floor().clamp(
       0,
-      4,
+      requiredLines.clamp(0, 4),
     );
     return lines == 0 ? 0 : lineHeight * lines + padding;
   }

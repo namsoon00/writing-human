@@ -585,7 +585,9 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         ).copyWith(height: 1.35);
         final lineHeight = scaler.scale(style.fontSize) * 1.8;
         final visiblePadding = padding.copyWith(
-          top: hasChosenGuide && keyboardVisible
+          top: daily && hasChosenGuide
+              ? math.min(16.0, paperHeight / 10)
+              : hasChosenGuide && keyboardVisible
               ? math.min(
                   writingPagePadding(
                     Size(constraints.maxWidth, paperHeight),
@@ -600,12 +602,22 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
           paperHeight * .34,
           math.max(0.0, paperHeight - minimumWritingHeight),
         );
-        final referenceHeight = showInlineGuide || !hasChosenGuide
+        final referenceHeight =
+            showInlineGuide || source == null || !source.canTranscribe
             ? 0.0
             : TranscriptionReference.heightForText(
                 style: referenceStyle,
                 scaler: scaler,
                 availableHeight: referenceBudget,
+                text: daily
+                    ? source.text
+                          .substring(
+                            source.writingRange?.start ?? 0,
+                            source.writingRange?.end,
+                          )
+                          .trimLeft()
+                    : null,
+                width: constraints.maxWidth - writingMargins.horizontal,
               );
         final canCenter =
             hasChosenGuide &&
@@ -614,7 +626,9 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             paperHeight / 2 >=
                 referenceHeight + lineHeight + visiblePadding.bottom;
         final writingCenter = canCenter
-            ? paperHeight / 2 - visiblePadding.top
+            ? paperHeight / 2 -
+                  visiblePadding.top -
+                  (daily ? referenceHeight : 0)
             : null;
         if (scroll.writingCenter != writingCenter) {
           scroll.writingCenter = writingCenter;
@@ -814,6 +828,25 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             ),
           ],
         );
+        final reference = source == null || referenceHeight <= 0
+            ? null
+            : Padding(
+                padding: writingMargins,
+                child: SizedBox(
+                  height: referenceHeight,
+                  child: TranscriptionReference(
+                    key: const ValueKey('transcription-reference'),
+                    original: source,
+                    onOpen: _composing ? null : _showPageOriginals,
+                    comparison: _comparison,
+                    sourceOffset: sourceOffset,
+                    startOffset: start,
+                    endOffset: end,
+                    controller: text,
+                    style: referenceStyle,
+                  ),
+                ),
+              );
         return Padding(
           padding: EdgeInsets.only(
             bottom: math.min(overlap, constraints.maxHeight),
@@ -821,6 +854,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (daily && reference != null) reference,
               Expanded(
                 child: PaperTextZoom(
                   enabled: widget.onFontSizeChanged != null && !marking,
@@ -830,24 +864,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                   child: writing,
                 ),
               ),
-              if (source != null && referenceHeight > 0)
-                Padding(
-                  padding: writingMargins,
-                  child: SizedBox(
-                    height: referenceHeight,
-                    child: TranscriptionReference(
-                      key: const ValueKey('transcription-reference'),
-                      original: source,
-                      onOpen: _composing ? null : _showPageOriginals,
-                      comparison: _comparison,
-                      sourceOffset: sourceOffset,
-                      startOffset: start,
-                      endOffset: end,
-                      controller: text,
-                      style: referenceStyle,
-                    ),
-                  ),
-                ),
+              if (!daily && reference != null) reference,
             ],
           ),
         );

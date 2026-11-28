@@ -1334,6 +1334,35 @@ void main() {
     );
   }
 
+  testWidgets('The catalog starts with short works and can show all lengths', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    await open(tester, store, FakeIntake());
+    await openRegistration(tester);
+    await openSourceSearch(tester);
+    final short = find.byKey(const ValueKey('source-catalog-short'));
+    final query = find.byKey(const ValueKey('source-catalog-query'));
+    final longPoem = find.byKey(const ValueKey('wikisource-work-1362'));
+
+    expect(tester.widget<FilterChip>(short).selected, isTrue);
+    await tester.enterText(query, '가갸날');
+    await tester.pumpAndSettle();
+    expect(longPoem, findsNothing);
+    expect(find.textContaining('짧은 작품이 없어요.'), findsOneWidget);
+
+    await tester.tap(short);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilterChip>(short).selected, isFalse);
+    expect(longPoem, findsOneWidget);
+    expect(
+      tester.widget<OriginalListItem>(longPoem).subtitle,
+      contains('430자'),
+    );
+    expect(tester.widget<TextField>(query).controller!.text, '가갸날');
+    expect(store.data.records, isEmpty);
+  });
+
   testWidgets(
     'A catalog novel offers multiple excerpts and retries only the selected text',
     (tester) async {
@@ -1378,7 +1407,7 @@ void main() {
         await tester.tap(poemFilter);
         await tester.pumpAndSettle();
         expect(novel, findsNothing);
-        expect(find.text('다른 제목이나 작가로 찾거나 갈래를 바꿔 보세요.'), findsOneWidget);
+        expect(find.textContaining('짧은 작품이 없어요.'), findsOneWidget);
         await tester.tap(novelFilter);
         await tester.pumpAndSettle();
         expect(requests, isEmpty);
@@ -1388,8 +1417,6 @@ void main() {
         expect(card.subtitle, '현진건 · 소설 · 필사할 구절');
         expect(card.preview, startsWith('새침하게'));
         final short = find.byKey(const ValueKey('source-catalog-short'));
-        await tester.tap(short);
-        await tester.pumpAndSettle();
         expect(tester.widget<FilterChip>(short).selected, isTrue);
         await tester.tap(novel);
         await tester.pumpAndSettle();
@@ -1476,6 +1503,7 @@ void main() {
     await settleSourceSheets(tester);
     final saved = store.data.activeRecord!.originals.single;
     expect(saved.text, startsWith('“체셔 고양이님,”'));
+    expect(saved.text.length, lessThanOrEqualTo(300));
     expect(saved.text, isNot(contains('토끼 굴 속으로')));
     expect(saved.citation, contains('Dao Consulting (lib.txid.uk) 한국어판'));
     expect(

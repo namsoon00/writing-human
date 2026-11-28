@@ -284,7 +284,7 @@ class _SourceSearchState extends State<_SourceSearch> {
   bool _webSearch = false;
   ({WikisourceWork work, String? text, String error})? _catalogRetry;
   WikisourceGenre? _catalogGenre;
-  bool _catalogShort = false;
+  bool _catalogShort = true;
   _SearchMode _mode = _SearchMode.title;
   _SourceHit? _selected;
   _CatalogNovel? _novel;

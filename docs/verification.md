@@ -4575,3 +4575,12 @@ SHA256은 `53af53d59599a235428ff0b49b1f701134ddc66b2d508289e442e4c183533fde`로
   자세에 따라 뒤쪽 발이 가려질 수 있다. 검수한 탭에 콘솔 오류와 경고가 없었다.
   실제 iPhone·Android 기기는 미검증이다.
 - 최종 소스 `7f41002c21426071c89a6a8d5b72eec36bc2539b`의 [웹 배포 검사 46144777469](https://github.com/namsoon00/writing-human/actions/runs/46144777469)에서 Flutter, 음성 및 카페 Chrome 검사와 Pages 배포가 성공했다. 공개 Chrome의 390×844 화면에서 카페에서 뜰로 걸어가 명상 기본 자세와 양발을 확인했다. 공개 앱과 GPU 스크립트의 SHA-256은 로컬 웹 빌드와 일치했다. [공개 화면](evidence/20261128/cafe-posture/public-meditation.jpg)과 [파일 검증](evidence/20261128/cafe-posture/public-http.json)을 보관했다.
+
+## 걸을 때 높아진 3인칭 시점 · 2026-11-28
+
+- 포맷과 분석, 전체 Flutter 검사 422개와 보행 캡처 검사 1개가 통과했다. 로컬 Pages
+  빌드와 Chrome의 390×844 화면에서 카페와 뜰의 실제 발걸음을 확인했다. 실내와 뜰에서
+  시작·이동 중의 카메라 각도와 발 앞 바닥의 화면 위치를 검사했다. 초기 각도 제한을 더
+  넓힌 시도에서 벽 모서리 화면 검사가 실패해 최종 변경에는 기존 극단 각도 범위를 적용했다.
+  실제 iPhone·Android 기기는 미검증이다.
+- 최종 소스 `e877fdd9506c49b76342bc1c254e2e0cb00e8170`의 [웹 배포 검사 46147776228](https://github.com/namsoon00/writing-human/actions/runs/46147776228)가 성공했다. 공개 Chrome 390×844에서 [카페 실내 보행](evidence/20261128/cafe-walking-camera/public-walking.jpg)과 [뜰 보행](evidence/20261128/cafe-walking-camera/public-yard-walking.jpg)의 높은 기본 시점을 확인했다. 이 탭에서는 콘솔 오류와 경고가 없었다. 공개 앱 JS와 GPU 스크립트는 로컬 빌드와 SHA-256이 일치했다. [파일 검증](evidence/20261128/cafe-walking-camera/public-http.json)

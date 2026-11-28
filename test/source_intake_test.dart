@@ -2214,10 +2214,7 @@ void main() {
       await tester.ensureVisible(catalog);
       await tester.tap(catalog);
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('source-catalog-query')),
-        '동백꽃',
-      );
+      await tester.tap(find.byKey(const ValueKey('source-catalog-short')));
       await tester.pumpAndSettle();
       final title = find.text('동백꽃');
       await tester.ensureVisible(title);

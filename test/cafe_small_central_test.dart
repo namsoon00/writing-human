@@ -52,6 +52,31 @@ void main() {
     },
   );
 
+  test('The higher view follows walking indoors and in the yard', () {
+    for (final start in [CafeCamera.entrance, CafeCamera.courtyardEntrance]) {
+      final c = CafeViewController()
+        ..inCourtyard = start == CafeCamera.courtyardEntrance;
+      addTearDown(c.dispose);
+      c.updateCamera(start);
+      final standingPitch = c.viewCamera.pitch;
+      expect(standingPitch, lessThan(-.49));
+      final next = start.moved(0, .6);
+      c.advanceCamera(next, dt: .8, walking: true);
+      expect(c.avatar.stride, greaterThan(0));
+      final observer = c.viewCamera;
+      expect(observer.pitch, closeTo(standingPitch, .001));
+      expect(observer.position.y, greaterThan(1.65));
+      const phone = Size(390, 844);
+      final feet = CafeRenderer.project(c.avatar.origin, observer, phone)!;
+      final path = CafeRenderer.project(
+        c.avatar.origin + CafePoint(next.forward.x, 0, next.forward.z) * 1.5,
+        observer,
+        phone,
+      )!;
+      expect(path.dy, inInclusiveRange(80, feet.dy - 40));
+    }
+  });
+
   test('Small A leaves the garden visible and keeps grounded short legs', () {
     final c = CafeViewController();
     addTearDown(c.dispose);

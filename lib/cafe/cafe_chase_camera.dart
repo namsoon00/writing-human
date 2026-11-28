@@ -73,10 +73,15 @@ CafeCamera cafeChaseCamera(
       hands * .85 +
       seated * (1 - floor) * .42 +
       (math.pi - .63) * CafeBody.ease(floor);
-  var pitch = (actor.pitch * .42 - .27 - seated * .055 - floor * .055).clamp(
-    -.66,
-    .07,
-  );
+  // Standing and walking share a higher view so stopping doesn't move
+  // the camera. Settle into the closer framing when sitting or holding an item.
+  final raiseGaze = CafeBody.ease(actor.pitch / .60);
+  final lowerGaze = (-actor.pitch / .72).clamp(0.0, 1.0);
+  final walkingTilt =
+      .23 * (1 - seated) * (1 - hands) * (1 - raiseGaze) * (1 - lowerGaze);
+  var pitch =
+      (actor.pitch * .42 - .27 - seated * .055 - floor * .055 - walkingTilt)
+          .clamp(-.66, .07);
   final bounds = world.walkBounds.inflate(.11);
   final focus = CafePoint(
     rawFocus.x.clamp(bounds.left + .02, bounds.right - .02),

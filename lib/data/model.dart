@@ -271,6 +271,31 @@ class OriginalPhotoLine {
   }
 }
 
+enum ShelfDisplay { cover, spine, stack }
+
+typedef ShelfPlacement = ({int row, int order, ShelfDisplay display});
+
+ShelfPlacement? readShelfPlacement(Object? value) {
+  if (value == null) return null;
+  if (value case {
+    'row': final int row,
+    'order': final int order,
+    'display': final String name,
+  } when row >= 0 && order >= 0) {
+    final display = ShelfDisplay.values
+        .where((item) => item.name == name)
+        .firstOrNull;
+    if (display != null) return (row: row, order: order, display: display);
+  }
+  throw const FormatException('책장 배치를 읽을 수 없습니다.');
+}
+
+Json shelfPlacementJson(ShelfPlacement placement) => {
+  'row': placement.row,
+  'order': placement.order,
+  'display': placement.display.name,
+};
+
 class Book {
   const Book({
     required this.id,
@@ -279,11 +304,13 @@ class Book {
     this.owner = '',
     this.coverIndex,
     this.paperIndex,
+    this.shelfPlacement,
     this.detailOverrides = const {},
     this.originals = const [],
   });
   final String id, title, author, owner;
   final int? coverIndex, paperIndex;
+  final ShelfPlacement? shelfPlacement;
   final Map<BookDetailKind, BookDetailChoice> detailOverrides;
   final List<RegisteredOriginal> originals;
   Book copy({
@@ -292,6 +319,7 @@ class Book {
     int? coverIndex,
     int? paperIndex,
     bool useDefaultPaper = false,
+    ShelfPlacement? shelfPlacement,
     Map<BookDetailKind, BookDetailChoice>? detailOverrides,
     List<RegisteredOriginal>? originals,
   }) => Book(
@@ -301,6 +329,7 @@ class Book {
     owner: owner ?? this.owner,
     coverIndex: coverIndex ?? this.coverIndex,
     paperIndex: useDefaultPaper ? null : paperIndex ?? this.paperIndex,
+    shelfPlacement: shelfPlacement ?? this.shelfPlacement,
     detailOverrides: detailOverrides ?? this.detailOverrides,
     originals: originals ?? this.originals,
   );
@@ -311,6 +340,8 @@ class Book {
     'owner': owner,
     if (coverIndex != null) 'coverIndex': coverIndex,
     if (paperIndex != null) 'paperIndex': paperIndex,
+    if (shelfPlacement != null)
+      'shelfPlacement': shelfPlacementJson(shelfPlacement!),
     if (detailOverrides.isNotEmpty)
       'detailOverrides': {
         for (final kind in BookDetailKind.values)
@@ -334,6 +365,7 @@ class Book {
       owner: j['owner'] as String? ?? '',
       coverIndex: cover,
       paperIndex: paper,
+      shelfPlacement: readShelfPlacement(j['shelfPlacement']),
       detailOverrides: j.containsKey('detailOverrides')
           ? readDetailOverrides(j['detailOverrides'])
           : const {},

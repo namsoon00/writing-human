@@ -11,6 +11,7 @@ import 'search_completions.dart';
 import 'book_details.dart';
 import 'book_appearance.dart';
 import 'bookshelf.dart';
+import 'shelf_organizer.dart';
 import 'reading_details.dart';
 import 'read_aloud_screen.dart';
 import 'new_book_dialog.dart';
@@ -588,6 +589,15 @@ class _CollectionSheetState extends State<CollectionSheet> {
                   onPressed: returnToShelfOnBack ? _showShelf : null,
                 ),
                 if (topLevel) ...[
+                  if (shelf && !showSearch)
+                    IconButton(
+                      tooltip: '책장 정리',
+                      onPressed: () => showShelfOrganizer(context, c),
+                      icon: const Icon(
+                        CupertinoIcons.slider_horizontal_3,
+                        size: 19,
+                      ),
+                    ),
                   Expanded(child: PaperPanelTitle(shelf ? '책장' : '내 글')),
                   if (shelf && !showSearch && widget.onSettings != null)
                     IconButton(
@@ -740,9 +750,13 @@ class _CollectionSheetState extends State<CollectionSheet> {
                     controller: c,
                     scrollController: query.trim().isEmpty ? shelfScroll : null,
                     query: query,
-                    onOpen: _openBook,
-                    onWrite: () => widget.onNewWriting(null),
-                    onPractice: _openPractice,
+                    onOpen: (book) {
+                      if (book.id == c.practiceBook.id) {
+                        _openPractice();
+                      } else {
+                        _openBook(book);
+                      }
+                    },
                   )
                 : topLevel || showingPractice
                 ? _writingSheets(
@@ -780,7 +794,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
             child: PaperPanel(
               color: book == null
                   ? shelf
-                        ? const Color(0xffeee0cd)
+                        ? const Color(0xfff7f2e8)
                         : const Color(0xffe8dbca)
                   : bookPaper,
               grainOpacity: book == null

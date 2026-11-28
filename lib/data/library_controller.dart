@@ -619,6 +619,24 @@ class LibraryController extends ChangeNotifier {
     );
   }
 
+  void saveShelfPlacements(Map<String, ShelfPlacement> placements) {
+    if (_disposed || placements.isEmpty) return;
+    final books = [
+      ...library.books,
+      if (placements.containsKey(defaultPracticeBook.id) &&
+          !library.books.any((book) => book.id == defaultPracticeBook.id))
+        defaultPracticeBook,
+    ];
+    _publish(
+      library.copy(
+        books: [
+          for (final book in books)
+            book.copy(shelfPlacement: placements[book.id]),
+        ],
+      ),
+    );
+  }
+
   Future<bool> saveBookAppearance(
     String id, {
     int? coverIndex,

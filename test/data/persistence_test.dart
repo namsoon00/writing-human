@@ -351,6 +351,8 @@ void main() {
       );
       c.editPage(first, '중간 수정', 2, 2, 0);
       c.editPage(first, '', 0, 0, 0);
+      const placement = (row: 2, order: 0, display: ShelfDisplay.spine);
+      c.saveShelfPlacements({bookId: placement});
       await c.settled;
       expect(c.saveError, isNull);
       await store.close();
@@ -362,6 +364,7 @@ void main() {
       );
       final data = await reopened.load();
       expect(data.books.single.id, bookId);
+      expect(data.books.single.shelfPlacement, placement);
       expect(data.records.single.bookId, bookId);
       expect(data.pages.length, 2);
       expect(data.pages.first.text, '');

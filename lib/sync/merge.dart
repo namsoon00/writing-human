@@ -230,6 +230,11 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
         owner: _field(old.owner, b.owner, r.owner),
         coverIndex: _field(old.coverIndex, b.coverIndex, r.coverIndex),
         paperIndex: _field(old.paperIndex, b.paperIndex, r.paperIndex),
+        shelfPlacement: _field(
+          old.shelfPlacement,
+          b.shelfPlacement,
+          r.shelfPlacement,
+        ),
         detailOverrides: _mergeDetailOverrides(
           old.detailOverrides,
           b.detailOverrides,
@@ -244,6 +249,7 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
       books[b.id] = r == null
           ? b
           : b.copy(
+              shelfPlacement: b.shelfPlacement ?? r.shelfPlacement,
               detailOverrides: _mergeDetailOverrides(
                 const {},
                 b.detailOverrides,

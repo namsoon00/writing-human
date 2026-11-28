@@ -272,6 +272,73 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Book arrangement saves the shelf and display and retries a failed save',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final store = MemoryStore()
+        ..data = const Library(
+          books: [
+            Book(id: 'a', title: '두고 읽는 책'),
+            Book(id: 'b', title: '옮길 책'),
+          ],
+          records: [WritingRecord(id: 'r', bookId: 'a', title: '필사')],
+          pages: [
+            WritingPage(id: 'p', recordId: 'r', number: 1, text: '쓰던 문장'),
+          ],
+          activePageId: 'p',
+          writing: true,
+        );
+      await tester.pumpWidget(WritingHumanApp(store: store));
+      await tester.pumpAndSettle();
+      await shelf(tester);
+      await tester.tap(find.byTooltip('책장 정리'));
+      await tester.pumpAndSettle();
+      await tester.tap(cover('b'));
+      await tester.pumpAndSettle();
+
+      store.fail = true;
+      await tester.tap(find.text('눕혀 놓기').hitTestable());
+      await tester.pumpAndSettle();
+      expect(store.data.books.last.shelfPlacement, isNull);
+      expect(find.text('책장 배치를 저장하지 못했어요.'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('책장 정리'), findsOneWidget);
+
+      store.fail = false;
+      await tester.tap(find.text('다시 저장').hitTestable());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('shelf-destination')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('새 선반').hitTestable());
+      await tester.pumpAndSettle();
+      final saved = store.data.books.singleWhere((book) => book.id == 'b');
+      expect(saved.shelfPlacement, (
+        row: 2,
+        order: 0,
+        display: ShelfDisplay.stack,
+      ));
+      expect(store.data.activePage!.text, '쓰던 문장');
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('책장 정리'), findsNothing);
+      await tester.scrollUntilVisible(cover('b'), 175, scrollable: scroll);
+      await Scrollable.ensureVisible(tester.element(cover('b')), alignment: .5);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(cover('b')).height, 48);
+      await tester.tap(cover('b'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('book-contents-b')), findsOneWidget);
+      expect(store.data.activePageId, 'p');
+    },
+  );
+
   testWidgets('A full shelf scrolls in rows and searches book titles', (
     tester,
   ) async {
@@ -292,22 +359,24 @@ void main() {
     await tester.pumpAndSettle();
     await shelf(tester);
     expect(find.text('이어 쓰기'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('shelf-recent')));
+    await tester.tap(cover('b1'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('shelf-recent')), findsNothing);
+    expect(cover('b1'), findsNothing);
     expect(store.data.activePageId, 'p');
     expect(find.byKey(const ValueKey('book-contents-b1')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
     await tester.pumpAndSettle();
-    expect(find.text('모든 책'), findsOneWidget);
+    expect(find.text('최근 책'), findsNothing);
+    expect(find.text('다른 책'), findsNothing);
     expect(
-      tester.getTopLeft(cover('b1')).dy,
       tester.getTopLeft(cover('b2')).dy,
+      greaterThan(tester.getTopLeft(cover('b1')).dy),
     );
     expect(
       tester.getTopLeft(cover('b3')).dy,
-      greaterThan(tester.getTopLeft(cover('b2')).dy),
+      tester.getTopLeft(cover('b2')).dy,
     );
+    expect(tester.getSize(cover('b2')).width, greaterThanOrEqualTo(48));
     await tester.scrollUntilVisible(cover('b16'), 235, scrollable: scroll);
     expect(cover('b16'), findsOneWidget);
     await tester.tap(find.byTooltip('책 검색'));

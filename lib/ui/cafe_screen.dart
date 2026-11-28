@@ -39,6 +39,7 @@ class CafeScreen extends StatefulWidget {
     this.pastWriting,
     this.onOpenPastWriting,
     this.onTranscribe,
+    this.hasDailyWriting = false,
     this.soundscape,
   });
   final CafeSoundOutput? soundscape;
@@ -57,7 +58,7 @@ class CafeScreen extends StatefulWidget {
   final List<Book> books;
   final String currentWritingLabel;
   final CafeSeat? initialSeat;
-  final bool saveFailed;
+  final bool saveFailed, hasDailyWriting;
   final Future<bool> Function(CafeSeat seat, String? bookId) onWrite;
   final VoidCallback onLeave, onRetry;
   final Future<void> Function(String? bookId)? onTools;
@@ -71,6 +72,8 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   bool lastCourtyard = false;
   bool showIntro = true;
   bool ritualOpening = false;
+  CafeSeat? _dailySeat;
+  late final _daily = CafeEditorial.daily(moment);
   CafeSentence? retrySentence;
   late final moment = widget.moment ?? DateTime.now();
   String? calmHint;
@@ -715,7 +718,44 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
   }
 
+  CafeSeat get _favoriteWritingSeat =>
+      CafeSeat.values
+          .where((s) => s != CafeSeat.garden && s.name == view.space.home.seat)
+          .firstOrNull ??
+      CafeSeat.window;
+
+  Future<void> _openDailyCard() async {
+    if (roomLoading ||
+        roomLoadFailed ||
+        roomSaving ||
+        opening ||
+        widget.saveFailed ||
+        view.travelling ||
+        view.using) {
+      return;
+    }
+    view.inspect(null);
+    final seat = view.seat;
+    if (seat != null && seat != CafeSeat.garden) {
+      if (!await _putDown() || !mounted || view.seat != seat) return;
+      setState(() => _dailySeat = seat);
+      await _startSentence(_daily);
+      return;
+    }
+    final target = _favoriteWritingSeat;
+    if (await _goToSeat(target, chair: view.space.home.chair) &&
+        mounted &&
+        view.seat == target) {
+      setState(() {
+        _dailySeat = target;
+        calmHint = null;
+      });
+    }
+  }
+
   Widget _arrivalNote() {
+    final seated = view.seat != null && view.seat != CafeSeat.garden;
+    final dailyAtSeat = _dailySeat != null && _dailySeat == view.seat;
     if (editing ||
         opening ||
         dialogOpen ||
@@ -723,33 +763,54 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         view.using ||
         view.heldId != null ||
         view.contextId != null ||
-        view.seat != null ||
-        !showIntro) {
+        (!showIntro && !dailyAtSeat)) {
       return const SizedBox.shrink();
     }
-    final favorite = CafeSeat.values
-        .where((s) => s.name == view.space.home.seat)
-        .firstOrNull;
-    return Wrap(
+    final enabled = !roomLoading && !roomLoadFailed && !roomSaving;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        TextButton(
-          key: const ValueKey('cafe-homecoming'),
-          onPressed: roomLoading || roomLoadFailed || roomSaving
-              ? null
-              : () => _openRitual('arrival'),
-          child: Text(
-            favorite == null
-                ? '오늘은 한 줄만 남겨도 좋아요.'
-                : '${favorite.label}에 다시 앉아봐요.',
+        if (widget.onTranscribe != null)
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 296),
+            child: TextButton(
+              key: const ValueKey('cafe-today'),
+              onPressed: enabled && !widget.saveFailed ? _openDailyCard : null,
+              style: TextButton.styleFrom(
+                foregroundColor: brandInk,
+                backgroundColor: const Color(0xfaf8f1e4),
+                padding: const EdgeInsets.fromLTRB(15, 10, 15, 10),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  side: const BorderSide(color: Color(0xffd3c2a9)),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('오늘의 문장 · 쓰는 인간', style: TextStyle(fontSize: 12)),
+                  const SizedBox(height: 5),
+                  Text(
+                    _daily.text,
+                    style: const TextStyle(fontSize: 18, height: 1.46),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    seated
+                        ? (widget.hasDailyWriting ? '이어서 쓰기  ›' : '필사하기  ›')
+                        : '${_favoriteWritingSeat.label}에 앉기  ›',
+                    style: const TextStyle(fontSize: 13, height: 1.45),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ),
-        TextButton(
-          key: const ValueKey('cafe-today'),
-          onPressed: roomLoading || roomLoadFailed || roomSaving
-              ? null
-              : () => _openRitual('today'),
-          child: const Text('오늘의 문장'),
-        ),
+        if (!seated && showIntro)
+          TextButton(
+            key: const ValueKey('cafe-homecoming'),
+            onPressed: enabled ? () => _openRitual('arrival') : null,
+            child: const Text('잠시 쉬어 가기'),
+          ),
       ],
     );
   }
@@ -779,6 +840,10 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     if (id.startsWith('ritual.')) {
       if ((object.pivot - view.camera.position).length > 2) {
         setState(() => calmHint = '가까이 다가와 쪽지를 눌러 보세요.');
+        return true;
+      }
+      if (id.endsWith('.today') && widget.onTranscribe != null) {
+        unawaited(_openDailyCard());
         return true;
       }
       unawaited(
@@ -1633,6 +1698,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   void _viewChanged() {
     if (!mounted) return;
     if (!roomLoading) showIntro = false;
+    if (_dailySeat != null && _dailySeat != view.seat) _dailySeat = null;
     if (lastCourtyard != view.inCourtyard) {
       lastCourtyard = view.inCourtyard;
       unawaited(calmAudio.stop());
@@ -1754,6 +1820,10 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     if (!await _putDown() || !mounted) return;
     final seat = view.seat;
     if (opening || widget.saveFailed || seat == null) return;
+    if (_dailySeat == seat) {
+      await _startSentence(_daily);
+      return;
+    }
     setState(() {
       opening = true;
       error = null;
@@ -1968,7 +2038,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                   'arrival': '나의 자리',
                   'mood': '공간의 시간',
                   'ambience': '빛과 소리',
-                  'today': '오늘의 문장',
+                  'today': '기분별 문장',
                   'memory': '내가 남긴 문장',
                   'letter': '쓰는 인간의 쪽지',
                 }.entries)

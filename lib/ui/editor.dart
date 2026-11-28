@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import '../cafe/cafe_home.dart';
 import '../data/model.dart';
 import '../source/transcription_comparison.dart';
 import '../source/page_originals.dart';
@@ -528,6 +529,13 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
     final style = _zoomSize == null
         ? widget.style
         : widget.style.copy(fontSize: _zoomSize);
+    final daily = CafeEditorial.isDailyRecord(widget.page.recordId);
+    final bodyStyle = writingTextStyle(
+      style.fontIndex,
+      size: style.fontSize,
+      color: penColors[style.penIndex],
+      useDevelopmentTypeface: style.useDevelopmentTypeface,
+    );
     final tool = widget.paperTool;
     final marking = tool != PaperTool.writing;
     final stroke = tool == PaperTool.eraser
@@ -562,6 +570,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
         final selection = text.selection;
         final showInlineGuide =
+            !daily &&
             _comparison != null &&
             !keyboardVisible &&
             selection.isCollapsed &&
@@ -673,6 +682,10 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                       controller: text,
                       focus: focus,
                       enabled: style.penMotion,
+                      strokeStyle:
+                          daily && style.useDevelopmentTypeface && !marking
+                          ? bodyStyle
+                          : null,
                       child: TextField(
                         key: const ValueKey('page-text'),
                         controller: text,
@@ -692,12 +705,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                         autocorrect: false,
                         enableSuggestions: false,
                         contextMenuBuilder: _selectionMenu,
-                        style: writingTextStyle(
-                          style.fontIndex,
-                          size: style.fontSize,
-                          color: penColors[style.penIndex],
-                          useDevelopmentTypeface: style.useDevelopmentTypeface,
-                        ),
+                        style: bodyStyle,
                         cursorColor: brandInk,
                         cursorWidth: 1.2,
                         // Keep the native scroll viewport the height of the

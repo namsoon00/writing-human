@@ -3,22 +3,25 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import 'cafe_ink_stroke.dart';
 import 'editable_geometry.dart';
 
-/// Changes the opacity of the editable's own paint, without laying out
-/// another paragraph or modifying the input controller.
+/// Reveals new ink on the editable. The optional daily glyph and nib are
+/// paint-only, and can follow a committed syllable while the IME stays live.
 class InkReveal extends StatefulWidget {
   const InkReveal({
     super.key,
     required this.controller,
     required this.focus,
     required this.enabled,
+    this.strokeStyle,
     required this.child,
   });
 
   final TextEditingController controller;
   final FocusNode focus;
   final bool enabled;
+  final TextStyle? strokeStyle;
   final Widget child;
 
   @override
@@ -34,6 +37,20 @@ class _InkRevealState extends State<InkReveal>
   );
   late TextEditingValue _previous;
   TextRange? _range;
+  CafeInkStroke? _stroke;
+  Map<String, List<List<Offset>>>? _paths;
+  bool _loadingPaths = false;
+
+  Future<void> _loadPaths() async {
+    if (_loadingPaths || _paths != null || widget.strokeStyle == null) return;
+    _loadingPaths = true;
+    try {
+      final paths = await CafeInkStroke.load();
+      if (mounted) _paths = paths;
+    } catch (error) {
+      debugPrint('Could not load daily handwriting paths: $error');
+    }
+  }
 
   bool get _enabled =>
       widget.enabled &&
@@ -45,6 +62,7 @@ class _InkRevealState extends State<InkReveal>
     super.initState();
     _previous = widget.controller.value;
     widget.controller.addListener(_observe);
+    _loadPaths();
   }
 
   @override
@@ -56,7 +74,10 @@ class _InkRevealState extends State<InkReveal>
       widget.controller.addListener(_observe);
       _settle();
     }
-    if (!widget.enabled) _settle();
+    if (!widget.enabled || oldWidget.strokeStyle != widget.strokeStyle) {
+      _settle();
+      _loadPaths();
+    }
   }
 
   @override
@@ -67,6 +88,8 @@ class _InkRevealState extends State<InkReveal>
 
   void _settle() {
     _range = null;
+    _stroke?.dispose();
+    _stroke = null;
     _ink.value = 1;
   }
 
@@ -74,6 +97,10 @@ class _InkRevealState extends State<InkReveal>
     final before = _previous;
     final current = _previous = widget.controller.value;
     if (before == current) return;
+    if (widget.strokeStyle != null) {
+      _observeDaily(before, current);
+      return;
+    }
     if (!_enabled ||
         !widget.focus.hasFocus ||
         !current.selection.isCollapsed ||
@@ -105,12 +132,60 @@ class _InkRevealState extends State<InkReveal>
     final glyph = current.text.substring(start, end);
     if (glyph.trim().isEmpty || glyph.characters.length != 1) return;
     _range = TextRange(start: start, end: end);
+    _ink.duration = const Duration(milliseconds: 150);
+    _ink.forward(from: 0);
+  }
+
+  void _observeDaily(TextEditingValue before, TextEditingValue current) {
+    final wasAnimating = _ink.isAnimating;
+    _settle();
+    if (wasAnimating ||
+        !_enabled ||
+        !widget.focus.hasFocus ||
+        !current.selection.isCollapsed) {
+      return;
+    }
+    final previousComposing =
+        before.isComposingRangeValid && !before.composing.isCollapsed;
+    final composing =
+        current.isComposingRangeValid && !current.composing.isCollapsed;
+    final caret = current.selection.extentOffset;
+    final end = composing ? current.composing.start : caret;
+    final start = previousComposing
+        ? before.composing.start
+        : end - (current.text.length - before.text.length);
+    if ((!previousComposing && composing) ||
+        start < 0 ||
+        start >= end ||
+        end > current.text.length ||
+        !before.text.startsWith(current.text.substring(0, start))) {
+      return;
+    }
+    final previousEnd = previousComposing ? before.composing.end : start;
+    final currentEnd = composing ? current.composing.end : end;
+    if (previousEnd > before.text.length ||
+        before.text.substring(previousEnd) !=
+            current.text.substring(currentEnd)) {
+      return;
+    }
+    final glyph = current.text.substring(start, end);
+    final paths = _paths?[glyph];
+    if (paths == null) return;
+    _range = TextRange(start: start, end: end);
+    _stroke = CafeInkStroke(
+      glyph,
+      paths,
+      widget.strokeStyle!,
+      MediaQuery.textScalerOf(context),
+    );
+    _ink.duration = const Duration(milliseconds: 235);
     _ink.forward(from: 0);
   }
 
   @override
   void dispose() {
     widget.controller.removeListener(_observe);
+    _stroke?.dispose();
     _ink.dispose();
     super.dispose();
   }
@@ -125,7 +200,11 @@ class _InkRevealState extends State<InkReveal>
           : null;
       return _InkPaint(
         range: range,
-        opacity: 1 - .16 * (1 - Curves.easeOut.transform(_ink.value)),
+        stroke: range == null ? null : _stroke,
+        progress: _ink.value,
+        opacity: range != null && _stroke != null
+            ? .25 + .75 * Curves.easeInCubic.transform(_ink.value)
+            : 1 - .16 * (1 - Curves.easeOut.transform(_ink.value)),
         child: child,
       );
     },
@@ -133,34 +212,54 @@ class _InkRevealState extends State<InkReveal>
 }
 
 class _InkPaint extends SingleChildRenderObjectWidget {
-  const _InkPaint({required this.range, required this.opacity, super.child});
+  const _InkPaint({
+    required this.range,
+    required this.opacity,
+    required this.stroke,
+    required this.progress,
+    super.child,
+  });
   final TextRange? range;
-  final double opacity;
+  final double opacity, progress;
+  final CafeInkStroke? stroke;
 
   @override
   _RenderInkPaint createRenderObject(BuildContext context) =>
-      _RenderInkPaint(range, opacity);
+      _RenderInkPaint(range, opacity, stroke, progress);
 
   @override
   void updateRenderObject(BuildContext context, _RenderInkPaint renderObject) {
-    renderObject.update(range, opacity);
+    renderObject.update(range, opacity, stroke, progress);
   }
 }
 
 class _RenderInkPaint extends RenderProxyBox {
-  _RenderInkPaint(this._range, this._opacity);
+  _RenderInkPaint(this._range, this._opacity, this._stroke, this._progress);
 
   TextRange? _range;
-  double _opacity;
+  double _opacity, _progress;
+  CafeInkStroke? _stroke;
 
   @override
   bool get alwaysNeedsCompositing => _range != null;
 
-  void update(TextRange? range, double opacity) {
-    if (_range == range && _opacity == opacity) return;
+  void update(
+    TextRange? range,
+    double opacity,
+    CafeInkStroke? stroke,
+    double progress,
+  ) {
+    if (_range == range &&
+        _opacity == opacity &&
+        _stroke == stroke &&
+        _progress == progress) {
+      return;
+    }
     if ((_range == null) != (range == null)) markNeedsCompositingBitsUpdate();
     _range = range;
     _opacity = opacity;
+    _stroke = stroke;
+    _progress = progress;
     markNeedsPaint();
   }
 
@@ -197,6 +296,12 @@ class _RenderInkPaint extends RenderProxyBox {
             ..blendMode = BlendMode.dstIn;
           layer = mask;
           context.pushLayer(mask, super.paint, offset);
+          _stroke?.paint(
+            context.canvas,
+            rect.shift(offset),
+            offset & size,
+            _progress,
+          );
           return;
         }
       }

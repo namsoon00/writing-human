@@ -139,6 +139,7 @@ flutter:
     - assets/audio/signalsmith-code-license.txt
     - assets/audio/dsp/
     - assets/fonts/WritingHumanDevelopment-info.json
+    - assets/fonts/cafe-ink-paths.json
     - assets/fonts/NanumPenScript-OFL.txt
 
   fonts:

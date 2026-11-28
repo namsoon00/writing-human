@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:writing_human/cafe/cafe_home.dart';
+import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/data/demo_store.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/main.dart';
+import 'package:writing_human/ui/cafe_scene.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
+import 'package:writing_human/ui/transcription_reference.dart';
 
 class _FailLibrary extends DemoStore {
   bool reject = false;
@@ -28,6 +32,68 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
   }
+
+  testWidgets('today opens at the window and resumes the same saved page', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final store = DemoStore();
+    await tester.pumpWidget(WritingHumanApp(store: store));
+    await tester.pumpAndSettle();
+    final today = CafeEditorial.daily(DateTime.now());
+    final card = find.byKey(const ValueKey('cafe-today'));
+
+    Future<void> visit() async {
+      await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('open-cafe')));
+      await tester.pumpAndSettle();
+      expect(card, findsOneWidget);
+      expect(
+        find.descendant(of: card, matching: find.text(today.text)),
+        findsOneWidget,
+      );
+    }
+
+    await visit();
+    final earlier = await store.load();
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<CafeScene>(find.byType(CafeScene)).controller.seat,
+      CafeSeat.window,
+    );
+    expect((await store.load()).records.length, earlier.records.length);
+    expect(find.text('필사하기  ›'), findsOneWidget);
+
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    expect(find.byType(CafeScreen), findsNothing);
+    expect(find.byType(TranscriptionReference), findsOneWidget);
+    final newPage = (await store.load()).activePage!;
+    expect(newPage.recordId, today.id);
+    expect(newPage.passages.single.source, today.text);
+    final editor = find.byKey(const ValueKey('page-text'));
+    await tester.enterText(editor, '창가에 앉아 한 줄을 남겼다.');
+    await tester.pumpAndSettle();
+
+    await visit();
+    expect(find.text('이어서 쓰기  ›'), findsOneWidget);
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    final reopened = await store.load();
+    expect(reopened.activePageId, newPage.id);
+    expect(reopened.activePage!.text, '창가에 앉아 한 줄을 남겼다.');
+    expect(reopened.records.length, earlier.records.length + 1);
+    final tomorrow = CafeEditorial.daily(
+      DateTime.now().add(const Duration(days: 1)),
+    );
+    expect(tomorrow.id, isNot(today.id));
+    expect(tomorrow.text, isNot(today.text));
+    await close(tester);
+  });
 
   testWidgets(
     'a selected editorial sentence is atomically attached to a new writing while the old text is preserved',

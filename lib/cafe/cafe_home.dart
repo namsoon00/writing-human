@@ -98,6 +98,48 @@ class CafeEditorial {
   ).difference(DateTime.utc(2026)).inDays;
   static CafeSentence today(DateTime date, int topic) =>
       sentences[topic * 2 + day(date) % 2];
+  // The daily card is independent of the optional mood-based collection.
+  static const dailyLines = [
+    '한 줄을 쓰는 동안 창밖의 빛이 조금 옮겨 갔다.',
+    '오늘 다 하지 못한 일은 오늘의 나를 다 말해 주지 않는다.',
+    '빈 종이에는 아직 아무것도 서두를 이유가 없다.',
+    '좋아하는 문장 곁에 오늘의 나를 잠시 놓아두었다.',
+    '빛이 머문 자리에서 평범한 하루의 모서리가 반짝였다.',
+    '잠깐 멈춘 자리에도 내가 지나온 시간이 조용히 쌓여 있다.',
+    '가만히 귀를 기울이니 먼 곳의 소리가 가까워졌다.',
+    '오래 덮어 둔 책도 펼친 자리에서 다시 시작된다.',
+    '천천히 읽은 문장은 집에 가는 길에도 따라왔다.',
+    '차가 식어 가는 동안 마음은 제 온도로 돌아왔다.',
+    '책갈피가 꽂힌 곳에 어제의 생각이 남아 있었다.',
+    '다음 문장은 지금의 내가 골라도 좋다.',
+    '아침에 놓친 빛이 저녁 창에 와 있었다.',
+    '한 단어를 오래 바라보니 하루가 조금 넓어졌다.',
+    '마지막 한 줄은 다 쓰고도 한동안 덮지 않았다.',
+    '창문을 열자 바람이 방 한쪽에 남은 말을 데려갔다.',
+    '돌아오는 길에 나무의 그림자가 먼저 보였다.',
+    '오늘은 마침표 뒤의 빈 곳이 마음에 들었다.',
+    '오래된 종이에서는 책을 펼치던 날의 냄새가 났다.',
+    '빗소리를 듣다 보니 읽던 문장을 다시 읽게 되었다.',
+    '잊고 있던 문장이 평범한 날의 한가운데 떠올랐다.',
+    '아무것도 적지 않은 줄도 책을 펼쳐 둔 시간이었다.',
+    '펼친 책 위로 오후의 그늘이 한 장 더 얹혔다.',
+    '한 문장을 옮겨 쓰고 나니 차를 마실 틈이 생겼다.',
+  ];
+
+  static CafeSentence daily(DateTime date) {
+    final stamp =
+        '${date.year}-${date.month.toString().padLeft(2, '0')}-'
+        '${date.day.toString().padLeft(2, '0')}';
+    return CafeSentence(
+      'cafe-daily-$stamp',
+      '오늘의 문장',
+      dailyLines[day(date) % dailyLines.length],
+    );
+  }
+
+  static bool isDailyRecord(String id) =>
+      RegExp(r'^cafe-daily-\d{4}-\d{2}-\d{2}(-\d+)?$').hasMatch(id);
+
   static const letters = [
     '오늘의 쪽지\n\n아무것도 끝내지 않아도 이 자리에 앉아 있어도 좋아요.\n창밖을 잠깐 바라보다가 마음에 남는 한 줄이 있다면 그때 노트를 펼쳐요.',
     '다시 펼친 자리\n\n오래 자리를 비워도 쓰던 쪽은 기다릴 수 있어요.\n지난 문장부터 천천히 읽어 보세요. 이어질 말은 서두르지 않아도 괜찮아요.',

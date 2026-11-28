@@ -237,7 +237,7 @@ class _CafeRitualSheetState extends State<CafeRitualSheet> {
                   children: [
                     Expanded(
                       child: Text(switch (page) {
-                        'today' => '오늘의 문장',
+                        'today' => '기분별 문장',
                         'letter' => '쓰는 인간의 쪽지',
                         'mood' => '공간의 시간',
                         _ => '나를 기다리는 자리',

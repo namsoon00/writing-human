@@ -305,11 +305,11 @@ class _CafeSceneState extends State<CafeScene>
   Future<void> _refreshAtlas() async {
     final home = widget.controller.space.home,
         date = widget.moment ?? defaultMoment;
-    final key = '${CafeEditorial.day(date)}|${home.topic}|${home.pinned}';
+    final key = '${CafeEditorial.day(date)}|${home.pinned}';
     if (key == atlasKey) return;
     atlasKey = key;
     final generation = ++atlasGeneration;
-    final sentence = CafeEditorial.today(date, home.topic);
+    final sentence = CafeEditorial.daily(date);
     final recorder = ui.PictureRecorder();
     // All copies of a card share one small atlas. No manuscript is uploaded.
     final drawing = Canvas(recorder);
@@ -364,7 +364,7 @@ class _CafeSceneState extends State<CafeScene>
       text(bodies[row], 155, row == 2 ? 29 : 39, brandInk);
       text(
         row == 0
-            ? '쓰는 인간 · ${sentence.topic}'
+            ? sentence.citation
             : row == 1
             ? '아무것도 쓰지 않고 머물러도 좋아요.'
             : '나의 자리, 나의 문장',

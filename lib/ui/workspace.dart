@@ -34,6 +34,7 @@ import 'book_front_cover.dart';
 import 'book_details.dart';
 import 'page_read_preview.dart';
 import 'archive_sheet.dart';
+import '../cafe/cafe_home.dart';
 import '../cafe/cafe_visit.dart';
 import '../cafe/cafe_space.dart';
 import 'cafe_screen.dart';
@@ -773,6 +774,28 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     );
   }
 
+  WritingPage? _dailyCafePage(Library library, String dateId) {
+    final pages = library.pages.where(
+      (page) => page.recordId == dateId || page.recordId.startsWith('$dateId-'),
+    );
+    return pages.where((page) => page.id == library.activePageId).firstOrNull ??
+        pages.lastOrNull;
+  }
+
+  WritingPage _dailyCafeDraft(Library library, String dateId) {
+    final occupied = library.records.map((record) => record.id).toSet();
+    final purged = library.purgedPageIds.toSet();
+    var id = dateId;
+    for (
+      var suffix = 2;
+      occupied.contains(id) || purged.contains('$id-page');
+      suffix++
+    ) {
+      id = '$dateId-$suffix';
+    }
+    return WritingPage(id: '$id-page', recordId: id, number: 1);
+  }
+
   Future<void> _cafe() async {
     if (_openingCafe || _pageNavigationBusy || _accountLocked) return;
     if (_editorComposing || c.composing) {
@@ -802,6 +825,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             )
           : MemoryCafeSpaceStore();
       if (!mounted || c != owner || _accountLocked) return;
+      final moment = DateTime.now();
+      final daily = CafeEditorial.daily(moment);
       final pastWriting = _pastCafeWriting(owner.library);
       final sentenceDrafts =
           <String, ({WritingPage page, RegisteredOriginal original})>{};
@@ -811,6 +836,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           builder: (context, _) => CafeScreen(
             books: owner.library.books,
             spaceStore: roomStore,
+            moment: moment,
+            hasDailyWriting: _dailyCafePage(owner.library, daily.id) != null,
             currentWritingLabel: book?.title == null
                 ? (page.text.isEmpty ? '지금 펼친 빈 쪽' : '지금 쓰던 글')
                 : '${book!.title} · 지금 펼친 쪽',
@@ -861,57 +888,67 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   route?.isCurrent != true) {
                 return false;
               }
-              final targetBookId = selectedBookId ?? book?.id;
-              final key = '${targetBookId ?? ''}|${sentence.id}';
-              final candidate = sentenceDrafts.putIfAbsent(
-                key,
-                () => (
-                  page: _blank(),
-                  original: RegisteredOriginal(
-                    const Uuid().v4(),
-                    sentence.text,
-                    citation: sentence.citation,
-                    registeredAt: DateTime.now().millisecondsSinceEpoch,
-                  ),
-                ),
-              );
-              final origin = page;
-              var saved = false;
-              await _navigatePage(() async {
-                // Retrying a failed atomic save reuses its candidate. A completed
-                // retry must not create a second record or replace existing text.
-                if (owner.library.pages.any((p) => p.id == candidate.page.id)) {
-                  saved = owner.library.activePageId == candidate.page.id;
-                } else {
-                  saved = await owner.saveImportedTranscription(
+              final isDaily = sentence.id == daily.id;
+              final existing = isDaily
+                  ? _dailyCafePage(owner.library, daily.id)
+                  : null;
+              final String pageId;
+              if (existing != null) {
+                pageId = existing.id;
+                await _openPage(pageId, paperTurn: false);
+              } else {
+                final targetBookId = isDaily
+                    ? null
+                    : selectedBookId ?? book?.id;
+                final key = '${targetBookId ?? ''}|${sentence.id}';
+                final candidate = sentenceDrafts.putIfAbsent(key, () {
+                  final draft = isDaily
+                      ? _dailyCafeDraft(owner.library, daily.id)
+                      : _blank();
+                  return (
+                    page: draft,
+                    original: RegisteredOriginal(
+                      isDaily ? '${draft.recordId}-source' : const Uuid().v4(),
+                      sentence.text,
+                      citation: sentence.citation,
+                      registeredAt: DateTime.now().millisecondsSinceEpoch,
+                    ),
+                  );
+                });
+                pageId = candidate.page.id;
+                final looseRecordId = isDaily
+                    ? candidate.page.recordId
+                    : page.recordId;
+                await _navigatePage(() async {
+                  final saved = await owner.saveImportedTranscription(
                     draft: candidate.page,
                     bookId: targetBookId,
-                    looseRecordId: origin.recordId,
+                    looseRecordId: looseRecordId,
                     original: candidate.original,
                   );
-                }
-                if (saved && mounted) {
-                  setState(() {
-                    _bookLeaf = null;
-                    fresh = false;
-                    userFresh = false;
-                    draft = candidate.page;
-                    _cafeSeat = seat;
-                  });
-                }
-              }, paperTurn: false);
+                  if (saved && mounted) {
+                    setState(() {
+                      _bookLeaf = null;
+                      fresh = false;
+                      userFresh = false;
+                      draft = candidate.page;
+                    });
+                  }
+                }, paperTurn: false);
+              }
               await owner.settled;
-              if (!saved ||
-                  !mounted ||
+              if (!mounted ||
                   c != owner ||
                   _accountLocked ||
                   owner.saveError != null ||
+                  owner.library.activePageId != pageId ||
                   route?.isCurrent != true) {
                 return false;
               }
+              setState(() => _cafeSeat = seat);
               route!.navigator!.pop();
               await _finishWritingNavigation();
-              _focusTranscription(owner, candidate.page.id);
+              _focusTranscription(owner, pageId);
               return true;
             },
             saveFailed: owner.saveError != null,

@@ -9,9 +9,11 @@ class OriginalScene {
     this.description,
     this.illustration, {
     String? preview,
+    this.hasContext = true,
   }) : preview = preview ?? description;
 
   final String heading, description, illustration, preview;
+  final bool hasContext;
 
   static OriginalScene? forOriginal(RegisteredOriginal original) {
     if (!original.canTranscribe) return null;
@@ -77,7 +79,13 @@ class OriginalScene {
         lines.every((line) => _dialogueLine.hasMatch(line.trimLeft()))) {
       return OriginalScene(heading, '인물의 말이 이어지며 장면이 대화로 펼쳐져요.', _book);
     }
-    return OriginalScene(heading, '이 글만으로는 앞뒤 상황을 알기 어려워요.', _book);
+    return OriginalScene(
+      heading,
+      '이 글만으로는 앞뒤 상황을 알기 어려워요.',
+      _book,
+      preview: '맥락을 알기 어려워요.',
+      hasContext: false,
+    );
   }
 }
 

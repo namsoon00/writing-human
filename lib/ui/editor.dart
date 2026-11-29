@@ -721,7 +721,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                 fitScene(room - referenceHeight) ??
                 fitScene(room - referenceHeight, compact: true);
           }
-          if (sceneNote == null && !showInlineGuide) {
+          if (sceneNote == null && !showInlineGuide && scene.hasContext) {
             final oneReferenceLine = referenceFor(room, 1);
             if (oneReferenceLine > 0) {
               sceneNote = fitScene(room - oneReferenceLine, compact: true);

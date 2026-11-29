@@ -250,10 +250,12 @@ class CafeWorld {
   Iterable<CafeFace> plantFaces(
     CafeCamera camera, {
     Iterable<CafePlant>? source,
+    bool reducedDetail = false,
   }) sync* {
     final across = CafePoint(camera.right.x, 0, camera.right.z).normalized;
     for (final plant in source ?? plants) {
-      final nearPlant = (plant.base - camera.position).length < 4;
+      final nearPlant =
+          !reducedDetail && (plant.base - camera.position).length < 4;
       final nx =
               (plant.surface == CafeSurface.tree ||
                   plant.surface == CafeSurface.blossom)

@@ -144,6 +144,7 @@ class CafeRenderer extends CustomPainter {
     this.onTiming,
     this.cacheGeometry = true,
     this.detailCulling = true,
+    this.reducedDetail = false,
     this.viewportClip,
   });
   final ui.Image? letterAtlas;
@@ -169,10 +170,29 @@ class CafeRenderer extends CustomPainter {
   final bool allowPortal;
   final bool cacheGeometry;
   final bool detailCulling;
+  final bool reducedDetail;
   final ui.Image? blossom, lawn;
   final Rect? viewportClip;
   final void Function(CafeRenderTiming)? onTiming;
   static final _meshes = Expando<_SceneMesh>();
+  static final _textureTransform = Float64List.fromList([
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+  ]);
   final double time;
   final double lightTime;
   late final _lightFrame = CafeLightFrame(
@@ -567,6 +587,7 @@ class CafeRenderer extends CustomPainter {
     } else {
       canvas.drawColor(const Color(0xfff3eadb), BlendMode.srcOver);
     }
+    final focal = focalLength(size) * camera.lens;
     final faces = <_ProjectedFace>[];
     final portal = Path();
     var hasPortal = false;
@@ -596,14 +617,17 @@ class CafeRenderer extends CustomPainter {
     final distant = <String>{};
     final substitutes = <CafePlant>[];
     final pendingPlants = <CafeFace>[];
-    if (detailCulling && world.courtyard) {
+    final omitGrass = reducedDetail && world.courtyard;
+    if ((detailCulling || reducedDetail) && world.courtyard) {
       for (final obj in world.objects.values) {
         final isTree = obj.id.startsWith('garden.tree.');
         final isFlower = obj.id.startsWith('garden.flowers.');
         if (!isTree && !isFlower) continue;
         final delta = obj.pivot - camera.position;
         final distance2 = delta.x * delta.x + delta.z * delta.z;
-        if (distance2 <= (isTree ? 4.5 * 4.5 : 2.4 * 2.4)) continue;
+        if (!reducedDetail && distance2 <= (isTree ? 4.5 * 4.5 : 2.4 * 2.4)) {
+          continue;
+        }
         distant.add(obj.id);
         final h = isTree ? (obj.id.endsWith('.18') ? 2.55 : 2.30) : .36;
         final substitute = CafePlant(
@@ -644,9 +668,12 @@ class CafeRenderer extends CustomPainter {
     );
     var mesh = _meshes[world];
     final cacheHit =
-        cacheGeometry && mesh != null && mesh.matches(world.faces, distant);
+        cacheGeometry &&
+        mesh != null &&
+        mesh.omitGrass == omitGrass &&
+        mesh.matches(world.faces, distant);
     if (cacheGeometry && !cacheHit) {
-      mesh = _SceneMesh(world.faces, omit: distant);
+      mesh = _SceneMesh(world.faces, omit: distant, omitGrass: omitGrass);
       _meshes[world] = mesh;
     }
     final orderedHit = cacheGeometry && mesh!.orderKey == orderKey;
@@ -657,7 +684,11 @@ class CafeRenderer extends CustomPainter {
             ...avatar,
             ...world.weatherFaces(camera, time),
             ...world
-                .plantFaces(camera, source: [...world.plants, ...substitutes])
+                .plantFaces(
+                  camera,
+                  source: [...world.plants, ...substitutes],
+                  reducedDetail: reducedDetail,
+                )
                 .where(
                   (face) =>
                       (face.surface != CafeSurface.tree || tree != null) &&
@@ -698,11 +729,18 @@ class CafeRenderer extends CustomPainter {
       geometry = mesh.order!;
     } else {
       geometry = [
-        ...world.presentedFaces(
-          useCamera ?? camera,
-          use,
-          thirdPerson: useCamera != null,
-        ),
+        ...world
+            .presentedFaces(
+              useCamera ?? camera,
+              use,
+              thirdPerson: useCamera != null,
+            )
+            .where(
+              (face) =>
+                  !reducedDetail ||
+                  (!distant.contains(face.objectId) &&
+                      (!omitGrass || face.part != 'yard.grass.blade')),
+            ),
         ...changing,
       ];
     }
@@ -730,13 +768,12 @@ class CafeRenderer extends CustomPainter {
           if (vertices.every((v) => v.point.z < near)) continue;
           if (vertices.any((v) => v.point.z < near)) vertices = _clip(vertices);
           if (vertices.length >= 3) {
-            final f = focalLength(size) * camera.lens;
             portal.addPolygon(
               vertices
                   .map(
                     (v) => Offset(
-                      size.width / 2 + v.point.x * f / v.point.z,
-                      size.height / 2 - v.point.y * f / v.point.z,
+                      size.width / 2 + v.point.x * focal / v.point.z,
+                      size.height / 2 - v.point.y * focal / v.point.z,
                     ),
                   )
                   .toList(),
@@ -821,7 +858,6 @@ class CafeRenderer extends CustomPainter {
         var left = double.infinity, top = double.infinity;
         var rightEdge = double.negativeInfinity, bottom = rightEdge;
         var crossesNear = false;
-        final focal = focalLength(size) * camera.lens;
         for (final vertex in prepared) {
           final p = vertex.point;
           final x = p.x - eye.x, y = p.y - eye.y, z = p.z - eye.z;
@@ -866,7 +902,6 @@ class CafeRenderer extends CustomPainter {
         continue;
       }
       // Do not partition the thousands of surfaces outside the current view.
-      final focal = focalLength(size) * camera.lens;
       var left = double.infinity, top = double.infinity;
       var rightEdge = double.negativeInfinity, bottom = double.negativeInfinity;
       for (final v in vertices) {
@@ -894,58 +929,35 @@ class CafeRenderer extends CustomPainter {
     final projectMicros = watch?.elapsedMicroseconds ?? 0;
     final orderedFaces = cacheGeometry ? faces : _depthOrder(faces);
     final orderMicros = (watch?.elapsedMicroseconds ?? 0) - projectMicros;
-    final f = focalLength(size) * camera.lens;
     final paint = Paint()
       ..isAntiAlias = true
-      ..filterQuality = FilterQuality.medium;
+      ..filterQuality = reducedDetail
+          ? FilterQuality.low
+          : FilterQuality.medium;
     final shaders = <ui.Image, ui.ImageShader>{};
-    for (final image in {
-      wood,
-      walnut,
-      limestone,
-      woven,
-      knit,
-      plaster,
-      artwork,
-      gravel,
-      earth,
-      fieldstone,
-      tree,
-      flowers,
-      blossom,
-      lawn,
-      sign,
-      ...framedArt,
-      letterAtlas,
-    }) {
-      if (image == null) continue;
-      // Flutter 3.41.2 CanvasKit's CkImageShader.dispose() also disposes the
-      // exact Image handle passed to its constructor. Give it a dedicated
-      // clone so repaint cleanup cannot destroy CafeScene's original assets.
-      // Native dart:ui borrows the image and keeps its own underlying reference.
-      shaders[image] = ui.ImageShader(
-        kIsWeb ? image.clone() : image,
-        image == letterAtlas ||
-                image == sign ||
-                image == artwork ||
-                image == tree ||
-                image == flowers ||
-                image == blossom ||
-                framedArt.contains(image)
-            ? TileMode.clamp
-            : TileMode.repeated,
-        image == letterAtlas ||
-                image == sign ||
-                image == artwork ||
-                image == tree ||
-                image == flowers ||
-                image == blossom ||
-                framedArt.contains(image)
-            ? TileMode.clamp
-            : TileMode.repeated,
-        Float64List.fromList([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
-      );
+    ui.ImageShader? shaderFor(ui.Image? image) {
+      if (image == null) return null;
+      return shaders.putIfAbsent(image, () {
+        final clamp =
+            image == letterAtlas ||
+            image == sign ||
+            image == artwork ||
+            image == tree ||
+            image == flowers ||
+            image == blossom ||
+            framedArt.contains(image);
+        final mode = clamp ? TileMode.clamp : TileMode.repeated;
+        // CanvasKit disposes the handle passed to a shader. Native dart:ui
+        // keeps its own reference to the scene image.
+        return ui.ImageShader(
+          kIsWeb ? image.clone() : image,
+          mode,
+          mode,
+          _textureTransform,
+        );
+      });
     }
+
     // Batch only consecutive compatible surfaces, preserving painter order.
     // This avoids one CanvasKit bridge call per small chair/stone triangle.
     final positions = <Offset>[], uv = <Offset>[];
@@ -1015,6 +1027,7 @@ class CafeRenderer extends CustomPainter {
         onTiming: onTiming,
         cacheGeometry: cacheGeometry,
         detailCulling: detailCulling,
+        reducedDetail: reducedDetail,
         viewportClip: cacheGeometry ? portal.getBounds().intersect(clip) : null,
         letterAtlas: letterAtlas,
         camera: world.linkedCamera(camera),
@@ -1050,8 +1063,8 @@ class CafeRenderer extends CustomPainter {
       final projected = face.screen ??= [
         for (final v in face.vertices)
           Offset(
-            size.width / 2 + v.point.x * f / v.point.z,
-            size.height / 2 - v.point.y * f / v.point.z,
+            size.width / 2 + v.point.x * focal / v.point.z,
+            size.height / 2 - v.point.y * focal / v.point.z,
           ),
       ];
       var bounds = face.screenBounds;
@@ -1063,7 +1076,7 @@ class CafeRenderer extends CustomPainter {
         face.screenBounds = bounds;
       }
       if (!bounds!.overlaps(clip)) continue;
-      final shader = shaders[_texture(face.face)];
+      final shader = shaderFor(_texture(face.face));
       final aa = face.face.layer >= 2;
       if (shader != batchShader || aa != batchAA || positions.length > 12000) {
         flush();
@@ -1116,6 +1129,8 @@ class CafeRenderer extends CustomPainter {
       oldDelegate.avatar != avatar ||
       oldDelegate.allowPortal != allowPortal ||
       oldDelegate.cacheGeometry != cacheGeometry ||
+      oldDelegate.detailCulling != detailCulling ||
+      oldDelegate.reducedDetail != reducedDetail ||
       oldDelegate.viewportClip != viewportClip ||
       oldDelegate.time != time ||
       oldDelegate.lightTime != lightTime ||

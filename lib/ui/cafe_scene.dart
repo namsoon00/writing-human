@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/scheduler.dart';
@@ -73,6 +74,7 @@ class CafeScene extends StatefulWidget {
 
 class _CafeSceneState extends State<CafeScene>
     with TickerProviderStateMixin, WidgetsBindingObserver {
+  bool get _reducedDetail => defaultTargetPlatform == TargetPlatform.android;
   final focus = FocusNode(debugLabel: '카페 둘러보기');
   late final AnimationController travel;
   late final AnimationController useAnimation;
@@ -276,7 +278,8 @@ class _CafeSceneState extends State<CafeScene>
           final weather =
               widget.controller.world.weather != CafeWeather.clear &&
               widget.controller.space.atmosphere.weatherMotion;
-          calmResume = Timer(Duration(milliseconds: weather ? 45 : 180), () {
+          final delay = _reducedDetail ? 330 : (weather ? 45 : 180);
+          calmResume = Timer(Duration(milliseconds: delay), () {
             calmReady = true;
           });
         });
@@ -426,7 +429,8 @@ class _CafeSceneState extends State<CafeScene>
       final data = await rootBundle.load('assets/images/$name');
       final codec = await ui.instantiateImageCodec(
         data.buffer.asUint8List(),
-        targetWidth: width,
+        targetWidth: _reducedDetail ? math.min(width, 512) : width,
+        allowUpscaling: !_reducedDetail,
       );
       final frame = await codec.getNextFrame();
       codec.dispose();
@@ -1111,6 +1115,7 @@ class _CafeSceneState extends State<CafeScene>
                           onTiming: widget.onRenderTiming,
                           cacheGeometry: widget.cacheGeometry,
                           detailCulling: widget.detailCulling,
+                          reducedDetail: _reducedDetail,
                           letterAtlas: letterAtlas,
                           world: c.world,
                           use: c.useFrame,

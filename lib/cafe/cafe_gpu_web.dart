@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:js_interop';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -212,7 +213,10 @@ class _SurfaceState extends State<_Surface> {
       Float32List.fromList(c).toJS,
       size.width.toJS,
       size.height.toJS,
-      MediaQuery.devicePixelRatioOf(context).toJS,
+      (p.reducedDetail
+              ? math.min(MediaQuery.devicePixelRatioOf(context), 1.45)
+              : MediaQuery.devicePixelRatioOf(context))
+          .toJS,
       g.rooms(p).jsify(),
       g.id(p.use?.id).toJS,
       (watch.elapsedMicroseconds / 1000).toJS,

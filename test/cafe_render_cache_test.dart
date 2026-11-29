@@ -78,12 +78,18 @@ void main() {
         final picture = recorder.endRecording();
         final texture = await picture.toImage(8, 8);
         try {
-          Future<Uint8List> render(CafeCamera eye) => pixels(
+          Future<Uint8List> render(
+            CafeCamera eye, {
+            bool reduced = false,
+            void Function(CafeRenderTiming)? timing,
+          }) => pixels(
             CafeRenderer(
               world: world,
               camera: eye,
               tree: texture,
               allowPortal: false,
+              reducedDetail: reduced,
+              onTiming: timing,
             ),
           );
           final waiting = await pixels(

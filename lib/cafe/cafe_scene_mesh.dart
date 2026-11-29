@@ -307,26 +307,33 @@ List<_SceneFace> _sceneTriangles(Iterable<CafeFace> source) {
 }
 
 class _SceneMesh {
-  _SceneMesh(List<CafeFace> source, {Set<String> omit = const {}})
-    : originals = List.of(source),
-      omitted = Set.unmodifiable(omit) {
-    final layers = <int, List<_SceneFace>>{};
+  _SceneMesh(
+    List<CafeFace> source, {
+    Set<String> omit = const {},
+    this.omitGrass = false,
+  }) : originals = List.of(source),
+       omitted = Set.unmodifiable(omit) {
+    final layers = <int, List<CafeFace>>{};
     for (final face in source) {
       // Distant plants already have watercolor substitutes. Exclude their
       // detailed solids before building the BSP, rather than expanding and
       // splitting those hidden branches on every view through the wide bay.
-      if (omitted.contains(face.objectId)) continue;
+      if (omitted.contains(face.objectId) ||
+          (omitGrass && face.part == 'yard.grass.blade')) {
+        continue;
+      }
       if (face.garden) {
         portals.add(face);
         continue;
       }
-      layers.putIfAbsent(face.layer, () => []).addAll(_sceneTriangles([face]));
+      layers.putIfAbsent(face.layer, () => []).add(face);
     }
     for (final entry in layers.entries) {
-      roots[entry.key] = _sceneTree(entry.value);
+      roots[entry.key] = _sceneTree(_sceneTriangles(entry.value));
     }
   }
   final List<CafeFace> originals, portals = [];
+  final bool omitGrass;
   final Set<String> omitted;
   final roots = <int, _SceneNode?>{};
   Object? orderKey;
@@ -394,17 +401,24 @@ class _SceneMesh {
       node.expand();
       final plane = node.plane;
       if (plane == null) return;
-      final front = <_SceneFace>[], back = <_SceneFace>[], on = <_SceneFace>[];
-      for (final face in changing) {
-        switch (_sceneSide(face, plane)) {
-          case 0:
-            on.add(face);
-          case 1:
-            front.add(face);
-          case -1:
-            back.add(face);
-          case 2:
-            _sceneSplit(face, plane, front, back);
+      var front = const <_SceneFace>[];
+      var back = const <_SceneFace>[];
+      var on = const <_SceneFace>[];
+      if (changing.isNotEmpty) {
+        front = [];
+        back = [];
+        on = [];
+        for (final face in changing) {
+          switch (_sceneSide(face, plane)) {
+            case 0:
+              on.add(face);
+            case 1:
+              front.add(face);
+            case -1:
+              back.add(face);
+            case 2:
+              _sceneSplit(face, plane, front, back);
+          }
         }
       }
       final ahead = plane.normal.dot(eye) - plane.offset >= 0;

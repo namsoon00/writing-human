@@ -170,7 +170,7 @@ class CafeGpuGeometry {
           ? p.camera
           : p.world.linkedCamera(p.camera);
       final faces = <CafeFace>[
-        ...world.plantFaces(camera),
+        ...world.plantFaces(camera, reducedDetail: p.reducedDetail),
         ...world.lightFaces(camera),
         ...world.weatherFaces(camera, p.time),
         ...world.animatedFaces(

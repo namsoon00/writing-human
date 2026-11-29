@@ -599,23 +599,19 @@ class _CafeSceneState extends State<CafeScene>
         c.advanceUse(1);
         c.finishUse();
       } else {
-        final kind = c.useFrame?.kind;
+        final frame = c.useFrame;
+        final cup = c.world.objects[frame?.id]?.type == CafeItemType.cup;
         useAnimation.duration = Duration(
-          milliseconds: c.atWindowDesk
-              ? switch (kind) {
-                  CafeUseKind.sip => 660,
-                  CafeUseKind.refill => 1100,
-                  CafeUseKind.water => 1450,
-                  CafeUseKind.pickUp || CafeUseKind.putDown => 380,
-                  _ => 420,
-                }
-              : switch (kind) {
-                  CafeUseKind.sip ||
-                  CafeUseKind.water ||
-                  CafeUseKind.refill => 2200,
-                  CafeUseKind.pickUp || CafeUseKind.putDown => 1200,
-                  _ => 900,
-                },
+          milliseconds: switch (frame?.kind) {
+            CafeUseKind.sip => 1600,
+            CafeUseKind.refill => 2800,
+            CafeUseKind.water => 3200,
+            CafeUseKind.pickUp ||
+            CafeUseKind.putDown when c.atWindowDesk && cup => 700,
+            CafeUseKind.pickUp ||
+            CafeUseKind.putDown => c.atWindowDesk ? 380 : 1200,
+            _ => c.atWindowDesk ? 420 : 900,
+          },
         );
         useAnimation.forward(from: 0);
       }

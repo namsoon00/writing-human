@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -16,32 +15,6 @@ import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/cafe/cafe_world.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
-
-class _Audio implements CafeSoundOutput {
-  int starts = 0, stops = 0;
-  bool disposed = false;
-  bool reject = false;
-  Completer<void>? gate;
-  final frames = <CafeSoundFrame>[];
-  @override
-  Future<void> start() async {
-    starts++;
-    if (reject) throw StateError('injected audio failure');
-    await gate?.future;
-  }
-
-  @override
-  void update(CafeSoundFrame frame) => frames.add(frame);
-  @override
-  Future<void> stop() async {
-    stops++;
-  }
-
-  @override
-  Future<void> dispose() async {
-    disposed = true;
-  }
-}
 
 class _Store extends MemoryCafeSpaceStore {
   bool reject = false;
@@ -346,11 +319,7 @@ void main() {
     },
   );
 
-  Future<CafeViewController> open(
-    WidgetTester tester,
-    _Audio audio,
-    _Store store,
-  ) async {
+  Future<CafeViewController> open(WidgetTester tester, _Store store) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
@@ -363,7 +332,6 @@ void main() {
         home: CafeScreen(
           books: const [],
           currentWritingLabel: '지금 펼친 쪽',
-          soundscape: audio,
           spaceStore: store,
           onWrite: (_, _) async => true,
           onLeave: () {},
@@ -389,77 +357,53 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets(
-    'Sound selection survives the door, backgrounding and reopening',
-    (tester) async {
-      final audio = _Audio(), store = _Store();
-      final c = await open(tester, audio, store);
-      expect(audio.starts, 0);
-      await tester.tap(find.byTooltip('소리 켜기'));
-      await tester.pumpAndSettle();
-      expect(audio.starts, 1);
-      expect(audio.frames, isNotEmpty);
-      expect(store.value.soundEnabled, isTrue);
-      c.visit(CafeTarget.courtyard);
-      await tester.pumpAndSettle();
-      expect(c.inCourtyard, isTrue);
-      expect(audio.starts, 1);
-      expect(audio.stops, 0);
-      expect(find.byTooltip('소리 끄기'), findsOneWidget);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-      await tester.pump();
-      expect(audio.stops, 1);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await tester.pumpAndSettle();
-      expect(audio.starts, 2);
-      expect(find.byTooltip('소리 끄기'), findsOneWidget);
-      await end(tester);
-      expect(audio.disposed, isTrue);
-      final reopened = _Audio();
-      await open(tester, reopened, store);
-      expect(reopened.starts, 1);
-      await tester.tap(find.byTooltip('소리 끄기'));
-      await tester.pumpAndSettle();
-      expect(store.value.soundEnabled, isFalse);
-      await end(tester);
-      final muted = _Audio();
-      await open(tester, muted, store);
-      expect(muted.starts, 0);
-      await end(tester);
-    },
-  );
+  testWidgets('A saved audio mix stays silent on entry, travel and reopening', (
+    tester,
+  ) async {
+    final events = <String>[];
+    const channel = MethodChannel('xyz.luan/audioplayers');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      events.add(call.method);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final store = _Store()
+      ..value = const CafeSpace(
+        soundEnabled: true,
+        atmosphere: CafeAtmosphere(
+          weather: CafeWeather.rain,
+          melody: CafeMelody.paper,
+          environment: 1,
+          musicVolume: 1,
+          actions: 1,
+        ),
+      );
+    final legacy = store.value.encode();
+    final c = await open(tester, store);
+    c.visit(CafeTarget.courtyard);
+    await tester.pumpAndSettle();
+    expect(c.inCourtyard, isTrue);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    await end(tester);
+    await open(tester, store);
+    await mixer(tester);
+    expect(find.text('빛과 날씨'), findsOneWidget);
+    expect(find.byTooltip('소리 끄기'), findsNothing);
+    expect(find.byKey(const ValueKey('cafe-mix-listen')), findsNothing);
+    expect(events, isEmpty);
+    expect(store.value.encode(), legacy);
+    await end(tester);
+  });
 
   testWidgets(
-    'Master volume previews silently and survives a failed save retry',
+    'Weather and light settings retain a failed draft and can retry',
     (tester) async {
-      final audio = _Audio(), store = _Store();
-      await open(tester, audio, store);
-      await mixer(tester);
-      final finder = find.byKey(const ValueKey('cafe-master-volume'));
-      await tester.ensureVisible(finder);
-      final slider = tester.widget<Slider>(finder);
-      slider.onChanged!(.07);
-      await tester.pump();
-      expect(audio.starts, 0);
-      store.reject = true;
-      slider.onChangeEnd!(.07);
-      await tester.pumpAndSettle();
-      expect(store.value.atmosphere.volume, .20);
-      expect(tester.widget<Slider>(finder).value, .07);
-      store.reject = false;
-      await tester.tap(find.byKey(const ValueKey('cafe-atmosphere-retry')));
-      await tester.pumpAndSettle();
-      expect(store.value.atmosphere.volume, .07);
-      expect(audio.starts, 0);
-      await end(tester);
-    },
-  );
-
-  testWidgets(
-    'Mix save failure keeps the draft, retries and never silently enables audio',
-    (tester) async {
-      final audio = _Audio(), store = _Store();
-      await open(tester, audio, store);
+      final store = _Store();
+      await open(tester, store);
       await mixer(tester);
       store.reject = true;
       final flow = find.byKey(const ValueKey('cafe-light-flow'));
@@ -471,58 +415,13 @@ void main() {
         findsOneWidget,
       );
       expect(store.value.atmosphere.flow, isTrue);
-      expect(audio.starts, 0);
       store.reject = false;
       await tester.tap(find.byKey(const ValueKey('cafe-atmosphere-retry')));
       await tester.pumpAndSettle();
       expect(store.value.atmosphere.flow, isFalse);
-      expect(find.byKey(const ValueKey('cafe-mix-water')), findsNothing);
-      expect(find.byKey(const ValueKey('cafe-mix-rain')), findsNothing);
-      expect(find.text('고요한 공간'), findsOneWidget);
-      expect(audio.starts, 0);
-      await end(tester);
-    },
-  );
-
-  testWidgets(
-    'Pending activation cannot turn sound back on after app backgrounding',
-    (tester) async {
-      final audio = _Audio()..gate = Completer<void>();
-      await open(tester, audio, _Store());
-      await tester.tap(find.byTooltip('소리 켜기'));
-      await tester.pump();
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-      await tester.pump();
-      audio.gate!.complete();
+      await tester.tap(find.byKey(const ValueKey('cafe-weather-snow')));
       await tester.pumpAndSettle();
-      expect(find.byTooltip('소리 켜기'), findsOneWidget);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await tester.pump();
-      expect(audio.starts, 1);
-      await end(tester);
-    },
-  );
-
-  testWidgets(
-    'Audio failure is visible in the mixer and a later tap can retry',
-    (tester) async {
-      final audio = _Audio()..reject = true;
-      await open(tester, audio, _Store());
-      await mixer(tester);
-      final listen = find.byKey(const ValueKey('cafe-mix-listen'));
-      await tester.ensureVisible(listen);
-      await tester.tap(listen);
-      await tester.pumpAndSettle();
-      expect(find.text('소리를 재생하지 못했어요. 다시 켜 주세요.'), findsOneWidget);
-      expect(find.text('소리 켜기'), findsOneWidget);
-      audio.reject = false;
-      await tester.tap(listen);
-      await tester.pumpAndSettle();
-      expect(find.text('소리 끄기'), findsOneWidget);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-      await tester.pump();
-      expect(find.text('소리 켜기'), findsOneWidget);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      expect(store.value.atmosphere.weather, CafeWeather.snow);
       await end(tester);
     },
   );

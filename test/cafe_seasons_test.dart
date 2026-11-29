@@ -249,26 +249,21 @@ void main() {
       expect(voices.every((v) => v.disposed), isTrue);
     },
   );
-  testWidgets('Weather and melody selections save without starting playback', (
+  testWidgets('Changing the weather preserves stored audio preferences', (
     tester,
   ) async {
-    final playing = ValueNotifier(false);
-    var saved = const CafeAtmosphere(), starts = 0;
+    var saved = const CafeAtmosphere(
+      melody: CafeMelody.paper,
+      environment: .45,
+    );
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: CafeAtmosphereSheet(
             value: saved,
-            playing: playing,
             onSave: (next) async {
               saved = next;
               return true;
-            },
-            onPreview: (_) {},
-            onToggle: () async {
-              starts++;
-              playing.value = !playing.value;
-              return playing.value;
             },
           ),
         ),
@@ -277,19 +272,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('cafe-weather-autumn')));
     await tester.pumpAndSettle();
     expect(saved.weather, CafeWeather.autumn);
-    expect(starts, 0);
-    final melody = find.byKey(const ValueKey('cafe-melody-paper'));
-    await tester.ensureVisible(melody);
-    await tester.tap(melody);
-    await tester.pumpAndSettle();
     expect(saved.melody, CafeMelody.paper);
-    expect(starts, 0);
-    final listen = find.byKey(const ValueKey('cafe-mix-listen'));
-    await tester.ensureVisible(listen);
-    await tester.tap(listen);
-    await tester.pumpAndSettle();
-    expect(starts, 1);
+    expect(saved.environment, .45);
+    expect(find.byKey(const ValueKey('cafe-mix-listen')), findsNothing);
     await tester.pumpWidget(const SizedBox());
-    playing.dispose();
   });
 }

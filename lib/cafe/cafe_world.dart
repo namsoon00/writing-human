@@ -1712,7 +1712,7 @@ class CafeWorld {
     // An always-open veranda bay. No sliding glass or raised threshold crosses it.
     _object(
       'sound.musicbox',
-      '음악 상자',
+      '날씨 상자',
       CafeObjectKind.prop,
       const CafePoint(1.78, 1.05, -4.35),
       () {

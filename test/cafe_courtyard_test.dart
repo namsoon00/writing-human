@@ -95,7 +95,6 @@ void main() {
         tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
       );
       var writes = 0;
-      final sounds = <String>[];
       await tester.pumpWidget(
         MaterialApp(
           home: CafeScreen(
@@ -108,9 +107,6 @@ void main() {
             },
             onLeave: () {},
             onRetry: () {},
-            playCalmSound: (s) async {
-              sounds.add(s);
-            },
           ),
         ),
       );
@@ -129,20 +125,13 @@ void main() {
       await guide('cafe-guide-bench');
       expect(c.resting, isTrue);
       expect(writes, 0);
-      expect(sounds, isEmpty);
-      await guide('cafe-guide-tea'); // nearby explicit tap may play immediately
+      await guide('cafe-guide-tea');
       expect(c.teaFilled, isTrue);
-      expect(sounds, ['tea']);
+      expect(c.teaAt, isNotNull);
       expect(writes, 0);
       await guide('cafe-guide-bell');
       await guide('cafe-guide-bell');
-      expect(sounds, ['tea', 'bell']);
-      c.applySpace(
-        c.space.copy(atmosphere: c.space.atmosphere.copy(volume: 0)),
-      );
-      await guide('cafe-guide-tea');
-      await guide('cafe-guide-tea');
-      expect(sounds, ['tea', 'bell']);
+      expect(c.bellAt, isNotNull);
       await guide('cafe-seat-garden');
       expect(writes, 0);
       await guide('cafe-seat-garden');

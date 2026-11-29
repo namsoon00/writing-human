@@ -6,7 +6,7 @@ import 'package:writing_human/ui/cafe_screen.dart';
 
 void main() {
   testWidgets(
-    'Yard guide supports barefoot rest and return without creating writing or replaying sound',
+    'Yard guide supports barefoot rest and return without creating writing',
     (tester) async {
       tester.platformDispatcher.accessibilityFeaturesTestValue =
           const FakeAccessibilityFeatures(disableAnimations: true);
@@ -16,7 +16,6 @@ void main() {
       final store = MemoryCafeSpaceStore()
         ..value = const CafeSpace(doorOpen: false);
       var writes = 0;
-      final sounds = <String>[];
       await tester.pumpWidget(
         MaterialApp(
           home: CafeScreen(
@@ -29,9 +28,6 @@ void main() {
             },
             onLeave: () {},
             onRetry: () {},
-            playCalmSound: (s) async {
-              sounds.add(s);
-            },
           ),
         ),
       );
@@ -82,7 +78,6 @@ void main() {
       expect(c.inCourtyard, isFalse);
       expect(c.barefoot, isFalse);
       expect(writes, 0);
-      expect(sounds, isEmpty);
       expect(store.value.encode(), saved);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());

@@ -2,8 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import '../audio/cafe_ambience.dart';
-import '../audio/cafe_soundscape.dart';
 import '../cafe/cafe_atmosphere.dart';
 import 'cafe_atmosphere_sheet.dart';
 
@@ -32,7 +30,6 @@ class CafeScreen extends StatefulWidget {
     this.initialSeat,
     this.saveFailed = false,
     this.onTools,
-    this.playCalmSound,
     this.spaceStore,
     this.moment,
     this.lastSentence = '',
@@ -40,7 +37,6 @@ class CafeScreen extends StatefulWidget {
     this.onOpenPastWriting,
     this.onTranscribe,
     this.hasDailyWriting = false,
-    this.soundscape,
     this.preparedOriginal,
     this.deskBookmark = false,
     this.onChooseDeskBook,
@@ -48,8 +44,6 @@ class CafeScreen extends StatefulWidget {
     this.deskInk = 0,
     this.showWritingReturn = true,
   });
-  final CafeSoundOutput? soundscape;
-  final Future<void> Function(String name)? playCalmSound;
   final CafeSpaceStore? spaceStore;
   final DateTime? moment;
   final String lastSentence;
@@ -78,9 +72,7 @@ class CafeScreen extends StatefulWidget {
   State<CafeScreen> createState() => _CafeScreenState();
 }
 
-class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
-  late final ambience = widget.soundscape ?? createCafeSoundscape(_soundFailed);
-  final calmAudio = CafeCalmAudio();
+class _CafeScreenState extends State<CafeScreen> {
   bool lastCourtyard = false;
   bool showIntro = true;
   bool ritualOpening = false;
@@ -97,161 +89,13 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
 
   late final moment = widget.moment ?? DateTime.now();
   String? calmHint;
-  bool sound = false, soundBusy = false;
-  bool resumeSoundOnGesture = false;
-  Future<void>? soundStopping;
-  final soundState = ValueNotifier(false);
-  void _setSound(bool value) {
-    sound = value;
-    soundState.value = value;
-  }
 
-  int soundGeneration = 0;
-  void _soundFailed(Object error) {
-    soundGeneration++;
-    unawaited(_stopSoundQuietly());
-    if (mounted) {
-      setState(() {
-        _setSound(false);
-        calmHint = '소리를 재생하지 못했어요. 소리를 다시 켜 주세요.';
-      });
-    }
-  }
-
-  bool get _foreground =>
-      WidgetsBinding.instance.lifecycleState == null ||
-      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-
-  Future<void> _stopSound() {
-    return soundStopping ??= Future.wait([ambience.stop(), calmAudio.stop()])
-        .then<void>((_) {})
-        .whenComplete(() {
-          soundStopping = null;
-        });
-  }
-
-  Future<void> _stopSoundQuietly() => _stopSound().catchError((Object _) {});
-
-  Future<void> _restoreSound({bool fromGesture = false}) async {
-    if (!mounted ||
-        !_foreground ||
-        sound ||
-        soundBusy ||
-        !savedRoom.soundEnabled) {
-      return;
-    }
-    resumeSoundOnGesture = false;
-    await _changeSound(true, automatic: !fromGesture);
-  }
-
-  void _updateSound([CafeAtmosphere? mix]) => ambience.update(
-    CafeSoundFrame.at(
-      mix: mix ?? view.space.atmosphere,
-      camera: view.camera,
-      courtyard: view.inCourtyard,
-      doorOpen: true,
-      weather: view.world.weather,
-      step: view.walkSpeed > .02 ? (view.walkPhase / math.pi).floor() : null,
-    ),
-  );
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     lastCourtyard = view.inCourtyard;
     view.addListener(_viewChanged);
     view.roomReady = _loadRoom();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      unawaited(_restoreSound());
-      return;
-    }
-    soundGeneration++;
-    resumeSoundOnGesture = false;
-    if (sound || soundBusy) unawaited(_stopSoundQuietly());
-    if (mounted) setState(() => _setSound(false));
-  }
-
-  Future<void> _toggleSound() => _changeSound(!sound);
-
-  Future<void> _changeSound(bool desired, {bool automatic = false}) async {
-    if (soundBusy || roomLoading || roomSaving || roomLoadFailed) return;
-    final generation = ++soundGeneration;
-    var failed = false;
-    resumeSoundOnGesture = false;
-    setState(() => soundBusy = true);
-    try {
-      if (desired) {
-        final stopping = soundStopping;
-        if (stopping != null) await stopping;
-        if (mounted && _foreground && generation == soundGeneration) {
-          _updateSound();
-          await ambience.start();
-        }
-      } else {
-        await _stopSound();
-      }
-      if (mounted && generation == soundGeneration) {
-        setState(() {
-          calmHint = null;
-          _setSound(desired && _foreground);
-        });
-      }
-    } catch (error) {
-      failed = true;
-      if (mounted && generation == soundGeneration) {
-        if (automatic && kIsWeb) {
-          // A fresh browser page may need a tap before it can play audio.
-          await _stopSoundQuietly();
-          resumeSoundOnGesture = _foreground;
-          if (mounted && resumeSoundOnGesture) {
-            setState(() => calmHint = '화면을 누르면 소리가 다시 나와요.');
-          }
-        } else {
-          _soundFailed(error);
-        }
-      }
-      return;
-    } finally {
-      if (mounted) {
-        if (generation == soundGeneration &&
-            !automatic &&
-            sound == desired &&
-            savedRoom.soundEnabled != desired) {
-          await _saveSoundPreference(desired);
-        }
-        if (mounted) {
-          setState(() => soundBusy = false);
-          if (!failed && generation != soundGeneration && _foreground) {
-            // Resume may have arrived while the backgrounded operation was
-            // still completing.
-            unawaited(_restoreSound());
-          }
-        }
-      }
-    }
-  }
-
-  Future<void> _saveSoundPreference(bool enabled) async {
-    if (roomSaving || roomLoadFailed) {
-      setState(() => calmHint = '소리 설정을 저장하지 못했어요.');
-      return;
-    }
-    setState(() => roomSaving = true);
-    final value = savedRoom.copy(soundEnabled: enabled);
-    try {
-      await (widget.spaceStore ?? _memoryRoom).save(value);
-      if (mounted) savedRoom = value;
-    } catch (_) {
-      if (mounted) {
-        setState(() => calmHint = '소리 설정을 저장하지 못했어요.');
-      }
-    } finally {
-      if (mounted) setState(() => roomSaving = false);
-    }
   }
 
   late final view = CafeViewController(
@@ -266,10 +110,6 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   String? error;
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    unawaited(ambience.dispose());
-    unawaited(calmAudio.dispose());
-    soundState.dispose();
     view.removeListener(_viewChanged);
     view.dispose();
     super.dispose();
@@ -284,9 +124,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       placing = false;
   String? roomError, selectedObject;
   CafeSpace savedRoom = const CafeSpace();
-  CafeSpace get _roomWithSound =>
-      view.space.copy(soundEnabled: savedRoom.soundEnabled);
-  bool get roomDirty => _roomWithSound.encode() != savedRoom.encode();
+  bool get roomDirty => view.space.encode() != savedRoom.encode();
   Future<void> _loadRoom() async {
     if (widget.spaceStore == null) return;
     setState(() {
@@ -320,7 +158,6 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     } finally {
       if (mounted) {
         setState(() => roomLoading = false);
-        unawaited(_restoreSound());
       }
     }
   }
@@ -333,7 +170,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       roomSaveFailed = false;
       roomError = null;
     });
-    final value = _roomWithSound;
+    final value = view.space;
     try {
       await (widget.spaceStore ?? _memoryRoom).save(value);
       if (!mounted) return false;
@@ -580,18 +417,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         ? CafeAtmosphereSheet(
             value: view.space.atmosphere,
             legacyRain: view.space.home.mood == 2,
-            playing: soundState,
-            onPreview: (mix) {
-              if (sound) _updateSound(mix);
-              unawaited(
-                calmAudio.setVolume(mix.actionVolume).catchError(_soundFailed),
-              );
-            },
             onSave: (mix) => _storeUse(view.space.copy(atmosphere: mix)),
-            onToggle: () async {
-              await _toggleSound();
-              return sound;
-            },
           )
         : CafeRitualSheet(
             page: page,
@@ -618,7 +444,6 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     final result = await pending;
     if (!mounted) return;
     setState(() => dialogOpen = false);
-    if (sound) _updateSound();
     if (result is CafeSentence) {
       await _startSentence(result);
     } else if (result == CafeRitualAction.openPastWriting) {
@@ -1005,7 +830,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
     if (id == 'sound.musicbox') {
       if ((object.pivot - view.camera.position).length > 2.5) {
-        setState(() => calmHint = '가까이 다가와 음악 상자를 눌러 보세요.');
+        setState(() => calmHint = '가까이 다가와 상자를 눌러 보세요.');
       } else {
         unawaited(_openRitual('ambience'));
       }
@@ -1062,33 +887,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     return false;
   }
 
-  Future<void> _playCalm(String name) async {
-    final volume = view.space.atmosphere.actionVolume;
-    if (volume == 0) return;
-    if (widget.playCalmSound case final play?) {
-      await play(name);
-    } else {
-      await calmAudio.play(name, volume: volume);
-    }
-  }
-
   Future<bool> _gesture(String id, CafeUseKind kind) async {
-    if (sound) {
-      final name = switch (kind) {
-        CafeUseKind.sip => 'sip',
-        CafeUseKind.open || CafeUseKind.close => 'page',
-        CafeUseKind.refill || CafeUseKind.water => 'tea',
-        CafeUseKind.putDown => 'place',
-        _ => 'touch',
-      };
-      unawaited(
-        _playCalm(name).catchError((Object _) {
-          if (mounted) {
-            setState(() => calmHint = '소리를 재생하지 못했어요. 소리를 다시 켜 주세요.');
-          }
-        }),
-      );
-    }
     final completed = await view.performUse(id, kind);
     return mounted && completed;
   }
@@ -1236,6 +1035,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
 
   Future<void> _refill(String id) async {
     if (await _gesture(id, CafeUseKind.refill)) {
+      if (id == 'garden.cup') view.pourTea();
       await _storeUse(view.space.withAmount(id, 3));
       if (mounted) setState(() => calmHint = '따뜻한 차를 채웠어요.');
     }
@@ -1909,10 +1709,8 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     if (_dailySeat != null && _dailySeat != view.seat) _dailySeat = null;
     if (lastCourtyard != view.inCourtyard) {
       lastCourtyard = view.inCourtyard;
-      unawaited(calmAudio.stop());
       calmHint = null;
     }
-    if (sound) _updateSound();
     if (pending != null && pendingRequest != view.request) pending = null;
     final state = _roomState;
     if (state != _shownRoomState) {
@@ -1980,24 +1778,12 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       final distance =
           (view.camera.position - view.world.targetAnchor(target)).length;
       if (distance < 2.0) {
-        final bell = target == CafeTarget.bell;
-        if (bell) {
+        if (target == CafeTarget.bell) {
           view.ring();
+          setState(() => calmHint = '종이 천천히 흔들려요.');
         } else {
-          view.pourTea();
-          view.applySpace(view.space.withState('garden.cup', true));
-          unawaited(_saveRoom());
+          unawaited(_refill('garden.cup'));
         }
-        setState(() => calmHint = bell ? '종소리가 천천히 잦아들어요.' : '따뜻한 차를 놓아 두었어요.');
-        unawaited(
-          _playCalm(bell ? 'bell' : 'tea').catchError((Object _) {
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('소리를 재생하지 못했어요. 다시 눌러 주세요.')),
-              );
-            }
-          }),
-        );
       } else {
         pending = null;
         if (view.visit(target)) {
@@ -2254,7 +2040,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                 for (final entry in const {
                   'arrival': '나의 자리',
                   'mood': '공간의 시간',
-                  'ambience': '빛과 소리',
+                  'ambience': '빛과 날씨',
                   'today': '기분별 문장',
                   'memory': '내가 남긴 문장',
                   'letter': '쓰는 인간의 쪽지',
@@ -2376,45 +2162,35 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Listener(
-              onPointerUp: (_) {
-                if (resumeSoundOnGesture) {
-                  unawaited(_restoreSound(fromGesture: true));
+            CafeScene(
+              controller: view,
+              moment: moment,
+              deskSource: compactDesk ? _preparedOriginal : null,
+              deskAction: compactDesk && _showArrival
+                  ? _preparedWrite(atDesk: true)
+                  : null,
+              showWritingMarker: widget.preparedOriginal == null,
+              interactive:
+                  !opening && !widget.saveFailed && !roomLoading && !roomSaving,
+              editing: editing,
+              placingId: placing ? selectedObject : null,
+              onObjectSelected: (id) async {
+                if (view.using) return;
+                if (!editing) await _editRoom();
+                if (mounted && editing) setState(() => selectedObject = id);
+              },
+              onWalk: _walk,
+              onPutDown: () {
+                unawaited(_putDown());
+              },
+              onObjectPlaced: (point) {
+                if (selectedObject != null) {
+                  _changeRoom(view.world.placed(selectedObject!, point));
                 }
               },
-              child: CafeScene(
-                controller: view,
-                moment: moment,
-                deskSource: compactDesk ? _preparedOriginal : null,
-                deskAction: compactDesk && _showArrival
-                    ? _preparedWrite(atDesk: true)
-                    : null,
-                showWritingMarker: widget.preparedOriginal == null,
-                interactive:
-                    !opening &&
-                    !widget.saveFailed &&
-                    !roomLoading &&
-                    !roomSaving,
-                editing: editing,
-                placingId: placing ? selectedObject : null,
-                onObjectSelected: (id) async {
-                  if (view.using) return;
-                  if (!editing) await _editRoom();
-                  if (mounted && editing) setState(() => selectedObject = id);
-                },
-                onWalk: _walk,
-                onPutDown: () {
-                  unawaited(_putDown());
-                },
-                onObjectPlaced: (point) {
-                  if (selectedObject != null) {
-                    _changeRoom(view.world.placed(selectedObject!, point));
-                  }
-                },
-                onItemActivated: _activateItem,
-                onTargetSelected: _activate,
-                onWrite: _write,
-              ),
+              onItemActivated: _activateItem,
+              onTargetSelected: _activate,
+              onWrite: _write,
             ),
             Positioned(
               top: 0,
@@ -2504,22 +2280,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                                     color: brandInk,
                                   ),
                                 ),
-                              IconButton(
-                                tooltip: sound ? '소리 끄기' : '소리 켜기',
-                                onPressed:
-                                    soundBusy ||
-                                        roomLoading ||
-                                        roomSaving ||
-                                        roomLoadFailed
-                                    ? null
-                                    : _toggleSound,
-                                icon: Icon(
-                                  sound
-                                      ? Icons.volume_up_outlined
-                                      : Icons.volume_off_outlined,
-                                  color: brandInk,
-                                ),
-                              ),
+                              if (compactDesk) const SizedBox(width: 48),
                               if (compactDesk)
                                 IconButton(
                                   key: const ValueKey('cafe-stand'),

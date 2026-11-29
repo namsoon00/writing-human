@@ -21,6 +21,34 @@ class _RejectStore extends MemoryCafeSpaceStore {
 }
 
 void main() {
+  testWidgets('Tea and watering begin immediately and take time to finish', (
+    tester,
+  ) async {
+    final c = CafeViewController(seat: CafeSeat.window, focusWindowDesk: true);
+    addTearDown(c.dispose);
+    await tester.pumpWidget(MaterialApp(home: CafeScene(controller: c)));
+    final plant = c.world.objects.values
+        .firstWhere((item) => item.type == CafeItemType.plant)
+        .id;
+    for (final (id, kind, middle, rest) in [
+      ('desk.window.cup', CafeUseKind.sip, 900, 750),
+      ('desk.window.cup', CafeUseKind.refill, 1400, 1450),
+      (plant, CafeUseKind.water, 1800, 1450),
+    ]) {
+      final done = c.performUse(id, kind);
+      expect(c.useFrame!.kind, kind);
+      await tester.pump();
+      await tester.pump(Duration(milliseconds: middle));
+      expect(c.using, isTrue);
+      expect(c.useFrame!.progress, inExclusiveRange(0, 1));
+      await tester.pump(Duration(milliseconds: rest));
+      expect(c.using, isFalse);
+      expect(await done, isTrue);
+    }
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
   test(
     'v1 and v2 migrate without refilling an empty legacy cup; v3 is strict',
     () {

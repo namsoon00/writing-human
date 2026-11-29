@@ -1,10 +1,13 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../data/library_controller.dart';
 import '../data/model.dart';
 import 'book_details.dart';
+import 'browser_motion_stub.dart'
+    if (dart.library.js_interop) 'browser_motion_web.dart';
 import 'paper.dart';
 
 Map<String, ShelfPlacement> resolveShelfPlacements(
@@ -130,7 +133,9 @@ class _BookshelfState extends State<Bookshelf>
         !widget.animateOpening ||
         !widget.controller.library.style.pageMotion ||
         MediaQuery.disableAnimationsOf(context) ||
-        MediaQuery.accessibleNavigationOf(context) ||
+        // The app always exposes semantics on the web, even for ordinary taps.
+        (!kIsWeb && MediaQuery.accessibleNavigationOf(context)) ||
+        browserRequestsReducedMotion() ||
         !TickerMode.valuesOf(context).enabled) {
       widget.onOpen(book);
       return;

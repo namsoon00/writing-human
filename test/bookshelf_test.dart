@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/data/library_controller.dart';
 import 'package:writing_human/data/model.dart';
@@ -29,6 +31,13 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
+    if (kIsWeb) {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(accessibleNavigation: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+    }
     final store = MemoryStore()
       ..data = const Library(
         books: [
@@ -65,7 +74,18 @@ void main() {
       await tester.pumpAndSettle();
       final origin = tester.getRect(cover(id));
       final neighborOrigin = tester.getTopLeft(neighbor);
-      await tester.tap(cover(id));
+      if (kIsWeb && id == 'spine') {
+        final semantics = tester.ensureSemantics();
+        try {
+          await tester.pump();
+          final node = tester.getSemantics(cover(id));
+          node.owner!.performAction(node.id, SemanticsAction.tap);
+        } finally {
+          semantics.dispose();
+        }
+      } else {
+        await tester.tap(cover(id));
+      }
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 90));
       expect(lifted, findsOneWidget);

@@ -153,23 +153,19 @@ class _BookshelfState extends State<Bookshelf>
 
     final origin =
         source.localToGlobal(Offset.zero, ancestor: stage) & source.size;
-    const scale = 1.065;
-    final width = origin.width * scale;
+    // Every shelf uses a gap of at least six logical pixels. Keep the
+    // expansion inside that gap while lifting the book from its own slot.
+    final scale = math.min(1.045, 1 + 4 / origin.width);
     final lift = (origin.height * .065).clamp(8.0, 14.0);
-    final direction = origin.center.dx < stage.size.width / 2 ? 1.0 : -1.0;
-    final center = (origin.center.dx + 5 * direction)
-        .clamp(width / 2, math.max(width / 2, stage.size.width - width / 2))
-        .toDouble();
     final pull = (
       id: book.id,
       source: origin,
       destination: Rect.fromCenter(
-        center: Offset(center, origin.center.dy - lift),
-        width: width,
+        center: origin.center.translate(0, -lift),
+        width: origin.width * scale,
         height: origin.height * scale,
       ),
       tile: tile,
-      direction: direction,
     );
     setState(() => _pull = pull);
     try {
@@ -204,57 +200,11 @@ class _BookshelfState extends State<Bookshelf>
         rect: rect,
         child: IgnorePointer(
           child: ExcludeSemantics(
-            child: Transform(
-              alignment: Alignment.center,
-              transform: Matrix4.identity()
-                ..setEntry(3, 2, .0012)
-                ..rotateY(progress * .12)
-                ..rotateZ(-pull.direction * progress * .018),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(4),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(
-                        0xff422c1d,
-                      ).withValues(alpha: progress * .28),
-                      blurRadius: 12 * progress,
-                      offset: Offset(3 * progress, 8 * progress),
-                    ),
-                  ],
-                ),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  fit: StackFit.expand,
-                  children: [
-                    if (progress > 0)
-                      Positioned(
-                        top: 4,
-                        bottom: 4,
-                        right: -6 * progress,
-                        width: 8 * progress,
-                        child: const DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.horizontal(
-                              right: Radius.circular(2),
-                            ),
-                            gradient: LinearGradient(
-                              colors: [
-                                Color(0xffb6a38b),
-                                Color(0xffefe5cf),
-                                Color(0xffcbbc9f),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    FittedBox(
-                      child: SizedBox.fromSize(
-                        size: pull.source.size,
-                        child: pull.tile,
-                      ),
-                    ),
-                  ],
+            child: ClipRect(
+              child: FittedBox(
+                child: SizedBox.fromSize(
+                  size: pull.source.size,
+                  child: RepaintBoundary(child: pull.tile),
                 ),
               ),
             ),
@@ -487,13 +437,7 @@ class _BookshelfState extends State<Bookshelf>
   }
 }
 
-typedef _BookPull = ({
-  String id,
-  Rect source,
-  Rect destination,
-  Widget tile,
-  double direction,
-});
+typedef _BookPull = ({String id, Rect source, Rect destination, Widget tile});
 
 typedef _ShelfItem = ({List<String> ids, ShelfDisplay display, double width});
 

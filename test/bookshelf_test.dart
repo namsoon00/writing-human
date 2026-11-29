@@ -91,7 +91,12 @@ void main() {
       expect(lifted, findsOneWidget);
       final midway = tester.getRect(lifted);
       expect(midway.center.dy, lessThan(origin.center.dy));
+      expect(midway.center.dx, closeTo(origin.center.dx, .001));
       expect(midway.width, greaterThan(origin.width));
+      expect(
+        find.descendant(of: lifted, matching: find.byType(ClipRect)),
+        findsWidgets,
+      );
       expect(
         midway.width / midway.height,
         closeTo(origin.width / origin.height, .001),
@@ -100,7 +105,7 @@ void main() {
       expect(contents, findsNothing);
       await tester.pump(const Duration(milliseconds: 110));
       final pulled = tester.getRect(lifted);
-      expect(pulled.width / origin.width, lessThan(1.10));
+      expect(pulled.width, lessThanOrEqualTo(origin.width + 4.01));
       await tester.pump(const Duration(milliseconds: 24));
       expect(tester.getRect(lifted), pulled);
       expect(contents, findsNothing);

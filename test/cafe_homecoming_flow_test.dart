@@ -99,6 +99,12 @@ void main() {
     expect(newPage.recordId, today.id);
     expect(newPage.passages.single.source, today.text);
 
+    final dismissKeyboard = find.byTooltip('키보드 내리기');
+    if (dismissKeyboard.evaluate().isNotEmpty) {
+      expect(find.byKey(const ValueKey('cafe-focus-review')), findsNothing);
+      await tester.tap(dismissKeyboard);
+      await tester.pumpAndSettle();
+    }
     await tester.tap(find.byKey(const ValueKey('cafe-focus-review')));
     await tester.pumpAndSettle();
     expect(find.text('첫 문장 다시 보기'), findsOneWidget);

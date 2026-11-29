@@ -42,8 +42,11 @@
     vec4 c=shade*(textured?texture(image,texcoord):vec4(1.));
     if(cutout && c.a<.34) discard;
     if(c.a<.008) discard;
-    if(lightMode>2.5) c.rgb*=tint;
-    else if(lightMode>1.5) c.rgb=mix(c.rgb,vec3(.804,.651,.455),night);
+    if(lightMode>5.5) c.rgb=mix(c.rgb,vec3(.929,.714,.471),night);
+    else if(lightMode>4.5) c.rgb=mix(c.rgb,vec3(1.,.800,.502),night);
+    else if(lightMode>3.5) c.rgb=mix(c.rgb,vec3(.510,.600,.667),night);
+    else if(lightMode>2.5) c.rgb*=tint;
+    else if(lightMode>1.5) c.rgb=mix(c.rgb,vec3(.686,.549,.384),night);
     if(lightMode<.5) {
       vec3 n=normalize(norm);
       vec3 day=normalize(vec3(-.7,.9,-.35));
@@ -61,16 +64,21 @@
             max(0.,dot(n,normalize(delta)))/(1.+.45*dd);
         }
       }
+      float pathLight=0.;
       for(int i=0;i<12;i++) {
         if(i>=wallCount) break;
         vec3 delta=walls[i].xyz-point;
-        warm+=.70*walls[i].w*max(0.,dot(n,normalize(delta)))/(1.+3.2*dot(delta,delta));
+        float toward=max(0.,dot(n,normalize(delta)));
+        float squared=dot(delta,delta);
+        if(outside) pathLight+=walls[i].w*toward/(1.+1.15*squared);
+        else warm+=.70*walls[i].w*toward/(1.+3.2*squared);
       }
       vec3 ambient=outside?vec3(fill*(mood==0?1.:.93),fill*.978,fill*(mood==0?.925:1.08)):
           vec3(fill,fill*.96,fill*.89);
       vec3 glow=outside?vec3(warm,warm*.76,warm*.43):
           vec3(warm,warm*(.86-warmth*.08),warm*(.69-warmth*.16));
-      vec3 light=clamp(ambient*tint+glow*lampScale,0.,1.45)*(outside?1.:brightness);
+      vec3 localLight=vec3(1.,.76,.43)*pathLight*night;
+      vec3 light=clamp(ambient*tint+glow*lampScale+localLight,0.,1.45)*(outside?1.:brightness);
       c.rgb*=lightMode<-.5?min(light,vec3(1.)):light;
     }
     result=c;
@@ -96,15 +104,40 @@
       out vec2 uv;
       void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}`);
     const skyF=shader(gl.FRAGMENT_SHADER,`#version 300 es
-      precision highp float;in vec2 uv;uniform vec3 topColor,bottomColor;uniform vec2 shift;out vec4 color;
+      precision highp float;in vec2 uv;uniform vec3 topColor,bottomColor;uniform vec2 shift;uniform float cloudLight;out vec4 color;
       void main(){vec2 p=uv+shift;float t=clamp((p.y-.28)*1.35,0.,1.);
         vec3 c=mix(bottomColor,topColor,t);
         float cloud=exp(-pow((p.x-.22)*5.,2.)-pow((p.y-.76)*24.,2.))+
           .7*exp(-pow((p.x-.70)*6.,2.)-pow((p.y-.88)*28.,2.));
-        color=vec4(mix(c,vec3(1.,.97,.9),clamp(cloud*.35,0.,.45)),1.);}`);
+        color=vec4(mix(c,vec3(1.,.97,.9),clamp(cloud*.35,0.,.45)*cloudLight),1.);}`);
     gl.attachShader(skyProgram,skyV);gl.attachShader(skyProgram,skyF);gl.linkProgram(skyProgram);
     gl.deleteShader(skyV);gl.deleteShader(skyF);
     const skyTop=gl.getUniformLocation(skyProgram,'topColor'),skyBottom=gl.getUniformLocation(skyProgram,'bottomColor'),skyShift=gl.getUniformLocation(skyProgram,'shift');
+    const skyCloud=gl.getUniformLocation(skyProgram,'cloudLight');
+    const starsProgram=gl.createProgram();
+    const starsV=shader(gl.VERTEX_SHADER,`#version 300 es
+      layout(location=0) in vec4 star;
+      uniform vec2 focal;uniform float density;out float intensity;
+      void main(){
+        gl_Position=vec4(star.xy*focal,0.,1.);
+        gl_PointSize=max(1.,star.z*1.95*density);
+        intensity=star.w;
+      }`);
+    const starsF=shader(gl.FRAGMENT_SHADER,`#version 300 es
+      precision mediump float;
+      in float intensity;out vec4 color;
+      void main(){
+        float radius=length(gl_PointCoord-.5)*2.;
+        color=vec4(.824,.878,.937,intensity*(1.-smoothstep(.18,1.,radius)));
+      }`);
+    gl.attachShader(starsProgram,starsV);gl.attachShader(starsProgram,starsF);
+    gl.linkProgram(starsProgram);gl.deleteShader(starsV);gl.deleteShader(starsF);
+    const starsFocal=gl.getUniformLocation(starsProgram,'focal');
+    const starsDensity=gl.getUniformLocation(starsProgram,'density');
+    const starsBuffer=gl.createBuffer(),starsVao=gl.createVertexArray();
+    gl.bindVertexArray(starsVao);gl.bindBuffer(gl.ARRAY_BUFFER,starsBuffer);
+    gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,16,0);
+    gl.bindVertexArray(null);
     const uniform={};
     for(const n of ['eye','right','up','forward','focal','omit','image','textured','cutout','outside',
       'mood','lampCount','wallCount','lamps','walls','tint','lampScale','brightness','warmth','night']) uniform[n]=gl.getUniformLocation(program,n);
@@ -150,13 +183,22 @@
         if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
         gl.viewport(0,0,w,h);gl.clear(gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
         gl.useProgram(skyProgram);
-        const mood=rooms[0].mood;
-        const night=rooms[0].night??0;
-        const blend=(day,dark)=>day.map((channel,i)=>channel+(dark[i]-channel)*night);
-        gl.uniform3fv(skyTop,blend(mood===0?[.72,.83,.88]:mood===1?[.49,.58,.69]:[.40,.49,.56],[.086,.129,.224]));
-        gl.uniform3fv(skyBottom,blend(mood===0?[1.,.93,.79]:mood===1?[.91,.74,.64]:[.66,.69,.67],[.318,.325,.420]));
+        const sky=rooms[0];
+        gl.uniform3fv(skyTop,sky.skyTop??[.72,.83,.88]);
+        gl.uniform3fv(skyBottom,sky.skyHorizon??[1.,.93,.79]);
+        gl.uniform1f(skyCloud,sky.skyCloud??1);
         gl.uniform2f(skyShift,Math.atan2(camera[9],-camera[11])*.12,camera[10]*.7);
         gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);
+        if(sky.skyStars?.length){
+          gl.useProgram(starsProgram);
+          gl.uniform2f(starsFocal,camera[12],camera[13]);
+          gl.uniform1f(starsDensity,w/width);
+          gl.bindVertexArray(starsVao);gl.bindBuffer(gl.ARRAY_BUFFER,starsBuffer);
+          gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(sky.skyStars),gl.STREAM_DRAW);
+          gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+          gl.drawArrays(gl.POINTS,0,sky.skyStars.length/4);
+          gl.disable(gl.BLEND);gl.bindVertexArray(null);
+        }
         gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.useProgram(program);
         const set3=(n,v)=>gl.uniform3fv(uniform[n],v);
         set3('eye',camera.slice(0,3));set3('right',camera.slice(3,6));set3('up',camera.slice(6,9));set3('forward',camera.slice(9,12));
@@ -189,7 +231,7 @@
         canvas.dataset.cafeBuildMs=Number(buildMs).toFixed(2);
         const error=gl.getError();if(error!==gl.NO_ERROR)canvas.dataset.cafeGlError=String(error);
       },
-      dispose(){disposed=true;remove(statics);remove(dynamics);for(const t of textures.values())gl.deleteTexture(t);gl.deleteProgram(program);gl.deleteProgram(skyProgram);gl.getExtension('WEBGL_lose_context')?.loseContext();}
+      dispose(){disposed=true;remove(statics);remove(dynamics);for(const t of textures.values())gl.deleteTexture(t);gl.deleteProgram(program);gl.deleteProgram(skyProgram);gl.deleteProgram(starsProgram);gl.deleteBuffer(starsBuffer);gl.deleteVertexArray(starsVao);gl.getExtension('WEBGL_lose_context')?.loseContext();}
     };
     return api;
   };

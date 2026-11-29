@@ -85,6 +85,14 @@ class CafeFace {
   final List<CafePoint> points;
   final Color color;
   final bool wood, unlit, garden, sign, doubleSided;
+  Color? get nightEmission => switch (part) {
+    'city.window' => const Color(0xffaf8c62),
+    'city.window.cool' => const Color(0xff8299aa),
+    'yard.lantern.glass' => const Color(0xffffcc80),
+    'city.lamp.glass' => const Color(0xffedb678),
+    _ => null,
+  };
+
   bool get plantImage =>
       unlit &&
       (surface == CafeSurface.tree ||
@@ -263,6 +271,64 @@ class CafeWorld {
             ],
           );
         }
+      }
+    }
+  }
+
+  Iterable<CafeFace> pondLightFaces(
+    CafeCamera camera,
+    double night,
+    double time,
+  ) sync* {
+    if (!courtyard || night <= 0 || camera.position.y <= CafeLayout.pond.y) {
+      return;
+    }
+    const pond = CafeLayout.pond;
+    final eye = camera.position;
+    final across = CafePoint(camera.right.x, 0, camera.right.z).normalized;
+    for (final lamp in wallLights) {
+      final distance = lamp - pond;
+      if (distance.x * distance.x + distance.z * distance.z > 3.5) continue;
+      final ghost = CafePoint(lamp.x, 2 * pond.y - lamp.y, lamp.z);
+      final t = (eye.y - pond.y) / (eye.y - ghost.y);
+      final mirror = CafePoint.lerp(eye, ghost, t);
+      final toward = CafePoint(
+        eye.x - mirror.x,
+        0,
+        eye.z - mirror.z,
+      ).normalized;
+      for (var strip = -5; strip <= 5; strip++) {
+        final ripple = math.sin(time * 2.5 + strip * 1.65);
+        final at =
+            mirror +
+            toward * (strip * .065) +
+            across * (ripple * .013) +
+            const CafePoint(0, .008, 0);
+        final width = (.048 + .03 * ripple.abs()) * (1 - strip.abs() / 12);
+        final points = [
+          at - across * width - toward * .009,
+          at + across * width - toward * .009,
+          at + across * width + toward * .009,
+          at - across * width + toward * .009,
+        ];
+        if (!points.every((p) {
+          final x = (p.x - pond.x) / .86, z = (p.z - pond.z) / 1.12;
+          return x * x + z * z < 1;
+        })) {
+          continue;
+        }
+        yield CafeFace(
+          points,
+          Color.fromRGBO(
+            255,
+            184,
+            101,
+            night * (.16 + ripple * .06) * (1 - strip.abs() / 6),
+          ),
+          unlit: true,
+          doubleSided: true,
+          part: 'pond.light',
+        );
       }
     }
   }

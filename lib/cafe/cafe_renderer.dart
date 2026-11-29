@@ -84,8 +84,9 @@ class _ProjectedFace {
 }
 
 class _Illumination {
-  const _Illumination(this.ambient, this.lamp);
+  const _Illumination(this.ambient, this.lamp, {this.outdoorGlow = 0});
   final CafePoint ambient, lamp;
+  final double outdoorGlow;
 }
 
 /// Optional CPU measurements; no record or room state is changed.
@@ -393,6 +394,15 @@ class CafeRenderer extends CustomPainter {
                 math.max(0, n.dot(delta.normalized)) /
                 (1 + delta.dot(delta) * 2.4);
           }
+          var pathLight = 0.0;
+          for (var i = 0; i < world.wallLights.length; i++) {
+            final delta = world.wallLights[i] - p;
+            final squared = delta.dot(delta);
+            pathLight +=
+                world.wallGains[i] *
+                math.max(0, n.dot(delta.normalized)) /
+                (1 + 1.15 * squared);
+          }
           return _Illumination(
             CafePoint(
               fill * (world.space.home.mood == 0 ? 1 : .93),
@@ -400,6 +410,7 @@ class CafeRenderer extends CustomPainter {
               fill * (world.space.home.mood == 0 ? .925 : 1.08),
             ),
             CafePoint(glow, glow * .76, glow * .43),
+            outdoorGlow: pathLight,
           );
         }
         final window = math.exp(-(p.x + 4.4).clamp(0, 12) / 4.5);
@@ -476,12 +487,8 @@ class CafeRenderer extends CustomPainter {
         blue: face.color.b * tint.z,
       );
     }
-    if (face.part == 'city.window') {
-      return Color.lerp(
-        face.color,
-        const Color(0xffcda674),
-        _lightFrame.night,
-      )!;
+    if (face.nightEmission case final emission?) {
+      return Color.lerp(face.color, emission, _lightFrame.night)!;
     }
     if (face.unlit && !face.sign) {
       if (world.courtyard && face.layer == -1) {
@@ -503,15 +510,19 @@ class CafeRenderer extends CustomPainter {
             world.space.atmosphere.flow ? time : 0,
           );
     // Matte notebook stock keeps its color under the close desk lamp.
-    double lit(double ambient, double hue, double lamp) {
-      final light = ambient * hue + lamp * _lightFrame.lamps;
+    final pathLight = cached.outdoorGlow * _lightFrame.night;
+    final lampScale = world.courtyard
+        ? _lightFrame.gardenLamps
+        : _lightFrame.lamps;
+    double lit(double ambient, double hue, double lamp, double warmth) {
+      final light = ambient * hue + lamp * lampScale + pathLight * warmth;
       return face.surface == CafeSurface.paper ? math.min(1, light) : light;
     }
 
     final light = CafePoint(
-      lit(cached.ambient.x, tint.x, cached.lamp.x),
-      lit(cached.ambient.y, tint.y, cached.lamp.y),
-      lit(cached.ambient.z, tint.z, cached.lamp.z),
+      lit(cached.ambient.x, tint.x, cached.lamp.x, 1),
+      lit(cached.ambient.y, tint.y, cached.lamp.y, .76),
+      lit(cached.ambient.z, tint.z, cached.lamp.z, .43),
     );
     final base =
         textured &&
@@ -580,42 +591,33 @@ class CafeRenderer extends CustomPainter {
     if (clip.isEmpty) return;
     canvas.save();
     canvas.clipRect(clip);
+    final focal = focalLength(size) * camera.lens;
     if (world.courtyard) {
-      final mood = world.space.home.mood;
-      final dusk = _lightFrame.dusk;
-      final daylightTop = Color.lerp(
-        mood == 0 ? const Color(0xffbdd0d7) : const Color(0xff617a89),
-        const Color(0xff536b7b),
-        dusk * .7,
-      )!;
-      final daylightHorizon = Color.lerp(
-        mood == 0 ? const Color(0xfff4e4c9) : const Color(0xffb7b2a4),
-        const Color(0xffb59b87),
-        dusk * .6,
-      )!;
-      final top = Color.lerp(
-        daylightTop,
-        const Color(0xff162139),
-        _lightFrame.night,
-      )!;
-      final horizon = Color.lerp(
-        daylightHorizon,
-        const Color(0xff51536b),
-        _lightFrame.night,
-      )!;
       canvas.drawRect(
         clip,
         Paint()
           ..shader = ui.Gradient.linear(
             Offset(0, -size.height * .2),
-            Offset(0, size.height * .65),
-            [top, horizon],
+            Offset(0, size.height * .70),
+            [_lightFrame.skyTop, _lightFrame.skyHorizon],
           ),
       );
+      final stars = _lightFrame.stars(camera, world.weather);
+      final starPaint = Paint();
+      for (var i = 0; i < stars.length; i += 4) {
+        final point = Offset(
+          size.width / 2 + stars[i] * focal,
+          size.height / 2 - stars[i + 1] * focal,
+        );
+        if (!clip.contains(point)) continue;
+        starPaint.color = const Color(
+          0xffd2e0ef,
+        ).withValues(alpha: stars[i + 3]);
+        canvas.drawCircle(point, stars[i + 2] * .72, starPaint);
+      }
     } else {
       canvas.drawColor(const Color(0xfff3eadb), BlendMode.srcOver);
     }
-    final focal = focalLength(size) * camera.lens;
     final faces = <_ProjectedFace>[];
     final portal = Path();
     var hasPortal = false;
@@ -687,6 +689,7 @@ class CafeRenderer extends CustomPainter {
       useCamera?.yaw,
       useCamera?.pitch,
       world.courtyard || world.space.home.mood == 2 ? time : 0.0,
+      world.courtyard ? _lightFrame.night : 0.0,
       teaFilled,
       bellAt,
       teaAt,
@@ -725,6 +728,7 @@ class CafeRenderer extends CustomPainter {
                       (face.surface != CafeSurface.blossom || blossom != null),
                 ),
             ...world.lightFaces(camera),
+            ...world.pondLightFaces(camera, _lightFrame.night, time),
             ...world.animatedFaces(
               time,
               teaFilled: teaFilled && use?.id != 'garden.cup',

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui';
 import 'cafe_camera.dart';
 
 // Retained only to read existing room preferences without discarding data.
@@ -127,7 +128,8 @@ class CafeLightFrame {
   final double seconds;
   final int mood;
   final DateTime? localTime;
-  double get night {
+  late final night = _nightFactor();
+  double _nightFactor() {
     final now = localTime?.toLocal();
     if (now == null) return 0;
     final localHour = now.hour + now.minute / 60;
@@ -150,6 +152,62 @@ class CafeLightFrame {
       : CafePoint(1 - night * .72, 1 - night * .68, 1 - night * .49);
   double get lamps =>
       1 + dusk * (localTime == null ? (mood == 0 ? .18 : .08) : .36);
+
+  Color get skyTop => Color.lerp(
+    Color.lerp(
+      const [Color(0xffbdd0d7), Color(0xff71849b), Color(0xff617680)][mood],
+      const Color(0xff536b7b),
+      dusk * .7,
+    ),
+    const Color(0xff080d1b),
+    night,
+  )!;
+  Color get skyHorizon => Color.lerp(
+    Color.lerp(
+      const [Color(0xfff4e4c9), Color(0xffdbc0aa), Color(0xffb7b2a4)][mood],
+      const Color(0xffb59b87),
+      dusk * .6,
+    ),
+    const Color(0xff1c2840),
+    night,
+  )!;
+  double get cloudLight => (1 - night) * (1 - night);
+  double get gardenLamps => lamps + night * 2.5;
+
+  static final _stars = () {
+    final random = math.Random(1709);
+    return List.generate(144, (_) {
+      final y = .17 + random.nextDouble() * .81;
+      final angle = random.nextDouble() * math.pi * 2;
+      final radius = math.sqrt(1 - y * y);
+      final size = random.nextDouble();
+      return (
+        CafePoint(math.cos(angle) * radius, y, math.sin(angle) * radius),
+        .55 + size * .68,
+        .28 + size * .38,
+      );
+    });
+  }();
+
+  /// View ratios for the same fixed stars through the glazing and in the yard.
+  List<double> stars(CafeCamera camera, CafeWeather weather) {
+    if (weather == CafeWeather.rain || weather == CafeWeather.snow) return [];
+    final visibility = ((night - .55) / .45).clamp(0.0, 1.0);
+    if (visibility == 0) return [];
+    final visible = <double>[];
+    final forward = camera.forward, right = camera.right, up = camera.up;
+    for (final (direction, size, intensity) in _stars) {
+      final depth = direction.dot(forward);
+      if (depth <= .08) continue;
+      visible.addAll([
+        direction.dot(right) / depth,
+        direction.dot(up) / depth,
+        size,
+        intensity * visibility,
+      ]);
+    }
+    return visible;
+  }
 
   // Small world-anchored leaf silhouettes on horizontal window surfaces.
   // The same pattern covers paper and timber; it is not a screen overlay.

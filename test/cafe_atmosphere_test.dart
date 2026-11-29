@@ -42,6 +42,57 @@ void main() {
     expect(midnight.lamps, greaterThan(noon.lamps));
   });
 
+  test('Night hides bright clouds and shares its stars through the window', () {
+    final localTime = DateTime(2026, 11, 30, 23);
+    final night = CafeLightFrame(
+      seconds: 0,
+      flow: false,
+      mood: 0,
+      localTime: localTime,
+    );
+    final noon = CafeLightFrame(
+      seconds: 0,
+      flow: false,
+      mood: 0,
+      localTime: DateTime(2026, 11, 30, 12),
+    );
+    final room = CafeWorld();
+    final yard = room.linkedWorld;
+    const eye = CafeCamera(position: CafePoint(-2, 1.28, 3.45), pitch: -.15);
+    final roomView = CafeRenderer(
+      world: room,
+      camera: yard.linkedCamera(eye),
+      localTime: localTime,
+    );
+    final yardView = CafeRenderer(
+      world: yard,
+      camera: eye,
+      localTime: localTime,
+    );
+    final fromRoom = CafeGpuGeometry(roomView).rooms(roomView).first;
+    final fromYard = CafeGpuGeometry(yardView).rooms(yardView).first;
+    expect(fromRoom['skyCloud'], 0);
+    expect(night.skyHorizon.computeLuminance(), lessThan(.035));
+    expect(
+      night.skyTop.computeLuminance(),
+      lessThan(night.skyHorizon.computeLuminance()),
+    );
+    expect(noon.cloudLight, 1);
+    expect(noon.stars(eye, CafeWeather.clear), isEmpty);
+    expect(night.stars(eye, CafeWeather.rain), isEmpty);
+    final stars = fromYard['skyStars'] as List<double>;
+    expect(stars, isNotEmpty);
+    final windowStars = fromRoom['skyStars'] as List<double>;
+    expect(windowStars, hasLength(stars.length));
+    for (var i = 0; i < stars.length; i++) {
+      expect(windowStars[i], closeTo(stars[i], 1e-9));
+    }
+    expect(yard.pondLightFaces(eye, 0, 0), isEmpty);
+    expect(yard.pondLightFaces(eye, 1, .5), isNotEmpty);
+    expect(yard.faces.any((f) => f.part == 'city.lamp.glass'), isTrue);
+    expect(yard.faces.length, lessThan(35000));
+  });
+
   test('Master volume scales all layers and actions, including old mixes', () {
     const mix = CafeAtmosphere(rain: .55, water: .40, leaves: .30, music: .18);
     CafeSoundFrame frame(CafeAtmosphere value) => CafeSoundFrame.at(

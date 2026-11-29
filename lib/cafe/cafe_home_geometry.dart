@@ -163,9 +163,10 @@ extension CafeHomeGeometry on CafeWorld {
           gain == 0 ? const Color(0xffbfb4a1) : const Color(0xffffdfad),
           sides: 10,
           part: 'lamp.bulb',
+          unlit: gain > 0,
         );
         pendantLights.add(CafePoint(crown.x, lip - .017, crown.z));
-        pendantGains.add(gain * .48);
+        pendantGains.add(gain * (close ? .68 : .48));
       },
       type: CafeItemType.lamp,
       support: support,

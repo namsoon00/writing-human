@@ -128,15 +128,16 @@ class CafeGpuGeometry {
             c.g,
             c.b,
             c.a,
-            f.plantImage
-                ? 3
-                : f.part == 'city.window'
-                ? 2
-                : f.unlit || f.vertexColors != null
-                ? 1
-                : f.surface == CafeSurface.paper
-                ? -1
-                : 0,
+            switch (f.part) {
+              'city.window' => 2,
+              'city.window.cool' => 4,
+              'yard.lantern.glass' => 5,
+              'city.lamp.glass' => 6,
+              _ when f.plantImage => 3,
+              _ when f.unlit || f.vertexColors != null => 1,
+              _ when f.surface == CafeSurface.paper => -1,
+              _ => 0,
+            },
             moving ? 0 : id(f.objectId).toDouble(),
             f.layer.toDouble(),
             f.points[i].x,
@@ -176,6 +177,7 @@ class CafeGpuGeometry {
       final faces = <CafeFace>[
         ...world.plantFaces(camera, reducedDetail: p.reducedDetail),
         ...world.lightFaces(camera),
+        ...world.pondLightFaces(camera, p._lightFrame.night, p.time),
         ...world.weatherFaces(camera, p.time),
         ...world.animatedFaces(
           p.time,
@@ -210,6 +212,11 @@ class CafeGpuGeometry {
             gains[i],
           ],
         ];
+    List<double> rgb(Color color) => [color.r, color.g, color.b];
+    final skyWorld = p.world.courtyard ? p.world : p.world.linkedWorld;
+    final skyCamera = p.world.courtyard
+        ? p.camera
+        : p.world.linkedCamera(p.camera);
     return {
       'outside': world.courtyard,
       'mood': world.space.home.mood,
@@ -217,7 +224,15 @@ class CafeGpuGeometry {
       'lamps': lamps(world.pendantLights, world.pendantGains, 32),
       'walls': lamps(world.wallLights, world.wallGains, 12),
       'tint': [t.x, t.y, t.z],
-      'lampScale': p._lightFrame.lamps,
+      'lampScale': world.courtyard
+          ? p._lightFrame.gardenLamps
+          : p._lightFrame.lamps,
+      if (room == 0) ...{
+        'skyTop': rgb(p._lightFrame.skyTop),
+        'skyHorizon': rgb(p._lightFrame.skyHorizon),
+        'skyCloud': p._lightFrame.cloudLight,
+        'skyStars': p._lightFrame.stars(skyCamera, skyWorld.weather),
+      },
       'brightness': world.space.brightness,
       'warmth': world.space.warmth,
     };

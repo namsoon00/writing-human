@@ -159,14 +159,15 @@ extension _FrontYardGeometry on CafeWorld {
   void _yardCity() {
     const stone = Color(0xff9b9b96);
     const glass = Color(0xff788a94);
-    const masonry = Color(0xffa49889);
+    const masonry = Color(0xffa09182);
+    const brick = Color(0xff8b7467);
     const window = Color(0xff839da8);
     final buildings = [
       (-35.0, -38.0, 8.0, 7.0, 13.0, glass),
       (-26.0, -49.0, 6.8, 7.5, 21.0, stone),
       (-22.0, -31.0, 7.5, 5.0, 7.2, masonry),
       (-14.0, -42.0, 7.0, 7.0, 15.5, glass),
-      (-9.0, -28.0, 7.5, 5.5, 6.4, stone),
+      (-9.0, -28.0, 7.5, 5.5, 6.4, brick),
       (-3.0, -46.0, 5.0, 6.5, 22.5, glass),
       (3.0, -31.0, 7.0, 6.8, 9.6, masonry),
       (12.0, -43.0, 8.0, 6.0, 17.5, glass),
@@ -179,16 +180,18 @@ extension _FrontYardGeometry on CafeWorld {
       final (x, z, width, depth, height, color) = buildings[index];
       final start = faces.length;
       box(x, height / 2 - .7, z, width, height, depth, color, layer: 0);
-      box(
-        x,
-        height - .43,
-        z - .3,
-        width * .55,
-        .62,
-        depth * .58,
-        Color.lerp(color, stone, .26)!,
-        layer: 0,
-      );
+      if (height > 14 || color == brick) {
+        box(
+          x,
+          height - .43,
+          z - .3,
+          width * .55,
+          .62,
+          depth * .58,
+          Color.lerp(color, stone, .26)!,
+          layer: 0,
+        );
+      }
       for (final face in faces.skip(start)) {
         face.part = 'city.building';
       }
@@ -211,12 +214,69 @@ extension _FrontYardGeometry on CafeWorld {
               window,
               layer: 0,
               part: (floor * 17 + bay * 7 + index * 11) % 9 < 4
-                  ? 'city.window'
+                  ? (height > 14 && (floor + bay) % 3 == 0
+                        ? 'city.window.cool'
+                        : 'city.window')
                   : 'city.glass',
             ),
           );
         }
       }
+    }
+    for (var i = -6; i <= 3; i++) {
+      final left = i * 3.2;
+      quad(
+        CafePoint(left, .005, -25.7),
+        CafePoint(left, .005, -21.6),
+        CafePoint(left + 3.2, .005, -21.6),
+        CafePoint(left + 3.2, .005, -25.7),
+        const Color(0xff888076),
+        layer: 0,
+      );
+    }
+    _streetLamp(-9.4, -23.3);
+    _streetLamp(4.6, -23.7);
+  }
+
+  void _streetLamp(double x, double z) {
+    const metal = Color(0xff454345);
+    box(x, 1.28, z, .083, 2.56, .083, metal, layer: 0);
+    box(x + .14, 2.58, z, .39, .065, .10, metal, layer: 0);
+    box(x + .31, 2.49, z, .18, .11, .13, metal, layer: 0);
+    _lanternGlass(x + .31, z, 2.415, 2.47, .063, 'city.lamp.glass');
+    wallLights.add(CafePoint(x + .31, 2.42, z));
+    wallGains.add(4.2);
+  }
+
+  void _lanternGlass(
+    double x,
+    double z,
+    double bottom,
+    double top,
+    double half,
+    String part,
+  ) {
+    final corners = [
+      Offset(x - half, z - half),
+      Offset(x + half, z - half),
+      Offset(x + half, z + half),
+      Offset(x - half, z + half),
+    ];
+    for (var i = 0; i < corners.length; i++) {
+      final a = corners[i], b = corners[(i + 1) % corners.length];
+      faces.add(
+        CafeFace(
+          [
+            CafePoint(a.dx, bottom, a.dy),
+            CafePoint(b.dx, bottom, b.dy),
+            CafePoint(b.dx, top, b.dy),
+            CafePoint(a.dx, top, a.dy),
+          ],
+          const Color(0xff9b8469),
+          doubleSided: true,
+          part: part,
+        ),
+      );
     }
   }
 
@@ -383,23 +443,11 @@ extension _FrontYardGeometry on CafeWorld {
   }
 
   void _yardLantern(double x, double z) {
-    box(x, .18, z, .20, .36, .20, CafeWorld.dark, wood: true);
-    faces.add(
-      CafeFace(
-        [
-          CafePoint(x - .07, .17, z - .107),
-          CafePoint(x - .07, .33, z - .107),
-          CafePoint(x + .07, .33, z - .107),
-          CafePoint(x + .07, .17, z - .107),
-        ],
-        const Color(0xffffd698),
-        unlit: true,
-        doubleSided: true,
-      ),
-    );
-    box(x, .39, z, .28, .045, .28, const Color(0xff71604c));
-    pendantLights.add(CafePoint(x, .28, z));
-    pendantGains.add(space.home.mood == 0 ? .18 : .65);
+    box(x, .07, z, .20, .14, .20, CafeWorld.dark, wood: true);
+    _lanternGlass(x, z, .14, .35, .077, 'yard.lantern.glass');
+    box(x, .37, z, .24, .045, .24, const Color(0xff71604c));
+    wallLights.add(CafePoint(x, .29, z));
+    wallGains.add(1.5);
     obstacles.add(
       Rect.fromCenter(center: Offset(x, z), width: .22, height: .22),
     );
@@ -456,6 +504,7 @@ extension _FrontYardGeometry on CafeWorld {
     for (final p in [
       (-7.2, -15.8),
       (3.3, -6.5),
+      (-1.52, -.37),
       (-13.5, -5.5),
       (-14.1, -13.1),
     ]) {

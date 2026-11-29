@@ -55,6 +55,7 @@ extension _SoftCafeGeometry on CafeWorld {
     Color color, {
     int sides = 28,
     String? part,
+    bool unlit = false,
   }) {
     CafePoint normal(int ring, double angle) {
       final before = profile[math.max(0, ring - 1)];
@@ -103,6 +104,7 @@ extension _SoftCafeGeometry on CafeWorld {
             target: _target,
             vertexNormals: normals,
             part: part,
+            unlit: unlit,
           ),
         );
       }

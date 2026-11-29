@@ -278,8 +278,7 @@ class _CafeSceneState extends State<CafeScene>
           final weather =
               widget.controller.world.weather != CafeWeather.clear &&
               widget.controller.space.atmosphere.weatherMotion;
-          final delay = _reducedDetail ? 330 : (weather ? 45 : 180);
-          calmResume = Timer(Duration(milliseconds: delay), () {
+          calmResume = Timer(Duration(milliseconds: weather ? 45 : 180), () {
             calmReady = true;
           });
         });

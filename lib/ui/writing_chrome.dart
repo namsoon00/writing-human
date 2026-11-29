@@ -6,6 +6,8 @@ import 'paper_tool.dart';
 import 'book_details.dart';
 import '../data/book_detail_style.dart';
 
+const _menuFontSize = 16.0;
+
 /// Small, native controls over the same paper as the editor. Decorative
 /// materials never replace editable text or accessible button labels.
 class WritingHeader extends StatelessWidget {
@@ -84,7 +86,7 @@ class WritingHeader extends StatelessWidget {
               child: const _PaperActionLabel(
                 '책장',
                 CupertinoIcons.book,
-                fontSize: 13,
+                menuLabel: true,
               ),
             ),
           ),
@@ -171,7 +173,11 @@ class WritingFooter extends StatelessWidget {
           )
         : _pageSideInset;
     return SizedBox(
-      height: 68 + (MediaQuery.textScalerOf(context).scale(13) - 13) * 2,
+      height:
+          68 +
+          (MediaQuery.textScalerOf(context).scale(_menuFontSize) -
+                  _menuFontSize) *
+              2,
       child: Stack(
         alignment: Alignment.center,
         children: [
@@ -195,6 +201,7 @@ class WritingFooter extends StatelessWidget {
                   child: _PaperActionLabel(
                     offerSourceImport ? '필사할 글 가져오기' : '원문',
                     CupertinoIcons.doc_plaintext,
+                    menuLabel: !offerSourceImport,
                   ),
                 ),
               ),
@@ -309,6 +316,7 @@ class WritingFooter extends StatelessWidget {
           resumeWriting
               ? Icons.edit_outlined
               : CupertinoIcons.slider_horizontal_3,
+          menuLabel: true,
         ),
       ),
     );
@@ -316,27 +324,48 @@ class WritingFooter extends StatelessWidget {
 }
 
 class _PaperActionLabel extends StatelessWidget {
-  const _PaperActionLabel(this.label, this.icon, {this.fontSize = 12});
+  const _PaperActionLabel(this.label, this.icon, {this.menuLabel = false});
 
   final String label;
   final IconData icon;
-  final double fontSize;
+  final bool menuLabel;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      if (MediaQuery.textScalerOf(context).scale(13) <= 17) ...[
-        Icon(icon, size: 16),
-        const SizedBox(width: 5),
-      ],
-      Flexible(
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: fontSize),
-        ),
-      ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    const iconSize = 16.0;
+    const gap = 5.0;
+    final scaler = MediaQuery.textScalerOf(context);
+    final style = TextStyle(fontSize: menuLabel ? _menuFontSize : 12);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // When space is tight, keep the menu name in preference to its icon.
+        final labelWidth = menuLabel
+            ? TextPainter.computeWidth(
+                text: TextSpan(
+                  text: label,
+                  style: DefaultTextStyle.of(context).style.merge(style),
+                ),
+                textDirection: Directionality.of(context),
+                textScaler: scaler,
+                maxLines: 1,
+              )
+            : 0.0;
+        final showIcon =
+            scaler.scale(13) <= 17 &&
+            labelWidth + iconSize + gap <= constraints.maxWidth;
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (showIcon) ...[
+              Icon(icon, size: iconSize),
+              const SizedBox(width: gap),
+            ],
+            Flexible(
+              child: Text(label, textAlign: TextAlign.center, style: style),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }

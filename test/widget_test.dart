@@ -519,7 +519,13 @@ void main() {
       addTearDown(tester.view.resetViewInsets);
       final store = MemoryStore();
       store.data = Library(
-        books: const [Book(id: 'b', title: '긴 문장')],
+        books: const [
+          Book(
+            id: 'b',
+            title: '긴 문장',
+            originals: [RegisteredOriginal('o', '따라 쓸 문장입니다.')],
+          ),
+        ],
         records: const [WritingRecord(id: 'r', bookId: 'b', title: '필사 1')],
         pages: [
           WritingPage(
@@ -537,6 +543,10 @@ void main() {
       );
       await tester.pumpWidget(WritingHumanApp(store: store));
       await tester.pumpAndSettle();
+      for (final label in ['책장', '원문', '쓰기 도구']) {
+        final menu = find.text(label).hitTestable();
+        expect(tester.widget<Text>(menu).style!.fontSize, 16);
+      }
       final editor = find.byKey(const ValueKey('page-text'));
       expect(tester.widget<TextField>(editor).scrollController!.offset, 340);
       tester.widget<TextField>(editor).scrollController!.jumpTo(710);
@@ -564,6 +574,13 @@ void main() {
       final tools = find.widgetWithText(TextButton, '쓰기 도구');
       expect(find.byTooltip('쓰기 도구'), findsOneWidget);
       expect(tools.hitTestable(), findsOneWidget);
+      expect(
+        find.descendant(
+          of: tools,
+          matching: find.byIcon(CupertinoIcons.slider_horizontal_3),
+        ),
+        findsNothing,
+      );
       expect(
         tester.getCenter(find.byKey(const ValueKey('page-number'))).dx,
         195,

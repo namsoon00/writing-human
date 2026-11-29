@@ -107,58 +107,61 @@ class CafeDeskBook extends StatelessWidget {
   static const _corner = BorderRadius.all(Radius.circular(5));
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
-      borderRadius: _corner,
-      boxShadow: [
-        BoxShadow(
-          color: Color(0x62371c0c),
-          offset: Offset(0, 3),
-          blurRadius: 7,
-        ),
-      ],
-    ),
-    child: Stack(
-      fit: StackFit.expand,
-      clipBehavior: Clip.none,
-      children: [
-        if (!original)
+  Widget build(BuildContext context) {
+    final tone = Color.alphaBlend(const Color(0x22ac8457), paper);
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        borderRadius: _corner,
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x62371c0c),
+            offset: Offset(0, 3),
+            blurRadius: 7,
+          ),
+        ],
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        clipBehavior: Clip.none,
+        children: [
+          if (!original)
+            Positioned.fill(
+              child: Transform.translate(
+                offset: const Offset(0, 4),
+                child: const DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Color(0xff4f5946),
+                    borderRadius: _corner,
+                  ),
+                ),
+              ),
+            ),
           Positioned.fill(
             child: Transform.translate(
-              offset: const Offset(0, 4),
+              offset: Offset(0, original ? 1 : 2),
               child: const DecoratedBox(
                 decoration: BoxDecoration(
-                  color: Color(0xff4f5946),
+                  color: Color(0xffcfc1a6),
                   borderRadius: _corner,
                 ),
               ),
             ),
           ),
-        Positioned.fill(
-          child: Transform.translate(
-            offset: Offset(0, original ? 1 : 2),
-            child: const DecoratedBox(
+          ClipRRect(
+            borderRadius: _corner,
+            child: DecoratedBox(
               decoration: BoxDecoration(
-                color: Color(0xffcfc1a6),
-                borderRadius: _corner,
+                color: tone,
+                image: paperGrain(tone, original ? .12 : .17),
               ),
+              child: CustomPaint(painter: _Binding(notebook: !original)),
             ),
           ),
-        ),
-        ClipRRect(
-          borderRadius: _corner,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: paper,
-              image: paperGrain(paper, original ? .12 : .17),
-            ),
-            child: CustomPaint(painter: _Binding(notebook: !original)),
-          ),
-        ),
-        child,
-      ],
-    ),
-  );
+          child,
+        ],
+      ),
+    );
+  }
 }
 
 class _Binding extends CustomPainter {

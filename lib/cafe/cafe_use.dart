@@ -346,7 +346,14 @@ extension CafeUseGeometry on CafeWorld {
       final target = _target;
       _buildingObject = id;
       _target = null;
-      _book(0, 0, 0);
+      final windowNotebook = id == 'desk.window.book';
+      _book(
+        0,
+        0,
+        0,
+        blank: windowNotebook,
+        bookmark: windowNotebook && deskBookmark,
+      );
       final result = faces
           .sublist(start)
           .where((f) => f.color.a >= .99)

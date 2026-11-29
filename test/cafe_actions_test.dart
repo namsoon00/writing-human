@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
@@ -190,6 +191,52 @@ void main() {
       );
       expect(top(end).center.y, closeTo(storedLiquid.center.y, 1e-10));
       expect(top(end).color, storedLiquid.color);
+    },
+  );
+
+  test(
+    'the saved window ribbon follows its spine and the same paper folds',
+    () {
+      const id = 'desk.window.book';
+      final world = CafeWorld(deskBookmark: true);
+      final note = world.objects[id]!;
+      final along = CafePoint(-math.sin(note.yaw), 0, math.cos(note.yaw));
+      double depth(CafePoint point) => (point - note.pivot).dot(along);
+      final stationary = world.faces.where((face) => face.objectId == id);
+      final ribbon = stationary.where((face) => face.part == 'desk.bookmark');
+      expect(ribbon.length, greaterThan(2));
+      expect(depth(ribbon.first.points.first), greaterThan(.13));
+      expect(depth(ribbon.last.points.last), lessThan(-.18));
+      expect(ribbon.last.points.last.y, lessThan(note.pivot.y));
+      final segments = ribbon.toList();
+      for (var i = 1; i < segments.length; i++) {
+        expect(
+          (segments[i - 1].points.last - segments[i].points.first).length,
+          lessThan(1e-10),
+        );
+      }
+
+      Iterable<CafeFace> pages(Iterable<CafeFace> faces) => faces.where(
+        (face) =>
+            face.surface == CafeSurface.plain &&
+            face.part == null &&
+            face.normal.y > .95 &&
+            (face.center.y - note.pivot.y) > .027 &&
+            (face.center.y - note.pivot.y) < .031,
+      );
+      final opening = world.presentedObjectFaces(
+        CafeCamera.entrance,
+        const CafeUseFrame(id, CafeUseKind.open, progress: 1),
+      );
+      expect(pages(stationary).first.color, const Color(0xffdacbb5));
+      expect(
+        pages(opening).map((f) => f.color).toSet(),
+        pages(stationary).map((f) => f.color).toSet(),
+      );
+      expect(
+        opening.where((face) => face.part == 'desk.bookmark').length,
+        ribbon.length,
+      );
     },
   );
 

@@ -956,8 +956,9 @@ class CafeWorld {
     double z, {
     double angle = 0,
     bool blank = false,
+    bool bookmark = false,
   }) {
-    final paper = blank ? const Color(0xffe9e1cf) : const Color(0xfff5efdf);
+    final paper = blank ? const Color(0xffdacbb5) : const Color(0xfff5efdf);
     final cover =
         [sage, const Color(0xffaa806b), const Color(0xff8d9683)][space.finish(
           _buildingObject ?? "",
@@ -966,7 +967,16 @@ class CafeWorld {
     final firstFace = faces.length;
     shadow(x + .012, z + .015, .29, .20, y: y - .014, layer: 2, strength: .13);
     box(x, y, z, .43, .018, .30, cover, topFace: false);
-    box(x, y + .013, z, .40, .016, .28, cream, topFace: false);
+    box(
+      x,
+      y + .013,
+      z,
+      .40,
+      .016,
+      .28,
+      blank ? const Color(0xffc9bba4) : cream,
+      topFace: false,
+    );
     // Expose only the cover border, not an opaque full face under the pages.
     // A full backing sorts in front of small page patches at low eye angles.
     for (final xx in [x - .2075, x + .2075]) {
@@ -1009,6 +1019,7 @@ class CafeWorld {
       }
     }
     box(x, y + .027, z, .007, .009, .28, const Color(0xffbfb29b));
+    if (bookmark) _bookmarkRibbon(x, y, z);
     if (angle != 0) {
       final c = math.cos(angle), s = math.sin(angle);
       for (final face in faces.skip(firstFace)) {
@@ -1021,6 +1032,42 @@ class CafeWorld {
           );
         }
       }
+    }
+  }
+
+  void _bookmarkRibbon(double x, double y, double z) {
+    // The ribbon starts in the head of the spine and follows the page. Its
+    // loose end bends over the foot of the book toward the desk.
+    const path = [
+      CafePoint(.005, .027, .137),
+      CafePoint(.011, .0296, .109),
+      CafePoint(.021, .0304, .055),
+      CafePoint(.029, .0310, -.028),
+      CafePoint(.026, .0308, -.102),
+      CafePoint(.023, .0298, -.137),
+      CafePoint(.024, .022, -.147),
+      CafePoint(.028, .006, -.167),
+      CafePoint(.038, -.010, -.186),
+    ];
+    CafePoint edge(int i, double side) {
+      final p = path[i];
+      final tip = i == path.length - 1;
+      return CafePoint(
+        x + p.x + side * .0045,
+        y + p.y,
+        z + p.z + (tip ? side * .003 : 0),
+      );
+    }
+
+    for (var i = 0; i + 1 < path.length; i++) {
+      faces.add(
+        CafeFace(
+          [edge(i, -1), edge(i, 1), edge(i + 1, 1), edge(i + 1, -1)],
+          const Color(0xff925b44),
+          part: 'desk.bookmark',
+          doubleSided: true,
+        ),
+      );
     }
   }
 

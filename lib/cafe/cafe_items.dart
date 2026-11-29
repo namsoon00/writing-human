@@ -66,33 +66,7 @@ extension _IndividualCafeItems on CafeWorld {
       CafePoint(x, y, z),
       () {
         final start = faces.length;
-        _book(0, 0, 0, blank: blank);
-        if (bookmark) {
-          const ribbon = Color(0xffb89160);
-          for (final points in const [
-            [
-              CafePoint(.012, .032, -.09),
-              CafePoint(.022, .032, -.09),
-              CafePoint(.020, .026, -.148),
-              CafePoint(.010, .026, -.148),
-            ],
-            [
-              CafePoint(.010, .026, -.148),
-              CafePoint(.020, .026, -.148),
-              CafePoint(.025, -.010, -.191),
-              CafePoint(.015, -.010, -.191),
-            ],
-          ]) {
-            faces.add(
-              CafeFace(
-                points,
-                ribbon,
-                part: 'desk.bookmark',
-                doubleSided: true,
-              ),
-            );
-          }
-        }
+        _book(0, 0, 0, blank: blank, bookmark: bookmark);
         final source = faces.sublist(start);
         faces.removeRange(start, faces.length);
         final open = space.state(

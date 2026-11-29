@@ -95,8 +95,11 @@ class CafeDeskBook extends StatelessWidget {
             fit: StackFit.expand,
             clipBehavior: Clip.none,
             children: [
-              for (final (rise, shade) in const [
-                (8.0, Color(0xff62432d)),
+              for (final (rise, shade) in [
+                (
+                  8.0,
+                  original ? const Color(0xff62432d) : const Color(0xff515845),
+                ),
                 (6.5, Color(0xffa78056)),
                 (5.0, Color(0xffd2b082)),
                 (3.5, Color(0xffb69670)),

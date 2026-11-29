@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:writing_human/cafe/cafe_camera.dart';
 import 'package:writing_human/cafe/cafe_home.dart';
+import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_space.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/data/demo_store.dart';
+import 'package:writing_human/data/model.dart';
 import 'package:writing_human/main.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
@@ -16,6 +19,13 @@ const _findOriginalKey = ValueKey('cafe-desk-find-original');
 const _editorKey = ValueKey('page-text');
 const _beginKey = ValueKey('cafe-begin-transcription');
 const _roomReturnKey = ValueKey('cafe-return-to-room');
+
+class _CafeStore extends DemoStore implements CafeSpaceStoreProvider {
+  final room = MemoryCafeSpaceStore();
+
+  @override
+  Future<CafeSpaceStore> openSpaceStore(String scope) async => room;
+}
 
 Future<void> _room(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
@@ -68,7 +78,12 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      final store = DemoStore();
+      final store = _CafeStore();
+      const penId = 'desk.window.pen';
+      const penPose = CafePose(x: .025);
+      await store.room.save(
+        const CafeSpace(poses: {penId: penPose}, finishes: {penId: 1}),
+      );
       final initial = await store.load();
       await store.save(initial.copy(style: initial.style.copy(guides: true)));
       await tester.pumpWidget(WritingHumanApp(store: store));
@@ -76,10 +91,61 @@ void main() {
       final today = CafeEditorial.daily(DateTime.now());
       final earlier = await store.load();
       await _room(tester);
-      final scene = tester.widget<CafeScene>(find.byType(CafeScene)).controller;
+      final cafe = find.byType(CafeScene);
+      final scene = tester.widget<CafeScene>(cafe).controller;
+      final viewport = tester.getSize(cafe);
       expect(scene.seat, CafeSeat.window);
       expect(scene.firstPerson, isTrue);
-      expect(scene.viewCamera, same(scene.camera));
+      expect(scene.atWindowDesk, isTrue);
+      expect(scene.viewCamera.pitch, lessThan(scene.camera.pitch));
+      expect(scene.space.pose(penId).x, penPose.x);
+      expect(scene.space.finish(penId), 1);
+      final notebookCenter =
+          scene.world.objects['desk.window.book']!.pivot +
+          const CafePoint(0, .03, 0);
+      final notebookPixel = CafeRenderer.project(
+        notebookCenter,
+        scene.viewCamera,
+        viewport,
+      )!;
+      expect(notebookPixel.dx, closeTo(viewport.width / 2, .01));
+      expect(find.byKey(const ValueKey('cafe-prepared-desk')), findsNothing);
+      expect(find.text('노트 펼치기'), findsNothing);
+      expect(
+        tester.getTopLeft(find.byKey(_beginKey)).dy,
+        greaterThan(notebookPixel.dy),
+      );
+      final cardPoints = scene.world.faces
+          .where(
+            (face) =>
+                face.objectId == 'ritual.window.today' &&
+                face.part == 'ritual.print',
+          )
+          .expand((face) => face.points)
+          .toList();
+      final cardPixel = CafeRenderer.project(
+        cardPoints.reduce((a, b) => a + b) * (1 / cardPoints.length),
+        scene.viewCamera,
+        viewport,
+      )!;
+      expect(cardPixel.dy, lessThan(notebookPixel.dy));
+      expect(
+        CafeRenderer.pick(
+          cardPixel,
+          scene.viewCamera,
+          viewport,
+          scene.world,
+        )?.objectId,
+        'ritual.window.today',
+        reason: 'Card center projected at $cardPixel',
+      );
+      await tester.tapAt(tester.getTopLeft(cafe) + cardPixel);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('cafe-desk-source')), findsOneWidget);
+      expect(find.text(today.text), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
+      await tester.pumpAndSettle();
+      expect(scene.atWindowDesk, isTrue);
       expect(scene.travelling, isFalse);
       expect(find.byKey(_editorKey), findsNothing);
       expect((await store.load()).records.length, earlier.records.length);
@@ -168,11 +234,58 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(editor).controller!.text, saved.text);
-      await _desk(tester);
+      await _room(tester);
+      final reopenedDesk = tester.widget<CafeScene>(cafe).controller;
+      expect(reopenedDesk.space.pose(penId).x, penPose.x);
+      expect(reopenedDesk.space.finish(penId), 1);
+      expect(
+        reopenedDesk.world.faces.any(
+          (face) =>
+              face.objectId == 'desk.window.book' &&
+              face.part == 'desk.bookmark',
+        ),
+        isTrue,
+      );
+      await _begin(tester);
       final reopened = await store.load();
       expect(reopened.activePageId, saved.id);
       expect(reopened.activePage!.text, saved.text);
       expect(reopened.records.length, earlier.records.length + 1);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'an older cafe notebook remains ready after opening other writing',
+    (tester) async {
+      final store = DemoStore();
+      final stored = await store.load();
+      const previous = WritingPage(
+        id: 'cafe-daily-2025-01-01-page',
+        recordId: 'cafe-daily-2025-01-01',
+        number: 1,
+        text: '어제 창가에서 쓰던 문장이다.',
+      );
+      await store.save(
+        stored.copy(
+          records: [
+            ...stored.records,
+            const WritingRecord(id: 'cafe-daily-2025-01-01', title: '창가에서'),
+          ],
+          pages: [...stored.pages, previous],
+        ),
+      );
+      await tester.pumpWidget(WritingHumanApp(store: store));
+      await tester.pumpAndSettle();
+      await _room(tester);
+      final cafe = tester.widget<CafeScene>(find.byType(CafeScene));
+      expect(cafe.deskSource?.text, previous.text);
+      expect(cafe.controller.deskBookmark, isTrue);
+      await _begin(tester);
+      final field = tester.widget<TextField>(find.byKey(_editorKey));
+      expect(field.controller!.text, previous.text);
+      expect((await store.load()).records.length, stored.records.length + 1);
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
     },

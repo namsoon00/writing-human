@@ -9,6 +9,7 @@ extension CafeHomeGeometry on CafeWorld {
     double z,
     Rect support, {
     int row = 0,
+    bool wide = false,
   }) {
     _object(
       id,
@@ -16,7 +17,7 @@ extension CafeHomeGeometry on CafeWorld {
       CafeObjectKind.prop,
       CafePoint(x, y, z),
       () {
-        const w = .26, h = .17;
+        final w = wide ? .31 : .26, h = wide ? .145 : .17;
         final points = [
           CafePoint(x + .035, y, z + w / 2),
           CafePoint(x + .035, y, z - w / 2),
@@ -29,6 +30,7 @@ extension CafeHomeGeometry on CafeWorld {
             CafeWorld.cream,
             part: 'ritual.print',
             surface: CafeSurface.artwork,
+            unlit: wide,
             textureCoordinates: [
               Offset(0, (row + 1) / 3),
               Offset(1, (row + 1) / 3),
@@ -50,13 +52,15 @@ extension CafeHomeGeometry on CafeWorld {
             doubleSided: true,
           ),
         );
-        _rod(points[0], points[1], .0012, CafeWorld.brass, sides: 6);
+        if (!wide) {
+          _rod(points[0], points[1], .0012, CafeWorld.brass, sides: 6);
+        }
       },
       support: support,
       footprint: Rect.fromCenter(
         center: Offset(x - .025, z),
         width: .12,
-        height: .26,
+        height: wide ? .31 : .26,
       ),
     );
   }

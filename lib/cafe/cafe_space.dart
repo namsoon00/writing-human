@@ -126,7 +126,15 @@ class CafeSpace {
   final double brightness, warmth;
   final int cushion, mug, pot;
   final bool bookOpen, cupFull, gardenTea, doorOpen;
-  CafePose pose(String id) => poses[id] ?? const CafePose();
+  // Let untouched desks use the new arrangement while honoring saved offsets
+  // in the same physical coordinates, including an explicitly saved zero.
+  CafePose pose(String id) =>
+      poses[id] ??
+      switch (id) {
+        'desk.window.cup' => const CafePose(x: -.17, z: .635),
+        'desk.window.pen' => const CafePose(x: -.05, z: -.635, turn: -.10),
+        _ => const CafePose(),
+      };
   CafeSpace copy({
     CafeAtmosphere? atmosphere,
     bool? soundEnabled,

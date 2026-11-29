@@ -42,6 +42,7 @@ class CafeScreen extends StatefulWidget {
     this.hasDailyWriting = false,
     this.soundscape,
     this.preparedOriginal,
+    this.deskBookmark = false,
     this.showWritingReturn = true,
   });
   final CafeSoundOutput? soundscape;
@@ -61,7 +62,8 @@ class CafeScreen extends StatefulWidget {
   final String currentWritingLabel;
   final CafeSeat? initialSeat;
   final bool saveFailed, hasDailyWriting;
-  final ({String title, String text})? preparedOriginal;
+  final ({String title, String text, String citation})? preparedOriginal;
+  final bool deskBookmark;
   final bool showWritingReturn;
   final Future<bool> Function(CafeSeat seat, String? bookId) onWrite;
   final VoidCallback onLeave, onRetry;
@@ -238,7 +240,11 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
   }
 
-  late final view = CafeViewController(seat: widget.initialSeat);
+  late final view = CafeViewController(
+    seat: widget.initialSeat,
+    focusWindowDesk: widget.preparedOriginal != null,
+    deskBookmark: widget.deskBookmark,
+  );
   String? bookId;
   bool opening = false;
   String? error;
@@ -757,17 +763,38 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
   }
 
+  bool get _showArrival =>
+      !editing &&
+      !opening &&
+      !dialogOpen &&
+      !view.travelling &&
+      !view.using &&
+      view.heldId == null &&
+      view.contextId == null;
+
+  Widget _preparedWrite({bool atDesk = false}) => FilledButton(
+    key: const ValueKey('cafe-begin-transcription'),
+    onPressed: roomLoading || roomLoadFailed || roomSaving || widget.saveFailed
+        ? null
+        : _write,
+    style: atDesk
+        ? FilledButton.styleFrom(
+            backgroundColor: const Color(0xff583824),
+            foregroundColor: const Color(0xfffff3df),
+            minimumSize: const Size(112, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            shape: const StadiumBorder(),
+          )
+        : null,
+    child: const Text('필사하기'),
+  );
+
   Widget _arrivalNote() {
     final seated = view.seat != null && view.seat != CafeSeat.garden;
     final dailyAtSeat = _dailySeat != null && _dailySeat == view.seat;
     final prepared = widget.preparedOriginal;
-    if (editing ||
-        opening ||
-        dialogOpen ||
-        view.travelling ||
-        view.using ||
-        view.heldId != null ||
-        view.contextId != null ||
+    if (view.atWindowDesk ||
+        !_showArrival ||
         (prepared != null ? view.seat == null : !showIntro && !dailyAtSeat)) {
       return const SizedBox.shrink();
     }
@@ -793,11 +820,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 17, height: 1.45),
             ),
-            FilledButton(
-              key: const ValueKey('cafe-begin-transcription'),
-              onPressed: enabled && !widget.saveFailed ? _write : null,
-              child: const Text('필사하기'),
-            ),
+            _preparedWrite(),
           ],
         ),
       );
@@ -850,6 +873,69 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> _readDeskSource() async {
+    final source = widget.preparedOriginal;
+    if (source == null ||
+        !_showArrival ||
+        !await _putDown() ||
+        !mounted ||
+        !_showArrival) {
+      return;
+    }
+    setState(() => dialogOpen = true);
+    try {
+      await Navigator.of(context).push<void>(
+        paperPanelRoute(
+          (_) => PaperPanel(
+            color: originalPanelColor,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: PaperPanelHeader(
+                    source.title,
+                    backLabel: '카페',
+                    allowWritingReturn: false,
+                  ),
+                ),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+                    children: [
+                      Text(
+                        source.text,
+                        key: const ValueKey('cafe-desk-source'),
+                        style: const TextStyle(fontSize: 22, height: 1.75),
+                      ),
+                      if (source.citation.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 16),
+                          child: Text(
+                            source.citation,
+                            style: const TextStyle(color: muted, height: 1.6),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          color: originalPanelColor,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => dialogOpen = false);
+    }
+  }
+
+  Future<void> _standUp() async {
+    if (!await _putDown() || !mounted) return;
+    pending = null;
+    view.stand();
+  }
+
   bool _activateItem(String id) {
     if (editing ||
         roomLoading ||
@@ -875,6 +961,10 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     if (id.startsWith('ritual.')) {
       if ((object.pivot - view.camera.position).length > 2) {
         setState(() => calmHint = '가까이 다가와 쪽지를 눌러 보세요.');
+        return true;
+      }
+      if (view.atWindowDesk && id == 'ritual.window.today') {
+        unawaited(_readDeskSource());
         return true;
       }
       if (id.endsWith('.today') && widget.onTranscribe != null) {
@@ -1514,7 +1604,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                         switch (object.type) {
                           CafeItemType.table || CafeItemType.chair => '원목',
                           CafeItemType.notebook || CafeItemType.volume => '표지',
-                          CafeItemType.pencil => '연필',
+                          CafeItemType.pencil => '필기구',
                           CafeItemType.plant =>
                             object.id.startsWith('garden.tree')
                                 ? '잎'
@@ -2051,6 +2141,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   );
 
   Future<void> _guide() async {
+    final navigation = PaperNavigationScope.maybeOf(context);
     final target = await showDialog<Object>(
       context: context,
       builder: (context) => SimpleDialog(
@@ -2083,6 +2174,27 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                         Navigator.pop(context, 'home:${entry.key}'),
                     child: Text(entry.value),
                   ),
+                if (view.atWindowDesk) ...[
+                  TextButton(
+                    key: const ValueKey('cafe-read-desk-source'),
+                    onPressed: () => Navigator.pop(context, 'desk-source'),
+                    child: const Text('원문 보기'),
+                  ),
+                  if (widget.preparedOriginal?.text != _daily.text)
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, 'desk-today'),
+                      child: const Text('오늘의 문장 쓰기'),
+                    ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, 'desk-edit'),
+                    child: const Text('공간 꾸미기'),
+                  ),
+                  if (widget.showWritingReturn && navigation != null)
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, 'desk-resume'),
+                      child: const Text('쓰던 쪽'),
+                    ),
+                ],
               ],
             ),
           ),
@@ -2130,10 +2242,21 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       if (target is CafeTarget) {
         _activate(target);
       } else if (target is String) {
-        if (target.startsWith('home:')) {
-          await _openRitual(target.substring(5));
-        } else {
-          _activateItem(target);
+        switch (target) {
+          case 'desk-source':
+            await _readDeskSource();
+          case 'desk-today':
+            await _openDailyCard();
+          case 'desk-edit':
+            await _editRoom();
+          case 'desk-resume':
+            await navigation?.returnToWriting();
+          default:
+            if (target.startsWith('home:')) {
+              await _openRitual(target.substring(5));
+            } else {
+              _activateItem(target);
+            }
         }
       }
     }
@@ -2142,6 +2265,11 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     PaperNavigationScope.maybeOf(context)?.name(context, '카페');
+    final compactDesk = view.atWindowDesk && !editing;
+    final showStand =
+        (view.seat != null || view.resting) && !view.travelling && !view.using;
+    final canGuide =
+        !opening && !widget.saveFailed && !view.travelling && !view.using;
     return PopScope<void>(
       canPop:
           !opening &&
@@ -2166,6 +2294,11 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
               child: CafeScene(
                 controller: view,
                 moment: moment,
+                deskSource: compactDesk ? widget.preparedOriginal : null,
+                deskAction: compactDesk && _showArrival
+                    ? _preparedWrite(atDesk: true)
+                    : null,
+                showWritingMarker: widget.preparedOriginal == null,
                 interactive:
                     !opening &&
                     !widget.saveFailed &&
@@ -2227,7 +2360,17 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                                   color: brandInk,
                                 ),
                               ),
-                              if (widget.showWritingReturn &&
+                              if (compactDesk)
+                                IconButton(
+                                  tooltip: '공간 안내',
+                                  onPressed: canGuide ? _guide : null,
+                                  icon: const Icon(
+                                    Icons.more_horiz,
+                                    color: brandInk,
+                                  ),
+                                ),
+                              if (!compactDesk &&
+                                  widget.showWritingReturn &&
                                   !editing &&
                                   !roomSaving &&
                                   !widget.saveFailed)
@@ -2247,26 +2390,29 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                                   ),
                                 ),
                               ),
-                              IconButton(
-                                tooltip: editing
-                                    ? '\uAFB8\uBBF8\uAE30 \uC644\uB8CC'
-                                    : '\uACF5\uAC04 \uAFB8\uBBF8\uAE30',
-                                key: const ValueKey('room-edit'),
-                                onPressed:
-                                    roomLoading ||
-                                        roomLoadFailed ||
-                                        roomSaving ||
-                                        view.travelling ||
-                                        view.using
-                                    ? null
-                                    : editing
-                                    ? _finishRoom
-                                    : _editRoom,
-                                icon: Icon(
-                                  editing ? Icons.check : Icons.brush_outlined,
-                                  color: brandInk,
+                              if (!compactDesk)
+                                IconButton(
+                                  tooltip: editing
+                                      ? '\uAFB8\uBBF8\uAE30 \uC644\uB8CC'
+                                      : '\uACF5\uAC04 \uAFB8\uBBF8\uAE30',
+                                  key: const ValueKey('room-edit'),
+                                  onPressed:
+                                      roomLoading ||
+                                          roomLoadFailed ||
+                                          roomSaving ||
+                                          view.travelling ||
+                                          view.using
+                                      ? null
+                                      : editing
+                                      ? _finishRoom
+                                      : _editRoom,
+                                  icon: Icon(
+                                    editing
+                                        ? Icons.check
+                                        : Icons.brush_outlined,
+                                    color: brandInk,
+                                  ),
                                 ),
-                              ),
                               IconButton(
                                 tooltip: sound ? '소리 끄기' : '소리 켜기',
                                 onPressed:
@@ -2283,30 +2429,37 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                                   color: brandInk,
                                 ),
                               ),
-                              IconButton(
-                                tooltip: '공간 안내',
-                                onPressed:
-                                    opening ||
-                                        widget.saveFailed ||
-                                        view.travelling ||
-                                        view.using
-                                    ? null
-                                    : _guide,
-                                icon: const Icon(
-                                  Icons.explore_outlined,
-                                  color: brandInk,
+                              if (compactDesk)
+                                IconButton(
+                                  key: const ValueKey('cafe-stand'),
+                                  tooltip: '일어나 둘러보기',
+                                  onPressed: showStand && !opening
+                                      ? _standUp
+                                      : null,
+                                  icon: const Icon(
+                                    Icons.directions_walk,
+                                    color: brandInk,
+                                  ),
+                                )
+                              else
+                                IconButton(
+                                  tooltip: '공간 안내',
+                                  onPressed: canGuide ? _guide : null,
+                                  icon: const Icon(
+                                    Icons.explore_outlined,
+                                    color: brandInk,
+                                  ),
                                 ),
-                              ),
                             ],
                           ),
                         ),
                       ),
-                      if (showIntro ||
+                      if ((!compactDesk && showIntro) ||
                           opening ||
                           view.travelling ||
                           calmHint != null ||
                           view.resting ||
-                          view.seat != null)
+                          (!compactDesk && view.seat != null))
                         IgnorePointer(
                           child: ColoredBox(
                             color: const Color(0xccfaf5eb),
@@ -2359,18 +2512,10 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                           ),
                           child: const Text('산책 멈추기'),
                         ),
-                      if ((view.seat != null || view.resting) &&
-                          !view.travelling &&
-                          !view.using)
+                      if (!compactDesk && showStand)
                         TextButton(
                           key: const ValueKey('cafe-stand'),
-                          onPressed: opening
-                              ? null
-                              : () async {
-                                  if (!await _putDown() || !mounted) return;
-                                  pending = null;
-                                  view.stand();
-                                },
+                          onPressed: opening ? null : _standUp,
                           style: TextButton.styleFrom(
                             foregroundColor: brandInk,
                             backgroundColor: const Color(0xccfaf5eb),

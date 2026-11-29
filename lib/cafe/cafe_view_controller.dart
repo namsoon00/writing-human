@@ -12,10 +12,14 @@ import 'cafe_yard.dart';
 import 'cafe_space.dart';
 
 class CafeViewController extends ChangeNotifier {
-  CafeViewController({this.seat, CafeSpace space = const CafeSpace()})
-    : camera = seat == null ? CafeCamera.entrance : CafeCamera.seated(seat),
-      inCourtyard = seat == CafeSeat.garden,
-      _cafe = CafeWorld(space: space) {
+  CafeViewController({
+    this.seat,
+    this.focusWindowDesk = false,
+    this.deskBookmark = false,
+    CafeSpace space = const CafeSpace(),
+  }) : camera = seat == null ? CafeCamera.entrance : CafeCamera.seated(seat),
+       inCourtyard = seat == CafeSeat.garden,
+       _cafe = CafeWorld(space: space, deskBookmark: deskBookmark) {
     bodyYaw = camera.yaw;
     teaFilled = space.gardenTea;
     if (seat != null) {
@@ -170,9 +174,39 @@ class CafeViewController extends ChangeNotifier {
   CafeCamera? _viewSource, _view;
   CafeWorld? _viewWorld;
   double _viewHands = -1;
+  final bool focusWindowDesk, deskBookmark;
   bool get firstPerson => seat != null;
+  bool get atWindowDesk => focusWindowDesk && seat == CafeSeat.window;
+
+  CafeCamera? _deskSource, _deskView;
+
+  CafeCamera get _windowDeskCamera {
+    if (identical(_deskSource, camera)) return _deskView!;
+    final chair = world.seatedCamera(CafeSeat.window, chairId: activeChairId);
+    // Lean toward the paper without moving the avatar or its walking origin.
+    final forward = CafePoint(math.sin(chair.yaw), 0, -math.cos(chair.yaw));
+    final notebook = world.targetDesk(CafeSeat.window);
+    final lean = ((notebook - chair.position).dot(forward) - .26).clamp(
+      0.0,
+      .46,
+    );
+    final position =
+        camera.position + forward * lean + const CafePoint(0, .13, 0);
+    final toNotebook = notebook - position;
+    final heading = math.atan2(toNotebook.x, -toNotebook.z);
+    final correction =
+        (heading - chair.yaw + math.pi) % (2 * math.pi) - math.pi;
+    _deskSource = camera;
+    return _deskView = CafeCamera(
+      position: position,
+      yaw: camera.yaw + correction.clamp(-.48, .48),
+      pitch: (camera.pitch - chair.pitch - .84).clamp(-1.10, .55),
+      lens: .78,
+    );
+  }
 
   CafeCamera get viewCamera {
+    if (atWindowDesk) return _windowDeskCamera;
     if (firstPerson) return camera;
     final room = world;
     final frame = useFrame;
@@ -293,7 +327,7 @@ class CafeViewController extends ChangeNotifier {
   double effectTime = 0;
   double? bellAt, teaAt;
   String? applySpace(CafeSpace next, {bool validate = true}) {
-    final cafe = CafeWorld(space: next);
+    final cafe = CafeWorld(space: next, deskBookmark: deskBookmark);
     final error = validate
         ? cafe.validateLayout() ?? cafe.linkedWorld.validateLayout()
         : null;

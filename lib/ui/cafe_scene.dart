@@ -39,6 +39,9 @@ class CafeScene extends StatefulWidget {
     this.onWalk,
     this.onPutDown,
     this.moment,
+    this.deskSource,
+    this.deskAction,
+    this.showWritingMarker = true,
     this.onRenderTiming,
     this.cacheGeometry = true,
     this.detailCulling = true,
@@ -49,6 +52,9 @@ class CafeScene extends StatefulWidget {
   final bool detailCulling;
   final bool hardwareRendering;
   final DateTime? moment;
+  final ({String title, String text, String citation})? deskSource;
+  final Widget? deskAction;
+  final bool showWritingMarker;
   final CafeViewController controller;
   final bool interactive;
   final bool editing;
@@ -228,7 +234,7 @@ class _CafeSceneState extends State<CafeScene>
   int request = 0;
   List<ui.Image?> framedArt = [];
   ui.Image? letterAtlas;
-  String? atlasKey;
+  ({int day, String? pinned, String? source})? atlasKey;
   int atlasGeneration = 0;
   late final defaultMoment = DateTime.now();
   ui.Image? wood,
@@ -305,7 +311,12 @@ class _CafeSceneState extends State<CafeScene>
   Future<void> _refreshAtlas() async {
     final home = widget.controller.space.home,
         date = widget.moment ?? defaultMoment;
-    final key = '${CafeEditorial.day(date)}|${home.pinned}';
+    final source = widget.deskSource?.text;
+    final key = (
+      day: CafeEditorial.day(date),
+      pinned: home.pinned,
+      source: source,
+    );
     if (key == atlasKey) return;
     atlasKey = key;
     final generation = ++atlasGeneration;
@@ -322,6 +333,28 @@ class _CafeSceneState extends State<CafeScene>
     ];
     for (var row = 0; row < 3; row++) {
       final y = row * 512.0;
+      if (row == 0 && source != null) {
+        final excerpt = source.trim().replaceAll(RegExp(r'\s+'), ' ');
+        final painter = TextPainter(
+          text: TextSpan(
+            text: excerpt,
+            style: TextStyle(
+              fontFamily: appFontFamily,
+              fontFamilyFallback: appFontFallback,
+              fontSize: excerpt.length < 55 ? 60 : 50,
+              height: 1.42,
+              color: const Color(0xff352219),
+            ),
+          ),
+          textAlign: TextAlign.center,
+          textDirection: TextDirection.ltr,
+          maxLines: 3,
+          ellipsis: '…',
+        )..layout(minWidth: 660, maxWidth: 660);
+        painter.paint(drawing, Offset(54, (512 - painter.height) / 2));
+        painter.dispose();
+        continue;
+      }
       drawing.drawRect(
         Rect.fromLTWH(row == 2 ? 196 : 30, y + 30, row == 2 ? 376 : 708, 452),
         Paint()
@@ -531,6 +564,11 @@ class _CafeSceneState extends State<CafeScene>
       widget.controller.addListener(_changed);
       lightTime = 0;
     }
+    if (oldWidget.deskSource != widget.deskSource ||
+        oldWidget.moment != widget.moment ||
+        oldWidget.controller != widget.controller) {
+      _refreshAtlas();
+    }
     _syncCalm();
   }
 
@@ -655,6 +693,44 @@ class _CafeSceneState extends State<CafeScene>
     }
   }
 
+  Widget _deskButton(Size size, CafeCamera camera, Widget child) {
+    final desk = widget.controller.world.objects['desk.window.book']!;
+    final across = CafePoint(math.cos(desk.yaw), 0, math.sin(desk.yaw));
+    final depth = CafePoint(math.sin(desk.yaw), 0, -math.cos(desk.yaw));
+    final center = desk.pivot + const CafePoint(0, .031, 0);
+    final corners = [
+      for (final side in [-.215, .215])
+        for (final end in [-.15, .15])
+          CafeRenderer.project(
+            center + across * side + depth * end,
+            camera,
+            size,
+          ),
+    ].nonNulls;
+    final safe = MediaQuery.paddingOf(context);
+    final maxTop = math.max(8.0, size.height - safe.bottom - 64);
+    final width = MediaQuery.textScalerOf(
+      context,
+    ).scale(67).clamp(120.0, 170.0);
+    final maxLeft = math.max(8.0, size.width - safe.right - width - 12);
+    final projected = CafeRenderer.project(center, camera, size);
+    final edge =
+        projected != null &&
+            (Offset.zero & size).contains(projected) &&
+            corners.isNotEmpty
+        ? (
+            corners.map((p) => p.dx).reduce(math.max),
+            corners.map((p) => p.dy).reduce(math.max),
+          )
+        : (size.width - safe.right - 12, maxTop - 12);
+    return Positioned(
+      left: (edge.$1 - width).clamp(8.0, maxLeft),
+      top: (edge.$2 + 12).clamp(math.min(110.0, maxTop), maxTop),
+      width: width,
+      child: child,
+    );
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -740,7 +816,9 @@ class _CafeSceneState extends State<CafeScene>
     child: LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest, c = widget.controller;
-        final camera = c.viewCamera;
+        final camera = widget.editing && c.atWindowDesk
+            ? c.camera
+            : c.viewCamera;
         final firstPerson = c.firstPerson;
         final useCamera = firstPerson ? null : c.actorCamera;
         final markers = <Widget>[];
@@ -755,7 +833,13 @@ class _CafeSceneState extends State<CafeScene>
                     c.world.objects[c.contextId]?.type ==
                         CafeItemType.chair)) &&
             !c.resting) {
-          final nextMarkerKey = (camera, c.world, size, c.seat);
+          final nextMarkerKey = (
+            camera,
+            c.world,
+            size,
+            c.seat,
+            widget.showWritingMarker,
+          );
           if (markerKey != nextMarkerKey) {
             CafeTarget? nearest;
             Offset? nearestPoint;
@@ -765,6 +849,7 @@ class _CafeSceneState extends State<CafeScene>
                 continue;
               }
               final writing = target.seat == c.seat && c.seat != null;
+              if (writing && !widget.showWritingMarker) continue;
               final anchor = writing
                   ? c.world.targetDesk(c.seat!)
                   : c.world.targetAnchor(target);
@@ -868,7 +953,9 @@ class _CafeSceneState extends State<CafeScene>
               container: true,
               explicitChildNodes: true,
               label: firstPerson
-                  ? '앉은 자리. 끌어 둘러보고, 책상 위 물건을 눌러 이용해요.'
+                  ? widget.deskSource == null
+                        ? '앉은 자리. 끌어 둘러보고, 책상 위 물건을 눌러 이용해요.'
+                        : '창가 책상. ${widget.deskSource!.title}. ${widget.deskSource!.text}'
                   : '3인칭 카페. 끌어 둘러보고, 바닥을 눌러 걷고, 책상과 서가를 눌러 이용해요.',
               child: GestureDetector(
                 key: const ValueKey('cafe-third-person-view'),
@@ -1007,6 +1094,8 @@ class _CafeSceneState extends State<CafeScene>
               ),
             ),
             ...markers,
+            if (widget.deskAction case final action?)
+              _deskButton(size, camera, action),
           ],
         );
       },

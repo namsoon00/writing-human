@@ -145,12 +145,16 @@ class CafePlant {
 
 /// All geometry is in metres. The viewer stands inside the same room they visit.
 class CafeWorld {
-  CafeWorld({this.courtyard = false, this.space = const CafeSpace()}) {
+  CafeWorld({
+    this.courtyard = false,
+    this.space = const CafeSpace(),
+    this.deskBookmark = false,
+  }) {
     _buildRoom();
-    linkedWorld = CafeWorld._room(!courtyard, space);
+    linkedWorld = CafeWorld._room(!courtyard, space, deskBookmark);
     linkedWorld.linkedWorld = this;
   }
-  CafeWorld._room(this.courtyard, this.space) {
+  CafeWorld._room(this.courtyard, this.space, this.deskBookmark) {
     _buildRoom();
   }
   late CafeWorld linkedWorld;
@@ -180,6 +184,7 @@ class CafeWorld {
     pitch: camera.pitch,
   );
   final CafeSpace space;
+  final bool deskBookmark;
   final Map<String, CafeObject> objects = {};
   String? _buildingObject, layoutError;
   int _flowerCount = 0;
@@ -934,7 +939,14 @@ class CafeWorld {
     }
   }
 
-  void _book(double x, double y, double z, {double angle = 0}) {
+  void _book(
+    double x,
+    double y,
+    double z, {
+    double angle = 0,
+    bool blank = false,
+  }) {
+    final paper = blank ? const Color(0xffe9e1cf) : const Color(0xfff5efdf);
     final cover =
         [sage, const Color(0xffaa806b), const Color(0xff8d9683)][space.finish(
           _buildingObject ?? "",
@@ -954,16 +966,7 @@ class CafeWorld {
     }
     for (final side in [-1, 1]) {
       final center = x + side * .104;
-      box(
-        center,
-        y + .023,
-        z,
-        .19,
-        .009,
-        .276,
-        const Color(0xfff5efdf),
-        topFace: false,
-      );
+      box(center, y + .023, z, .19, .009, .276, paper, topFace: false);
       for (var column = 0; column < 8; column++) {
         for (var row = 0; row < 12; row++) {
           final u = column / 8,
@@ -983,15 +986,12 @@ class CafeWorld {
           faces.add(
             CafeFace(
               [page(u, v), page(uu, v), page(uu, vv), page(u, vv)],
-              const Color(0xfff5efdf),
-              surface: CafeSurface.artwork,
+              paper,
+              surface: blank ? CafeSurface.plain : CafeSurface.artwork,
               target: _target,
-              textureCoordinates: [
-                ink(u, v),
-                ink(uu, v),
-                ink(uu, vv),
-                ink(u, vv),
-              ],
+              textureCoordinates: blank
+                  ? null
+                  : [ink(u, v), ink(uu, v), ink(uu, vv), ink(u, vv)],
             ),
           );
         }
@@ -1370,6 +1370,7 @@ class CafeWorld {
               .770,
               z - .05,
               support,
+              wide: seat == CafeSeat.window,
             );
             _deskLamp(
               'lamp.desk.${seat.name}',
@@ -1385,6 +1386,8 @@ class CafeWorld {
               z,
               angle: math.pi / 2,
               support: support,
+              bookmark: seat == CafeSeat.window && deskBookmark,
+              blank: seat == CafeSeat.window,
             );
             _cupItem(
               '$group.cup',
@@ -1396,11 +1399,14 @@ class CafeWorld {
             );
             _pencilItem(
               '$group.pen',
-              '${seat.label} 연필',
+              seat == CafeSeat.window
+                  ? '${seat.label} 만년필'
+                  : '${seat.label} 연필',
               -3.75,
-              .806,
+              seat == CafeSeat.window ? .767 : .806,
               z + .38,
               support: support,
+              fountain: seat == CafeSeat.window,
             );
             _vaseItem(
               '$group.vase',

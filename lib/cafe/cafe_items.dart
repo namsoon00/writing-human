@@ -54,6 +54,8 @@ extension _IndividualCafeItems on CafeWorld {
     double z, {
     double angle = 0,
     required Rect support,
+    bool bookmark = false,
+    bool blank = false,
   }) {
     final w = math.cos(angle).abs() * .43 + math.sin(angle).abs() * .30;
     final d = math.sin(angle).abs() * .43 + math.cos(angle).abs() * .30;
@@ -64,7 +66,33 @@ extension _IndividualCafeItems on CafeWorld {
       CafePoint(x, y, z),
       () {
         final start = faces.length;
-        _book(0, 0, 0);
+        _book(0, 0, 0, blank: blank);
+        if (bookmark) {
+          const ribbon = Color(0xffb89160);
+          for (final points in const [
+            [
+              CafePoint(.012, .032, -.09),
+              CafePoint(.022, .032, -.09),
+              CafePoint(.020, .026, -.148),
+              CafePoint(.010, .026, -.148),
+            ],
+            [
+              CafePoint(.010, .026, -.148),
+              CafePoint(.020, .026, -.148),
+              CafePoint(.025, -.010, -.191),
+              CafePoint(.015, -.010, -.191),
+            ],
+          ]) {
+            faces.add(
+              CafeFace(
+                points,
+                ribbon,
+                part: 'desk.bookmark',
+                doubleSided: true,
+              ),
+            );
+          }
+        }
         final source = faces.sublist(start);
         faces.removeRange(start, faces.length);
         final open = space.state(
@@ -121,6 +149,7 @@ extension _IndividualCafeItems on CafeWorld {
     double z, {
     required Rect support,
     double angle = 0,
+    bool fountain = false,
   }) {
     _object(
       id,
@@ -129,7 +158,11 @@ extension _IndividualCafeItems on CafeWorld {
       CafePoint(x, y, z),
       () {
         final start = faces.length;
-        _pencil(x, y, z);
+        if (fountain) {
+          _fountainPen(x, y, z);
+        } else {
+          _pencil(x, y, z);
+        }
         _rotateItemFaces(start, CafePoint(x, y, z), angle);
       },
       support: support,
@@ -139,6 +172,40 @@ extension _IndividualCafeItems on CafeWorld {
         width: math.cos(angle).abs() * .28 + math.sin(angle).abs() * .02,
         height: math.sin(angle).abs() * .28 + math.cos(angle).abs() * .02,
       ),
+    );
+  }
+
+  void _fountainPen(double x, double y, double z) {
+    final barrel = [
+      const Color(0xff302923),
+      CafeWorld.sage,
+      const Color(0xff865447),
+    ][space.finish(_buildingObject!)];
+    CafePoint along(double offset) => CafePoint(x + offset, y, z);
+    _rod(along(-.110), along(.085), .009, barrel, sides: 14);
+    _rod(along(-.106), along(-.102), .0094, CafeWorld.brass, sides: 14);
+    _rod(along(.071), along(.077), .0094, CafeWorld.brass, sides: 14);
+    _oval(along(-.108), const CafePoint(.009, .009, .009), barrel);
+    const gold = Color(0xffc2a06b);
+    faces.add(
+      CafeFace(
+        [
+          CafePoint(x + .084, y + .003, z - .007),
+          CafePoint(x + .084, y + .003, z + .007),
+          CafePoint(x + .119, y + .001, z + .001),
+          CafePoint(x + .125, y + .001, z),
+          CafePoint(x + .119, y + .001, z - .001),
+        ],
+        gold,
+        doubleSided: true,
+      ),
+    );
+    _rod(
+      CafePoint(x + .093, y + .003, z),
+      CafePoint(x + .122, y + .001, z),
+      .0006,
+      CafeWorld.dark,
+      sides: 4,
     );
   }
 

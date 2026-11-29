@@ -743,6 +743,17 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         pages.lastOrNull;
   }
 
+  WritingPage? _lastCafePage(Library library) {
+    bool isCafePage(WritingPage page) =>
+        page.text.trim().isNotEmpty &&
+        (page.recordId.startsWith(_deskRecordPrefix) ||
+            CafeEditorial.isDailyRecord(page.recordId));
+    final active = library.activePage;
+    return active != null && isCafePage(active)
+        ? active
+        : library.pages.reversed.where(isCafePage).firstOrNull;
+  }
+
   WritingPage _dailyCafeDraft(Library library, String dateId) {
     final occupied = library.records.map((record) => record.id).toSet();
     final purged = library.purgedPageIds.toSet();
@@ -798,15 +809,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       if (!current()) return;
       final now = DateTime.now();
       final sentence = CafeEditorial.daily(now);
-      final active = owner.library.activePage;
       final readingPage = fromWriting && session?.recordId == page.recordId
           ? page
-          : active?.recordId.startsWith(_deskRecordPrefix) == true
-          ? active
-          : _dailyCafePage(owner.library, sentence.id);
+          : _lastCafePage(owner.library);
       final readingOriginal = readingPage?.id == _guidedDraft?.page.id
           ? _guidedDraft?.original
           : readingPage?.passages.map(passageOriginal).nonNulls.firstOrNull;
+      final writingText = readingPage?.text.trim() ?? '';
       final initialSeat = fromWriting ? session?.seat : null;
       String? openedPage;
       late final PageRoute<void> route;
@@ -848,14 +857,19 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             currentWritingLabel: '쓰던 쪽',
             spaceStore: room,
             initialSeat: initialSeat ?? CafeSeat.window,
+            deskBookmark: writingText.isNotEmpty,
             preparedOriginal: (
-              title:
-                  readingOriginal == null ||
-                      (readingPage != null &&
-                          CafeEditorial.isDailyRecord(readingPage.recordId))
+              title: readingOriginal == null && writingText.isNotEmpty
+                  ? '쓰던 쪽'
+                  : (readingOriginal?.text ?? sentence.text) == sentence.text
                   ? '오늘의 문장'
                   : '원문',
-              text: readingOriginal?.text ?? sentence.text,
+              text:
+                  readingOriginal?.text ??
+                  (writingText.isNotEmpty ? writingText : sentence.text),
+              citation:
+                  readingOriginal?.citation ??
+                  (writingText.isNotEmpty ? '' : sentence.citation),
             ),
             showWritingReturn: !fromWriting,
             saveFailed: owner.saveError != null,

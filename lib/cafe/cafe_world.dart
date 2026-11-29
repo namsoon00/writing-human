@@ -149,12 +149,13 @@ class CafeWorld {
     this.courtyard = false,
     this.space = const CafeSpace(),
     this.deskBookmark = false,
+    this.deskInk = 0,
   }) {
     _buildRoom();
-    linkedWorld = CafeWorld._room(!courtyard, space, deskBookmark);
+    linkedWorld = CafeWorld._room(!courtyard, space, deskBookmark, deskInk);
     linkedWorld.linkedWorld = this;
   }
-  CafeWorld._room(this.courtyard, this.space, this.deskBookmark) {
+  CafeWorld._room(this.courtyard, this.space, this.deskBookmark, this.deskInk) {
     _buildRoom();
   }
   late CafeWorld linkedWorld;
@@ -185,6 +186,7 @@ class CafeWorld {
   );
   final CafeSpace space;
   final bool deskBookmark;
+  final int deskInk;
   final Map<String, CafeObject> objects = {};
   String? _buildingObject, layoutError;
   int _flowerCount = 0;
@@ -1396,6 +1398,7 @@ class CafeWorld {
               .767,
               z - .40,
               support: support,
+              filled: seat != CafeSeat.window,
             );
             _pencilItem(
               '$group.pen',
@@ -1416,6 +1419,9 @@ class CafeWorld {
               z + .42,
               support: support,
             );
+            if (seat == CafeSeat.window) {
+              _deskSourceBook(z, support);
+            }
           });
           _target = CafeTarget.forSeat(seat);
           _chairItem(

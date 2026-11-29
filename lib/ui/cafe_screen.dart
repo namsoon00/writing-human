@@ -43,6 +43,9 @@ class CafeScreen extends StatefulWidget {
     this.soundscape,
     this.preparedOriginal,
     this.deskBookmark = false,
+    this.onChooseDeskBook,
+    this.onChooseDeskPen,
+    this.deskInk = 0,
     this.showWritingReturn = true,
   });
   final CafeSoundOutput? soundscape;
@@ -64,6 +67,9 @@ class CafeScreen extends StatefulWidget {
   final bool saveFailed, hasDailyWriting;
   final ({String title, String text, String citation})? preparedOriginal;
   final bool deskBookmark;
+  final int deskInk;
+  final Future<CafeSentence?> Function(BuildContext)? onChooseDeskBook;
+  final Future<bool> Function(BuildContext)? onChooseDeskPen;
   final bool showWritingReturn;
   final Future<bool> Function(CafeSeat seat, String? bookId) onWrite;
   final VoidCallback onLeave, onRetry;
@@ -81,6 +87,14 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   CafeSeat? _dailySeat;
   late final _daily = CafeEditorial.daily(moment);
   CafeSentence? retrySentence;
+  CafeSentence? _deskSentence;
+  ({String title, String text, String citation})? get _preparedOriginal {
+    final chosen = _deskSentence;
+    return chosen == null
+        ? widget.preparedOriginal
+        : (title: '원문', text: chosen.text, citation: chosen.citation);
+  }
+
   late final moment = widget.moment ?? DateTime.now();
   String? calmHint;
   bool sound = false, soundBusy = false;
@@ -244,6 +258,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     seat: widget.initialSeat,
     focusWindowDesk: widget.preparedOriginal != null,
     deskBookmark: widget.deskBookmark,
+    deskInk: widget.deskInk,
   );
   String? bookId;
   bool opening = false;
@@ -792,7 +807,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   Widget _arrivalNote() {
     final seated = view.seat != null && view.seat != CafeSeat.garden;
     final dailyAtSeat = _dailySeat != null && _dailySeat == view.seat;
-    final prepared = widget.preparedOriginal;
+    final prepared = _preparedOriginal;
     if (view.atWindowDesk ||
         !_showArrival ||
         (prepared != null ? view.seat == null : !showIntro && !dailyAtSeat)) {
@@ -874,7 +889,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _readDeskSource() async {
-    final source = widget.preparedOriginal;
+    final source = _preparedOriginal;
     if (source == null ||
         !_showArrival ||
         !await _putDown() ||
@@ -936,6 +951,29 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     view.stand();
   }
 
+  Future<void> _chooseDeskItem({required bool book}) async {
+    if (dialogOpen || !await _putDown() || !mounted || dialogOpen) return;
+    view.inspect(null);
+    setState(() => dialogOpen = true);
+    try {
+      if (book) {
+        final chosen = await widget.onChooseDeskBook?.call(context);
+        if (mounted && chosen != null) {
+          setState(() {
+            _deskSentence = chosen;
+            _dailySeat = null;
+            calmHint = null;
+          });
+        }
+      } else if (await widget.onChooseDeskPen?.call(context) == false &&
+          mounted) {
+        setState(() => calmHint = '만년필을 저장하지 못했어요. 다시 저장해 주세요.');
+      }
+    } finally {
+      if (mounted) setState(() => dialogOpen = false);
+    }
+  }
+
   bool _activateItem(String id) {
     if (editing ||
         roomLoading ||
@@ -950,6 +988,20 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
     final object = view.world.objects[id];
     if (object == null) return false;
+    if (view.atWindowDesk) {
+      if (id == 'desk.window.cup' && view.heldId == null) {
+        view.inspect(view.contextId == id ? null : id);
+        return true;
+      }
+      if (id == 'desk.window.pen' && widget.onChooseDeskPen != null) {
+        unawaited(_chooseDeskItem(book: false));
+        return true;
+      }
+      if (id == 'desk.window.sourceBook' && widget.onChooseDeskBook != null) {
+        unawaited(_chooseDeskItem(book: true));
+        return true;
+      }
+    }
     if (id == 'sound.musicbox') {
       if ((object.pivot - view.camera.position).length > 2.5) {
         setState(() => calmHint = '가까이 다가와 음악 상자를 눌러 보세요.');
@@ -1269,6 +1321,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
           child: Text(label),
         );
     final cup = obj.type == CafeItemType.cup;
+    final deskCup = view.atWindowDesk && id == 'desk.window.cup';
     final amount = view.space.amount(id!, fallback: obj.defaultState ? 3 : 0);
     return Card(
       key: const ValueKey('cafe-use-controls'),
@@ -1330,6 +1383,16 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                     'put-down',
                   ),
                 ] else ...[
+                  if (deskCup) ...[
+                    if (amount < 3)
+                      action('차 따르기', () => _refill(id), 'refill'),
+                    if (amount > 0)
+                      action('한 모금 마시기', () async {
+                        if (await _gesture(id, CafeUseKind.pickUp)) {
+                          await _drink(id);
+                        }
+                      }, 'sip'),
+                  ],
                   if (obj.type == CafeItemType.notebook) ...[
                     action('필사하기', () => _writeWith(id), 'write'),
                     action(view.space.state(id) ? '노트 덮기' : '노트 펼치기', () async {
@@ -1807,6 +1870,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   @override
   void didUpdateWidget(CafeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.deskInk != oldWidget.deskInk) view.changeDeskInk(widget.deskInk);
     if (oldWidget.saveFailed && !widget.saveFailed) {
       error = null;
       final sentence = retrySentence;
@@ -1947,6 +2011,10 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     if (opening || widget.saveFailed || seat == null) return;
     if (_dailySeat == seat) {
       await _startSentence(_daily);
+      return;
+    }
+    if (_deskSentence case final chosen?) {
+      await _startSentence(chosen);
       return;
     }
     setState(() {
@@ -2180,7 +2248,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                     onPressed: () => Navigator.pop(context, 'desk-source'),
                     child: const Text('원문 보기'),
                   ),
-                  if (widget.preparedOriginal?.text != _daily.text)
+                  if (_preparedOriginal?.text != _daily.text)
                     TextButton(
                       onPressed: () => Navigator.pop(context, 'desk-today'),
                       child: const Text('오늘의 문장 쓰기'),
@@ -2294,7 +2362,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
               child: CafeScene(
                 controller: view,
                 moment: moment,
-                deskSource: compactDesk ? widget.preparedOriginal : null,
+                deskSource: compactDesk ? _preparedOriginal : null,
                 deskAction: compactDesk && _showArrival
                     ? _preparedWrite(atDesk: true)
                     : null,

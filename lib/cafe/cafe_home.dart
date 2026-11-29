@@ -75,9 +75,10 @@ class CafeHome {
 }
 
 class CafeSentence {
-  const CafeSentence(this.id, this.topic, this.text);
+  const CafeSentence(this.id, this.topic, this.text, {this.sourceCitation});
   final String id, topic, text;
-  String get citation => '쓰는 인간 · $topic';
+  final String? sourceCitation;
+  String get citation => sourceCitation ?? '쓰는 인간 · $topic';
 }
 
 /// Original editorial copy for this app, not attributed quotations or a live feed.

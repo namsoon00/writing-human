@@ -276,13 +276,14 @@ extension CafeUseGeometry on CafeWorld {
     }
     if (use.kind == CafeUseKind.refill || use.kind == CafeUseKind.water) {
       final destination = use.kind == CafeUseKind.refill
-          ? held + const CafePoint(0, .10, 0)
+          ? (use.held ? held : obj.pivot) + const CafePoint(0, .10, 0)
           : obj.pivot + const CafePoint(0, .32, 0);
       yield* _pourFaces(
         camera,
         destination,
         p,
-        foreground: !thirdPerson && use.kind == CafeUseKind.refill,
+        objectId: use.id,
+        foreground: !thirdPerson && use.kind == CafeUseKind.refill && use.held,
       );
     }
   }
@@ -383,6 +384,7 @@ extension CafeUseGeometry on CafeWorld {
     CafeCamera camera,
     CafePoint target,
     double p, {
+    required String objectId,
     bool foreground = false,
   }) {
     final start = faces.length;
@@ -406,8 +408,14 @@ extension CafeUseGeometry on CafeWorld {
     }
     final result = faces.sublist(start);
     faces.removeRange(start, faces.length);
-    return foreground
-        ? result.map((f) => _useFace(f, (q) => q, (n) => n, layer: 5))
-        : result;
+    return result.map(
+      (f) => _useFace(
+        f,
+        (q) => q,
+        (n) => n,
+        id: objectId,
+        layer: foreground ? 5 : null,
+      ),
+    );
   }
 }

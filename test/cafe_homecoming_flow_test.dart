@@ -8,6 +8,7 @@ import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/data/demo_store.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/main.dart';
+import 'package:writing_human/ui/cafe_desk.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
 import 'package:writing_human/ui/paper.dart';
@@ -286,6 +287,121 @@ void main() {
       final field = tester.widget<TextField>(find.byKey(_editorKey));
       expect(field.controller!.text, previous.text);
       expect((await store.load()).records.length, stored.records.length + 1);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'the window desk can pour tea, choose ink and prepare a different book',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      final store = _CafeStore();
+      final before = await store.load();
+      await tester.pumpWidget(WritingHumanApp(store: store));
+      await tester.pumpAndSettle();
+      await _room(tester);
+      final cafe = find.byType(CafeScene);
+
+      Future<void> touchObject(String id) async {
+        final view = tester.widget<CafeScene>(cafe).controller;
+        final size = tester.getSize(cafe);
+        final camera = view.viewCamera;
+        final point = view.world.faces
+            .where((face) => face.objectId == id)
+            .map((face) => CafeRenderer.project(face.center, camera, size))
+            .nonNulls
+            .firstWhere(
+              (point) =>
+                  (Offset.zero & size).contains(point) &&
+                  CafeRenderer.pick(
+                        point,
+                        camera,
+                        size,
+                        view.world,
+                      )?.objectId ==
+                      id,
+            );
+        await tester.tapAt(tester.getTopLeft(cafe) + point);
+        await tester.pumpAndSettle();
+      }
+
+      const cup = 'desk.window.cup';
+      await touchObject(cup);
+      expect(find.text('차 따르기'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('cafe-use-refill')));
+      await tester.pumpAndSettle();
+      expect((await store.room.load()).amount(cup, fallback: 0), 3);
+      await tester.tap(find.byTooltip('물건 사용 닫기'));
+      await tester.pumpAndSettle();
+
+      final desk = tester.widget<CafeScene>(cafe).controller;
+      final size = tester.getSize(cafe);
+      final pen = CafeRenderer.project(
+        desk.world.objects['desk.window.pen']!.pivot,
+        desk.viewCamera,
+        size,
+      )!;
+      final besidePen = [pen + const Offset(12, 0), pen - const Offset(12, 0)]
+          .firstWhere(
+            (point) =>
+                CafeRenderer.pick(
+                  point,
+                  desk.viewCamera,
+                  size,
+                  desk.world,
+                )?.objectId ==
+                'desk.window.table',
+          );
+      await tester.tapAt(tester.getTopLeft(cafe) + besidePen);
+      await tester.pumpAndSettle();
+      expect(find.text('만년필 고르기'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('cafe-desk-pen-2')));
+      await tester.pumpAndSettle();
+      expect((await store.load()).style.penIndex, 2);
+      expect(tester.widget<CafeScene>(cafe).controller.world.deskInk, 2);
+
+      await touchObject('desk.window.sourceBook');
+      final query = find.byKey(const ValueKey('source-catalog-query'));
+      await tester.enterText(query, '앨리스');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('translated-novel-23000')));
+      await tester.pumpAndSettle();
+      final choose = find.descendant(
+        of: find.byKey(const ValueKey('catalog-passage-1')),
+        matching: find.text('책상에 펼치기'),
+      );
+      await tester.ensureVisible(choose);
+      await tester.tap(choose);
+      await tester.pumpAndSettle();
+      final source = tester.widget<CafeScene>(cafe).deskSource!;
+      expect(source.citation, contains('앨리스'));
+      expect((await store.load()).records.length, before.records.length);
+
+      await _begin(tester);
+      final editor = find.byKey(_editorKey);
+      final field = tester.widget<TextField>(editor);
+      expect(field.style!.color, penColors[2]);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 315);
+      await tester.pumpAndSettle();
+      final notebook = find.byKey(const ValueKey('cafe-desk-notebook'));
+      expect(tester.widget<CafeDeskBook>(notebook).compact, isTrue);
+      expect(tester.getBottomRight(editor).dy, lessThan(844 - 315));
+      expect(
+        tester.widget<TextField>(editor).controller,
+        same(field.controller),
+      );
+      expect(find.byKey(const ValueKey('cafe-desk-citation')), findsOneWidget);
+      expect(find.byType(TranscriptionReference), findsOneWidget);
+      await tester.enterText(editor, '창가에서 고른 문장을 쓴다.');
+      await tester.pumpAndSettle();
+      final saved = (await store.load()).activePage!;
+      expect(saved.passages.single.source, source.text);
+      expect(saved.text, '창가에서 고른 문장을 쓴다.');
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
     },

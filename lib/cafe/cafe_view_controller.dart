@@ -16,10 +16,15 @@ class CafeViewController extends ChangeNotifier {
     this.seat,
     this.focusWindowDesk = false,
     this.deskBookmark = false,
+    int deskInk = 0,
     CafeSpace space = const CafeSpace(),
   }) : camera = seat == null ? CafeCamera.entrance : CafeCamera.seated(seat),
        inCourtyard = seat == CafeSeat.garden,
-       _cafe = CafeWorld(space: space, deskBookmark: deskBookmark) {
+       _cafe = CafeWorld(
+         space: space,
+         deskBookmark: deskBookmark,
+         deskInk: deskInk,
+       ) {
     bodyYaw = camera.yaw;
     teaFilled = space.gardenTea;
     if (seat != null) {
@@ -327,7 +332,25 @@ class CafeViewController extends ChangeNotifier {
   double effectTime = 0;
   double? bellAt, teaAt;
   String? applySpace(CafeSpace next, {bool validate = true}) {
-    final cafe = CafeWorld(space: next, deskBookmark: deskBookmark);
+    return _applySpace(next, deskInk: world.deskInk, validate: validate);
+  }
+
+  void changeDeskInk(int index) {
+    final previous = camera;
+    _applySpace(space, deskInk: index, validate: false);
+    updateCamera(previous, face: false);
+  }
+
+  String? _applySpace(
+    CafeSpace next, {
+    required int deskInk,
+    required bool validate,
+  }) {
+    final cafe = CafeWorld(
+      space: next,
+      deskBookmark: deskBookmark,
+      deskInk: deskInk,
+    );
     final error = validate
         ? cafe.validateLayout() ?? cafe.linkedWorld.validateLayout()
         : null;

@@ -879,6 +879,40 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             onTranscribe: (seat, bookId, chosen) =>
                 startWriting(seat, bookId, chosen),
             onTools: (bookId) => _openCafeTools(owner, bookId),
+            deskInk: owner.library.style.penIndex,
+            onChooseDeskPen: (deskContext) async {
+              final choice = paperPanelRoute<int>(
+                (_) =>
+                    CafeDeskPenChoice(selected: owner.library.style.penIndex),
+              );
+              final index = await Navigator.of(deskContext).push(choice);
+              await choice.completed;
+              if (index == null ||
+                  !roomCurrent() ||
+                  index == owner.library.style.penIndex) {
+                return true;
+              }
+              owner.setStyle(owner.library.style.copy(penIndex: index));
+              await owner.settled;
+              return owner.saveError == null;
+            },
+            onChooseDeskBook: (deskContext) async {
+              final source = await showSourceSearch(
+                deskContext,
+                owner.library.style,
+                _intake,
+                forDesk: true,
+              );
+              final text = source?.text?.trim();
+              return !roomCurrent() || text == null || text.isEmpty
+                  ? null
+                  : CafeSentence(
+                      'desk-source',
+                      '원문',
+                      text,
+                      sourceCitation: source?.citation ?? '',
+                    );
+            },
           ),
         ),
       );
@@ -2534,7 +2568,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         minimum: EdgeInsets.symmetric(horizontal: sideInset),
         maintainBottomViewPadding: true,
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: focus ? 14 : 8),
+          padding: EdgeInsets.fromLTRB(
+            focus ? 12 : 8,
+            0,
+            focus ? 12 : 8,
+            focus ? keyboardOverlap : 0,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -2645,6 +2684,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         style: style,
                         focusNode: editorFocus,
                         cafeFocus: focus,
+                        cafeTyping: focus && typing,
                         onFindOriginal: focus && navigationEnabled
                             ? _findDeskOriginal
                             : null,
@@ -2686,7 +2726,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                             }
                           }
                         },
-                        keyboardOverlap: keyboardOverlap,
+                        keyboardOverlap: focus ? 0 : keyboardOverlap,
                         startAtTopRequest:
                             _firstPageView?.pageId == currentPage.id
                             ? _firstPageView?.request
@@ -2719,7 +2759,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                       Positioned(
                         left: 8,
                         right: 8,
-                        bottom: keyboardOverlap + 4,
+                        bottom: (focus ? 0 : keyboardOverlap) + 4,
                         child: IgnorePointer(
                           child: Align(
                             alignment: Alignment.bottomCenter,
@@ -2744,7 +2784,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 ),
               ),
               Transform.translate(
-                offset: Offset(0, preview ? 0 : -keyboardOverlap),
+                offset: Offset(0, preview || focus ? 0 : -keyboardOverlap),
                 child: focus
                     ? CafeFocusFooter(
                         status: status,

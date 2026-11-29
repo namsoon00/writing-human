@@ -141,6 +141,57 @@ extension _IndividualCafeItems on CafeWorld {
     );
   }
 
+  void _deskSourceBook(double z, Rect support) {
+    const x = -3.481;
+    final side = z + .114;
+    final cloth = const [
+      Color(0xff53604e),
+      Color(0xff815b4d),
+      Color(0xff586674),
+    ][space.finish('desk.window.sourceBook')];
+    _object(
+      'desk.window.sourceBook',
+      '책 고르기',
+      CafeObjectKind.prop,
+      CafePoint(x, .761, side),
+      () {
+        final start = faces.length;
+        box(x, .764, side, .112, .011, .151, cloth, surface: CafeSurface.cord);
+        box(x, .776, side, .103, .016, .137, CafeWorld.cream);
+        box(x, .788, side, .112, .008, .151, cloth, surface: CafeSurface.cord);
+        box(
+          x,
+          .776,
+          side + .071,
+          .112,
+          .029,
+          .010,
+          cloth,
+          surface: CafeSurface.cord,
+        );
+        box(
+          x + .018,
+          .793,
+          side - .012,
+          .025,
+          .002,
+          .043,
+          const Color(0xffcdb083),
+        );
+        for (final face in faces.skip(start)) {
+          if (face.surface == CafeSurface.cord) face.materialTint = cloth;
+        }
+      },
+      type: CafeItemType.volume,
+      support: support,
+      footprint: Rect.fromCenter(
+        center: Offset(x, side),
+        width: .112,
+        height: .151,
+      ),
+    );
+  }
+
   void _pencilItem(
     String id,
     String label,
@@ -176,11 +227,18 @@ extension _IndividualCafeItems on CafeWorld {
   }
 
   void _fountainPen(double x, double y, double z) {
-    final barrel = [
-      const Color(0xff302923),
-      CafeWorld.sage,
-      const Color(0xff865447),
-    ][space.finish(_buildingObject!)];
+    final finish = space.finishes[_buildingObject];
+    final barrel = finish == null
+        ? const [
+            Color(0xff302923),
+            Color(0xff71513b),
+            Color(0xff344c66),
+          ][deskInk]
+        : [
+            const Color(0xff302923),
+            CafeWorld.sage,
+            const Color(0xff865447),
+          ][finish];
     CafePoint along(double offset) => CafePoint(x + offset, y, z);
     _rod(along(-.110), along(.085), .009, barrel, sides: 14);
     _rod(along(-.106), along(-.102), .0094, CafeWorld.brass, sides: 14);

@@ -411,26 +411,5 @@ class _RenderInkPaint extends RenderProxyBox {
     }
     layer = null;
     super.paint(context, offset);
-    final selection = editable?.selection;
-    if (deskPen != null &&
-        editable?.hasSize == true &&
-        selection?.isValid == true &&
-        selection!.isCollapsed) {
-      final caret = editable!.getLocalRectForCaret(
-        TextPosition(offset: selection.extentOffset),
-      );
-      final contact = globalToLocal(
-        editable.localToGlobal(caret.bottomLeft - const Offset(0, 4)),
-      );
-      if ((Offset.zero & size).contains(contact)) {
-        CafeInkStroke.paintDeskPen(
-          context.canvas,
-          deskPen,
-          offset + contact,
-          viewport: offset & size,
-          lift: .8,
-        );
-      }
-    }
   }
 }

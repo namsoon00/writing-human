@@ -1011,6 +1011,29 @@ class _CafeSceneState extends State<CafeScene>
                                 true) {
                           return;
                         }
+                        if (c.atWindowDesk &&
+                            hit?.objectId == 'desk.window.table') {
+                          // Give the slender pen a finger-sized target without
+                          // taking taps away from the notebook or other props.
+                          const penId = 'desk.window.pen';
+                          final pen = CafeRenderer.project(
+                            c.world.objects[penId]!.pivot,
+                            camera,
+                            size,
+                          );
+                          if (pen != null &&
+                              (pen - details.localPosition).distance < 24 &&
+                              CafeRenderer.pick(
+                                    pen,
+                                    camera,
+                                    size,
+                                    c.world,
+                                  )?.objectId ==
+                                  penId) {
+                            widget.onItemActivated?.call(penId);
+                          }
+                          return;
+                        }
                         if (hit?.target != null) {
                           _activate(hit!.target!);
                         } else if (hit?.floor == true) {

@@ -236,12 +236,14 @@ Future<SourceSearchChoice?> showSourceSearch(
   WritingStyle style,
   SourceIntake intake, {
   CatalogTranscription? onCatalogTranscription,
+  bool forDesk = false,
 }) async {
   final route = paperPanelRoute<SourceSearchChoice>(
     (_) => _SourceSearch(
       style: style,
       intake: intake,
       onCatalogTranscription: onCatalogTranscription,
+      forDesk: forDesk,
     ),
     color: originalPanelColor,
   );
@@ -255,11 +257,13 @@ class _SourceSearch extends StatefulWidget {
     required this.style,
     required this.intake,
     this.onCatalogTranscription,
+    required this.forDesk,
   });
 
   final WritingStyle style;
   final SourceIntake intake;
   final CatalogTranscription? onCatalogTranscription;
+  final bool forDesk;
 
   @override
   State<_SourceSearch> createState() => _SourceSearchState();
@@ -595,6 +599,8 @@ class _SourceSearchState extends State<_SourceSearch> {
                   child: Text(
                     failed
                         ? '다시 저장'
+                        : widget.forDesk
+                        ? '책상에 펼치기'
                         : widget.onCatalogTranscription == null
                         ? '구절 가져오기'
                         : '필사하기',
@@ -730,7 +736,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                   text: stanzas.join('\n\n'),
                 ),
               ),
-              child: const Text('원문 가져오기'),
+              child: Text(widget.forDesk ? '책상에 펼치기' : '원문 가져오기'),
             ),
           ),
         ],
@@ -752,7 +758,11 @@ class _SourceSearchState extends State<_SourceSearch> {
       ],
       if (_mode != _SearchMode.author) ...[
         const SizedBox(height: 12),
-        const Text('원문을 복사하거나 화면을 캡처한 뒤 가져오세요.'),
+        Text(
+          widget.forDesk
+              ? '원문에서 필사할 글을 복사한 뒤 가져오세요.'
+              : '원문을 복사하거나 화면을 캡처한 뒤 가져오세요.',
+        ),
       ],
       const SizedBox(height: 12),
       OutlinedButton.icon(
@@ -780,30 +790,32 @@ class _SourceSearchState extends State<_SourceSearch> {
                 ),
           child: const Text('복사한 글 가져오기'),
         ),
-        OutlinedButton.icon(
-          onPressed: _importing
-              ? null
-              : () => _collect(() async {
-                  final photo = await _pickScreenshot();
-                  return photo == null
-                      ? null
-                      : SourceSearchChoice(
-                          citation: hit.citation,
-                          photo: photo,
-                        );
-                }, failure: '캡처를 가져오지 못했어요. 다시 골라 주세요.'),
-          icon: const Icon(CupertinoIcons.photo, size: 17),
-          label: const Text('캡처 가져오기'),
-        ),
-        TextButton(
-          onPressed: _importing
-              ? null
-              : () => Navigator.pop(
-                  context,
-                  SourceSearchChoice(citation: hit.citation),
-                ),
-          child: const Text('출처만 넣기'),
-        ),
+        if (!widget.forDesk)
+          OutlinedButton.icon(
+            onPressed: _importing
+                ? null
+                : () => _collect(() async {
+                    final photo = await _pickScreenshot();
+                    return photo == null
+                        ? null
+                        : SourceSearchChoice(
+                            citation: hit.citation,
+                            photo: photo,
+                          );
+                  }, failure: '캡처를 가져오지 못했어요. 다시 골라 주세요.'),
+            icon: const Icon(CupertinoIcons.photo, size: 17),
+            label: const Text('캡처 가져오기'),
+          ),
+        if (!widget.forDesk)
+          TextButton(
+            onPressed: _importing
+                ? null
+                : () => Navigator.pop(
+                    context,
+                    SourceSearchChoice(citation: hit.citation),
+                  ),
+            child: const Text('출처만 넣기'),
+          ),
       ],
       if (_linkError case final error?)
         Semantics(liveRegion: true, child: Text(error)),

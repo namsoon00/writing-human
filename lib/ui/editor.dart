@@ -24,6 +24,7 @@ import 'transcription_guide.dart';
 import 'editable_geometry.dart';
 import 'page_originals_panel.dart';
 import 'paper_panel.dart';
+import 'cafe_desk.dart';
 
 class PageEditor extends StatefulWidget {
   const PageEditor({
@@ -43,6 +44,7 @@ class PageEditor extends StatefulWidget {
     this.paperTool = PaperTool.writing,
     this.keyboardOverlap = 0,
     this.cafeFocus = false,
+    this.onFindOriginal,
     this.originals = const [],
     this.guidedOriginal,
     this.reveal,
@@ -51,6 +53,7 @@ class PageEditor extends StatefulWidget {
   final FocusNode? focusNode;
   final bool showFirstWritingHint, cafeFocus;
   final VoidCallback? onAddOriginal, onWriteWithoutOriginal;
+  final VoidCallback? onFindOriginal;
   final ValueChanged<String>? onRemoveOriginal;
   final ValueChanged<double>? onFontSizeChanged;
   final void Function(bool focused, bool composing)? onEditingState;
@@ -546,7 +549,9 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
     final preciseSelection = defaultTargetPlatform == TargetPlatform.iOS;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final padding = writingPagePadding(constraints.biggest);
+        final padding = widget.cafeFocus
+            ? const EdgeInsets.fromLTRB(24, 16, 32, 18)
+            : writingPagePadding(constraints.biggest);
         final writingMargins = EdgeInsets.only(
           left: padding.left,
           right: padding.right,
@@ -581,10 +586,12 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             end == text.text.length;
         final referenceStyle = writingTextStyle(
           style.fontIndex,
-          size: (style.fontSize * .8).clamp(14, 22),
+          size: widget.cafeFocus
+              ? (style.fontSize * .96).clamp(17, 25)
+              : (style.fontSize * .8).clamp(14, 22),
           color: ink,
           useDevelopmentTypeface: style.useDevelopmentTypeface,
-        ).copyWith(height: 1.35);
+        ).copyWith(height: widget.cafeFocus ? 1.5 : 1.35);
         final lineHeight = scaler.scale(style.fontSize) * 1.8;
         final visiblePadding = padding.copyWith(
           top: daily && hasChosenGuide
@@ -601,9 +608,12 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         );
         final minimumWritingHeight = visiblePadding.vertical + lineHeight;
         final referenceBudget = math.min(
-          paperHeight * .34,
+          paperHeight * (widget.cafeFocus ? .38 : .34),
           math.max(0.0, paperHeight - minimumWritingHeight),
         );
+        final sourceWidth = widget.cafeFocus
+            ? constraints.maxWidth * .72 - 22
+            : constraints.maxWidth - writingMargins.horizontal;
         final referenceHeight =
             showInlineGuide || source == null || !source.canTranscribe
             ? 0.0
@@ -619,7 +629,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                           )
                           .trimLeft()
                     : null,
-                width: constraints.maxWidth - writingMargins.horizontal,
+                width: sourceWidth,
               );
         final canCenter =
             hasChosenGuide &&
@@ -657,13 +667,13 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         final writing = Stack(
           fit: hasChosenGuide ? StackFit.expand : StackFit.loose,
           children: [
-            if (style.guides)
+            if (style.guides || widget.cafeFocus)
               Positioned.fill(
                 child: IgnorePointer(
                   child: ExcludeSemantics(
                     child: CustomPaint(
                       painter: WritingGuides(
-                        enabled: style.guides,
+                        enabled: true,
                         top: visiblePadding.top,
                         left: padding.left,
                         right: padding.right,
@@ -698,6 +708,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                       controller: text,
                       focus: focus,
                       enabled: style.penMotion,
+                      tabletop: widget.cafeFocus,
                       strokeStyle:
                           daily && style.useDevelopmentTypeface && !marking
                           ? bodyStyle
@@ -726,7 +737,16 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                         cursorWidth: 1.2,
                         // Keep the native scroll viewport the height of the
                         // paper, including when the editable has no text.
-                        decoration: hasChosenGuide
+                        decoration: widget.cafeFocus
+                            ? const InputDecoration(
+                                isCollapsed: true,
+                                contentPadding: EdgeInsets.zero,
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                filled: false,
+                              )
+                            : hasChosenGuide
                             ? null
                             : InputDecoration(
                                 hintText:
@@ -828,27 +848,68 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                 color: penColors[style.penIndex],
               ),
             ),
+            if (widget.cafeFocus && text.text.isEmpty && !focus.hasFocus)
+              Positioned(
+                top: 3,
+                right: padding.right - 5,
+                width: 66,
+                height: 44,
+                child: IgnorePointer(
+                  child: Image.asset(
+                    'assets/images/fountain-pen.png',
+                    excludeFromSemantics: true,
+                  ),
+                ),
+              ),
           ],
         );
         final reference = source == null || referenceHeight <= 0
             ? null
-            : Padding(
-                padding: writingMargins,
-                child: SizedBox(
-                  height: referenceHeight,
-                  child: TranscriptionReference(
-                    key: const ValueKey('transcription-reference'),
-                    original: source,
-                    onOpen: _composing ? null : _showPageOriginals,
-                    comparison: _comparison,
-                    sourceOffset: sourceOffset,
-                    startOffset: start,
-                    endOffset: end,
-                    controller: text,
-                    style: referenceStyle,
-                  ),
+            : SizedBox(
+                height: referenceHeight,
+                child: TranscriptionReference(
+                  key: const ValueKey('transcription-reference'),
+                  original: source,
+                  onOpen: _composing
+                      ? null
+                      : widget.cafeFocus
+                      ? widget.onFindOriginal
+                      : _showPageOriginals,
+                  onDesk: widget.cafeFocus,
+                  comparison: _comparison,
+                  sourceOffset: sourceOffset,
+                  startOffset: start,
+                  endOffset: end,
+                  controller: text,
+                  style: referenceStyle,
                 ),
               );
+        final editable = PaperTextZoom(
+          enabled: widget.onFontSizeChanged != null && !marking,
+          onStart: _startTextZoom,
+          onUpdate: _updateTextZoom,
+          onEnd: _endTextZoom,
+          child: writing,
+        );
+        final sourceBook = reference == null
+            ? null
+            : widget.cafeFocus
+            ? SizedBox(
+                key: const ValueKey('cafe-desk-original'),
+                height: referenceHeight + (paperHeight > 460 ? 42 : 24),
+                child: CafeDeskBook(
+                  original: true,
+                  paper: const Color(0xfff8ead2),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: paperHeight > 460 ? 21 : 12,
+                    ).copyWith(left: constraints.maxWidth * .26),
+                    child: reference,
+                  ),
+                ),
+              )
+            : Padding(padding: writingMargins, child: reference);
         return Padding(
           padding: EdgeInsets.only(
             bottom: math.min(overlap, constraints.maxHeight),
@@ -856,17 +917,19 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (daily && reference != null) reference,
+              if (daily && sourceBook != null) sourceBook,
+              if (widget.cafeFocus && sourceBook != null)
+                const SizedBox(height: 16),
               Expanded(
-                child: PaperTextZoom(
-                  enabled: widget.onFontSizeChanged != null && !marking,
-                  onStart: _startTextZoom,
-                  onUpdate: _updateTextZoom,
-                  onEnd: _endTextZoom,
-                  child: writing,
-                ),
+                child: widget.cafeFocus
+                    ? CafeDeskBook(
+                        key: const ValueKey('cafe-desk-notebook'),
+                        paper: paperColors[style.paperIndex],
+                        child: editable,
+                      )
+                    : editable,
               ),
-              if (!daily && reference != null) reference,
+              if (!daily && sourceBook != null) sourceBook,
             ],
           ),
         );

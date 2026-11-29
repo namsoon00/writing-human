@@ -7,20 +7,33 @@ import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_view_controller.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/cafe/cafe_world.dart';
-import 'package:writing_human/main.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
 
-import 'widget_test.dart' show MemoryStore;
-
 Future<void> _enter(WidgetTester tester) async {
-  await tester.pumpWidget(WritingHumanApp(store: MemoryStore()));
-  await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
-  await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const ValueKey('open-cafe')));
-  await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const ValueKey('cafe-explore')));
+  final navigator = GlobalKey<NavigatorState>();
+  await tester.pumpWidget(
+    MaterialApp(
+      navigatorKey: navigator,
+      home: const Scaffold(body: Text('Previous screen')),
+    ),
+  );
+  navigator.currentState!.push<void>(
+    MaterialPageRoute(
+      builder: (context) => Scaffold(
+        body: CafeScreen(
+          books: const [],
+          currentWritingLabel: '쓰던 쪽',
+          onWrite: (seat, book) async {
+            Navigator.of(context).pop();
+            return true;
+          },
+          onLeave: () => Navigator.of(context).pop(),
+          onRetry: () {},
+        ),
+      ),
+    ),
+  );
   // Fish and changing light intentionally keep scheduling frames at the new
   // entrance. Wait for the usable screen, not for all scenery to become idle.
   for (var i = 0; i < 100; i++) {
@@ -320,7 +333,7 @@ void main() {
       await tester.tapAt(tester.getTopLeft(scene) + book);
       await tester.pumpAndSettle();
       expect(find.byType(CafeScreen), findsNothing);
-      expect(find.byKey(const ValueKey('page-text')), findsOneWidget);
+      expect(find.text('Previous screen'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

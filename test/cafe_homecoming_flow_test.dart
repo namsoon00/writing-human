@@ -3,238 +3,171 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_home.dart';
 import 'package:writing_human/cafe/cafe_space.dart';
 import 'package:writing_human/data/demo_store.dart';
-import 'package:writing_human/data/model.dart';
 import 'package:writing_human/main.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
 import 'package:writing_human/ui/transcription_reference.dart';
 
-class _FailLibrary extends DemoStore {
-  bool reject = false;
-  @override
-  Future<void> save(Library value) async {
-    if (reject) {
-      throw StateError('injected library save');
-    }
-    await super.save(value);
-  }
+const _deskKey = ValueKey('cafe-desk-scene');
+const _findOriginalKey = ValueKey('cafe-desk-find-original');
+const _editorKey = ValueKey('page-text');
+
+Future<void> _desk(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('open-cafe')));
+  await tester.pumpAndSettle();
+  expect(find.byKey(_deskKey), findsOneWidget);
 }
 
 void main() {
-  Future<void> guide(WidgetTester tester, String page) async {
-    await tester.tap(find.byTooltip('공간 안내'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(ValueKey('cafe-ritual-$page')));
-    await tester.pumpAndSettle();
-  }
+  test('focus piano preference survives serialization', () {
+    final room = const CafeSpace(
+      soundEnabled: true,
+    ).copy(focusMusicEnabled: true);
+    final restored = CafeSpace.decode(room.encode());
+    expect(restored.focusMusicEnabled, isTrue);
+    expect(restored.soundEnabled, isTrue);
+    expect(
+      CafeSpace.decode(const CafeSpace().encode()).focusMusicEnabled,
+      isFalse,
+    );
+  });
 
-  Future<void> close(WidgetTester tester) async {
-    await tester.pumpWidget(const SizedBox());
-    await tester.pumpAndSettle();
-  }
-
-  test(
-    'focus piano preference belongs to the room and survives serialization',
-    () {
-      final room = const CafeSpace(
-        soundEnabled: true,
-      ).copy(focusMusicEnabled: true);
-      final restored = CafeSpace.decode(room.encode());
-      expect(restored.focusMusicEnabled, isTrue);
-      expect(restored.soundEnabled, isTrue);
-      expect(
-        CafeSpace.decode(const CafeSpace().encode()).focusMusicEnabled,
-        isFalse,
-      );
-    },
-  );
-
-  testWidgets('today opens at the window and resumes the same saved page', (
+  testWidgets('today opens on one desk and resumes the same saved page', (
     tester,
   ) async {
-    tester.platformDispatcher.accessibilityFeaturesTestValue =
-        const FakeAccessibilityFeatures(disableAnimations: true);
-    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final store = DemoStore();
     await tester.pumpWidget(WritingHumanApp(store: store));
     await tester.pumpAndSettle();
     final today = CafeEditorial.daily(DateTime.now());
-    Future<void> visit() async {
-      await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('open-cafe')));
-      await tester.pumpAndSettle();
-      expect(find.byType(CafeScreen), findsNothing);
-      expect(find.byKey(const ValueKey('cafe-focus-header')), findsOneWidget);
-    }
-
     final earlier = await store.load();
-    await visit();
-    expect((await store.load()).records.length, earlier.records.length);
-    await tester.tap(find.byKey(const ValueKey('cafe-explore')));
-    await tester.pumpAndSettle();
-    expect(find.byType(CafeScreen), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
-    await tester.pumpAndSettle();
-    expect((await store.load()).records.length, earlier.records.length);
+    await _desk(tester);
     expect(find.byType(CafeScreen), findsNothing);
-    expect(find.byKey(const ValueKey('cafe-focus-window')), findsOneWidget);
+    expect(find.byKey(const ValueKey('cafe-explore')), findsNothing);
     expect(find.byKey(const ValueKey('cafe-focus-music')), findsOneWidget);
+    expect((await store.load()).records.length, earlier.records.length);
     final reference = find.byType(TranscriptionReference);
+    final editor = find.byKey(_editorKey);
+    final notebook = find.byKey(const ValueKey('cafe-desk-notebook'));
     expect(reference, findsOneWidget);
+    expect(notebook, findsOneWidget);
     expect(
       tester.getBottomLeft(reference).dy,
-      lessThan(tester.getTopLeft(find.byKey(const ValueKey('page-text'))).dy),
+      lessThan(tester.getTopLeft(editor).dy),
     );
-    final editor = find.byKey(const ValueKey('page-text'));
-    tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 315);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('cafe-focus-window')), findsNothing);
     expect(reference, findsOneWidget);
+    expect(notebook, findsOneWidget);
     expect(editor.hitTestable(), findsOneWidget);
+    expect(find.byKey(_findOriginalKey), findsNothing);
     tester.view.resetViewInsets();
     await tester.pumpAndSettle();
-    await tester.enterText(editor, '창가에 앉아 한 줄을 남겼다.');
+    await tester.enterText(editor, '책상에 앉아 한 줄을 남겼다.');
     await tester.pumpAndSettle();
-    final newPage = (await store.load()).activePage!;
-    expect(newPage.recordId, today.id);
-    expect(newPage.passages.single.source, today.text);
+    final saved = (await store.load()).activePage!;
+    expect(saved.recordId, today.id);
+    expect(saved.passages.single.source, today.text);
 
-    final dismissKeyboard = find.byTooltip('키보드 내리기');
-    if (dismissKeyboard.evaluate().isNotEmpty) {
-      expect(find.byKey(const ValueKey('cafe-focus-review')), findsNothing);
-      await tester.tap(dismissKeyboard);
+    final dismiss = find.byTooltip('키보드 내리기');
+    if (dismiss.evaluate().isNotEmpty) {
+      await tester.tap(dismiss);
       await tester.pumpAndSettle();
     }
     await tester.tap(find.byKey(const ValueKey('cafe-focus-review')));
     await tester.pumpAndSettle();
     expect(find.text('첫 문장 다시 보기'), findsOneWidget);
-    expect(find.bySemanticsLabel('창가에 앉아 한 줄을 남겼다.'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('paper-back')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('cafe-focus-window')), findsOneWidget);
-    expect((await store.load()).activePage!.text, '창가에 앉아 한 줄을 남겼다.');
+    expect(notebook, findsOneWidget);
 
-    await visit();
+    await _desk(tester);
     final reopened = await store.load();
-    expect(reopened.activePageId, newPage.id);
-    expect(reopened.activePage!.text, '창가에 앉아 한 줄을 남겼다.');
+    expect(reopened.activePageId, saved.id);
+    expect(reopened.activePage!.text, saved.text);
     expect(reopened.records.length, earlier.records.length + 1);
-    final tomorrow = CafeEditorial.daily(
-      DateTime.now().add(const Duration(days: 1)),
-    );
-    expect(tomorrow.id, isNot(today.id));
-    expect(tomorrow.text, isNot(today.text));
-    await close(tester);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
   });
 
   testWidgets(
-    'a selected editorial sentence is atomically attached to a new writing while the old text is preserved',
+    'a bundled book can be searched, previewed and opened on the desk',
     (tester) async {
-      tester.platformDispatcher.accessibilityFeaturesTestValue =
-          const FakeAccessibilityFeatures(disableAnimations: true);
-      addTearDown(
-        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
-      );
       final store = DemoStore();
-      final old = WritingPage(
-        id: 'old-page',
-        recordId: 'old-record',
-        number: 1,
-        text: '원래 쓰던 글은 남는다.',
-      );
-      final library = Library(
-        books: const [Book(id: 'existing-book', title: '나의 책')],
-        records: const [
-          WritingRecord(
-            id: 'old-record',
-            bookId: 'existing-book',
-            title: '기존 글',
-          ),
-        ],
-        pages: [old],
-        activePageId: old.id,
-        writing: true,
-      );
-      await store.save(library);
       await tester.pumpWidget(WritingHumanApp(store: store));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
+      await _desk(tester);
+      final editor = find.byKey(_editorKey);
+      await tester.enterText(editor, '먼저 쓰던 문장은 남는다.');
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('open-cafe')));
+      final before = await store.load();
+      final dismiss = find.byTooltip('키보드 내리기');
+      if (dismiss.evaluate().isNotEmpty) {
+        await tester.tap(dismiss);
+        await tester.pumpAndSettle();
+      }
+
+      final findOriginal = find.byKey(_findOriginalKey);
+      await tester.tap(findOriginal);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('cafe-explore')));
+      final query = find.byKey(const ValueKey('source-catalog-query'));
+      await tester.enterText(query, '김소월');
       await tester.pumpAndSettle();
-      await guide(tester, 'today');
-      final chosen = tester
-          .widget<Text>(find.byKey(const ValueKey('cafe-daily-sentence')))
-          .data!;
-      await tester.tap(find.byKey(const ValueKey('cafe-transcribe-sentence')));
-      await tester.pumpAndSettle();
-      expect(find.byType(CafeScreen), findsNothing);
-      final saved = await store.load();
-      expect(saved.pages.firstWhere((p) => p.id == old.id).text, old.text);
-      expect(saved.records.length, 2);
-      expect(saved.activeRecord!.bookId, 'existing-book');
-      expect(saved.books.single.originals.single.text, chosen);
-      final active = saved.pages.firstWhere((p) => p.id == saved.activePageId);
-      expect(active.passages.first.source, chosen);
-      expect(active.text, isEmpty);
-      await close(tester);
-    },
-  );
-  testWidgets(
-    'an editorial save failure retries the same candidate without replacing existing writing',
-    (tester) async {
-      tester.platformDispatcher.accessibilityFeaturesTestValue =
-          const FakeAccessibilityFeatures(disableAnimations: true);
-      addTearDown(
-        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      expect(
+        find.byKey(const ValueKey('wikisource-work-1508')),
+        findsOneWidget,
       );
-      final store = _FailLibrary();
-      final old = WritingPage(
-        id: 'old-page',
-        recordId: 'old-record',
-        number: 1,
-        text: '내가 쓴 글은 지킨다.',
+      await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(editor).controller!.text,
+        '먼저 쓰던 문장은 남는다.',
       );
-      await store.save(
-        Library(
-          records: const [WritingRecord(id: 'old-record', title: '기존 글')],
-          pages: [old],
-          activePageId: old.id,
-          writing: true,
-        ),
+      expect((await store.load()).activePageId, before.activePageId);
+
+      await tester.tap(findOriginal);
+      await tester.pumpAndSettle();
+      await tester.enterText(query, '앨리스');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('translated-novel-23000')));
+      await tester.pumpAndSettle();
+      expect(find.text('필사할 구절'), findsOneWidget);
+      final choose = find.descendant(
+        of: find.byKey(const ValueKey('catalog-passage-1')),
+        matching: find.text('책상에 펼치기'),
       );
-      await tester.pumpWidget(WritingHumanApp(store: store));
+      await tester.ensureVisible(choose);
+      await tester.tap(choose);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
+      expect(find.byKey(_deskKey), findsOneWidget);
+      expect(tester.widget<TextField>(editor).controller!.text, isEmpty);
+      final original = tester
+          .widget<TranscriptionReference>(find.byType(TranscriptionReference))
+          .original;
+      expect(original.text, isNotEmpty);
+      expect(original.citation, contains('앨리스'));
+      expect((await store.load()).records.length, before.records.length);
+
+      await tester.enterText(editor, '오늘 읽은 앨리스의 첫 구절');
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('open-cafe')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('cafe-explore')));
-      await tester.pumpAndSettle();
-      await guide(tester, 'today');
-      store.reject = true;
-      await tester.tap(find.byKey(const ValueKey('cafe-transcribe-sentence')));
-      await tester.pumpAndSettle();
-      expect(find.byType(CafeScreen), findsOneWidget);
-      expect((await store.load()).records.length, 1);
-      store.reject = false;
-      await tester.tap(
-        find
-            .descendant(
-              of: find.byType(CafeScreen),
-              matching: find.widgetWithText(TextButton, '다시 저장'),
-            )
-            .last,
+      final after = await store.load();
+      expect(after.records.length, before.records.length + 1);
+      expect(after.activePage!.passages.single.source, original.text);
+      expect(
+        after.pages.firstWhere((page) => page.id == before.activePageId).text,
+        before.activePage!.text,
       );
+      await _desk(tester);
+      expect(
+        tester.widget<TextField>(editor).controller!.text,
+        '오늘 읽은 앨리스의 첫 구절',
+      );
+      await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
-      expect(find.byType(CafeScreen), findsNothing);
-      final saved = await store.load();
-      expect(saved.records.length, 2);
-      expect(saved.pages.firstWhere((p) => p.id == old.id).text, old.text);
-      expect(saved.activePage!.passages.first.source, isNotEmpty);
-      await close(tester);
     },
   );
 }

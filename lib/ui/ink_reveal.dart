@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 
 import 'cafe_ink_stroke.dart';
 import 'editable_geometry.dart';
@@ -15,6 +16,7 @@ class InkReveal extends StatefulWidget {
     required this.focus,
     required this.enabled,
     this.strokeStyle,
+    this.tabletop = false,
     required this.child,
   });
 
@@ -22,6 +24,7 @@ class InkReveal extends StatefulWidget {
   final FocusNode focus;
   final bool enabled;
   final TextStyle? strokeStyle;
+  final bool tabletop;
   final Widget child;
 
   @override
@@ -40,6 +43,28 @@ class _InkRevealState extends State<InkReveal>
   CafeInkStroke? _stroke;
   Map<String, List<List<Offset>>>? _paths;
   bool _loadingPaths = false;
+  ui.Image? _hand;
+
+  Future<void> _loadHand() async {
+    if (!widget.tabletop || _hand != null) return;
+    try {
+      final bytes = await rootBundle.load(
+        'assets/images/cafe-desk-writing-hand.webp',
+      );
+      final codec = await ui.instantiateImageCodec(
+        bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
+      );
+      final frame = await codec.getNextFrame();
+      codec.dispose();
+      if (!mounted) {
+        frame.image.dispose();
+      } else {
+        _hand = frame.image;
+      }
+    } catch (error) {
+      debugPrint('Could not load the writing hand: $error');
+    }
+  }
 
   Future<void> _loadPaths() async {
     if (_loadingPaths || _paths != null || widget.strokeStyle == null) return;
@@ -63,6 +88,7 @@ class _InkRevealState extends State<InkReveal>
     _previous = widget.controller.value;
     widget.controller.addListener(_observe);
     _loadPaths();
+    _loadHand();
   }
 
   @override
@@ -77,6 +103,9 @@ class _InkRevealState extends State<InkReveal>
     if (!widget.enabled || oldWidget.strokeStyle != widget.strokeStyle) {
       _settle();
       _loadPaths();
+    }
+    if (widget.tabletop && !oldWidget.tabletop) {
+      _loadHand();
     }
   }
 
@@ -97,7 +126,7 @@ class _InkRevealState extends State<InkReveal>
     final before = _previous;
     final current = _previous = widget.controller.value;
     if (before == current) return;
-    if (widget.strokeStyle != null) {
+    if (widget.strokeStyle != null || widget.tabletop) {
       _observeDaily(before, current);
       return;
     }
@@ -139,7 +168,7 @@ class _InkRevealState extends State<InkReveal>
   void _observeDaily(TextEditingValue before, TextEditingValue current) {
     final wasAnimating = _ink.isAnimating;
     _settle();
-    if (wasAnimating ||
+    if ((wasAnimating && !widget.tabletop) ||
         !_enabled ||
         !widget.focus.hasFocus ||
         !current.selection.isCollapsed) {
@@ -170,21 +199,32 @@ class _InkRevealState extends State<InkReveal>
     }
     final glyph = current.text.substring(start, end);
     final paths = _paths?[glyph];
-    if (paths == null) return;
+    if (glyph.trim().isEmpty || glyph.characters.length != 1) return;
+    final style = widget.strokeStyle;
+    if ((paths == null || style == null) && _hand == null) return;
     _range = TextRange(start: start, end: end);
-    _stroke = CafeInkStroke(
-      glyph,
-      paths,
-      widget.strokeStyle!,
-      MediaQuery.textScalerOf(context),
+    if (style != null && paths != null) {
+      _stroke = CafeInkStroke(
+        glyph,
+        paths,
+        style,
+        MediaQuery.textScalerOf(context),
+      );
+    }
+    _ink.duration = Duration(
+      milliseconds: !widget.tabletop
+          ? 235
+          : wasAnimating
+          ? 145
+          : 410,
     );
-    _ink.duration = const Duration(milliseconds: 235);
     _ink.forward(from: 0);
   }
 
   @override
   void dispose() {
     widget.controller.removeListener(_observe);
+    _hand?.dispose();
     _stroke?.dispose();
     _ink.dispose();
     super.dispose();
@@ -201,6 +241,7 @@ class _InkRevealState extends State<InkReveal>
       return _InkPaint(
         range: range,
         stroke: range == null ? null : _stroke,
+        hand: range != null && widget.tabletop ? _hand : null,
         progress: _ink.value,
         opacity: range != null && _stroke != null
             ? .25 + .75 * Curves.easeInCubic.transform(_ink.value)
@@ -216,29 +257,38 @@ class _InkPaint extends SingleChildRenderObjectWidget {
     required this.range,
     required this.opacity,
     required this.stroke,
+    required this.hand,
     required this.progress,
     super.child,
   });
   final TextRange? range;
   final double opacity, progress;
   final CafeInkStroke? stroke;
+  final ui.Image? hand;
 
   @override
   _RenderInkPaint createRenderObject(BuildContext context) =>
-      _RenderInkPaint(range, opacity, stroke, progress);
+      _RenderInkPaint(range, opacity, stroke, hand, progress);
 
   @override
   void updateRenderObject(BuildContext context, _RenderInkPaint renderObject) {
-    renderObject.update(range, opacity, stroke, progress);
+    renderObject.update(range, opacity, stroke, hand, progress);
   }
 }
 
 class _RenderInkPaint extends RenderProxyBox {
-  _RenderInkPaint(this._range, this._opacity, this._stroke, this._progress);
+  _RenderInkPaint(
+    this._range,
+    this._opacity,
+    this._stroke,
+    this._hand,
+    this._progress,
+  );
 
   TextRange? _range;
   double _opacity, _progress;
   CafeInkStroke? _stroke;
+  ui.Image? _hand;
 
   @override
   bool get alwaysNeedsCompositing => _range != null;
@@ -247,11 +297,13 @@ class _RenderInkPaint extends RenderProxyBox {
     TextRange? range,
     double opacity,
     CafeInkStroke? stroke,
+    ui.Image? hand,
     double progress,
   ) {
     if (_range == range &&
         _opacity == opacity &&
         _stroke == stroke &&
+        _hand == hand &&
         _progress == progress) {
       return;
     }
@@ -259,6 +311,7 @@ class _RenderInkPaint extends RenderProxyBox {
     _range = range;
     _opacity = opacity;
     _stroke = stroke;
+    _hand = hand;
     _progress = progress;
     markNeedsPaint();
   }
@@ -279,6 +332,24 @@ class _RenderInkPaint extends RenderProxyBox {
           globalToLocal(editable.localToGlobal(Offset.zero)),
         );
         if (!rect.isEmpty && rect.overlaps(Offset.zero & size)) {
+          final hand = _hand;
+          if (_stroke == null && hand != null) {
+            layer = null;
+            super.paint(context, offset);
+            CafeInkStroke.paintDeskPen(
+              context.canvas,
+              hand,
+              offset +
+                  Offset(
+                    rect.left +
+                        rect.width * Curves.easeOut.transform(_progress),
+                    rect.bottom - rect.height * .22,
+                  ),
+              _progress,
+              viewport: offset & size,
+            );
+            return;
+          }
           final mask = layer as ShaderMaskLayer? ?? ShaderMaskLayer();
           mask
             ..shader = ui.Gradient.radial(
@@ -301,6 +372,7 @@ class _RenderInkPaint extends RenderProxyBox {
             rect.shift(offset),
             offset & size,
             _progress,
+            hand: hand,
           );
           return;
         }

@@ -14,6 +14,7 @@ class TranscriptionReference extends StatefulWidget {
     required this.original,
     required this.comparison,
     this.onOpen,
+    this.onDesk = false,
     this.startOffset = 0,
     this.sourceOffset = 0,
     this.endOffset,
@@ -24,6 +25,7 @@ class TranscriptionReference extends StatefulWidget {
   final RegisteredOriginal original;
   final TranscriptionComparison? comparison;
   final VoidCallback? onOpen;
+  final bool onDesk;
   final int startOffset, sourceOffset;
   final int? endOffset;
   final TextEditingController controller;
@@ -99,8 +101,10 @@ class _TranscriptionReferenceState extends State<TranscriptionReference> {
     if (passage.isEmpty) return const SizedBox.shrink();
     final scaler = MediaQuery.textScalerOf(context);
     final reference = DecoratedBox(
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: line)),
+      decoration: BoxDecoration(
+        border: widget.onDesk
+            ? null
+            : const Border(top: BorderSide(color: line)),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(

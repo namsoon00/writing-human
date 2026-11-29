@@ -193,10 +193,10 @@ extension _FrontYardGeometry on CafeWorld {
         face.part = 'city.building';
       }
       final front = z + depth / 2 + .012;
-      final floors = (height / 1.48).floor();
-      final bays = reducedDetail ? 3 : 4;
+      final floors = (height / 1.65).floor();
+      final bays = reducedDetail ? 2 : 3;
       for (var floor = 1; floor < floors; floor++) {
-        final sill = floor * 1.36 - .45;
+        final sill = floor * 1.51 - .45;
         for (var bay = 0; bay < bays; bay++) {
           final left = x - width * .40 + width * .80 * bay / bays;
           final right = left + width * .58 / bays;

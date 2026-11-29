@@ -1023,11 +1023,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           final blocked =
               _editorComposing ||
               owner.composing ||
-              owner.saving ||
               owner.saveError != null ||
               _pageNavigationBusy;
           return PopScope<void>(
-            canPop: !blocked,
+            canPop: !blocked && !owner.saving,
             onPopInvokedWithResult: (didPop, _) {
               if (!didPop) unawaited(close());
             },

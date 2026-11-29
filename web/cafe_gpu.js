@@ -65,13 +65,15 @@
         }
       }
       float pathLight=0.;
-      for(int i=0;i<12;i++) {
-        if(i>=wallCount) break;
-        vec3 delta=walls[i].xyz-point;
-        float toward=max(0.,dot(n,normalize(delta)));
-        float squared=dot(delta,delta);
-        if(outside) pathLight+=walls[i].w*toward/(1.+1.15*squared);
-        else warm+=.70*walls[i].w*toward/(1.+3.2*squared);
+      if(!outside || night>0.) {
+        for(int i=0;i<12;i++) {
+          if(i>=wallCount) break;
+          vec3 delta=walls[i].xyz-point;
+          float toward=max(0.,dot(n,normalize(delta)));
+          float squared=dot(delta,delta);
+          if(outside) pathLight+=walls[i].w*toward/(1.+1.15*squared);
+          else warm+=.70*walls[i].w*toward/(1.+3.2*squared);
+        }
       }
       vec3 ambient=outside?vec3(fill*(mood==0?1.:.93),fill*.978,fill*(mood==0?.925:1.08)):
           vec3(fill,fill*.96,fill*.89);
@@ -229,7 +231,10 @@
         canvas.dataset.cafeRenderer='webgl2';canvas.dataset.cafeFrame=String(++frameNumber);
         canvas.dataset.cafeSubmitMs=(performance.now()-started).toFixed(2);
         canvas.dataset.cafeBuildMs=Number(buildMs).toFixed(2);
-        const error=gl.getError();if(error!==gl.NO_ERROR)canvas.dataset.cafeGlError=String(error);
+        // Reading GL errors may synchronize the driver. Sample for diagnostics.
+        if(frameNumber===1 || frameNumber%120===0){
+          const error=gl.getError();if(error!==gl.NO_ERROR)canvas.dataset.cafeGlError=String(error);
+        }
       },
       dispose(){disposed=true;remove(statics);remove(dynamics);for(const t of textures.values())gl.deleteTexture(t);gl.deleteProgram(program);gl.deleteProgram(skyProgram);gl.deleteProgram(starsProgram);gl.deleteBuffer(starsBuffer);gl.deleteVertexArray(starsVao);gl.getExtension('WEBGL_lose_context')?.loseContext();}
     };

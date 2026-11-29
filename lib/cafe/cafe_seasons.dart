@@ -75,29 +75,6 @@ extension CafeSeasons on CafeWorld {
         yield _seasonLeaf(p, phase + time * .6, i);
       }
     }
-    if (weather == CafeWeather.rain || weather == CafeWeather.snow) {
-      final sky = weather == CafeWeather.snow
-          ? const Color(0xffb9c7c9)
-          : const Color(0xffc6ceca);
-      for (final edge in const [
-        (-27.0, -26.0, 14.0, -26.0),
-        (14.0, -26.0, 14.0, 16.0),
-        (14.0, 16.0, -27.0, 16.0),
-        (-27.0, 16.0, -27.0, -26.0),
-      ]) {
-        yield CafeFace(
-          [
-            CafePoint(edge.$1, 1.1, edge.$2),
-            CafePoint(edge.$3, 1.1, edge.$4),
-            CafePoint(edge.$3, 24, edge.$4),
-            CafePoint(edge.$1, 24, edge.$2),
-          ],
-          sky,
-          doubleSided: true,
-          unlit: true,
-        );
-      }
-    }
     if (weather == CafeWeather.rain) {
       // A few pond ripples; no mirror or screen-wide blur pass.
       for (var i = 0; i < 5; i++) {

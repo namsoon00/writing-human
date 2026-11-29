@@ -456,9 +456,14 @@ void main() {
           .firstWhere((o) => o.id.startsWith('plant.'))
           .id;
       await use(tester, plant);
-      await tester.tap(find.byKey(const ValueKey('cafe-use-water')));
+      final watering = find.byKey(const ValueKey('cafe-use-water'));
+      final viewport = tester.getRect(find.byType(CafeScene));
+      expect(tester.getRect(watering).top, greaterThan(viewport.center.dy));
+      expect(find.byKey(const ValueKey('cafe-use-controls')), findsNothing);
+      await tester.tap(watering);
       await tester.pumpAndSettle();
       expect(store.value.uses[plant], isTrue);
+      expect(find.text('물을 주었어요'), findsOneWidget);
       await use(tester, lamp);
       expect(store.value.state(lamp), isFalse);
       expect(find.byKey(const ValueKey('cafe-use-controls')), findsNothing);

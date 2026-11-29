@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../cafe/cafe_atmosphere.dart';
 import 'cafe_atmosphere_sheet.dart';
@@ -95,25 +94,44 @@ class _CafeScreenState extends State<CafeScreen> {
   @override
   void initState() {
     super.initState();
-    lastCourtyard = view.inCourtyard;
-    view.addListener(_viewChanged);
-    view.roomReady = _loadRoom();
+    if (widget.spaceStore == null) {
+      _installRoom(const CafeSpace());
+    } else {
+      _startRoomLoad();
+    }
   }
 
-  late final view = CafeViewController(
-    seat: widget.initialSeat,
-    focusWindowDesk: widget.preparedOriginal != null,
-    deskBookmark: widget.deskBookmark,
-    deskInk: widget.deskInk,
-    reducedDetail: defaultTargetPlatform == TargetPlatform.android,
-  );
+  CafeViewController? _view;
+  CafeViewController get view => _view!;
+  Future<void>? _ready;
+
+  void _installRoom(CafeSpace space) {
+    final controller = CafeViewController(
+      seat: widget.initialSeat,
+      focusWindowDesk: widget.preparedOriginal != null,
+      deskBookmark: widget.deskBookmark,
+      deskInk: widget.deskInk,
+      reducedDetail: cafeReducedDetail,
+      space: space,
+    );
+    lastCourtyard = controller.inCourtyard;
+    if (_ready case final ready?) controller.roomReady = ready;
+    _view = controller..addListener(_viewChanged);
+  }
+
+  void _startRoomLoad() {
+    final ready = _ready = _loadRoom();
+    _view?.roomReady = ready;
+  }
+
   String? bookId;
   bool opening = false;
   String? error;
   @override
   void dispose() {
-    view.removeListener(_viewChanged);
-    view.dispose();
+    _waterFeedbackTimer?.cancel();
+    _view?.removeListener(_viewChanged);
+    _view?.dispose();
     super.dispose();
   }
 
@@ -138,10 +156,16 @@ class _CafeScreenState extends State<CafeScreen> {
       if (!mounted) return;
       // Schema and storage errors still fail the load. Preserve a prior valid
       // saved arrangement if newer item footprints require a small adjustment.
-      view.applySpace(value, validate: false);
-      final layoutError =
-          view.world.validateLayout() ??
-          view.world.linkedWorld.validateLayout();
+      if (_view == null) {
+        _installRoom(value);
+      } else {
+        view.applySpace(value, validate: false);
+      }
+      final editedLayout = value.poses.isNotEmpty;
+      final layoutError = editedLayout
+          ? view.world.validateLayout() ??
+                view.world.linkedWorld.validateLayout()
+          : view.world.layoutError ?? view.world.linkedWorld.layoutError;
       if (layoutError != null) {
         roomError =
             '\uC800\uC7A5\uD55C \uBC30\uCE58\uB97C \uBD88\uB7EC\uC654\uC5B4\uC694. \uAFB8\uBBF8\uAE30\uC5D0\uC11C \uC0C1\uD310 \uB05D\uACFC \uD1B5\uB85C\uB97C \uD655\uC778\uD574 \uC8FC\uC138\uC694.';
@@ -153,6 +177,7 @@ class _CafeScreenState extends State<CafeScreen> {
       roomLoadFailed = false;
     } catch (_) {
       if (mounted) {
+        if (_view == null) _installRoom(const CafeSpace());
         roomLoadFailed = true;
         roomError =
             '\uACF5\uAC04 \uC124\uC815\uC744 \uC5F4\uC9C0 \uBABB\uD588\uC5B4\uC694. \uB2E4\uC2DC \uBD88\uB7EC\uC640 \uC8FC\uC138\uC694.';
@@ -1021,12 +1046,10 @@ class _CafeScreenState extends State<CafeScreen> {
       case CafeItemType.lamp:
         await _storeUse(view.space.withState(id, !view.space.state(id)));
       case CafeItemType.plant:
-        view.inspect(id);
-        setState(
-          () => calmHint = view.space.uses[id] == true
-              ? '물을 주었어요. 잠시 잎을 바라봐요.'
-              : '잎을 바라보거나 물을 줄 수 있어요.',
-        );
+        _waterFeedbackTimer?.cancel();
+        _wateredPlant = null;
+        final wasSelected = view.contextId == id;
+        view.inspect(wasSelected ? null : id);
       case CafeItemType.vase:
         if (await _gesture(id, CafeUseKind.touch)) {
           await _storeUse(
@@ -1150,11 +1173,19 @@ class _CafeScreenState extends State<CafeScreen> {
     return _storeUse(next);
   }
 
+  Timer? _waterFeedbackTimer;
+  String? _wateredPlant;
+
   Future<void> _water(String id) async {
-    if (await _gesture(id, CafeUseKind.water)) {
-      await _storeUse(view.space.withUse(id, true));
-      if (mounted) setState(() => calmHint = '물을 주었어요. 잠시 잎을 바라봐요.');
-    }
+    if (!await _gesture(id, CafeUseKind.water) || !mounted) return;
+    if (!await _storeUse(view.space.withUse(id, true)) || !mounted) return;
+    setState(() => _wateredPlant = id);
+    _waterFeedbackTimer?.cancel();
+    _waterFeedbackTimer = Timer(const Duration(seconds: 2), () {
+      if (!mounted || view.contextId != id) return;
+      _wateredPlant = null;
+      view.inspect(null);
+    });
   }
 
   Widget _useControls() {
@@ -1174,6 +1205,32 @@ class _CafeScreenState extends State<CafeScreen> {
         roomLoading ||
         roomLoadFailed ||
         widget.saveFailed;
+    if (obj.type == CafeItemType.plant) {
+      final done = _wateredPlant == id;
+      return Semantics(
+        liveRegion: true,
+        child: TextButton.icon(
+          key: const ValueKey('cafe-use-water'),
+          onPressed: busy || done ? null : () => _water(obj.id),
+          icon: Icon(done ? Icons.check : Icons.water_drop_outlined, size: 17),
+          label: Text(
+            done
+                ? '물을 주었어요'
+                : view.using
+                ? '물 주는 중'
+                : '물 주기',
+          ),
+          style: TextButton.styleFrom(
+            foregroundColor: brandInk,
+            disabledForegroundColor: brandInk,
+            backgroundColor: const Color(0xf5faf5eb),
+            disabledBackgroundColor: const Color(0xf5faf5eb),
+            minimumSize: const Size(0, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+          ),
+        ),
+      );
+    }
     Widget action(String label, Future<void> Function() run, String key) =>
         TextButton(
           key: ValueKey('cafe-use-$key'),
@@ -1265,8 +1322,6 @@ class _CafeScreenState extends State<CafeScreen> {
                       }
                     }, 'note'),
                   ],
-                  if (obj.type == CafeItemType.plant)
-                    action('물 주기', () => _water(id), 'water'),
                   if (obj.type == CafeItemType.vase) ...[
                     action('가지 바꾸기', () => _useItem(id), 'arrange'),
                     action(view.space.state(id) ? '가지 비우기' : '가지 꽂기', () async {
@@ -1730,6 +1785,7 @@ class _CafeScreenState extends State<CafeScreen> {
   @override
   void didUpdateWidget(CafeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (_view == null) return;
     if (widget.deskInk != oldWidget.deskInk) view.changeDeskInk(widget.deskInk);
     if (widget.deskBookmark != oldWidget.deskBookmark) {
       view.changeDeskBookmark(widget.deskBookmark);
@@ -2233,6 +2289,27 @@ class _CafeScreenState extends State<CafeScreen> {
   @override
   Widget build(BuildContext context) {
     PaperNavigationScope.maybeOf(context)?.name(context, '카페');
+    if (_view == null) {
+      return PaperPanel(
+        child: Column(
+          children: [
+            PaperPanelHeader(
+              '필사 카페',
+              onBack: widget.onLeave,
+              allowWritingReturn: false,
+            ),
+            Expanded(
+              child: Center(
+                child: Semantics(
+                  liveRegion: true,
+                  child: const Text('카페 여는 중'),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     final compactDesk = view.atWindowDesk && !editing;
     final showStand =
         (view.seat != null || view.resting) && !view.travelling && !view.using;
@@ -2427,7 +2504,6 @@ class _CafeScreenState extends State<CafeScreen> {
                       if ((!compactDesk && showIntro) ||
                           opening ||
                           view.travelling ||
-                          calmHint != null ||
                           view.resting ||
                           (!compactDesk && view.seat != null))
                         IgnorePointer(
@@ -2445,8 +2521,6 @@ class _CafeScreenState extends State<CafeScreen> {
                                     ? (view.strolling
                                           ? '황토길을 천천히 걷는 중'
                                           : '천천히 걸어가는 중')
-                                    : calmHint != null
-                                    ? calmHint!
                                     : view.resting
                                     ? (view.meditating
                                           ? '명상 자리 · 편하게 숨을 쉬어요.'
@@ -2468,7 +2542,6 @@ class _CafeScreenState extends State<CafeScreen> {
                           ),
                         ),
                       _arrivalNote(),
-                      _useControls(),
                       if (view.strolling)
                         TextButton(
                           key: const ValueKey('cafe-stroll-stop'),
@@ -2497,6 +2570,46 @@ class _CafeScreenState extends State<CafeScreen> {
                 ),
               ),
             ),
+            if (!editing && roomError == null)
+              Positioned(
+                bottom: 12,
+                left: 12,
+                child: SafeArea(
+                  top: false,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: math.min(
+                        MediaQuery.sizeOf(context).width - 24,
+                        300,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (calmHint case final hint?)
+                          IgnorePointer(
+                            child: Card(
+                              margin: const EdgeInsets.only(bottom: 4),
+                              color: const Color(0xeefaf5eb),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                child: Text(
+                                  hint,
+                                  style: const TextStyle(fontSize: 13),
+                                ),
+                              ),
+                            ),
+                          ),
+                        _useControls(),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             if (editing) _roomControls(),
             if (!editing && (roomLoading || roomError != null))
               Positioned(
@@ -2518,7 +2631,9 @@ class _CafeScreenState extends State<CafeScreen> {
                         ),
                         if (!roomLoading)
                           TextButton(
-                            onPressed: roomLoadFailed ? _loadRoom : _saveRoom,
+                            onPressed: roomLoadFailed
+                                ? _startRoomLoad
+                                : _saveRoom,
                             child: Text(
                               roomLoadFailed
                                   ? '\uB2E4\uC2DC \uBD88\uB7EC\uC624\uAE30'

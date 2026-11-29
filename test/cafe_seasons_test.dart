@@ -158,6 +158,12 @@ void main() {
             b = world.weatherFaces(camera, 2).toList();
         expect(a.length, lessThan(350));
         expect(a.every((f) => f.points.every((p) => p.isFinite)), isTrue);
+        // Weather is made of local particles. Full-width planes used to
+        // stand in front of the city and hide the skyline on rainy days.
+        expect(
+          a.every((f) => f.points.every((p) => (p - f.center).length < 1)),
+          isTrue,
+        );
         expect(world.linkedWorld.weather, weather);
         if (weather == CafeWeather.clear) {
           expect(a, isEmpty);

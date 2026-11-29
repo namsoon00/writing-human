@@ -2,7 +2,6 @@ import 'dart:ui' as ui;
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/scheduler.dart';
@@ -76,7 +75,8 @@ class CafeScene extends StatefulWidget {
 
 class _CafeSceneState extends State<CafeScene>
     with TickerProviderStateMixin, WidgetsBindingObserver {
-  bool get _reducedDetail => defaultTargetPlatform == TargetPlatform.android;
+  bool get _reducedDetail =>
+      widget.controller.reducedDetail || cafeReducedDetail;
   final focus = FocusNode(debugLabel: '카페 둘러보기');
   late final AnimationController travel;
   late final AnimationController useAnimation;
@@ -280,9 +280,10 @@ class _CafeSceneState extends State<CafeScene>
           final weather =
               widget.controller.world.weather != CafeWeather.clear &&
               widget.controller.space.atmosphere.weatherMotion;
-          calmResume = Timer(Duration(milliseconds: weather ? 45 : 180), () {
-            calmReady = true;
-          });
+          calmResume = Timer(
+            Duration(milliseconds: weather ? (_reducedDetail ? 90 : 45) : 180),
+            () => calmReady = true,
+          );
         });
       }
     });
@@ -659,6 +660,7 @@ class _CafeSceneState extends State<CafeScene>
     for (final (id, height) in const [
       ('desk.window.pen', .012),
       ('desk.window.cup', .066),
+      ('desk.window.vase', .052),
       ('desk.window.sourceBook', .031),
       ('ritual.window.today', .026),
     ]) {

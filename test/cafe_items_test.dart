@@ -272,6 +272,9 @@ void main() {
     final world = desk.world;
     expect(world.validateLayout(), isNull);
     final camera = desk.viewCamera;
+    final plant = world.objects[vase]!;
+    expect(plant.type, CafeItemType.plant);
+    expect(plant.footprint!.width, lessThan(.10));
 
     for (final (id, part) in [
       (vase, 'vase.glaze'),

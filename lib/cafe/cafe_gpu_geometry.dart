@@ -7,8 +7,15 @@ class CafeGpuBatch {
   final String key;
   final int room;
   final bool alpha, cutout;
-  final values = <double>[];
-  late final Float32List data = Float32List.fromList(values);
+  List<double> _values = [];
+  List<double> get values => data;
+  late final Float32List data = _seal();
+
+  Float32List _seal() {
+    final buffer = Float32List.fromList(_values);
+    _values = const [];
+    return buffer;
+  }
 }
 
 class CafeGpuGeometry {
@@ -19,6 +26,8 @@ class CafeGpuGeometry {
   List<CafeFace>? _avatarFaces;
   int? _avatarRoom;
   List<CafeGpuBatch> _avatarBatches = [];
+  final _plantYaw = <int, double>{};
+  final _plantBatches = <int, List<CafeGpuBatch>>{};
   int id(String? value) => value == null
       ? 0
       : objectIds.putIfAbsent(value, () => objectIds.length + 1);
@@ -106,43 +115,51 @@ class CafeGpuGeometry {
         return f.materialUv(f.points[i]);
       }
 
-      for (var j = 1; j + 1 < f.points.length; j++) {
-        for (final i in [0, j, j + 1]) {
-          final p = transform(f.points[i], room),
-              n = transform(
-                f.vertexNormals?[i] ?? f.normal,
-                room,
-                normal: true,
-              );
-          final t = uv(i), c = f.vertexColors?[i] ?? base;
-          b.values.addAll([
-            p.x,
-            p.y,
-            p.z,
-            n.x,
-            n.y,
-            n.z,
-            t.dx,
-            t.dy,
-            c.r,
-            c.g,
-            c.b,
-            c.a,
-            switch (f.part) {
-              'city.window' => 2,
-              'city.window.cool' => 4,
-              'yard.lantern.glass' => 5,
-              'city.lamp.glass' => 6,
-              _ when f.plantImage => 3,
-              _ when f.unlit || f.vertexColors != null => 1,
-              _ when f.surface == CafeSurface.paper => -1,
-              _ => 0,
-            },
-            moving ? 0 : id(f.objectId).toDouble(),
-            f.layer.toDouble(),
-            f.points[i].x,
-          ]);
-        }
+      final mode = switch (f.part) {
+        'city.window' => 2.0,
+        'city.window.cool' => 4.0,
+        'yard.lantern.glass' => 5.0,
+        'city.lamp.glass' => 6.0,
+        _ when f.plantImage => 3.0,
+        _ when f.unlit || f.vertexColors != null => 1.0,
+        _ when f.surface == CafeSurface.paper => -1.0,
+        _ => 0.0,
+      };
+      final object = moving ? 0.0 : id(f.objectId).toDouble();
+      final layer = f.layer.toDouble();
+      final flatNormal = transform(f.normal, room, normal: true);
+      final normals = f.vertexNormals, colors = f.vertexColors;
+      final vertexData = <List<double>>[];
+      for (var i = 0; i < f.points.length; i++) {
+        final point = f.points[i];
+        final p = transform(point, room);
+        final n = normals == null
+            ? flatNormal
+            : transform(normals[i], room, normal: true);
+        final t = uv(i), c = colors?[i] ?? base;
+        vertexData.add([
+          p.x,
+          p.y,
+          p.z,
+          n.x,
+          n.y,
+          n.z,
+          t.dx,
+          t.dy,
+          c.r,
+          c.g,
+          c.b,
+          c.a,
+          mode,
+          object,
+          layer,
+          point.x,
+        ]);
+      }
+      for (var j = 1; j + 1 < vertexData.length; j++) {
+        b._values.addAll(vertexData[0]);
+        b._values.addAll(vertexData[j]);
+        b._values.addAll(vertexData[j + 1]);
       }
     }
     return groups.values.toList();
@@ -174,8 +191,17 @@ class CafeGpuGeometry {
       final camera = identical(p.world, world)
           ? p.camera
           : p.world.linkedCamera(p.camera);
+      if (_plantYaw[room] != camera.yaw) {
+        _plantYaw[room] = camera.yaw;
+        _plantBatches[room] = batches(
+          world.plantFaces(camera, perspectiveTexture: true),
+          room,
+          moving: true,
+          namespace: 'plants',
+        );
+      }
+      result.addAll(_plantBatches[room]!);
       final faces = <CafeFace>[
-        ...world.plantFaces(camera, reducedDetail: p.reducedDetail),
         ...world.lightFaces(camera),
         ...world.pondLightFaces(camera, p._lightFrame.night, p.time),
         ...world.weatherFaces(camera, p.time),
@@ -228,9 +254,21 @@ class CafeGpuGeometry {
           ? p._lightFrame.gardenLamps
           : p._lightFrame.lamps,
       if (room == 0) ...{
-        'skyTop': rgb(p._lightFrame.skyTop),
-        'skyHorizon': rgb(p._lightFrame.skyHorizon),
-        'skyCloud': p._lightFrame.cloudLight,
+        'skyTop': rgb(
+          p._lightFrame.weatherSky(p._lightFrame.skyTop, skyWorld.weather),
+        ),
+        'skyHorizon': rgb(
+          p._lightFrame.weatherSky(
+            p._lightFrame.skyHorizon,
+            skyWorld.weather,
+            horizon: true,
+          ),
+        ),
+        'skyCloud':
+            skyWorld.weather == CafeWeather.rain ||
+                skyWorld.weather == CafeWeather.snow
+            ? 0.0
+            : p._lightFrame.cloudLight,
         'skyStars': p._lightFrame.stars(skyCamera, skyWorld.weather),
       },
       'brightness': world.space.brightness,

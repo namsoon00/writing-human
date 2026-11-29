@@ -112,7 +112,7 @@ extension _CourtyardGeometry on CafeWorld {
           sides: 10,
           surface: CafeSurface.walnut,
         );
-        for (var branch = 0; branch < 17; branch++) {
+        for (var branch = 0; branch < (reducedDetail ? 10 : 17); branch++) {
           final angle = branch * 2.4 + random.nextDouble() * .55;
           final level = height * (.42 + random.nextDouble() * .31);
           final reach = .46 + random.nextDouble() * .42;
@@ -132,7 +132,7 @@ extension _CourtyardGeometry on CafeWorld {
             sides: 6,
             surface: CafeSurface.walnut,
           );
-          for (var twig = 0; twig < 6; twig++) {
+          for (var twig = 0; twig < (reducedDetail ? 4 : 6); twig++) {
             final base = CafePoint.lerp(
               root,
               tip,
@@ -148,7 +148,7 @@ extension _CourtyardGeometry on CafeWorld {
                   math.sin(twigAngle) * .27,
                 );
             _rod(base, end, .003, CafeWorld.sage, sides: 4);
-            for (var i = 0; i < 5; i++) {
+            for (var i = 0; i < (reducedDetail ? 3 : 5); i++) {
               final start = CafePoint.lerp(base, end, .18 + i * .18);
               final a =
                   twigAngle +
@@ -215,14 +215,16 @@ extension _CourtyardGeometry on CafeWorld {
             Color(0xffd6b5c2),
             Color(0xffe2c996),
           ][space.finish(id, fallback: initialFinish)];
-          for (var i = 0; i < 7; i++) {
-            final a = i * math.pi * 2 / 7;
+          final petals = reducedDetail ? 5 : 7;
+          final segments = reducedDetail ? 2 : 4;
+          for (var i = 0; i < petals; i++) {
+            final a = i * math.pi * 2 / petals;
             final along = CafePoint(math.cos(a), 0, math.sin(a));
             final across = CafePoint(-math.sin(a), 0, math.cos(a));
             final points = <CafePoint>[];
             for (final sign in [-1.0, 1.0]) {
-              for (var j = 0; j <= 4; j++) {
-                final t = sign < 0 ? j / 4 : 1 - j / 4;
+              for (var j = 0; j <= segments; j++) {
+                final t = sign < 0 ? j / segments : 1 - j / segments;
                 points.add(
                   top +
                       along * (.012 + .048 * t) +

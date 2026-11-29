@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:js_interop';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
 import 'package:flutter/rendering.dart' show PlatformViewHitTestBehavior;
 import 'package:web/web.dart' as web;
@@ -90,42 +92,41 @@ class _SurfaceState extends State<_Surface> {
   @override
   void didUpdateWidget(_Surface old) {
     super.didUpdateWidget(old);
-    sync();
+    if (widget.painter.shouldRepaint(old.painter) ||
+        !listEquals(widget.painter.framedArt, old.painter.framedArt)) {
+      sync();
+    }
   }
 
   Future<void> sync() async {
     if (!mounted || gpu == null || failed || size.isEmpty || busy) return;
     final p = widget.painter, images = imageList(p);
-    final changed =
-        (world != p.world && world?.linkedWorld != p.world) ||
-        images.length != textures.length ||
-        List.generate(
-          images.length,
-          (i) => i >= textures.length || !identical(images[i], textures[i]),
-        ).any((v) => v);
-    if (changed) {
+    bool latest() {
+      final current = widget.painter;
+      return (current.world == p.world ||
+              current.world == p.world.linkedWorld) &&
+          listEquals(imageList(current), images);
+    }
+
+    if ((world != p.world && world?.linkedWorld != p.world) ||
+        !listEquals(images, textures)) {
       busy = true;
-      world = p.world;
-      textures = images;
       final g = CafeGpuGeometry(p);
-      final fixed = g.staticBatches();
-      // Include dynamic-only materials (body cloth, flowers) before uploading.
-      g.moving(p);
+      final pending = images.whereType<ui.Image>().toSet();
       try {
-        for (var i = 0; i < g.images.length; i++) {
-          final source = g.images[i];
+        for (final source in pending) {
           if (uploaded.contains(source)) continue;
           final clone = source.clone();
           try {
             final data = await clone.toByteData(
               format: ui.ImageByteFormat.rawStraightRgba,
             );
-            if (!mounted || gpu == null) return;
+            if (!mounted || gpu == null || failed) return;
             if (data != null) {
               gpu!.texture(
                 g.imageId(source).toJS,
-                source.width.toJS,
-                source.height.toJS,
+                clone.width.toJS,
+                clone.height.toJS,
                 data.buffer.asUint8List().toJS,
                 [
                   p.sign,
@@ -137,41 +138,42 @@ class _SurfaceState extends State<_Surface> {
                   ...p.framedArt,
                 ].contains(source).toJS,
               );
+              uploaded.add(source);
             }
           } finally {
             clone.dispose();
           }
+          // A new atlas or loaded materials can supersede this request while
+          // reading texture bytes. Batch the newest room only.
+          if (!latest()) break;
         }
-        if (!mounted || gpu == null) return;
-        gpu!.clear();
-        for (final b in fixed) {
-          gpu!.batch(
-            b.key.toJS,
-            b.data.toJS,
-            b.room.toJS,
-            b.alpha.toJS,
-            b.cutout.toJS,
-          );
+        if (latest()) {
+          final fixed = g.staticBatches();
+          gpu!.clear();
+          for (final b in fixed) {
+            gpu!.batch(
+              b.key.toJS,
+              b.data.toJS,
+              b.room.toJS,
+              b.alpha.toJS,
+              b.cutout.toJS,
+            );
+          }
+          gpu!.keepTextures(pending.map(g.imageId).toList().jsify());
+          uploaded.retainAll(pending);
+          world = p.world;
+          textures = images;
+          geometry = g;
+          if (!ready) setState(() => ready = true);
         }
-        gpu!.keepTextures(g.images.map(g.imageId).toList().jsify());
-        uploaded
-          ..clear()
-          ..addAll(g.images);
-        geometry = g;
-        if (!ready) setState(() => ready = true);
       } catch (_) {
         if (mounted) setState(() => failed = true);
       } finally {
         busy = false;
       }
-      if (!mounted) return;
-      if (!identical(p.world, widget.painter.world) &&
-              !identical(p.world.linkedWorld, widget.painter.world) ||
-          imageList(
-            widget.painter,
-          ).asMap().entries.any((e) => !identical(e.value, images[e.key]))) {
-        world = null;
-        sync();
+      if (!mounted || failed) return;
+      if (!latest()) {
+        unawaited(sync());
         return;
       }
     }
@@ -214,7 +216,7 @@ class _SurfaceState extends State<_Surface> {
       size.width.toJS,
       size.height.toJS,
       (p.reducedDetail
-              ? math.min(MediaQuery.devicePixelRatioOf(context), 1.45)
+              ? math.min(MediaQuery.devicePixelRatioOf(context), 1.30)
               : MediaQuery.devicePixelRatioOf(context))
           .toJS,
       g.rooms(p).jsify(),
@@ -262,7 +264,16 @@ class _SurfaceState extends State<_Surface> {
                 sync();
               },
             ),
-            if (!ready) const Center(child: Text('공간을 준비하고 있어요.')),
+            if (!ready)
+              ColoredBox(
+                color: const Color(0xffece4d4),
+                child: Center(
+                  child: Semantics(
+                    liveRegion: true,
+                    child: const Text('카페 여는 중'),
+                  ),
+                ),
+              ),
           ],
         );
       },

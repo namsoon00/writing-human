@@ -168,7 +168,14 @@ extension _FrontYardGeometry on CafeWorld {
       (-22.0, -31.0, 7.5, 5.0, 7.2, masonry),
       (-14.0, -42.0, 7.0, 7.0, 15.5, glass),
       (-9.0, -28.0, 7.5, 5.5, 6.4, brick),
-      (-3.0, -46.0, 5.0, 6.5, 22.5, glass),
+      (-3.0, -48.0, 5.0, 6.5, 22.5, glass),
+      (-19.5, -51.0, 4.6, 6.0, 17.9, stone),
+      (-10.5, -58.0, 4.1, 5.4, 24.8, glass),
+      (-6.4, -38.5, 4.0, 5.0, 12.1, masonry),
+      (1.8, -52.0, 5.0, 6.2, 17.8, stone),
+      (7.1, -49.0, 5.4, 6.5, 24.0, glass),
+      (10.4, -34.5, 4.6, 5.0, 12.4, brick),
+      (16.7, -55.0, 5.3, 5.6, 22.0, glass),
       (3.0, -31.0, 7.0, 6.8, 9.6, masonry),
       (12.0, -43.0, 8.0, 6.0, 17.5, glass),
       (17.0, -29.0, 5.8, 6.0, 7.8, stone),
@@ -180,7 +187,7 @@ extension _FrontYardGeometry on CafeWorld {
       final (x, z, width, depth, height, color) = buildings[index];
       final start = faces.length;
       box(x, height / 2 - .7, z, width, height, depth, color, layer: 0);
-      if (height > 14 || color == brick) {
+      if (z > -51 && height > 19) {
         box(
           x,
           height - .43,
@@ -196,10 +203,11 @@ extension _FrontYardGeometry on CafeWorld {
         face.part = 'city.building';
       }
       final front = z + depth / 2 + .012;
-      final floors = (height / 1.65).floor();
-      final bays = reducedDetail ? 2 : 3;
-      for (var floor = 1; floor < floors; floor++) {
-        final sill = floor * 1.51 - .45;
+      final bandSpacing = z < -39 ? 2.9 : 2.04;
+      final floors = (height / bandSpacing).floor();
+      final bays = reducedDetail || z < -39 ? 2 : 3;
+      for (var floor = 1; floor <= floors; floor++) {
+        final sill = floor * bandSpacing - 1.18;
         for (var bay = 0; bay < bays; bay++) {
           final left = x - width * .40 + width * .80 * bay / bays;
           final right = left + width * .58 / bays;

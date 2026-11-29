@@ -337,21 +337,19 @@ class CafeWorld {
     CafeCamera camera, {
     Iterable<CafePlant>? source,
     bool reducedDetail = false,
+    bool perspectiveTexture = false,
   }) sync* {
     final across = CafePoint(camera.right.x, 0, camera.right.z).normalized;
     for (final plant in source ?? plants) {
       final nearPlant =
           !reducedDetail && (plant.base - camera.position).length < 4;
-      final nx =
-              (plant.surface == CafeSurface.tree ||
-                  plant.surface == CafeSurface.blossom)
-              ? (nearPlant ? 4 : 2)
-              : 1,
-          ny =
-              (plant.surface == CafeSurface.tree ||
-                  plant.surface == CafeSurface.blossom)
-              ? (nearPlant ? 6 : 3)
-              : 2;
+      final tall =
+          plant.surface == CafeSurface.tree ||
+          plant.surface == CafeSurface.blossom;
+      // WebGL interpolates UVs in perspective on a single quad. Canvas needs
+      // subdivisions to keep tall plants from warping during a turn.
+      final nx = perspectiveTexture || !tall ? 1 : (nearPlant ? 4 : 2);
+      final ny = perspectiveTexture ? 1 : (tall ? (nearPlant ? 6 : 3) : 2);
       CafePoint point(double u, double v) =>
           plant.base +
           across * ((u - .5) * plant.width) +
@@ -1572,11 +1570,12 @@ class CafeWorld {
             );
             _vaseItem(
               '$group.vase',
-              '${seat.label} 화병',
+              seat == CafeSeat.window ? '창가 화분' : '${seat.label} 화병',
               -4.0,
               .754,
               z + .42,
               support: support,
+              compactPlant: seat == CafeSeat.window,
             );
             if (seat == CafeSeat.window) {
               _deskSourceBook(z, support);

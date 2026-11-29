@@ -40,7 +40,7 @@ class CollectionSheet extends StatefulWidget {
   final ValueChanged<String?> onNewWriting;
   final VoidCallback onNewBook;
   final VoidCallback? onSettings;
-  final VoidCallback? onCafe;
+  final Future<void> Function()? onCafe;
   final ValueChanged<Passage>? onPassage;
   final ValueChanged<WritingPage>? onContentsPage;
   final ValueChanged<Book>? onArchiveBook, onBookOriginals;
@@ -51,6 +51,18 @@ class CollectionSheet extends StatefulWidget {
 class _CollectionSheetState extends State<CollectionSheet> {
   late bool books = widget.initialBookId == null;
   bool showSearch = false;
+  bool openingCafe = false;
+
+  Future<void> _openCafe() async {
+    if (openingCafe) return;
+    setState(() => openingCafe = true);
+    try {
+      await widget.onCafe!();
+    } finally {
+      if (mounted) setState(() => openingCafe = false);
+    }
+  }
+
   bool returnToShelfOnBack = false;
   ({bool books, bool search, String query})? _shelfState;
   late String? bookId = widget.initialBookId;
@@ -684,9 +696,19 @@ class _CollectionSheetState extends State<CollectionSheet> {
                   if (widget.onCafe != null)
                     TextButton.icon(
                       key: const ValueKey('open-cafe'),
-                      onPressed: widget.onCafe,
-                      icon: const Icon(Icons.local_cafe_outlined, size: 17),
-                      label: const Text('필사 카페'),
+                      onPressed: openingCafe ? null : _openCafe,
+                      icon: openingCafe
+                          ? const SizedBox.square(
+                              dimension: 15,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 1.5,
+                              ),
+                            )
+                          : const Icon(Icons.local_cafe_outlined, size: 17),
+                      label: Text(
+                        openingCafe ? '카페 여는 중' : '필사 카페',
+                        semanticsLabel: openingCafe ? '필사 카페 여는 중' : null,
+                      ),
                     ),
                   TextButton.icon(
                     onPressed: shelf

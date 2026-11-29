@@ -599,7 +599,14 @@ class CafeRenderer extends CustomPainter {
           ..shader = ui.Gradient.linear(
             Offset(0, -size.height * .2),
             Offset(0, size.height * .70),
-            [_lightFrame.skyTop, _lightFrame.skyHorizon],
+            [
+              _lightFrame.weatherSky(_lightFrame.skyTop, world.weather),
+              _lightFrame.weatherSky(
+                _lightFrame.skyHorizon,
+                world.weather,
+                horizon: true,
+              ),
+            ],
           ),
       );
       final stars = _lightFrame.stars(camera, world.weather);

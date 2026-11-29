@@ -343,7 +343,13 @@ extension _IndividualCafeItems on CafeWorld {
     double bottom,
     double z, {
     required Rect support,
+    bool compactPlant = false,
   }) {
+    final scale = compactPlant ? .65 : 1.0;
+    double height(double offset) => bottom + offset * scale;
+    List<(double, double)> profile(List<(double, double)> rings) => [
+      for (final (y, r) in rings) (height(y), r * scale),
+    ];
     _object(
       id,
       label,
@@ -355,16 +361,11 @@ extension _IndividualCafeItems on CafeWorld {
           Color(0xffab806a),
           Color(0xff82917e),
         ][space.finish(id)];
-        final sides = reducedDetail ? 12 : 18;
-        final mouth = bottom + .144;
+        final sides = reducedDetail || compactPlant ? 12 : 18;
         _turned(
           x,
           z,
-          [
-            (bottom - .0015, .038),
-            (bottom + .013, .043),
-            (bottom + .024, .044),
-          ],
+          profile([(-.0015, .038), (.013, .043), (.024, .044)]),
           const Color(0xff92765f),
           sides: sides,
           part: 'vase.foot',
@@ -372,32 +373,35 @@ extension _IndividualCafeItems on CafeWorld {
         _turned(
           x,
           z,
-          [
-            (bottom + .020, .044),
-            (bottom + .035, .054),
-            (bottom + .071, .062),
-            (bottom + .106, .057),
-            (bottom + .124, .045),
-            (mouth - .005, .036),
-            (mouth, .036),
-            (mouth + .002, .032),
-            (mouth - .002, .028),
-            (mouth - .018, .028),
-          ],
+          profile([
+            (.020, .044),
+            (.035, .054),
+            (.071, .062),
+            (.106, .057),
+            (.124, .045),
+            (.139, .036),
+            (.144, .036),
+            (.146, .032),
+            (.142, .028),
+            (.126, .028),
+          ]),
           glaze,
           sides: sides,
           part: 'vase.glaze',
         );
         cylinder(
           x,
-          mouth - .021,
+          height(.123),
           z,
-          .028,
-          .006,
-          const Color(0xff584b3b),
+          .028 * scale,
+          .006 * scale,
+          compactPlant && space.uses[id] == true
+              ? const Color(0xff332c21)
+              : const Color(0xff584b3b),
           sides: sides,
         );
         if (space.state(id)) {
+          final heightAtSoil = height(.123);
           final leaves = const [
             (Color(0xff556b51), Color(0xff74866a)),
             (Color(0xff996c54), Color(0xffb38468)),
@@ -409,16 +413,17 @@ extension _IndividualCafeItems on CafeWorld {
             (4.85, .083, .16, 4),
           ]) {
             final direction = CafePoint(math.cos(turn), 0, math.sin(turn));
-            final origin = CafePoint(x, mouth - .021, z) + direction * .009;
+            final origin =
+                CafePoint(x, heightAtSoil, z) + direction * (.009 * scale);
             CafePoint stem(double t) =>
                 origin +
-                direction * (reach * t * t) +
-                CafePoint(0, t * height, 0);
+                direction * (reach * t * t * scale) +
+                CafePoint(0, t * height * scale, 0);
             for (var i = 0; i < 3; i++) {
               _rod(
                 stem(i / 3),
                 stem((i + 1) / 3),
-                .0020 - i * .0004,
+                (.0020 - i * .0004) * scale,
                 const Color(0xff657053),
                 sides: 5,
               );
@@ -427,17 +432,17 @@ extension _IndividualCafeItems on CafeWorld {
               final base = stem(.35 + i * .19);
               final angle = turn + (i.isEven ? .95 : -1.15);
               final side = CafePoint(-math.sin(angle), .24, math.cos(angle));
-              final length = .071 - i * .006;
+              final length = (.071 - i * .006) * scale;
               final tip =
                   base +
                   CafePoint(
                     math.cos(angle) * length,
-                    .020 + i * .003,
+                    (.020 + i * .003) * scale,
                     math.sin(angle) * length,
                   );
               final middle =
                   CafePoint.lerp(base, tip, .48) + const CafePoint(0, .010, 0);
-              final edge = side * (.018 - i * .0014);
+              final edge = side * ((.018 - i * .0014) * scale);
               for (final (sign, color) in [(-1, leaves.$1), (1, leaves.$2)]) {
                 final shoulder = middle + edge * sign.toDouble();
                 for (final points in [
@@ -455,7 +460,7 @@ extension _IndividualCafeItems on CafeWorld {
                   );
                 }
               }
-              if (!reducedDetail) {
+              if (!reducedDetail && !compactPlant) {
                 _rod(
                   base,
                   middle + const CafePoint(0, .0008, 0),
@@ -469,7 +474,12 @@ extension _IndividualCafeItems on CafeWorld {
         }
       },
       support: support,
-      footprint: Rect.fromCenter(center: Offset(x, z), width: .13, height: .13),
+      type: compactPlant ? CafeItemType.plant : null,
+      footprint: Rect.fromCenter(
+        center: Offset(x, z),
+        width: .13 * scale,
+        height: .13 * scale,
+      ),
     );
   }
 

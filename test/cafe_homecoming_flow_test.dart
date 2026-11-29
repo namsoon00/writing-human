@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
@@ -25,6 +27,17 @@ class _CafeStore extends DemoStore implements CafeSpaceStoreProvider {
 
   @override
   Future<CafeSpaceStore> openSpaceStore(String scope) async => room;
+}
+
+class _SlowCafeStore extends _CafeStore {
+  final roomGate = Completer<CafeSpaceStore>();
+  int openRequests = 0;
+
+  @override
+  Future<CafeSpaceStore> openSpaceStore(String scope) {
+    openRequests++;
+    return roomGate.future;
+  }
 }
 
 Future<void> _room(WidgetTester tester) async {
@@ -69,6 +82,33 @@ void main() {
       CafeSpace.decode(const CafeSpace().encode()).focusMusicEnabled,
       isFalse,
     );
+  });
+
+  testWidgets('the cafe button responds while opening one saved room', (
+    tester,
+  ) async {
+    final store = _SlowCafeStore();
+    await tester.pumpWidget(WritingHumanApp(store: store));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
+    await tester.pumpAndSettle();
+
+    final button = find.byKey(const ValueKey('open-cafe'));
+    await tester.tap(button);
+    await tester.pump();
+    expect(find.text('카페 여는 중'), findsOneWidget);
+    expect(tester.widget<TextButton>(button).onPressed, isNull);
+    expect(find.byType(CafeScene), findsNothing);
+    expect(store.openRequests, 1);
+
+    store.roomGate.complete(store.room);
+    await tester.pumpAndSettle();
+    expect(find.byType(CafeScene), findsOneWidget);
+    expect(find.byKey(_beginKey), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextButton>(button).onPressed, isNotNull);
+    expect(find.text('필사 카페'), findsOneWidget);
   });
 
   testWidgets(

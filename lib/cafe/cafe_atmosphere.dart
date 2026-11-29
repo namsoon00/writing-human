@@ -171,6 +171,21 @@ class CafeLightFrame {
     const Color(0xff1c2840),
     night,
   )!;
+  Color weatherSky(Color clear, CafeWeather weather, {bool horizon = false}) {
+    final overcast = switch (weather) {
+      CafeWeather.rain =>
+        horizon ? const Color(0xffd6dad5) : const Color(0xff9faeb1),
+      CafeWeather.snow =>
+        horizon ? const Color(0xffdce2e1) : const Color(0xffacbac1),
+      _ => null,
+    };
+    if (overcast == null) return clear;
+    final nightCloud = horizon
+        ? const Color(0xff263447)
+        : const Color(0xff141e30);
+    return Color.lerp(overcast, nightCloud, night)!;
+  }
+
   double get cloudLight => (1 - night) * (1 - night);
   double get gardenLamps => lamps + night * 2.5;
 

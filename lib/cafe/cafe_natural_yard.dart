@@ -126,7 +126,7 @@ extension _NaturalYard on CafeWorld {
         tuft(p + side * (sign * (.76 + random.nextDouble() * .17)));
       }
     }
-    for (var i = 0; i < 160; i++) {
+    for (var i = 0; i < 130; i++) {
       tuft(
         CafePoint(
           -21 + random.nextDouble() * 28,

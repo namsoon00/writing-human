@@ -11,6 +11,10 @@ import 'cafe_world.dart';
 import 'cafe_yard.dart';
 import 'cafe_space.dart';
 
+bool get cafeReducedDetail =>
+    defaultTargetPlatform == TargetPlatform.android ||
+    defaultTargetPlatform == TargetPlatform.iOS;
+
 class CafeViewController extends ChangeNotifier {
   CafeViewController({
     this.seat,

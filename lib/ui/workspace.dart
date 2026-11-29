@@ -820,6 +820,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     _openingCafeDesk = true;
     try {
       _blur();
+      if (!fromWriting) {
+        // Present the bookshelf button's pending state before preparing the room.
+        await WidgetsBinding.instance.endOfFrame;
+        if (!current()) return;
+      }
       await owner.settled;
       if (!current() || !_canLeaveInput()) return;
       if (owner.saveError != null) {

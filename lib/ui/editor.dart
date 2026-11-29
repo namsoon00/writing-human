@@ -542,8 +542,6 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
     final style = _zoomSize == null
         ? widget.style
         : widget.style.copy(fontSize: _zoomSize);
-    final daily =
-        widget.cafeFocus || CafeEditorial.isDailyRecord(widget.page.recordId);
     final bodyStyle = writingTextStyle(
       style.fontIndex,
       size: style.fontSize,
@@ -552,6 +550,10 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
     );
     final tool = widget.paperTool;
     final marking = tool != PaperTool.writing;
+    final showCafeStrokes =
+        style.useDevelopmentTypeface &&
+        !marking &&
+        (widget.cafeFocus || CafeEditorial.isDailyRecord(widget.page.recordId));
     final stroke = tool == PaperTool.eraser
         ? widget.onEraseHighlight
         : widget.onHighlight;
@@ -586,7 +588,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
         final selection = text.selection;
         final showInlineGuide =
-            !daily &&
+            !widget.cafeFocus &&
             _comparison != null &&
             !keyboardVisible &&
             selection.isCollapsed &&
@@ -618,11 +620,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         final sourceGap = widget.cafeFocus ? 9.0 : 0.0;
         final lineHeight = scaler.scale(style.fontSize) * 1.8;
         final visiblePadding = padding.copyWith(
-          top: widget.cafeFocus
-              ? padding.top
-              : daily && hasChosenGuide
-              ? math.min(16.0, paperHeight / 10)
-              : hasChosenGuide && keyboardVisible
+          top: !widget.cafeFocus && hasChosenGuide && keyboardVisible
               ? math.min(
                   writingPagePadding(
                     Size(constraints.maxWidth, paperHeight),
@@ -651,7 +649,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                   0.0,
                   referenceBudget - sourceOverhead,
                 ),
-                text: daily
+                text: widget.cafeFocus
                     ? source.text
                           .substring(
                             source.writingRange?.start ?? 0,
@@ -669,9 +667,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             paperHeight / 2 >=
                 referenceHeight + lineHeight + visiblePadding.bottom;
         final writingCenter = canCenter
-            ? paperHeight / 2 -
-                  visiblePadding.top -
-                  (daily ? referenceHeight : 0)
+            ? paperHeight / 2 - visiblePadding.top
             : null;
         if (scroll.writingCenter != writingCenter) {
           scroll.writingCenter = writingCenter;
@@ -740,10 +736,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                       focus: focus,
                       enabled: style.penMotion,
                       tabletop: widget.cafeFocus,
-                      strokeStyle:
-                          daily && style.useDevelopmentTypeface && !marking
-                          ? bodyStyle
-                          : null,
+                      strokeStyle: showCafeStrokes ? bodyStyle : null,
                       child: TextField(
                         key: const ValueKey('page-text'),
                         controller: text,
@@ -954,9 +947,10 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (daily && sourceBook != null) sourceBook,
-              if (widget.cafeFocus && sourceBook != null)
+              if (widget.cafeFocus && sourceBook != null) ...[
+                sourceBook,
                 SizedBox(height: sourceGap),
+              ],
               Expanded(
                 child: widget.cafeFocus
                     ? CafeDeskBook(
@@ -966,7 +960,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                       )
                     : editable,
               ),
-              if (!daily && sourceBook != null) sourceBook,
+              if (!widget.cafeFocus && sourceBook != null) sourceBook,
             ],
           ),
         );

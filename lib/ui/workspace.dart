@@ -695,8 +695,24 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _openFromCollection(Future<void> Function() open) =>
-      _openPageFromPanel(_activePanel, _sheetOwner, open);
+  Future<void> _openFromCollection(Future<void> Function() open) {
+    final panel = _activePanel;
+    final owner = _sheetOwner;
+    return _openPageFromPanel(panel, owner, () async {
+      await open();
+      if (!mounted ||
+          c != owner ||
+          panel?.isCurrent != true ||
+          _accountLocked ||
+          _editorComposing ||
+          c.composing ||
+          c.saveError != null ||
+          _cafeFocus == null) {
+        return;
+      }
+      setState(() => _cafeFocus = null);
+    });
+  }
 
   void _collection({String? initialBookId}) {
     if (!_canLeaveInput()) return;

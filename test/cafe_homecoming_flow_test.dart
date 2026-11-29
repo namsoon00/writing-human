@@ -234,6 +234,35 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(editor).controller!.text, saved.text);
+
+      await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
+      await tester.pumpAndSettle();
+      final practice = find.byKey(const ValueKey('shelf-practice-book'));
+      await tester.ensureVisible(practice);
+      await tester.tap(practice);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('writing-sheet-${saved.recordId}')));
+      await tester.pumpAndSettle();
+      expect(notebook, findsNothing);
+      expect((await store.load()).activePageId, saved.id);
+      expect(find.byKey(const ValueKey('transcription-guide')), findsOneWidget);
+      expect(reference, findsNothing);
+      addTearDown(tester.view.resetViewInsets);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.showKeyboard(editor);
+      await tester.pumpAndSettle();
+      expect(reference, findsOneWidget);
+      expect(
+        tester.getTopLeft(reference).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(editor).dy),
+      );
+      final ordinary = (await store.load()).activePage!;
+      expect(ordinary.text, saved.text);
+      expect(ordinary.base, saved.base);
+      expect(ordinary.extent, saved.extent);
+      expect(ordinary.passages.single.toJson(), saved.passages.single.toJson());
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
       await _room(tester);
       final reopenedDesk = tester.widget<CafeScene>(cafe).controller;
       expect(reopenedDesk.space.pose(penId).x, penPose.x);
@@ -251,6 +280,10 @@ void main() {
       expect(reopened.activePageId, saved.id);
       expect(reopened.activePage!.text, saved.text);
       expect(reopened.records.length, earlier.records.length + 1);
+      expect(
+        tester.getBottomLeft(reference).dy,
+        lessThan(tester.getTopLeft(editor).dy),
+      );
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
     },

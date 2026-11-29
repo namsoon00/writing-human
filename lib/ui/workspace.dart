@@ -86,7 +86,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   late WritingPage draft = _blank();
   late bool fresh = c.library.pages.isEmpty;
   bool userFresh = false;
-  ({WritingPage page, RegisteredOriginal original})? _firstWritingExample;
+  ({WritingPage page, RegisteredOriginal original})? _guidedDraft;
   String? _dismissedExamplePage;
 
   String? draftBookId;
@@ -97,7 +97,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   bool _showToolsInputNotice = false;
   CafeSeat? _cafeSeat;
   ({String recordId, CafeSpaceStore room})? _cafeFocus;
-  bool _openingCafe = false;
+  bool _openingCafe = false, _openingCafeDesk = false;
   bool _reviewOpening = false;
   PaperTool _paperTool = PaperTool.writing;
   ({String pageId, int offset, int request})? _reveal;
@@ -457,7 +457,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       fresh = c.library.pages.isEmpty;
       userFresh = false;
       draft = _blank();
-      _firstWritingExample = null;
+      _guidedDraft = null;
       _dismissedExamplePage = null;
       draftBookId = null;
       _closePageSound();
@@ -535,7 +535,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       citation: '쓰는 인간 · 필사 예시',
     );
     setState(() {
-      _firstWritingExample = (
+      _guidedDraft = (
         page: c.attachedPage(draft, original),
         original: original,
       );
@@ -543,10 +543,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     editorFocus.requestFocus();
   }
 
-  bool _leaveFirstWritingExample(String pageId) {
-    if (_firstWritingExample?.page.id != pageId) return false;
+  bool _leaveGuidedDraft(String pageId) {
+    if (_guidedDraft?.page.id != pageId) return false;
     setState(() {
-      _firstWritingExample = null;
+      _guidedDraft = null;
       _dismissedExamplePage = pageId;
     });
     return true;
@@ -609,9 +609,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   void _edit(String id, String text, int base, int extent, double scroll) {
     if (!c.library.pages.any((p) => p.id == id)) {
       if (text.isEmpty) return;
-      final example = _firstWritingExample?.page.id == id
-          ? _firstWritingExample
-          : null;
+      final example = _guidedDraft?.page.id == id ? _guidedDraft : null;
       final next = (example?.page ?? draft).edited(
         text: text,
         base: base,
@@ -620,10 +618,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       );
       // Same page ID/key on both sides of this first save: keep the live IME.
       fresh = false;
-      _firstWritingExample = null;
+      _guidedDraft = null;
       c.saveDraft(
         next,
         bookId: draftBookId,
+        title: example != null && CafeEditorial.isDailyRecord(next.recordId)
+            ? originalWritingTitle(example.original)
+            : null,
         originals: example == null ? const [] : [example.original],
       );
     } else {
@@ -636,7 +637,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     setState(() {
       _bookLeaf = null;
       draft = _blank();
-      _firstWritingExample = null;
+      _guidedDraft = null;
       _dismissedExamplePage = null;
       draftBookId = bookId;
       fresh = true;
@@ -729,7 +730,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         onArchiveBook: (book) =>
             _afterSheet(() => _archive(selectedBook: book)),
         onSettings: _settings,
-        onCafe: _cafe,
+        onCafe: _openCafeDesk,
       ),
     );
   }
@@ -803,6 +804,89 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     return WritingPage(id: '$id-page', recordId: id, number: 1);
   }
 
+  Future<CafeSpaceStore> _openCafeRoom(LibraryController owner) async {
+    final store = owner.store;
+    if (store is! CafeSpaceStoreProvider) return MemoryCafeSpaceStore();
+    return (store as CafeSpaceStoreProvider).openSpaceStore(
+      widget.sync?.context.account?.userId ??
+          owner.library.sync.accountId ??
+          'local',
+    );
+  }
+
+  Future<void> _openCafeDesk() async {
+    final panel = _activePanel, owner = c;
+    bool current() =>
+        mounted && c == owner && !_accountLocked && panel?.isCurrent == true;
+    if (_openingCafeDesk ||
+        _pageNavigationBusy ||
+        !current() ||
+        !_canLeaveInput()) {
+      return;
+    }
+    _openingCafeDesk = true;
+    try {
+      await owner.settled;
+      if (!current() || !_canLeaveInput()) return;
+      if (owner.saveError != null) {
+        _sourceNotice('글을 저장하지 못했어요. ‘다시 저장’을 눌러 주세요.');
+        return;
+      }
+      final room = await _openCafeRoom(owner);
+      if (!current()) return;
+      final now = DateTime.now();
+      final sentence = CafeEditorial.daily(now);
+      final existing = _dailyCafePage(owner.library, sentence.id);
+      final String target;
+      if (existing != null) {
+        target = existing.id;
+        await _openPage(target, paperTurn: false);
+        if (!current() || owner.saveError != null || page.id != target) return;
+        setState(() {
+          _paperTool = PaperTool.writing;
+          _cafeSeat = null;
+          _cafeFocus = (recordId: existing.recordId, room: room);
+        });
+      } else {
+        final next = _dailyCafeDraft(owner.library, sentence.id);
+        final original = RegisteredOriginal(
+          '${next.recordId}-source',
+          sentence.text,
+          citation: sentence.citation,
+          registeredAt: now.millisecondsSinceEpoch,
+        );
+        target = next.id;
+        await _navigatePage(() async {
+          if (!current()) return;
+          setState(() {
+            _bookLeaf = null;
+            _paperTool = PaperTool.writing;
+            _cafeSeat = null;
+            _cafeFocus = (recordId: next.recordId, room: room);
+            draftBookId = null;
+            draft = next;
+            fresh = true;
+            userFresh = true;
+            _guidedDraft = (
+              page: owner.attachedPage(next, original),
+              original: original,
+            );
+          });
+        }, paperTurn: false);
+      }
+      if (!current() || owner.saveError != null || page.id != target) return;
+      panel!.navigator!.pop();
+      final mobile =
+          defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.android;
+      if (!mobile) _focusTranscription(owner, target);
+    } catch (_) {
+      if (current()) _sourceNotice('창가 자리를 열지 못했어요. 다시 눌러 주세요.');
+    } finally {
+      _openingCafeDesk = false;
+    }
+  }
+
   Future<void> _cafe() async {
     if (_openingCafe || _pageNavigationBusy || _accountLocked) return;
     if (_editorComposing || c.composing) {
@@ -823,14 +907,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         return;
       }
       _blur();
-      final store = owner.store;
-      final roomStore = store is CafeSpaceStoreProvider
-          ? await (store as CafeSpaceStoreProvider).openSpaceStore(
-              widget.sync?.context.account?.userId ??
-                  owner.library.sync.accountId ??
-                  'local',
-            )
-          : MemoryCafeSpaceStore();
+      final fromDesk = _cafeFocus?.recordId == page.recordId;
+      final roomStore = fromDesk
+          ? _cafeFocus!.room
+          : await _openCafeRoom(owner);
       if (!mounted || c != owner || _accountLocked) return;
       final moment = DateTime.now();
       final daily = CafeEditorial.daily(moment);
@@ -906,7 +986,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               } else {
                 final targetBookId = isDaily
                     ? null
-                    : selectedBookId ?? book?.id;
+                    : selectedBookId ??
+                          book?.id ??
+                          owner.library.activeRecord?.bookId;
                 final key = '${targetBookId ?? ''}|${sentence.id}';
                 final candidate = sentenceDrafts.putIfAbsent(key, () {
                   final draft = isDaily
@@ -992,7 +1074,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               if (c != owner || _accountLocked) return;
               setState(() {
                 _cafeSeat = null;
-                _cafeFocus = null;
+                if (!fromDesk) _cafeFocus = null;
               });
               Navigator.pop(context);
             },
@@ -2484,9 +2566,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         !preview &&
         tool == PaperTool.writing &&
         (keyboardInset > 0 || (mobileWeb && editorFocus.hasFocus));
-    final example =
-        !preview && fresh && _firstWritingExample?.page.id == currentPage.id
-        ? _firstWritingExample
+    final example = !preview && fresh && _guidedDraft?.page.id == currentPage.id
+        ? _guidedDraft
         : null;
     final showExample =
         !preview &&
@@ -2507,13 +2588,18 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             recordId: currentPage.recordId,
           );
     final session = _cafeFocus;
-    final focusRoom =
-        !preview &&
-            _cafeSeat != null &&
-            session?.recordId == currentPage.recordId
+    final focusRoom = !preview && session?.recordId == currentPage.recordId
         ? session?.room
         : null;
     final focus = focusRoom != null;
+    final typing = keyboardInset > 0 || (mobileWeb && editorFocus.hasFocus);
+    final status = c.saveError != null
+        ? '저장 실패'
+        : record == null
+        ? '자동 저장'
+        : c.saving
+        ? '저장 중'
+        : '저장됨';
     final surface = PaperBackdrop(
       binding: book == null
           ? const BookDetailChoice(enabled: false)
@@ -2534,11 +2620,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               if (focus)
                 CafeFocusHeader(
                   room: focusRoom,
+                  title: CafeEditorial.isDailyRecord(currentPage.recordId)
+                      ? '오늘의 필사'
+                      : '창가 필사',
                   showWindow:
                       keyboardInset == 0 &&
                       MediaQuery.sizeOf(context).height > 490,
-                  onBack: navigationEnabled ? _cafe : null,
-                  onBookshelf: navigationEnabled ? _collection : null,
+                  typing: typing,
+                  onBack: navigationEnabled ? _collection : null,
                   onReview:
                       navigationEnabled && currentPage.text.trim().isNotEmpty
                       ? () => _reviewCafeWriting(currentPage.id)
@@ -2644,12 +2733,27 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                     ),
                   ],
                 ),
+              if (focus && keyboardInset == 0) const SizedBox(height: 4),
               if (showExample) _firstWritingExamplePreview(style),
               Expanded(
                 key: const ValueKey('writing-surface'),
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
+                    if (focus)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              border: Border.all(
+                                color: const Color(0xffb29879),
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                              color: paperColors[style.paperIndex],
+                            ),
+                          ),
+                        ),
+                      ),
                     if (preview)
                       PageReadPreview(
                         key: ValueKey((currentPage.id, previewFromTop)),
@@ -2687,7 +2791,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                               !_editorComposing &&
                               !c.composing &&
                               page.id == currentPage.id) {
-                            if (!_leaveFirstWritingExample(currentPage.id)) {
+                            if (!_leaveGuidedDraft(currentPage.id)) {
                               c.detachOriginal(currentPage.id, id);
                             }
                           }
@@ -2697,7 +2801,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                               !_editorComposing &&
                               !c.composing &&
                               page.id == currentPage.id) {
-                            if (!_leaveFirstWritingExample(currentPage.id)) {
+                            if (!_leaveGuidedDraft(currentPage.id)) {
                               c.writeWithoutOriginal(currentPage.id);
                             }
                           }
@@ -2761,41 +2865,49 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               ),
               Transform.translate(
                 offset: Offset(0, preview ? 0 : -keyboardOverlap),
-                child: WritingFooter(
-                  offerSourceImport:
-                      !preview &&
-                      (example != null || originals.isEmpty) &&
-                      currentPage.originalCitations.isEmpty,
-                  ornament: style.bookDetails.ornament,
-                  onMenu: _menu,
-                  paperTool: tool,
-                  onResumeWriting: () =>
-                      setState(() => _paperTool = PaperTool.writing),
-                  showKeyboardDismiss: showKeyboardDismiss,
-                  onKeyboardDismiss: _editorComposing || c.composing
-                      ? null
-                      : _dismissWritingKeyboard,
-                  onSource: navigationEnabled ? () => _showOriginals() : null,
-                  failed: c.saveError != null,
-                  pageLabel: '${index + 1}',
-                  pageCount: count,
-                  onPages: navigationEnabled ? _pages : null,
-                  onPrevious: navigationEnabled && (book != null || index > 0)
-                      ? () => _stepPage(-1)
-                      : null,
-                  onNext: navigationEnabled ? () => _stepPage(1) : null,
-                  onTurnStart: _pageTurn.start,
-                  onTurnUpdate: _pageTurn.update,
-                  onTurnEnd: _pageTurn.end,
-                  onTurnCancel: _pageTurn.cancel,
-                  status: c.saveError != null
-                      ? '저장 실패'
-                      : record == null
-                      ? '자동 저장'
-                      : c.saving
-                      ? '저장 중'
-                      : '저장됨',
-                ),
+                child: focus
+                    ? CafeFocusFooter(
+                        status: status,
+                        typing: typing,
+                        onExplore: _cafe,
+                        onTools: navigationEnabled ? _menu : null,
+                        onPages: navigationEnabled && !fresh ? _pages : null,
+                        onDismissKeyboard: _editorComposing || c.composing
+                            ? null
+                            : _dismissWritingKeyboard,
+                      )
+                    : WritingFooter(
+                        offerSourceImport:
+                            !preview &&
+                            (example != null || originals.isEmpty) &&
+                            currentPage.originalCitations.isEmpty,
+                        ornament: style.bookDetails.ornament,
+                        onMenu: _menu,
+                        paperTool: tool,
+                        onResumeWriting: () =>
+                            setState(() => _paperTool = PaperTool.writing),
+                        showKeyboardDismiss: showKeyboardDismiss,
+                        onKeyboardDismiss: _editorComposing || c.composing
+                            ? null
+                            : _dismissWritingKeyboard,
+                        onSource: navigationEnabled
+                            ? () => _showOriginals()
+                            : null,
+                        failed: c.saveError != null,
+                        pageLabel: '${index + 1}',
+                        pageCount: count,
+                        onPages: navigationEnabled ? _pages : null,
+                        onPrevious:
+                            navigationEnabled && (book != null || index > 0)
+                            ? () => _stepPage(-1)
+                            : null,
+                        onNext: navigationEnabled ? () => _stepPage(1) : null,
+                        onTurnStart: _pageTurn.start,
+                        onTurnUpdate: _pageTurn.update,
+                        onTurnEnd: _pageTurn.end,
+                        onTurnCancel: _pageTurn.cancel,
+                        status: status,
+                      ),
               ),
             ],
           ),

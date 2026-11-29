@@ -18,7 +18,7 @@ import 'widget_test.dart' show MemoryStore;
 
 final _field = find.byKey(const ValueKey('page-text'));
 final _start = find.byKey(const ValueKey('cafe-start-writing'));
-final _return = find.byKey(const ValueKey('return-to-cafe'));
+final _return = find.byKey(const ValueKey('cafe-explore'));
 
 const _library = Library(
   books: [
@@ -61,14 +61,32 @@ Future<void> _enterCafe(
   WidgetTester tester, {
   LibraryController? controller,
 }) async {
-  final shelfButton = find
-      .byKey(const ValueKey('open-bookshelf'))
-      .hitTestable();
-  if (shelfButton.evaluate().isNotEmpty) {
-    await tester.tap(shelfButton);
+  if (_return.hitTestable().evaluate().isEmpty) {
+    final shelfButton = find
+        .byKey(const ValueKey('open-bookshelf'))
+        .hitTestable();
+    if (shelfButton.evaluate().isNotEmpty) {
+      await tester.tap(shelfButton);
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byKey(const ValueKey('open-cafe')));
     await tester.pumpAndSettle();
+    if (controller != null) {
+      for (
+        var attempt = 0;
+        attempt < 100 && _return.hitTestable().evaluate().isEmpty;
+        attempt++
+      ) {
+        await tester.runAsync(() async {
+          await controller.settled;
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        });
+        await tester.pumpAndSettle();
+      }
+    }
   }
-  await tester.tap(find.byKey(const ValueKey('open-cafe')));
+  expect(_return.hitTestable(), findsOneWidget);
+  await tester.tap(_return.hitTestable());
   await tester.pumpAndSettle();
   if (controller != null) {
     await tester.runAsync(() => controller.settled);
@@ -160,10 +178,14 @@ void main() {
     (tester) async {
       final store = MemoryStore()..data = _library;
       await _open(tester, store);
-      final original = tester.widget<TextField>(_field).controller!;
-      final value = original.value;
       final snapshot = store.data.encode();
       final writes = store.writes;
+      await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('open-cafe')));
+      await tester.pumpAndSettle();
+      final original = tester.widget<TextField>(_field).controller!;
+      final value = original.value;
       await _enterCafe(tester);
       await _sit(tester, CafeSeat.quiet);
       await tester.tap(_start);
@@ -173,7 +195,7 @@ void main() {
       expect(original.value, value);
       expect(store.data.encode(), snapshot);
       expect(store.writes, writes);
-      expect(find.text('안쪽 자리'), findsOneWidget);
+      expect(find.text('오늘의 필사'), findsOneWidget);
       await tester.tap(_return);
       await tester.pumpAndSettle();
       expect(find.text('노트 펼치기'), findsOneWidget);

@@ -12,15 +12,17 @@ class CafeFocusHeader extends StatefulWidget {
   const CafeFocusHeader({
     super.key,
     required this.room,
+    required this.title,
     required this.showWindow,
     required this.onBack,
-    required this.onBookshelf,
+    required this.typing,
     required this.onReview,
   });
 
   final CafeSpaceStore room;
-  final bool showWindow;
-  final VoidCallback? onBack, onBookshelf, onReview;
+  final String title;
+  final bool showWindow, typing;
+  final VoidCallback? onBack, onReview;
 
   @override
   State<CafeFocusHeader> createState() => _CafeFocusHeaderState();
@@ -170,34 +172,29 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
       Row(
         children: [
           IconButton(
-            key: const ValueKey('return-to-cafe'),
-            tooltip: '카페로',
+            key: const ValueKey('open-bookshelf'),
+            tooltip: '책장',
             onPressed: _changing ? null : widget.onBack,
             icon: const Icon(Icons.arrow_back),
             color: brandInk,
           ),
-          IconButton(
-            key: const ValueKey('open-bookshelf'),
-            tooltip: '책장',
-            onPressed: widget.onBookshelf,
-            icon: const Icon(Icons.menu_book_outlined),
-            color: brandInk,
-          ),
-          const Expanded(
+          if (!widget.typing) const SizedBox(width: 48),
+          Expanded(
             child: Text(
-              '창가 필사',
+              widget.title,
               textAlign: TextAlign.center,
               maxLines: 1,
-              style: TextStyle(color: brandInk, fontSize: 17),
+              style: const TextStyle(color: brandInk, fontSize: 17),
             ),
           ),
-          IconButton(
-            key: const ValueKey('cafe-focus-review'),
-            tooltip: '첫 문장 다시 보기',
-            onPressed: widget.onReview,
-            color: brandInk,
-            icon: const Icon(Icons.play_circle_outline),
-          ),
+          if (!widget.typing)
+            IconButton(
+              key: const ValueKey('cafe-focus-review'),
+              tooltip: '첫 문장 다시 보기',
+              onPressed: widget.onReview,
+              color: brandInk,
+              icon: const Icon(Icons.play_circle_outline),
+            ),
           IconButton(
             key: const ValueKey('cafe-focus-music'),
             tooltip: _playing ? '음악 끄기 · 짐노페디 1번' : '음악 켜기 · 짐노페디 1번',
@@ -207,11 +204,11 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
           ),
         ],
       ),
-      if (widget.showWindow)
+      if (widget.showWindow && !widget.typing)
         LayoutBuilder(
           builder: (context, constraints) => SizedBox(
             key: const ValueKey('cafe-focus-window'),
-            height: (constraints.maxWidth * .32).clamp(86, 160),
+            height: (constraints.maxWidth * .39).clamp(96, 176),
             child: ClipRRect(
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(9),
@@ -219,7 +216,7 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
               child: Image.asset(
                 'assets/images/cafe-focus-desk.webp',
                 fit: BoxFit.cover,
-                alignment: const Alignment(0, -.02),
+                alignment: const Alignment(0, .11),
                 excludeFromSemantics: true,
               ),
             ),
@@ -233,4 +230,85 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
         ),
     ],
   );
+}
+
+class CafeFocusFooter extends StatelessWidget {
+  const CafeFocusFooter({
+    super.key,
+    required this.status,
+    required this.typing,
+    this.onExplore,
+    this.onTools,
+    this.onPages,
+    this.onDismissKeyboard,
+  });
+
+  final String status;
+  final bool typing;
+  final VoidCallback? onExplore, onTools, onPages, onDismissKeyboard;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = Text(
+      status,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(color: muted, fontSize: 12),
+    );
+    return TextFieldTapRegion(
+      child: Row(
+        children: [
+          Expanded(
+            child: typing
+                ? const SizedBox()
+                : Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      key: const ValueKey('cafe-explore'),
+                      onPressed: onExplore,
+                      style: TextButton.styleFrom(
+                        foregroundColor: brandInk,
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        minimumSize: const Size(48, 48),
+                      ),
+                      child: const Text(
+                        '카페 둘러보기',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+          ),
+          Expanded(
+            child: Center(
+              child: typing || onPages == null
+                  ? label
+                  : TextButton(
+                      onPressed: onPages,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                      ),
+                      child: Tooltip(message: '쪽 목록', child: label),
+                    ),
+            ),
+          ),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: IconButton(
+                tooltip: typing ? '키보드 내리기' : '쓰기 도구',
+                onPressed: typing ? onDismissKeyboard : onTools,
+                color: muted,
+                icon: Icon(
+                  typing ? Icons.keyboard_hide_outlined : Icons.tune,
+                  size: 20,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

@@ -19,6 +19,8 @@ Future<void> _enter(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(const ValueKey('open-cafe')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('cafe-explore')));
   // Fish and changing light intentionally keep scheduling frames at the new
   // entrance. Wait for the usable screen, not for all scenery to become idle.
   for (var i = 0; i < 100; i++) {

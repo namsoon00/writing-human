@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_home.dart';
-import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/cafe/cafe_space.dart';
 import 'package:writing_human/data/demo_store.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/main.dart';
-import 'package:writing_human/ui/cafe_scene.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
 import 'package:writing_human/ui/transcription_reference.dart';
 
@@ -60,33 +58,24 @@ void main() {
     await tester.pumpWidget(WritingHumanApp(store: store));
     await tester.pumpAndSettle();
     final today = CafeEditorial.daily(DateTime.now());
-    final card = find.byKey(const ValueKey('cafe-today'));
-
     Future<void> visit() async {
       await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('open-cafe')));
       await tester.pumpAndSettle();
-      expect(card, findsOneWidget);
-      expect(
-        find.descendant(of: card, matching: find.text(today.text)),
-        findsOneWidget,
-      );
+      expect(find.byType(CafeScreen), findsNothing);
+      expect(find.byKey(const ValueKey('cafe-focus-header')), findsOneWidget);
     }
 
-    await visit();
     final earlier = await store.load();
-    await tester.tap(card);
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<CafeScene>(find.byType(CafeScene)).controller.seat,
-      CafeSeat.window,
-    );
+    await visit();
     expect((await store.load()).records.length, earlier.records.length);
-    expect(find.text('필사하기  ›'), findsOneWidget);
-
-    await tester.tap(card);
+    await tester.tap(find.byKey(const ValueKey('cafe-explore')));
     await tester.pumpAndSettle();
+    expect(find.byType(CafeScreen), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
+    await tester.pumpAndSettle();
+    expect((await store.load()).records.length, earlier.records.length);
     expect(find.byType(CafeScreen), findsNothing);
     expect(find.byKey(const ValueKey('cafe-focus-window')), findsOneWidget);
     expect(find.byKey(const ValueKey('cafe-focus-music')), findsOneWidget);
@@ -96,12 +85,19 @@ void main() {
       tester.getBottomLeft(reference).dy,
       lessThan(tester.getTopLeft(find.byKey(const ValueKey('page-text'))).dy),
     );
+    final editor = find.byKey(const ValueKey('page-text'));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('cafe-focus-window')), findsNothing);
+    expect(reference, findsOneWidget);
+    expect(editor.hitTestable(), findsOneWidget);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    await tester.enterText(editor, '창가에 앉아 한 줄을 남겼다.');
+    await tester.pumpAndSettle();
     final newPage = (await store.load()).activePage!;
     expect(newPage.recordId, today.id);
     expect(newPage.passages.single.source, today.text);
-    final editor = find.byKey(const ValueKey('page-text'));
-    await tester.enterText(editor, '창가에 앉아 한 줄을 남겼다.');
-    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('cafe-focus-review')));
     await tester.pumpAndSettle();
@@ -113,9 +109,6 @@ void main() {
     expect((await store.load()).activePage!.text, '창가에 앉아 한 줄을 남겼다.');
 
     await visit();
-    expect(find.text('이어서 쓰기  ›'), findsOneWidget);
-    await tester.tap(card);
-    await tester.pumpAndSettle();
     final reopened = await store.load();
     expect(reopened.activePageId, newPage.id);
     expect(reopened.activePage!.text, '창가에 앉아 한 줄을 남겼다.');
@@ -163,6 +156,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('open-cafe')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('cafe-explore')));
+      await tester.pumpAndSettle();
       await guide(tester, 'today');
       final chosen = tester
           .widget<Text>(find.byKey(const ValueKey('cafe-daily-sentence')))
@@ -209,6 +204,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('open-cafe')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('cafe-explore')));
       await tester.pumpAndSettle();
       await guide(tester, 'today');
       store.reject = true;

@@ -1483,6 +1483,7 @@ class CafeWorld {
               .767,
               z - .40,
               support: support,
+              radius: seat == CafeSeat.window ? .049 : .052,
               filled: seat != CafeSeat.window,
             );
             _pencilItem(

@@ -208,7 +208,7 @@ class CafeViewController extends ChangeNotifier {
       position: position,
       yaw: camera.yaw + correction.clamp(-.48, .48),
       pitch: (camera.pitch - chair.pitch - .84).clamp(-1.10, .55),
-      lens: .78,
+      lens: .73,
     );
   }
 

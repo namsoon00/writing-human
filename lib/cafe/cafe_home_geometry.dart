@@ -86,7 +86,7 @@ extension CafeHomeGeometry on CafeWorld {
         final crown = CafePoint(
           x + .096,
           close ? 1.120 : 1.205,
-          z + (close ? .018 : 0),
+          z + (close ? .045 : 0),
         );
         final lip = crown.y - .072;
         _turned(

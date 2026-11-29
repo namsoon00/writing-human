@@ -132,7 +132,7 @@ class CafeSpace {
       poses[id] ??
       switch (id) {
         'desk.window.vase' => const CafePose(x: -.033, z: -.161),
-        'desk.window.cup' => const CafePose(x: -.045, z: .70),
+        'desk.window.cup' => const CafePose(x: -.058, z: .684),
         'desk.window.pen' => const CafePose(x: -.05, z: -.635, turn: -.10),
         _ => const CafePose(),
       };

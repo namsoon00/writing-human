@@ -261,6 +261,7 @@ void main() {
     const vase = 'desk.window.vase';
     const lamp = 'lamp.desk.window';
     const pen = 'desk.window.pen';
+    const cup = 'desk.window.cup';
     const size = Size(390, 844);
     final desk = CafeViewController(
       seat: CafeSeat.window,
@@ -276,6 +277,7 @@ void main() {
       (vase, 'vase.glaze'),
       (lamp, 'lamp.shade'),
       (pen, 'pen.nib'),
+      (cup, 'vessel'),
     ]) {
       final pickPoints = world.faces
           .where((f) => f.objectId == id && f.part == part)

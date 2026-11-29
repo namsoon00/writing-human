@@ -218,7 +218,7 @@ void main() {
 
       Iterable<CafeFace> pages(Iterable<CafeFace> faces) => faces.where(
         (face) =>
-            face.surface == CafeSurface.plain &&
+            face.surface == CafeSurface.paper &&
             face.part == null &&
             face.normal.y > .95 &&
             (face.center.y - note.pivot.y) > .027 &&
@@ -228,7 +228,7 @@ void main() {
         CafeCamera.entrance,
         const CafeUseFrame(id, CafeUseKind.open, progress: 1),
       );
-      expect(pages(stationary).first.color, const Color(0xffdacbb5));
+      expect(pages(stationary).first.color, const Color(0xfff1e6d1));
       expect(
         pages(opening).map((f) => f.color).toSet(),
         pages(stationary).map((f) => f.color).toSet(),

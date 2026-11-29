@@ -23,6 +23,7 @@ part 'cafe_seasons.dart';
 
 enum CafeSurface {
   plain,
+  paper,
   oak,
   walnut,
   limestone,
@@ -95,6 +96,7 @@ class CafeFace {
   Offset materialUv(CafePoint p) {
     final n = normal;
     if (surface == CafeSurface.plain ||
+        surface == CafeSurface.paper ||
         surface == CafeSurface.brass ||
         surface == CafeSurface.limestone) {
       return Offset((p.x + p.z * .37) / .45, (p.y + p.z * .29) / .45);
@@ -958,7 +960,7 @@ class CafeWorld {
     bool blank = false,
     bool bookmark = false,
   }) {
-    final paper = blank ? const Color(0xffdacbb5) : const Color(0xfff5efdf);
+    final paper = blank ? const Color(0xfff1e6d1) : const Color(0xfff5efdf);
     final cover =
         [sage, const Color(0xffaa806b), const Color(0xff8d9683)][space.finish(
           _buildingObject ?? "",
@@ -974,7 +976,8 @@ class CafeWorld {
       .40,
       .016,
       .28,
-      blank ? const Color(0xffc9bba4) : cream,
+      blank ? const Color(0xffd0c2aa) : cream,
+      surface: blank ? CafeSurface.paper : null,
       topFace: false,
     );
     // Expose only the cover border, not an opaque full face under the pages.
@@ -987,7 +990,17 @@ class CafeWorld {
     }
     for (final side in [-1, 1]) {
       final center = x + side * .104;
-      box(center, y + .023, z, .19, .009, .276, paper, topFace: false);
+      box(
+        center,
+        y + .023,
+        z,
+        .19,
+        .009,
+        .276,
+        paper,
+        surface: blank ? CafeSurface.paper : null,
+        topFace: false,
+      );
       for (var column = 0; column < 8; column++) {
         for (var row = 0; row < 12; row++) {
           final u = column / 8,
@@ -1008,7 +1021,7 @@ class CafeWorld {
             CafeFace(
               [page(u, v), page(uu, v), page(uu, vv), page(u, vv)],
               paper,
-              surface: blank ? CafeSurface.plain : CafeSurface.artwork,
+              surface: blank ? CafeSurface.paper : CafeSurface.artwork,
               target: _target,
               textureCoordinates: blank
                   ? null

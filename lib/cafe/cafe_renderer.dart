@@ -343,6 +343,7 @@ class CafeRenderer extends CustomPainter {
       CafeSurface.water => plaster,
       CafeSurface.glass => null,
       CafeSurface.plain ||
+      CafeSurface.paper ||
       CafeSurface.brass => face.color.a >= .99 ? plaster : null,
     };
   }
@@ -463,10 +464,16 @@ class CafeRenderer extends CustomPainter {
             face.vertexNormals?[i] ?? face.normal,
             world.space.atmosphere.flow ? time : 0,
           );
+    // Matte notebook stock keeps its color under the close desk lamp.
+    double lit(double ambient, double hue, double lamp) {
+      final light = ambient * hue + lamp * _lightFrame.lamps;
+      return face.surface == CafeSurface.paper ? math.min(1, light) : light;
+    }
+
     final light = CafePoint(
-      cached.ambient.x * tint.x + cached.lamp.x * _lightFrame.lamps,
-      cached.ambient.y * tint.y + cached.lamp.y * _lightFrame.lamps,
-      cached.ambient.z * tint.z + cached.lamp.z * _lightFrame.lamps,
+      lit(cached.ambient.x, tint.x, cached.lamp.x),
+      lit(cached.ambient.y, tint.y, cached.lamp.y),
+      lit(cached.ambient.z, tint.z, cached.lamp.z),
     );
     final base =
         textured &&
@@ -475,6 +482,7 @@ class CafeRenderer extends CustomPainter {
             face.surface != CafeSurface.fieldstone &&
             face.surface != CafeSurface.water &&
             face.surface != CafeSurface.plain &&
+            face.surface != CafeSurface.paper &&
             face.surface != CafeSurface.brass
         ? face.materialTint
         : face.color;

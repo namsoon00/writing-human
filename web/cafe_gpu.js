@@ -14,7 +14,7 @@
   out vec2 texcoord;
   out vec4 shade;
   out vec3 point, norm;
-  out float unlit, roomX;
+  out float lightMode, roomX;
   void main() {
     vec3 d=position-eye;
     float z=dot(d,forward);
@@ -23,14 +23,14 @@
       ((far+near)/(far-near))*z-2.*far*near/(far-near),z);
     gl_Position.z-=options.z*.000004*z;
     if(omit>0. && abs(options.y-omit)<.1) gl_Position=vec4(3.,3.,3.,1.);
-    texcoord=uv; shade=color; point=position; norm=normal; unlit=options.x;roomX=options.w;
+    texcoord=uv; shade=color; point=position; norm=normal; lightMode=options.x;roomX=options.w;
   }`;
   const fragment = `#version 300 es
   precision highp float;
   in vec2 texcoord;
   in vec4 shade;
   in vec3 point, norm;
-  in float unlit, roomX;
+  in float lightMode, roomX;
   uniform sampler2D image;
   uniform bool textured, cutout, outside;
   uniform int mood, lampCount, wallCount;
@@ -42,7 +42,7 @@
     vec4 c=shade*(textured?texture(image,texcoord):vec4(1.));
     if(cutout && c.a<.34) discard;
     if(c.a<.008) discard;
-    if(unlit<.5) {
+    if(lightMode<.5) {
       vec3 n=normalize(norm);
       vec3 day=normalize(vec3(-.7,.9,-.35));
       float daylight=max(0.,dot(n,day));
@@ -68,7 +68,8 @@
           vec3(fill,fill*.96,fill*.89);
       vec3 glow=outside?vec3(warm,warm*.76,warm*.43):
           vec3(warm,warm*(.86-warmth*.08),warm*(.69-warmth*.16));
-      c.rgb*=clamp(ambient*tint+glow*lampScale,0.,1.45)*(outside?1.:brightness);
+      vec3 light=clamp(ambient*tint+glow*lampScale,0.,1.45)*(outside?1.:brightness);
+      c.rgb*=lightMode<-.5?min(light,vec3(1.)):light;
     }
     result=c;
   }`;

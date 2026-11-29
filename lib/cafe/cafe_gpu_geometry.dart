@@ -74,6 +74,7 @@ class CafeGpuGeometry {
               textured &&
               ![
                 CafeSurface.plain,
+                CafeSurface.paper,
                 CafeSurface.plaster,
                 CafeSurface.limestone,
                 CafeSurface.fieldstone,
@@ -127,7 +128,11 @@ class CafeGpuGeometry {
             c.g,
             c.b,
             c.a,
-            f.unlit || f.vertexColors != null ? 1 : 0,
+            f.unlit || f.vertexColors != null
+                ? 1
+                : f.surface == CafeSurface.paper
+                ? -1
+                : 0,
             moving ? 0 : id(f.objectId).toDouble(),
             f.layer.toDouble(),
             f.points[i].x,

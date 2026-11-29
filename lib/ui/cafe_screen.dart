@@ -2174,7 +2174,15 @@ class _CafeScreenState extends State<CafeScreen> {
           ))
             SimpleDialogOption(
               onPressed: () => Navigator.pop(context, obj.id),
-              child: Text('${obj.label} · 사용하기'),
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Container(
+                constraints: const BoxConstraints(
+                  minHeight: kMinInteractiveDimension,
+                ),
+                alignment: AlignmentDirectional.centerStart,
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text('${obj.label} · 사용하기'),
+              ),
             ),
           for (final target in view.world.targets)
             SimpleDialogOption(

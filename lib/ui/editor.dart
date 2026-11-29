@@ -641,7 +641,10 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         final citationHeight = showCitation ? scaler.scale(11) * 1.35 + 2 : 0.0;
         final sourceGap = widget.cafeFocus ? 9.0 : 0.0;
         final lineHeight = scaler.scale(style.fontSize) * 1.8;
-        final visiblePadding = padding.copyWith(
+        final minimumReferenceHeight = widget.cafeFocus
+            ? 0.0
+            : kMinInteractiveDimension;
+        var visiblePadding = padding.copyWith(
           top: !widget.cafeFocus && hasChosenGuide && keyboardVisible
               ? math.min(
                   writingPagePadding(
@@ -652,13 +655,28 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
               : padding.top,
           bottom: overlap > 0 ? 12 : padding.bottom,
         );
+        if (!widget.cafeFocus && hasChosenGuide && keyboardVisible) {
+          // Use the paper margins first when a short viewport has room for a
+          // line of writing and the reference, but little space around them.
+          final marginBudget =
+              paperHeight - lineHeight - minimumReferenceHeight;
+          if (marginBudget >= 0 && marginBudget < visiblePadding.vertical) {
+            final bottom = math.min(visiblePadding.bottom, marginBudget);
+            visiblePadding = visiblePadding.copyWith(
+              top: marginBudget - bottom,
+              bottom: bottom,
+            );
+          }
+        }
         final minimumWritingHeight = visiblePadding.vertical + lineHeight;
         final spaceBelowWriting = math.max(
           0.0,
           paperHeight - minimumWritingHeight - sourceGap,
         );
         final referenceBudget = math.min(
-          widget.cafeFocus ? paperHeight : paperHeight * .34,
+          widget.cafeFocus
+              ? paperHeight
+              : math.max(minimumReferenceHeight, paperHeight * .34),
           spaceBelowWriting,
         );
         final sourceWidth = widget.cafeFocus
@@ -680,6 +698,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
               style: referenceStyle,
               scaler: scaler,
               maxLines: lines,
+              minimumHeight: minimumReferenceHeight,
               availableHeight: math.max(0, height),
               // Longer originals use the full scroll viewport without
               // laying out the whole passage to size the panel.

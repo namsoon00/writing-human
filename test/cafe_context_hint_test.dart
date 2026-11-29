@@ -97,6 +97,17 @@ void main() {
         find.byKey(const ValueKey('cafe-start-writing')).hitTestable(),
         findsOneWidget,
       );
+      await tester.tap(find.byTooltip('공간 안내'));
+      await tester.pumpAndSettle();
+      final lamp = find
+          .widgetWithText(SimpleDialogOption, '창가 스탠드 · 사용하기')
+          .first;
+      await tester.ensureVisible(lamp);
+      final lampBounds = tester.getRect(lamp);
+      expect(lampBounds.height, greaterThanOrEqualTo(48));
+      await tester.tapAt(lampBounds.centerLeft + const Offset(2, 0));
+      await tester.pumpAndSettle();
+      expect(find.byType(SimpleDialog), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();

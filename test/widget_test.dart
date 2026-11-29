@@ -37,7 +37,13 @@ void main() {
     final field = find.byKey(const ValueKey('page-text'));
     final example = find.byKey(const ValueKey('first-writing-example'));
     expect(example, findsOneWidget);
-    expect(find.text('필사할 글 가져오기').hitTestable(), findsOneWidget);
+    final importSource = find.text('필사할 글 가져오기');
+    expect(importSource.hitTestable(), findsOneWidget);
+    expect(tester.widget<Text>(importSource).style!.fontSize, 14);
+    expect(
+      tester.getSize(find.byKey(const ValueKey('writing-originals'))).height,
+      greaterThanOrEqualTo(48),
+    );
     expect(store.data.pages, isEmpty);
     await tester.tap(find.byKey(const ValueKey('skip-first-transcription')));
     await tester.pumpAndSettle();
@@ -360,8 +366,10 @@ void main() {
       );
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 290);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
     final messenger = tester.binding.defaultBinaryMessenger;
     String clipboard = '붙일 글';
     messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -404,9 +412,26 @@ void main() {
       TextSelection(baseOffset: repeated, extentOffset: prose.length),
     );
     expect(action('느낀 점'), findsNothing);
-    expect(action('복사'), findsOneWidget);
-    expect(action('잘라내기'), findsOneWidget);
-    expect(action('밑칠하기'), findsOneWidget);
+    for (final label in ['복사', '잘라내기', '밑칠하기']) {
+      final target = find.ancestor(
+        of: action(label),
+        matching: find.byType(TextButton),
+      );
+      expect(target.hitTestable(), findsOneWidget);
+      final size = tester.getSize(target);
+      expect(size.width, greaterThanOrEqualTo(48));
+      expect(size.height, greaterThanOrEqualTo(48));
+      expect(
+        tester
+            .widget<TextButton>(target)
+            .style!
+            .textStyle!
+            .resolve({})!
+            .fontSize,
+        14,
+      );
+    }
+    expect(tester.getRect(menu).bottom, lessThanOrEqualTo(350));
     await tester.tap(action('복사'));
     await tester.pumpAndSettle();
     expect(clipboard, '아침이다');

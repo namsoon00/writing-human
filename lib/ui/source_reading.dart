@@ -1382,7 +1382,7 @@ class _ReflectionNote extends StatelessWidget {
     final field = controller;
     if (field == null && text == null) return const SizedBox.shrink();
     final lineHeight = MediaQuery.textScalerOf(context).scale(27) * 1.24;
-    return Padding(
+    final note = Padding(
       padding: const EdgeInsets.fromLTRB(6, 10, 4, 6),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1395,17 +1395,10 @@ class _ReflectionNote extends StatelessWidget {
             child: CustomPaint(
               painter: _NotebookLines(lineHeight),
               child: field == null
-                  ? Semantics(
-                      button: onEdit != null,
-                      hint: '느낀 점 고치기',
-                      child: InkWell(
-                        onTap: onEdit,
-                        child: Transform.rotate(
-                          angle: -.014,
-                          alignment: Alignment.topLeft,
-                          child: Text(text ?? '', style: reflectionHandwriting),
-                        ),
-                      ),
+                  ? Transform.rotate(
+                      angle: -.014,
+                      alignment: Alignment.topLeft,
+                      child: Text(text ?? '', style: reflectionHandwriting),
                     )
                   : Semantics(
                       label: '느낀 점 입력',
@@ -1442,6 +1435,20 @@ class _ReflectionNote extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+    if (field != null || onEdit == null) return note;
+    return Semantics(
+      button: true,
+      hint: '느낀 점 고치기',
+      child: InkWell(
+        onTap: onEdit,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: kMinInteractiveDimension,
+          ),
+          child: note,
+        ),
       ),
     );
   }

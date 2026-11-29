@@ -42,11 +42,12 @@ class _PaperSelectionMenuState extends State<PaperSelectionMenu> {
       onPressed: item.onPressed,
       style: TextButton.styleFrom(
         foregroundColor: brandInk,
-        minimumSize: const Size(44, 44),
+        minimumSize: const Size.square(kMinInteractiveDimension),
+        visualDensity: VisualDensity.standard,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         padding: const EdgeInsets.symmetric(horizontal: 7),
         textStyle: const TextStyle(
-          fontSize: 12,
+          fontSize: 14,
           fontFamily: appFontFamily,
           fontFamilyFallback: appFontFallback,
         ),
@@ -128,9 +129,10 @@ class _PaperSelectionMenuState extends State<PaperSelectionMenu> {
                                 onPressed: () =>
                                     setState(() => expanded = !expanded),
                                 constraints: const BoxConstraints.tightFor(
-                                  width: 44,
-                                  height: 44,
+                                  width: kMinInteractiveDimension,
+                                  height: kMinInteractiveDimension,
                                 ),
+                                visualDensity: VisualDensity.standard,
                                 color: brandInk,
                                 icon: Icon(
                                   expanded

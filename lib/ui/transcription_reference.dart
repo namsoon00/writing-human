@@ -41,9 +41,11 @@ class TranscriptionReference extends StatefulWidget {
     required TextScaler scaler,
     required double availableHeight,
     int maxLines = 4,
+    double minimumHeight = 0,
     String? text,
     double? width,
   }) {
+    if (availableHeight < minimumHeight) return 0;
     final measure = TextPainter(
       text: TextSpan(text: text, style: style),
       textDirection: TextDirection.ltr,
@@ -60,7 +62,9 @@ class TranscriptionReference extends StatefulWidget {
       0,
       requiredLines.clamp(0, maxLines),
     );
-    return lines == 0 ? 0 : lineHeight * lines + padding;
+    return lines == 0
+        ? 0
+        : math.max(minimumHeight, lineHeight * lines + padding);
   }
 
   @override
@@ -117,19 +121,24 @@ class _TranscriptionReferenceState extends State<TranscriptionReference> {
         padding: const EdgeInsets.symmetric(
           vertical: TranscriptionReference._verticalPadding,
         ),
-        child: Semantics(
-          label: '따라 쓰는 원문',
-          button: widget.onOpen != null,
-          onTap: widget.onOpen,
-          child: TextFieldTapRegion(child: _textReference(passage, scaler)),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: _textReference(passage, scaler),
         ),
       ),
     );
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      excludeFromSemantics: true,
+    return Semantics(
+      label: '따라 쓰는 원문',
+      button: widget.onOpen != null,
       onTap: widget.onOpen,
-      child: reference,
+      child: TextFieldTapRegion(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: widget.onOpen,
+          child: reference,
+        ),
+      ),
     );
   }
 

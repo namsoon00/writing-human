@@ -554,7 +554,11 @@ void main() {
       expect(store.data.activePage!.text, isEmpty);
       expect(find.byKey(const ValueKey('page-original-markers')), findsNothing);
       expect(find.textContaining('1/2'), findsNothing);
-      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      tester.view.physicalSize = const Size(320, 600);
+      tester.view.devicePixelRatio = 1;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 325);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetViewInsets);
       await tester.showKeyboard(field);
       await tester.pumpAndSettle();
@@ -562,7 +566,10 @@ void main() {
       expect(reference, findsOneWidget);
       expect(find.text(second.citation), findsNothing);
       expect(find.byKey(const ValueKey('page-originals-button')), findsNothing);
-      await tester.tap(reference);
+      final referenceBounds = tester.getRect(reference);
+      expect(referenceBounds.height, greaterThanOrEqualTo(48));
+      await tester.tapAt(referenceBounds.bottomCenter - const Offset(0, 2));
+      tester.view.resetViewInsets();
       await tester.pumpAndSettle();
       expect(find.text('필사 원문'), findsOneWidget);
       expect(find.text(second.citation), findsOneWidget);

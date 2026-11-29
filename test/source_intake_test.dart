@@ -2035,8 +2035,14 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('o')));
       await tester.pumpAndSettle();
       expect(find.text('첫 원문'), findsOneWidget);
-      await tester.tap(find.text('이전에 남긴 생각'));
+      final reflectionRow = find
+          .ancestor(of: find.text('이전에 남긴 생각'), matching: find.byType(InkWell))
+          .first;
+      final bounds = tester.getRect(reflectionRow);
+      expect(bounds.height, greaterThanOrEqualTo(48));
+      await tester.tapAt(bounds.topLeft + const Offset(4, 4));
       await tester.pumpAndSettle();
+      expect(field, findsOneWidget);
       tester.testTextInput.updateEditingValue(
         const TextEditingValue(
           text: '하ㄴ',

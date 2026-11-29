@@ -202,6 +202,7 @@ class WritingFooter extends StatelessWidget {
                     offerSourceImport ? '필사할 글 가져오기' : '원문',
                     CupertinoIcons.doc_plaintext,
                     menuLabel: !offerSourceImport,
+                    fontSize: offerSourceImport ? 14 : null,
                   ),
                 ),
               ),
@@ -324,18 +325,26 @@ class WritingFooter extends StatelessWidget {
 }
 
 class _PaperActionLabel extends StatelessWidget {
-  const _PaperActionLabel(this.label, this.icon, {this.menuLabel = false});
+  const _PaperActionLabel(
+    this.label,
+    this.icon, {
+    this.menuLabel = false,
+    this.fontSize,
+  });
 
   final String label;
   final IconData icon;
   final bool menuLabel;
+  final double? fontSize;
 
   @override
   Widget build(BuildContext context) {
     const iconSize = 16.0;
     const gap = 5.0;
     final scaler = MediaQuery.textScalerOf(context);
-    final style = TextStyle(fontSize: menuLabel ? _menuFontSize : 12);
+    final style = TextStyle(
+      fontSize: fontSize ?? (menuLabel ? _menuFontSize : 12),
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         // When space is tight, keep the menu name in preference to its icon.

@@ -94,6 +94,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   int _directPageChange = 0;
   bool _openingFromPanel = false;
   bool _editorComposing = false;
+  bool _showToolsInputNotice = false;
   CafeSeat? _cafeSeat;
   ({String recordId, CafeSpaceStore room})? _cafeFocus;
   bool _openingCafe = false;
@@ -1075,7 +1076,15 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   }
 
   void _menu() {
-    if (_editorComposing || c.composing) return;
+    if (_pageNavigationBusy ||
+        _accountLocked ||
+        _activePanel?.isCurrent == true) {
+      return;
+    }
+    if (_editorComposing || c.composing) {
+      setState(() => _showToolsInputNotice = true);
+      return;
+    }
     _blur();
     _openPanel(
       ToolsScreen(
@@ -2715,11 +2724,37 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         paperTool: tool,
                         onEditingState: (focused, composing) {
                           _editorComposing = composing;
+                          if (!composing) _showToolsInputNotice = false;
                           c.setEditorState(
                             focused: focused,
                             isComposing: composing,
                           );
                         },
+                      ),
+                    if (!preview && _showToolsInputNotice && _editorComposing)
+                      Positioned(
+                        left: 8,
+                        right: 8,
+                        bottom: keyboardOverlap + 4,
+                        child: IgnorePointer(
+                          child: Align(
+                            alignment: Alignment.bottomCenter,
+                            child: Semantics(
+                              liveRegion: true,
+                              child: Material(
+                                color: appPaper,
+                                borderRadius: BorderRadius.circular(8),
+                                child: const Padding(
+                                  padding: EdgeInsets.all(8),
+                                  child: Text(
+                                    '입력을 마친 뒤 쓰기 도구를 열어 주세요.',
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                   ],
                 ),

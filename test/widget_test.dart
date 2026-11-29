@@ -561,7 +561,13 @@ void main() {
         IconButton,
         CupertinoIcons.keyboard_chevron_compact_down,
       );
-      expect(find.text('쓰기 도구'), findsNothing);
+      final tools = find.widgetWithText(TextButton, '쓰기 도구');
+      expect(find.byTooltip('쓰기 도구'), findsOneWidget);
+      expect(tools.hitTestable(), findsOneWidget);
+      expect(
+        tester.getCenter(find.byKey(const ValueKey('page-number'))).dx,
+        195,
+      );
       expect(tester.getRect(dismiss).bottom, lessThanOrEqualTo(524));
       expect(tester.getSize(dismiss).shortestSide, greaterThanOrEqualTo(48));
       final focused = tester.widget<TextField>(editor);
@@ -573,10 +579,20 @@ void main() {
       tester.testTextInput.updateEditingValue(composing);
       await tester.pumpAndSettle();
       expect(tester.widget<IconButton>(dismiss).onPressed, isNull);
+      await tester.tap(tools);
+      await tester.pumpAndSettle();
+      expect(find.byType(ToolsScreen), findsNothing);
+      final notice = find.text('입력을 마친 뒤 쓰기 도구를 열어 주세요.');
+      expect(notice, findsOneWidget);
+      expect(
+        tester.getRect(notice).bottom,
+        lessThan(tester.getRect(tools).top),
+      );
       expect(controller.value, composing);
       expect(focused.focusNode!.hasFocus, isTrue);
       tester.testTextInput.updateEditingValue(before);
       await tester.pumpAndSettle();
+      expect(notice, findsNothing);
       await tester.tap(dismiss);
       await tester.pumpAndSettle();
       expect(focused.focusNode!.hasFocus, isFalse);
@@ -600,6 +616,43 @@ void main() {
       expect(tester.widget<TextField>(editor).controller, same(controller));
       expect(tester.getSize(editor).height, greaterThan(80));
       expect(tester.getRect(editor).bottom, lessThanOrEqualTo(360));
+      final original = find.byKey(const ValueKey('writing-originals'));
+      final pageNumber = find.byKey(const ValueKey('page-number'));
+      expect(find.text('쓰기 도구').hitTestable(), findsOneWidget);
+      final controls = [original, pageNumber, tools, dismiss];
+      for (final control in controls) {
+        expect(control.hitTestable(), findsOneWidget);
+        final rect = tester.getRect(control);
+        expect(rect.size.shortestSide, greaterThanOrEqualTo(48));
+        expect(rect.bottom, lessThanOrEqualTo(360));
+      }
+      for (var i = 1; i < controls.length; i++) {
+        expect(
+          tester.getRect(controls[i - 1]).right,
+          lessThanOrEqualTo(tester.getRect(controls[i]).left),
+        );
+      }
+
+      focused.focusNode!.requestFocus();
+      await tester.pumpAndSettle();
+      final beforeTools = controller.value;
+      await tester.tap(tools);
+      tester.view.viewInsets = const FakeViewPadding();
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isFalse);
+      expect(find.byType(ToolsScreen), findsOneWidget);
+      expect(
+        tester.getRect(find.byKey(const ValueKey('paper-panel-page'))),
+        const Rect.fromLTWH(0, 0, 320, 640),
+      );
+      await tester.dragFrom(const Offset(5, 350), const Offset(240, 0));
+      await tester.pumpAndSettle();
+      expect(find.byType(ToolsScreen), findsNothing);
+      expect(tester.widget<TextField>(editor).controller, same(controller));
+      expect(controller.value, beforeTools);
+      expect(focused.focusNode!.hasFocus, isFalse);
+      expect(store.data.activePageId, 'p');
+      expect(store.data.pages, hasLength(1));
       expect(tester.takeException(), isNull);
     },
   );

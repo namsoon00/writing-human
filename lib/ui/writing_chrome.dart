@@ -144,6 +144,7 @@ class WritingFooter extends StatelessWidget {
   final BookDetailChoice ornament;
 
   static const _pageSideInset = 104.0;
+  static const _keyboardToolsWidth = 88.0;
 
   @override
   Widget build(BuildContext context) => PaperSwipe(
@@ -154,7 +155,22 @@ class WritingFooter extends StatelessWidget {
     onTurnCancel: onTurnCancel,
     onPrevious: onPrevious,
     onNext: onNext,
-    child: SizedBox(
+    child: LayoutBuilder(builder: _buildFooter),
+  );
+
+  Widget _buildFooter(BuildContext context, BoxConstraints constraints) {
+    final rightInset = showKeyboardDismiss
+        ? _keyboardToolsWidth + kMinInteractiveDimension
+        : _pageSideInset;
+    // Keep the page controls centered when they have room. Give the labeled
+    // tools and the keyboard button their own space on narrower screens.
+    final leftInset = showKeyboardDismiss
+        ? (constraints.maxWidth - rightInset - 84).clamp(
+            kMinInteractiveDimension,
+            rightInset,
+          )
+        : _pageSideInset;
+    return SizedBox(
       height: 68 + (MediaQuery.textScalerOf(context).scale(13) - 13) * 2,
       child: Stack(
         alignment: Alignment.center,
@@ -162,7 +178,12 @@ class WritingFooter extends StatelessWidget {
           Align(
             alignment: Alignment.centerLeft,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: _pageSideInset),
+              constraints: BoxConstraints(
+                maxWidth: leftInset.clamp(
+                  kMinInteractiveDimension,
+                  _pageSideInset,
+                ),
+              ),
               child: TextFieldTapRegion(
                 child: TextButton(
                   key: const ValueKey('writing-originals'),
@@ -180,8 +201,8 @@ class WritingFooter extends StatelessWidget {
             ),
           ),
           Positioned(
-            left: _pageSideInset,
-            right: _pageSideInset,
+            left: leftInset,
+            right: rightInset,
             top: 0,
             bottom: 0,
             child: Semantics(
@@ -236,52 +257,62 @@ class WritingFooter extends StatelessWidget {
           Align(
             alignment: Alignment.centerRight,
             child: showKeyboardDismiss
-                ? Semantics(
-                    identifier: 'writing-keyboard-dismiss',
-                    container: true,
-                    child: TextFieldTapRegion(
-                      child: IconButton(
-                        tooltip: '키보드 내리기',
-                        constraints: const BoxConstraints(
-                          minWidth: 48,
-                          minHeight: 48,
+                ? TextFieldTapRegion(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: _keyboardToolsWidth,
+                          child: _toolButton(),
                         ),
-                        onPressed: onKeyboardDismiss,
-                        icon: const Icon(
-                          CupertinoIcons.keyboard_chevron_compact_down,
-                          size: 22,
+                        SizedBox(
+                          width: kMinInteractiveDimension,
+                          child: Semantics(
+                            identifier: 'writing-keyboard-dismiss',
+                            container: true,
+                            child: IconButton(
+                              tooltip: '키보드 내리기',
+                              onPressed: onKeyboardDismiss,
+                              icon: const Icon(
+                                CupertinoIcons.keyboard_chevron_compact_down,
+                                size: 22,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   )
                 : ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: _pageSideInset),
-                    child: Tooltip(
-                      message: _marking ? '글쓰기로' : '쓰기 도구',
-                      excludeFromSemantics: true,
-                      child: TextButton(
-                        onPressed: _marking ? onResumeWriting : onMenu,
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                        ),
-                        child: _marking
-                            ? const _PaperActionLabel(
-                                '글쓰기로',
-                                Icons.edit_outlined,
-                              )
-                            : const _PaperActionLabel(
-                                '쓰기 도구',
-                                CupertinoIcons.slider_horizontal_3,
-                              ),
-                      ),
-                    ),
+                    child: _toolButton(resumeWriting: _marking),
                   ),
           ),
         ],
       ),
-    ),
-  );
+    );
+  }
+
+  Widget _toolButton({bool resumeWriting = false}) {
+    final label = resumeWriting ? '글쓰기로' : '쓰기 도구';
+    return Tooltip(
+      message: label,
+      excludeFromSemantics: true,
+      child: TextButton(
+        onPressed: resumeWriting ? onResumeWriting : onMenu,
+        style: TextButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+        ),
+        child: _PaperActionLabel(
+          label,
+          resumeWriting
+              ? Icons.edit_outlined
+              : CupertinoIcons.slider_horizontal_3,
+        ),
+      ),
+    );
+  }
 }
 
 class _PaperActionLabel extends StatelessWidget {

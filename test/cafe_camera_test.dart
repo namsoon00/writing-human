@@ -320,18 +320,30 @@ void main() {
       expect(c.travelling, isFalse);
       expect(c.seat, CafeSeat.shared);
       expect(c.camera.position.y, closeTo(1.18, 1e-9));
+      expect(c.viewCamera, same(c.camera));
       expect(
         find.byKey(const ValueKey('cafe-start-writing')).hitTestable(),
         findsOneWidget,
       );
       // Hit the actual notebook surface away from its small attached label.
+      final size = tester.getSize(scene);
       final book = CafeRenderer.project(
         c.world.objects['shared']!.pivot + const CafePoint(.22, .81, .65),
         c.viewCamera,
-        tester.getSize(scene),
+        size,
       )!;
+      expect(
+        CafeRenderer.pick(book, c.viewCamera, size, c.world)?.objectId,
+        'shared.book',
+      );
       await tester.tapAt(tester.getTopLeft(scene) + book);
-      await tester.pumpAndSettle();
+      for (
+        var i = 0;
+        i < 24 && find.byType(CafeScreen).evaluate().isNotEmpty;
+        i++
+      ) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       expect(find.byType(CafeScreen), findsNothing);
       expect(find.text('Previous screen'), findsOneWidget);
       expect(tester.takeException(), isNull);

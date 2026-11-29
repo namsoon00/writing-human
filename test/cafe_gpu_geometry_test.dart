@@ -78,7 +78,7 @@ void main() {
   test(
     'A held cup eases the observer beside the shoulder without turning the person',
     () {
-      final c = CafeViewController(seat: CafeSeat.shared);
+      final c = CafeViewController();
       addTearDown(c.dispose);
       final before = c.viewCamera, body = c.bodyYaw;
       c.performUse('shared.cup', CafeUseKind.pickUp);
@@ -93,6 +93,19 @@ void main() {
       expect(held.isFinite, isTrue);
     },
   );
+  test('At a desk, holding the cup keeps the camera at seated eye level', () {
+    final c = CafeViewController(seat: CafeSeat.shared);
+    addTearDown(c.dispose);
+    final eye = c.viewCamera;
+    expect(eye, same(c.camera));
+    c.performUse('shared.cup', CafeUseKind.pickUp);
+    c.advanceUse(.5);
+    expect(c.viewCamera, same(eye));
+    c.finishUse();
+    expect(c.viewCamera, same(eye));
+    final held = cafeHeldPoint(eye, CafeItemType.cup, c.useFrame!);
+    expect(eye.toView(held).z, greaterThan(0));
+  });
   test(
     'Low shoe benches do not collapse the orbit into a distorted close-up',
     () {

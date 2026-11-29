@@ -78,12 +78,16 @@ void main() {
       await _room(tester);
       final scene = tester.widget<CafeScene>(find.byType(CafeScene)).controller;
       expect(scene.seat, CafeSeat.window);
+      expect(scene.firstPerson, isTrue);
+      expect(scene.viewCamera, same(scene.camera));
       expect(scene.travelling, isFalse);
       expect(find.byKey(_editorKey), findsNothing);
       expect((await store.load()).records.length, earlier.records.length);
       await tester.tap(find.byKey(const ValueKey('cafe-stand')));
       await tester.pumpAndSettle();
       expect(scene.seat, isNull);
+      expect(scene.firstPerson, isFalse);
+      expect(scene.viewCamera, isNot(same(scene.camera)));
       expect(find.byKey(_beginKey), findsNothing);
       Future<void> goTo(String name) async {
         await tester.tap(find.byTooltip('공간 안내'));
@@ -97,10 +101,14 @@ void main() {
 
       await goTo('cafe-guide-courtyard');
       expect(scene.inCourtyard, isTrue);
+      await goTo('cafe-seat-garden');
+      expect(scene.seat, CafeSeat.garden);
+      expect(scene.viewCamera, same(scene.camera));
       await goTo('cafe-guide-cafeReturn');
       expect(scene.inCourtyard, isFalse);
       await goTo('cafe-seat-shared');
       expect(scene.seat, CafeSeat.shared);
+      expect(scene.viewCamera, same(scene.camera));
       await _begin(tester);
       expect(find.byKey(const ValueKey('cafe-focus-music')), findsOneWidget);
       expect((await store.load()).records.length, earlier.records.length);
@@ -152,10 +160,11 @@ void main() {
 
       await tester.tap(find.byKey(_roomReturnKey));
       await tester.pumpAndSettle();
-      expect(
-        tester.widget<CafeScene>(find.byType(CafeScene)).controller.seat,
-        CafeSeat.shared,
-      );
+      final returned = tester
+          .widget<CafeScene>(find.byType(CafeScene))
+          .controller;
+      expect(returned.seat, CafeSeat.shared);
+      expect(returned.viewCamera, same(returned.camera));
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(editor).controller!.text, saved.text);

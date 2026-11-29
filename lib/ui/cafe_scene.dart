@@ -22,7 +22,7 @@ import '../cafe/cafe_walk.dart';
 import '../cafe/cafe_body.dart';
 import 'paper.dart';
 
-/// The same room geometry, observed behind the person with a collision-aware camera.
+/// A room seen at eye level from a desk and from behind the avatar on foot.
 class CafeScene extends StatefulWidget {
   const CafeScene({
     super.key,
@@ -741,6 +741,8 @@ class _CafeSceneState extends State<CafeScene>
       builder: (context, constraints) {
         final size = constraints.biggest, c = widget.controller;
         final camera = c.viewCamera;
+        final firstPerson = c.firstPerson;
+        final useCamera = firstPerson ? null : c.actorCamera;
         final markers = <Widget>[];
         if (widget.interactive &&
             !looking &&
@@ -783,7 +785,7 @@ class _CafeSceneState extends State<CafeScene>
                     camera,
                     size,
                     c.world,
-                    useCamera: c.actorCamera,
+                    useCamera: useCamera,
                   )?.target !=
                   target) {
                 continue;
@@ -865,7 +867,9 @@ class _CafeSceneState extends State<CafeScene>
             Semantics(
               container: true,
               explicitChildNodes: true,
-              label: '3인칭 카페. 끌어 둘러보고, 바닥을 눌러 걷고, 책상과 서가를 눌러 이용해요.',
+              label: firstPerson
+                  ? '앉은 자리. 끌어 둘러보고, 책상 위 물건을 눌러 이용해요.'
+                  : '3인칭 카페. 끌어 둘러보고, 바닥을 눌러 걷고, 책상과 서가를 눌러 이용해요.',
               child: GestureDetector(
                 key: const ValueKey('cafe-third-person-view'),
                 excludeFromSemantics: true,
@@ -883,7 +887,7 @@ class _CafeSceneState extends State<CafeScene>
                           size,
                           c.world,
                           use: c.useFrame,
-                          useCamera: c.actorCamera,
+                          useCamera: useCamera,
                         );
                         if (widget.editing) {
                           final selected = c.world.objects[widget.placingId];
@@ -940,7 +944,7 @@ class _CafeSceneState extends State<CafeScene>
                           size,
                           c.world,
                           use: c.useFrame,
-                          useCamera: c.actorCamera,
+                          useCamera: useCamera,
                         );
                         if (hit?.objectId != null) {
                           widget.onObjectSelected?.call(hit!.objectId!);
@@ -973,8 +977,8 @@ class _CafeSceneState extends State<CafeScene>
                           letterAtlas: letterAtlas,
                           world: c.world,
                           use: c.useFrame,
-                          useCamera: c.actorCamera,
-                          avatar: c.avatar.faces,
+                          useCamera: useCamera,
+                          avatar: firstPerson ? const [] : c.avatar.faces,
                           camera: camera,
                           wood: wood,
                           sign: sign,

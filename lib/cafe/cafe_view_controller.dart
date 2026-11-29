@@ -170,7 +170,10 @@ class CafeViewController extends ChangeNotifier {
   CafeCamera? _viewSource, _view;
   CafeWorld? _viewWorld;
   double _viewHands = -1;
+  bool get firstPerson => seat != null;
+
   CafeCamera get viewCamera {
+    if (firstPerson) return camera;
     final room = world;
     final frame = useFrame;
     final hands = frame == null

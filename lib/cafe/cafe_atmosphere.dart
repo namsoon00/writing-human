@@ -115,27 +115,47 @@ class CafeAtmosphere {
   }
 }
 
-/// A slow twelve-minute light passage inside the user's chosen mood.
+/// Wall-clock daylight and the slower moving foliage shadows.
 class CafeLightFrame {
   CafeLightFrame({
     required double seconds,
     required bool flow,
     required this.mood,
+    this.localTime,
   }) : seconds = flow && seconds.isFinite ? math.max(0, seconds) : 0,
        assert(mood >= 0 && mood <= 2);
   final double seconds;
   final int mood;
-  double get dusk => (1 - math.cos(seconds * math.pi * 2 / 720)) / 2;
-  CafePoint get indoor =>
-      CafePoint(1 - dusk * .18, 1 - dusk * .24, 1 - dusk * .29);
-  CafePoint get outdoor =>
-      CafePoint(1 - dusk * .32, 1 - dusk * .30, 1 - dusk * .18);
-  double get lamps => 1 + dusk * (mood == 0 ? .18 : .08);
+  final DateTime? localTime;
+  double get night {
+    final now = localTime?.toLocal();
+    if (now == null) return 0;
+    final localHour = now.hour + now.minute / 60;
+    double fade(double t) {
+      final x = t.clamp(0.0, 1.0);
+      return x * x * (3 - 2 * x);
+    }
+
+    return 1 - fade((localHour - 6) / 1.5) * fade((19.5 - localHour) / 2);
+  }
+
+  double get dusk => localTime == null
+      ? (1 - math.cos(seconds * math.pi * 2 / 720)) / 2
+      : night;
+  CafePoint get indoor => localTime == null
+      ? CafePoint(1 - dusk * .18, 1 - dusk * .24, 1 - dusk * .29)
+      : CafePoint(1 - night * .46, 1 - night * .45, 1 - night * .33);
+  CafePoint get outdoor => localTime == null
+      ? CafePoint(1 - dusk * .32, 1 - dusk * .30, 1 - dusk * .18)
+      : CafePoint(1 - night * .72, 1 - night * .68, 1 - night * .49);
+  double get lamps =>
+      1 + dusk * (localTime == null ? (mood == 0 ? .18 : .08) : .36);
 
   // Small world-anchored leaf silhouettes on horizontal window surfaces.
   // The same pattern covers paper and timber; it is not a screen overlay.
   double shadow(CafePoint p, CafePoint normal, double breeze) {
-    if (mood == 2 ||
+    if (night > .98 ||
+        mood == 2 ||
         normal.y < .8 ||
         p.x > -1.8 ||
         p.x < -4.4 ||

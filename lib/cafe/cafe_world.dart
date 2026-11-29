@@ -85,6 +85,13 @@ class CafeFace {
   final List<CafePoint> points;
   final Color color;
   final bool wood, unlit, garden, sign, doubleSided;
+  bool get plantImage =>
+      unlit &&
+      (surface == CafeSurface.tree ||
+          surface == CafeSurface.flowers ||
+          surface == CafeSurface.blossom ||
+          part == 'plant.loading');
+
   final int layer;
   final List<Offset>? textureCoordinates;
   late final CafePoint center =
@@ -1489,7 +1496,7 @@ class CafeWorld {
             _pencilItem(
               '$group.pen',
               seat == CafeSeat.window
-                  ? '${seat.label} 만년필'
+                  ? '${seat.label} ${const ['만년필', '볼펜', '연필'][space.deskPen.index]}'
                   : '${seat.label} 연필',
               -3.75,
               seat == CafeSeat.window ? .767 : .806,

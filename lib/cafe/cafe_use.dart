@@ -54,6 +54,12 @@ double cafeGrip(CafeUseFrame use) => switch (use.kind) {
   _ => use.held ? 1.0 : 0.0,
 };
 
+double _sipTilt(CafeUseFrame use) {
+  if (use.kind != CafeUseKind.sip) return 0;
+  return CafeBody.ease(use.progress / .34) *
+      (1 - CafeBody.ease((use.progress - .66) / .34));
+}
+
 /// Shared prop/hand anchor, independent of the observer camera.
 CafePoint cafeHeldPoint(
   CafeCamera camera,
@@ -61,9 +67,7 @@ CafePoint cafeHeldPoint(
   CafeUseFrame use, {
   bool thirdPerson = false,
 }) {
-  final sip = use.kind == CafeUseKind.sip
-      ? math.sin(use.progress.clamp(0, 1) * math.pi)
-      : 0.0;
+  final sip = _sipTilt(use);
   final cup = type == CafeItemType.cup, pen = type == CafeItemType.pencil;
   if (thirdPerson) {
     final forward = CafePoint(math.sin(camera.yaw), 0, -math.cos(camera.yaw));
@@ -112,9 +116,7 @@ CafePoint cafeHeldVector(
   CafePoint offset, {
   bool thirdPerson = false,
 }) {
-  final sip = use.kind == CafeUseKind.sip
-      ? math.sin(use.progress.clamp(0.0, 1.0) * math.pi)
-      : 0.0;
+  final sip = _sipTilt(use);
   final volume = type == CafeItemType.volume, pen = type == CafeItemType.pencil;
   final yaw = camera.yaw - (volume ? math.pi / 2 : 0);
   final pitch = volume
@@ -198,7 +200,7 @@ extension CafeUseGeometry on CafeWorld {
     final cup = obj.type == CafeItemType.cup;
     final volume = obj.type == CafeItemType.volume;
     final pen = obj.type == CafeItemType.pencil;
-    final sip = use.kind == CafeUseKind.sip ? wave : 0.0;
+    final sip = _sipTilt(use);
     final held = cafeHeldPoint(camera, obj.type, use, thirdPerson: thirdPerson);
     final yaw = camera.yaw - (volume ? math.pi / 2 : 0);
     final pitch = volume
@@ -237,7 +239,12 @@ extension CafeUseGeometry on CafeWorld {
         use.kind == CafeUseKind.refill &&
         !thirdPerson &&
         !use.held;
-    final fill = deskPour ? CafeBody.ease((p - .34) / .38) : 0.0;
+    final fill = deskPour
+        ? ((p - _teaStreamStart) / (_teaStreamStop - _teaStreamStart)).clamp(
+            0.0,
+            1.0,
+          )
+        : 0.0;
     final amount = deskPour ? space.amount(use.id, fallback: 0) : 0;
     final rise =
         fill * (.038 + .061 - (amount == 0 ? .034 : .038 + amount * .061 / 3));
@@ -441,6 +448,9 @@ extension CafeUseGeometry on CafeWorld {
 
   static const _deskSpoutTip = CafePoint(.153, .123, 0);
 
+  static const _teaStreamStart = .29;
+  static const _teaStreamStop = .76;
+
   Iterable<CafeFace> _deskPourFaces(
     CafeCamera camera,
     CafePoint target,
@@ -451,12 +461,12 @@ extension CafeUseGeometry on CafeWorld {
     // Keep the pot at tabletop depth as it comes in from the side. The
     // spout turns down over the cup before the stream starts.
     final approach =
-        CafeBody.ease(progress / .28) *
-        (1 - CafeBody.ease((progress - .76) / .24));
+        CafeBody.ease(progress / .25) *
+        (1 - CafeBody.ease((progress - .80) / .20));
     final tilt =
         -.80 *
-        CafeBody.ease((progress - .22) / .14) *
-        (1 - CafeBody.ease((progress - .66) / .14));
+        CafeBody.ease((progress - .19) / .14) *
+        (1 - CafeBody.ease((progress - .72) / .13));
     final yaw = camera.yaw + math.pi;
     CafePoint rotate(CafePoint q) => _useRotate(q, yaw, 0, tilt);
     const up = CafePoint(0, 1, 0);
@@ -468,12 +478,11 @@ extension CafeUseGeometry on CafeWorld {
 
     final body = _deskTeapot ??= _buildDeskTeapot();
     final start = faces.length;
-    if (progress > .33 && progress < .73) {
+    if (progress > _teaStreamStart && progress < _teaStreamStop) {
       final stream =
           .0024 *
-          math
-              .sin(math.pi * ((progress - .33) / .40).clamp(0.0, 1.0))
-              .clamp(.28, 1.0);
+          CafeBody.ease((progress - _teaStreamStart) / .07) *
+          CafeBody.ease((_teaStreamStop - progress) / .08);
       _rod(
         at(_deskSpoutTip),
         liquid,

@@ -40,6 +40,7 @@ class CafeScene extends StatefulWidget {
     this.onWalk,
     this.onPutDown,
     this.moment,
+    this.clock = DateTime.now,
     this.deskSource,
     this.deskAction,
     this.showWritingMarker = true,
@@ -53,6 +54,7 @@ class CafeScene extends StatefulWidget {
   final bool detailCulling;
   final bool hardwareRendering;
   final DateTime? moment;
+  final DateTime Function() clock;
   final ({String title, String text, String citation})? deskSource;
   final Widget? deskAction;
   final bool showWritingMarker;
@@ -146,9 +148,8 @@ class _CafeSceneState extends State<CafeScene>
   }
 
   double sceneTime = 0, heldTime = 0;
-  double lightTime = 0;
-  Timer? lightClock;
-  late int lightMood = widget.controller.space.home.mood;
+  Timer? wallClock;
+  late DateTime localTime = widget.clock();
   bool appActive = true;
   bool looking = false;
   Object? markerKey;
@@ -171,6 +172,7 @@ class _CafeSceneState extends State<CafeScene>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     appActive = state == AppLifecycleState.resumed;
+    if (appActive && mounted) setState(() => localTime = widget.clock());
     _syncCalm();
     if (!appActive) {
       _stopKeys();
@@ -184,6 +186,20 @@ class _CafeSceneState extends State<CafeScene>
   }
 
   void _syncCalm() {
+    final observeClock =
+        mounted &&
+        appActive &&
+        TickerMode.valuesOf(context).enabled &&
+        widget.moment == null;
+    if (observeClock && wallClock == null) {
+      localTime = widget.clock();
+      wallClock = Timer.periodic(const Duration(minutes: 1), (_) {
+        if (mounted) setState(() => localTime = widget.clock());
+      });
+    } else if (!observeClock) {
+      wallClock?.cancel();
+      wallClock = null;
+    }
     final visible =
         mounted &&
         appActive &&
@@ -205,20 +221,6 @@ class _CafeSceneState extends State<CafeScene>
                     widget.controller.space.home.mood == 2)) ||
             (!widget.controller.inCourtyard &&
                 widget.controller.camera.forward.x < -.5));
-    if (visible &&
-        !looking &&
-        !widget.controller.travelling &&
-        !widget.controller.using &&
-        heldKeys.isEmpty &&
-        widget.controller.space.atmosphere.flow &&
-        !widget.editing) {
-      lightClock ??= Timer.periodic(const Duration(seconds: 2), (_) {
-        if (mounted) setState(() => lightTime += 2);
-      });
-    } else {
-      lightClock?.cancel();
-      lightClock = null;
-    }
     if (animate && !calm.isActive) {
       calm.start();
     }
@@ -294,8 +296,12 @@ class _CafeSceneState extends State<CafeScene>
             duration: const Duration(milliseconds: 650),
           )
           ..addListener(() {
+            final kind = widget.controller.useFrame?.kind;
+            final tea = kind == CafeUseKind.sip || kind == CafeUseKind.refill;
             widget.controller.advanceUse(
-              Curves.easeInOutCubic.transform(useAnimation.value),
+              tea
+                  ? useAnimation.value
+                  : Curves.easeInOutCubic.transform(useAnimation.value),
             );
           })
           ..addStatusListener((status) {
@@ -565,7 +571,6 @@ class _CafeSceneState extends State<CafeScene>
       useRequest = widget.controller.useRequest;
       request = widget.controller.request;
       widget.controller.addListener(_changed);
-      lightTime = 0;
     }
     if (oldWidget.deskSource != widget.deskSource ||
         oldWidget.moment != widget.moment ||
@@ -577,10 +582,6 @@ class _CafeSceneState extends State<CafeScene>
 
   void _changed() {
     final c = widget.controller;
-    if (lightMood != c.space.home.mood) {
-      lightMood = c.space.home.mood;
-      lightTime = 0;
-    }
     _refreshAtlas();
     if (settledRequest != c.settleRequest) {
       settledRequest = c.settleRequest;
@@ -603,11 +604,11 @@ class _CafeSceneState extends State<CafeScene>
         final cup = c.world.objects[frame?.id]?.type == CafeItemType.cup;
         useAnimation.duration = Duration(
           milliseconds: switch (frame?.kind) {
-            CafeUseKind.sip => 1600,
-            CafeUseKind.refill => 2800,
+            CafeUseKind.sip => 3100,
+            CafeUseKind.refill => 4800,
             CafeUseKind.water => 3200,
             CafeUseKind.pickUp ||
-            CafeUseKind.putDown when c.atWindowDesk && cup => 700,
+            CafeUseKind.putDown when c.atWindowDesk && cup => 950,
             CafeUseKind.pickUp ||
             CafeUseKind.putDown => c.atWindowDesk ? 380 : 1200,
             _ => c.atWindowDesk ? 420 : 900,
@@ -775,7 +776,7 @@ class _CafeSceneState extends State<CafeScene>
     WidgetsBinding.instance.removeObserver(this);
     calmResume?.cancel();
     calm.dispose();
-    lightClock?.cancel();
+    wallClock?.cancel();
     keyboard.dispose();
     focus.removeListener(_focusChanged);
     widget.controller.removeListener(_changed);
@@ -1134,7 +1135,7 @@ class _CafeSceneState extends State<CafeScene>
                           lawn: lawn,
                           framedArt: framedArt,
                           time: sceneTime,
-                          lightTime: lightTime,
+                          localTime: widget.moment ?? localTime,
                           teaFilled: c.teaFilled,
                           bellAt: c.bellAt,
                           teaAt: c.teaAt,

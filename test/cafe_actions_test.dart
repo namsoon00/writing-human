@@ -31,8 +31,8 @@ void main() {
         .firstWhere((item) => item.type == CafeItemType.plant)
         .id;
     for (final (id, kind, middle, rest) in [
-      ('desk.window.cup', CafeUseKind.sip, 900, 750),
-      ('desk.window.cup', CafeUseKind.refill, 1400, 1450),
+      ('desk.window.cup', CafeUseKind.sip, 1550, 1600),
+      ('desk.window.cup', CafeUseKind.refill, 2400, 2450),
       (plant, CafeUseKind.water, 1800, 1450),
     ]) {
       final done = c.performUse(id, kind);
@@ -47,6 +47,23 @@ void main() {
     }
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
+  });
+
+  test('The cup rests at the mouth between the approach and retreat', () {
+    const camera = CafeCamera.entrance;
+    CafePoint at(double progress) => cafeHeldPoint(
+      camera,
+      CafeItemType.cup,
+      CafeUseFrame(
+        'desk.window.cup',
+        CafeUseKind.sip,
+        progress: progress,
+        held: true,
+      ),
+    );
+    expect((at(.40) - at(.60)).length, lessThan(1e-6));
+    expect((at(.20) - at(.40)).length, greaterThan(.02));
+    expect((at(.85) - at(.60)).length, greaterThan(.02));
   });
 
   test(

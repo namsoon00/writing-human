@@ -6,6 +6,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../cafe/cafe_space.dart';
+
 /// Centerlines authored for the bundled Writing Human typeface. Coordinates
 /// are in font units from the glyph's baseline.
 class CafeInkStroke {
@@ -57,6 +59,7 @@ class CafeInkStroke {
     Rect viewport,
     double progress, {
     ui.Image? deskPen,
+    CafeDeskPen? penKind,
   }) {
     final boxes = _glyph.getBoxesForSelection(
       TextSelection(baseOffset: 0, extentOffset: _glyph.plainText.length),
@@ -118,13 +121,60 @@ class CafeInkStroke {
     canvas.restore();
     if (tip != null) {
       final contact = baseline + tip * scale;
-      if (deskPen == null) {
+      if (deskPen != null) {
+        paintDeskPen(canvas, deskPen, contact, viewport: viewport, lift: lift);
+      } else if (penKind == CafeDeskPen.pencil ||
+          penKind == CafeDeskPen.ballpoint) {
+        paintAlternatePen(
+          canvas,
+          penKind!,
+          contact,
+          viewport: viewport,
+          lift: lift,
+        );
+      } else {
         canvas.clipRect(viewport);
         _paintNib(canvas, contact, scale * 1000, progress);
-      } else {
-        paintDeskPen(canvas, deskPen, contact, viewport: viewport, lift: lift);
       }
     }
+    canvas.restore();
+  }
+
+  static void paintAlternatePen(
+    Canvas canvas,
+    CafeDeskPen kind,
+    Offset contact, {
+    required Rect viewport,
+    double lift = 0,
+  }) {
+    final pencil = kind == CafeDeskPen.pencil;
+    canvas.save();
+    canvas.clipRect(viewport.inflate(8));
+    canvas.translate(contact.dx, contact.dy - lift * 3);
+    canvas.rotate(.70);
+    final fill = Paint();
+    final shaft = RRect.fromRectAndRadius(
+      const Rect.fromLTRB(9, -3, 32, 3),
+      const Radius.circular(1.8),
+    );
+    canvas.drawRRect(
+      shaft,
+      fill..color = pencil ? const Color(0xff6e8267) : const Color(0xff514e55),
+    );
+    final point = Path()
+      ..moveTo(0, 0)
+      ..lineTo(10, -3)
+      ..lineTo(10, 3)
+      ..close();
+    canvas.drawPath(
+      point,
+      fill..color = pencil ? const Color(0xffcdaa7e) : const Color(0xffb4afaa),
+    );
+    canvas.drawCircle(
+      Offset.zero,
+      pencil ? 1 : 1.15,
+      fill..color = const Color(0xff393530),
+    );
     canvas.restore();
   }
 

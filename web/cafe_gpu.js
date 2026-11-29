@@ -36,12 +36,14 @@
   uniform int mood, lampCount, wallCount;
   uniform vec4 lamps[32], walls[12];
   uniform vec3 tint;
-  uniform float lampScale, brightness, warmth;
+  uniform float lampScale, brightness, warmth, night;
   out vec4 result;
   void main() {
     vec4 c=shade*(textured?texture(image,texcoord):vec4(1.));
     if(cutout && c.a<.34) discard;
     if(c.a<.008) discard;
+    if(lightMode>2.5) c.rgb*=tint;
+    else if(lightMode>1.5) c.rgb=mix(c.rgb,vec3(.804,.651,.455),night);
     if(lightMode<.5) {
       vec3 n=normalize(norm);
       vec3 day=normalize(vec3(-.7,.9,-.35));
@@ -105,7 +107,7 @@
     const skyTop=gl.getUniformLocation(skyProgram,'topColor'),skyBottom=gl.getUniformLocation(skyProgram,'bottomColor'),skyShift=gl.getUniformLocation(skyProgram,'shift');
     const uniform={};
     for(const n of ['eye','right','up','forward','focal','omit','image','textured','cutout','outside',
-      'mood','lampCount','wallCount','lamps','walls','tint','lampScale','brightness','warmth']) uniform[n]=gl.getUniformLocation(program,n);
+      'mood','lampCount','wallCount','lamps','walls','tint','lampScale','brightness','warmth','night']) uniform[n]=gl.getUniformLocation(program,n);
     const textures=new Map(), statics=[], dynamics=[];
     let disposed=false, lost=false, frameNumber=0;
     canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();lost=true;});
@@ -149,8 +151,10 @@
         gl.viewport(0,0,w,h);gl.clear(gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
         gl.useProgram(skyProgram);
         const mood=rooms[0].mood;
-        gl.uniform3fv(skyTop,mood===0?[.72,.83,.88]:mood===1?[.49,.58,.69]:[.40,.49,.56]);
-        gl.uniform3fv(skyBottom,mood===0?[1.,.93,.79]:mood===1?[.91,.74,.64]:[.66,.69,.67]);
+        const night=rooms[0].night??0;
+        const blend=(day,dark)=>day.map((channel,i)=>channel+(dark[i]-channel)*night);
+        gl.uniform3fv(skyTop,blend(mood===0?[.72,.83,.88]:mood===1?[.49,.58,.69]:[.40,.49,.56],[.086,.129,.224]));
+        gl.uniform3fv(skyBottom,blend(mood===0?[1.,.93,.79]:mood===1?[.91,.74,.64]:[.66,.69,.67],[.318,.325,.420]));
         gl.uniform2f(skyShift,Math.atan2(camera[9],-camera[11])*.12,camera[10]*.7);
         gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);
         gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.useProgram(program);
@@ -167,6 +171,7 @@
             gl.uniform1i(uniform.wallCount,cfg.walls.length/4);if(cfg.walls.length)gl.uniform4fv(uniform.walls,new Float32Array(cfg.walls));
             set3('tint',cfg.tint);gl.uniform1f(uniform.lampScale,cfg.lampScale);
             gl.uniform1f(uniform.brightness,cfg.brightness);gl.uniform1f(uniform.warmth,cfg.warmth);
+            gl.uniform1f(uniform.night,cfg.night??0);
           }
           const tex=textures.get(b.key.split(':')[0]);
           gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex||null);

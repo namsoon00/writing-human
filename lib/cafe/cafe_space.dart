@@ -38,6 +38,8 @@ class CafePose {
   }
 }
 
+enum CafeDeskPen { fountain, ballpoint, pencil }
+
 class CafeSpace {
   const CafeSpace({
     this.atmosphere = const CafeAtmosphere(),
@@ -86,6 +88,9 @@ class CafeSpace {
       withState(id, value > 0).copy(amounts: {...amounts, id: value});
   CafeSpace withUse(String id, bool value) => copy(uses: {...uses, id: value});
   final Map<String, int> finishes, accents;
+  CafeDeskPen get deskPen => CafeDeskPen.values[accent('desk.window.pen')];
+  CafeSpace withDeskPen(CafeDeskPen pen) =>
+      withAccent('desk.window.pen', pen.index);
   final Map<String, bool> states;
   final Map<String, double> lights;
   int finish(String id, {int fallback = 0}) => finishes[id] ?? fallback;

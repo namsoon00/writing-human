@@ -217,7 +217,14 @@ extension _IndividualCafeItems on CafeWorld {
       () {
         final start = faces.length;
         if (fountain) {
-          _fountainPen(x, y, z);
+          switch (space.deskPen) {
+            case CafeDeskPen.fountain:
+              _fountainPen(x, y, z);
+            case CafeDeskPen.ballpoint:
+              _ballpointPen(x, y - .005, z);
+            case CafeDeskPen.pencil:
+              _pencil(x, y - .006, z);
+          }
         } else {
           _pencil(x, y, z);
         }
@@ -231,6 +238,40 @@ extension _IndividualCafeItems on CafeWorld {
         height: math.sin(angle).abs() * .28 + math.cos(angle).abs() * .02,
       ),
     );
+  }
+
+  void _ballpointPen(double x, double y, double z) {
+    const metal = Color(0xffa8a3a0);
+    final barrel = const [
+      Color(0xff332d2f),
+      Color(0xff785548),
+      Color(0xff405875),
+    ][deskInk];
+    final sides = reducedDetail ? 8 : 12;
+    final start = faces.length;
+    CafePoint at(double dx) => CafePoint(x + dx, y, z);
+    _rod(at(-.109), at(.086), .0062, barrel, sides: sides);
+    _rod(at(-.122), at(-.105), .0035, metal, sides: sides);
+    _rod(at(.069), at(.088), .0064, metal, sides: sides);
+    box(x - .082, y + .006, z, .046, .0025, .004, metal);
+    for (var i = 0; i < sides; i++) {
+      final a = 2 * math.pi * i / sides;
+      final b = 2 * math.pi * (i + 1) / sides;
+      CafePoint ring(double dx, double r, double turn) =>
+          at(dx) + CafePoint(0, r * math.cos(turn), r * math.sin(turn));
+      quad(
+        ring(.086, .0062, a),
+        ring(.112, .0017, a),
+        ring(.112, .0017, b),
+        ring(.086, .0062, b),
+        metal,
+        doubleSided: true,
+      );
+    }
+    _rod(at(.111), at(.118), .0015, CafeWorld.dark, sides: 5);
+    for (final face in faces.skip(start)) {
+      face.part = 'pen.ballpoint';
+    }
   }
 
   void _fountainPen(double x, double y, double z) {

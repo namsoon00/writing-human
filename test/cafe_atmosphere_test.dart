@@ -26,6 +26,22 @@ class _Store extends MemoryCafeSpaceStore {
 }
 
 void main() {
+  test('Local time dims daylight and warms the lamp without motion', () {
+    CafeLightFrame at(int hour, [int minute = 0]) => CafeLightFrame(
+      seconds: 0,
+      flow: false,
+      mood: 0,
+      localTime: DateTime(2026, 11, 30, hour, minute),
+    );
+    final noon = at(12), dusk = at(18, 30), midnight = at(0);
+    expect(noon.night, 0);
+    expect(dusk.night, closeTo(.5, .01));
+    expect(midnight.night, 1);
+    expect(midnight.indoor.x, lessThan(noon.indoor.x));
+    expect(midnight.outdoor.x, lessThan(midnight.indoor.x));
+    expect(midnight.lamps, greaterThan(noon.lamps));
+  });
+
   test('Master volume scales all layers and actions, including old mixes', () {
     const mix = CafeAtmosphere(rain: .55, water: .40, leaves: .30, music: .18);
     CafeSoundFrame frame(CafeAtmosphere value) => CafeSoundFrame.at(
@@ -427,17 +443,18 @@ void main() {
   );
 
   testWidgets(
-    'Light clock pauses offscreen/background and honors reduced motion',
+    'The room follows local time on visible ticks and after resuming',
     (tester) async {
       final c = CafeViewController();
       final visible = ValueNotifier(true);
+      var now = DateTime(2026, 11, 30, 17);
       await tester.pumpWidget(
         MaterialApp(
           home: ValueListenableBuilder<bool>(
             valueListenable: visible,
             builder: (_, value, _) => TickerMode(
               enabled: value,
-              child: CafeScene(controller: c),
+              child: CafeScene(controller: c, clock: () => now),
             ),
           ),
         ),
@@ -448,24 +465,34 @@ void main() {
                   .firstWhere((w) => w.painter is CafeRenderer)
                   .painter!
               as CafeRenderer;
-      await tester.pump(const Duration(seconds: 8));
-      expect(painter().lightTime, 8);
+      expect(painter().localTime, now);
+      now = DateTime(2026, 11, 30, 18);
+      await tester.pump(const Duration(minutes: 1));
+      expect(painter().localTime, now);
       visible.value = false;
       await tester.pump();
-      await tester.pump(const Duration(seconds: 8));
-      expect(painter().lightTime, 8);
+      final beforeHidden = now;
+      now = DateTime(2026, 11, 30, 19);
+      await tester.pump(const Duration(minutes: 1));
+      expect(painter().localTime, beforeHidden);
       visible.value = true;
       await tester.pump();
+      expect(painter().localTime, now);
+
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       await tester.pump();
-      await tester.pump(const Duration(seconds: 8));
-      expect(painter().lightTime, 8);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final beforeBackground = now;
+      now = DateTime(2026, 11, 30, 20);
+      await tester.pump(const Duration(minutes: 1));
+      expect(painter().localTime, beforeBackground);
       tester.platformDispatcher.accessibilityFeaturesTestValue =
           const FakeAccessibilityFeatures(disableAnimations: true);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();
-      await tester.pump(const Duration(seconds: 8));
-      expect(painter().lightTime, 8);
+      expect(painter().localTime, now);
+      now = DateTime(2026, 11, 30, 21);
+      await tester.pump(const Duration(minutes: 1));
+      expect(painter().localTime, now);
       tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
       await end(tester);
       visible.dispose();

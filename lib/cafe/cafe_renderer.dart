@@ -137,6 +137,7 @@ class CafeRenderer extends CustomPainter {
     this.letterAtlas,
     this.time = 0,
     this.lightTime = 0,
+    this.localTime,
     this.teaFilled = false,
     this.bellAt,
     this.teaAt,
@@ -195,8 +196,10 @@ class CafeRenderer extends CustomPainter {
   ]);
   final double time;
   final double lightTime;
+  final DateTime? localTime;
   late final _lightFrame = CafeLightFrame(
     seconds: lightTime,
+    localTime: localTime,
     flow: world.space.atmosphere.flow,
     mood: world.space.home.mood,
   );
@@ -465,6 +468,21 @@ class CafeRenderer extends CustomPainter {
   Color _light(CafeFace face, int i, bool textured, double specular) {
     if (face.vertexColors != null) return face.vertexColors![i];
 
+    if (face.plantImage && _lightFrame.night > 0) {
+      final tint = _lightFrame.outdoor;
+      return face.color.withValues(
+        red: face.color.r * tint.x,
+        green: face.color.g * tint.y,
+        blue: face.color.b * tint.z,
+      );
+    }
+    if (face.part == 'city.window') {
+      return Color.lerp(
+        face.color,
+        const Color(0xffcda674),
+        _lightFrame.night,
+      )!;
+    }
     if (face.unlit && !face.sign) {
       if (world.courtyard && face.layer == -1) {
         return Color.lerp(
@@ -565,15 +583,25 @@ class CafeRenderer extends CustomPainter {
     if (world.courtyard) {
       final mood = world.space.home.mood;
       final dusk = _lightFrame.dusk;
-      final top = Color.lerp(
+      final daylightTop = Color.lerp(
         mood == 0 ? const Color(0xffbdd0d7) : const Color(0xff617a89),
         const Color(0xff536b7b),
         dusk * .7,
       )!;
-      final horizon = Color.lerp(
+      final daylightHorizon = Color.lerp(
         mood == 0 ? const Color(0xfff4e4c9) : const Color(0xffb7b2a4),
         const Color(0xffb59b87),
         dusk * .6,
+      )!;
+      final top = Color.lerp(
+        daylightTop,
+        const Color(0xff162139),
+        _lightFrame.night,
+      )!;
+      final horizon = Color.lerp(
+        daylightHorizon,
+        const Color(0xff51536b),
+        _lightFrame.night,
       )!;
       canvas.drawRect(
         clip,
@@ -788,7 +816,7 @@ class CafeRenderer extends CustomPainter {
       final specular = _specular(face);
       final key = (
         identityHashCode(world),
-        _lightFrame.seconds,
+        localTime == null ? _lightFrame.seconds : _lightFrame.night,
         polygon is _SceneFace &&
                 polygon.movingShadow &&
                 !world.courtyard &&
@@ -1049,6 +1077,7 @@ class CafeRenderer extends CustomPainter {
         sign: sign,
         time: time,
         lightTime: lightTime,
+        localTime: localTime,
         teaFilled: teaFilled,
         bellAt: bellAt,
         teaAt: teaAt,
@@ -1134,6 +1163,7 @@ class CafeRenderer extends CustomPainter {
       oldDelegate.viewportClip != viewportClip ||
       oldDelegate.time != time ||
       oldDelegate.lightTime != lightTime ||
+      oldDelegate.localTime != localTime ||
       oldDelegate.teaFilled != teaFilled ||
       oldDelegate.bellAt != bellAt ||
       oldDelegate.teaAt != teaAt ||

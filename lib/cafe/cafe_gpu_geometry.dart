@@ -128,7 +128,11 @@ class CafeGpuGeometry {
             c.g,
             c.b,
             c.a,
-            f.unlit || f.vertexColors != null
+            f.plantImage
+                ? 3
+                : f.part == 'city.window'
+                ? 2
+                : f.unlit || f.vertexColors != null
                 ? 1
                 : f.surface == CafeSurface.paper
                 ? -1
@@ -209,6 +213,7 @@ class CafeGpuGeometry {
     return {
       'outside': world.courtyard,
       'mood': world.space.home.mood,
+      'night': p._lightFrame.night,
       'lamps': lamps(world.pendantLights, world.pendantGains, 32),
       'walls': lamps(world.wallLights, world.wallGains, 12),
       'tint': [t.x, t.y, t.z],

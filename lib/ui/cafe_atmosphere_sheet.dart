@@ -111,7 +111,7 @@ class _CafeAtmosphereSheetState extends State<CafeAtmosphereSheet> {
                     activeTrackColor: brandInk,
                     contentPadding: EdgeInsets.zero,
                     key: const ValueKey('cafe-light-flow'),
-                    title: const Text('천천히 흐르는 빛'),
+                    title: const Text('흔들리는 잎 그림자'),
                     value: draft.flow,
                     onChanged: busy ? null : (v) => save(draft.copy(flow: v)),
                   ),

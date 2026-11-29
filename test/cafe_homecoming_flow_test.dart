@@ -229,14 +229,12 @@ void main() {
       final returned = tester
           .widget<CafeScene>(find.byType(CafeScene))
           .controller;
+      expect(returned, same(scene));
       expect(returned.seat, CafeSeat.shared);
       expect(returned.viewCamera, same(returned.camera));
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
       await tester.pumpAndSettle();
-      expect(tester.widget<TextField>(editor).controller!.text, saved.text);
-
-      await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
-      await tester.pumpAndSettle();
+      expect(find.text('책장'), findsOneWidget);
       final practice = find.byKey(const ValueKey('shelf-practice-book'));
       await tester.ensureVisible(practice);
       await tester.tap(practice);
@@ -362,21 +360,24 @@ void main() {
         await tester.pumpAndSettle();
       }
 
+      const lamp = 'lamp.desk.window';
+      expect((await store.room.load()).state(lamp), isTrue);
+      await touchObject(lamp);
+      expect((await store.room.load()).state(lamp), isFalse);
+      expect(find.byKey(const ValueKey('cafe-use-controls')), findsNothing);
+      await touchObject(lamp);
+      expect((await store.room.load()).state(lamp), isTrue);
+
       const cup = 'desk.window.cup';
       await touchObject(cup);
-      expect(find.text('차 따르기'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('cafe-use-refill')));
-      await tester.pumpAndSettle();
       expect((await store.room.load()).amount(cup, fallback: 0), 3);
       final beforeSip = tester.widget<CafeScene>(cafe).controller.viewCamera;
-      await tester.tap(find.byKey(const ValueKey('cafe-use-sip')));
-      await tester.pumpAndSettle();
+      await touchObject(cup);
       final afterSip = tester.widget<CafeScene>(cafe).controller;
       expect(afterSip.heldId, isNull);
       expect(afterSip.viewCamera, same(beforeSip));
       expect((await store.room.load()).amount(cup, fallback: 0), 2);
-      await tester.tap(find.byTooltip('물건 사용 닫기'));
-      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('cafe-use-controls')), findsNothing);
 
       final desk = tester.widget<CafeScene>(cafe).controller;
       final size = tester.getSize(cafe);
@@ -398,11 +399,18 @@ void main() {
           );
       await tester.tapAt(tester.getTopLeft(cafe) + besidePen);
       await tester.pumpAndSettle();
-      expect(find.text('만년필 고르기'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('cafe-desk-pen-2')));
+      expect(find.text('필기구 고르기'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('cafe-desk-kind-ballpoint')));
+      final blue = find.byKey(const ValueKey('cafe-desk-pen-2'));
+      await tester.ensureVisible(blue);
+      await tester.tap(blue);
+      await tester.tap(find.byKey(const ValueKey('cafe-desk-pen-confirm')));
       await tester.pumpAndSettle();
       expect((await store.load()).style.penIndex, 2);
-      expect(tester.widget<CafeScene>(cafe).controller.world.deskInk, 2);
+      expect((await store.room.load()).deskPen, CafeDeskPen.ballpoint);
+      final world = tester.widget<CafeScene>(cafe).controller.world;
+      expect(world.deskInk, 2);
+      expect(world.faces.any((f) => f.part == 'pen.ballpoint'), isTrue);
 
       await touchObject('desk.window.sourceBook');
       final query = find.byKey(const ValueKey('source-catalog-query'));
@@ -551,7 +559,13 @@ void main() {
         after.pages.firstWhere((page) => page.id == before.activePageId).text,
         before.activePage!.text,
       );
-      await _desk(tester);
+      await tester.tap(find.byKey(_roomReturnKey));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<CafeScene>(find.byType(CafeScene)).deskSource!.text,
+        original.text,
+      );
+      await _begin(tester);
       expect(
         tester.widget<TextField>(editor).controller!.text,
         '오늘 읽은 앨리스의 첫 구절',

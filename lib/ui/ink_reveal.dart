@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
+import '../cafe/cafe_space.dart';
 import 'cafe_ink_stroke.dart';
 import 'editable_geometry.dart';
 
@@ -17,6 +18,7 @@ class InkReveal extends StatefulWidget {
     required this.enabled,
     this.strokeStyle,
     this.tabletop = false,
+    this.penKind,
     required this.child,
   });
 
@@ -25,6 +27,7 @@ class InkReveal extends StatefulWidget {
   final bool enabled;
   final TextStyle? strokeStyle;
   final bool tabletop;
+  final CafeDeskPen? penKind;
   final Widget child;
 
   @override
@@ -46,7 +49,11 @@ class _InkRevealState extends State<InkReveal>
   ui.Image? _deskPen;
 
   Future<void> _loadDeskPen() async {
-    if (!widget.tabletop || _deskPen != null) return;
+    if (!widget.tabletop ||
+        (widget.penKind != null && widget.penKind != CafeDeskPen.fountain) ||
+        _deskPen != null) {
+      return;
+    }
     try {
       final bytes = await rootBundle.load('assets/images/fountain-pen.png');
       final codec = await ui.instantiateImageCodec(
@@ -199,7 +206,12 @@ class _InkRevealState extends State<InkReveal>
     final paths = _paths?[glyph];
     if (glyph.trim().isEmpty || glyph.characters.length != 1) return;
     final style = widget.strokeStyle;
-    if ((paths == null || style == null) && _deskPen == null) return;
+    if ((paths == null || style == null) &&
+        _deskPen == null &&
+        widget.penKind != CafeDeskPen.ballpoint &&
+        widget.penKind != CafeDeskPen.pencil) {
+      return;
+    }
     _range = TextRange(start: start, end: end);
     if (style != null && paths != null) {
       _stroke = CafeInkStroke(
@@ -247,6 +259,7 @@ class _InkRevealState extends State<InkReveal>
             ? _deskPen
             : null,
         tabletop: widget.tabletop,
+        penKind: widget.penKind,
         progress: _ink.value,
         opacity: range != null && _stroke != null
             ? .25 + .75 * Curves.easeInCubic.transform(_ink.value)
@@ -264,6 +277,7 @@ class _InkPaint extends SingleChildRenderObjectWidget {
     required this.stroke,
     required this.deskPen,
     required this.tabletop,
+    required this.penKind,
     required this.progress,
     super.child,
   });
@@ -272,14 +286,30 @@ class _InkPaint extends SingleChildRenderObjectWidget {
   final CafeInkStroke? stroke;
   final ui.Image? deskPen;
   final bool tabletop;
+  final CafeDeskPen? penKind;
 
   @override
-  _RenderInkPaint createRenderObject(BuildContext context) =>
-      _RenderInkPaint(range, opacity, stroke, deskPen, tabletop, progress);
+  _RenderInkPaint createRenderObject(BuildContext context) => _RenderInkPaint(
+    range,
+    opacity,
+    stroke,
+    deskPen,
+    tabletop,
+    penKind,
+    progress,
+  );
 
   @override
   void updateRenderObject(BuildContext context, _RenderInkPaint renderObject) {
-    renderObject.update(range, opacity, stroke, deskPen, tabletop, progress);
+    renderObject.update(
+      range,
+      opacity,
+      stroke,
+      deskPen,
+      tabletop,
+      penKind,
+      progress,
+    );
   }
 }
 
@@ -290,6 +320,7 @@ class _RenderInkPaint extends RenderProxyBox {
     this._stroke,
     this._deskPen,
     this._tabletop,
+    this._penKind,
     this._progress,
   );
 
@@ -298,6 +329,7 @@ class _RenderInkPaint extends RenderProxyBox {
   CafeInkStroke? _stroke;
   ui.Image? _deskPen;
   bool _tabletop;
+  CafeDeskPen? _penKind;
   static final _solidInkMask = ui.Gradient.linear(
     Offset.zero,
     const Offset(1, 0),
@@ -313,6 +345,7 @@ class _RenderInkPaint extends RenderProxyBox {
     CafeInkStroke? stroke,
     ui.Image? deskPen,
     bool tabletop,
+    CafeDeskPen? penKind,
     double progress,
   ) {
     if (_range == range &&
@@ -320,6 +353,7 @@ class _RenderInkPaint extends RenderProxyBox {
         _stroke == stroke &&
         _deskPen == deskPen &&
         _tabletop == tabletop &&
+        _penKind == penKind &&
         _progress == progress) {
       return;
     }
@@ -329,6 +363,7 @@ class _RenderInkPaint extends RenderProxyBox {
     _stroke = stroke;
     _deskPen = deskPen;
     _tabletop = tabletop;
+    _penKind = penKind;
     _progress = progress;
     markNeedsPaint();
   }
@@ -396,6 +431,15 @@ class _RenderInkPaint extends RenderProxyBox {
               offset & size,
               _progress,
               deskPen: deskPen,
+              penKind: _penKind,
+            );
+          } else if (_penKind == CafeDeskPen.pencil ||
+              _penKind == CafeDeskPen.ballpoint) {
+            CafeInkStroke.paintAlternatePen(
+              context.canvas,
+              _penKind!,
+              offset + Offset(sweepX, rect.bottom - rect.height * .22),
+              viewport: offset & size,
             );
           } else if (deskPen != null) {
             CafeInkStroke.paintDeskPen(

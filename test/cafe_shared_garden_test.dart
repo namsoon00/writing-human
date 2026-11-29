@@ -4,6 +4,7 @@ import 'package:writing_human/cafe/cafe_camera.dart';
 import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_view_controller.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
+import 'package:writing_human/cafe/cafe_yard.dart';
 import 'package:writing_human/cafe/cafe_world.dart';
 
 Future<ui.Image> render(
@@ -26,6 +27,28 @@ Future<ui.Image> render(
 }
 
 void main() {
+  test(
+    'The skyline is shared by the window and yard, outside its walking bounds',
+    () {
+      final room = CafeWorld();
+      final yard = room.linkedWorld;
+      final buildings = yard.faces.where((f) => f.part == 'city.building');
+      expect(buildings, isNotEmpty);
+      expect(
+        buildings.every(
+          (f) => f.points.every(
+            (point) => !CafeYard.bounds.contains(Offset(point.x, point.z)),
+          ),
+        ),
+        isTrue,
+      );
+      expect(yard.faces.any((f) => f.part == 'city.window'), isTrue);
+      expect(yard.linkedWorld, same(room));
+      expect(room.validateLayout(), isNull);
+      expect(yard.validateLayout(), isNull);
+    },
+  );
+
   TestWidgetsFlutterBinding.ensureInitialized();
   test(
     'Entering the garden visits the exact world seen through the windows',

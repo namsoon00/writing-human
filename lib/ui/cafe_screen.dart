@@ -15,6 +15,7 @@ import '../cafe/cafe_view_controller.dart';
 import '../data/model.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'cafe_scene.dart';
+import 'cafe_desk.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
 
@@ -63,7 +64,8 @@ class CafeScreen extends StatefulWidget {
   final bool deskBookmark;
   final int deskInk;
   final Future<CafeSentence?> Function(BuildContext)? onChooseDeskBook;
-  final Future<bool> Function(BuildContext)? onChooseDeskPen;
+  final Future<CafeDeskPen?> Function(BuildContext, CafeDeskPen)?
+  onChooseDeskPen;
   final bool showWritingReturn;
   final Future<bool> Function(CafeSeat seat, String? bookId) onWrite;
   final VoidCallback onLeave, onRetry;
@@ -549,6 +551,7 @@ class _CafeScreenState extends State<CafeScreen> {
       if (roomDirty && !await _saveRoom()) return;
       final okay = await widget.onTranscribe!(view.seat!, bookId, sentence);
       if (okay) {
+        await _reloadFocusMusic();
         retrySentence = null;
       } else if (mounted) {
         setState(() {
@@ -726,44 +729,75 @@ class _CafeScreenState extends State<CafeScreen> {
     setState(() => dialogOpen = true);
     try {
       await Navigator.of(context).push<void>(
-        paperPanelRoute(
-          (_) => PaperPanel(
-            color: originalPanelColor,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: PaperPanelHeader(
-                    source.title,
-                    backLabel: '카페',
-                    allowWritingReturn: false,
-                  ),
-                ),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
-                    children: [
-                      Text(
-                        source.text,
-                        key: const ValueKey('cafe-desk-source'),
-                        style: const TextStyle(fontSize: 22, height: 1.75),
-                      ),
-                      if (source.citation.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 16),
-                          child: Text(
-                            source.citation,
-                            style: const TextStyle(color: muted, height: 1.6),
+        cafeDeskRoute(
+          (_) => CafeDesk(
+            child: SafeArea(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: SizedBox(
+                  width: 600,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: const Color(0xfff8f2e6),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            child: PaperPanelHeader(
+                              source.title,
+                              backLabel: '책상',
+                              allowWritingReturn: false,
+                            ),
                           ),
                         ),
-                    ],
+                        const SizedBox(height: 10),
+                        Expanded(
+                          child: CafeDeskBook(
+                            original: true,
+                            paper: const Color(0xfff8f2e6),
+                            child: ListView(
+                              padding: const EdgeInsets.fromLTRB(
+                                32,
+                                28,
+                                32,
+                                32,
+                              ),
+                              children: [
+                                SelectableText(
+                                  source.text,
+                                  key: const ValueKey('cafe-desk-source'),
+                                  style: const TextStyle(
+                                    fontSize: 22,
+                                    height: 1.75,
+                                  ),
+                                ),
+                                if (source.citation.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 16),
+                                    child: Text(
+                                      source.citation,
+                                      style: const TextStyle(
+                                        color: muted,
+                                        height: 1.6,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ],
+              ),
             ),
           ),
-          color: originalPanelColor,
         ),
       );
     } finally {
@@ -791,9 +825,14 @@ class _CafeScreenState extends State<CafeScreen> {
             calmHint = null;
           });
         }
-      } else if (await widget.onChooseDeskPen?.call(context) == false &&
-          mounted) {
-        setState(() => calmHint = '만년필을 저장하지 못했어요. 다시 저장해 주세요.');
+      } else {
+        final chosen = await widget.onChooseDeskPen?.call(
+          context,
+          view.space.deskPen,
+        );
+        if (mounted && chosen != null && chosen != view.space.deskPen) {
+          await _storeUse(view.space.withDeskPen(chosen));
+        }
       }
     } finally {
       if (mounted) setState(() => dialogOpen = false);
@@ -816,7 +855,8 @@ class _CafeScreenState extends State<CafeScreen> {
     if (object == null) return false;
     if (view.atWindowDesk) {
       if (id == 'desk.window.cup' && view.heldId == null) {
-        view.inspect(view.contextId == id ? null : id);
+        view.inspect(null);
+        unawaited(_useDeskCup(id));
         return true;
       }
       if (id == 'desk.window.pen' && widget.onChooseDeskPen != null) {
@@ -867,6 +907,12 @@ class _CafeScreenState extends State<CafeScreen> {
     if ((object.pivot - view.camera.position).length > 2.0 &&
         view.heldId != id) {
       return false;
+    }
+    if (object.type == CafeItemType.lamp ||
+        (view.atWindowDesk && object.type == CafeItemType.vase)) {
+      view.inspect(null);
+      unawaited(_useItem(id));
+      return true;
     }
     if (const {
       CafeItemType.cup,
@@ -973,9 +1019,7 @@ class _CafeScreenState extends State<CafeScreen> {
           view.inspect(id);
         }
       case CafeItemType.lamp:
-        if (await _gesture(id, CafeUseKind.touch)) {
-          await _storeUse(view.space.withState(id, !view.space.state(id)));
-        }
+        await _storeUse(view.space.withState(id, !view.space.state(id)));
       case CafeItemType.plant:
         view.inspect(id);
         setState(
@@ -1010,6 +1054,14 @@ class _CafeScreenState extends State<CafeScreen> {
     return view.seat;
   }
 
+  Future<void> _useDeskCup(String id) async {
+    if (view.space.amount(id, fallback: 0) == 0) {
+      await _refill(id);
+    } else if (await _gesture(id, CafeUseKind.pickUp)) {
+      await _drink(id);
+    }
+  }
+
   Future<void> _drink(String id) async {
     final obj = view.world.objects[id]!;
     final amount = view.space.amount(id, fallback: obj.defaultState ? 3 : 0);
@@ -1020,10 +1072,10 @@ class _CafeScreenState extends State<CafeScreen> {
     if (await _gesture(id, CafeUseKind.sip)) {
       if (view.atWindowDesk && id == 'desk.window.cup') {
         if (!await _putDown() || !mounted) return;
-        view.inspect(id);
+        view.inspect(null);
       }
       await _storeUse(view.space.withAmount(id, amount - 1));
-      if (mounted) {
+      if (mounted && !(view.atWindowDesk && id == 'desk.window.cup')) {
         setState(
           () => calmHint = amount == 1
               ? '차를 다 마셨어요. 다시 따를 수 있어요.'
@@ -1037,7 +1089,9 @@ class _CafeScreenState extends State<CafeScreen> {
     if (await _gesture(id, CafeUseKind.refill)) {
       if (id == 'garden.cup') view.pourTea();
       await _storeUse(view.space.withAmount(id, 3));
-      if (mounted) setState(() => calmHint = '따뜻한 차를 채웠어요.');
+      if (mounted && !(view.atWindowDesk && id == 'desk.window.cup')) {
+        setState(() => calmHint = '따뜻한 차를 채웠어요.');
+      }
     }
   }
 
@@ -1671,6 +1725,13 @@ class _CafeScreenState extends State<CafeScreen> {
   void didUpdateWidget(CafeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.deskInk != oldWidget.deskInk) view.changeDeskInk(widget.deskInk);
+    if (widget.deskBookmark != oldWidget.deskBookmark) {
+      view.changeDeskBookmark(widget.deskBookmark);
+    }
+    if (widget.preparedOriginal != oldWidget.preparedOriginal &&
+        widget.preparedOriginal?.text != _deskSentence?.text) {
+      _deskSentence = null;
+    }
     if (oldWidget.saveFailed && !widget.saveFailed) {
       error = null;
       final sentence = retrySentence;
@@ -1814,6 +1875,21 @@ class _CafeScreenState extends State<CafeScreen> {
     }
   }
 
+  Future<void> _reloadFocusMusic() async {
+    final store = widget.spaceStore;
+    if (store == null || !mounted) return;
+    final latest = await store.load();
+    if (!mounted || latest.focusMusicEnabled == view.space.focusMusicEnabled) {
+      return;
+    }
+    view.applySpace(
+      view.space.copy(focusMusicEnabled: latest.focusMusicEnabled),
+      validate: false,
+      preserveCamera: true,
+    );
+    savedRoom = savedRoom.copy(focusMusicEnabled: latest.focusMusicEnabled);
+  }
+
   Future<void> _write() async {
     if (!await _putDown() || !mounted) return;
     final seat = view.seat;
@@ -1844,6 +1920,7 @@ class _CafeScreenState extends State<CafeScreen> {
       }
       if (roomDirty && !await _saveRoom()) return;
       final opened = await widget.onWrite(seat, bookId);
+      if (opened) await _reloadFocusMusic();
       if (mounted && !opened) setState(() => error = '글을 열지 못했어요. 다시 눌러 주세요.');
     } catch (_) {
       if (mounted) setState(() => error = '글을 열지 못했어요. 다시 눌러 주세요.');
@@ -2164,7 +2241,7 @@ class _CafeScreenState extends State<CafeScreen> {
           children: [
             CafeScene(
               controller: view,
-              moment: moment,
+              moment: widget.moment,
               deskSource: compactDesk ? _preparedOriginal : null,
               deskAction: compactDesk && _showArrival
                   ? _preparedWrite(atDesk: true)
@@ -2205,104 +2282,131 @@ class _CafeScreenState extends State<CafeScreen> {
                     children: [
                       DecoratedBox(
                         decoration: BoxDecoration(
-                          color: const Color(0xeefaf5eb),
+                          color: compactDesk
+                              ? Colors.transparent
+                              : const Color(0xeefaf5eb),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          child: Row(
-                            children: [
-                              IconButton(
-                                tooltip:
-                                    PaperNavigationScope.maybeOf(
-                                      context,
-                                    )?.parentLabel(context) ??
-                                    '뒤로',
-                                key: const ValueKey('paper-back'),
-                                onPressed: opening || widget.saveFailed
-                                    ? null
-                                    : _requestClose,
-                                icon: const Icon(
-                                  Icons.arrow_back,
-                                  color: brandInk,
-                                ),
-                              ),
-                              if (compactDesk)
+                        child: IconButtonTheme(
+                          data: IconButtonThemeData(
+                            style: compactDesk
+                                ? IconButton.styleFrom(
+                                    backgroundColor: const Color(0xd9faf5eb),
+                                  )
+                                : null,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: Row(
+                              children: [
                                 IconButton(
-                                  tooltip: '공간 안내',
-                                  onPressed: canGuide ? _guide : null,
-                                  icon: const Icon(
-                                    Icons.more_horiz,
-                                    color: brandInk,
-                                  ),
-                                ),
-                              if (!compactDesk &&
-                                  widget.showWritingReturn &&
-                                  !editing &&
-                                  !roomSaving &&
-                                  !widget.saveFailed)
-                                PaperWritingReturn(
-                                  enabled:
-                                      !opening && !roomDirty && !view.using,
-                                ),
-                              Expanded(
-                                child: Text(
-                                  view.inCourtyard ? '고요한 뜰' : '필사 카페',
-                                  textAlign: TextAlign.center,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: brandInk,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                              ),
-                              if (!compactDesk)
-                                IconButton(
-                                  tooltip: editing
-                                      ? '\uAFB8\uBBF8\uAE30 \uC644\uB8CC'
-                                      : '\uACF5\uAC04 \uAFB8\uBBF8\uAE30',
-                                  key: const ValueKey('room-edit'),
-                                  onPressed:
-                                      roomLoading ||
-                                          roomLoadFailed ||
-                                          roomSaving ||
-                                          view.travelling ||
-                                          view.using
+                                  tooltip:
+                                      PaperNavigationScope.maybeOf(
+                                        context,
+                                      )?.parentLabel(context) ??
+                                      '뒤로',
+                                  key: const ValueKey('paper-back'),
+                                  onPressed: opening || widget.saveFailed
                                       ? null
-                                      : editing
-                                      ? _finishRoom
-                                      : _editRoom,
-                                  icon: Icon(
-                                    editing
-                                        ? Icons.check
-                                        : Icons.brush_outlined,
+                                      : _requestClose,
+                                  icon: const Icon(
+                                    Icons.arrow_back,
                                     color: brandInk,
                                   ),
                                 ),
-                              if (compactDesk) const SizedBox(width: 48),
-                              if (compactDesk)
-                                IconButton(
-                                  key: const ValueKey('cafe-stand'),
-                                  tooltip: '일어나 둘러보기',
-                                  onPressed: showStand && !opening
-                                      ? _standUp
-                                      : null,
-                                  icon: const Icon(
-                                    Icons.directions_walk,
-                                    color: brandInk,
+                                if (compactDesk)
+                                  IconButton(
+                                    tooltip: '공간 안내',
+                                    onPressed: canGuide ? _guide : null,
+                                    icon: const Icon(
+                                      Icons.more_horiz,
+                                      color: brandInk,
+                                    ),
                                   ),
-                                )
-                              else
-                                IconButton(
-                                  tooltip: '공간 안내',
-                                  onPressed: canGuide ? _guide : null,
-                                  icon: const Icon(
-                                    Icons.explore_outlined,
-                                    color: brandInk,
+                                if (!compactDesk &&
+                                    widget.showWritingReturn &&
+                                    !editing &&
+                                    !roomSaving &&
+                                    !widget.saveFailed)
+                                  PaperWritingReturn(
+                                    enabled:
+                                        !opening && !roomDirty && !view.using,
+                                  ),
+                                Expanded(
+                                  child: Center(
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(14),
+                                        color: compactDesk
+                                            ? const Color(0xd9faf5eb)
+                                            : Colors.transparent,
+                                      ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 5,
+                                        ),
+                                        child: Text(
+                                          view.inCourtyard ? '고요한 뜰' : '필사 카페',
+                                          textAlign: TextAlign.center,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: brandInk,
+                                            fontSize: 14,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
-                            ],
+                                if (!compactDesk)
+                                  IconButton(
+                                    tooltip: editing
+                                        ? '\uAFB8\uBBF8\uAE30 \uC644\uB8CC'
+                                        : '\uACF5\uAC04 \uAFB8\uBBF8\uAE30',
+                                    key: const ValueKey('room-edit'),
+                                    onPressed:
+                                        roomLoading ||
+                                            roomLoadFailed ||
+                                            roomSaving ||
+                                            view.travelling ||
+                                            view.using
+                                        ? null
+                                        : editing
+                                        ? _finishRoom
+                                        : _editRoom,
+                                    icon: Icon(
+                                      editing
+                                          ? Icons.check
+                                          : Icons.brush_outlined,
+                                      color: brandInk,
+                                    ),
+                                  ),
+                                if (compactDesk) const SizedBox(width: 48),
+                                if (compactDesk)
+                                  IconButton(
+                                    key: const ValueKey('cafe-stand'),
+                                    tooltip: '일어나 둘러보기',
+                                    onPressed: showStand && !opening
+                                        ? _standUp
+                                        : null,
+                                    icon: const Icon(
+                                      Icons.directions_walk,
+                                      color: brandInk,
+                                    ),
+                                  )
+                                else
+                                  IconButton(
+                                    tooltip: '공간 안내',
+                                    onPressed: canGuide ? _guide : null,
+                                    icon: const Icon(
+                                      Icons.explore_outlined,
+                                      color: brandInk,
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                       ),

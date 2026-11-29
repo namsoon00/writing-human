@@ -1,12 +1,43 @@
 import 'package:flutter/material.dart';
 
+import '../cafe/cafe_space.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
 
-class CafeDeskPenChoice extends StatelessWidget {
-  const CafeDeskPenChoice({super.key, required this.selected});
+PageRoute<T> cafeDeskRoute<T>(WidgetBuilder builder) => PageRouteBuilder<T>(
+  transitionDuration: const Duration(milliseconds: 220),
+  reverseTransitionDuration: const Duration(milliseconds: 180),
+  pageBuilder: (context, _, _) => Scaffold(
+    backgroundColor: const Color(0xff553c2c),
+    resizeToAvoidBottomInset: false,
+    body: builder(context),
+  ),
+  transitionsBuilder: (context, animation, _, child) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    final arrival = animation.drive(CurveTween(curve: Curves.easeOutCubic));
+    return FadeTransition(
+      opacity: arrival,
+      child: ScaleTransition(
+        scale: Tween(begin: .98, end: 1.0).animate(arrival),
+        child: child,
+      ),
+    );
+  },
+);
 
-  final int selected;
+class CafeDeskPenChoice extends StatefulWidget {
+  const CafeDeskPenChoice({super.key, required this.pen, required this.ink});
+
+  final CafeDeskPen pen;
+  final int ink;
+
+  @override
+  State<CafeDeskPenChoice> createState() => _CafeDeskPenChoiceState();
+}
+
+class _CafeDeskPenChoiceState extends State<CafeDeskPenChoice> {
+  late CafeDeskPen pen = widget.pen;
+  late int ink = widget.ink;
 
   @override
   Widget build(BuildContext context) => PaperPanel(
@@ -16,29 +47,49 @@ class CafeDeskPenChoice extends StatelessWidget {
         const Padding(
           padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: PaperPanelHeader(
-            '만년필 고르기',
+            '필기구 고르기',
             backLabel: '카페',
             allowWritingReturn: false,
           ),
         ),
         Expanded(
-          child: ListView.separated(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
-            itemCount: penColors.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (context, index) => ListTile(
-              key: ValueKey('cafe-desk-pen-$index'),
-              minTileHeight: 78,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-              selected: index == selected,
-              leading: Icon(Icons.draw_outlined, color: penColors[index]),
-              title: Text(
-                const ['먹빛', '갈색', '푸른빛'][index],
-                style: TextStyle(fontSize: 21, color: penColors[index]),
-              ),
-              trailing: index == selected ? const Icon(Icons.check) : null,
-              onTap: () => Navigator.of(context).pop(index),
-            ),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(22, 14, 22, 24),
+            children: [
+              const Text('종류', style: TextStyle(color: muted)),
+              for (final kind in CafeDeskPen.values)
+                ListTile(
+                  key: ValueKey('cafe-desk-kind-${kind.name}'),
+                  leading: Icon(switch (kind) {
+                    CafeDeskPen.fountain => Icons.draw_outlined,
+                    CafeDeskPen.ballpoint => Icons.edit_outlined,
+                    CafeDeskPen.pencil => Icons.create_outlined,
+                  }),
+                  title: Text(const ['만년필', '볼펜', '연필'][kind.index]),
+                  selected: kind == pen,
+                  trailing: kind == pen ? const Icon(Icons.check) : null,
+                  onTap: () => setState(() => pen = kind),
+                ),
+              const Divider(height: 24),
+              const Text('글씨 색', style: TextStyle(color: muted)),
+              for (var i = 0; i < penColors.length; i++)
+                ListTile(
+                  key: ValueKey('cafe-desk-pen-$i'),
+                  leading: Icon(Icons.circle, size: 18, color: penColors[i]),
+                  title: Text(const ['먹빛', '갈색', '푸른빛'][i]),
+                  selected: i == ink,
+                  trailing: i == ink ? const Icon(Icons.check) : null,
+                  onTap: () => setState(() => ink = i),
+                ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+          child: FilledButton(
+            key: const ValueKey('cafe-desk-pen-confirm'),
+            onPressed: () => Navigator.of(context).pop((pen: pen, ink: ink)),
+            child: const Text('책상에 놓기'),
           ),
         ),
       ],

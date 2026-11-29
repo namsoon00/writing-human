@@ -18,11 +18,12 @@ class CafeFocusHeader extends StatefulWidget {
     required this.onCafe,
     required this.typing,
     required this.onReview,
+    this.inCafe = false,
   });
 
   final CafeSpaceStore room;
   final String title;
-  final bool typing;
+  final bool typing, inCafe;
   final VoidCallback? onBack, onCafe, onReview;
 
   @override
@@ -173,13 +174,15 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
       Row(
         children: [
           IconButton(
-            key: const ValueKey('open-bookshelf'),
-            tooltip: '책장',
+            key: ValueKey(
+              widget.inCafe ? 'cafe-return-to-room' : 'open-bookshelf',
+            ),
+            tooltip: widget.inCafe ? '책상으로 돌아가기' : '책장',
             onPressed: _changing ? null : widget.onBack,
             icon: const Icon(Icons.arrow_back),
             color: _deskControlsInk,
           ),
-          if (!widget.typing)
+          if (!widget.typing && !widget.inCafe)
             IconButton(
               key: const ValueKey('cafe-return-to-room'),
               tooltip: '카페로 돌아가기',

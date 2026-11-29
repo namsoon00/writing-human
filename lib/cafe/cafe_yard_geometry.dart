@@ -154,6 +154,72 @@ extension _FrontYardGeometry on CafeWorld {
     _target = null;
   }
 
+  // The silhouette stands beyond the retaining wall in courtyard metres.
+  // Both the window camera and the walking camera see these same buildings.
+  void _yardCity() {
+    const stone = Color(0xff9b9b96);
+    const glass = Color(0xff788a94);
+    const masonry = Color(0xffa49889);
+    const window = Color(0xff839da8);
+    final buildings = [
+      (-35.0, -38.0, 8.0, 7.0, 13.0, glass),
+      (-26.0, -49.0, 6.8, 7.5, 21.0, stone),
+      (-22.0, -31.0, 7.5, 5.0, 7.2, masonry),
+      (-14.0, -42.0, 7.0, 7.0, 15.5, glass),
+      (-9.0, -28.0, 7.5, 5.5, 6.4, stone),
+      (-3.0, -46.0, 5.0, 6.5, 22.5, glass),
+      (3.0, -31.0, 7.0, 6.8, 9.6, masonry),
+      (12.0, -43.0, 8.0, 6.0, 17.5, glass),
+      (17.0, -29.0, 5.8, 6.0, 7.8, stone),
+      (24.0, -38.0, 7.0, 8.0, 13.3, masonry),
+      (22.0, -13.0, 5.4, 9.0, 8.3, glass),
+      (-31.0, -16.0, 5.0, 8.0, 9.0, stone),
+    ];
+    for (var index = 0; index < buildings.length; index++) {
+      final (x, z, width, depth, height, color) = buildings[index];
+      final start = faces.length;
+      box(x, height / 2 - .7, z, width, height, depth, color, layer: 0);
+      box(
+        x,
+        height - .43,
+        z - .3,
+        width * .55,
+        .62,
+        depth * .58,
+        Color.lerp(color, stone, .26)!,
+        layer: 0,
+      );
+      for (final face in faces.skip(start)) {
+        face.part = 'city.building';
+      }
+      final front = z + depth / 2 + .012;
+      final floors = (height / 1.48).floor();
+      final bays = reducedDetail ? 3 : 4;
+      for (var floor = 1; floor < floors; floor++) {
+        final sill = floor * 1.36 - .45;
+        for (var bay = 0; bay < bays; bay++) {
+          final left = x - width * .40 + width * .80 * bay / bays;
+          final right = left + width * .58 / bays;
+          faces.add(
+            CafeFace(
+              [
+                CafePoint(left, sill, front),
+                CafePoint(right, sill, front),
+                CafePoint(right, sill + .73, front),
+                CafePoint(left, sill + .73, front),
+              ],
+              window,
+              layer: 0,
+              part: (floor * 17 + bay * 7 + index * 11) % 9 < 4
+                  ? 'city.window'
+                  : 'city.glass',
+            ),
+          );
+        }
+      }
+    }
+  }
+
   void _yardBoundary() {
     final random = math.Random(28112026);
     void panel(double x1, double z1, double x2, double z2) {
@@ -385,6 +451,7 @@ extension _FrontYardGeometry on CafeWorld {
     );
     _yardNaturalDetails();
     _yardBoundary();
+    _yardCity();
     _yardCafeShell();
     for (final p in [
       (-7.2, -15.8),

@@ -181,7 +181,8 @@ class CafeViewController extends ChangeNotifier {
   CafeCamera? _viewSource, _view;
   CafeWorld? _viewWorld;
   double _viewHands = -1;
-  final bool focusWindowDesk, deskBookmark, reducedDetail;
+  final bool focusWindowDesk, reducedDetail;
+  bool deskBookmark;
   bool get firstPerson => seat != null;
   bool get atWindowDesk => focusWindowDesk && seat == CafeSeat.window;
 
@@ -343,6 +344,17 @@ class CafeViewController extends ChangeNotifier {
       deskInk: world.deskInk,
       validate: validate,
       preserveCamera: preserveCamera,
+    );
+  }
+
+  void changeDeskBookmark(bool value) {
+    if (deskBookmark == value) return;
+    deskBookmark = value;
+    _applySpace(
+      space,
+      deskInk: world.deskInk,
+      validate: false,
+      preserveCamera: true,
     );
   }
 

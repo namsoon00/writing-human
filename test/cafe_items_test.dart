@@ -310,6 +310,31 @@ void main() {
     expect(saved.pendantGains.where((gain) => gain == 0), hasLength(1));
   });
 
+  test('Desk tools retain their separate ink choice and placement', () {
+    const id = 'desk.window.pen';
+    const pose = CafePose(x: .025, z: -.59);
+    final space = CafeSpace.decode(
+      const CafeSpace(
+        poses: {id: pose},
+      ).withDeskPen(CafeDeskPen.ballpoint).encode(),
+    );
+    final room = CafeWorld(space: space, deskInk: 2);
+    expect(space.deskPen, CafeDeskPen.ballpoint);
+    expect(space.pose(id).x, pose.x);
+    expect(space.pose(id).z, pose.z);
+    expect(room.deskInk, 2);
+    expect(
+      room.faces.any((f) => f.objectId == id && f.part == 'pen.ballpoint'),
+      isTrue,
+    );
+    final pencil = CafeWorld(space: space.withDeskPen(CafeDeskPen.pencil));
+    expect(pencil.objects[id]!.label, contains('연필'));
+    expect(
+      pencil.faces.where((f) => f.objectId == id && f.part == 'pen.nib'),
+      isEmpty,
+    );
+  });
+
   test(
     'Shelf books, counter tools, lamps and props are picked by their own ID',
     () {

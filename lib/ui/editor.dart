@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import '../cafe/cafe_home.dart';
+import '../cafe/cafe_space.dart';
 import '../data/model.dart';
 import '../source/original_scene.dart';
 import '../source/transcription_comparison.dart';
@@ -46,6 +47,7 @@ class PageEditor extends StatefulWidget {
     this.paperTool = PaperTool.writing,
     this.keyboardOverlap = 0,
     this.cafeFocus = false,
+    this.deskPen = CafeDeskPen.fountain,
     this.onFindOriginal,
     this.originals = const [],
     this.guidedOriginal,
@@ -54,6 +56,7 @@ class PageEditor extends StatefulWidget {
   });
   final FocusNode? focusNode;
   final bool showFirstWritingHint, cafeFocus;
+  final CafeDeskPen deskPen;
   final VoidCallback? onAddOriginal, onWriteWithoutOriginal;
   final VoidCallback? onFindOriginal;
   final ValueChanged<String>? onRemoveOriginal;
@@ -787,6 +790,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                       focus: focus,
                       enabled: style.penMotion,
                       tabletop: widget.cafeFocus,
+                      penKind: widget.cafeFocus ? widget.deskPen : null,
                       strokeStyle: showCafeStrokes ? bodyStyle : null,
                       child: TextField(
                         key: const ValueKey('page-text'),

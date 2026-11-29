@@ -697,14 +697,12 @@ class _CollectionSheetState extends State<CollectionSheet> {
                     TextButton.icon(
                       key: const ValueKey('open-cafe'),
                       onPressed: openingCafe ? null : _openCafe,
-                      icon: openingCafe
-                          ? const SizedBox.square(
-                              dimension: 15,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 1.5,
-                              ),
-                            )
-                          : const Icon(Icons.local_cafe_outlined, size: 17),
+                      icon: Icon(
+                        openingCafe
+                            ? Icons.hourglass_empty
+                            : Icons.local_cafe_outlined,
+                        size: 17,
+                      ),
                       label: Text(
                         openingCafe ? '카페 여는 중' : '필사 카페',
                         semanticsLabel: openingCafe ? '필사 카페 여는 중' : null,

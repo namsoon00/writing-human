@@ -636,6 +636,18 @@ class LibrarySettings extends StatelessWidget {
                           style.copy(writingSound: value),
                         ),
                       ),
+                      if (style.writingSound)
+                        _WritingSoundVolumeControl(
+                          percent: style.writingSoundVolume,
+                          onChanged: (value) {
+                            final current = controller.library.style;
+                            if (value != current.writingSoundVolume) {
+                              controller.setStyle(
+                                current.copy(writingSoundVolume: value),
+                              );
+                            }
+                          },
+                        ),
                       _toggle(
                         paper,
                         '잉크 반응',
@@ -682,6 +694,53 @@ class LibrarySettings extends StatelessWidget {
       );
     },
   );
+}
+
+class _WritingSoundVolumeControl extends StatefulWidget {
+  const _WritingSoundVolumeControl({
+    required this.percent,
+    required this.onChanged,
+  });
+
+  final int percent;
+  final ValueChanged<int> onChanged;
+
+  @override
+  State<_WritingSoundVolumeControl> createState() =>
+      _WritingSoundVolumeControlState();
+}
+
+class _WritingSoundVolumeControlState
+    extends State<_WritingSoundVolumeControl> {
+  int? _draft;
+
+  @override
+  Widget build(BuildContext context) {
+    final percent = _draft ?? widget.percent;
+    return Row(
+      children: [
+        const Text('음량', style: _settingsNoteStyle),
+        Expanded(
+          child: Semantics(
+            label: '글씨 쓰는 소리 음량',
+            child: Slider(
+              key: const ValueKey('writing-sound-volume'),
+              min: 0,
+              max: 100,
+              divisions: 20,
+              value: percent.toDouble(),
+              onChanged: (value) => setState(() => _draft = value.round()),
+              onChangeEnd: (value) {
+                setState(() => _draft = null);
+                widget.onChanged(value.round());
+              },
+            ),
+          ),
+        ),
+        ExcludeSemantics(child: Text('$percent%', style: _settingsNoteStyle)),
+      ],
+    );
+  }
 }
 
 const _settingsNoteStyle = TextStyle(fontSize: 14, color: muted, height: 1.4);

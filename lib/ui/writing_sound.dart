@@ -12,6 +12,7 @@ class PaperSound {
   PaperSound.pageTurn()
     : _output = PaperSoundOutput(const [PaperSoundEffect.pageTurn]);
 
+  double? writingVolume;
   final PaperSoundPlayback _output;
   PaperSoundRequest? _page;
   final _strokes = ListQueue<PaperSoundEffect>();
@@ -62,7 +63,7 @@ class PaperSound {
       return;
     }
     final effect = _strokes.removeFirst();
-    _output.play(PaperSoundRequest(effect, isCurrent));
+    _output.play(PaperSoundRequest(effect, isCurrent, volume: writingVolume));
     _timer = Timer(effect.interval + _penLift, _writeStroke);
   }
 

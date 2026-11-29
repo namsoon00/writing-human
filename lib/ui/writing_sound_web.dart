@@ -9,8 +9,7 @@ import '../audio/user_audio.dart';
 import 'paper_sound_effect.dart';
 
 class PaperSoundOutput implements PaperSoundPlayback {
-  PaperSoundOutput(List<PaperSoundEffect> effects)
-    : _volume = effects.first.volume {
+  PaperSoundOutput(List<PaperSoundEffect> effects) {
     for (final effect in effects) {
       _bytes[effect] = _readAsset(effect);
     }
@@ -19,7 +18,6 @@ class PaperSoundOutput implements PaperSoundPlayback {
     }
   }
 
-  final double _volume;
   final _session = UserAudioSession();
   final _voices = <web.AudioBufferSourceNode>{};
   final _bytes = <PaperSoundEffect, Future<ByteData?>>{};
@@ -63,7 +61,6 @@ class PaperSoundOutput implements PaperSoundPlayback {
       if (context == null) {
         context = _context = web.AudioContext();
         final gain = _gain = context.createGain();
-        gain.gain.value = _volume;
         gain.connect(context.destination);
         for (final entry in _bytes.entries) {
           unawaited(_decode(context, entry.key, entry.value));
@@ -154,7 +151,7 @@ class PaperSoundOutput implements PaperSoundPlayback {
       source.buffer = buffer;
       final gain = _gain!;
       gain.gain.cancelScheduledValues(context.currentTime);
-      gain.gain.setValueAtTime(_volume, context.currentTime);
+      gain.gain.setValueAtTime(request.volume, context.currentTime);
       source.connect(gain);
       source.onended = ((web.Event _) {
         source.disconnect();

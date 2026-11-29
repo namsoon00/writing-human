@@ -153,6 +153,7 @@ void main() {
             style.remove('pageMotion');
             style.remove('pageSound');
             style.remove('writingSound');
+            style.remove('writingSoundVolume');
             final details = style['bookDetails'] as Json;
             for (final kind in [
               BookDetailKind.recordDivider,
@@ -179,6 +180,7 @@ void main() {
         final migrated = await store.load();
         expect(await store.db.getVersion(), 15);
         expect(migrated.encode(), original.encode());
+        expect(migrated.style.writingSoundVolume, 40);
         expect(migrated.pages.single.passages, isEmpty);
         expect(migrated.pages.single.originalCitations, isEmpty);
         expect(migrated.pages.single.referenceOnly, isFalse);
@@ -222,6 +224,7 @@ void main() {
             pageMotion: false,
             pageSound: true,
             writingSound: true,
+            writingSoundVolume: 65,
           ),
         );
         final originalOnPage = c.registerOriginal(
@@ -278,6 +281,7 @@ void main() {
         expect(restored.style.pageMotion, isFalse);
         expect(restored.style.pageSound, isTrue);
         expect(restored.style.writingSound, isTrue);
+        expect(restored.style.writingSoundVolume, 65);
         expect(restored.pages.single.text, original.pages.single.text);
         expect(
           restored.pages.single.passages
@@ -316,6 +320,7 @@ void main() {
         books: [base.books.single.copy(owner: '필명', paperIndex: 3)],
         style: base.style.copy(
           pageSound: true,
+          writingSoundVolume: 75,
           bookDetails: base.style.bookDetails
               .withChoice(
                 BookDetailKind.pressedFlower,
@@ -334,6 +339,7 @@ void main() {
       expect(result.style.pageMotion, isFalse);
       expect(result.style.pageSound, isTrue);
       expect(result.style.writingSound, isTrue);
+      expect(result.style.writingSoundVolume, 75);
       expect(result.style.bookDetails.pressedFlower.toJson(), {
         'enabled': true,
         'variant': 1,

@@ -212,7 +212,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
       lastLineExtent: _lastLineExtent,
     );
     _prepareReveal();
-    if (widget.style.writingSound) _sound = PaperSound.writing();
+    _updateSound();
     _observedText = text.value;
     text.addListener(_textChanged);
     scroll.addListener(_save);
@@ -231,12 +231,9 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
     text.annotatedText = widget.page.text;
     text.marks = widget.page.pencilMarks;
     text.choice = widget.style.bookDetails.pencil;
-    if (oldWidget.style.writingSound != widget.style.writingSound) {
-      if (widget.style.writingSound) {
-        _sound = PaperSound.writing();
-      } else {
-        _closeSound();
-      }
+    if (oldWidget.style.writingSound != widget.style.writingSound ||
+        oldWidget.style.writingSoundVolume != widget.style.writingSoundVolume) {
+      _updateSound();
     }
     if (widget.reveal != null && widget.reveal != oldWidget.reveal) {
       _prepareReveal();
@@ -343,6 +340,16 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) _sound?.pause();
+  }
+
+  void _updateSound() {
+    final style = widget.style;
+    if (!style.writingSound || style.writingSoundVolume == 0) {
+      _closeSound();
+      return;
+    }
+    final volume = style.writingSoundVolume / 100;
+    (_sound ??= PaperSound.writing()).writingVolume = volume;
   }
 
   void _closeSound() {

@@ -26,11 +26,15 @@ TextEditingValue input(
 
 class _Playback implements PaperSoundPlayback {
   final played = <PaperSoundEffect>[];
+  final volumes = <double>[];
   int pauses = 0, closes = 0;
 
   @override
   void play(PaperSoundRequest request) {
-    if (request.canPlay) played.add(request.effect);
+    if (request.canPlay) {
+      played.add(request.effect);
+      volumes.add(request.volume);
+    }
   }
 
   @override
@@ -276,6 +280,8 @@ void main() {
     final sound = PaperSound.writing(playback: playback);
     sound.write([bend], () => true);
     expect(playback.played, [bend]);
+    expect(playback.volumes, [.4]);
+    sound.writingVolume = .65;
     await tester.pump(const Duration(milliseconds: 100));
     sound.write([straight, short], () => true);
     await tester.pump(const Duration(milliseconds: 195));
@@ -286,6 +292,11 @@ void main() {
     expect(playback.played, [bend, straight, short]);
     await tester.pump(const Duration(seconds: 1));
     expect(playback.played, [bend, straight, short]);
+    expect(playback.volumes, [.4, .65, .65]);
+    expect(
+      PaperSoundRequest(PaperSoundEffect.pageTurn, () => true).volume,
+      .42,
+    );
     await sound.dispose();
     expect(playback.closes, 1);
   });

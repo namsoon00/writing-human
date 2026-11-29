@@ -848,6 +848,7 @@ class WritingStyle {
     this.guides = false,
     this.penMotion = true,
     this.writingSound = false,
+    this.writingSoundVolume = defaultWritingSoundVolume,
     this.pageMotion = true,
     this.pageSound = false,
     this.favoriteBookIds = const [],
@@ -859,6 +860,8 @@ class WritingStyle {
   static const maxFontSize = 30.0;
   final bool guides, penMotion, useDevelopmentTypeface;
   final bool pageMotion, pageSound, writingSound;
+  static const defaultWritingSoundVolume = 40;
+  final int writingSoundVolume;
   final List<String> favoriteBookIds;
   final BookDetailsStyle bookDetails;
   WritingStyle copy({
@@ -870,6 +873,7 @@ class WritingStyle {
     bool? guides,
     bool? penMotion,
     bool? writingSound,
+    int? writingSoundVolume,
     bool? pageMotion,
     bool? pageSound,
     List<String>? favoriteBookIds,
@@ -884,6 +888,7 @@ class WritingStyle {
     guides: guides ?? this.guides,
     penMotion: penMotion ?? this.penMotion,
     writingSound: writingSound ?? this.writingSound,
+    writingSoundVolume: writingSoundVolume ?? this.writingSoundVolume,
     pageMotion: pageMotion ?? this.pageMotion,
     pageSound: pageSound ?? this.pageSound,
     favoriteBookIds: favoriteBookIds ?? this.favoriteBookIds,
@@ -899,6 +904,7 @@ class WritingStyle {
     'guides': guides,
     'penMotion': penMotion,
     'writingSound': writingSound,
+    'writingSoundVolume': writingSoundVolume,
     'pageMotion': pageMotion,
     'pageSound': pageSound,
     'favoriteBookIds': favoriteBookIds,
@@ -913,6 +919,7 @@ class WritingStyle {
       throw const FormatException('알 수 없는 기본 글꼴 설정 버전입니다.');
     }
     final savedTypeface = j['useDevelopmentTypeface'] as bool?;
+    final savedVolume = j['writingSoundVolume'];
     if (j.containsKey('bookDetails') && j['bookDetails'] is! Json) {
       throw const FormatException('책의 디테일 설정을 확인할 수 없습니다.');
     }
@@ -929,6 +936,9 @@ class WritingStyle {
       guides: j['guides'] as bool? ?? false,
       penMotion: j['penMotion'] as bool? ?? true,
       writingSound: j['writingSound'] as bool? ?? false,
+      writingSoundVolume: savedVolume is int
+          ? savedVolume.clamp(0, 100)
+          : defaultWritingSoundVolume,
       pageMotion: j['pageMotion'] as bool? ?? true,
       pageSound: j['pageSound'] as bool? ?? false,
       favoriteBookIds: List<String>.from(j['favoriteBookIds'] as List? ?? []),

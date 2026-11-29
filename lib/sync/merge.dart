@@ -568,6 +568,11 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
       local.style.writingSound,
       remote.style.writingSound,
     ),
+    writingSoundVolume: _field(
+      base.style.writingSoundVolume,
+      local.style.writingSoundVolume,
+      remote.style.writingSoundVolume,
+    ),
     pageMotion: _field(
       base.style.pageMotion,
       local.style.pageMotion,

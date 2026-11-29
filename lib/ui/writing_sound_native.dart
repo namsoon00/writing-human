@@ -62,7 +62,7 @@ class PaperSoundOutput implements PaperSoundPlayback {
           _stopPencil = null;
           if (revision != _revision || !request.canPlay) continue;
         }
-        final stop = await pool.start(volume: effect.volume);
+        final stop = await pool.start(volume: request.volume);
         if (isPencil) {
           if (revision == _revision) {
             _stopPencil = stop;

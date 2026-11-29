@@ -1,4 +1,6 @@
-const _pencilVolume = .4;
+import '../data/model.dart';
+
+const _pencilVolume = WritingStyle.defaultWritingSoundVolume / 100;
 
 enum PaperSoundEffect {
   pencilShort(
@@ -43,11 +45,14 @@ enum PaperSoundEffect {
 }
 
 class PaperSoundRequest {
-  PaperSoundRequest(this.effect, this.isCurrent) : _age = Stopwatch()..start();
+  PaperSoundRequest(this.effect, this.isCurrent, {double? volume})
+    : volume = volume ?? effect.volume,
+      _age = Stopwatch()..start();
 
   static const lifetime = Duration(milliseconds: 240);
 
   final PaperSoundEffect effect;
+  final double volume;
   final bool Function() isCurrent;
   final Stopwatch _age;
 

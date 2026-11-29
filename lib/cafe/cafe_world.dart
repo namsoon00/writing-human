@@ -152,12 +152,25 @@ class CafeWorld {
     this.space = const CafeSpace(),
     this.deskBookmark = false,
     this.deskInk = 0,
+    this.reducedDetail = false,
   }) {
     _buildRoom();
-    linkedWorld = CafeWorld._room(!courtyard, space, deskBookmark, deskInk);
+    linkedWorld = CafeWorld._room(
+      !courtyard,
+      space,
+      deskBookmark,
+      deskInk,
+      reducedDetail,
+    );
     linkedWorld.linkedWorld = this;
   }
-  CafeWorld._room(this.courtyard, this.space, this.deskBookmark, this.deskInk) {
+  CafeWorld._room(
+    this.courtyard,
+    this.space,
+    this.deskBookmark,
+    this.deskInk,
+    this.reducedDetail,
+  ) {
     _buildRoom();
   }
   late CafeWorld linkedWorld;
@@ -187,7 +200,7 @@ class CafeWorld {
     pitch: camera.pitch,
   );
   final CafeSpace space;
-  final bool deskBookmark;
+  final bool deskBookmark, reducedDetail;
   final int deskInk;
   final Map<String, CafeObject> objects = {};
   String? _buildingObject, layoutError;
@@ -670,8 +683,8 @@ class CafeWorld {
     double y = .012,
     int layer = 1,
   }) {
-    final count = rx < .12 ? 10 : 20;
-    final bands = rx < .12 ? 3 : 4;
+    final count = reducedDetail ? (rx < .12 ? 8 : 12) : (rx < .12 ? 10 : 20);
+    final bands = reducedDetail ? 2 : (rx < .12 ? 3 : 4);
     for (var ring = 0; ring < bands; ring++) {
       final inner = ring / bands, outer = (ring + 1) / bands;
       Color shade(double radius) =>
@@ -738,7 +751,8 @@ class CafeWorld {
         bottom = ring(0, top - thickness);
     // Clip a fine regular grid to the rounded outline. Radial fans have long
     // triangles whose average depth can incorrectly cover a notebook or cup.
-    final nx = (width / .05).ceil(), nz = (depth / .05).ceil();
+    final cell = reducedDetail ? .13 : .05;
+    final nx = (width / cell).ceil(), nz = (depth / cell).ceil();
     for (var ix = 0; ix < nx; ix++) {
       for (var iz = 0; iz < nz; iz++) {
         final l = x - width / 2 + ix * width / nx,

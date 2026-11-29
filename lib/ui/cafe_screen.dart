@@ -259,6 +259,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     focusWindowDesk: widget.preparedOriginal != null,
     deskBookmark: widget.deskBookmark,
     deskInk: widget.deskInk,
+    reducedDetail: defaultTargetPlatform == TargetPlatform.android,
   );
   String? bookId;
   bool opening = false;
@@ -1279,7 +1280,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     if (next.pose(id).x.abs() > 1.5 || next.pose(id).z.abs() > 1.5) {
       return !push;
     }
-    final trial = CafeWorld(space: next);
+    final trial = CafeWorld(space: next, reducedDetail: view.reducedDetail);
     if (trial.validateLayout() != null ||
         trial.linkedWorld.validateLayout() != null) {
       // If a nearby wall prevents pulling, use the existing accessible seat.

@@ -16,6 +16,7 @@ class CafeViewController extends ChangeNotifier {
     this.seat,
     this.focusWindowDesk = false,
     this.deskBookmark = false,
+    this.reducedDetail = false,
     int deskInk = 0,
     CafeSpace space = const CafeSpace(),
   }) : camera = seat == null ? CafeCamera.entrance : CafeCamera.seated(seat),
@@ -24,6 +25,7 @@ class CafeViewController extends ChangeNotifier {
          space: space,
          deskBookmark: deskBookmark,
          deskInk: deskInk,
+         reducedDetail: reducedDetail,
        ) {
     bodyYaw = camera.yaw;
     teaFilled = space.gardenTea;
@@ -179,7 +181,7 @@ class CafeViewController extends ChangeNotifier {
   CafeCamera? _viewSource, _view;
   CafeWorld? _viewWorld;
   double _viewHands = -1;
-  final bool focusWindowDesk, deskBookmark;
+  final bool focusWindowDesk, deskBookmark, reducedDetail;
   bool get firstPerson => seat != null;
   bool get atWindowDesk => focusWindowDesk && seat == CafeSeat.window;
 
@@ -358,6 +360,7 @@ class CafeViewController extends ChangeNotifier {
       space: next,
       deskBookmark: deskBookmark,
       deskInk: deskInk,
+      reducedDetail: reducedDetail,
     );
     final error = validate
         ? cafe.validateLayout() ?? cafe.linkedWorld.validateLayout()

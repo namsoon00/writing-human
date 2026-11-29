@@ -43,6 +43,29 @@ Future<Uint8List> pixels(CafeRenderer painter) async {
 }
 
 void main() {
+  test('Reduced geometry keeps the walkable rooms and desk picking intact', () {
+    final regular = CafeWorld();
+    final compact = CafeWorld(reducedDetail: true);
+    for (final (a, b) in [
+      (regular, compact),
+      (regular.linkedWorld, compact.linkedWorld),
+    ]) {
+      expect(b.faces.length, lessThan(a.faces.length * .84));
+      expect(b.obstacles, orderedEquals(a.obstacles));
+      expect(b.objects.keys, orderedEquals(a.objects.keys));
+      expect(b.validateLayout(), a.validateLayout());
+    }
+    const id = 'desk.window.book';
+    final target = regular.objects[id]!.pivot + const CafePoint(0, .03, 0);
+    final eye = CafeCamera(
+      position: target + const CafePoint(0, .44, .34),
+      pitch: -.91,
+    );
+    final point = CafeRenderer.project(target, eye, size)!;
+    expect(CafeRenderer.pick(point, eye, size, regular)?.objectId, id);
+    expect(CafeRenderer.pick(point, eye, size, compact)?.objectId, id);
+  });
+
   testWidgets(
     'Distant plant replacement remains visible and restores solids when approached',
     (tester) async {

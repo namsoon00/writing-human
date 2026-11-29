@@ -1,8 +1,26 @@
+const _pencilVolume = .4;
+
 enum PaperSoundEffect {
-  pencilShort('pencil-contact-short.wav', 1, Duration(milliseconds: 97)),
-  pencilStraight('pencil-contact-straight.wav', 1, Duration(milliseconds: 189)),
-  pencilSweep('pencil-contact-sweep.wav', 1, Duration(milliseconds: 205)),
-  pencilBend('pencil-contact-bend.wav', 1, Duration(milliseconds: 272)),
+  pencilShort(
+    'pencil-contact-short.wav',
+    _pencilVolume,
+    Duration(milliseconds: 97),
+  ),
+  pencilStraight(
+    'pencil-contact-straight.wav',
+    _pencilVolume,
+    Duration(milliseconds: 189),
+  ),
+  pencilSweep(
+    'pencil-contact-sweep.wav',
+    _pencilVolume,
+    Duration(milliseconds: 205),
+  ),
+  pencilBend(
+    'pencil-contact-bend.wav',
+    _pencilVolume,
+    Duration(milliseconds: 272),
+  ),
   pageTurn('page-turn.mp3', .42, Duration(milliseconds: 105));
 
   const PaperSoundEffect(this.file, this.volume, this.interval);

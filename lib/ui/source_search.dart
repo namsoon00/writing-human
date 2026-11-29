@@ -12,6 +12,7 @@ import '../data/model.dart';
 
 import '../source/source_intake.dart';
 import '../source/novel_passages.dart';
+import '../source/shorts_excerpts.dart';
 import '../source/wikisource_preview.dart';
 import 'original_list_item.dart';
 import 'paper.dart';
@@ -274,6 +275,15 @@ typedef _CatalogNovel = ({
   String author,
   String citation,
   Future<List<NovelPassage>?> Function() load,
+});
+
+typedef _BundledNovel = ({
+  String key,
+  String title,
+  String author,
+  String citation,
+  List<NovelPassage> passages,
+  String details,
 });
 
 class _SourceSearchState extends State<_SourceSearch> {
@@ -855,12 +865,30 @@ class _SourceSearchState extends State<_SourceSearch> {
                       info.characters <= shortTranscriptionLimit))) &&
           matches(work.title, work.author);
     }).toList();
-    final translations = [
-      if (genre == null || genre == WikisourceGenre.fiction)
+    final translations = <_BundledNovel>[
+      if (genre == null || genre == WikisourceGenre.fiction) ...[
+        for (final excerpt in shortsExcerpts)
+          if (matches(excerpt.title, excerpt.author))
+            (
+              key: 'shorts-novel-${excerpt.id}',
+              title: excerpt.title,
+              author: excerpt.author,
+              citation: excerpt.citation,
+              passages: [NovelPassage(excerpt.label, excerpt.text)],
+              details: '하루 한 줄 필사',
+            ),
         for (final novel in translatedNovels)
           if (matches(novel.title, novel.author) &&
               (!_catalogShort || shortNovelPassages(novel.passages).isNotEmpty))
-            novel,
+            (
+              key: 'translated-novel-${novel.id}',
+              title: novel.title,
+              author: novel.author,
+              citation: novel.citation,
+              passages: novel.passages,
+              details: '소설',
+            ),
+      ],
     ];
     final featured = _catalogShort && genre == null
         ? works.where((work) => work.catalogInfo?.genre == WikisourceGenre.poem)
@@ -980,16 +1008,17 @@ class _SourceSearchState extends State<_SourceSearch> {
               itemCount: entries.length,
               itemBuilder: (_, index) {
                 final entry = entries[index];
-                if (entry is TranslatedNovel) {
+                if (entry is _BundledNovel) {
                   final passages = _catalogShort
                       ? shortNovelPassages(entry.passages)
                       : entry.passages;
                   return OriginalListItem(
-                    key: ValueKey('translated-novel-${entry.id}'),
+                    key: ValueKey(entry.key),
                     style: widget.style,
                     title: entry.title,
                     preview: passages.first.text,
-                    subtitle: '${entry.author} · 소설 · 구절 ${passages.length}개',
+                    subtitle:
+                        '${entry.author} · ${entry.details} · 구절 ${passages.length}개',
                     indexCard: true,
                     showDivider: index > 0,
                     onTap: _importing

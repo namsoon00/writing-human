@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import '../cafe/cafe_home.dart';
 import '../data/model.dart';
+import '../source/original_scene.dart';
 import '../source/transcription_comparison.dart';
 import '../source/page_originals.dart';
 import 'notebook_reflection.dart';
@@ -20,6 +21,7 @@ import 'handwriting_strokes.dart';
 import 'writing_sound.dart';
 import 'pencil_marks.dart';
 import 'transcription_reference.dart';
+import 'transcription_scene_note.dart';
 import 'transcription_guide.dart';
 import 'editable_geometry.dart';
 import 'page_originals_panel.dart';
@@ -79,6 +81,23 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
   final _guideLayout = TextPainter();
   TranscriptionComparison? _comparison;
   Object? _comparisonKey;
+  (String, String, int?, int?)? _sceneKey;
+  OriginalScene? _scene;
+
+  OriginalScene? _sceneFor(RegisteredOriginal? original) {
+    if (original == null) return null;
+    final key = (
+      original.text,
+      original.citation,
+      original.writingRange?.start,
+      original.writingRange?.end,
+    );
+    if (key != _sceneKey) {
+      _sceneKey = key;
+      _scene = OriginalScene.forOriginal(original);
+    }
+    return _scene;
+  }
 
   List<PagePassage> get _passages => PagePassage.afterEdit(
     widget.page.text,
@@ -616,7 +635,6 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             source?.citation.trim().isNotEmpty == true &&
             paperHeight >= scaler.scale(11) * 2 + 96;
         final citationHeight = showCitation ? scaler.scale(11) * 1.35 + 2 : 0.0;
-        final sourceOverhead = sourcePadding.vertical + citationHeight;
         final sourceGap = widget.cafeFocus ? 9.0 : 0.0;
         final lineHeight = scaler.scale(style.fontSize) * 1.8;
         final visiblePadding = padding.copyWith(
@@ -631,13 +649,23 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
           bottom: overlap > 0 ? 12 : padding.bottom,
         );
         final minimumWritingHeight = visiblePadding.vertical + lineHeight;
+        final spaceBelowWriting = math.max(
+          0.0,
+          paperHeight - minimumWritingHeight - sourceGap,
+        );
         final referenceBudget = math.min(
           widget.cafeFocus ? paperHeight : paperHeight * .34,
-          math.max(0.0, paperHeight - minimumWritingHeight - sourceGap),
+          spaceBelowWriting,
         );
         final sourceWidth = widget.cafeFocus
             ? constraints.maxWidth - sourcePadding.horizontal
             : constraints.maxWidth - writingMargins.horizontal;
+        final quote = source?.text
+            .substring(
+              source.writingRange?.start ?? 0,
+              source.writingRange?.end,
+            )
+            .trimLeft();
         final referenceHeight =
             showInlineGuide || source == null || !source.canTranscribe
             ? 0.0
@@ -651,25 +679,41 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                     : 4,
                 availableHeight: math.max(
                   0.0,
-                  referenceBudget - sourceOverhead,
+                  referenceBudget - sourcePadding.vertical - citationHeight,
                 ),
-                text: widget.cafeFocus
-                    ? source.text
-                          .substring(
-                            source.writingRange?.start ?? 0,
-                            source.writingRange?.end,
-                          )
-                          .trimLeft()
+                // Longer originals use the full scroll viewport without
+                // laying out the whole passage to size the panel.
+                text: widget.cafeFocus || (quote?.length ?? 0) <= 300
+                    ? quote
                     : null,
                 width: sourceWidth,
               );
+        final scene = _sceneFor(source);
+        final sceneBudget = math.min(spaceBelowWriting, paperHeight * .5);
+        final sceneNote =
+            scene != null && (showInlineGuide || referenceHeight > 0)
+            ? TranscriptionSceneNote.fit(
+                context,
+                scene,
+                width: sourceWidth,
+                maxHeight:
+                    sceneBudget - referenceHeight - sourcePadding.vertical,
+              )
+            : null;
+        final sceneHeight = sceneNote?.height ?? 0.0;
+        final sourceOverhead =
+            sourcePadding.vertical +
+            (sceneNote == null ? citationHeight : sceneHeight);
         final canCenter =
             !widget.cafeFocus &&
             hasChosenGuide &&
             keyboardVisible &&
             focus.hasFocus &&
             paperHeight / 2 >=
-                referenceHeight + lineHeight + visiblePadding.bottom;
+                referenceHeight +
+                    sceneHeight +
+                    lineHeight +
+                    visiblePadding.bottom;
         final writingCenter = canCenter
             ? paperHeight / 2 - visiblePadding.top
             : null;
@@ -912,38 +956,57 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
           onEnd: _endTextZoom,
           child: writing,
         );
-        final sourceBook = reference == null
-            ? null
-            : widget.cafeFocus
-            ? SizedBox(
-                key: const ValueKey('cafe-desk-original'),
-                height: referenceHeight + sourceOverhead,
-                child: CafeDeskBook(
-                  original: true,
-                  paper: const Color(0xfff8f2e6),
-                  child: Padding(
-                    padding: sourcePadding,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (showCitation)
-                          SizedBox(
-                            height: citationHeight,
-                            child: Text(
-                              source!.citation.trim(),
-                              key: const ValueKey('cafe-desk-citation'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: citationStyle,
-                            ),
-                          ),
-                        reference,
-                      ],
-                    ),
-                  ),
+        final Widget? sourceBook;
+        if (widget.cafeFocus && reference != null) {
+          sourceBook = SizedBox(
+            key: const ValueKey('cafe-desk-original'),
+            height: referenceHeight + sourceOverhead,
+            child: CafeDeskBook(
+              original: true,
+              paper: const Color(0xfff8f2e6),
+              child: Padding(
+                padding: sourcePadding,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (sceneNote != null)
+                      sceneNote
+                    else if (showCitation)
+                      SizedBox(
+                        height: citationHeight,
+                        child: Text(
+                          source!.citation.trim(),
+                          key: const ValueKey('cafe-desk-citation'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: citationStyle,
+                        ),
+                      ),
+                    reference,
+                  ],
                 ),
-              )
-            : Padding(padding: writingMargins, child: reference);
+              ),
+            ),
+          );
+        } else if (reference != null || sceneNote != null) {
+          sourceBook = Padding(
+            padding: writingMargins,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: sceneNote == null
+                    ? null
+                    : const Border(top: BorderSide(color: line)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [?sceneNote, ?reference],
+              ),
+            ),
+          );
+        } else {
+          sourceBook = null;
+        }
         return Padding(
           padding: EdgeInsets.only(
             bottom: math.min(overlap, constraints.maxHeight),

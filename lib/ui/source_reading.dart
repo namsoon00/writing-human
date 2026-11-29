@@ -6,6 +6,8 @@ import 'package:flutter/rendering.dart';
 
 import '../data/model.dart';
 import '../data/library_search.dart';
+import '../data/writing_title.dart';
+import '../source/original_scene.dart';
 import '../source/originals.dart';
 import '../source/photo_lines.dart';
 import 'paper.dart';
@@ -19,6 +21,7 @@ import 'paper_search_field.dart';
 import 'pencil_marks.dart';
 import 'reflection_ink.dart';
 import 'search_completions.dart';
+import 'transcription_scene_note.dart';
 import 'writing_pen.dart';
 
 class SourceReading extends StatefulWidget {
@@ -1024,10 +1027,16 @@ class _OriginalTextState extends State<_OriginalText> {
   final beforeNote = GlobalKey();
   final afterNote = GlobalKey();
   final noteKey = GlobalKey();
+  late OriginalScene? _scene = OriginalScene.forOriginal(widget.original);
 
   @override
   void didUpdateWidget(_OriginalText oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.original.text != widget.original.text ||
+        oldWidget.original.citation != widget.original.citation ||
+        oldWidget.original.writingRange != widget.original.writingRange) {
+      _scene = OriginalScene.forOriginal(widget.original);
+    }
     if (widget.editing && !oldWidget.editing) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -1131,6 +1140,17 @@ class _OriginalTextState extends State<_OriginalText> {
     final after = _span(split, text.length);
     return LayoutBuilder(
       builder: (context, box) {
+        final scene = _scene;
+        final sceneNote = scene != null && !widget.editing && !widget.selecting
+            ? TranscriptionSceneNote.fit(
+                context,
+                scene,
+                width: box.maxWidth - 8,
+                maxHeight: double.infinity,
+                showHeading:
+                    scene.heading != originalWritingTitle(widget.original),
+              )
+            : null;
         final focus = widget.editing
             ? null
             : widget.match?.start ?? mark?.start;
@@ -1190,6 +1210,11 @@ class _OriginalTextState extends State<_OriginalText> {
                 ),
               if (widget.footer case final footer?)
                 Padding(padding: const EdgeInsets.only(top: 24), child: footer),
+              if (sceneNote != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: sceneNote,
+                ),
             ],
           ),
         );

@@ -440,7 +440,9 @@ void main() {
   testWidgets(
     'plant care, lamp and vase actions persist separately; held pencil opens existing writer',
     (tester) async {
+      const lamp = 'lamp.desk.windowRear';
       final store = MemoryCafeSpaceStore();
+      await store.save(const CafeSpace().withLight(lamp, .5));
       var writes = 0;
       final c = await room(
         tester,
@@ -457,13 +459,10 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('cafe-use-water')));
       await tester.pumpAndSettle();
       expect(store.value.uses[plant], isTrue);
-      final lamp = c.world.objects.values
-          .firstWhere((o) => o.type == CafeItemType.lamp)
-          .id;
       await use(tester, lamp);
       expect(store.value.state(lamp), isFalse);
-      await tester.tap(find.byKey(const ValueKey('cafe-use-brightness')));
-      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('cafe-use-controls')), findsNothing);
+      await use(tester, lamp);
       expect(store.value.state(lamp), isTrue);
       expect(store.value.light(lamp), .5);
       await use(tester, 'shared.vase');

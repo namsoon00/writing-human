@@ -14,6 +14,7 @@ import 'package:writing_human/ui/workspace.dart';
 import 'widget_test.dart' show MemoryStore;
 
 final _field = find.byKey(const ValueKey('page-text'));
+final _beginButton = find.byKey(const ValueKey('cafe-desk-begin-writing'));
 final _notebook = find.byKey(const ValueKey('cafe-desk-notebook'));
 final _search = find.byKey(const ValueKey('cafe-desk-find-original'));
 final _catalog = find.byKey(const ValueKey('source-catalog-query'));
@@ -52,6 +53,12 @@ Future<void> _enterDesk(
   expect(_notebook, findsOneWidget);
 }
 
+Future<void> _begin(WidgetTester tester) async {
+  await tester.tap(_beginButton);
+  await tester.pumpAndSettle();
+  expect(tester.widget<TextField>(_field).focusNode!.hasFocus, isTrue);
+}
+
 Future<void> _dismissKeyboard(WidgetTester tester) async {
   final dismiss = find.byTooltip('키보드 내리기');
   if (dismiss.evaluate().isNotEmpty) {
@@ -83,8 +90,7 @@ void main() {
     expect(_notebook, findsOneWidget);
     expect(store.writes, 0);
     expect(store.data.records, isEmpty);
-    await tester.tap(_field);
-    await tester.pump();
+    await _begin(tester);
     await tester.enterText(_field, '책상에서 처음 쓰는 글');
     await tester.pumpAndSettle();
     expect(store.data.pages.single.text, '책상에서 처음 쓰는 글');
@@ -96,6 +102,7 @@ void main() {
     (tester) async {
       final store = MemoryStore();
       await _open(tester, store);
+      await _begin(tester);
       await tester.enterText(_field, '천천히 쓰는 문장');
       final controller = tester.widget<TextField>(_field).controller!;
       controller.selection = const TextSelection(
@@ -134,8 +141,7 @@ void main() {
   ) async {
     final store = MemoryStore();
     await _open(tester, store);
-    await tester.tap(_field);
-    await tester.pump();
+    await _begin(tester);
     const composing = TextEditingValue(
       text: '한글을 쓰는 사ㄹ',
       selection: TextSelection.collapsed(offset: 9),
@@ -146,7 +152,22 @@ void main() {
     final findOriginal = _search.evaluate().firstOrNull?.widget;
     if (findOriginal is TextButton) expect(findOriginal.onPressed, isNull);
     expect(_catalog, findsNothing);
-    expect(tester.widget<TextField>(_field).controller!.value, composing);
+    final value = tester.widget<TextField>(_field).controller!;
+    expect(value.value, composing);
+    expect(
+      value
+              .buildTextSpan(
+                context: tester.element(_field),
+                style: const TextStyle(),
+                withComposing: true,
+              )
+              .children
+              ?.any(
+                (child) => child.style?.decoration == TextDecoration.underline,
+              ) ??
+          false,
+      isFalse,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -156,6 +177,7 @@ void main() {
     final store = MemoryStore();
     await _open(tester, store);
     store.fail = true;
+    await _begin(tester);
     await tester.enterText(_field, '저장에 실패해도 남는 글');
     await tester.pumpAndSettle();
     expect(_notebook, findsOneWidget);
@@ -180,6 +202,7 @@ void main() {
     final store = MemoryStore();
     await _open(tester, store);
     expect(_search.hitTestable(), findsOneWidget);
+    await _begin(tester);
     tester.view.viewInsets = const FakeViewPadding(bottom: 280);
     addTearDown(tester.view.resetViewInsets);
     await tester.pumpAndSettle();
@@ -195,6 +218,7 @@ void main() {
     final store = _GatedStore();
     await _open(tester, store);
     store.gate = Completer<void>();
+    await _begin(tester);
     await tester.enterText(_field, '저장을 기다리는 글');
     await tester.pump();
     await tester.tap(_search);
@@ -231,6 +255,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     await _enterDesk(tester, controller: controller);
+    await _begin(tester);
     await tester.enterText(_field, '실제 파일에 남기는 책상의 문장');
     await tester.pump();
     await tester.runAsync(() => controller.settled);

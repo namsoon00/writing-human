@@ -66,10 +66,12 @@ class PencilTextController extends TextEditingController {
     required this.annotatedText,
     required this.marks,
     this.choice = const BookDetailChoice(),
+    this.showComposingUnderline = true,
   }) : super.fromValue(value);
   String annotatedText;
   List<PencilMark> marks;
   BookDetailChoice choice;
+  bool showComposingUnderline;
   @override
   TextSpan buildTextSpan({
     required BuildContext context,
@@ -79,7 +81,7 @@ class PencilTextController extends TextEditingController {
     value: value,
     marks: PencilMark.afterEdit(annotatedText, text, marks),
     style: style,
-    withComposing: withComposing,
+    withComposing: withComposing && showComposingUnderline,
     choice: choice,
   );
 }

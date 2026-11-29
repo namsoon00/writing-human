@@ -2497,6 +2497,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         style: style,
                         focusNode: editorFocus,
                         cafeFocus: focus,
+                        canBeginCafeWriting: navigationEnabled,
                         onFindOriginal: focus && navigationEnabled
                             ? _findDeskOriginal
                             : null,

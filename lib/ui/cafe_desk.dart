@@ -48,6 +48,65 @@ class CafeDesk extends StatelessWidget {
   );
 }
 
+/// While seated, the paper can be read and the writing action is a separate
+/// control. Keep the editable mounted so the action can open the keyboard
+/// from the original tap and preserve the manuscript's selection.
+class CafeDeskNotebook extends StatelessWidget {
+  const CafeDeskNotebook({
+    super.key,
+    required this.seated,
+    required this.savedText,
+    required this.onBegin,
+    required this.child,
+  });
+
+  final bool seated;
+  final String savedText;
+  final VoidCallback? onBegin;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    clipBehavior: Clip.none,
+    children: [
+      Positioned.fill(
+        bottom: seated ? 62 : 0,
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          descendantsAreTraversable: !seated,
+          child: Semantics(
+            label: seated && savedText.isNotEmpty ? savedText : null,
+            child: ExcludeSemantics(
+              excluding: seated,
+              child: IgnorePointer(ignoring: seated, child: child),
+            ),
+          ),
+        ),
+      ),
+      if (seated)
+        Positioned(
+          left: 20,
+          right: 20,
+          bottom: 10,
+          child: Center(
+            child: FilledButton(
+              key: const ValueKey('cafe-desk-begin-writing'),
+              onPressed: onBegin,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(132, 48),
+                backgroundColor: const Color(0xff47523d),
+                foregroundColor: const Color(0xfffff3db),
+              ),
+              child: const Text('필사하기'),
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
 /// Projects the live page, its printed lines and its ink through one plane.
 /// The far edge retreats in perspective while touches and selection stay in
 /// the same coordinate space as the paper.

@@ -685,8 +685,8 @@ class _CollectionSheetState extends State<CollectionSheet> {
                     TextButton.icon(
                       key: const ValueKey('open-cafe'),
                       onPressed: widget.onCafe,
-                      icon: const Icon(CupertinoIcons.pencil, size: 17),
-                      label: const Text('필사하기'),
+                      icon: const Icon(Icons.local_cafe_outlined, size: 17),
+                      label: const Text('필사 카페'),
                     ),
                   TextButton.icon(
                     onPressed: shelf

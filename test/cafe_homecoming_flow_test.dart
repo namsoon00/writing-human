@@ -5,11 +5,14 @@ import 'package:writing_human/cafe/cafe_space.dart';
 import 'package:writing_human/data/demo_store.dart';
 import 'package:writing_human/main.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
+import 'package:writing_human/ui/paper.dart';
+import 'package:writing_human/ui/writing_pen.dart';
 import 'package:writing_human/ui/transcription_reference.dart';
 
 const _deskKey = ValueKey('cafe-desk-scene');
 const _findOriginalKey = ValueKey('cafe-desk-find-original');
 const _editorKey = ValueKey('page-text');
+const _beginKey = ValueKey('cafe-desk-begin-writing');
 
 Future<void> _desk(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
@@ -17,6 +20,13 @@ Future<void> _desk(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey('open-cafe')));
   await tester.pumpAndSettle();
   expect(find.byKey(_deskKey), findsOneWidget);
+  expect(find.byKey(_beginKey).hitTestable(), findsOneWidget);
+}
+
+Future<void> _begin(WidgetTester tester) async {
+  await tester.tap(find.byKey(_beginKey));
+  await tester.pumpAndSettle();
+  expect(find.byKey(_beginKey), findsNothing);
 }
 
 void main() {
@@ -33,7 +43,7 @@ void main() {
     );
   });
 
-  testWidgets('today opens on one desk and resumes the same saved page', (
+  testWidgets('the cafe opens seated and writing begins only at the notebook', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -41,6 +51,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final store = DemoStore();
+    final initial = await store.load();
+    await store.save(initial.copy(style: initial.style.copy(guides: true)));
     await tester.pumpWidget(WritingHumanApp(store: store));
     await tester.pumpAndSettle();
     final today = CafeEditorial.daily(DateTime.now());
@@ -59,6 +71,23 @@ void main() {
       tester.getBottomLeft(reference).dy,
       lessThan(tester.getTopLeft(editor).dy),
     );
+    final field = tester.widget<TextField>(editor);
+    expect(field.focusNode!.hasFocus, isFalse);
+    expect(tester.testTextInput.isVisible, isFalse);
+    await tester.tapAt(tester.getCenter(editor));
+    await tester.pumpAndSettle();
+    expect(field.focusNode!.hasFocus, isFalse);
+    await _begin(tester);
+    expect(field.focusNode!.hasFocus, isTrue);
+    expect(field.showCursor, isFalse);
+    expect(find.byType(WritingPen), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is CustomPaint && widget.painter is WritingGuides,
+      ),
+      findsNothing,
+    );
+    expect((await store.load()).records.length, earlier.records.length);
     tester.view.viewInsets = const FakeViewPadding(bottom: 315);
     await tester.pumpAndSettle();
     expect(reference, findsOneWidget);
@@ -102,6 +131,7 @@ void main() {
       await tester.pumpAndSettle();
       await _desk(tester);
       final editor = find.byKey(_editorKey);
+      await _begin(tester);
       await tester.enterText(editor, '먼저 쓰던 문장은 남는다.');
       await tester.pumpAndSettle();
       final before = await store.load();
@@ -152,6 +182,7 @@ void main() {
       expect(original.citation, contains('앨리스'));
       expect((await store.load()).records.length, before.records.length);
 
+      await _begin(tester);
       await tester.enterText(editor, '오늘 읽은 앨리스의 첫 구절');
       await tester.pumpAndSettle();
       final after = await store.load();

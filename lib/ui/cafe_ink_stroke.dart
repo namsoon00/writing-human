@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui show BlurStyle, Image, MaskFilter;
+import 'dart:ui' as ui show BlurStyle, Gradient, Image, MaskFilter;
 import 'dart:ui' show PathMetric;
 import 'dart:convert';
 
@@ -56,7 +56,7 @@ class CafeInkStroke {
     Rect rect,
     Rect viewport,
     double progress, {
-    ui.Image? hand,
+    ui.Image? deskPen,
   }) {
     final boxes = _glyph.getBoxesForSelection(
       TextSelection(baseOffset: 0, extentOffset: _glyph.plainText.length),
@@ -118,18 +118,11 @@ class CafeInkStroke {
     canvas.restore();
     if (tip != null) {
       final contact = baseline + tip * scale;
-      if (hand == null) {
+      if (deskPen == null) {
         canvas.clipRect(viewport);
         _paintNib(canvas, contact, scale * 1000, progress);
       } else {
-        paintDeskPen(
-          canvas,
-          hand,
-          contact,
-          progress,
-          viewport: viewport,
-          lift: lift,
-        );
+        paintDeskPen(canvas, deskPen, contact, viewport: viewport, lift: lift);
       }
     }
     canvas.restore();
@@ -137,46 +130,55 @@ class CafeInkStroke {
 
   static void paintDeskPen(
     Canvas canvas,
-    ui.Image hand,
-    Offset contact,
-    double progress, {
+    ui.Image deskPen,
+    Offset contact, {
     required Rect viewport,
     double lift = 0,
   }) {
-    final alpha = ((1 - progress) * 7).clamp(0.0, 1.0);
-    final width = (viewport.width + 76).clamp(310.0, 800.0);
-    final height = width * hand.height / hand.width;
-    final nib = Offset(width * .0345, height * .388);
-    final grip = contact - Offset(0, 3 * lift);
-    canvas.save();
-    canvas.clipRect(
-      Rect.fromLTRB(
-        viewport.left,
-        viewport.top - 24,
-        viewport.right + 50,
-        viewport.bottom,
-      ),
+    // The source image is the same fountain pen as the desk prop. Paint only
+    // the nib and its shoulder, with the gold point anchored to the paper.
+    const source = Rect.fromLTRB(134, 350, 320, 490);
+    const nib = Offset(141, 484);
+    final scale = (viewport.width / 940).clamp(.27, .44);
+    final target = Rect.fromLTRB(
+      (source.left - nib.dx) * scale,
+      (source.top - nib.dy) * scale,
+      (source.right - nib.dx) * scale,
+      (source.bottom - nib.dy) * scale,
     );
+    canvas.save();
+    canvas.clipRect(viewport.inflate(12));
+    canvas.translate(contact.dx, contact.dy - 3 * lift);
+    canvas.rotate(math.pi / 2 - lift * .07);
     canvas.drawOval(
       Rect.fromCenter(
-        center: contact + Offset(width * .18, height * .46),
-        width: width * .29,
-        height: height * .30,
+        center: Offset(68 * scale, -38 * scale),
+        width: 104 * scale,
+        height: 18 * scale,
       ),
       Paint()
-        ..color = const Color(0xff503622).withValues(alpha: .20 * alpha)
-        ..maskFilter = const ui.MaskFilter.blur(ui.BlurStyle.normal, 5),
+        ..color = const Color(0x2d503622)
+        ..maskFilter = const ui.MaskFilter.blur(ui.BlurStyle.normal, 2),
     );
-    canvas.translate(grip.dx, grip.dy);
-    canvas.rotate(.09 - lift * .08);
+    canvas.saveLayer(target, Paint());
     canvas.drawImageRect(
-      hand,
-      Rect.fromLTWH(0, 0, hand.width.toDouble(), hand.height.toDouble()),
-      Rect.fromLTWH(-nib.dx, -nib.dy, width, height),
-      Paint()
-        ..color = Colors.white.withValues(alpha: alpha)
-        ..filterQuality = FilterQuality.medium,
+      deskPen,
+      source,
+      target,
+      Paint()..filterQuality = FilterQuality.medium,
     );
+    canvas.drawRect(
+      target,
+      Paint()
+        ..blendMode = BlendMode.dstIn
+        ..shader = ui.Gradient.linear(
+          Offset.zero,
+          Offset(174 * scale, -123 * scale),
+          const [Colors.white, Colors.white, Colors.transparent],
+          const [0, .56, 1],
+        ),
+    );
+    canvas.restore();
     canvas.restore();
   }
 

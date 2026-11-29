@@ -43,14 +43,12 @@ class _InkRevealState extends State<InkReveal>
   CafeInkStroke? _stroke;
   Map<String, List<List<Offset>>>? _paths;
   bool _loadingPaths = false;
-  ui.Image? _hand;
+  ui.Image? _deskPen;
 
-  Future<void> _loadHand() async {
-    if (!widget.tabletop || _hand != null) return;
+  Future<void> _loadDeskPen() async {
+    if (!widget.tabletop || _deskPen != null) return;
     try {
-      final bytes = await rootBundle.load(
-        'assets/images/cafe-desk-writing-hand.webp',
-      );
+      final bytes = await rootBundle.load('assets/images/fountain-pen.png');
       final codec = await ui.instantiateImageCodec(
         bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
       );
@@ -59,10 +57,10 @@ class _InkRevealState extends State<InkReveal>
       if (!mounted) {
         frame.image.dispose();
       } else {
-        _hand = frame.image;
+        setState(() => _deskPen = frame.image);
       }
     } catch (error) {
-      debugPrint('Could not load the writing hand: $error');
+      debugPrint('Could not load the fountain pen: $error');
     }
   }
 
@@ -88,7 +86,7 @@ class _InkRevealState extends State<InkReveal>
     _previous = widget.controller.value;
     widget.controller.addListener(_observe);
     _loadPaths();
-    _loadHand();
+    _loadDeskPen();
   }
 
   @override
@@ -105,7 +103,7 @@ class _InkRevealState extends State<InkReveal>
       _loadPaths();
     }
     if (widget.tabletop && !oldWidget.tabletop) {
-      _loadHand();
+      _loadDeskPen();
     }
   }
 
@@ -201,7 +199,7 @@ class _InkRevealState extends State<InkReveal>
     final paths = _paths?[glyph];
     if (glyph.trim().isEmpty || glyph.characters.length != 1) return;
     final style = widget.strokeStyle;
-    if ((paths == null || style == null) && _hand == null) return;
+    if ((paths == null || style == null) && _deskPen == null) return;
     _range = TextRange(start: start, end: end);
     if (style != null && paths != null) {
       _stroke = CafeInkStroke(
@@ -224,7 +222,7 @@ class _InkRevealState extends State<InkReveal>
   @override
   void dispose() {
     widget.controller.removeListener(_observe);
-    _hand?.dispose();
+    _deskPen?.dispose();
     _stroke?.dispose();
     _ink.dispose();
     super.dispose();
@@ -232,7 +230,11 @@ class _InkRevealState extends State<InkReveal>
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-    animation: Listenable.merge([_ink, widget.focus]),
+    animation: Listenable.merge([
+      _ink,
+      widget.focus,
+      if (widget.tabletop) widget.controller,
+    ]),
     child: widget.child,
     builder: (context, child) {
       final range = _enabled && widget.focus.hasFocus && _ink.value < 1
@@ -241,7 +243,10 @@ class _InkRevealState extends State<InkReveal>
       return _InkPaint(
         range: range,
         stroke: range == null ? null : _stroke,
-        hand: range != null && widget.tabletop ? _hand : null,
+        deskPen: _enabled && widget.tabletop && widget.focus.hasFocus
+            ? _deskPen
+            : null,
+        tabletop: widget.tabletop,
         progress: _ink.value,
         opacity: range != null && _stroke != null
             ? .25 + .75 * Curves.easeInCubic.transform(_ink.value)
@@ -257,22 +262,24 @@ class _InkPaint extends SingleChildRenderObjectWidget {
     required this.range,
     required this.opacity,
     required this.stroke,
-    required this.hand,
+    required this.deskPen,
+    required this.tabletop,
     required this.progress,
     super.child,
   });
   final TextRange? range;
   final double opacity, progress;
   final CafeInkStroke? stroke;
-  final ui.Image? hand;
+  final ui.Image? deskPen;
+  final bool tabletop;
 
   @override
   _RenderInkPaint createRenderObject(BuildContext context) =>
-      _RenderInkPaint(range, opacity, stroke, hand, progress);
+      _RenderInkPaint(range, opacity, stroke, deskPen, tabletop, progress);
 
   @override
   void updateRenderObject(BuildContext context, _RenderInkPaint renderObject) {
-    renderObject.update(range, opacity, stroke, hand, progress);
+    renderObject.update(range, opacity, stroke, deskPen, tabletop, progress);
   }
 }
 
@@ -281,14 +288,21 @@ class _RenderInkPaint extends RenderProxyBox {
     this._range,
     this._opacity,
     this._stroke,
-    this._hand,
+    this._deskPen,
+    this._tabletop,
     this._progress,
   );
 
   TextRange? _range;
   double _opacity, _progress;
   CafeInkStroke? _stroke;
-  ui.Image? _hand;
+  ui.Image? _deskPen;
+  bool _tabletop;
+  static final _solidInkMask = ui.Gradient.linear(
+    Offset.zero,
+    const Offset(1, 0),
+    const [Colors.white, Colors.white],
+  );
 
   @override
   bool get alwaysNeedsCompositing => _range != null;
@@ -297,13 +311,15 @@ class _RenderInkPaint extends RenderProxyBox {
     TextRange? range,
     double opacity,
     CafeInkStroke? stroke,
-    ui.Image? hand,
+    ui.Image? deskPen,
+    bool tabletop,
     double progress,
   ) {
     if (_range == range &&
         _opacity == opacity &&
         _stroke == stroke &&
-        _hand == hand &&
+        _deskPen == deskPen &&
+        _tabletop == tabletop &&
         _progress == progress) {
       return;
     }
@@ -311,7 +327,8 @@ class _RenderInkPaint extends RenderProxyBox {
     _range = range;
     _opacity = opacity;
     _stroke = stroke;
-    _hand = hand;
+    _deskPen = deskPen;
+    _tabletop = tabletop;
     _progress = progress;
     markNeedsPaint();
   }
@@ -319,7 +336,10 @@ class _RenderInkPaint extends RenderProxyBox {
   @override
   void paint(PaintingContext context, Offset offset) {
     final range = _range;
-    final editable = range == null ? null : findEditable(child);
+    final deskPen = _deskPen;
+    final editable = range == null && deskPen == null
+        ? null
+        : findEditable(child);
     if (range != null &&
         editable != null &&
         editable.hasSize &&
@@ -332,53 +352,85 @@ class _RenderInkPaint extends RenderProxyBox {
           globalToLocal(editable.localToGlobal(Offset.zero)),
         );
         if (!rect.isEmpty && rect.overlaps(Offset.zero & size)) {
-          final hand = _hand;
-          if (_stroke == null && hand != null) {
-            layer = null;
-            super.paint(context, offset);
-            CafeInkStroke.paintDeskPen(
-              context.canvas,
-              hand,
-              offset +
-                  Offset(
-                    rect.left +
-                        rect.width * Curves.easeOut.transform(_progress),
-                    rect.bottom - rect.height * .22,
-                  ),
-              _progress,
-              viewport: offset & size,
-            );
-            return;
-          }
+          final stroke = _stroke;
+          final sweepX =
+              rect.left + rect.width * Curves.easeOut.transform(_progress);
           final mask = layer as ShaderMaskLayer? ?? ShaderMaskLayer();
-          mask
-            ..shader = ui.Gradient.radial(
-              Offset.zero,
-              1,
-              [Colors.white.withValues(alpha: _opacity), Colors.white],
-              const [.64, 1],
-              TileMode.clamp,
-              (Matrix4.identity()
-                    ..translateByDouble(rect.center.dx, rect.center.dy, 0, 1)
-                    ..scaleByDouble(rect.width * .61, rect.height * .61, 1, 1))
-                  .storage,
-            )
-            ..maskRect = offset & size
-            ..blendMode = BlendMode.dstIn;
+          if (_tabletop) {
+            // Cover only the pending glyph. Completed letters and the
+            // composing value remain visible at their original positions.
+            final unwritten = stroke != null
+                ? rect
+                : Rect.fromLTRB(sweepX, rect.top, rect.right, rect.bottom);
+            mask
+              ..shader = _solidInkMask
+              ..maskRect = unwritten.shift(offset)
+              ..blendMode = BlendMode.dstOut;
+          } else {
+            mask
+              ..shader = ui.Gradient.radial(
+                Offset.zero,
+                1,
+                [Colors.white.withValues(alpha: _opacity), Colors.white],
+                const [.64, 1],
+                TileMode.clamp,
+                (Matrix4.identity()
+                      ..translateByDouble(rect.center.dx, rect.center.dy, 0, 1)
+                      ..scaleByDouble(
+                        rect.width * .61,
+                        rect.height * .61,
+                        1,
+                        1,
+                      ))
+                    .storage,
+              )
+              ..maskRect = offset & size
+              ..blendMode = BlendMode.dstIn;
+          }
           layer = mask;
           context.pushLayer(mask, super.paint, offset);
-          _stroke?.paint(
-            context.canvas,
-            rect.shift(offset),
-            offset & size,
-            _progress,
-            hand: hand,
-          );
+          if (stroke != null) {
+            stroke.paint(
+              context.canvas,
+              rect.shift(offset),
+              offset & size,
+              _progress,
+              deskPen: deskPen,
+            );
+          } else if (deskPen != null) {
+            CafeInkStroke.paintDeskPen(
+              context.canvas,
+              deskPen,
+              offset + Offset(sweepX, rect.bottom - rect.height * .22),
+              viewport: offset & size,
+            );
+          }
           return;
         }
       }
     }
     layer = null;
     super.paint(context, offset);
+    final selection = editable?.selection;
+    if (deskPen != null &&
+        editable?.hasSize == true &&
+        selection?.isValid == true &&
+        selection!.isCollapsed) {
+      final caret = editable!.getLocalRectForCaret(
+        TextPosition(offset: selection.extentOffset),
+      );
+      final contact = globalToLocal(
+        editable.localToGlobal(caret.bottomLeft - const Offset(0, 4)),
+      );
+      if ((Offset.zero & size).contains(contact)) {
+        CafeInkStroke.paintDeskPen(
+          context.canvas,
+          deskPen,
+          offset + contact,
+          viewport: offset & size,
+          lift: .8,
+        );
+      }
+    }
   }
 }

@@ -44,6 +44,7 @@ class PageEditor extends StatefulWidget {
     this.paperTool = PaperTool.writing,
     this.keyboardOverlap = 0,
     this.cafeFocus = false,
+    this.canBeginCafeWriting = true,
     this.onFindOriginal,
     this.originals = const [],
     this.guidedOriginal,
@@ -52,6 +53,7 @@ class PageEditor extends StatefulWidget {
   });
   final FocusNode? focusNode;
   final bool showFirstWritingHint, cafeFocus;
+  final bool canBeginCafeWriting;
   final VoidCallback? onAddOriginal, onWriteWithoutOriginal;
   final VoidCallback? onFindOriginal;
   final ValueChanged<String>? onRemoveOriginal;
@@ -198,6 +200,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
       annotatedText: p.text,
       marks: p.pencilMarks,
       choice: widget.style.bookDetails.pencil,
+      showComposingUnderline: !widget.cafeFocus,
       value: TextEditingValue(
         text: p.text,
         selection: TextSelection(
@@ -231,6 +234,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
     text.annotatedText = widget.page.text;
     text.marks = widget.page.pencilMarks;
     text.choice = widget.style.bookDetails.pencil;
+    text.showComposingUnderline = !widget.cafeFocus;
     if (oldWidget.style.writingSound != widget.style.writingSound ||
         oldWidget.style.writingSoundVolume != widget.style.writingSoundVolume) {
       _updateSound();
@@ -550,6 +554,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
     );
     final tool = widget.paperTool;
     final marking = tool != PaperTool.writing;
+    final seated = widget.cafeFocus && !focus.hasFocus && !marking;
     final stroke = tool == PaperTool.eraser
         ? widget.onEraseHighlight
         : widget.onHighlight;
@@ -674,7 +679,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         final writing = Stack(
           fit: hasChosenGuide ? StackFit.expand : StackFit.loose,
           children: [
-            if (style.guides || widget.cafeFocus)
+            if (style.guides && !widget.cafeFocus)
               Positioned.fill(
                 child: IgnorePointer(
                   child: ExcludeSemantics(
@@ -740,7 +745,9 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                         enableSuggestions: false,
                         contextMenuBuilder: _selectionMenu,
                         style: bodyStyle,
-                        cursorColor: brandInk,
+                        cursorColor: widget.cafeFocus
+                            ? Colors.transparent
+                            : brandInk,
                         cursorWidth: 1.2,
                         // Keep the native scroll viewport the height of the
                         // paper, including when the editable has no text.
@@ -846,16 +853,17 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                   padding: visiblePadding,
                 ),
               ),
-            Positioned.fill(
-              child: WritingPen(
-                controller: text,
-                scroll: scroll,
-                focus: focus,
-                fieldKey: fieldRenderKey,
-                color: penColors[style.penIndex],
+            if (!widget.cafeFocus)
+              Positioned.fill(
+                child: WritingPen(
+                  controller: text,
+                  scroll: scroll,
+                  focus: focus,
+                  fieldKey: fieldRenderKey,
+                  color: penColors[style.penIndex],
+                ),
               ),
-            ),
-            if (widget.cafeFocus && text.text.isEmpty && !focus.hasFocus)
+            if (seated && text.text.isEmpty)
               Positioned(
                 top: 3,
                 right: padding.right - 5,
@@ -932,7 +940,14 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                     ? CafeDeskBook(
                         key: const ValueKey('cafe-desk-notebook'),
                         paper: paperColors[style.paperIndex],
-                        child: editable,
+                        child: CafeDeskNotebook(
+                          seated: seated,
+                          savedText: text.text,
+                          onBegin: widget.canBeginCafeWriting
+                              ? () => _editable?.requestKeyboard()
+                              : null,
+                          child: editable,
+                        ),
                       )
                     : editable,
               ),

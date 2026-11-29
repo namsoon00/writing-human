@@ -261,8 +261,12 @@ void main() {
     'Shelf books, counter tools, lamps and props are picked by their own ID',
     () {
       final world = CafeWorld();
+      const deskBook = 'desk.window.sourceBook';
+      expect(world.objects[deskBook]?.type, CafeItemType.volume);
       expect(
-        world.objects.values.where((o) => o.type == CafeItemType.volume).length,
+        world.objects.values
+            .where((o) => o.type == CafeItemType.volume && o.id != deskBook)
+            .length,
         34,
       );
       expect(world.objects['counter.machine.cup.0']!.parent, 'counter.machine');

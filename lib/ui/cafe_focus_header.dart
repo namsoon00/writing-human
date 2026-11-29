@@ -15,6 +15,7 @@ class CafeFocusHeader extends StatefulWidget {
     required this.room,
     required this.title,
     required this.onBack,
+    required this.onCafe,
     required this.typing,
     required this.onReview,
   });
@@ -22,7 +23,7 @@ class CafeFocusHeader extends StatefulWidget {
   final CafeSpaceStore room;
   final String title;
   final bool typing;
-  final VoidCallback? onBack, onReview;
+  final VoidCallback? onBack, onCafe, onReview;
 
   @override
   State<CafeFocusHeader> createState() => _CafeFocusHeaderState();
@@ -178,7 +179,14 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
             icon: const Icon(Icons.arrow_back),
             color: _deskControlsInk,
           ),
-          if (!widget.typing) const SizedBox(width: 48),
+          if (!widget.typing)
+            IconButton(
+              key: const ValueKey('cafe-return-to-room'),
+              tooltip: '카페로 돌아가기',
+              onPressed: widget.onCafe,
+              icon: const Icon(Icons.local_cafe_outlined),
+              color: _deskControlsInk,
+            ),
           Expanded(
             child: Text(
               widget.title,

@@ -41,6 +41,8 @@ class CafeScreen extends StatefulWidget {
     this.onTranscribe,
     this.hasDailyWriting = false,
     this.soundscape,
+    this.preparedOriginal,
+    this.showWritingReturn = true,
   });
   final CafeSoundOutput? soundscape;
   final Future<void> Function(String name)? playCalmSound;
@@ -59,6 +61,8 @@ class CafeScreen extends StatefulWidget {
   final String currentWritingLabel;
   final CafeSeat? initialSeat;
   final bool saveFailed, hasDailyWriting;
+  final ({String title, String text})? preparedOriginal;
+  final bool showWritingReturn;
   final Future<bool> Function(CafeSeat seat, String? bookId) onWrite;
   final VoidCallback onLeave, onRetry;
   final Future<void> Function(String? bookId)? onTools;
@@ -756,6 +760,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   Widget _arrivalNote() {
     final seated = view.seat != null && view.seat != CafeSeat.garden;
     final dailyAtSeat = _dailySeat != null && _dailySeat == view.seat;
+    final prepared = widget.preparedOriginal;
     if (editing ||
         opening ||
         dialogOpen ||
@@ -763,10 +768,40 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         view.using ||
         view.heldId != null ||
         view.contextId != null ||
-        (!showIntro && !dailyAtSeat)) {
+        (prepared != null ? view.seat == null : !showIntro && !dailyAtSeat)) {
       return const SizedBox.shrink();
     }
     final enabled = !roomLoading && !roomLoadFailed && !roomSaving;
+    if (prepared != null) {
+      return Container(
+        key: const ValueKey('cafe-prepared-desk'),
+        constraints: const BoxConstraints(maxWidth: 284),
+        margin: const EdgeInsets.only(top: 6),
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+        decoration: BoxDecoration(
+          color: const Color(0xfaf8f1e4),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xffd3c2a9)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(prepared.title, style: const TextStyle(fontSize: 12)),
+            Text(
+              prepared.text,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 17, height: 1.45),
+            ),
+            FilledButton(
+              key: const ValueKey('cafe-begin-transcription'),
+              onPressed: enabled && !widget.saveFailed ? _write : null,
+              child: const Text('필사하기'),
+            ),
+          ],
+        ),
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -2192,7 +2227,10 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                                   color: brandInk,
                                 ),
                               ),
-                              if (!editing && !roomSaving && !widget.saveFailed)
+                              if (widget.showWritingReturn &&
+                                  !editing &&
+                                  !roomSaving &&
+                                  !widget.saveFailed)
                                 PaperWritingReturn(
                                   enabled:
                                       !opening && !roomDirty && !view.using,
@@ -2293,6 +2331,8 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                                     : view.seat != null
                                     ? (view.space.home.mood > 0
                                           ? '${view.space.home.mood == 2 ? '비 오는 저녁' : '해 질 무렵'} · 잠시 머물러도 좋아요.'
+                                          : widget.preparedOriginal != null
+                                          ? view.seat!.label
                                           : '${view.seat!.label} · 노트를 눌러 써요')
                                     : '바닥을 눌러 걷고, 끌어 둘러봐요',
                                 style: const TextStyle(

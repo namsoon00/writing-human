@@ -44,7 +44,6 @@ class PageEditor extends StatefulWidget {
     this.paperTool = PaperTool.writing,
     this.keyboardOverlap = 0,
     this.cafeFocus = false,
-    this.canBeginCafeWriting = true,
     this.onFindOriginal,
     this.originals = const [],
     this.guidedOriginal,
@@ -53,7 +52,6 @@ class PageEditor extends StatefulWidget {
   });
   final FocusNode? focusNode;
   final bool showFirstWritingHint, cafeFocus;
-  final bool canBeginCafeWriting;
   final VoidCallback? onAddOriginal, onWriteWithoutOriginal;
   final VoidCallback? onFindOriginal;
   final ValueChanged<String>? onRemoveOriginal;
@@ -940,14 +938,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                     ? CafeDeskBook(
                         key: const ValueKey('cafe-desk-notebook'),
                         paper: paperColors[style.paperIndex],
-                        child: CafeDeskNotebook(
-                          seated: seated,
-                          savedText: text.text,
-                          onBegin: widget.canBeginCafeWriting
-                              ? () => _editable?.requestKeyboard()
-                              : null,
-                          child: editable,
-                        ),
+                        child: editable,
                       )
                     : editable,
               ),

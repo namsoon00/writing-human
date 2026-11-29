@@ -371,6 +371,7 @@ void main() {
       const cup = 'desk.window.cup';
       await touchObject(cup);
       expect((await store.room.load()).amount(cup, fallback: 0), 3);
+      expect(find.byKey(const ValueKey('cafe-use-controls')), findsNothing);
       final beforeSip = tester.widget<CafeScene>(cafe).controller.viewCamera;
       await touchObject(cup);
       final afterSip = tester.widget<CafeScene>(cafe).controller;

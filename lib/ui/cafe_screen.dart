@@ -1088,6 +1088,7 @@ class _CafeScreenState extends State<CafeScreen> {
   Future<void> _refill(String id) async {
     if (await _gesture(id, CafeUseKind.refill)) {
       if (id == 'garden.cup') view.pourTea();
+      if (view.atWindowDesk && id == 'desk.window.cup') view.inspect(null);
       await _storeUse(view.space.withAmount(id, 3));
       if (mounted && !(view.atWindowDesk && id == 'desk.window.cup')) {
         setState(() => calmHint = '따뜻한 차를 채웠어요.');
@@ -1159,7 +1160,12 @@ class _CafeScreenState extends State<CafeScreen> {
   Widget _useControls() {
     final id = view.heldId ?? view.contextId;
     final obj = view.world.objects[id];
-    if (obj == null || editing || view.travelling || opening || dialogOpen) {
+    if (obj == null ||
+        editing ||
+        view.travelling ||
+        opening ||
+        dialogOpen ||
+        (view.atWindowDesk && id == 'desk.window.cup')) {
       return const SizedBox.shrink();
     }
     final busy =

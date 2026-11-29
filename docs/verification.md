@@ -1,5 +1,24 @@
 # 검증 기록
 
+## 2026-11-30 · 필사 중 장면과 정서를 읽기
+
+- 원문에서 확인한 장면과 정서가 따로 읽히도록 쇼츠 다섯 편의 설명과 짧은 문장을
+  다듬었다. 〈귀천〉은 사용자가 담은 원문에서 작품이 확인될 때 작별의 정서를 안내한다.
+  [문화포털 천상병 작품 해설](https://www.culture.go.kr/portal/cltKnw/artCont/view.do?cdVal=H&knwldgClsfCd=H731&knwldgClsfSubCd=&knwldgSn=8594&menuNo=200022)
+- Dart 포맷과 분리 작업본의 Flutter 정적 분석을 확인했다. 상황과 원문 줄의 회귀를
+  재확인한 Flutter 테스트 4개와 상황 표시 Chrome 테스트 5개가 통과했다.
+- Flutter 320×640 화면에서 키보드 영역을 352px로 설정해 짧은 상황과 원문이 입력줄
+  아래에 함께 있는지 확인했다. 한국어 조합 문자·선택·조합 범위가 유지됐고, 글의
+  맥락을 확인하기 어려울 때는 기존 원문 표시 줄수를 유지했다.
+- 로컬 release 웹에서 합성 필사를 열고 Chrome 뷰포트를 390×844에서 320×392로
+  줄였다. 긴 설명이 짧은 문장으로 바뀌면서 원문과 저장된 본문·커서가 유지됐다.
+  [로컬 축소 화면](../output/compact-scenes-20261130/local-compact.png)
+- [GitHub Pages 실행 46282965008](https://github.com/namsoon00/writing-human/actions/runs/46282965008)에서
+  전체 Flutter 검사, Chrome 회귀 검사, 웹 빌드, 게시가 통과했다.
+  공개 Chrome에서도 같은 320×392 조건에서 요약, 여러 줄의 원문과 기존 본문·커서를
+  확인했다. [공개 축소 화면](../output/compact-scenes-20261130/public-compact.png)
+- 실제 iOS와 Android 키보드의 화면 높이와 입력은 별도 확인 범위다.
+
 ## 2026-11-29 · 필사 원문에 글 속 상황 표시
 
 - 쇼츠에서 직접 번역하고 삽화를 만든 고전 다섯 편을 작품 둘러보기에 연결했다.

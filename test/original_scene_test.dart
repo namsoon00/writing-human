@@ -17,6 +17,7 @@ void main() {
       final restored = RegisteredOriginal.fromJson(original.toJson());
       final scene = OriginalScene.forOriginal(restored)!;
       expect(scene.description, excerpt.scene);
+      expect(scene.preview, excerpt.scenePreview);
       expect(scene.illustration, excerpt.illustration);
       expect(
         OriginalScene.forOriginal(
@@ -25,6 +26,23 @@ void main() {
         isNot(excerpt.scene),
       );
     }
+  });
+
+  test('the mood follows the wording, including an explicit negation', () {
+    final scene = OriginalScene.forOriginal(
+      const RegisteredOriginal('mixed', '빗소리를 들으니 고향이 그리웠다.'),
+    );
+    expect(scene?.preview, allOf(contains('비 오는 풍경'), contains('그리움')));
+    final negated = OriginalScene.forOriginal(
+      const RegisteredOriginal('rain', '비가 그치고 나니 더는 두렵지 않았다.'),
+    );
+    expect(negated?.description, contains('비가 그치고 난 뒤'));
+    expect(negated?.description, isNot(contains('두려움')));
+    final poem = OriginalScene.forOriginal(
+      const RegisteredOriginal('ocr-poem', '귀천 | 천상병\n나 하늘로 돌아가리라\n이슬 더불어'),
+    );
+    expect(poem?.heading, '귀천');
+    expect(poem?.preview, contains('다정한 작별'));
   });
 
   test('saved text supplies clues without inventing context for a photo', () {
@@ -96,7 +114,11 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text(excerpt.scene), findsOneWidget);
+      expect(
+        find.text(excerpt.scene).evaluate().length +
+            find.text(excerpt.scenePreview).evaluate().length,
+        1,
+      );
       expect(
         tester.getBottomLeft(scene).dy,
         lessThanOrEqualTo(tester.getTopLeft(quote).dy),
@@ -118,4 +140,67 @@ void main() {
       expect(tester.takeException(), isNull);
     }
   });
+
+  testWidgets(
+    'a small writing surface keeps the short scene and the original',
+    (tester) async {
+      final excerpt = shortsExcerpts.first;
+      final original = RegisteredOriginal(
+        excerpt.id,
+        excerpt.text,
+        citation: '${excerpt.citation} · ${excerpt.label}',
+      );
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 352);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            resizeToAvoidBottomInset: false,
+            body: Padding(
+              padding: const EdgeInsets.only(top: 84, bottom: 360),
+              child: PageEditor(
+                page: WritingPage(
+                  id: 'p',
+                  recordId: 'r',
+                  number: 1,
+                  guidedOriginalId: original.id,
+                ),
+                originals: [original],
+                onChanged: (_, _, _, _, _) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final body = find.byKey(const ValueKey('page-text'));
+      final quote = find.byKey(const ValueKey('transcription-reference'));
+      final preview = find.text(excerpt.scenePreview);
+      expect(preview, findsOneWidget);
+      expect(
+        tester.getBottomLeft(body).dy,
+        lessThan(tester.getTopLeft(preview).dy),
+      );
+      expect(
+        tester.getBottomLeft(preview).dy,
+        lessThan(tester.getTopLeft(quote).dy),
+      );
+      await tester.showKeyboard(body);
+      const composing = TextEditingValue(
+        text: '봄',
+        selection: TextSelection.collapsed(offset: 1),
+        composing: TextRange(start: 0, end: 1),
+      );
+      tester.testTextInput.updateEditingValue(composing);
+      await tester.pumpAndSettle();
+      expect(preview, findsOneWidget);
+      expect(tester.widget<TextField>(body).controller!.value, composing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

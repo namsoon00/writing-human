@@ -607,7 +607,8 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             : passageEnd(passages, active, text.text.length);
         final hasChosenGuide = source?.canTranscribe == true;
         final scaler = MediaQuery.textScalerOf(context);
-        final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
+        final keyboardVisible =
+            overlap > 0 || MediaQuery.viewInsetsOf(context).bottom > 0;
         final selection = text.selection;
         final showInlineGuide =
             !widget.cafeFocus &&
@@ -669,47 +670,76 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
               source.writingRange?.end,
             )
             .trimLeft();
-        final referenceHeight =
-            showInlineGuide || source == null || !source.canTranscribe
+        final referenceLines = widget.cafeFocus
+            ? 2
+            : keyboardVisible
+            ? 3
+            : 4;
+        double referenceFor(double height, int lines) =>
+            TranscriptionReference.heightForText(
+              style: referenceStyle,
+              scaler: scaler,
+              maxLines: lines,
+              availableHeight: math.max(0, height),
+              // Longer originals use the full scroll viewport without
+              // laying out the whole passage to size the panel.
+              text: widget.cafeFocus || (quote?.length ?? 0) <= 300
+                  ? quote
+                  : null,
+              width: sourceWidth,
+            );
+
+        final bookOverhead = sourcePadding.vertical + citationHeight;
+        var referenceHeight = !hasChosenGuide || showInlineGuide
             ? 0.0
-            : TranscriptionReference.heightForText(
-                style: referenceStyle,
-                scaler: scaler,
-                maxLines: widget.cafeFocus
-                    ? 2
-                    : keyboardVisible
-                    ? 3
-                    : 4,
-                availableHeight: math.max(
-                  0.0,
-                  referenceBudget - sourcePadding.vertical - citationHeight,
-                ),
-                // Longer originals use the full scroll viewport without
-                // laying out the whole passage to size the panel.
-                text: widget.cafeFocus || (quote?.length ?? 0) <= 300
-                    ? quote
-                    : null,
-                width: sourceWidth,
-              );
+            : referenceFor(referenceBudget - bookOverhead, referenceLines);
         final scene = _sceneFor(source);
-        final sceneBudget = math.min(spaceBelowWriting, paperHeight * .5);
-        final sceneNote =
-            scene != null && (showInlineGuide || referenceHeight > 0)
-            ? TranscriptionSceneNote.fit(
-                context,
-                scene,
-                width: sourceWidth,
-                maxHeight:
-                    sceneBudget -
-                    referenceHeight -
-                    sourcePadding.vertical -
-                    citationHeight,
-                showHeading: !showCitation || scene.heading == '앞선 문장',
-              )
-            : null;
+        // At the café the same open book should keep its height when the
+        // keyboard takes over the lower part of the desk.
+        final sceneBudget = math.min(
+          spaceBelowWriting,
+          widget.cafeFocus
+              ? math.min(paperHeight * .5, 160.0)
+              : paperHeight * .5,
+        );
+        TranscriptionSceneNote? sceneNote;
+        if (scene != null) {
+          TranscriptionSceneNote? fitScene(
+            double height, {
+            bool compact = false,
+          }) => TranscriptionSceneNote.fit(
+            context,
+            scene,
+            width: sourceWidth,
+            maxHeight: height,
+            showHeading: !showCitation || scene.heading == '앞선 문장',
+            compact: compact,
+          );
+          final room = sceneBudget - bookOverhead;
+          if (showInlineGuide || referenceHeight > 0) {
+            sceneNote =
+                fitScene(room - referenceHeight) ??
+                fitScene(room - referenceHeight, compact: true);
+          }
+          if (sceneNote == null && !showInlineGuide) {
+            final oneReferenceLine = referenceFor(room, 1);
+            if (oneReferenceLine > 0) {
+              sceneNote = fitScene(room - oneReferenceLine, compact: true);
+              if (sceneNote != null) {
+                final remaining = room - sceneNote.height;
+                if (referenceHeight > remaining) {
+                  referenceHeight = referenceFor(remaining, referenceLines);
+                }
+                referenceHeight = math.max(referenceHeight, oneReferenceLine);
+              }
+            }
+          }
+        }
         final sceneHeight = sceneNote?.height ?? 0.0;
-        final sourceOverhead =
-            sourcePadding.vertical + citationHeight + sceneHeight;
+        final sourceOverhead = bookOverhead + sceneHeight;
+        final sceneRegion = sceneNote == null
+            ? null
+            : TextFieldTapRegion(child: sceneNote);
         final canCenter =
             !widget.cafeFocus &&
             hasChosenGuide &&
@@ -987,7 +1017,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                           style: citationStyle,
                         ),
                       ),
-                    ?sceneNote,
+                    ?sceneRegion,
                     reference,
                   ],
                 ),
@@ -1006,7 +1036,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [?sceneNote, ?reference],
+                children: [?sceneRegion, ?reference],
               ),
             ),
           );

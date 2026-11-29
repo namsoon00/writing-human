@@ -45,7 +45,7 @@ class OriginalScene {
 
     // These are motifs present in the selected passage. They do not infer
     // missing plot, identify the speaker or label the author's intentions.
-    final head = title.isEmpty ? '글 속 단서' : title;
+    const head = '글 속 단서';
     var first = passage.length;
     OriginalScene? clue;
     for (final (pattern, description, image) in _motifs) {

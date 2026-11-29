@@ -697,13 +697,16 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                 scene,
                 width: sourceWidth,
                 maxHeight:
-                    sceneBudget - referenceHeight - sourcePadding.vertical,
+                    sceneBudget -
+                    referenceHeight -
+                    sourcePadding.vertical -
+                    citationHeight,
+                showHeading: !showCitation || scene.heading == '앞선 문장',
               )
             : null;
         final sceneHeight = sceneNote?.height ?? 0.0;
         final sourceOverhead =
-            sourcePadding.vertical +
-            (sceneNote == null ? citationHeight : sceneHeight);
+            sourcePadding.vertical + citationHeight + sceneHeight;
         final canCenter =
             !widget.cafeFocus &&
             hasChosenGuide &&
@@ -969,9 +972,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (sceneNote != null)
-                      sceneNote
-                    else if (showCitation)
+                    if (showCitation)
                       SizedBox(
                         height: citationHeight,
                         child: Text(
@@ -982,6 +983,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                           style: citationStyle,
                         ),
                       ),
+                    ?sceneNote,
                     reference,
                   ],
                 ),

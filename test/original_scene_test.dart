@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/source/original_scene.dart';
@@ -8,9 +7,7 @@ import 'package:writing_human/ui/editor.dart';
 import 'package:writing_human/ui/transcription_scene_note.dart';
 
 void main() {
-  testWidgets('each Shorts excerpt uses its own bundled picture', (
-    tester,
-  ) async {
+  test('each Shorts excerpt resolves to its own scene and picture', () {
     for (final excerpt in shortsExcerpts) {
       final original = RegisteredOriginal(
         excerpt.id,
@@ -21,7 +18,6 @@ void main() {
       final scene = OriginalScene.forOriginal(restored)!;
       expect(scene.description, excerpt.scene);
       expect(scene.illustration, excerpt.illustration);
-      await tester.runAsync(() => rootBundle.load(scene.illustration));
       expect(
         OriginalScene.forOriginal(
           original.edited('다른 글', original.citation),

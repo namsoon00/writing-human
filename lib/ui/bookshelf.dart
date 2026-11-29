@@ -124,12 +124,7 @@ class _BookshelfState extends State<Bookshelf>
     super.dispose();
   }
 
-  Future<void> _open(
-    BuildContext tileContext,
-    Book book,
-    Widget tile, {
-    Widget? front,
-  }) async {
+  Future<void> _open(BuildContext tileContext, Book book, Widget tile) async {
     if (_pull != null) return;
     if (widget.organizing ||
         !widget.animateOpening ||
@@ -153,21 +148,22 @@ class _BookshelfState extends State<Bookshelf>
 
     final origin =
         source.localToGlobal(Offset.zero, ancestor: stage) & source.size;
-    final width = front == null ? origin.width * 1.04 : origin.height / 1.28;
+    const scale = 1.065;
+    final width = origin.width * scale;
+    final lift = (origin.height * .065).clamp(8.0, 14.0);
     final direction = origin.center.dx < stage.size.width / 2 ? 1.0 : -1.0;
-    final center = (origin.center.dx + 11 * direction)
+    final center = (origin.center.dx + 5 * direction)
         .clamp(width / 2, math.max(width / 2, stage.size.width - width / 2))
         .toDouble();
     final pull = (
       id: book.id,
       source: origin,
       destination: Rect.fromCenter(
-        center: Offset(center, origin.center.dy - 13),
+        center: Offset(center, origin.center.dy - lift),
         width: width,
-        height: origin.height * 1.035,
+        height: origin.height * scale,
       ),
       tile: tile,
-      front: front,
       direction: direction,
     );
     setState(() => _pull = pull);
@@ -191,11 +187,13 @@ class _BookshelfState extends State<Bookshelf>
   Widget _liftedBook(_BookPull pull) => AnimatedBuilder(
     animation: _motion,
     builder: (context, _) {
-      final progress = Curves.easeOutCubic.transform(_motion.value);
+      // Let the extracted book register before opening the contents.
+      final progress = const Interval(
+        0,
+        .78,
+        curve: Curves.easeOutCubic,
+      ).transform(_motion.value);
       final rect = Rect.lerp(pull.source, pull.destination, progress)!;
-      final reveal = pull.front == null
-          ? 0.0
-          : ((progress - .12) / .49).clamp(0.0, 1.0);
       return Positioned.fromRect(
         key: ValueKey('shelf-lifted-${pull.id}'),
         rect: rect,
@@ -205,8 +203,8 @@ class _BookshelfState extends State<Bookshelf>
               alignment: Alignment.center,
               transform: Matrix4.identity()
                 ..setEntry(3, 2, .0012)
-                ..rotateY(pull.direction * progress * .18)
-                ..rotateZ(-pull.direction * progress * .045),
+                ..rotateY(progress * .12)
+                ..rotateZ(-pull.direction * progress * .018),
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(4),
@@ -214,9 +212,9 @@ class _BookshelfState extends State<Bookshelf>
                     BoxShadow(
                       color: const Color(
                         0xff422c1d,
-                      ).withValues(alpha: progress * .24),
-                      blurRadius: 10 * progress,
-                      offset: Offset(3 * progress, 7 * progress),
+                      ).withValues(alpha: progress * .28),
+                      blurRadius: 12 * progress,
+                      offset: Offset(3 * progress, 8 * progress),
                     ),
                   ],
                 ),
@@ -228,8 +226,8 @@ class _BookshelfState extends State<Bookshelf>
                       Positioned(
                         top: 4,
                         bottom: 4,
-                        right: -3 * progress,
-                        width: 6 * progress,
+                        right: -6 * progress,
+                        width: 8 * progress,
                         child: const DecoratedBox(
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.horizontal(
@@ -245,22 +243,12 @@ class _BookshelfState extends State<Bookshelf>
                           ),
                         ),
                       ),
-                    if (reveal < 1)
-                      Opacity(
-                        opacity: 1 - reveal,
-                        child: FittedBox(
-                          fit: BoxFit.fill,
-                          child: SizedBox.fromSize(
-                            size: pull.source.size,
-                            child: pull.tile,
-                          ),
-                        ),
+                    FittedBox(
+                      child: SizedBox.fromSize(
+                        size: pull.source.size,
+                        child: pull.tile,
                       ),
-                    if (pull.front case final front? when reveal > 0)
-                      Opacity(
-                        opacity: reveal,
-                        child: FittedBox(fit: BoxFit.contain, child: front),
-                      ),
+                    ),
                   ],
                 ),
               ),
@@ -406,14 +394,7 @@ class _BookshelfState extends State<Bookshelf>
           };
           return Builder(
             builder: (context) {
-              void onTap() => _open(
-                context,
-                book,
-                tile,
-                front: item.display == ShelfDisplay.spine
-                    ? cover(bookHeight / 1.36)
-                    : null,
-              );
+              void onTap() => _open(context, book, tile);
               return Semantics(
                 label: '${book.title} ${widget.organizing ? '고르기' : '펼치기'}',
                 value: active ? '쓰던 책' : null,
@@ -506,7 +487,6 @@ typedef _BookPull = ({
   Rect source,
   Rect destination,
   Widget tile,
-  Widget? front,
   double direction,
 });
 

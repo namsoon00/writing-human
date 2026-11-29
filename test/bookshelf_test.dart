@@ -63,14 +63,26 @@ void main() {
       final neighbor = cover(id == 'face' ? 'spine' : 'face');
       await tester.ensureVisible(cover(id));
       await tester.pumpAndSettle();
-      final origin = tester.getTopLeft(cover(id));
+      final origin = tester.getRect(cover(id));
       final neighborOrigin = tester.getTopLeft(neighbor);
       await tester.tap(cover(id));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 90));
       expect(lifted, findsOneWidget);
-      expect(tester.getTopLeft(lifted).dy, lessThan(origin.dy));
+      final midway = tester.getRect(lifted);
+      expect(midway.center.dy, lessThan(origin.center.dy));
+      expect(midway.width, greaterThan(origin.width));
+      expect(
+        midway.width / midway.height,
+        closeTo(origin.width / origin.height, .001),
+      );
       expect(tester.getTopLeft(neighbor), neighborOrigin);
+      expect(contents, findsNothing);
+      await tester.pump(const Duration(milliseconds: 110));
+      final pulled = tester.getRect(lifted);
+      expect(pulled.width / origin.width, lessThan(1.10));
+      await tester.pump(const Duration(milliseconds: 24));
+      expect(tester.getRect(lifted), pulled);
       expect(contents, findsNothing);
       await tester.pumpAndSettle();
       expect(contents, findsOneWidget);

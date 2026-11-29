@@ -54,12 +54,19 @@ extension _SoftCafeGeometry on CafeWorld {
     List<(double, double)> profile,
     Color color, {
     int sides = 28,
+    String? part,
   }) {
     CafePoint normal(int ring, double angle) {
       final before = profile[math.max(0, ring - 1)];
       final after = profile[math.min(profile.length - 1, ring + 1)];
-      final slope = (before.$2 - after.$2) / (after.$1 - before.$1);
-      return CafePoint(math.cos(angle), slope, math.sin(angle)).normalized;
+      final rise = after.$1 - before.$1;
+      final inward = before.$2 - after.$2;
+      // A profile can round over a lip and descend along its inside wall.
+      return CafePoint(
+        rise * math.cos(angle),
+        inward,
+        rise * math.sin(angle),
+      ).normalized;
     }
 
     CafePoint at(int ring, double angle) => CafePoint(
@@ -90,7 +97,13 @@ extension _SoftCafeGeometry on CafeWorld {
           normals = normals.reversed.toList();
         }
         faces.add(
-          CafeFace(points, color, target: _target, vertexNormals: normals),
+          CafeFace(
+            points,
+            color,
+            target: _target,
+            vertexNormals: normals,
+            part: part,
+          ),
         );
       }
     }

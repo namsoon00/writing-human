@@ -257,6 +257,57 @@ void main() {
     },
   );
 
+  test('Window desk props keep their shapes, picks and saved settings', () {
+    const vase = 'desk.window.vase';
+    const lamp = 'lamp.desk.window';
+    const pen = 'desk.window.pen';
+    const size = Size(390, 844);
+    final desk = CafeViewController(
+      seat: CafeSeat.window,
+      focusWindowDesk: true,
+      reducedDetail: true,
+    );
+    addTearDown(desk.dispose);
+    final world = desk.world;
+    expect(world.validateLayout(), isNull);
+    final camera = desk.viewCamera;
+
+    for (final (id, part) in [
+      (vase, 'vase.glaze'),
+      (lamp, 'lamp.shade'),
+      (pen, 'pen.nib'),
+    ]) {
+      final pickPoints = world.faces
+          .where((f) => f.objectId == id && f.part == part)
+          .map((f) => CafeRenderer.project(f.center, camera, size))
+          .whereType<Offset>()
+          .where((p) => (Offset.zero & size).deflate(16).contains(p));
+      expect(
+        pickPoints.any(
+          (p) => CafeRenderer.pick(p, camera, size, world)?.objectId == id,
+        ),
+        isTrue,
+        reason: part,
+      );
+    }
+
+    final room = const CafeSpace()
+        .withState(vase, false)
+        .withState(lamp, false)
+        .copy(poses: {vase: const CafePose()});
+    final saved = CafeWorld(space: room, reducedDetail: true);
+    expect(saved.validateLayout(), isNull);
+    expect(
+      (saved.objects[vase]!.pivot - world.objects[vase]!.pivot).length,
+      greaterThan(.09),
+    );
+    expect(
+      saved.faces.where((f) => f.part == 'vase.leaf' && f.objectId == vase),
+      isEmpty,
+    );
+    expect(saved.pendantGains.where((gain) => gain == 0), hasLength(1));
+  });
+
   test(
     'Shelf books, counter tools, lamps and props are picked by their own ID',
     () {

@@ -73,42 +73,98 @@ extension CafeHomeGeometry on CafeWorld {
       CafePoint(x, .77, z),
       () {
         final gain = space.light(id);
-        final color = [
-          CafeWorld.brass,
-          CafeWorld.dark,
-          CafeWorld.sage,
-        ][space.finish(id)];
-        _turned(x, z, [
-          (.77, .055),
-          (.778, .068),
-          (.79, .06),
-          (.797, .045),
-        ], color);
-        _rod(CafePoint(x, .79, z), CafePoint(x, 1.06, z), .006, color);
+        final close = id == 'lamp.desk.window';
+        final sides = reducedDetail ? 12 : 20;
+        const bronze = Color(0xff806346);
+        const shadeColors = [
+          Color(0xffa78658),
+          Color(0xff514943),
+          Color(0xff718071),
+        ];
+        final enamel = shadeColors[space.finish(id)];
+        final elbow = CafePoint(x, close ? .995 : 1.06, z);
+        final crown = CafePoint(
+          x + .096,
+          close ? 1.120 : 1.205,
+          z + (close ? .018 : 0),
+        );
+        final lip = crown.y - .072;
+        _turned(
+          x,
+          z,
+          [
+            (.7525, .055),
+            (.759, .065),
+            (.777, .067),
+            (.788, .060),
+            (.793, .046),
+            (.793, .015),
+          ],
+          enamel,
+          sides: sides,
+          part: 'lamp.base',
+        );
+        _turned(
+          x,
+          z,
+          [(.786, .016), (.800, .016), (.808, .009)],
+          bronze,
+          sides: 10,
+        );
+        _rod(CafePoint(x, .799, z), elbow, .0057, bronze, sides: 10);
         _oval(
-          CafePoint(x, 1.06, z),
-          const CafePoint(.016, .016, .016),
-          CafeWorld.brass,
+          elbow,
+          const CafePoint(.012, .012, .012),
+          bronze,
+          segments: 8,
+          rings: 4,
         );
-        _rod(CafePoint(x, 1.06, z), CafePoint(x + .10, 1.20, z), .006, color);
-        final head = CafePoint(x + .115, 1.17, z);
-        _turned(head.x, head.z, [
-          (1.12, .085),
-          (1.13, .087),
-          (1.17, .058),
-          (1.205, .026),
-        ], color);
-        cylinder(
-          head.x,
-          1.118,
-          head.z,
-          .072,
-          .004,
-          gain == 0 ? CafeWorld.cream : const Color(0xffffdeb1),
-          unlit: gain > 0,
-          sides: 20,
+        _rod(elbow, crown, .0057, bronze, sides: 10);
+        _turned(
+          crown.x,
+          crown.z,
+          [
+            (lip, .072),
+            (lip + .008, .075),
+            (lip + .023, .066),
+            (lip + .045, .047),
+            (lip + .058, .031),
+            (crown.y, .016),
+            (crown.y + .003, .008),
+          ],
+          enamel,
+          sides: sides,
+          part: 'lamp.shade',
         );
-        pendantLights.add(CafePoint(head.x, 1.105, head.z));
+        _turned(
+          crown.x,
+          crown.z,
+          [
+            (lip + .047, .008),
+            (lip + .047, .026),
+            (lip + .025, .056),
+            (lip + .004, .067),
+            (lip, .072),
+          ],
+          const Color(0xffdfc5a2),
+          sides: sides,
+          part: 'lamp.lining',
+        );
+        _turned(
+          crown.x,
+          crown.z,
+          [
+            (lip + .020, .002),
+            (lip + .022, .012),
+            (lip + .030, .018),
+            (lip + .040, .015),
+            (lip + .051, .007),
+          ],
+          gain == 0 ? const Color(0xffbfb4a1) : const Color(0xffffdfad),
+          sides: 10,
+          part: 'lamp.bulb',
+        );
+        pendantLights.add(CafePoint(crown.x, lip - .017, crown.z));
         pendantGains.add(gain * .48);
       },
       type: CafeItemType.lamp,

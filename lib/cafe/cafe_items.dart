@@ -130,28 +130,61 @@ extension _IndividualCafeItems on CafeWorld {
       CafePoint(x, .761, side),
       () {
         final start = faces.length;
-        box(x, .764, side, .112, .011, .151, cloth, surface: CafeSurface.cord);
-        box(x, .776, side, .103, .016, .137, CafeWorld.cream);
-        box(x, .788, side, .112, .008, .151, cloth, surface: CafeSurface.cord);
+        const pages = Color(0xffdacfba);
+        const foil = Color(0xffb89d6e);
+        box(x, .757, side, .112, .009, .151, cloth, surface: CafeSurface.cord);
+        box(x - .001, .771, side, .102, .021, .140, pages);
+        box(x, .786, side, .112, .009, .151, cloth, surface: CafeSurface.cord);
         box(
           x,
-          .776,
+          .771,
           side + .071,
-          .112,
-          .029,
+          .111,
+          .033,
           .010,
           cloth,
           surface: CafeSurface.cord,
         );
+        final foreEdge = x + .0503;
+        for (final y in [.7645, .7700, .7770]) {
+          quad(
+            CafePoint(foreEdge, y, side - .069),
+            CafePoint(foreEdge, y + .0010, side - .069),
+            CafePoint(foreEdge, y + .0010, side + .067),
+            CafePoint(foreEdge, y, side + .067),
+            const Color(0xffb9aa91),
+          );
+        }
+        for (final edge in [side - .070, side + .057]) {
+          quad(
+            CafePoint(x - .048, .7907, edge),
+            CafePoint(x - .048, .7907, edge + .0017),
+            CafePoint(x + .048, .7907, edge + .0017),
+            CafePoint(x + .048, .7907, edge),
+            foil,
+          );
+        }
+        box(x + .007, .791, side - .006, .029, .001, .049, foil);
         box(
-          x + .018,
-          .793,
-          side - .012,
-          .025,
-          .002,
+          x + .007,
+          .7918,
+          side - .006,
+          .024,
+          .0008,
           .043,
-          const Color(0xffcdb083),
+          const Color(0xffe0cfab),
         );
+        for (final (length, lineX) in [(.031, x + .003), (.019, x + .011)]) {
+          box(
+            lineX,
+            .7924,
+            side - .006,
+            .0017,
+            .0003,
+            length,
+            const Color(0xff8e795d),
+          );
+        }
         for (final face in faces.skip(start)) {
           if (face.surface == CafeSurface.cord) face.materialTint = cloth;
         }
@@ -213,30 +246,51 @@ extension _IndividualCafeItems on CafeWorld {
             CafeWorld.sage,
             const Color(0xff865447),
           ][finish];
-    CafePoint along(double offset) => CafePoint(x + offset, y, z);
-    _rod(along(-.110), along(.085), .009, barrel, sides: 14);
-    _rod(along(-.106), along(-.102), .0094, CafeWorld.brass, sides: 14);
-    _rod(along(.071), along(.077), .0094, CafeWorld.brass, sides: 14);
-    _oval(along(-.108), const CafePoint(.009, .009, .009), barrel);
-    const gold = Color(0xffc2a06b);
-    faces.add(
-      CafeFace(
-        [
-          CafePoint(x + .084, y + .003, z - .007),
-          CafePoint(x + .084, y + .003, z + .007),
-          CafePoint(x + .119, y + .001, z + .001),
-          CafePoint(x + .125, y + .001, z),
-          CafePoint(x + .119, y + .001, z - .001),
-        ],
-        gold,
-        doubleSided: true,
-      ),
+    final axisY = y - .005;
+    CafePoint along(double offset) => CafePoint(x + offset, axisY, z);
+    final sides = reducedDetail ? 10 : 14;
+    const grip = Color(0xff34302c);
+    const gold = Color(0xffb49760);
+    _rod(along(-.110), along(.056), .009, barrel, sides: sides);
+    _rod(along(.055), along(.086), .007, grip, sides: sides);
+    _rod(along(-.106), along(-.102), .0094, gold, sides: sides);
+    _rod(along(.051), along(.057), .0095, gold, sides: sides);
+    _rod(along(.067), along(.070), .0073, gold, sides: sides);
+    _oval(
+      along(-.108),
+      const CafePoint(.008, .009, .009),
+      barrel,
+      segments: sides,
+      rings: 4,
     );
+    final nibRoot = CafePoint(x + .082, axisY + .005, z);
+    final nibTip = CafePoint(x + .124, axisY + .0008, z);
+    final ridge = CafePoint(x + .097, axisY + .004, z);
+    for (final (sign, color) in [
+      (-1.0, const Color(0xffcdb379)),
+      (1.0, const Color(0xffa88754)),
+    ]) {
+      faces.add(
+        CafeFace(
+          [
+            nibRoot,
+            CafePoint(x + .084, axisY + .002, z + sign * .005),
+            CafePoint(x + .102, axisY + .0015, z + sign * .004),
+            nibTip,
+            ridge,
+          ],
+          color,
+          doubleSided: true,
+          target: _target,
+          part: 'pen.nib',
+        ),
+      );
+    }
     _rod(
-      CafePoint(x + .093, y + .003, z),
-      CafePoint(x + .122, y + .001, z),
-      .0006,
-      CafeWorld.dark,
+      ridge + const CafePoint(0, .00055, 0),
+      nibTip + const CafePoint(-.001, .00055, 0),
+      .00048,
+      grip,
       sides: 4,
     );
   }
@@ -255,78 +309,119 @@ extension _IndividualCafeItems on CafeWorld {
       CafeObjectKind.prop,
       CafePoint(x, bottom, z),
       () {
-        final color = [
-          const Color(0xffc4b390),
-          const Color(0xffa37962),
-          CafeWorld.sage,
+        final glaze = const [
+          Color(0xffbdb09a),
+          Color(0xffab806a),
+          Color(0xff82917e),
         ][space.finish(id)];
-        _turned(x, z, [
-          (bottom + .004, .034),
-          (bottom + .025, .052),
-          (bottom + .09, .062),
-          (bottom + .145, .047),
-          (bottom + .18, .029),
-          (bottom + .19, .030),
-        ], color);
+        final sides = reducedDetail ? 12 : 18;
+        final mouth = bottom + .144;
+        _turned(
+          x,
+          z,
+          [
+            (bottom - .0015, .038),
+            (bottom + .013, .043),
+            (bottom + .024, .044),
+          ],
+          const Color(0xff92765f),
+          sides: sides,
+          part: 'vase.foot',
+        );
+        _turned(
+          x,
+          z,
+          [
+            (bottom + .020, .044),
+            (bottom + .035, .054),
+            (bottom + .071, .062),
+            (bottom + .106, .057),
+            (bottom + .124, .045),
+            (mouth - .005, .036),
+            (mouth, .036),
+            (mouth + .002, .032),
+            (mouth - .002, .028),
+            (mouth - .018, .028),
+          ],
+          glaze,
+          sides: sides,
+          part: 'vase.glaze',
+        );
         cylinder(
           x,
-          bottom + .181,
+          mouth - .021,
           z,
-          .022,
-          .002,
-          const Color(0xff84775f),
-          sides: 24,
+          .028,
+          .006,
+          const Color(0xff584b3b),
+          sides: sides,
         );
         if (space.state(id)) {
-          for (var i = 0; i < 3; i++) {
-            final top = CafePoint(
-              x + (i - 1) * .04,
-              bottom + .34 + i * .025,
-              z,
-            );
-            _rod(
-              CafePoint(x, bottom + .18, z),
-              top,
-              .0025,
-              CafeWorld.sage,
-              sides: 6,
-            );
-            for (var j = 0; j < 3; j++) {
-              final p = CafePoint.lerp(
-                CafePoint(x, bottom + .18, z),
-                top,
-                .4 + j * .18,
+          final leaves = const [
+            (Color(0xff556b51), Color(0xff74866a)),
+            (Color(0xff996c54), Color(0xffb38468)),
+            (Color(0xffa4a078), Color(0xffc0b98c)),
+          ][space.accent(id)];
+          for (final (turn, reach, height, count) in [
+            (.55, .068, .20, 4),
+            (2.70, .051, .24, 3),
+            (4.85, .083, .16, 4),
+          ]) {
+            final direction = CafePoint(math.cos(turn), 0, math.sin(turn));
+            final origin = CafePoint(x, mouth - .021, z) + direction * .009;
+            CafePoint stem(double t) =>
+                origin +
+                direction * (reach * t * t) +
+                CafePoint(0, t * height, 0);
+            for (var i = 0; i < 3; i++) {
+              _rod(
+                stem(i / 3),
+                stem((i + 1) / 3),
+                .0020 - i * .0004,
+                const Color(0xff657053),
+                sides: 5,
               );
-              final direction = (j + i).isEven ? 1.0 : -1.0;
-              final tip = p + CafePoint(direction * .055, .035, .012);
-              for (final side in [-1.0, 1.0]) {
-                for (var k = 0; k < 4; k++) {
-                  final a = k / 4, b = (k + 1) / 4;
-                  CafePoint edge(double t) =>
-                      CafePoint.lerp(p, tip, t) +
-                      CafePoint(
-                        0,
-                        .008 * math.sin(t * math.pi),
-                        side * .016 * math.sin(t * math.pi),
-                      );
+            }
+            for (var i = 0; i < count; i++) {
+              final base = stem(.35 + i * .19);
+              final angle = turn + (i.isEven ? .95 : -1.15);
+              final side = CafePoint(-math.sin(angle), .24, math.cos(angle));
+              final length = .071 - i * .006;
+              final tip =
+                  base +
+                  CafePoint(
+                    math.cos(angle) * length,
+                    .020 + i * .003,
+                    math.sin(angle) * length,
+                  );
+              final middle =
+                  CafePoint.lerp(base, tip, .48) + const CafePoint(0, .010, 0);
+              final edge = side * (.018 - i * .0014);
+              for (final (sign, color) in [(-1, leaves.$1), (1, leaves.$2)]) {
+                final shoulder = middle + edge * sign.toDouble();
+                for (final points in [
+                  [base, shoulder, middle],
+                  [shoulder, tip, middle],
+                ]) {
                   faces.add(
                     CafeFace(
-                      [
-                        CafePoint.lerp(p, tip, a),
-                        edge(a),
-                        edge(b),
-                        CafePoint.lerp(p, tip, b),
-                      ],
-                      [
-                        CafeWorld.sage,
-                        const Color(0xffaa7c62),
-                        const Color(0xffd7d2b0),
-                      ][space.accent(id)],
+                      points,
+                      color,
                       doubleSided: true,
                       target: _target,
+                      part: 'vase.leaf',
                     ),
                   );
                 }
+              }
+              if (!reducedDetail) {
+                _rod(
+                  base,
+                  middle + const CafePoint(0, .0008, 0),
+                  .00045,
+                  const Color(0xff989577),
+                  sides: 3,
+                );
               }
             }
           }

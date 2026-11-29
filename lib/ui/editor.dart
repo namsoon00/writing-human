@@ -644,7 +644,11 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             : TranscriptionReference.heightForText(
                 style: referenceStyle,
                 scaler: scaler,
-                maxLines: widget.cafeFocus ? 2 : 4,
+                maxLines: widget.cafeFocus
+                    ? 2
+                    : keyboardVisible
+                    ? 3
+                    : 4,
                 availableHeight: math.max(
                   0.0,
                   referenceBudget - sourceOverhead,

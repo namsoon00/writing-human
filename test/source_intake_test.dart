@@ -3420,7 +3420,7 @@ void main() {
   );
 
   testWidgets(
-    'A long original scrolls in the bottom reference on a compact screen',
+    'The bottom original keeps the current line between its neighbors when it fits',
     (tester) async {
       final lines = List.generate(32, (i) => '${i + 1}번째 줄을 옮겨 적는다.');
       final source = lines.join('\n');
@@ -3493,9 +3493,10 @@ void main() {
       final lineHeight = tester.getSize(paragraph).height / lines.length;
       final viewportHeight = tester.getSize(viewport).height;
       final fullLines = (viewportHeight / lineHeight).round();
-      expect(fullLines, greaterThanOrEqualTo(2));
+      expect(fullLines, inInclusiveRange(2, 3));
       expect(viewportHeight, closeTo(fullLines * lineHeight, 1));
       expect(scroll.position.maxScrollExtent, greaterThan(500));
+      expect(scroll.offset, 0);
       final initial = field.controller!.value;
       final editorOffset = field.scrollController!.offset;
       await tester.drag(viewport, const Offset(0, -380));
@@ -3509,8 +3510,39 @@ void main() {
       await tester.enterText(bodyField, written);
       await tester.pumpAndSettle();
       expect(remainingReference(tester), lines.skip(8).join('\n'));
-      expect(scroll.offset, closeTo(8 * lineHeight, 1));
+      expect(scroll.offset, closeTo((fullLines == 3 ? 7 : 8) * lineHeight, 1));
       expect(scroll.offset, lessThan(scroll.position.maxScrollExtent));
+
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(viewport).height, closeTo(3 * lineHeight, 1));
+      expect(scroll.offset, closeTo(7 * lineHeight, 1));
+      expect(remainingReference(tester), lines.skip(8).join('\n'));
+
+      final composingText = '$written${lines[8]}\n';
+      final composing = TextEditingValue(
+        text: composingText,
+        selection: TextSelection.collapsed(offset: composingText.length),
+        composing: TextRange(start: written.length, end: composingText.length),
+      );
+      tester.testTextInput.updateEditingValue(composing);
+      await tester.pumpAndSettle();
+      expect(field.controller!.value, composing);
+      expect(scroll.offset, closeTo(7 * lineHeight, 1));
+      expect(remainingReference(tester), lines.skip(8).join('\n'));
+      tester.testTextInput.updateEditingValue(
+        composing.copyWith(composing: TextRange.empty),
+      );
+      await tester.pumpAndSettle();
+      expect(scroll.offset, closeTo(8 * lineHeight, 1));
+      expect(remainingReference(tester), lines.skip(9).join('\n'));
+
+      await tester.enterText(bodyField, source);
+      await tester.pumpAndSettle();
+      expect(remainingReference(tester), isEmpty);
+      expect(scroll.offset, closeTo(scroll.position.maxScrollExtent, 1));
+      await tester.enterText(bodyField, written);
+      await tester.pumpAndSettle();
 
       field.focusNode!.unfocus();
       tester.view.resetViewInsets();

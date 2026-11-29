@@ -78,17 +78,23 @@ class _TranscriptionReferenceState extends State<TranscriptionReference> {
     super.dispose();
   }
 
-  void _follow(int offset, Object position) {
-    if (position == _lastPosition) return;
-    _lastPosition = position;
+  void _follow(int offset, Object request) {
+    if (request == _lastPosition) return;
+    _lastPosition = request;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scroll.hasClients || position != _lastPosition) return;
+      if (!mounted || !_scroll.hasClients || request != _lastPosition) return;
       final paragraph = _paragraph.currentContext?.findRenderObject();
       if (paragraph is! RenderParagraph || !paragraph.hasSize) return;
-      final top = paragraph
-          .getOffsetForCaret(TextPosition(offset: offset), Rect.zero)
-          .dy;
-      final target = top.clamp(0.0, _scroll.position.maxScrollExtent);
+      final caret = TextPosition(offset: offset);
+      final top = paragraph.getOffsetForCaret(caret, Rect.zero).dy;
+      final lineHeight = paragraph.getFullHeightForCaret(caret);
+      final position = _scroll.position;
+      final hasRoomForContext =
+          !widget.onDesk && position.viewportDimension + 0.5 >= 3 * lineHeight;
+      final target = (top - (hasRoomForContext ? lineHeight : 0.0)).clamp(
+        0.0,
+        position.maxScrollExtent,
+      );
       if ((_scroll.offset - target).abs() > 0.5) _scroll.jumpTo(target);
     });
   }
@@ -156,6 +162,7 @@ class _TranscriptionReferenceState extends State<TranscriptionReference> {
             constraints.biggest,
             scaler,
             widget.style,
+            widget.onDesk,
           ));
         }
         return SingleChildScrollView(

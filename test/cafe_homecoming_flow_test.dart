@@ -8,7 +8,6 @@ import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/data/demo_store.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/main.dart';
-import 'package:writing_human/ui/cafe_desk.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
 import 'package:writing_human/ui/paper.dart';
@@ -336,6 +335,13 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('cafe-use-refill')));
       await tester.pumpAndSettle();
       expect((await store.room.load()).amount(cup, fallback: 0), 3);
+      final beforeSip = tester.widget<CafeScene>(cafe).controller.viewCamera;
+      await tester.tap(find.byKey(const ValueKey('cafe-use-sip')));
+      await tester.pumpAndSettle();
+      final afterSip = tester.widget<CafeScene>(cafe).controller;
+      expect(afterSip.heldId, isNull);
+      expect(afterSip.viewCamera, same(beforeSip));
+      expect((await store.room.load()).amount(cup, fallback: 0), 2);
       await tester.tap(find.byTooltip('물건 사용 닫기'));
       await tester.pumpAndSettle();
 
@@ -386,20 +392,58 @@ void main() {
       final editor = find.byKey(_editorKey);
       final field = tester.widget<TextField>(editor);
       expect(field.style!.color, penColors[2]);
+      final notebook = find.byKey(const ValueKey('cafe-desk-notebook'));
+      final sourceBook = find.byKey(const ValueKey('cafe-desk-original'));
+      final writingTop = tester.getTopLeft(editor);
+      final notebookTop = tester.getTopLeft(notebook);
+      final sourceTop = tester.getTopLeft(sourceBook);
+      final referenceSize = tester.getSize(sourceBook);
+
+      void expectAnchored() {
+        expect(tester.getTopLeft(editor), writingTop);
+        expect(tester.getTopLeft(notebook), notebookTop);
+        expect(tester.getTopLeft(sourceBook), sourceTop);
+        expect(tester.getSize(sourceBook), referenceSize);
+        expect(
+          tester.widget<TextField>(editor).controller,
+          same(field.controller),
+        );
+      }
+
+      // Exercise both native-style keyboard overlap and mobile viewport resize.
       tester.view.viewInsets = const FakeViewPadding(bottom: 315);
       await tester.pumpAndSettle();
-      final notebook = find.byKey(const ValueKey('cafe-desk-notebook'));
-      expect(tester.widget<CafeDeskBook>(notebook).compact, isTrue);
+      expectAnchored();
       expect(tester.getBottomRight(editor).dy, lessThan(844 - 315));
-      expect(
-        tester.widget<TextField>(editor).controller,
-        same(field.controller),
+      tester.view.resetViewInsets();
+      tester.view.physicalSize = const Size(390, 529);
+      await tester.pumpAndSettle();
+      expectAnchored();
+      expect(tester.getBottomRight(editor).dy, lessThan(529));
+
+      const composing = TextEditingValue(
+        text: '차',
+        selection: TextSelection.collapsed(offset: 1),
+        composing: TextRange(start: 0, end: 1),
       );
+      await tester.showKeyboard(editor);
+      tester.testTextInput.updateEditingValue(composing);
+      await tester.pump();
+      expectAnchored();
+      expect(field.controller!.value, composing);
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+      expectAnchored();
+      expect(field.controller!.value, composing);
+
       expect(find.byKey(const ValueKey('cafe-desk-citation')), findsOneWidget);
       expect(find.byType(TranscriptionReference), findsOneWidget);
       await tester.enterText(editor, '창가에서 고른 문장을 쓴다.');
       await tester.pumpAndSettle();
-      final saved = (await store.load()).activePage!;
+      expectAnchored();
+      final library = await store.load();
+      expect(library.records.length, before.records.length + 1);
+      final saved = library.activePage!;
       expect(saved.passages.single.source, source.text);
       expect(saved.text, '창가에서 고른 문장을 쓴다.');
       await tester.pumpWidget(const SizedBox());

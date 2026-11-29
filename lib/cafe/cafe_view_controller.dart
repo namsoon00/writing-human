@@ -58,7 +58,7 @@ class CafeViewController extends ChangeNotifier {
     if (using || travelling || !world.objects.containsKey(id)) {
       return Future.value(false);
     }
-    if (kind == CafeUseKind.putDown) {
+    if (kind == CafeUseKind.putDown && !atWindowDesk) {
       final delta =
           world.objects[id]!.pivot +
           const CafePoint(0, .06, 0) -
@@ -331,20 +331,28 @@ class CafeViewController extends ChangeNotifier {
 
   double effectTime = 0;
   double? bellAt, teaAt;
-  String? applySpace(CafeSpace next, {bool validate = true}) {
-    return _applySpace(next, deskInk: world.deskInk, validate: validate);
+  String? applySpace(
+    CafeSpace next, {
+    bool validate = true,
+    bool preserveCamera = false,
+  }) {
+    return _applySpace(
+      next,
+      deskInk: world.deskInk,
+      validate: validate,
+      preserveCamera: preserveCamera,
+    );
   }
 
   void changeDeskInk(int index) {
-    final previous = camera;
-    _applySpace(space, deskInk: index, validate: false);
-    updateCamera(previous, face: false);
+    _applySpace(space, deskInk: index, validate: false, preserveCamera: true);
   }
 
   String? _applySpace(
     CafeSpace next, {
     required int deskInk,
     required bool validate,
+    bool preserveCamera = false,
   }) {
     final cafe = CafeWorld(
       space: next,
@@ -357,13 +365,22 @@ class CafeViewController extends ChangeNotifier {
     if (error != null) return error;
     _cafe = cafe;
     teaFilled = next.gardenTea;
-    if (seat != null) {
+    if (seat != null && !preserveCamera) {
       camera = world.seatedCamera(seat!, chairId: activeChairId);
       bodyYaw = camera.yaw;
     }
-    if (!world.canStand(camera.position) && seat == null && !resting) {
-      camera = inCourtyard ? CafeCamera.courtyardEntrance : CafeCamera.entrance;
-      bodyYaw = camera.yaw;
+    if (seat == null && !resting && !world.canStand(camera.position)) {
+      final entry = inCourtyard
+          ? CafeCamera.courtyardEntrance
+          : CafeCamera.entrance;
+      camera = preserveCamera
+          ? CafeCamera(
+              position: entry.position,
+              yaw: camera.yaw,
+              pitch: camera.pitch,
+            )
+          : entry;
+      if (!preserveCamera) bodyYaw = camera.yaw;
     }
     notifyListeners();
     return null;

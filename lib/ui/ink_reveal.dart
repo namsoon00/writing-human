@@ -213,8 +213,8 @@ class _InkRevealState extends State<InkReveal>
       milliseconds: !widget.tabletop
           ? 235
           : wasAnimating
-          ? 145
-          : 410,
+          ? 85
+          : 155,
     );
     _ink.forward(from: 0);
   }

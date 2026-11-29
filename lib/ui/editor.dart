@@ -44,7 +44,6 @@ class PageEditor extends StatefulWidget {
     this.paperTool = PaperTool.writing,
     this.keyboardOverlap = 0,
     this.cafeFocus = false,
-    this.cafeTyping = false,
     this.onFindOriginal,
     this.originals = const [],
     this.guidedOriginal,
@@ -52,7 +51,7 @@ class PageEditor extends StatefulWidget {
     this.startAtTopRequest,
   });
   final FocusNode? focusNode;
-  final bool showFirstWritingHint, cafeFocus, cafeTyping;
+  final bool showFirstWritingHint, cafeFocus;
   final VoidCallback? onAddOriginal, onWriteWithoutOriginal;
   final VoidCallback? onFindOriginal;
   final ValueChanged<String>? onRemoveOriginal;
@@ -561,15 +560,8 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
       builder: (context, constraints) {
         final overlap = widget.keyboardOverlap;
         final paperHeight = math.max(0.0, constraints.maxHeight - overlap);
-        final compactDesk =
-            widget.cafeFocus && (widget.cafeTyping || paperHeight < 340);
         final padding = widget.cafeFocus
-            ? EdgeInsets.fromLTRB(
-                compactDesk ? 20 : 27,
-                compactDesk ? 13 : 20,
-                compactDesk ? 21 : 29,
-                14,
-              )
+            ? const EdgeInsets.fromLTRB(22, 14, 24, 14)
             : writingPagePadding(constraints.biggest);
         final writingMargins = EdgeInsets.only(
           left: padding.left,
@@ -604,18 +596,13 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         final referenceStyle = writingTextStyle(
           style.fontIndex,
           size: widget.cafeFocus
-              ? (style.fontSize * (compactDesk ? .78 : .86)).clamp(16, 22)
+              ? (style.fontSize * .78).clamp(16, 22)
               : (style.fontSize * .8).clamp(14, 22),
           color: ink,
           useDevelopmentTypeface: style.useDevelopmentTypeface,
         ).copyWith(height: widget.cafeFocus ? 1.48 : 1.35);
         final sourcePadding = widget.cafeFocus
-            ? EdgeInsets.fromLTRB(
-                compactDesk ? 15 : 21,
-                compactDesk ? 5 : 11,
-                compactDesk ? 15 : 21,
-                compactDesk ? 6 : 10,
-              )
+            ? const EdgeInsets.fromLTRB(17, 7, 17, 7)
             : EdgeInsets.zero;
         const citationStyle = TextStyle(
           fontSize: 11,
@@ -625,13 +612,15 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         final showCitation =
             widget.cafeFocus &&
             source?.citation.trim().isNotEmpty == true &&
-            paperHeight >= scaler.scale(11) * 10 + 116;
+            paperHeight >= scaler.scale(11) * 2 + 96;
         final citationHeight = showCitation ? scaler.scale(11) * 1.35 + 2 : 0.0;
         final sourceOverhead = sourcePadding.vertical + citationHeight;
-        final sourceGap = widget.cafeFocus ? (compactDesk ? 9.0 : 12.0) : 0.0;
+        final sourceGap = widget.cafeFocus ? 9.0 : 0.0;
         final lineHeight = scaler.scale(style.fontSize) * 1.8;
         final visiblePadding = padding.copyWith(
-          top: daily && hasChosenGuide
+          top: widget.cafeFocus
+              ? padding.top
+              : daily && hasChosenGuide
               ? math.min(16.0, paperHeight / 10)
               : hasChosenGuide && keyboardVisible
               ? math.min(
@@ -645,7 +634,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         );
         final minimumWritingHeight = visiblePadding.vertical + lineHeight;
         final referenceBudget = math.min(
-          paperHeight * (widget.cafeFocus ? .41 : .34),
+          widget.cafeFocus ? paperHeight : paperHeight * .34,
           math.max(0.0, paperHeight - minimumWritingHeight - sourceGap),
         );
         final sourceWidth = widget.cafeFocus
@@ -657,6 +646,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             : TranscriptionReference.heightForText(
                 style: referenceStyle,
                 scaler: scaler,
+                maxLines: widget.cafeFocus ? 2 : 4,
                 availableHeight: math.max(
                   0.0,
                   referenceBudget - sourceOverhead,
@@ -758,6 +748,9 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                         key: const ValueKey('page-text'),
                         controller: text,
                         scrollController: scroll,
+                        scrollPadding: widget.cafeFocus
+                            ? EdgeInsets.zero
+                            : const EdgeInsets.all(20),
                         focusNode: focus,
                         // Keep native input/selection, with a separate ink indicator.
                         showCursor: false,
@@ -969,7 +962,6 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                     ? CafeDeskBook(
                         key: const ValueKey('cafe-desk-notebook'),
                         paper: paperColors[style.paperIndex],
-                        compact: compactDesk,
                         child: editable,
                       )
                     : editable,

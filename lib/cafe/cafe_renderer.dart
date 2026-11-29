@@ -669,13 +669,11 @@ class CafeRenderer extends CustomPainter {
     if (cacheGeometry) {
       if (use != null && !orderedHit) {
         changing.addAll(
-          world
-              .presentedFaces(
-                useCamera ?? camera,
-                use,
-                thirdPerson: useCamera != null,
-              )
-              .where((f) => f.objectId == use!.id),
+          world.presentedObjectFaces(
+            useCamera ?? camera,
+            use!,
+            thirdPerson: useCamera != null,
+          ),
         );
       }
       if (!orderedHit) {

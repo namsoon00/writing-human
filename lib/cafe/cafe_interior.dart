@@ -659,6 +659,12 @@ extension _CafeInterior on CafeWorld {
     }
   }
 
+  Color _teaColor(String id) => const [
+    Color(0xff684b32),
+    Color(0xff49372d),
+    Color(0xffa18c56),
+  ][space.accent(id)];
+
   void _cup(
     double x,
     double bottom,
@@ -725,13 +731,7 @@ extension _CafeInterior on CafeWorld {
       z,
       radius * .87,
       .004,
-      filled
-          ? [
-              const Color(0xff684b32),
-              const Color(0xff49372d),
-              const Color(0xffa18c56),
-            ][space.accent(id)]
-          : const Color(0xffc6bba6),
+      filled ? _teaColor(id) : const Color(0xffc6bba6),
       sides: 28,
     );
     for (final f in faces.skip(drinkStart)) {

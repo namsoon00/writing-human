@@ -2663,7 +2663,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                     ),
                   ],
                 ),
-              if (focus && keyboardInset == 0) const SizedBox(height: 4),
+              if (focus) const SizedBox(height: 4),
               if (showExample) _firstWritingExamplePreview(style),
               Expanded(
                 key: const ValueKey('writing-surface'),
@@ -2684,7 +2684,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         style: style,
                         focusNode: editorFocus,
                         cafeFocus: focus,
-                        cafeTyping: focus && typing,
                         onFindOriginal: focus && navigationEnabled
                             ? _findDeskOriginal
                             : null,

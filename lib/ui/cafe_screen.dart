@@ -1110,16 +1110,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   Future<bool> _storeUse(CafeSpace next) async {
     // Use changes do not move anything: retain valid old layouts that newer
     // placement rules would flag, rather than blocking drinking or lighting.
-    final camera = view.camera;
-    view.applySpace(next, validate: false);
-    view.updateCamera(
-      CafeCamera(
-        position: view.camera.position,
-        yaw: camera.yaw,
-        pitch: camera.pitch,
-      ),
-      face: false,
-    );
+    view.applySpace(next, validate: false, preserveCamera: true);
     return _saveRoom();
   }
 
@@ -1227,6 +1218,10 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       return;
     }
     if (await _gesture(id, CafeUseKind.sip)) {
+      if (view.atWindowDesk && id == 'desk.window.cup') {
+        if (!await _putDown() || !mounted) return;
+        view.inspect(id);
+      }
       await _storeUse(view.space.withAmount(id, amount - 1));
       if (mounted) {
         setState(
@@ -1246,6 +1241,10 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _writeWith(String id) async {
+    if (view.atWindowDesk && id == 'desk.window.book') {
+      if (await _putDown() && mounted) await _write();
+      return;
+    }
     if (await _gesture(id, CafeUseKind.write) && await _putDown() && mounted) {
       if (view.seat != null) {
         await _write();
@@ -1884,6 +1883,25 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
   }
 
+  // Keep camera and object animation frames local to CafeScene.
+  Object? _shownRoomState;
+  Object get _roomState => (
+    view.world,
+    view.seat,
+    view.resting,
+    view.meditating,
+    view.travelling,
+    view.strolling,
+    view.barefoot,
+    view.activeChairId,
+    view.heldId,
+    view.heldBookOpen,
+    view.contextId,
+    view.using,
+    showIntro,
+    _dailySeat,
+  );
+
   void _viewChanged() {
     if (!mounted) return;
     if (!roomLoading) showIntro = false;
@@ -1895,7 +1913,11 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
     if (sound) _updateSound();
     if (pending != null && pendingRequest != view.request) pending = null;
-    setState(() {});
+    final state = _roomState;
+    if (state != _shownRoomState) {
+      _shownRoomState = state;
+      setState(() {});
+    }
     if (!view.travelling && pending != null) {
       final target = pending!;
       pending = null;

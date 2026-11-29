@@ -40,6 +40,7 @@ class TranscriptionReference extends StatefulWidget {
     required TextStyle style,
     required TextScaler scaler,
     required double availableHeight,
+    int maxLines = 4,
     String? text,
     double? width,
   }) {
@@ -57,7 +58,7 @@ class TranscriptionReference extends StatefulWidget {
     final padding = _verticalPadding * 2;
     final lines = ((availableHeight - padding) / lineHeight).floor().clamp(
       0,
-      requiredLines.clamp(0, 4),
+      requiredLines.clamp(0, maxLines),
     );
     return lines == 0 ? 0 : lineHeight * lines + padding;
   }

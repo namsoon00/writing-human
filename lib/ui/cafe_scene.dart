@@ -598,14 +598,21 @@ class _CafeSceneState extends State<CafeScene>
       } else {
         final kind = c.useFrame?.kind;
         useAnimation.duration = Duration(
-          milliseconds:
-              kind == CafeUseKind.sip ||
-                  kind == CafeUseKind.water ||
-                  kind == CafeUseKind.refill
-              ? 2200
-              : kind == CafeUseKind.pickUp || kind == CafeUseKind.putDown
-              ? 1200
-              : 900,
+          milliseconds: c.atWindowDesk
+              ? switch (kind) {
+                  CafeUseKind.sip => 660,
+                  CafeUseKind.refill => 1100,
+                  CafeUseKind.water => 1450,
+                  CafeUseKind.pickUp || CafeUseKind.putDown => 380,
+                  _ => 420,
+                }
+              : switch (kind) {
+                  CafeUseKind.sip ||
+                  CafeUseKind.water ||
+                  CafeUseKind.refill => 2200,
+                  CafeUseKind.pickUp || CafeUseKind.putDown => 1200,
+                  _ => 900,
+                },
         );
         useAnimation.forward(from: 0);
       }
@@ -644,6 +651,39 @@ class _CafeSceneState extends State<CafeScene>
       setState(() {});
       _syncCalm();
     }
+  }
+
+  String? _nearbyDeskItem(Offset touch, CafeCamera camera, Size size) {
+    final world = widget.controller.world;
+    final candidates = <({String id, Offset point, double distance})>[];
+    for (final (id, height) in const [
+      ('desk.window.pen', .012),
+      ('desk.window.cup', .066),
+      ('desk.window.sourceBook', .031),
+      ('ritual.window.today', .026),
+    ]) {
+      final item = world.objects[id];
+      if (item == null) continue;
+      final center = CafeRenderer.project(
+        item.pivot + CafePoint(0, height, 0),
+        camera,
+        size,
+      );
+      if (center == null || !(Offset.zero & size).contains(center)) continue;
+      final distance = (center - touch).distanceSquared;
+      if (distance <= 24 * 24) {
+        candidates.add((id: id, point: center, distance: distance));
+      }
+    }
+    candidates.sort((a, b) => a.distance.compareTo(b.distance));
+    for (final target in candidates) {
+      // A larger touch area must still respect the desk's visible objects.
+      if (CafeRenderer.pick(target.point, camera, size, world)?.objectId ==
+          target.id) {
+        return target.id;
+      }
+    }
+    return null;
   }
 
   void _travelFrame() {
@@ -1013,25 +1053,12 @@ class _CafeSceneState extends State<CafeScene>
                         }
                         if (c.atWindowDesk &&
                             hit?.objectId == 'desk.window.table') {
-                          // Give the slender pen a finger-sized target without
-                          // taking taps away from the notebook or other props.
-                          const penId = 'desk.window.pen';
-                          final pen = CafeRenderer.project(
-                            c.world.objects[penId]!.pivot,
+                          final id = _nearbyDeskItem(
+                            details.localPosition,
                             camera,
                             size,
                           );
-                          if (pen != null &&
-                              (pen - details.localPosition).distance < 24 &&
-                              CafeRenderer.pick(
-                                    pen,
-                                    camera,
-                                    size,
-                                    c.world,
-                                  )?.objectId ==
-                                  penId) {
-                            widget.onItemActivated?.call(penId);
-                          }
+                          if (id != null) widget.onItemActivated?.call(id);
                           return;
                         }
                         if (hit?.target != null) {

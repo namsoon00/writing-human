@@ -91,94 +91,73 @@ class CafeDesk extends StatelessWidget {
   );
 }
 
-/// Projects the live page, its printed lines and its ink through one plane.
-/// The far edge retreats in perspective while touches and selection stay in
-/// the same coordinate space as the paper.
+/// The live notebook and its paper finish share a fixed writing plane.
 class CafeDeskBook extends StatelessWidget {
   const CafeDeskBook({
     super.key,
     required this.paper,
     required this.child,
     this.original = false,
-    this.compact = false,
   });
 
   final Color paper;
   final Widget child;
   final bool original;
-  final bool compact;
 
   static const _corner = BorderRadius.all(Radius.circular(5));
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      if (constraints.maxHeight < 1 || constraints.maxWidth < 1) {
-        return const SizedBox.shrink();
-      }
-      final w = constraints.maxWidth, h = constraints.maxHeight;
-      final depth = original || compact ? 0.0 : .032;
-      final projection = Matrix4.identity()
-        ..setEntry(0, 1, -depth * w / (2 * h))
-        ..setEntry(0, 3, depth * w / 2)
-        ..setEntry(3, 1, -depth / h)
-        ..setEntry(3, 3, 1 + depth);
-      return Transform(
-        transform: projection,
-        child: DecoratedBox(
-          decoration: const BoxDecoration(
-            borderRadius: _corner,
-            boxShadow: [
-              BoxShadow(
-                color: Color(0x62371c0c),
-                offset: Offset(0, 3),
-                blurRadius: 7,
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(
+      borderRadius: _corner,
+      boxShadow: [
+        BoxShadow(
+          color: Color(0x62371c0c),
+          offset: Offset(0, 3),
+          blurRadius: 7,
+        ),
+      ],
+    ),
+    child: Stack(
+      fit: StackFit.expand,
+      clipBehavior: Clip.none,
+      children: [
+        if (!original)
+          Positioned.fill(
+            child: Transform.translate(
+              offset: const Offset(0, 4),
+              child: const DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Color(0xff4f5946),
+                  borderRadius: _corner,
+                ),
               ),
-            ],
+            ),
           ),
-          child: Stack(
-            fit: StackFit.expand,
-            clipBehavior: Clip.none,
-            children: [
-              if (!original)
-                Positioned.fill(
-                  child: Transform.translate(
-                    offset: const Offset(0, 4),
-                    child: const DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Color(0xff4f5946),
-                        borderRadius: _corner,
-                      ),
-                    ),
-                  ),
-                ),
-              Positioned.fill(
-                child: Transform.translate(
-                  offset: Offset(0, original ? 1 : 2),
-                  child: const DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: Color(0xffcfc1a6),
-                      borderRadius: _corner,
-                    ),
-                  ),
-                ),
-              ),
-              ClipRRect(
+        Positioned.fill(
+          child: Transform.translate(
+            offset: Offset(0, original ? 1 : 2),
+            child: const DecoratedBox(
+              decoration: BoxDecoration(
+                color: Color(0xffcfc1a6),
                 borderRadius: _corner,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: paper,
-                    image: paperGrain(paper, original ? .12 : .17),
-                  ),
-                  child: CustomPaint(painter: _Binding(notebook: !original)),
-                ),
               ),
-              child,
-            ],
+            ),
           ),
         ),
-      );
-    },
+        ClipRRect(
+          borderRadius: _corner,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: paper,
+              image: paperGrain(paper, original ? .12 : .17),
+            ),
+            child: CustomPaint(painter: _Binding(notebook: !original)),
+          ),
+        ),
+        child,
+      ],
+    ),
   );
 }
 

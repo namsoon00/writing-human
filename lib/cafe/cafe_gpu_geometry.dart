@@ -175,13 +175,11 @@ class CafeGpuGeometry {
           teaAt: p.teaAt,
         ),
         if (room == activeRoom && p.use != null)
-          ...world
-              .presentedFaces(
-                p.useCamera ?? p.camera,
-                p.use,
-                thirdPerson: p.useCamera != null,
-              )
-              .where((f) => f.objectId == p.use!.id),
+          ...world.presentedObjectFaces(
+            p.useCamera ?? p.camera,
+            p.use!,
+            thirdPerson: p.useCamera != null,
+          ),
       ];
       result.addAll(batches(faces, room, moving: true, namespace: 'effects'));
     }

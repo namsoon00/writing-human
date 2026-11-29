@@ -156,6 +156,44 @@ void main() {
   );
 
   test(
+    'window tea rises in the stationary cup and matches the stored fill',
+    () {
+      const id = 'desk.window.cup';
+      final c = CafeViewController(
+        seat: CafeSeat.window,
+        focusWindowDesk: true,
+      );
+      addTearDown(c.dispose);
+      final world = c.world;
+      final count = world.faces.length;
+      List<CafeFace> sample(double p) => world
+          .presentedObjectFaces(
+            c.viewCamera,
+            CafeUseFrame(id, CafeUseKind.refill, progress: p),
+          )
+          .toList();
+      CafeFace top(List<CafeFace> faces) => faces
+          .where((face) => face.part == 'drink' && face.normal.y > .9)
+          .first;
+      final initial = sample(0), midway = sample(.53), end = sample(1);
+      expect(top(midway).center.y, greaterThan(top(initial).center.y));
+      expect(top(midway).center.y, lessThan(top(end).center.y));
+      expect(
+        midway.firstWhere((f) => f.part == 'vessel'),
+        same(initial.firstWhere((f) => f.part == 'vessel')),
+      );
+      expect(world.faces.length, count);
+      expect(world.space.amount(id, fallback: 0), 0);
+      final saved = CafeWorld(space: world.space.withAmount(id, 3));
+      final storedLiquid = top(
+        saved.faces.where((f) => f.objectId == id).toList(),
+      );
+      expect(top(end).center.y, closeTo(storedLiquid.center.y, 1e-10));
+      expect(top(end).color, storedLiquid.color);
+    },
+  );
+
+  test(
     'real page mesh folds around the spine and shelf volumes open without mutating the room',
     () {
       final world = CafeWorld();

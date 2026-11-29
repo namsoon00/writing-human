@@ -195,6 +195,15 @@ class CafeWorld {
       CafeTarget.values.where((t) => t.inCourtyard == courtyard);
   final List<CafeFace> faces = [];
   final Map<String, List<CafeFace>> _useBooks = {};
+  List<CafeFace>? _deskTeapot;
+  late final Map<String, List<CafeFace>> _facesByObject = () {
+    final groups = <String, List<CafeFace>>{};
+    for (final face in faces) {
+      final id = face.objectId;
+      if (id != null) (groups[id] ??= []).add(face);
+    }
+    return groups;
+  }();
   final List<Rect> obstacles = [];
   final List<CafePlant> plants = [];
   final List<CafePoint> pendantLights = [];

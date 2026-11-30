@@ -376,7 +376,8 @@ void main() {
       await tester.pumpAndSettle();
       await _room(tester);
       final cafe = tester.widget<CafeScene>(find.byType(CafeScene));
-      expect(cafe.deskSource?.text, previous.text);
+      expect(cafe.deskSource?.text, CafeEditorial.daily(DateTime.now()).text);
+      expect(cafe.deskWriting, previous.text);
       expect(cafe.controller.deskBookmark, isTrue);
       await _begin(tester);
       final field = tester.widget<TextField>(find.byKey(_editorKey));

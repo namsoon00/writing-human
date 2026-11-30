@@ -732,7 +732,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         var referenceHeight = !hasChosenGuide || showInlineGuide
             ? 0.0
             : referenceFor(referenceBudget - bookOverhead, referenceLines);
-        final scene = widget.cafeFocus ? null : _sceneFor(source);
+        final scene = _sceneFor(source);
         // At the café the same open book should keep its height when the
         // keyboard takes over the lower part of the desk.
         final sceneBudget = math.min(

@@ -125,8 +125,8 @@ void main() {
       );
       if (cafe) {
         expect(
-          tester.getBottomLeft(quote).dy,
-          lessThan(tester.getTopLeft(body).dy),
+          tester.getTopLeft(quote).dy,
+          greaterThanOrEqualTo(tester.getBottomLeft(body).dy),
         );
       } else {
         expect(

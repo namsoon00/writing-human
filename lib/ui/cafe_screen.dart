@@ -13,6 +13,7 @@ import 'cafe_ritual.dart';
 import '../cafe/cafe_view_controller.dart';
 import '../data/model.dart';
 import 'cafe_scene.dart';
+import 'cafe_desk.dart';
 import 'cafe_reading.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
@@ -43,6 +44,8 @@ class CafeScreen extends StatefulWidget {
     this.onChooseDeskPen,
     this.deskInk = 0,
     this.showWritingReturn = true,
+    this.coverIndexFor,
+    this.onNotebookChanged,
   });
   final CafeSpaceStore? spaceStore;
   final DateTime? moment;
@@ -56,6 +59,8 @@ class CafeScreen extends StatefulWidget {
   )?
   onTranscribe;
   final List<Book> books;
+  final int Function(Book?)? coverIndexFor;
+  final ValueChanged<String?>? onNotebookChanged;
   final String currentWritingLabel;
   final CafeSeat? initialSeat;
   final bool saveFailed, hasDailyWriting;
@@ -179,6 +184,9 @@ class _CafeScreenState extends State<CafeScreen> {
       bookId = widget.books.any((b) => b.id == value.selectedBookId)
           ? value.selectedBookId
           : null;
+      if (bookId != null || value.hasNotebookChoice) {
+        widget.onNotebookChanged?.call(bookId);
+      }
       roomLoadFailed = false;
     } catch (_) {
       if (mounted) {
@@ -581,7 +589,7 @@ class _CafeScreenState extends State<CafeScreen> {
       if (roomDirty && !await _saveRoom()) return;
       final okay = await widget.onTranscribe!(view.seat!, bookId, sentence);
       if (okay) {
-        await _reloadFocusMusic();
+        await _reloadWritingSettings();
         retrySentence = null;
       } else if (mounted) {
         setState(() {
@@ -1985,19 +1993,30 @@ class _CafeScreenState extends State<CafeScreen> {
     }
   }
 
-  Future<void> _reloadFocusMusic() async {
+  Future<void> _reloadWritingSettings() async {
     final store = widget.spaceStore;
     if (store == null || !mounted) return;
     final latest = await store.load();
-    if (!mounted || latest.focusMusicEnabled == view.space.focusMusicEnabled) {
+    if (!mounted) return;
+    final selected =
+        widget.books.any((book) => book.id == latest.selectedBookId)
+        ? latest.selectedBookId
+        : null;
+    final enabled = latest.focusMusicEnabled;
+    if (selected == bookId &&
+        enabled == view.space.focusMusicEnabled &&
+        latest.hasNotebookChoice == view.space.hasNotebookChoice) {
       return;
     }
-    view.applySpace(
-      view.space.copy(focusMusicEnabled: latest.focusMusicEnabled),
-      validate: false,
-      preserveCamera: true,
+    CafeSpace updated(CafeSpace value) => value.copy(
+      selectedBookId: selected,
+      clearBook: selected == null,
+      hasNotebookChoice: latest.hasNotebookChoice,
+      focusMusicEnabled: enabled,
     );
-    savedRoom = savedRoom.copy(focusMusicEnabled: latest.focusMusicEnabled);
+    view.applySpace(updated(view.space), validate: false, preserveCamera: true);
+    savedRoom = updated(savedRoom);
+    setState(() => bookId = selected);
   }
 
   Future<void> _write() async {
@@ -2030,7 +2049,7 @@ class _CafeScreenState extends State<CafeScreen> {
       }
       if (roomDirty && !await _saveRoom()) return;
       final opened = await widget.onWrite(seat, bookId);
-      if (opened) await _reloadFocusMusic();
+      if (opened) await _reloadWritingSettings();
       if (mounted && !opened) setState(() => error = '글을 열지 못했어요. 다시 눌러 주세요.');
     } catch (_) {
       if (mounted) setState(() => error = '글을 열지 못했어요. 다시 눌러 주세요.');
@@ -2039,90 +2058,48 @@ class _CafeScreenState extends State<CafeScreen> {
     }
   }
 
-  Future<void> _chooseBook() async {
-    dialogOpen = true;
-    await showDialog<void>(
-      context: context,
-
-      builder: (context) => StatefulBuilder(
-        builder: (context, update) => Dialog(
-          backgroundColor: const Color(0xfff3eadb),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(context).height * .76,
-              maxWidth: 480,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      const Expanded(
-                        child: Text('나의 책장', style: TextStyle(fontSize: 22)),
-                      ),
-                      IconButton(
-                        tooltip: '닫기',
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Flexible(
-                    child: ListView(
-                      shrinkWrap: true,
-                      children: [
-                        _CafeChoice(
-                          key: const ValueKey('cafe-current-writing'),
-                          selected: bookId == null,
-                          label: widget.currentWritingLabel,
-                          description: '지금 펼쳐 둔 쪽에서 이어 써요.',
-                          onTap: () {
-                            setState(() => bookId = null);
-                            update(() {});
-                          },
-                        ),
-                        for (final book in widget.books)
-                          _CafeChoice(
-                            key: ValueKey('cafe-book-${book.id}'),
-                            selected: bookId == book.id,
-                            label: book.title,
-                            onTap: () {
-                              setState(() => bookId = book.id);
-                              update(() {});
-                            },
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('고르기'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    if (mounted &&
-        view.applySpace(
-              view.space.copy(
-                selectedBookId: bookId,
-                clearBook: bookId == null,
-              ),
-            ) ==
-            null) {
-      unawaited(_saveRoom());
+  Future<void> _chooseBook({bool openNotebook = false}) async {
+    if (dialogOpen ||
+        opening ||
+        roomLoading ||
+        roomSaving ||
+        roomLoadFailed ||
+        widget.saveFailed) {
+      return;
     }
-    dialogOpen = false;
+    if (roomDirty && !await _saveRoom()) return;
+    if (!mounted || !await _putDown() || !mounted) return;
+    setState(() => dialogOpen = true);
+    try {
+      final choice = await chooseCafeNotebook(
+        context,
+        books: widget.books,
+        selectedId: bookId,
+        looseTitle: widget.currentWritingLabel,
+        coverIndexFor:
+            widget.coverIndexFor ??
+            (book) =>
+                book?.coverIndex ??
+                (book == null ? 0 : widget.books.indexOf(book) % 3),
+      );
+      if (!mounted || choice == null) return;
+      final selected = choice.bookId;
+      if (selected != bookId || !view.space.hasNotebookChoice) {
+        view.applySpace(
+          view.space.copy(
+            selectedBookId: selected,
+            clearBook: selected == null,
+          ),
+          validate: false,
+          preserveCamera: true,
+        );
+        if (!await _saveRoom() || !mounted) return;
+        widget.onNotebookChanged?.call(bookId);
+      }
+      if (openNotebook) await _write();
+    } finally {
+      if (mounted) setState(() => dialogOpen = false);
+    }
   }
 
   Future<void> _recommendations() =>
@@ -2186,6 +2163,10 @@ class _CafeScreenState extends State<CafeScreen> {
               ],
             ),
           ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, 'desk-notebook'),
+            child: const Text('노트 고르기'),
+          ),
           for (final obj in view.world.objects.values.where(
             (o) =>
                 const {
@@ -2241,6 +2222,8 @@ class _CafeScreenState extends State<CafeScreen> {
         switch (target) {
           case 'desk-source':
             await _readDeskSource();
+          case 'desk-notebook':
+            await _chooseBook(openNotebook: view.seat != null);
           case 'desk-today':
             await _openDailyCard();
           case 'desk-edit':
@@ -2534,6 +2517,22 @@ class _CafeScreenState extends State<CafeScreen> {
                               ),
                             ),
                           ),
+                        if (compactDesk &&
+                            widget.preparedOriginal != null &&
+                            !opening)
+                          TextButton(
+                            key: const ValueKey('cafe-desk-choose-notebook'),
+                            onPressed: canGuide && !roomLoading && !roomSaving
+                                ? () => _chooseBook(openNotebook: true)
+                                : null,
+                            style: TextButton.styleFrom(
+                              foregroundColor: brandInk,
+                              backgroundColor: const Color(0xd9faf5eb),
+                              minimumSize: const Size(48, 48),
+                              shape: const StadiumBorder(),
+                            ),
+                            child: const Text('노트 고르기'),
+                          ),
                         _arrivalNote(),
                         if (view.strolling)
                           TextButton(
@@ -2679,66 +2678,4 @@ class _CafeScreenState extends State<CafeScreen> {
       ),
     );
   }
-}
-
-class _CafeChoice extends StatelessWidget {
-  const _CafeChoice({
-    super.key,
-    required this.selected,
-    required this.label,
-    required this.onTap,
-    this.description,
-  });
-  final bool selected;
-  final String label;
-  final String? description;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 6),
-    child: Semantics(
-      selected: selected,
-      button: true,
-      child: Material(
-        color: selected ? const Color(0xffe5d6c2) : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 56),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  Icon(
-                    selected ? Icons.check_circle : Icons.circle_outlined,
-                    size: 20,
-                    color: selected ? brandInk : muted,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(label, style: const TextStyle(fontSize: 16)),
-                        if (description != null) ...[
-                          const SizedBox(height: 3),
-                          Text(
-                            description!,
-                            style: const TextStyle(color: muted, height: 1.4),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
 }

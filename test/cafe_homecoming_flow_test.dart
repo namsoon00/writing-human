@@ -10,11 +10,13 @@ import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/data/demo_store.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/main.dart';
+import 'package:writing_human/source/wikisource_preview.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
 import 'package:writing_human/ui/pages_sheet.dart';
 import 'package:writing_human/ui/paper.dart';
 import 'package:writing_human/ui/writing_pen.dart';
+import 'package:writing_human/ui/work_illustration.dart';
 import 'package:writing_human/ui/transcription_reference.dart';
 import 'package:writing_human/ui/transcription_scene_note.dart';
 
@@ -71,6 +73,149 @@ void main() {
       disableAnimations: true,
     );
     addTearDown(dispatcher.clearAccessibilityFeaturesTestValue);
+  });
+
+  testWidgets('choose a notebook, read context, and keep writing in the cafe', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const written = '배가 좀 아파서유';
+    final quote = RegisteredOriginal(
+      'spring',
+      '“배가 좀 아파서유!”하고 풀 위에 슬며시 쓰러지니까 장인님은 약이 올랐다.\n'
+          '저도 논에서 철벙철벙 둑으로 올라왔다.\n'
+          '둑에서 내 멱살을 움켜잡았다.',
+      citation: '${WikisourceWork.reviewed[2036]!.citation} · 발췌 · 논에서 벌어진 일',
+    );
+    final store = _CafeStore();
+    await store.save(
+      Library(
+        books: const [
+          Book(id: 'day', title: '날장', coverIndex: 2, paperIndex: 1),
+          Book(id: 'night', title: '저녁 노트', coverIndex: 0, paperIndex: 2),
+        ],
+        records: const [
+          WritingRecord(id: 'a', bookId: 'day', title: '봄·봄'),
+          WritingRecord(id: 'b', bookId: 'night', title: '저녁'),
+        ],
+        pages: [
+          WritingPage(
+            id: 'p',
+            recordId: 'a',
+            number: 1,
+            text: written,
+            base: written.length,
+            extent: written.length,
+            passages: [
+              PagePassage(
+                id: quote.id,
+                start: 0,
+                source: quote.text,
+                citation: quote.citation,
+                attached: true,
+                original: quote,
+              ),
+            ],
+          ),
+          const WritingPage(id: 'q', recordId: 'b', number: 1, text: '저녁에 쓴 글'),
+        ],
+        activePageId: 'q',
+        style: const WritingStyle(useDevelopmentTypeface: false),
+      ),
+    );
+    await tester.pumpWidget(WritingHumanApp(store: store));
+    await tester.pumpAndSettle();
+    await _room(tester);
+    final room = tester.widget<CafeScreen>(find.byType(CafeScreen));
+    final scene = tester.widget<CafeScene>(find.byType(CafeScene)).controller;
+    final camera = scene.viewCamera;
+    final confirm = find.byKey(const ValueKey('cafe-confirm-notebook'));
+    await tester.tap(find.byKey(const ValueKey('cafe-desk-choose-notebook')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('cafe-book-day')));
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+
+    final field = find.byKey(_editorKey);
+    final selected = tester.widget<TextField>(field);
+    expect(selected.controller!.text, written);
+    expect(selected.style!.fontFamily, developmentSerif);
+    expect(find.text('날장'), findsOneWidget);
+    expect(tester.widget<PaperBackdrop>(find.byKey(_deskKey)).coverIndex, 2);
+    final context = find.byKey(const ValueKey('notebook-passage-scene'));
+    expect(
+      find.descendant(of: context, matching: find.byType(WorkIllustration)),
+      findsOneWidget,
+    );
+    expect(find.byType(TranscriptionReference), findsOneWidget);
+    expect((await store.room.load()).selectedBookId, 'day');
+    final initialValue = selected.controller!.value;
+
+    await tester.showKeyboard(field);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 310);
+    await tester.pumpAndSettle();
+    expect(context, findsNothing);
+    expect(find.byType(TranscriptionReference), findsOneWidget);
+    expect(selected.controller!.value, initialValue);
+
+    selected.focusNode!.unfocus();
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    expect(context, findsOneWidget);
+    await tester.tap(find.byType(TranscriptionReference));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('cafe-reading-original')), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(field).controller,
+      same(selected.controller),
+    );
+    expect(selected.controller!.value, initialValue);
+
+    final picker = find.byKey(const ValueKey('cafe-focus-choose-notebook'));
+    await tester.tap(picker);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('cafe-book-night')));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(field).controller,
+      same(selected.controller),
+    );
+    expect((await store.room.load()).selectedBookId, 'day');
+
+    await tester.tap(picker);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('cafe-book-night')));
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).controller!.text, '저녁에 쓴 글');
+    expect(tester.widget<PaperBackdrop>(find.byKey(_deskKey)).coverIndex, 0);
+    expect((await store.room.load()).selectedBookId, 'night');
+
+    await tester.enterText(field, '저녁에 이어 쓴 글');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(_roomReturnKey));
+    await tester.pumpAndSettle();
+    final returned = tester.widget<CafeScene>(find.byType(CafeScene));
+    expect(
+      tester.widget<CafeScreen>(find.byType(CafeScreen)).spaceStore,
+      room.spaceStore,
+    );
+    expect(returned.controller, same(scene));
+    expect(
+      (returned.controller.viewCamera.position - camera.position).length,
+      lessThan(1e-6),
+    );
+    expect(returned.deskWriting, '저녁에 이어 쓴 글');
+    final saved = await store.load();
+    expect(saved.pages.singleWhere((page) => page.id == 'p').text, written);
+    expect(saved.records.length, 2);
+    expect(tester.takeException(), isNull);
   });
 
   test('focus piano preference survives serialization', () {
@@ -251,7 +396,7 @@ void main() {
         greaterThan(tester.getTopLeft(editor).dy),
       );
       final field = tester.widget<TextField>(editor);
-      expect(field.focusNode!.hasFocus, isTrue);
+      expect(field.focusNode!.hasFocus, isFalse);
       expect(field.showCursor, isTrue);
       expect(find.byType(WritingPen), findsNothing);
       expect(

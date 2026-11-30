@@ -24,6 +24,7 @@ class PagesSheet extends StatelessWidget {
     required this.onChoose,
     required this.onReadAloud,
     required this.onBind,
+    this.inCafe = false,
     required this.canTrash,
     required this.onTrash,
   });
@@ -33,7 +34,9 @@ class PagesSheet extends StatelessWidget {
   final String? coverTitle;
   final int coverVariant;
   final ValueChanged<PageChoice> onChoose;
-  final VoidCallback onReadAloud, onBind;
+  final VoidCallback onReadAloud;
+  final VoidCallback? onBind;
+  final bool inCafe;
   final bool Function(WritingPage) canTrash;
   final Future<bool> Function(WritingPage) onTrash;
 
@@ -64,7 +67,7 @@ class PagesSheet extends StatelessWidget {
             PaperLayout.pageGutter,
             12,
           ),
-          child: const PaperPanelHeader('쪽 목록'),
+          child: PaperPanelHeader('쪽 목록', allowWritingReturn: !inCafe),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
@@ -80,11 +83,12 @@ class PagesSheet extends StatelessWidget {
                 icon: const Icon(CupertinoIcons.speaker_2, size: 17),
                 label: const Text('이 쪽 낭독'),
               ),
-              TextButton.icon(
-                onPressed: onBind,
-                icon: const Icon(CupertinoIcons.book, size: 17),
-                label: Text(title == null ? '책에 넣기' : '다른 책으로 옮기기'),
-              ),
+              if (onBind != null)
+                TextButton.icon(
+                  onPressed: onBind,
+                  icon: const Icon(CupertinoIcons.book, size: 17),
+                  label: Text(title == null ? '책에 넣기' : '다른 책으로 옮기기'),
+                ),
             ],
           ),
         ),

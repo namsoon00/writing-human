@@ -6,10 +6,9 @@ import 'package:flutter/material.dart';
 import '../audio/user_audio.dart';
 import '../audio/user_audio_context.dart';
 import '../cafe/cafe_space.dart';
-import 'ink_mark.dart';
-import 'paper_panel.dart';
+import 'paper.dart';
 
-const _deskControlsInk = Color(0xffffecd4);
+const _deskControlsInk = ink;
 
 class CafeFocusHeader extends StatefulWidget {
   const CafeFocusHeader({
@@ -20,6 +19,7 @@ class CafeFocusHeader extends StatefulWidget {
     required this.onCafe,
     required this.typing,
     required this.onReview,
+    this.onChooseNotebook,
     this.inCafe = false,
     this.editing = false,
   });
@@ -27,7 +27,7 @@ class CafeFocusHeader extends StatefulWidget {
   final CafeSpaceStore room;
   final String title;
   final bool typing, inCafe, editing;
-  final VoidCallback? onBack, onCafe, onReview;
+  final VoidCallback? onBack, onCafe, onReview, onChooseNotebook;
 
   @override
   State<CafeFocusHeader> createState() => _CafeFocusHeaderState();
@@ -174,26 +174,11 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
     key: const ValueKey('cafe-focus-header'),
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      PaperHeaderRow(
+      Stack(
+        alignment: Alignment.center,
         children: [
-          IconButton(
-            key: ValueKey(
-              widget.inCafe ? 'cafe-return-to-room' : 'open-bookshelf',
-            ),
-            tooltip: widget.inCafe ? '책상으로 돌아가기' : '책장',
-            onPressed: _changing ? null : widget.onBack,
-            icon: const Icon(Icons.arrow_back),
-            color: _deskControlsInk,
-          ),
-          if (!widget.typing && !widget.inCafe)
-            IconButton(
-              key: const ValueKey('cafe-return-to-room'),
-              tooltip: '카페로 돌아가기',
-              onPressed: widget.onCafe,
-              icon: const Icon(Icons.local_cafe_outlined),
-              color: _deskControlsInk,
-            ),
-          Expanded(
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: widget.typing ? 78 : 120),
             child: Semantics(
               header: true,
               child: InkMarkedLabel(
@@ -202,27 +187,70 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
                 child: Text(
                   widget.title,
                   textAlign: TextAlign.center,
-                  maxLines: 2,
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: _deskControlsInk, fontSize: 17),
                 ),
               ),
             ),
           ),
-          if (!widget.typing && widget.onReview != null)
-            IconButton(
-              key: const ValueKey('cafe-focus-review'),
-              tooltip: '첫 문장 다시 보기',
-              onPressed: widget.onReview,
-              color: _deskControlsInk,
-              icon: const Icon(Icons.play_circle_outline),
-            ),
-          IconButton(
-            key: const ValueKey('cafe-focus-music'),
-            tooltip: _playing ? '음악 끄기 · 짐노페디 1번' : '음악 켜기 · 짐노페디 1번',
-            onPressed: _changing ? null : _toggle,
-            icon: Icon(_playing ? Icons.music_note : Icons.music_off_outlined),
-            color: _deskControlsInk,
+          Row(
+            children: [
+              IconButton(
+                key: ValueKey(
+                  widget.inCafe ? 'cafe-return-to-room' : 'open-bookshelf',
+                ),
+                tooltip: widget.inCafe ? '책상으로 돌아가기' : '책장',
+                onPressed: widget.onBack,
+                icon: const Icon(Icons.arrow_back),
+                color: _deskControlsInk,
+              ),
+              if (!widget.typing && !widget.inCafe)
+                IconButton(
+                  key: const ValueKey('cafe-return-to-room'),
+                  tooltip: '카페로 돌아가기',
+                  onPressed: widget.onCafe,
+                  icon: const Icon(Icons.local_cafe_outlined),
+                  color: _deskControlsInk,
+                ),
+              if (!widget.typing && widget.onReview != null)
+                IconButton(
+                  key: const ValueKey('cafe-focus-review'),
+                  tooltip: '첫 문장 다시 보기',
+                  onPressed: widget.onReview,
+                  color: _deskControlsInk,
+                  icon: const Icon(Icons.play_circle_outline),
+                ),
+              const Spacer(),
+              if (!widget.typing && widget.inCafe)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 89),
+                  child: TextButton(
+                    key: const ValueKey('cafe-focus-choose-notebook'),
+                    onPressed: widget.onChooseNotebook,
+                    style: TextButton.styleFrom(
+                      foregroundColor: _deskControlsInk,
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                    ),
+                    child: const Text(
+                      '노트 고르기',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13),
+                    ),
+                  ),
+                ),
+              IconButton(
+                key: const ValueKey('cafe-focus-music'),
+                tooltip: _playing ? '음악 끄기 · 짐노페디 1번' : '음악 켜기 · 짐노페디 1번',
+                onPressed: _changing ? null : _toggle,
+                icon: Icon(
+                  _playing ? Icons.music_note : Icons.music_off_outlined,
+                ),
+                color: _deskControlsInk,
+              ),
+            ],
           ),
         ],
       ),
@@ -241,24 +269,37 @@ class CafeFocusFooter extends StatelessWidget {
     super.key,
     required this.status,
     required this.typing,
+    required this.pageLabel,
     this.onFindOriginal,
     this.onTools,
     this.onPages,
     this.onDismissKeyboard,
   });
 
-  final String status;
+  final String status, pageLabel;
   final bool typing;
   final VoidCallback? onFindOriginal, onTools, onPages, onDismissKeyboard;
 
   @override
   Widget build(BuildContext context) {
-    final label = Text(
+    final saved = Text(
       status,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: const TextStyle(color: _deskControlsInk, fontSize: 12),
     );
+    final label = typing
+        ? saved
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                pageLabel,
+                style: const TextStyle(color: muted, fontSize: 12),
+              ),
+              saved,
+            ],
+          );
     return TextFieldTapRegion(
       child: Row(
         children: [

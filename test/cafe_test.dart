@@ -151,6 +151,7 @@ void main() {
       selection: TextSelection.collapsed(offset: 9),
       composing: TextRange(start: 7, end: 9),
     );
+    await tester.showKeyboard(_field);
     tester.testTextInput.updateEditingValue(composing);
     await tester.pumpAndSettle();
     final findOriginal = _search.evaluate().firstOrNull?.widget;

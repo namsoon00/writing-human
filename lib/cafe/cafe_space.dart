@@ -62,6 +62,7 @@ class CafeSpace {
     this.mug = 0,
     this.pot = 0,
     this.selectedBookId,
+    this.hasNotebookChoice = false,
     this.bookOpen = true,
     this.cupFull = true,
     this.gardenTea = false,
@@ -128,6 +129,7 @@ class CafeSpace {
   );
   final Map<String, int> frames, mats, art;
   final String? selectedBookId;
+  final bool hasNotebookChoice;
   final double brightness, warmth;
   final int cushion, mug, pot;
   final bool bookOpen, cupFull, gardenTea, doorOpen;
@@ -163,6 +165,7 @@ class CafeSpace {
     int? pot,
     String? selectedBookId,
     bool clearBook = false,
+    bool? hasNotebookChoice,
     bool? bookOpen,
     bool? cupFull,
     bool? gardenTea,
@@ -188,11 +191,15 @@ class CafeSpace {
     mug: mug ?? this.mug,
     pot: pot ?? this.pot,
     selectedBookId: clearBook ? null : selectedBookId ?? this.selectedBookId,
+    hasNotebookChoice: hasNotebookChoice ?? this.hasNotebookChoice,
     bookOpen: bookOpen ?? this.bookOpen,
     cupFull: cupFull ?? this.cupFull,
     gardenTea: gardenTea ?? this.gardenTea,
     doorOpen: doorOpen ?? this.doorOpen,
   );
+  CafeSpace withNotebook(String? id) =>
+      copy(selectedBookId: id, clearBook: id == null, hasNotebookChoice: true);
+
   Map<String, dynamic> toJson() => {
     'version': 7,
     'atmosphere': atmosphere.toJson(),
@@ -215,6 +222,7 @@ class CafeSpace {
     'mug': mug,
     'pot': pot,
     'selectedBookId': selectedBookId,
+    if (hasNotebookChoice) 'hasNotebookChoice': true,
     'bookOpen': bookOpen,
     'cupFull': cupFull,
     'gardenTea': gardenTea,
@@ -322,6 +330,7 @@ class CafeSpace {
       selectedBookId: j['selectedBookId'] is String
           ? j['selectedBookId'] as String
           : null,
+      hasNotebookChoice: j['hasNotebookChoice'] == true,
       bookOpen: flag('bookOpen'),
       cupFull: flag('cupFull'),
       gardenTea: flag('gardenTea'),

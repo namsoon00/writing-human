@@ -188,10 +188,9 @@ class _OriginalEditState extends State<OriginalEdit> {
                   ],
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
+              PaperActionFooter(
                 child: Align(
-                  alignment: Alignment.centerRight,
+                  alignment: AlignmentDirectional.centerEnd,
                   child: FilledButton(
                     onPressed: canSave ? _save : null,
                     child: Text(saving ? '저장 중…' : '저장'),

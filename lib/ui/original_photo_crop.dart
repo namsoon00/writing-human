@@ -55,7 +55,12 @@ class _OriginalPhotoCropState extends State<_OriginalPhotoCrop> {
     child: Column(
       children: [
         const Padding(
-          padding: EdgeInsets.fromLTRB(20, 8, 12, 0),
+          padding: EdgeInsets.fromLTRB(
+            PaperLayout.pageGutter,
+            8,
+            PaperLayout.pageGutter,
+            0,
+          ),
           child: PaperPanelHeader('사진 범위', allowWritingReturn: false),
         ),
         const Padding(

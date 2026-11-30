@@ -20,7 +20,12 @@ Future<void> showOriginalPhoto(
       child: Column(
         children: [
           const Padding(
-            padding: EdgeInsets.fromLTRB(20, 8, 12, 0),
+            padding: EdgeInsets.fromLTRB(
+              PaperLayout.pageGutter,
+              8,
+              PaperLayout.pageGutter,
+              0,
+            ),
             child: PaperPanelHeader('원본 사진'),
           ),
           Expanded(

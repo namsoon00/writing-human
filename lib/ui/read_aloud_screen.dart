@@ -267,7 +267,12 @@ class _ReadAloudScreenState extends State<ReadAloudScreen>
         child: Column(
           children: [
             const Padding(
-              padding: EdgeInsets.fromLTRB(24, 6, 12, 8),
+              padding: EdgeInsets.fromLTRB(
+                PaperLayout.pageGutter,
+                6,
+                PaperLayout.pageGutter,
+                8,
+              ),
               child: PaperPanelHeader('낭독'),
             ),
             Expanded(

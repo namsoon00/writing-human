@@ -58,28 +58,34 @@ class PagesSheet extends StatelessWidget {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 12, 12),
+          padding: const EdgeInsets.fromLTRB(
+            PaperLayout.pageGutter,
+            0,
+            PaperLayout.pageGutter,
+            12,
+          ),
           child: const PaperPanelHeader('쪽 목록'),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Wrap(
-              spacing: 8,
-              children: [
-                TextButton.icon(
-                  onPressed: onReadAloud,
-                  icon: const Icon(CupertinoIcons.speaker_2, size: 17),
-                  label: const Text('이 쪽 낭독'),
-                ),
-                TextButton.icon(
-                  onPressed: onBind,
-                  icon: const Icon(CupertinoIcons.book, size: 17),
-                  label: Text(title == null ? '책에 넣기' : '다른 책으로 옮기기'),
-                ),
-              ],
-            ),
+          padding: const EdgeInsets.fromLTRB(
+            PaperLayout.pageGutter,
+            0,
+            PaperLayout.pageGutter,
+            12,
+          ),
+          child: PaperActionBar(
+            children: [
+              TextButton.icon(
+                onPressed: onReadAloud,
+                icon: const Icon(CupertinoIcons.speaker_2, size: 17),
+                label: const Text('이 쪽 낭독'),
+              ),
+              TextButton.icon(
+                onPressed: onBind,
+                icon: const Icon(CupertinoIcons.book, size: 17),
+                label: Text(title == null ? '책에 넣기' : '다른 책으로 옮기기'),
+              ),
+            ],
           ),
         ),
         Expanded(

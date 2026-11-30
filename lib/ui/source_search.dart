@@ -1103,8 +1103,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                     onSubmitted: (_) => _catalogFocus.unfocus(),
                   ),
                   const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
+                  PaperActionBar(
                     children: [
                       for (final filter in [null, ..._ShelfGenre.values])
                         ChoiceChip(
@@ -1280,9 +1279,8 @@ class _SourceSearchState extends State<_SourceSearch> {
       _linkError = null;
       _workSaveError = null;
     });
-    final headerInset = MediaQuery.sizeOf(context).width < 360 ? 10.0 : 16.0;
     final header = Padding(
-      padding: EdgeInsets.fromLTRB(headerInset, 4, headerInset, 0),
+      padding: PaperLayout.headerInsets(context, top: 4),
       child: PaperHeaderRow(
         compactActions: true,
         children: [
@@ -1300,7 +1298,10 @@ class _SourceSearchState extends State<_SourceSearch> {
           Expanded(
             child: passagePage
                 ? const SizedBox.shrink()
-                : PaperPanelTitle(title, fontSize: widget.forDesk ? 19 : 22),
+                : PaperPanelTitle(
+                    title,
+                    fontSize: widget.forDesk ? 19 : PaperLayout.screenTitleSize,
+                  ),
           ),
           if (!widget.forDesk && widget.onCatalogSave == null)
             PaperWritingReturn(enabled: !_importing, force: atDetails),
@@ -1335,41 +1336,37 @@ class _SourceSearchState extends State<_SourceSearch> {
                 if (!widget.forDesk)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Wrap(
-                        spacing: 8,
-                        children: [
-                          for (final web in [false, true])
-                            ChoiceChip(
-                              label: InkMarkedLabel(
-                                visible: _webSearch == web,
-                                emphasized: true,
-                                child: Text(web ? '웹 검색' : '작품 둘러보기'),
-                              ),
-                              selected: _webSearch == web,
-                              shape: const RoundedRectangleBorder(),
-                              side: BorderSide.none,
-                              backgroundColor: Colors.transparent,
-                              selectedColor: Colors.transparent,
-                              showCheckmark: false,
-                              labelStyle: TextStyle(
-                                color: _webSearch == web ? brandInk : muted,
-                                decoration: _webSearch == web
-                                    ? TextDecoration.underline
-                                    : null,
-                              ),
-                              onSelected: _importing
-                                  ? null
-                                  : (_) {
-                                      _focus.unfocus();
-                                      _catalogFocus.unfocus();
-                                      setState(() => _webSearch = web);
-                                      _queueCompletions();
-                                    },
+                    child: PaperActionBar(
+                      children: [
+                        for (final web in [false, true])
+                          ChoiceChip(
+                            label: InkMarkedLabel(
+                              visible: _webSearch == web,
+                              emphasized: true,
+                              child: Text(web ? '웹 검색' : '작품 둘러보기'),
                             ),
-                        ],
-                      ),
+                            selected: _webSearch == web,
+                            shape: const RoundedRectangleBorder(),
+                            side: BorderSide.none,
+                            backgroundColor: Colors.transparent,
+                            selectedColor: Colors.transparent,
+                            showCheckmark: false,
+                            labelStyle: TextStyle(
+                              color: _webSearch == web ? brandInk : muted,
+                              decoration: _webSearch == web
+                                  ? TextDecoration.underline
+                                  : null,
+                            ),
+                            onSelected: _importing
+                                ? null
+                                : (_) {
+                                    _focus.unfocus();
+                                    _catalogFocus.unfocus();
+                                    setState(() => _webSearch = web);
+                                    _queueCompletions();
+                                  },
+                          ),
+                      ],
                     ),
                   ),
                 if (_webSearch) ...[
@@ -1397,8 +1394,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                       ],
                     ),
                   ),
-                  Wrap(
-                    spacing: 8,
+                  PaperActionBar(
                     alignment: WrapAlignment.center,
                     children: [
                       for (final mode in _SearchMode.values)

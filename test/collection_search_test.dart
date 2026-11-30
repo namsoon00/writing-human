@@ -7,6 +7,41 @@ import 'package:writing_human/ui/workspace.dart';
 import 'widget_test.dart' show MemoryStore;
 
 void main() {
+  testWidgets('Create stays at the end of the shelf and writing action bars', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 844);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final store = MemoryStore();
+    final controller = LibraryController(store, store.data);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: Workspace(controller: controller)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
+    await tester.pumpAndSettle();
+
+    final newBook = find.widgetWithText(TextButton, '새 책');
+    final writing = find.widgetWithText(TextButton, '내 글');
+    expect(tester.getRect(newBook).right, closeTo(300, .5));
+    expect(
+      tester.getRect(newBook).top,
+      greaterThanOrEqualTo(tester.getRect(writing).bottom),
+    );
+    await tester.tap(writing);
+    await tester.pumpAndSettle();
+
+    final newWriting = find.widgetWithText(TextButton, '새 글');
+    expect(tester.getRect(newWriting).right, closeTo(300, .5));
+    expect(tester.getSize(newWriting).height, greaterThanOrEqualTo(48));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'Search opens a later page and reveals the match without moving the caret',
     (tester) async {

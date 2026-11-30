@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'paper_layout.dart';
 import 'paper_palette.dart';
 
 /// Shared appearance for the app's Material controls.
@@ -7,6 +8,7 @@ ThemeData withPaperControls(ThemeData theme) {
   const corners = RoundedRectangleBorder(
     borderRadius: BorderRadius.all(Radius.circular(3)),
   );
+  const minTarget = Size.square(PaperLayout.minTarget);
   const actionInk = panelSwitchTrack;
   const actionPaper = panelSwitchThumb;
   const pressedPaper = Color(0x2274503c);
@@ -19,14 +21,16 @@ ThemeData withPaperControls(ThemeData theme) {
   });
   final quietAction = TextButton.styleFrom(
     foregroundColor: actionInk,
-    minimumSize: const Size(48, 48),
+    minimumSize: minTarget,
+    visualDensity: VisualDensity.standard,
     iconSize: 17,
     shape: corners,
   ).copyWith(overlayColor: feedback);
   final primaryAction = FilledButton.styleFrom(
     backgroundColor: actionInk,
     foregroundColor: actionPaper,
-    minimumSize: const Size(48, 48),
+    minimumSize: minTarget,
+    visualDensity: VisualDensity.standard,
     shape: corners,
   );
   final chipInk = WidgetStateColor.resolveWith(
@@ -100,7 +104,8 @@ ThemeData withPaperControls(ThemeData theme) {
     iconButtonTheme: IconButtonThemeData(
       style: IconButton.styleFrom(
         foregroundColor: actionInk,
-        minimumSize: const Size(48, 48),
+        minimumSize: minTarget,
+        visualDensity: VisualDensity.standard,
         shape: corners,
       ).copyWith(overlayColor: feedback),
     ),

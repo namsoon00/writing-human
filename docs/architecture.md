@@ -2,6 +2,8 @@
 
 ## 브랜드 화면 구성
 
+화면별 구성과 공통 위젯 선택 기준은 [디자인 시스템](design-system.md)에 정리한다.
+
 제품의 ‘브랜드 컨셉과 룩앤필’을 공통 위젯에 반영한다. PaperPanel은 현재 내지색에
 섞은 미색과 종이 결을 쓰고 안전 영역을 포함한 바탕을 그린다. PaperPanelTitle은
 쓰는 인간체 제목과 InkMarkedLabel을 공유한다. InkMarkedLabel은 양옆에 같은

@@ -35,7 +35,12 @@ class _PageOriginalsPanelState extends State<PageOriginalsPanel> {
           child: Column(
             children: [
               const Padding(
-                padding: EdgeInsets.fromLTRB(24, 6, 12, 8),
+                padding: EdgeInsets.fromLTRB(
+                  PaperLayout.pageGutter,
+                  6,
+                  PaperLayout.pageGutter,
+                  8,
+                ),
                 child: PaperPanelHeader('이전 원문 기록'),
               ),
               Expanded(

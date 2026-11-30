@@ -669,6 +669,7 @@ class _SourceReadingState extends State<SourceReading> {
             child: Column(
               children: [
                 PaperHeaderRow(
+                  compactActions: original == null || _choosingPosition,
                   children: [
                     PaperBackButton(
                       label: _choosingPosition
@@ -690,7 +691,7 @@ class _SourceReadingState extends State<SourceReading> {
                             : original == null
                             ? '원문 목록'
                             : '원문',
-                        fontSize: 22,
+                        fontSize: PaperLayout.screenTitleSize,
                       ),
                     ),
                     if (original != null &&

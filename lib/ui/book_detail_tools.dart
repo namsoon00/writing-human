@@ -22,7 +22,12 @@ class BookDetailTools extends StatelessWidget {
     builder: (context, _) => Column(
       children: [
         const Padding(
-          padding: EdgeInsets.fromLTRB(24, 6, 12, 8),
+          padding: EdgeInsets.fromLTRB(
+            PaperLayout.pageGutter,
+            6,
+            PaperLayout.pageGutter,
+            8,
+          ),
           child: PaperPanelHeader('기본 장식'),
         ),
         Expanded(
@@ -117,7 +122,12 @@ class _DefaultDecorationEditor extends StatelessWidget {
       return Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 6, 12, 8),
+            padding: const EdgeInsets.fromLTRB(
+              PaperLayout.pageGutter,
+              6,
+              PaperLayout.pageGutter,
+              8,
+            ),
             child: PaperPanelHeader(design.title, showBackButton: true),
           ),
           Expanded(

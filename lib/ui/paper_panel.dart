@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../data/book_detail_style.dart';
 import 'paper.dart';
+import 'paper_layout.dart';
 import 'paper_navigation.dart';
+
+export 'paper_layout.dart';
 export 'paper_navigation.dart';
 
 MaterialPageRoute<T> paperPanelRoute<T>(
@@ -40,7 +43,10 @@ class PaperPanel extends StatelessWidget {
     child: SafeArea(
       child: SizedBox.expand(
         child: Center(
-          child: SizedBox(width: 600, child: SizedBox.expand(child: child)),
+          child: SizedBox(
+            width: PaperLayout.contentWidth,
+            child: SizedBox.expand(child: child),
+          ),
         ),
       ),
     ),
@@ -70,6 +76,7 @@ class PaperPanelHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         PaperHeaderRow(
+          compactActions: true,
           children: [
             if (showBackButton)
               PaperBackButton(
@@ -78,8 +85,13 @@ class PaperPanelHeader extends StatelessWidget {
                 enabled: canClose,
               )
             else
-              const SizedBox(width: 48),
-            Expanded(child: PaperPanelTitle(title, fontSize: 22)),
+              const SizedBox(width: PaperLayout.minTarget),
+            Expanded(
+              child: PaperPanelTitle(
+                title,
+                fontSize: PaperLayout.screenTitleSize,
+              ),
+            ),
             if (allowWritingReturn) PaperWritingReturn(enabled: canClose),
           ],
         ),
@@ -172,8 +184,8 @@ class PaperHeaderRow extends StatelessWidget {
       if (middle < 0) return Row(children: children);
       final title = (children[middle] as Flexible).child;
       final sideWidth = compactActions
-          ? kMinInteractiveDimension
-          : (box.maxWidth / 3).clamp(48.0, 144.0);
+          ? PaperLayout.minTarget
+          : (box.maxWidth / 3).clamp(PaperLayout.minTarget, 144.0);
       Widget side(Iterable<Widget> items, WrapAlignment alignment) => SizedBox(
         width: sideWidth,
         child: Wrap(

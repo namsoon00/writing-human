@@ -1356,8 +1356,9 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
             builder: (context, constraints) => Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                  padding: PaperLayout.headerInsets(context),
                   child: PaperHeaderRow(
+                    compactActions: _wholeEditor == null,
                     children: [
                       PaperBackButton(
                         enabled:
@@ -1374,12 +1375,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
                               : widget.shared
                               ? '공유한 원문'
                               : '원문 담기',
-                          fontSize:
-                              constraints.maxWidth < 360 &&
-                                  MediaQuery.textScalerOf(context).scale(22) >
-                                      30
-                              ? 18
-                              : 22,
+                          fontSize: PaperLayout.screenTitleSize,
                         ),
                       ),
                       if (_wholeEditor != null) ...[
@@ -1539,45 +1535,49 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
                 ),
                 if (!intakeHome)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
-                    child: TextFieldTapRegion(
-                      enabled: _wholeEditor != null,
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (_wholeEditor != null)
-                              Row(
-                                children: [
-                                  _photoCorrectionButton(),
-                                  const SizedBox(width: 8),
-                                  Expanded(child: confirm),
-                                ],
-                              )
-                            else
-                              _completionActions(
-                                confirm,
-                                showWriting:
-                                    !photoWriting &&
-                                    !_offerExtraction &&
-                                    !_extractionOnly,
-                                canWrite: canSubmit && text.isNotEmpty,
-                              ),
-                            if (photoWriting)
-                              TextButton(
-                                onPressed: canSubmit ? _submit : null,
-                                child: const Text('원문만 담기'),
-                              ),
-                            if (_offerExtraction &&
-                                !_readingPhoto &&
-                                !_extractionOnly)
-                              TextButton(
-                                onPressed: canSubmit ? _submit : null,
-                                child: const Text('사진만 담기'),
-                              ),
-                          ],
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: PaperLayout.pageGutter,
+                    ),
+                    child: PaperActionFooter(
+                      child: TextFieldTapRegion(
+                        enabled: _wholeEditor != null,
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (_wholeEditor != null)
+                                Row(
+                                  children: [
+                                    _photoCorrectionButton(),
+                                    const SizedBox(width: 8),
+                                    Expanded(child: confirm),
+                                  ],
+                                )
+                              else
+                                _completionActions(
+                                  confirm,
+                                  showWriting:
+                                      !photoWriting &&
+                                      !_offerExtraction &&
+                                      !_extractionOnly,
+                                  canWrite: canSubmit && text.isNotEmpty,
+                                ),
+                              if (photoWriting)
+                                TextButton(
+                                  onPressed: canSubmit ? _submit : null,
+                                  child: const Text('원문만 담기'),
+                                ),
+                              if (_offerExtraction &&
+                                  !_readingPhoto &&
+                                  !_extractionOnly)
+                                TextButton(
+                                  onPressed: canSubmit ? _submit : null,
+                                  child: const Text('사진만 담기'),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ),

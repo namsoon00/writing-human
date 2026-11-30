@@ -214,7 +214,12 @@ class _ArchiveSheetState extends State<ArchiveSheet> {
         return Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(28, 6, 16, 8),
+              padding: const EdgeInsets.fromLTRB(
+                PaperLayout.pageGutter,
+                6,
+                PaperLayout.pageGutter,
+                8,
+              ),
               child: PaperPanelHeader('기록 관리', canClose: !_busy),
             ),
             Expanded(

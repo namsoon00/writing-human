@@ -1392,6 +1392,22 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = 1.6;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await openRegistration(tester);
+
+      Finder expectCenteredTitle(String name) {
+        final title = find.descendant(
+          of: find.byType(PaperPanelTitle),
+          matching: find.text(name),
+        );
+        final paragraph = tester.renderObject<RenderParagraph>(title);
+        final lines = paragraph.getBoxesForSelection(
+          TextSelection(baseOffset: 0, extentOffset: name.length),
+        );
+        expect(lines.map((line) => line.top).toSet(), hasLength(1));
+        expect(tester.getCenter(title).dx, closeTo(160, .5));
+        return title;
+      }
+
+      expectCenteredTitle('원문 담기');
       final recommendation = find.byKey(const ValueKey('intake-work-1866'));
       expect(tester.widget<CatalogWorkRow>(recommendation).title, '별 헤는 밤');
       final art = find.descendant(
@@ -1400,19 +1416,7 @@ void main() {
       );
       final recommendedArt = tester.widget<WorkIllustration>(art);
       await openSourceSearch(tester);
-      final title = find.descendant(
-        of: find.byType(PaperPanelTitle),
-        matching: find.text('원문 찾기'),
-      );
-      final paragraph = tester.renderObject<RenderParagraph>(title);
-      final lines = paragraph.getBoxesForSelection(
-        TextSelection(
-          baseOffset: 0,
-          extentOffset: paragraph.text.toPlainText().length,
-        ),
-      );
-      expect(lines.map((line) => line.top).toSet(), hasLength(1));
-      expect(tester.getCenter(title).dx, closeTo(160, .5));
+      final title = expectCenteredTitle('원문 찾기');
       final tabs = find.widgetWithText(ChoiceChip, '작품 둘러보기');
       final query = find.byKey(const ValueKey('source-catalog-query'));
       final filter = find.widgetWithText(ChoiceChip, '전체');

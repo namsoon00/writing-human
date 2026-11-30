@@ -142,7 +142,12 @@ class _CollectionSheetState extends State<CollectionSheet> {
                 child: Column(
                   children: [
                     const Padding(
-                      padding: EdgeInsets.fromLTRB(20, 8, 12, 0),
+                      padding: EdgeInsets.fromLTRB(
+                        PaperLayout.pageGutter,
+                        8,
+                        PaperLayout.pageGutter,
+                        0,
+                      ),
                       child: PaperPanelHeader('장서표'),
                     ),
                     Expanded(
@@ -194,9 +199,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
     );
   }
 
-  Widget _bookActions(Book book) => Wrap(
-    alignment: WrapAlignment.start,
-    spacing: 8,
+  Widget _bookActions(Book book) => PaperActionBar(
     children: [
       TextButton.icon(
         onPressed: () => showReadAloud(
@@ -675,11 +678,17 @@ class _CollectionSheetState extends State<CollectionSheet> {
           ),
           if (topLevel && !showSearch)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                spacing: 12,
-                crossAxisAlignment: WrapCrossAlignment.center,
+              padding: const EdgeInsets.symmetric(
+                horizontal: PaperLayout.pageGutter,
+              ),
+              child: PaperActionBar(
+                primary: TextButton.icon(
+                  onPressed: shelf
+                      ? widget.onNewBook
+                      : () => widget.onNewWriting(null),
+                  icon: const Icon(CupertinoIcons.plus, size: 15),
+                  label: Text(shelf ? '새 책' : '새 글'),
+                ),
                 children: [
                   TextButton(
                     onPressed: _switchView,
@@ -710,13 +719,6 @@ class _CollectionSheetState extends State<CollectionSheet> {
                         semanticsLabel: openingCafe ? '필사 카페 여는 중' : null,
                       ),
                     ),
-                  TextButton.icon(
-                    onPressed: shelf
-                        ? widget.onNewBook
-                        : () => widget.onNewWriting(null),
-                    icon: const Icon(CupertinoIcons.plus, size: 15),
-                    label: Text(shelf ? '새 책' : '새 글'),
-                  ),
                 ],
               ),
             ),

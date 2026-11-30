@@ -109,7 +109,12 @@ class _CafeRitualSheetState extends State<CafeRitualSheet> {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 16, 0),
+            padding: const EdgeInsets.fromLTRB(
+              PaperLayout.pageGutter,
+              8,
+              PaperLayout.pageGutter,
+              0,
+            ),
             child: PaperPanelHeader(
               '내가 남긴 문장',
               backLabel: '카페',

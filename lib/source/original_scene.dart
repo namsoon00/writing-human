@@ -45,6 +45,17 @@ class OriginalScene {
       return OriginalScene(title, scene, illustration);
     }
 
+    if (additionalWorldScene(passage, original.citation) case (
+      :final title,
+      :final scene,
+    )) {
+      return OriginalScene(
+        title,
+        scene,
+        passageIllustration(passage, original.citation),
+      );
+    }
+
     if (representativeKoreanScene(passage, original.citation) case (
       title: final title,
       description: final description,

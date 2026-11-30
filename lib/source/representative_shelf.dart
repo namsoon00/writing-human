@@ -3,6 +3,8 @@ import 'shorts_excerpts.dart';
 import 'wikisource_preview.dart';
 
 part 'world_shelf_excerpts.dart';
+part 'world_shelf_additional_passages.dart';
+part 'korean_shelf_additional_passages.dart';
 
 final representativeKoreanWorks = List<WikisourceWork>.unmodifiable([
   for (final id in const [
@@ -86,13 +88,16 @@ String? representativeKoreanPreview(int id) => _koreanScenes[id]?.description;
   String text,
   String citation,
 ) {
-  for (final work in representativeKoreanWorks) {
-    final scene = _koreanScenes[work.pageId];
-    if (scene != null &&
-        citation == '${work.citation} · 발췌 · ${scene.label}' &&
-        text.contains(scene.start) &&
-        (scene.end == null || text.contains(scene.end!))) {
-      return (title: work.title, description: scene.description);
+  for (final work in representativeKoreanWorks.where((work) => work.prose)) {
+    for (final scene in [
+      _koreanScenes[work.pageId]!,
+      ...?_additionalKoreanScenes[work.pageId],
+    ]) {
+      if (citation == '${work.citation} · 발췌 · ${scene.label}' &&
+          text.contains(scene.start) &&
+          (scene.end == null || text.contains(scene.end!))) {
+        return (title: work.title, description: scene.description);
+      }
     }
   }
   return null;
@@ -100,17 +105,35 @@ String? representativeKoreanPreview(int id) => _koreanScenes[id]?.description;
 
 NovelPassage? representativeKoreanPassage(int id, List<String> paragraphs) {
   final scene = _koreanScenes[id];
-  if (scene == null) return null;
-  final start = paragraphs.indexWhere((part) => part.contains(scene.start));
-  if (start < 0) return null;
+  return scene == null ? null : _fromKoreanEdition(scene, paragraphs);
+}
+
+List<NovelPassage> representativeKoreanPassages(
+  int id,
+  List<String> paragraphs,
+) {
+  final featured = representativeKoreanPassage(id, paragraphs);
+  if (featured == null) return const [];
+  final seen = {featured.text};
+  return [
+    featured,
+    for (final scene in _additionalKoreanScenes[id] ?? const <_KoreanScene>[])
+      if (_fromKoreanEdition(scene, paragraphs) case final passage?)
+        if (seen.add(passage.text)) passage,
+  ];
+}
+
+NovelPassage? _fromKoreanEdition(_KoreanScene scene, List<String> paragraphs) {
+  final first = paragraphs.indexWhere((part) => part.contains(scene.start));
+  if (first < 0) return null;
   final end = scene.end;
   final last = end == null
-      ? start
-      : paragraphs.indexWhere((part) => part.contains(end), start);
-  if (last < start) return null;
+      ? first
+      : paragraphs.indexWhere((part) => part.contains(end), first);
+  if (last < first) return null;
   return NovelPassage(
     scene.label,
-    paragraphs.getRange(start, last + 1).join('\n\n'),
+    paragraphs.getRange(first, last + 1).join('\n\n'),
     scene: scene.description,
   );
 }
@@ -135,7 +158,7 @@ class ShelfWorldWork {
 }
 
 String shelfPassageCitation(String citation, NovelPassage passage) =>
-    '$citation · ${passage.label}';
+    '${passage.citation ?? citation} · ${passage.label}';
 
 ShelfWorldWork _translated(
   int id,
@@ -197,6 +220,68 @@ ShelfWorldWork? addedWorldWorkForPassage(String text, String citation) =>
               work.passage.text == text && work.passageCitation == citation,
         )
         .firstOrNull;
+
+const _translatedShelfIds = {
+  'translated-novel-23000': 23000,
+  'shorts-novel-wizard-of-oz': 23178,
+  'translated-novel-23022': 23022,
+  'shorts-novel-christmas-carol': 22996,
+};
+
+List<NovelPassage> worldShelfPassages(ShelfWorldWork work) =>
+    _worldPassagesByKey[work.key] ?? [work.passage];
+
+final _worldPassagesByKey = {
+  for (final work in representativeWorldWorks)
+    work.key: List<NovelPassage>.unmodifiable(_buildWorldPassages(work)),
+};
+
+Iterable<NovelPassage> _buildWorldPassages(ShelfWorldWork work) {
+  final id = _translatedShelfIds[work.key];
+  final translated = id == null
+      ? null
+      : translatedNovels.firstWhere((novel) => novel.id == id);
+  final featuredLabel = switch (id) {
+    23178 => '도로시가 그리워하는 집',
+    _ => work.passage.label,
+  };
+  return [
+    work.passage,
+    if (translated != null)
+      for (final passage in translated.passages)
+        if (passage.label != featuredLabel)
+          NovelPassage(
+            passage.label,
+            passage.text,
+            scene: passage.scene,
+            citation: translated.citation,
+          ),
+    for (final scene
+        in _additionalWorldPassages[work.key] ?? const <_TranslatedScene>[])
+      NovelPassage(
+        scene.passage.label,
+        scene.passage.text,
+        scene: scene.passage.scene,
+        citation: '${work.title} · ${work.author} · 직접 번역 · ${scene.source}',
+      ),
+  ];
+}
+
+({String title, String scene})? additionalWorldScene(
+  String text,
+  String citation,
+) {
+  for (final work in representativeWorldWorks) {
+    for (final passage in worldShelfPassages(work).skip(1)) {
+      if (passage.text == text &&
+          shelfPassageCitation(work.citation, passage) == citation &&
+          passage.scene != null) {
+        return (title: work.title, scene: passage.scene!);
+      }
+    }
+  }
+  return null;
+}
 
 final representativeWorldWorks = List<ShelfWorldWork>.unmodifiable([
   _translated(23000, '흰 토끼를 따라', firstParagraph: true),

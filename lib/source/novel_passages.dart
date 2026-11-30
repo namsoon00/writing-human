@@ -1,10 +1,16 @@
 part 'translated_novel_passages.dart';
 
 class NovelPassage {
-  const NovelPassage(this.label, this.text, {this.scene, this.readingLines});
+  const NovelPassage(
+    this.label,
+    this.text, {
+    this.scene,
+    this.readingLines,
+    this.citation,
+  });
 
   final String label, text;
-  final String? scene;
+  final String? scene, citation;
   final List<String>? readingLines;
 }
 

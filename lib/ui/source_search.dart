@@ -292,7 +292,7 @@ typedef _CatalogNovel = ({
   String title,
   String author,
   String citation,
-  Future<NovelPassage?> Function() load,
+  Future<List<NovelPassage>> Function() load,
 });
 
 enum _ShelfGenre {
@@ -320,7 +320,8 @@ class _SourceSearchState extends State<_SourceSearch> {
   _SearchMode _mode = _SearchMode.title;
   _SourceHit? _selected;
   _CatalogNovel? _novel;
-  Future<NovelPassage?>? _passage;
+  Future<List<NovelPassage>>? _passages;
+  int _passageIndex = 0;
   bool _passageSaveFailed = false;
   String? _workSaveError;
   Future<List<String>?>? _preview;
@@ -506,8 +507,10 @@ class _SourceSearchState extends State<_SourceSearch> {
     _catalogFocus.unfocus();
     setState(() {
       _novel = novel;
-      _passage = novel.load();
+      _passages = novel.load();
+      _passageIndex = 0;
       _passageSaveFailed = false;
+      _workSaveError = null;
       _linkError = null;
     });
   }
@@ -555,14 +558,16 @@ class _SourceSearchState extends State<_SourceSearch> {
     }
   }
 
-  Widget _novelReading(_CatalogNovel novel) => FutureBuilder<NovelPassage?>(
-    future: _passage,
+  Widget _novelReading(
+    _CatalogNovel novel,
+  ) => FutureBuilder<List<NovelPassage>>(
+    future: _passages,
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
         return const Center(child: CircularProgressIndicator());
       }
-      final passage = snapshot.data;
-      if (passage == null) {
+      final passages = snapshot.data;
+      if (passages == null || passages.isEmpty) {
         return Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -576,72 +581,91 @@ class _SourceSearchState extends State<_SourceSearch> {
           ),
         );
       }
+      final passage = passages[_passageIndex];
+      final chooser = passages.length > 1
+          ? _CatalogPassageChooser(
+              passages: passages,
+              selected: _passageIndex,
+              enabled: !_importing,
+              onSelected: (index) => setState(() {
+                _passageIndex = index;
+                _passageSaveFailed = false;
+                _workSaveError = null;
+              }),
+            )
+          : null;
       final theme = Theme.of(context);
-      final artwork = passageIllustration(
-        passage.text,
-        shelfPassageCitation(novel.citation, passage),
-      );
+      final citation = shelfPassageCitation(novel.citation, passage);
+      final artwork = passageIllustration(passage.text, citation);
       return Column(
         key: const ValueKey('catalog-passage-1'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: !widget.forDesk
-                ? CatalogPassagePage(
-                    scrollKey: const ValueKey('catalog-novel-passages'),
-                    title: novel.title,
-                    author: novel.author,
-                    passageTitle: passage.readingLines == null
-                        ? passage.label
-                        : null,
-                    scene: passage.scene,
-                    text: passage.text,
-                    readingLines: passage.readingLines,
-                    illustration: artwork,
-                    attribution: ExpansionTile(
-                      title: const Text('판본과 출처'),
-                      tilePadding: EdgeInsets.zero,
+            child: KeyedSubtree(
+              key: ValueKey(_passageIndex),
+              child: !widget.forDesk
+                  ? CatalogPassagePage(
+                      scrollKey: const ValueKey('catalog-novel-passages'),
+                      title: novel.title,
+                      author: novel.author,
+                      passageChooser: chooser,
+                      passageTitle: passage.readingLines == null
+                          ? passage.label
+                          : null,
+                      scene: passage.scene,
+                      text: passage.text,
+                      readingLines: passage.readingLines,
+                      illustration: artwork,
+                      attribution: ExpansionTile(
+                        title: const Text('판본과 출처'),
+                        tilePadding: EdgeInsets.zero,
+                        children: [
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: SelectableText(
+                              citation,
+                              style: const TextStyle(color: muted),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : ListView(
+                      key: const ValueKey('catalog-novel-passages'),
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
                       children: [
-                        Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: SelectableText(
-                            shelfPassageCitation(novel.citation, passage),
+                        if (widget.onCatalogSave == null)
+                          Text(novel.title, style: theme.textTheme.titleLarge),
+                        Text(
+                          novel.author,
+                          style: const TextStyle(color: muted),
+                        ),
+                        ?chooser,
+                        const SizedBox(height: 14),
+                        Text(passage.label, style: theme.textTheme.titleSmall),
+                        if (passage.scene case final scene?)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6, bottom: 10),
+                            child: Text(
+                              scene,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: muted,
+                              ),
+                            ),
+                          ),
+                        if (artwork != null) _readingArtwork(artwork),
+                        Text(passage.text, style: cafeReadingText),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 16),
+                          child: Text(
+                            citation,
                             style: const TextStyle(color: muted),
                           ),
                         ),
                       ],
                     ),
-                  )
-                : ListView(
-                    key: const ValueKey('catalog-novel-passages'),
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-                    children: [
-                      if (widget.onCatalogSave == null)
-                        Text(novel.title, style: theme.textTheme.titleLarge),
-                      Text(novel.author, style: const TextStyle(color: muted)),
-                      const SizedBox(height: 14),
-                      Text(passage.label, style: theme.textTheme.titleSmall),
-                      if (passage.scene case final scene?)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6, bottom: 10),
-                          child: Text(
-                            scene,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: muted,
-                            ),
-                          ),
-                        ),
-                      if (artwork != null) _readingArtwork(artwork),
-                      Text(passage.text, style: cafeReadingText),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 16),
-                        child: Text(
-                          novel.citation,
-                          style: const TextStyle(color: muted),
-                        ),
-                      ),
-                    ],
-                  ),
+            ),
           ),
           const Divider(height: 1),
           Padding(
@@ -701,8 +725,8 @@ class _SourceSearchState extends State<_SourceSearch> {
         load: () async {
           final paragraphs = await _loadPreview(work);
           return paragraphs == null
-              ? null
-              : representativeKoreanPassage(work.pageId, paragraphs);
+              ? const []
+              : representativeKoreanPassages(work.pageId, paragraphs);
         },
       ));
       return;
@@ -1187,7 +1211,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                             title: entry.title,
                             author: entry.author,
                             citation: entry.citation,
-                            load: () async => entry.passage,
+                            load: () async => worldShelfPassages(entry),
                           )),
                   );
                 }
@@ -1274,7 +1298,7 @@ class _SourceSearchState extends State<_SourceSearch> {
       _selected = null;
       _preview = null;
       _novel = null;
-      _passage = null;
+      _passages = null;
       _passageSaveFailed = false;
       _linkError = null;
       _workSaveError = null;
@@ -1531,4 +1555,40 @@ class _SourceSearchState extends State<_SourceSearch> {
           child: child,
         )
       : PaperPanel(color: originalPanelColor, child: child);
+}
+
+class _CatalogPassageChooser extends StatelessWidget {
+  const _CatalogPassageChooser({
+    required this.passages,
+    required this.selected,
+    required this.enabled,
+    required this.onSelected,
+  });
+
+  final List<NovelPassage> passages;
+  final int selected;
+  final bool enabled;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) => ExpansionTile(
+    key: const ValueKey('catalog-passage-chooser'),
+    title: const Text('필사할 대목'),
+    subtitle: Text('${selected + 1} / ${passages.length}'),
+    tilePadding: EdgeInsets.zero,
+    enabled: enabled,
+    children: [
+      for (final (index, passage) in passages.indexed)
+        ListTile(
+          title: Text(passage.label),
+          contentPadding: const EdgeInsetsDirectional.only(start: 8, end: 4),
+          trailing: index == selected
+              ? const Icon(Icons.check, size: 18)
+              : null,
+          selected: index == selected,
+          enabled: enabled,
+          onTap: () => onSelected(index),
+        ),
+    ],
+  );
 }

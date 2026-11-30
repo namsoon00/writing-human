@@ -101,6 +101,35 @@ void main() {
     expect(passageIllustration('빛이 전혀 들지 않는다.', '쓰는 인간 · 오늘의 문장'), isNull);
   });
 
+  test(
+    'World works keep their featured scene and use the selected edition',
+    () {
+      final excerpts = representativeWorldWorks.where(
+        (work) => !work.readingNote,
+      );
+      for (final work in excerpts) {
+        final passages = worldShelfPassages(work);
+        expect(passages.length, inInclusiveRange(4, 6), reason: work.title);
+        expect(passages.first, same(work.passage));
+        expect(
+          passages.map((p) => p.label).toSet(),
+          hasLength(passages.length),
+        );
+        expect(passages.map((p) => p.text).toSet(), hasLength(passages.length));
+      }
+      final women = excerpts.singleWhere((work) => work.title == '작은 아씨들');
+      final passage = worldShelfPassages(women)[1];
+      final credit = shelfPassageCitation(women.citation, passage);
+      expect(credit, contains('/chapter-1 · 선물이 없는 크리스마스'));
+      expect(additionalWorldScene(passage.text, credit)?.scene, passage.scene);
+      expect(additionalWorldScene(passage.text, women.passageCitation), isNull);
+      final note = representativeWorldWorks.singleWhere(
+        (work) => work.readingNote,
+      );
+      expect(worldShelfPassages(note), hasLength(1));
+    },
+  );
+
   test('The selected scenes use only the named passage and its context', () {
     final scene = representativeKoreanPassage(1923, [
       '앞서 읽던 문단.',

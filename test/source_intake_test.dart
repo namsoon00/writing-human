@@ -1482,106 +1482,122 @@ void main() {
     expect(store.data.records, isEmpty);
   });
 
-  testWidgets(
-    'A catalog novel keeps its one selected scene through a save retry',
-    (tester) async {
-      final requests = <Uri>[];
-      final client = MockClient((request) async {
-        requests.add(request.url);
-        return http.Response.bytes(
-          utf8.encode(
-            jsonEncode({
-              'parse': {
-                'pageid': 2370,
-                'revid': 468924,
-                'categories': [
-                  {'category': 'PD-old-50'},
-                ],
-                'text':
-                    '<div class="mw-parser-output"><div class="ws-header">'
-                    '<p>작품 머리말</p></div><p>새침하게 흐린 품에 비가 온다.<sup>각주</sup></p>'
-                    '<p>인제 설렁탕을 사줄 수도 있다.</p>'
-                    '<p>취중에도 설렁탕을 사가지고 집에 다달았다.</p></div>',
-              },
-            }),
-          ),
-          200,
-        );
-      });
+  testWidgets('A catalog novel keeps the chosen scene through a save retry', (
+    tester,
+  ) async {
+    final requests = <Uri>[];
+    final client = MockClient((request) async {
+      requests.add(request.url);
+      return http.Response.bytes(
+        utf8.encode(
+          jsonEncode({
+            'parse': {
+              'pageid': 2370,
+              'revid': 468924,
+              'categories': [
+                {'category': 'PD-old-50'},
+              ],
+              'text':
+                  '<div class="mw-parser-output"><div class="ws-header">'
+                  '<p>작품 머리말</p></div><p>새침하게 흐린 품이 눈이 올 듯하더니 비가 왔다.<sup>각주</sup></p>'
+                  '<p>이날이야말로 동소문 안에서 인력거꾼 노릇을 하는 김 첨지에게 손님이 왔다.</p>'
+                  '<p>인제 설렁탕을 사줄 수도 있다.</p>'
+                  '<p>취중에도 설렁탕을 사가지고 집에 다달았다.</p></div>',
+            },
+          }),
+        ),
+        200,
+      );
+    });
 
-      await http.runWithClient(() async {
-        final store = MemoryStore();
-        await open(tester, store, FakeIntake());
-        await openRegistration(tester);
-        await openSourceSearch(tester);
-        await tester.enterText(
-          find.byKey(const ValueKey('source-catalog-query')),
-          '현 진 건',
-        );
-        await tester.pumpAndSettle();
-        expect(requests, isEmpty);
-        final novel = find.byKey(const ValueKey('wikisource-work-2370'));
-        final poemFilter = find.widgetWithText(ChoiceChip, '시');
-        final novelFilter = find.widgetWithText(ChoiceChip, '소설');
-        await tester.tap(poemFilter);
-        await tester.pumpAndSettle();
-        expect(novel, findsNothing);
-        expect(find.text('다른 제목이나 작가로 찾거나 갈래를 바꿔 보세요.'), findsOneWidget);
-        await tester.tap(novelFilter);
-        await tester.pumpAndSettle();
-        expect(requests, isEmpty);
-        expect(tester.widget<ChoiceChip>(novelFilter).selected, isTrue);
-        final row = tester.widget<CatalogWorkRow>(novel);
-        expect(row.title, '운수 좋은 날');
-        expect(row.subtitle, '현진건 · 소설 · 대표 구절');
-        await tester.tap(novel);
-        await tester.pumpAndSettle();
-        expect(requests.single.queryParameters['oldid'], '468924');
-        expect(find.text('운수 좋은 날'), findsOneWidget);
-        expect(find.text('설렁탕을 들고 집으로'), findsOneWidget);
-        expect(find.text('인제 설렁탕을 사줄 수도 있다.'), findsNothing);
-        expect(find.byKey(const ValueKey('catalog-passage-2')), findsNothing);
-        expect(store.data.records, isEmpty);
-        Navigator.of(tester.element(find.text('운수 좋은 날'))).maybePop();
-        await tester.pumpAndSettle();
-        expect(tester.widget<ChoiceChip>(novelFilter).selected, isTrue);
-        expect(
-          tester
-              .widget<TextField>(
-                find.byKey(const ValueKey('source-catalog-query')),
-              )
-              .controller!
-              .text,
-          '현 진 건',
-        );
-        await tester.tap(novel);
-        await tester.pumpAndSettle();
-        expect(requests, hasLength(2));
+    await http.runWithClient(() async {
+      final store = MemoryStore();
+      await open(tester, store, FakeIntake());
+      await openRegistration(tester);
+      await openSourceSearch(tester);
+      await tester.enterText(
+        find.byKey(const ValueKey('source-catalog-query')),
+        '현 진 건',
+      );
+      await tester.pumpAndSettle();
+      expect(requests, isEmpty);
+      final novel = find.byKey(const ValueKey('wikisource-work-2370'));
+      final poemFilter = find.widgetWithText(ChoiceChip, '시');
+      final novelFilter = find.widgetWithText(ChoiceChip, '소설');
+      await tester.tap(poemFilter);
+      await tester.pumpAndSettle();
+      expect(novel, findsNothing);
+      expect(find.text('다른 제목이나 작가로 찾거나 갈래를 바꿔 보세요.'), findsOneWidget);
+      await tester.tap(novelFilter);
+      await tester.pumpAndSettle();
+      expect(requests, isEmpty);
+      expect(tester.widget<ChoiceChip>(novelFilter).selected, isTrue);
+      final row = tester.widget<CatalogWorkRow>(novel);
+      expect(row.title, '운수 좋은 날');
+      expect(row.subtitle, '현진건 · 소설 · 대표 구절');
+      await tester.tap(novel);
+      await tester.pumpAndSettle();
+      expect(requests.single.queryParameters['oldid'], '468924');
+      expect(find.text('운수 좋은 날'), findsOneWidget);
+      expect(find.text('설렁탕을 들고 집으로'), findsOneWidget);
+      expect(find.text('인제 설렁탕을 사줄 수도 있다.'), findsNothing);
+      expect(find.byKey(const ValueKey('catalog-passage-2')), findsNothing);
+      expect(store.data.records, isEmpty);
+      Navigator.of(tester.element(find.text('운수 좋은 날'))).maybePop();
+      await tester.pumpAndSettle();
+      expect(tester.widget<ChoiceChip>(novelFilter).selected, isTrue);
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const ValueKey('source-catalog-query')),
+            )
+            .controller!
+            .text,
+        '현 진 건',
+      );
+      await tester.tap(novel);
+      await tester.pumpAndSettle();
+      expect(requests, hasLength(2));
+      final chooser = find.byKey(const ValueKey('catalog-passage-chooser'));
+      await tester.tap(chooser);
+      await tester.pumpAndSettle();
+      final second = find.text('추적추적 내리는 비');
+      await tester.ensureVisible(second);
+      await tester.tap(second);
+      await tester.pumpAndSettle();
+      expect(requests, hasLength(2));
+      expect(store.data.records, isEmpty);
+      expect(find.text('2 / 2'), findsOneWidget);
+      expect(find.text('설렁탕을 들고 집으로'), findsNothing);
 
-        final passage = find.byKey(const ValueKey('catalog-passage-1'));
-        final transcribe = find.descendant(
-          of: passage,
-          matching: find.widgetWithText(TextButton, '필사하기'),
-        );
-        store.fail = true;
-        await tester.ensureVisible(transcribe);
-        await tester.tap(transcribe);
-        await tester.pumpAndSettle();
-        expect(find.text('필사 쪽을 저장하지 못했어요. 다시 눌러 주세요.'), findsOneWidget);
-        expect(store.data.records, isEmpty);
-        store.fail = false;
-        await tester.tap(transcribe);
-        await settleSourceSheets(tester);
-        expect(requests, hasLength(2));
-        expect(find.byType(SourceImportSheet), findsNothing);
-        final saved = store.data.activeRecord!.originals.single;
-        expect(saved.text, '취중에도 설렁탕을 사가지고 집에 다달았다.');
-        expect(saved.citation, contains('운수 좋은 날 · 현진건 · 위키문헌'));
-        expect(store.data.activePage!.guidedOriginalId, saved.id);
-        expect(remainingInline(tester), saved.text);
-      }, () => client);
-    },
-  );
+      final passage = find.byKey(const ValueKey('catalog-passage-1'));
+      final transcribe = find.descendant(
+        of: passage,
+        matching: find.widgetWithText(TextButton, '필사하기'),
+      );
+      store.fail = true;
+      await tester.ensureVisible(transcribe);
+      await tester.tap(transcribe);
+      await tester.pumpAndSettle();
+      expect(find.text('필사 쪽을 저장하지 못했어요. 다시 눌러 주세요.'), findsOneWidget);
+      expect(store.data.records, isEmpty);
+      store.fail = false;
+      await tester.tap(transcribe);
+      await settleSourceSheets(tester);
+      expect(requests, hasLength(2));
+      expect(find.byType(SourceImportSheet), findsNothing);
+      final saved = store.data.activeRecord!.originals.single;
+      expect(
+        saved.text,
+        '새침하게 흐린 품이 눈이 올 듯하더니 비가 왔다.\n\n'
+        '이날이야말로 동소문 안에서 인력거꾼 노릇을 하는 김 첨지에게 손님이 왔다.',
+      );
+      expect(saved.citation, contains('운수 좋은 날 · 현진건 · 위키문헌'));
+      expect(saved.citation, endsWith(' · 추적추적 내리는 비'));
+      expect(store.data.activePage!.guidedOriginalId, saved.id);
+      expect(remainingInline(tester), saved.text);
+    }, () => client);
+  });
 
   testWidgets('A translated novel saves just one excerpt with its license', (
     tester,

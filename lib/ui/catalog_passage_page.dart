@@ -15,6 +15,7 @@ class CatalogPassagePage extends StatelessWidget {
     this.passageTitle,
     this.scene,
     this.illustration,
+    this.passageChooser,
   });
 
   final Key scrollKey;
@@ -22,6 +23,7 @@ class CatalogPassagePage extends StatelessWidget {
   final List<String>? readingLines;
   final String? passageTitle, scene, illustration;
   final Widget attribution;
+  final Widget? passageChooser;
 
   @override
   Widget build(BuildContext context) => CustomPaint(
@@ -48,6 +50,7 @@ class CatalogPassagePage extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(author, style: theme.bodyMedium?.copyWith(color: muted)),
+            ?passageChooser,
             if (passageTitle case final label?) ...[
               const SizedBox(height: 16),
               Text(label, style: theme.titleSmall),

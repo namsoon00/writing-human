@@ -187,7 +187,8 @@ class WritingFooter extends StatelessWidget {
                   key: const ValueKey('writing-originals'),
                   onPressed: onSource,
                   style: TextButton.styleFrom(
-                    minimumSize: const Size(48, 48),
+                    minimumSize: const Size.square(kMinInteractiveDimension),
+                    visualDensity: VisualDensity.standard,
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                   ),
                   child: const _PaperActionLabel(

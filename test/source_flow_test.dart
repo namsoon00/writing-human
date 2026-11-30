@@ -99,6 +99,7 @@ void main() {
       expect(find.text('새 원문 찾기'), findsNothing);
       final add = find.widgetWithText(FilledButton, '원문 담기');
       expect(add.hitTestable(), findsOneWidget);
+      expect(tester.getSize(add).height, greaterThanOrEqualTo(48));
       await tester.tap(add);
       await settleSourceSheets(tester);
       expect(find.text('사진 찍기').hitTestable(), findsOneWidget);

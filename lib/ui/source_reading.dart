@@ -734,6 +734,12 @@ class _SourceReadingState extends State<SourceReading> {
                         FilledButton.icon(
                           key: const ValueKey('original-list-register'),
                           onPressed: saving ? null : _register,
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.square(
+                              kMinInteractiveDimension,
+                            ),
+                            visualDensity: VisualDensity.standard,
+                          ),
                           icon: const Icon(CupertinoIcons.plus, size: 16),
                           label: const Text('원문 담기'),
                         ),

@@ -12,6 +12,7 @@ import 'package:writing_human/data/model.dart';
 import 'package:writing_human/main.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
+import 'package:writing_human/ui/pages_sheet.dart';
 import 'package:writing_human/ui/paper.dart';
 import 'package:writing_human/ui/writing_pen.dart';
 import 'package:writing_human/ui/transcription_reference.dart';
@@ -594,16 +595,20 @@ void main() {
       expect(find.byType(TranscriptionReference), findsNothing);
       await tester.enterText(editor, '내가 고른 문장을 남겨 둔다.');
       await tester.pumpAndSettle();
+      final dismiss = find.byTooltip('키보드 내리기');
+      if (dismiss.evaluate().isNotEmpty) {
+        await tester.tap(dismiss);
+        await tester.pumpAndSettle();
+      }
       await tester.tap(find.byTooltip('쪽 목록'));
       await tester.pumpAndSettle();
-      final semantics = tester.ensureSemantics();
-      try {
-        await tester.pump();
-        await tester.tap(find.bySemanticsLabel('1쪽'));
-        await tester.pumpAndSettle();
-      } finally {
-        semantics.dispose();
-      }
+      final firstPagePreview = find.descendant(
+        of: find.byType(PagesSheet),
+        matching: find.text(original.text),
+      );
+      expect(firstPagePreview.hitTestable(), findsOneWidget);
+      await tester.tap(firstPagePreview);
+      await tester.pumpAndSettle();
       expect(find.byKey(_deskKey), findsOneWidget);
       expect(tester.widget<TextField>(editor).controller!.text, original.text);
       expect(find.byType(TranscriptionSceneNote), findsNothing);

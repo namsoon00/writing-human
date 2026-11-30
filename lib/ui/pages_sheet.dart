@@ -232,11 +232,16 @@ class PagesSheet extends StatelessWidget {
                                     const SizedBox(height: 8),
                                     PageOrnament(
                                       choice: style.bookDetails.ornament,
-                                      child: Text(
-                                        '$number쪽${selected ? ' · 현재' : ''}',
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          color: brandInk,
+                                      child: InkMarkedLabel(
+                                        visible: selected,
+                                        emphasized: true,
+                                        child: Text(
+                                          '$number쪽${selected ? ' 현재' : ''}',
+                                          textAlign: TextAlign.center,
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            color: brandInk,
+                                          ),
                                         ),
                                       ),
                                     ),

@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import '../audio/user_audio.dart';
 import '../audio/user_audio_context.dart';
 import '../cafe/cafe_space.dart';
+import 'ink_mark.dart';
+import 'paper_panel.dart';
 
 const _deskControlsInk = Color(0xffffecd4);
 
@@ -19,11 +21,12 @@ class CafeFocusHeader extends StatefulWidget {
     required this.typing,
     required this.onReview,
     this.inCafe = false,
+    this.editing = false,
   });
 
   final CafeSpaceStore room;
   final String title;
-  final bool typing, inCafe;
+  final bool typing, inCafe, editing;
   final VoidCallback? onBack, onCafe, onReview;
 
   @override
@@ -171,7 +174,7 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
     key: const ValueKey('cafe-focus-header'),
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Row(
+      PaperHeaderRow(
         children: [
           IconButton(
             key: ValueKey(
@@ -191,11 +194,19 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
               color: _deskControlsInk,
             ),
           Expanded(
-            child: Text(
-              widget.title,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              style: const TextStyle(color: _deskControlsInk, fontSize: 17),
+            child: Semantics(
+              header: true,
+              child: InkMarkedLabel(
+                color: _deskControlsInk,
+                emphasized: widget.editing,
+                child: Text(
+                  widget.title,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: _deskControlsInk, fontSize: 17),
+                ),
+              ),
             ),
           ),
           if (!widget.typing && widget.onReview != null)
@@ -205,9 +216,7 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
               onPressed: widget.onReview,
               color: _deskControlsInk,
               icon: const Icon(Icons.play_circle_outline),
-            )
-          else if (!widget.typing)
-            const SizedBox(width: 48),
+            ),
           IconButton(
             key: const ValueKey('cafe-focus-music'),
             tooltip: _playing ? '음악 끄기 · 짐노페디 1번' : '음악 켜기 · 짐노페디 1번',

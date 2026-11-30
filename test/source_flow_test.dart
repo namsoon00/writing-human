@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:writing_human/ui/ink_mark.dart';
 import 'package:writing_human/ui/source_import_sheet.dart';
 import 'package:writing_human/data/model.dart';
 
@@ -42,6 +43,20 @@ void main() {
       await tester.tap(find.text('새 원문 찾기'));
       await settleSourceSheets(tester);
       expect(find.text('작품 제목이나 작가'), findsOneWidget);
+      bool hasInkMark(String label) => tester
+          .widget<InkMarkedLabel>(
+            find.descendant(
+              of: find.widgetWithText(ChoiceChip, label),
+              matching: find.byType(InkMarkedLabel),
+            ),
+          )
+          .visible;
+      expect(hasInkMark('작품 둘러보기'), isTrue);
+      expect(hasInkMark('웹 검색'), isFalse);
+      await tester.tap(find.widgetWithText(ChoiceChip, '웹 검색'));
+      await settleSourceSheets(tester);
+      expect(hasInkMark('작품 둘러보기'), isFalse);
+      expect(hasInkMark('웹 검색'), isTrue);
       expect(store.writes, 0);
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
       await settleSourceSheets(tester);

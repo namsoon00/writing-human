@@ -363,25 +363,17 @@ class _ToolsScreenState extends State<ToolsScreen> {
                                         ),
                                 ),
                                 const SizedBox(height: 4),
-                                Wrap(
-                                  alignment: WrapAlignment.center,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  spacing: 6,
-                                  children: [
-                                    if (active)
-                                      const Icon(
-                                        Icons.check,
-                                        size: 17,
-                                        color: brandInk,
-                                      ),
-                                    Text(
-                                      label,
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        color: active ? brandInk : muted,
-                                      ),
+                                InkMarkedLabel(
+                                  visible: active,
+                                  emphasized: true,
+                                  child: Text(
+                                    label,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      color: active ? brandInk : muted,
                                     ),
-                                  ],
+                                  ),
                                 ),
                               ],
                             ),

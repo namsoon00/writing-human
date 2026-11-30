@@ -174,21 +174,10 @@ class _BookAppearanceState extends State<BookAppearance> {
                         padding: const EdgeInsets.symmetric(horizontal: 9),
                       ),
                       onPressed: () => setState(() => section = item),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SizedBox(
-                            width: 16,
-                            child: section == item
-                                ? const Icon(
-                                    CupertinoIcons.check_mark,
-                                    size: 14,
-                                  )
-                                : null,
-                          ),
-                          const SizedBox(width: 4),
-                          Flexible(child: Text(item.label)),
-                        ],
+                      child: InkMarkedLabel(
+                        visible: section == item,
+                        emphasized: true,
+                        child: Text(item.label),
                       ),
                     ),
                   ),
@@ -213,7 +202,7 @@ class _BookAppearanceState extends State<BookAppearance> {
           child: Scaffold(
             backgroundColor: paper,
             appBar: AppBar(
-              title: const Text('책 꾸미기'),
+              title: const InkMarkedLabel(child: Text('책 꾸미기')),
               centerTitle: true,
               backgroundColor: paper,
               surfaceTintColor: Colors.transparent,

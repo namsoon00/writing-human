@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../source/source_intake.dart';
+import 'ink_mark.dart';
 import 'paper_panel.dart';
 import 'source_browser_native.dart'
     if (dart.library.js_interop) 'source_browser_web.dart'
@@ -127,7 +128,13 @@ class _SourceBrowserState extends State<_SourceBrowser> {
         leadingWidth: 56,
         leading: const PaperBackButton(),
         centerTitle: true,
-        title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        title: InkMarkedLabel(
+          child: Text(
+            widget.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
         actions: [
           if (page != null)
             TextButton(

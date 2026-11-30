@@ -7,6 +7,7 @@ import 'package:writing_human/ui/page_turn.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/main.dart';
 import 'package:writing_human/data/model.dart';
+import 'package:writing_human/ui/ink_mark.dart';
 import 'package:writing_human/ui/pages_sheet.dart';
 import 'widget_test.dart' show MemoryStore;
 import 'package:writing_human/ui/writing_chrome.dart';
@@ -856,7 +857,19 @@ void main() {
       expect(find.text('표지'), findsNothing);
       expect(find.text('뒷표지'), findsNothing);
       expect(find.text('1쪽'), findsOneWidget);
-      expect(find.text('2쪽 · 현재'), findsOneWidget);
+      final currentPage = find.text('2쪽 현재');
+      expect(currentPage, findsOneWidget);
+      expect(
+        tester
+            .widget<InkMarkedLabel>(
+              find.ancestor(
+                of: currentPage,
+                matching: find.byType(InkMarkedLabel),
+              ),
+            )
+            .visible,
+        isTrue,
+      );
       final pending = store.gate = Completer<void>();
       await tester.tap(find.text('1쪽'));
       await tester.pump(const Duration(milliseconds: 50));

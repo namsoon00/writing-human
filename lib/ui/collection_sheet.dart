@@ -622,13 +622,15 @@ class _CollectionSheetState extends State<CollectionSheet> {
                     Expanded(
                       child: Semantics(
                         header: true,
-                        child: Text(
-                          book.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 21,
-                            fontWeight: FontWeight.w700,
+                        child: InkMarkedLabel(
+                          child: Text(
+                            book.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 21,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ),

@@ -185,6 +185,13 @@ void main() {
               tool == selectedTool ? ui.Tristate.isTrue : ui.Tristate.isFalse,
             );
             expect(node.hasAction(ui.SemanticsAction.tap), isTrue);
+            expect(
+              find.descendant(
+                of: find.byKey(ValueKey('choose-paper-tool-${tool.name}')),
+                matching: find.byType(InkMark),
+              ),
+              tool == selectedTool ? findsOneWidget : findsNothing,
+            );
           }
         }
 

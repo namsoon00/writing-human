@@ -18,14 +18,14 @@ class WritingHeader extends StatelessWidget {
     this.bookTitle,
     this.loosePage = false,
     this.compact = false,
-    this.showInkMark = true,
+    this.editing = false,
     this.useDevelopmentTypeface = true,
     this.bookmarked = false,
     this.ribbon = const BookDetailChoice(),
   });
   final VoidCallback onCollection, onAdd;
   final String? bookTitle;
-  final bool compact, showInkMark, useDevelopmentTypeface;
+  final bool compact, editing, useDevelopmentTypeface;
   final bool bookmarked, loosePage;
   final BookDetailChoice ribbon;
 
@@ -45,17 +45,11 @@ class WritingHeader extends StatelessWidget {
           ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 88),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (!compact) ...[
-                if (showInkMark)
-                  const InkMark(size: 12)
-                else
-                  const SizedBox(height: 12),
-                const SizedBox(height: 8),
-              ],
-              Text(
+          child: Semantics(
+            header: true,
+            child: InkMarkedLabel(
+              emphasized: editing,
+              child: Text(
                 bookTitle ?? (loosePage ? '낱장' : '쓰는 인간'),
                 key: const ValueKey('writing-title'),
                 maxLines: 1,
@@ -69,7 +63,7 @@ class WritingHeader extends StatelessWidget {
                   letterSpacing: .4,
                 ),
               ),
-            ],
+            ),
           ),
         ),
         Align(

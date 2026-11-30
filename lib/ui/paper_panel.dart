@@ -79,9 +79,7 @@ class PaperPanelHeader extends StatelessWidget {
               )
             else
               const SizedBox(width: 48),
-            Expanded(
-              child: PaperPanelTitle(title, showInkMark: false, fontSize: 22),
-            ),
+            Expanded(child: PaperPanelTitle(title, fontSize: 22)),
             if (allowWritingReturn) PaperWritingReturn(enabled: canClose),
           ],
         ),
@@ -94,42 +92,26 @@ class PaperPanelHeader extends StatelessWidget {
 }
 
 class PaperPanelTitle extends StatelessWidget {
-  const PaperPanelTitle(
-    this.title, {
-    super.key,
-    this.fontSize = 25,
-    this.showInkMark = false,
-  });
+  const PaperPanelTitle(this.title, {super.key, this.fontSize = 25});
   final String title;
   final double fontSize;
-  final bool showInkMark;
 
   @override
   Widget build(BuildContext context) => Semantics(
     header: true,
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        if (showInkMark) ...[
-          const InkMark(size: 13),
-          const SizedBox(width: 10),
-        ],
-        Flexible(
-          child: Text(
-            title,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: fontSize,
-              color: brandInk,
-              height: 1.3,
-              letterSpacing: -.5,
-            ),
-          ),
+    child: InkMarkedLabel(
+      child: Text(
+        title,
+        textAlign: TextAlign.center,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: fontSize,
+          color: brandInk,
+          height: 1.3,
+          letterSpacing: -.5,
         ),
-      ],
+      ),
     ),
   );
 }

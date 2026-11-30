@@ -1417,7 +1417,11 @@ class _SourceSearchState extends State<_SourceSearch> {
                         children: [
                           for (final web in [false, true])
                             ChoiceChip(
-                              label: Text(web ? '웹 검색' : '작품 둘러보기'),
+                              label: InkMarkedLabel(
+                                visible: _webSearch == web,
+                                emphasized: true,
+                                child: Text(web ? '웹 검색' : '작품 둘러보기'),
+                              ),
                               selected: _webSearch == web,
                               shape: const RoundedRectangleBorder(),
                               side: BorderSide.none,

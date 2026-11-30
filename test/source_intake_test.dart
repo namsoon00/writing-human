@@ -3528,8 +3528,15 @@ void main() {
         of: find.byType(WritingHeader),
         matching: find.byType(InkMark),
       );
+      final titleLabel = find.descendant(
+        of: find.byType(WritingHeader),
+        matching: find.byType(InkMarkedLabel),
+      );
+      final title = find.byKey(const ValueKey('writing-title'));
+      final titleCenter = tester.getCenter(title).dx;
       final writingTop = tester.getTopLeft(bodyField).dy;
       expect(titleMark, findsOneWidget);
+      expect(tester.widget<InkMarkedLabel>(titleLabel).emphasized, isFalse);
 
       tester.view.viewInsets = const FakeViewPadding(bottom: 290);
       await tester.showKeyboard(bodyField);
@@ -3546,7 +3553,9 @@ void main() {
         tester.getSize(bodyField).height,
         greaterThanOrEqualTo(bodyStyle.fontSize! * bodyStyle.height!),
       );
-      expect(titleMark, findsNothing);
+      expect(titleMark, findsOneWidget);
+      expect(tester.widget<InkMarkedLabel>(titleLabel).emphasized, isTrue);
+      expect(tester.getCenter(title).dx, titleCenter);
       expect(find.text(citationLabel), findsNothing);
 
       final viewport = find.descendant(
@@ -3619,6 +3628,7 @@ void main() {
       expect(transcriptionReference, findsNothing);
       expect(remainingInline(tester), lines.skip(8).join('\n'));
       expect(titleMark, findsOneWidget);
+      expect(tester.widget<InkMarkedLabel>(titleLabel).emphasized, isFalse);
       expect(field.controller!.text, written);
       expect(tester.takeException(), isNull);
     },

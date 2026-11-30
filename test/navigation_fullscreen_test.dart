@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/main.dart';
+import 'package:writing_human/ui/ink_mark.dart';
 import 'package:writing_human/ui/paper_panel.dart';
 
 import 'navigation_flow_test.dart' show fixture;
@@ -97,6 +98,13 @@ void main() {
         matching: find.text(text),
       );
       expect(tester.getCenter(title('책장')).dx, closeTo(width / 2, .5));
+      expect(
+        find.descendant(
+          of: find.byType(PaperPanelTitle),
+          matching: find.byType(InkMark),
+        ),
+        findsOneWidget,
+      );
       expect(
         find.descendant(
           of: find.byType(PaperBackButton),

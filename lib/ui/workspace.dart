@@ -2809,6 +2809,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   room: focusRoom,
                   title: '필사 책상',
                   typing: typing,
+                  editing: !preview && editorFocus.hasFocus,
                   inCafe: cafeBack != null,
                   onBack: cafeBack ?? (navigationEnabled ? _collection : null),
                   onCafe: cafeBack == null && navigationEnabled
@@ -2826,7 +2827,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   useDevelopmentTypeface:
                       c.library.style.useDevelopmentTypeface,
                   compact: compact,
-                  showInkMark: keyboardInset == 0,
+                  editing: !preview && editorFocus.hasFocus,
                   bookTitle: book?.title,
                   loosePage: book == null && record != null,
                   onCollection: _collection,

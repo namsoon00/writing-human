@@ -159,23 +159,34 @@ class CafeViewController extends ChangeNotifier {
   double walkSpeed = 0, _gait = 0;
   double settleFrom = 0, settleProgress = 1;
   int settleRequest = 0;
-  bool get settling => settleFrom > .001 && settleProgress < 1;
+  static const _stepBlendSeconds = .22;
+  CafeStepPair? _transitionSteps;
+  double _stepBlendTime = _stepBlendSeconds;
+  double get _stepBlend => CafeBody.ease(_stepBlendTime / _stepBlendSeconds);
+  bool get settling => settleProgress < 1;
   double get visualStride =>
       settling ? settleFrom * (1 - CafeBody.ease(settleProgress)) : _gait;
   void advanceSettle(double p) {
-    if (!p.isFinite) return;
+    if (!settling || !p.isFinite) return;
     settleProgress = p.clamp(0.0, 1.0);
-    if (settleProgress >= 1) settleFrom = 0;
+    if (settleProgress >= 1) {
+      settleFrom = 0;
+      _transitionSteps = null;
+    }
     notifyListeners();
   }
 
   void _haltMotion({bool smooth = false}) {
+    if (smooth && settling) return;
     final before = visualStride;
+    final recover = smooth && (before > .001 || _transitionSteps != null);
+    _transitionSteps = recover ? avatar.skeleton.steps : null;
+    _stepBlendTime = _stepBlendSeconds;
     walkSpeed = 0;
     _gait = 0;
-    settleFrom = smooth ? before : 0;
-    settleProgress = smooth && before > .001 ? 0 : 1;
-    if (settling) settleRequest++;
+    settleFrom = recover ? before : 0;
+    settleProgress = recover ? 0 : 1;
+    if (recover) settleRequest++;
   }
 
   double bodyYaw = 0, walkPhase = 0;
@@ -265,6 +276,8 @@ class CafeViewController extends ChangeNotifier {
         previous.stride == visualStride &&
         previous.settleFrom == settleFrom &&
         previous.settleProgress == settleProgress &&
+        previous.transitionSteps == _transitionSteps &&
+        previous.stepBlend == _stepBlend &&
         previous.barefoot == barefoot &&
         previous.meditation == meditation &&
         previous.atDesk == atDesk &&
@@ -282,6 +295,8 @@ class CafeViewController extends ChangeNotifier {
       stride: visualStride,
       settleFrom: settleFrom,
       settleProgress: settleProgress,
+      transitionSteps: _transitionSteps,
+      stepBlend: _stepBlend,
       use: frame,
       barefoot: barefoot,
       meditation: meditation,
@@ -299,6 +314,20 @@ class CafeViewController extends ChangeNotifier {
     required bool walking,
   }) {
     if (!value.isFinite || !dt.isFinite || dt <= 0) return;
+    if (!walking && (_gait > .001 || _transitionSteps != null)) {
+      _haltMotion(smooth: true);
+    } else if (walking && settling) {
+      // New input takes effect immediately; resume from the displayed feet.
+      _transitionSteps = avatar.skeleton.steps;
+      _stepBlendTime = 0;
+      _gait = visualStride;
+      settleFrom = 0;
+      settleProgress = 1;
+    }
+    if (walking && _stepBlendTime < _stepBlendSeconds) {
+      _stepBlendTime = math.min(_stepBlendSeconds, _stepBlendTime + dt);
+      if (_stepBlendTime == _stepBlendSeconds) _transitionSteps = null;
+    }
     final delta = value.position - camera.position;
     camera = value;
     final horizontal = CafePoint(delta.x, 0, delta.z).length;
@@ -318,10 +347,7 @@ class CafeViewController extends ChangeNotifier {
       final turn = (value.yaw - bodyYaw + math.pi) % (2 * math.pi) - math.pi;
       bodyYaw += turn * (dt * 6).clamp(0, 1);
     }
-    if (settling) _gait = visualStride;
-    settleFrom = 0;
-    settleProgress = 1;
-    _gait = walking ? _gait + (target - _gait) * (1 - math.exp(-dt * 10)) : 0;
+    if (walking) _gait += (target - _gait) * (1 - math.exp(-dt * 10));
     notifyListeners();
   }
 

@@ -272,24 +272,64 @@ void main() {
     }
   });
 
-  test('A renewed tap blends out of the recovery step without a foot jump', () {
+  test('Repeated stops and resumed steps preserve both displayed feet', () {
+    for (final progress in [.2, .46, .69, .9]) {
+      final c = CafeViewController();
+      addTearDown(c.dispose);
+      c.advanceCamera(
+        CafeCamera(position: c.camera.position + const CafePoint(0, 0, -.32)),
+        dt: .5,
+        walking: true,
+      );
+      c.stopWalking(smooth: true);
+      c.advanceSettle(progress);
+      final before = c.avatar.skeleton.steps;
+      final request = c.settleRequest;
+
+      c.stopWalking(smooth: true);
+      expect(c.settleRequest, request);
+      expect(c.avatar.skeleton.steps, before);
+
+      c.advanceCamera(
+        CafeCamera(position: c.camera.position + const CafePoint(.002, 0, 0)),
+        dt: .016,
+        walking: true,
+      );
+      expect(c.settling, isFalse);
+      final after = c.avatar.skeleton.steps;
+      for (final (old, current) in [
+        (before.left, after.left),
+        (before.right, after.right),
+      ]) {
+        expect(current.z, closeTo(old.z, .003));
+        expect(current.lift, closeTo(old.lift, .003));
+        expect(current.pitch, closeTo(old.pitch, .003));
+      }
+
+      c.stopWalking(smooth: true);
+      expect(c.avatar.skeleton.steps, after);
+      c.advanceSettle(1);
+      expect(c.avatar.skeleton.steps.left.z, 0);
+      expect(c.avatar.skeleton.steps.right.z, 0);
+    }
+  });
+
+  test('Leaving a walking segment keeps its pose for the first frame', () {
     final c = CafeViewController();
     addTearDown(c.dispose);
     c.advanceCamera(
-      CafeCamera(position: c.camera.position + const CafePoint(0, 0, -.56)),
-      dt: 1.2,
+      CafeCamera(position: c.camera.position + const CafePoint(0, 0, -.22)),
+      dt: .5,
       walking: true,
     );
-    c.stopWalking(smooth: true);
-    c.advanceSettle(.2);
-    final before = c.avatar.skeleton.legs[1].ankle;
-    c.advanceCamera(
-      CafeCamera(position: c.camera.position + const CafePoint(0, 0, -.002)),
-      dt: .016,
-      walking: true,
-    );
-    final after = c.avatar.skeleton.legs[1].ankle;
-    expect((after - before).length, lessThan(.04));
+    final before = c.avatar.skeleton.steps;
+    final stride = c.avatar.stride;
+
+    c.advanceCamera(c.camera, dt: .016, walking: false);
+
+    expect(c.settling, isTrue);
+    expect(c.avatar.skeleton.steps, before);
+    expect(c.avatar.stride, stride);
   });
 
   test(

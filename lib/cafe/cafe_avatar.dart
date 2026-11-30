@@ -23,6 +23,8 @@ class CafeAvatar {
     this.meditation = 0,
     this.settleFrom = 0,
     this.settleProgress = 1,
+    this.transitionSteps,
+    this.stepBlend = 1,
   });
   static const id = 'avatar.a.male';
   final CafeCamera eye;
@@ -31,7 +33,8 @@ class CafeAvatar {
   final CafeObject? object;
   final bool barefoot, atDesk;
   final double meditation;
-  final double settleFrom, settleProgress;
+  final double settleFrom, settleProgress, stepBlend;
+  final CafeStepPair? transitionSteps;
   late final CafeSkeleton skeleton = CafeSkeleton(this);
   bool get meditating => meditation > 0;
   late final double seated = CafeBody.seated(eye) * (1 - meditation);

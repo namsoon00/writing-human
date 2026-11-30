@@ -752,8 +752,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     String? dailyId,
     bool allowLegacyPractice = false,
   }) {
-    if (bookId != null && dailyId == null)
+    if (bookId != null && dailyId == null) {
       return owner.resumePageForBook(bookId);
+    }
     final library = owner.library;
     final recordIds = library.records
         .where((record) {
@@ -764,8 +765,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             return false;
           }
           final id = record.id;
-          if (dailyId != null)
+          if (dailyId != null) {
             return id == dailyId || id.startsWith('$dailyId-');
+          }
           return id.startsWith(_deskRecordPrefix) ||
               CafeEditorial.isDailyRecord(id);
         })

@@ -172,12 +172,20 @@ class _CafeNotebookChoiceState extends State<_CafeNotebookChoice> {
                                                 borderRadius:
                                                     BorderRadius.circular(6),
                                               ),
-                                              child: BookCover(
-                                                title: title,
-                                                variant: widget.coverIndexFor(
-                                                  book,
-                                                ),
-                                              ),
+                                              child: book == null
+                                                  ? const SizedBox(
+                                                      width: 132,
+                                                      height: 180,
+                                                      child: PaperBackdrop(
+                                                        child:
+                                                            SizedBox.expand(),
+                                                      ),
+                                                    )
+                                                  : BookCover(
+                                                      title: title,
+                                                      variant: widget
+                                                          .coverIndexFor(book),
+                                                    ),
                                             ),
                                           ),
                                         ),

@@ -23,6 +23,7 @@ import 'source_browser.dart';
 import 'paper_panel.dart';
 import 'paper_search_field.dart';
 import 'search_completions.dart';
+import 'work_illustration.dart';
 
 enum _Collection {
   works('위키문헌', 'ko.wikisource.org'),
@@ -300,7 +301,6 @@ typedef _BundledNovel = ({
   String citation,
   List<NovelPassage> passages,
   String details,
-  String illustration,
 });
 
 class _SourceSearchState extends State<_SourceSearch> {
@@ -517,6 +517,9 @@ class _SourceSearchState extends State<_SourceSearch> {
     });
   }
 
+  String _passageCitation(String citation, NovelPassage passage, int index) =>
+      '$citation · ${passage.label.isEmpty ? '구절 ${index + 1}' : passage.label}';
+
   Future<void> _selectPassage(
     _CatalogNovel novel,
     NovelPassage passage,
@@ -524,8 +527,7 @@ class _SourceSearchState extends State<_SourceSearch> {
     bool startWriting = true,
   }) async {
     if (_importing) return;
-    final label = passage.label.isEmpty ? '구절 ${index + 1}' : passage.label;
-    final citation = '${novel.citation} · $label';
+    final citation = _passageCitation(novel.citation, passage, index);
     final save = startWriting
         ? widget.onCatalogTranscription
         : widget.onCatalogSave;
@@ -612,6 +614,10 @@ class _SourceSearchState extends State<_SourceSearch> {
             );
           }
           final passage = passages[index - 1];
+          final artwork = passageIllustration(
+            passage.text,
+            _passageCitation(novel.citation, passage, index - 1),
+          );
           final failed = _failedPassage == index - 1;
           return Column(
             key: ValueKey('catalog-passage-$index'),
@@ -630,6 +636,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                     style: theme.textTheme.bodySmall?.copyWith(color: muted),
                   ),
                 ),
+              if (artwork != null) _readingArtwork(artwork),
               Text(
                 passage.text,
                 style: widget.forDesk
@@ -827,6 +834,9 @@ class _SourceSearchState extends State<_SourceSearch> {
         return const Center(child: CircularProgressIndicator());
       }
       final stanzas = snapshot.data;
+      final artwork = stanzas == null
+          ? null
+          : passageIllustration(stanzas.join('\n\n'), work.citation);
       if (_readingCatalog) {
         if (stanzas == null) {
           return ListView(
@@ -851,6 +861,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                 children: [
                   Text(work.author, style: const TextStyle(color: muted)),
                   const SizedBox(height: 18),
+                  if (artwork != null) _readingArtwork(artwork),
                   Text(
                     text,
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
@@ -918,6 +929,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                   ),
                 Text('${_workDetails(work)} · 위키문헌'),
                 const SizedBox(height: 8),
+                if (artwork != null) _readingArtwork(artwork),
                 Text(
                   stanzas.join('\n\n'),
                   style: widget.forDesk ? cafeReadingText : null,
@@ -955,6 +967,14 @@ class _SourceSearchState extends State<_SourceSearch> {
         ],
       );
     },
+  );
+
+  Widget _readingArtwork(String asset) => Align(
+    alignment: AlignmentDirectional.centerEnd,
+    child: Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: WorkIllustration(asset, width: 84, height: 60),
+    ),
   );
 
   Widget _details(_SourceHit hit, {bool previewFailed = false}) => ListView(
@@ -1085,7 +1105,6 @@ class _SourceSearchState extends State<_SourceSearch> {
               citation: excerpt.citation,
               passages: [NovelPassage(excerpt.label, excerpt.text)],
               details: '하루 한 줄 필사',
-              illustration: excerpt.illustration,
             ),
         for (final novel in translatedNovels)
           if (matches(novel.title, novel.author) &&
@@ -1098,7 +1117,6 @@ class _SourceSearchState extends State<_SourceSearch> {
               citation: novel.citation,
               passages: novel.passages,
               details: '소설',
-              illustration: translatedWorkIllustration(novel),
             ),
       ],
     ];
@@ -1236,7 +1254,10 @@ class _SourceSearchState extends State<_SourceSearch> {
                     key: ValueKey(entry.key),
                     title: entry.title,
                     excerpt: passages.first.text,
-                    illustration: entry.illustration,
+                    illustration: passageIllustration(
+                      passages.first.text,
+                      _passageCitation(entry.citation, passages.first, 0),
+                    ),
                     subtitle:
                         '${entry.author} · ${entry.details} · 구절 ${passages.length}개',
                     showDivider: index > 0,
@@ -1272,7 +1293,7 @@ class _SourceSearchState extends State<_SourceSearch> {
     required String title,
     required String subtitle,
     required String? excerpt,
-    required String illustration,
+    required String? illustration,
     required bool showDivider,
     required VoidCallback? onTap,
   }) => widget.forDesk

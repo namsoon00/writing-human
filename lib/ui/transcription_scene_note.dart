@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../source/original_scene.dart';
 import 'paper.dart';
+import 'work_illustration.dart';
 
-/// Context and illustration shown while reading the original.
+/// Context and the single illustration selected for this passage.
 class TranscriptionSceneNote extends StatelessWidget {
   const TranscriptionSceneNote({
     super.key,
@@ -18,48 +19,56 @@ class TranscriptionSceneNote extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 5, bottom: 6),
     child: LayoutBuilder(
-      builder: (context, bounds) => Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (showHeading) ...[
-                  Text(
-                    scene.heading,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      height: 1.25,
-                      color: muted,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                ],
-                Text(
-                  scene.description,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    height: 1.35,
-                    color: ink,
-                  ),
+      builder: (context, bounds) {
+        final description = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (showHeading) ...[
+              Text(
+                scene.heading,
+                style: const TextStyle(
+                  fontSize: 11,
+                  height: 1.25,
+                  color: muted,
                 ),
-              ],
-            ),
-          ),
-          if (bounds.maxWidth >= 232) ...[
-            const SizedBox(width: 10),
-            Image.asset(
-              scene.illustration,
-              width: 62,
-              height: 44,
-              fit: BoxFit.contain,
-              excludeFromSemantics: true,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 2),
+            ],
+            Text(
+              scene.description,
+              style: const TextStyle(fontSize: 13, height: 1.35, color: ink),
             ),
           ],
-        ],
-      ),
+        );
+        final asset = scene.illustration;
+        if (asset == null) return description;
+        final picture = WorkIllustration(asset, width: 76, height: 54);
+        if (!scene.hasContext) {
+          return Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: picture,
+          );
+        }
+        if (bounds.maxWidth < 232) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              description,
+              const SizedBox(height: 8),
+              Align(alignment: AlignmentDirectional.centerEnd, child: picture),
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: description),
+            const SizedBox(width: 10),
+            picture,
+          ],
+        );
+      },
     ),
   );
 }

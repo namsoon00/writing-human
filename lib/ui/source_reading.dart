@@ -8,6 +8,7 @@ import '../data/model.dart';
 import '../data/library_search.dart';
 import '../data/writing_title.dart';
 import '../source/original_scene.dart';
+import '../source/work_illustrations.dart';
 import '../source/originals.dart';
 import '../source/photo_lines.dart';
 import 'paper.dart';
@@ -634,6 +635,9 @@ class _SourceReadingState extends State<SourceReading> {
                     children: [
                       _SourceAttribution(
                         original: original,
+                        showPhotoPreview:
+                            original.photoId == null ||
+                            originalIllustration(original) == null,
                         onOpenPhoto: original.photoId == null || saving
                             ? null
                             : () => _showPhoto(original),
@@ -905,6 +909,7 @@ class _SourceReadingState extends State<SourceReading> {
                                   itemCount: visibleOriginals.length,
                                   itemBuilder: (context, index) {
                                     final item = visibleOriginals[index].$2;
+                                    final artwork = originalIllustration(item);
                                     return OriginalListItem(
                                       key: item.id == _readingId
                                           ? readingItem
@@ -918,7 +923,10 @@ class _SourceReadingState extends State<SourceReading> {
                                           ? null
                                           : item.citation,
                                       indexCard: true,
-                                      photoId: item.photoId,
+                                      photoId: artwork == null
+                                          ? item.photoId
+                                          : null,
+                                      illustration: artwork,
                                       showDivider: index > 0,
                                       onTap: () =>
                                           _open(item.id, fromList: true),
@@ -1221,10 +1229,12 @@ class _OriginalTextState extends State<_OriginalText> {
 class _SourceAttribution extends StatelessWidget {
   const _SourceAttribution({
     required this.original,
+    required this.showPhotoPreview,
     this.onOpenPhoto,
     this.onAddCitation,
   });
   final RegisteredOriginal original;
+  final bool showPhotoPreview;
   final VoidCallback? onOpenPhoto, onAddCitation;
 
   Widget _photograph({required bool compact}) => Semantics(
@@ -1323,7 +1333,7 @@ class _SourceAttribution extends StatelessWidget {
             ),
         ],
       );
-      final photo = original.photoId != null;
+      final photo = original.photoId != null && showPhotoPreview;
       final sideBySide =
           box.maxWidth >= 300 &&
           MediaQuery.textScalerOf(context).scale(14) <= 18;
@@ -1350,6 +1360,16 @@ class _SourceAttribution extends StatelessWidget {
                 const SizedBox(height: 12),
                 _photograph(compact: true),
               ],
+              if (!showPhotoPreview && onOpenPhoto != null)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: onOpenPhoto,
+                    style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+                    icon: const Icon(CupertinoIcons.photo, size: 16),
+                    label: const Text('원본 사진 보기'),
+                  ),
+                ),
             ],
           ],
         ),

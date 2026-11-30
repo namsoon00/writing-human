@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:writing_human/data/model.dart';
 import 'package:writing_human/source/novel_passages.dart';
 import 'package:writing_human/source/shorts_excerpts.dart';
 import 'package:writing_human/source/wikisource_preview.dart';
 import 'package:writing_human/source/work_illustrations.dart';
+import 'package:writing_human/ui/original_photo.dart';
+import 'package:writing_human/ui/source_reading.dart';
 import 'package:writing_human/ui/work_illustration.dart';
 
 import 'source_intake_test.dart'
@@ -12,17 +15,101 @@ import 'source_intake_test.dart'
 import 'widget_test.dart' show MemoryStore;
 
 void main() {
-  test('Each catalog entry resolves to a bundled illustration', () async {
+  test('Verified catalog art is unique and bundled', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    final illustrations = {
-      ...WikisourceWork.reviewed.values.map(reviewedWorkIllustration),
-      ...translatedNovels.map(translatedWorkIllustration),
+    final illustrations = [
+      ...WikisourceWork.reviewed.values.map(reviewedWorkIllustration).nonNulls,
+      for (final work in translatedNovels)
+        ?passageIllustration(
+          work.passages.first.text,
+          '${work.citation} · ${work.passages.first.label}',
+        ),
       for (final excerpt in shortsExcerpts) excerpt.illustration,
-    };
-    expect(illustrations.length, greaterThan(3));
+    ];
+    expect(illustrations.length, greaterThan(8));
+    expect(illustrations.toSet(), hasLength(illustrations.length));
     for (final asset in illustrations) {
       expect((await rootBundle.load(asset)).lengthInBytes, greaterThan(0));
     }
+    expect(reviewedWorkIllustration(WikisourceWork.reviewed[3715]!), isNull);
+  });
+
+  test('Saved sources keep the art for their specific passage', () {
+    final prelude = WikisourceWork.reviewed[1515]!;
+    final stars = WikisourceWork.reviewed[1866]!;
+    expect(
+      originalIllustration(
+        RegisteredOriginal(
+          'prelude',
+          '하늘을 우러러 한 점 부끄럼이 없기를. 별을 노래하는 마음으로.',
+          citation: prelude.citation,
+        ),
+      ),
+      reviewedWorkIllustration(prelude),
+    );
+    final original = RegisteredOriginal(
+      'stars',
+      '가을의 하늘에서 별을 헤고 어머니의 이름을 부른다.',
+      citation: stars.citation,
+    );
+    expect(originalIllustration(original), reviewedWorkIllustration(stars));
+    expect(
+      originalIllustration(original),
+      isNot(reviewedWorkIllustration(prelude)),
+    );
+    expect(
+      originalIllustration(
+        original.edited('저녁에 저무는 햇살을 보았다.', original.citation),
+      ),
+      isNull,
+    );
+
+    final moon = WikisourceWork.reviewed[2584]!.citation;
+    expect(passageIllustration('한낮의 여름장이 쓸쓸했다.', moon), isNull);
+    expect(
+      passageIllustration('달빛 아래 메밀꽃이 하얗게 피었다.', '$moon · 달빛 아래 메밀밭'),
+      endsWith('passage-buckwheat-moon.webp'),
+    );
+    final alice = translatedNovels.first.citation;
+    expect(
+      passageIllustration('토끼가 조끼에서 시계를 꺼냈다.', '$alice · 흰 토끼를 따라'),
+      endsWith('passage-white-rabbit.webp'),
+    );
+    expect(passageIllustration('토끼가 다과회에 있었다.', '$alice · 모자장수의 다과회'), isNull);
+    expect(passageIllustration('저녁에는 노을과 달빛을 보았어요.', ''), isNull);
+    expect(
+      passageIllustration(unwrittenLines, '쓰는 인간 · 오늘의 문장'),
+      endsWith('passage-unwritten-lines.webp'),
+    );
+  });
+
+  testWidgets('A verified illustration and archived photo share one preview', (
+    tester,
+  ) async {
+    final source = RegisteredOriginal(
+      'grapes',
+      '청포도가 익는 칠월. 흰 모시 수건을 마련해 둔다.',
+      citation: WikisourceWork.reviewed[1517]!.citation,
+      photoId: 'archived-page',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SourceReading(
+            originals: [source],
+            initialOriginalId: source.id,
+            transcribeLabel: '필사하기',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final picture = tester.widget<WorkIllustration>(
+      find.byType(WorkIllustration),
+    );
+    expect(picture.asset, endsWith('passage-green-grapes.webp'));
+    expect(find.text('원본 사진 보기'), findsOneWidget);
+    expect(find.byType(OriginalPhoto), findsNothing);
   });
 
   testWidgets('Intake and filtered catalog cards show their illustrations', (
@@ -51,19 +138,26 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('source-catalog-short')));
     await tester.pumpAndSettle();
     for (final (title, key, file) in [
-      ('별 헤는 밤', 'wikisource-work-1866', 'source-starry-night.webp'),
+      ('별 헤는 밤', 'wikisource-work-1866', 'passage-counting-stars.webp'),
       ('봄봄', 'wikisource-work-2036', 'source-spring-farm.webp'),
       (
         '비밀의 화원',
         'shorts-novel-secret-garden',
         'shorts-scene-secret-garden.webp',
       ),
-      ('셜록 홈즈', 'translated-novel-23022', 'cafe-art-book.webp'),
+      ('이상한 나라의 앨리스', 'translated-novel-23000', 'passage-white-rabbit.webp'),
     ]) {
       await tester.enterText(query, title);
       await tester.pumpAndSettle();
       expect(artwork(find.byKey(ValueKey(key))), endsWith(file));
     }
+    await tester.enterText(query, '셜록 홈즈');
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('translated-novel-23022')),
+      findsOneWidget,
+    );
+    expect(find.byType(WorkIllustration), findsNothing);
     expect(store.writes, 0);
   });
 }

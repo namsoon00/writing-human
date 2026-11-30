@@ -61,11 +61,8 @@ class SourceIntakeHome extends StatelessWidget {
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  WorkIllustration(
-                    reviewedWorkIllustration(work),
-                    width: 54,
-                    height: 45,
-                  ),
+                  if (reviewedWorkIllustration(work) case final artwork?)
+                    WorkIllustration(artwork, width: 54, height: 45),
                   const SizedBox(width: 6),
                   const Icon(CupertinoIcons.chevron_right, size: 15),
                 ],
@@ -202,11 +199,8 @@ class _FeaturedWork extends StatelessWidget {
                         ],
                       ),
                     ),
-                    WorkIllustration(
-                      reviewedWorkIllustration(work),
-                      width: 82,
-                      height: 54,
-                    ),
+                    if (reviewedWorkIllustration(work) case final artwork?)
+                      WorkIllustration(artwork, width: 82, height: 54),
                   ],
                 ),
                 const SizedBox(height: 8),

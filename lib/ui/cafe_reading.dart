@@ -143,7 +143,8 @@ Future<bool> showCafeOriginal(
                       style: const TextStyle(color: muted, height: 1.55),
                     ),
                   ],
-                  if (scene != null && scene.hasContext)
+                  if (scene != null &&
+                      (scene.hasContext || scene.illustration != null))
                     Padding(
                       padding: const EdgeInsets.only(top: 16),
                       child: TranscriptionSceneNote(
@@ -187,8 +188,8 @@ class CafeShelfWork extends StatelessWidget {
     this.onTap,
   });
 
-  final String title, subtitle, illustration;
-  final String? excerpt;
+  final String title, subtitle;
+  final String? excerpt, illustration;
   final VoidCallback? onTap;
 
   @override
@@ -205,13 +206,19 @@ class CafeShelfWork extends StatelessWidget {
         onTap: onTap,
         child: Row(
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: WorkIllustration(illustration, width: 42, height: 42),
-            ),
+            if (illustration case final artwork?)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: WorkIllustration(artwork, width: 42, height: 42),
+              ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(0, 12, 12, 12),
+                padding: EdgeInsets.fromLTRB(
+                  illustration == null ? 12 : 0,
+                  12,
+                  12,
+                  12,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

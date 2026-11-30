@@ -1388,37 +1388,30 @@ void main() {
     );
   }
 
-  testWidgets('The catalog starts with short works and can show all lengths', (
+  testWidgets('The curated shelf includes long poems and omits other works', (
     tester,
   ) async {
     final store = MemoryStore();
     await open(tester, store, FakeIntake());
     await openRegistration(tester);
     await openSourceSearch(tester);
-    final short = find.byKey(const ValueKey('source-catalog-short'));
     final query = find.byKey(const ValueKey('source-catalog-query'));
-    final longPoem = find.byKey(const ValueKey('wikisource-work-1362'));
 
-    expect(tester.widget<FilterChip>(short).selected, isTrue);
     await tester.enterText(query, '가갸날');
     await tester.pumpAndSettle();
-    expect(longPoem, findsNothing);
-    expect(find.textContaining('짧은 작품이 없어요.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('wikisource-work-1362')), findsNothing);
+    expect(find.text('다른 제목이나 작가로 찾아보세요.'), findsOneWidget);
 
-    await tester.tap(short);
+    await tester.enterText(query, '빼앗긴 들');
     await tester.pumpAndSettle();
-    expect(tester.widget<FilterChip>(short).selected, isFalse);
-    expect(longPoem, findsOneWidget);
-    expect(
-      tester.widget<OriginalListItem>(longPoem).subtitle,
-      contains('430자'),
-    );
-    expect(tester.widget<TextField>(query).controller!.text, '가갸날');
+    final work = find.byKey(const ValueKey('wikisource-work-3044'));
+    expect(work, findsOneWidget);
+    expect(tester.widget<OriginalListItem>(work).subtitle, contains('약 610자'));
     expect(store.data.records, isEmpty);
   });
 
   testWidgets(
-    'A catalog novel offers multiple excerpts and retries only the selected text',
+    'A catalog novel keeps its one selected scene through a save retry',
     (tester) async {
       final requests = <Uri>[];
       final client = MockClient((request) async {
@@ -1461,28 +1454,26 @@ void main() {
         await tester.tap(poemFilter);
         await tester.pumpAndSettle();
         expect(novel, findsNothing);
-        expect(find.textContaining('짧은 작품이 없어요.'), findsOneWidget);
+        expect(find.text('다른 제목이나 작가로 찾거나 갈래를 바꿔 보세요.'), findsOneWidget);
         await tester.tap(novelFilter);
         await tester.pumpAndSettle();
         expect(requests, isEmpty);
         expect(tester.widget<ChoiceChip>(novelFilter).selected, isTrue);
         final card = tester.widget<OriginalListItem>(novel);
         expect(card.indexCard, isTrue);
-        expect(card.subtitle, '현진건 · 소설 · 필사할 구절');
-        expect(card.preview, startsWith('새침하게'));
-        final short = find.byKey(const ValueKey('source-catalog-short'));
-        expect(tester.widget<FilterChip>(short).selected, isTrue);
+        expect(card.subtitle, '현진건 · 소설 · 대표 구절');
+        expect(card.preview, contains('설렁탕'));
         await tester.tap(novel);
         await tester.pumpAndSettle();
         expect(requests.single.queryParameters['oldid'], '468924');
         expect(find.text('운수 좋은 날'), findsOneWidget);
-        expect(find.text('비가 내리는 아침'), findsOneWidget);
-        expect(find.text('설렁탕을 사줄 수도 있다'), findsOneWidget);
+        expect(find.text('설렁탕을 들고 집으로'), findsOneWidget);
+        expect(find.text('인제 설렁탕을 사줄 수도 있다.'), findsNothing);
+        expect(find.byKey(const ValueKey('catalog-passage-2')), findsNothing);
         expect(store.data.records, isEmpty);
         Navigator.of(tester.element(find.text('운수 좋은 날'))).maybePop();
         await tester.pumpAndSettle();
         expect(tester.widget<ChoiceChip>(novelFilter).selected, isTrue);
-        expect(tester.widget<FilterChip>(short).selected, isTrue);
         expect(
           tester
               .widget<TextField>(
@@ -1496,7 +1487,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(requests, hasLength(2));
 
-        final passage = find.byKey(const ValueKey('catalog-passage-2'));
+        final passage = find.byKey(const ValueKey('catalog-passage-1'));
         final transcribe = find.descendant(
           of: passage,
           matching: find.widgetWithText(TextButton, '필사하기'),
@@ -1513,7 +1504,7 @@ void main() {
         expect(requests, hasLength(2));
         expect(find.byType(SourceImportSheet), findsNothing);
         final saved = store.data.activeRecord!.originals.single;
-        expect(saved.text, '인제 설렁탕을 사줄 수도 있다.');
+        expect(saved.text, '취중에도 설렁탕을 사가지고 집에 다달았다.');
         expect(saved.citation, contains('운수 좋은 날 · 현진건 · 위키문헌'));
         expect(store.data.activePage!.guidedOriginalId, saved.id);
         expect(remainingInline(tester), saved.text);
@@ -1536,16 +1527,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('translated-novel-23000')));
     await tester.pumpAndSettle();
     expect(find.text('흰 토끼를 따라'), findsOneWidget);
-    final passages = find.byKey(const ValueKey('catalog-novel-passages'));
-    await tester.scrollUntilVisible(
-      find.text('체셔 고양이에게 길을 묻다'),
-      200,
-      scrollable: find.descendant(
-        of: passages,
-        matching: find.byType(Scrollable),
-      ),
-    );
-    final card = find.byKey(const ValueKey('catalog-passage-3'));
+    expect(find.text('체셔 고양이에게 길을 묻다'), findsNothing);
+    final card = find.byKey(const ValueKey('catalog-passage-1'));
     final start = find.descendant(
       of: card,
       matching: find.widgetWithText(TextButton, '필사하기'),
@@ -1556,15 +1539,14 @@ void main() {
     await tester.tap(start);
     await settleSourceSheets(tester);
     final saved = store.data.activeRecord!.originals.single;
-    expect(saved.text, startsWith('“체셔 고양이님,”'));
-    expect(saved.text.length, lessThanOrEqualTo(300));
-    expect(saved.text, isNot(contains('토끼 굴 속으로')));
+    expect(saved.text, contains('조끼 주머니에서 시계'));
+    expect(saved.text, endsWith('쏙 들어가는 것을 볼 수 있었다.'));
     expect(saved.citation, contains('Dao Consulting (lib.txid.uk) 한국어판'));
     expect(
       saved.citation,
       contains('https://creativecommons.org/licenses/by/4.0/'),
     );
-    expect(saved.citation, contains('체셔 고양이에게 길을 묻다'));
+    expect(saved.citation, contains('흰 토끼를 따라'));
     expect(store.data.activePage!.guidedOriginalId, saved.id);
   });
 
@@ -1644,14 +1626,14 @@ void main() {
           utf8.encode(
             jsonEncode({
               'parse': {
-                'pageid': 1522,
-                'revid': 430577,
+                'pageid': 3044,
+                'revid': 430592,
                 'categories': [
                   {'category': 'PD-old-70'},
                 ],
                 'text':
-                    '<div class="poem"><p><big>산유화</big><br>첫 줄<br>둘째 줄</p></div>'
-                    '<div class="poem"><p>다른 판본</p></div>',
+                    '<div class="poem"><p>다른 판본</p></div>'
+                    '<div class="poem"><p><big>빼앗긴 들에도 봄은 오는가</big><br>첫 줄<br>둘째 줄</p></div>',
               },
             }),
           ),
@@ -1671,16 +1653,16 @@ void main() {
         expect(requests, isEmpty);
         await tester.enterText(
           find.byKey(const ValueKey('source-catalog-query')),
-          '산 유 화',
+          '빼앗 긴 들',
         );
         await tester.pumpAndSettle();
-        final poem = find.byKey(const ValueKey('wikisource-work-1522'));
+        final poem = find.byKey(const ValueKey('wikisource-work-3044'));
         await tester.ensureVisible(poem);
         await tester.pumpAndSettle();
         expect(tester.widget<OriginalListItem>(poem).indexCard, isTrue);
         await tester.tap(poem);
         await tester.pump();
-        expect(requests.single.queryParameters['oldid'], '430577');
+        expect(requests.single.queryParameters['oldid'], '430592');
         expect(store.writes, 0);
         expect(requests, hasLength(1));
         release.complete();
@@ -2278,10 +2260,17 @@ void main() {
       await tester.ensureVisible(catalog);
       await tester.tap(catalog);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('source-catalog-short')));
-      await tester.pumpAndSettle();
       final title = find.text('동백꽃');
-      await tester.ensureVisible(title);
+      await tester.scrollUntilVisible(
+        title,
+        320,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const PageStorageKey('source-catalog-list')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       final row = find.ancestor(
         of: title,
         matching: find.byType(OriginalListItem),

@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_home.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/source/novel_passages.dart';
-import 'package:writing_human/source/shorts_excerpts.dart';
+import 'package:writing_human/source/representative_shelf.dart';
 import 'package:writing_human/source/wikisource_preview.dart';
 import 'package:writing_human/source/work_illustrations.dart';
 import 'package:writing_human/ui/original_photo.dart';
@@ -16,24 +16,35 @@ import 'source_intake_test.dart'
 import 'widget_test.dart' show MemoryStore;
 
 void main() {
-  test('Verified catalog art is unique and bundled', () async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    final illustrations = [
-      ...WikisourceWork.reviewed.values.map(reviewedWorkIllustration).nonNulls,
-      for (final work in translatedNovels)
-        ?passageIllustration(
-          work.passages.first.text,
-          '${work.citation} · ${work.passages.first.label}',
-        ),
-      for (final excerpt in shortsExcerpts) excerpt.illustration,
-    ];
-    expect(illustrations.length, greaterThan(8));
-    expect(illustrations.toSet(), hasLength(illustrations.length));
-    for (final asset in illustrations) {
-      expect((await rootBundle.load(asset)).lengthInBytes, greaterThan(0));
-    }
-    expect(reviewedWorkIllustration(WikisourceWork.reviewed[3715]!), isNull);
-  });
+  test(
+    'The 31 representative works have distinct bundled illustrations',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      expect(
+        representativeKoreanWorks.where((work) => !work.prose),
+        hasLength(14),
+      );
+      expect(
+        representativeKoreanWorks.where((work) => work.prose),
+        hasLength(10),
+      );
+      expect(
+        representativeWorldWorks.map((work) => work.title).toSet(),
+        hasLength(7),
+      );
+      final illustrations = [
+        for (final work in representativeKoreanWorks)
+          reviewedWorkIllustration(work),
+        for (final work in representativeWorldWorks)
+          passageIllustration(work.passage.text, work.passageCitation),
+      ];
+      expect(illustrations.toSet(), hasLength(31));
+      for (final asset in illustrations) {
+        expect(asset, isNotNull);
+        expect((await rootBundle.load(asset!)).lengthInBytes, greaterThan(0));
+      }
+    },
+  );
 
   test('Editorial sentences have their own bundled illustration', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -63,35 +74,17 @@ void main() {
     expect(passageIllustration('빛이 전혀 들지 않는다.', '쓰는 인간 · 오늘의 문장'), isNull);
   });
 
-  test('All short translated excerpts have distinct illustrations', () async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    final illustrations = {
-      for (final novel in translatedNovels)
-        for (final passage in shortNovelPassages(novel.passages))
-          passageIllustration(
-            passage.text,
-            '${novel.citation} · ${passage.label}',
-          ),
-    };
-    expect(illustrations, hasLength(20));
-    for (final illustration in illustrations) {
-      expect(illustration, isNotNull);
-      expect(
-        (await rootBundle.load(illustration!)).lengthInBytes,
-        greaterThan(0),
-      );
-    }
-    final novel = translatedNovels.first;
-    final first = novel.passages.first;
-    final citation = '${novel.citation} · ${first.label}';
-    expect(
-      passageIllustration(first.text, citation),
-      endsWith('passage-white-rabbit.webp'),
-    );
-    expect(
-      passageIllustration(shortNovelPassages([first]).single.text, citation),
-      endsWith('catalog-novel-23000-0.webp'),
-    );
+  test('The selected scenes use only the named passage and its context', () {
+    final scene = representativeKoreanPassage(1923, [
+      '앞서 읽던 문단.',
+      '느 집엔 이거 없지?',
+      '난 감자 안 먹는다.',
+      '나는 고개도 돌리지 않고 물러섰다.',
+      '다른 장면.',
+    ]);
+    expect(scene?.label, '점순이가 내민 감자');
+    expect(scene?.text, '느 집엔 이거 없지?\n\n난 감자 안 먹는다.\n\n나는 고개도 돌리지 않고 물러섰다.');
+    expect(representativeKoreanPassage(1923, ['느 집엔 이거 없지?']), isNull);
   });
 
   test('Saved sources keep the art for their specific passage', () {
@@ -197,10 +190,7 @@ void main() {
     expect(find.text('사진 찍기').hitTestable(), findsOneWidget);
 
     await openSourceSearch(tester);
-    expect(find.text('소설과 긴 수필은 짧은 구절로 보여요.'), findsOneWidget);
     final query = find.byKey(const ValueKey('source-catalog-query'));
-    await tester.tap(find.byKey(const ValueKey('source-catalog-short')));
-    await tester.pumpAndSettle();
     for (final (title, key, file) in [
       ('별 헤는 밤', 'wikisource-work-1866', 'passage-counting-stars.webp'),
       ('봄봄', 'wikisource-work-2036', 'source-spring-farm.webp'),
@@ -227,13 +217,21 @@ void main() {
     await tester.pumpAndSettle();
     final alice = find.byKey(const ValueKey('translated-novel-23000'));
     expect(alice, findsOneWidget);
-    expect(artwork(alice), endsWith('catalog-novel-23000-0.webp'));
+    expect(artwork(alice), endsWith('passage-white-rabbit.webp'));
 
     await tester.enterText(query, '셜록 홈즈');
     await tester.pumpAndSettle();
     final sherlock = find.byKey(const ValueKey('translated-novel-23022'));
     expect(sherlock, findsOneWidget);
-    expect(artwork(sherlock), endsWith('catalog-novel-23022-0.webp'));
+    expect(artwork(sherlock), endsWith('catalog-novel-23022-3.webp'));
+    await tester.tap(find.widgetWithText(ChoiceChip, '세계문학'));
+    await tester.pumpAndSettle();
+    await tester.enterText(query, '오즈의 마법사');
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('shorts-novel-wizard-of-oz')),
+      findsOneWidget,
+    );
     expect(store.writes, 0);
   });
 }

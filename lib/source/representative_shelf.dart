@@ -1,0 +1,155 @@
+import 'novel_passages.dart';
+import 'shorts_excerpts.dart';
+import 'wikisource_preview.dart';
+
+final representativeKoreanWorks = List<WikisourceWork>.unmodifiable([
+  for (final id in const [
+    1515, 1866, 1861, // 윤동주
+    1508, 1879, 1521, // 김소월
+    1513, 3646, 1526, // 한용운
+    1517, 3669, // 이육사
+    2921, 3044, 2910,
+    1923, 2036, // 김유정
+    2370, 2369, // 현진건
+    2584, 1884, 17174, 1889, 1370, 17185,
+  ])
+    WikisourceWork.reviewed[id]!,
+]);
+
+class _KoreanScene {
+  const _KoreanScene(this.label, this.description, this.start, {this.end});
+  final String label, description, start;
+  final String? end;
+}
+
+const _koreanScenes = <int, _KoreanScene>{
+  1923: _KoreanScene(
+    '점순이가 내민 감자',
+    '점순이가 봄 감자를 내밀고, 소년은 그 마음을 눈치채지 못해요.',
+    '느 집엔 이거 없지?',
+    end: '나는 고개도 돌리지 않고',
+  ),
+  2036: _KoreanScene(
+    '논에서 벌어진 일',
+    '일하던 논에서 배가 아프다고 드러눕자 장인님이 달려와요.',
+    '배가 좀 아파서유',
+  ),
+  2370: _KoreanScene(
+    '설렁탕을 들고 집으로',
+    '김 첨지가 아내에게 줄 설렁탕을 사 들고 집에 돌아와요.',
+    '취중에도 설렁탕을',
+  ),
+  2369: _KoreanScene(
+    '한밤중의 웃음소리',
+    '세 학생이 한밤중에 들려온 소리를 따라 복도를 지나 사감실 앞에 멈춰요.',
+    '우리 구경 가볼까',
+    end: '소리나는 방은 어렵지 않게 찾을 수 있었다',
+  ),
+  2584: _KoreanScene(
+    '달빛 아래 메밀밭',
+    '밤길의 산허리를 하얀 메밀꽃과 달빛이 덮고 있어요.',
+    '짐승 같은 달의 숨소리',
+  ),
+  1884: _KoreanScene(
+    '칠성문 밖 빈민굴',
+    '복녀 부부가 농사를 짓던 때와 성 밖 빈민굴에 오게 된 뒤의 삶을 돌아봐요.',
+    '이 세상의 모든 비극과 활극',
+  ),
+  17174: _KoreanScene(
+    '화염 속에서 들린 음악',
+    '화자는 악보를 따라 피아노를 치며 그 음악이 불러온 격정을 떠올려요.',
+    '화염! 화염!',
+  ),
+  1889: _KoreanScene(
+    '불길 속으로',
+    '삼룡이는 불이 난 집에서 주인을 밖으로 옮기고 다시 안으로 향해요.',
+    '주인을업어다가',
+  ),
+  1370: _KoreanScene(
+    '정오의 사이렌',
+    '정오의 사이렌을 들은 화자는 자신에게 있었던 날개를 떠올려요.',
+    '이때 뚜우 하고 정오 사이렌',
+    end: '한 번만 더 날아 보자꾸나.',
+  ),
+  17185: _KoreanScene(
+    '아주머니가 돌보던 날들',
+    '화자는 병든 아저씨를 아주머니가 밤낮으로 간호하던 일을 이야기해요.',
+    '아주머니는 불철주',
+  ),
+};
+
+String? representativeKoreanPreview(int id) => _koreanScenes[id]?.description;
+
+NovelPassage? representativeKoreanPassage(int id, List<String> paragraphs) {
+  final scene = _koreanScenes[id];
+  if (scene == null) return null;
+  final start = paragraphs.indexWhere((part) => part.contains(scene.start));
+  if (start < 0) return null;
+  final end = scene.end;
+  final last = end == null
+      ? start
+      : paragraphs.indexWhere((part) => part.contains(end), start);
+  if (last < start) return null;
+  return NovelPassage(
+    scene.label,
+    paragraphs.getRange(start, last + 1).join('\n\n'),
+    scene: scene.description,
+  );
+}
+
+class ShelfWorldWork {
+  const ShelfWorldWork(
+    this.key,
+    this.title,
+    this.author,
+    this.citation,
+    this.passage,
+  );
+
+  final String key, title, author, citation;
+  final NovelPassage passage;
+
+  String get passageCitation => shelfPassageCitation(citation, passage);
+}
+
+String shelfPassageCitation(String citation, NovelPassage passage) =>
+    '$citation · ${passage.label}';
+
+ShelfWorldWork _translated(
+  int id,
+  String label, {
+  bool firstParagraph = false,
+}) {
+  final work = translatedNovels.firstWhere((entry) => entry.id == id);
+  final passage = work.passages.firstWhere((entry) => entry.label == label);
+  return ShelfWorldWork(
+    'translated-novel-$id',
+    work.title,
+    work.author,
+    work.citation,
+    firstParagraph
+        ? NovelPassage(label, passage.text.split('\n\n').first)
+        : passage,
+  );
+}
+
+ShelfWorldWork _shorts(String id) {
+  final work = shortsExcerpts.firstWhere((entry) => entry.id == id);
+  return ShelfWorldWork(
+    'shorts-novel-$id',
+    work.title,
+    work.author,
+    work.citation,
+    NovelPassage(work.label, work.text, scene: work.scene),
+  );
+}
+
+final representativeWorldWorks = List<ShelfWorldWork>.unmodifiable([
+  _translated(23000, '흰 토끼를 따라', firstParagraph: true),
+  _shorts('wizard-of-oz'),
+  _translated(23022, '푸른 카벙클 · 낡은 모자'),
+  _shorts('christmas-carol'),
+  _shorts('secret-garden'),
+  _shorts('little-women'),
+  _shorts('pride-and-prejudice'),
+]);

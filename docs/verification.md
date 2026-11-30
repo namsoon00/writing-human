@@ -13,6 +13,16 @@
   발췌 20개의 연결은 각각 한 장이며, 같은 작품의 서로 다른 발췌문에도 별개 그림을
   표시한다. 새 원문 찾기에서 ‘짧게 필사’를 끄면 긴 시가 목록에 뜨고, 원문 담기의
   소설과 긴 수필은 짧은 구절로 표시된다.
+- Dart 포맷과 Flutter 정적 분석, 전체 Flutter 테스트 451개, 로컬 release 웹 빌드가
+  통과했다. 390×844
+  Chrome에서 카페 한 줄, 〈자화상〉, 〈푸른 카벙클〉의 낡은 모자 대목을 열었다.
+  각각 해당 그림만 로드됐고, 다른 본문은 그림을 요청하지 않았다. 저장 본문과
+  커서를 대조했고 이미지 64개의 SHA-256이 번들과 일치했다.
+  [로컬 원문 화면](../output/catalog-illustrations-20261130/local-reading.png)
+- [GitHub Pages 실행 46389718255](https://github.com/namsoon00/writing-human/actions/runs/46389718255)의
+  전체 Flutter·Chrome 검사, 웹 빌드와 게시가 통과했다. 게시본 390×844 Chrome에서도
+  같은 세 원문과 비교 원문을 열었다. 새 그림 64장 모두 번들 해시와 일치했다.
+  [게시본 원문 화면](../output/catalog-illustrations-20261130/published-reading.png)
 - iOS·Android 실기기는 별도 확인 범위다.
 
 ## 2026-11-30 · 원문별 삽화

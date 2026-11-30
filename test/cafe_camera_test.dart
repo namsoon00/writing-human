@@ -215,7 +215,11 @@ void main() {
       c.updateCamera(c.destination!);
       c.finishTravel();
       c.stand();
-      expect(c.destination!.position.z, CafeWorld.approach(CafeTarget.quiet).z);
+      final beside = c.destination!.position;
+      final chair = c.world.objects['quiet.chair']!;
+      expect(c.world.canStand(beside), isTrue);
+      expect((beside.x - chair.pivot.x).abs(), greaterThanOrEqualTo(.39));
+      expect((beside - c.world.chairApproach(chair.id)).length, lessThan(1e-9));
       c.updateCamera(c.destination!);
       c.finishTravel();
       final before = c.camera;

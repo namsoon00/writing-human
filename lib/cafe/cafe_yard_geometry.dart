@@ -462,33 +462,34 @@ extension _FrontYardGeometry on CafeWorld {
         .077,
         gain > 0 ? 'yard.lantern.glass' : 'yard.lantern.off',
       );
-      box(x, .37, z, .24, .045, .24, const Color(0xff71604c));
+      const brass = Color(0xff876b48);
+      box(
+        x,
+        .37,
+        z,
+        .24,
+        .045,
+        .24,
+        item == null ? const Color(0xff71604c) : brass,
+        surface: item == null ? null : CafeSurface.brass,
+      );
       if (item != null) {
-        const brass = Color(0xff876b48);
-        box(x, .14, z, .18, .018, .18, brass, surface: CafeSurface.brass);
-        box(x, .35, z, .18, .018, .18, brass, surface: CafeSurface.brass);
-        for (final dx in [-.079, .079]) {
-          for (final dz in [-.079, .079]) {
-            box(
-              x + dx,
-              .246,
-              z + dz,
-              .015,
-              .215,
-              .015,
-              brass,
-              surface: CafeSurface.brass,
-            );
-          }
+        // A folded brass strap reads as one handle even at phone size.
+        void strap(double left, double bottom, double right, double top) {
+          quad(
+            CafePoint(x + left, bottom, z),
+            CafePoint(x + right, bottom, z),
+            CafePoint(x + right, top, z),
+            CafePoint(x + left, top, z),
+            brass,
+            doubleSided: true,
+            surface: CafeSurface.brass,
+          );
         }
-        _rod(
-          CafePoint(x - .045, .407, z),
-          CafePoint(x + .045, .407, z),
-          .009,
-          brass,
-          sides: 6,
-          surface: CafeSurface.brass,
-        );
+
+        strap(-.044, .392, -.031, .448);
+        strap(.031, .392, .044, .448);
+        strap(-.044, .448, .044, .460);
       }
       wallLights.add(CafePoint(x, .29, z));
       wallGains.add(gain);

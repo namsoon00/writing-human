@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../source/wikisource_preview.dart';
 import '../source/work_illustrations.dart';
+import 'catalog_work_row.dart';
 import 'paper.dart';
 import 'work_illustration.dart';
 
@@ -132,26 +133,14 @@ class SourceIntakeHome extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         for (final id in sourceIntakeWorkIds.skip(1))
-          if (WikisourceWork.reviewed[id] case final work?) ...[
-            ListTile(
+          if (WikisourceWork.reviewed[id] case final work?)
+            CatalogWorkRow(
               key: ValueKey('intake-work-${work.pageId}'),
-              dense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-              title: Text(work.title, style: titleStyle),
-              subtitle: Text(work.author, style: const TextStyle(color: muted)),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (reviewedWorkIllustration(work) case final artwork?)
-                    WorkIllustration(artwork, width: 54, height: 45),
-                  const SizedBox(width: 6),
-                  const Icon(CupertinoIcons.chevron_right, size: 15),
-                ],
-              ),
+              title: work.title,
+              subtitle: work.author,
+              illustration: reviewedWorkIllustration(work),
               onTap: enabled ? () => onWork(work) : null,
             ),
-            const Divider(height: 1, color: line),
-          ],
       ],
     );
   }

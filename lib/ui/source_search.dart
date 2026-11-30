@@ -18,7 +18,7 @@ import '../source/wikisource_preview.dart';
 import '../source/work_illustrations.dart';
 import 'cafe_reading.dart';
 import 'catalog_passage_page.dart';
-import 'original_list_item.dart';
+import 'catalog_work_row.dart';
 import 'paper.dart';
 import 'source_browser.dart';
 import 'paper_panel.dart';
@@ -1137,16 +1137,6 @@ class _SourceSearchState extends State<_SourceSearch> {
               ),
             ),
           ),
-        if (widget.onCatalogTranscription != null)
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            sliver: SliverToBoxAdapter(
-              child: Text(
-                '시는 전문을, 소설은 작품마다 대표 장면을 읽어요.',
-                style: const TextStyle(color: muted, fontSize: 13),
-              ),
-            ),
-          ),
         if (_catalogRetry case final retry?)
           SliverToBoxAdapter(
             child: ListTile(
@@ -1192,7 +1182,6 @@ class _SourceSearchState extends State<_SourceSearch> {
                     subtitle: entry.readingNote
                         ? '${entry.author} · 세계문학 · 감상 글'
                         : '${entry.author} · 세계문학',
-                    showDivider: index > 0,
                     onTap: _importing
                         ? null
                         : () => _showNovel((
@@ -1213,7 +1202,6 @@ class _SourceSearchState extends State<_SourceSearch> {
                   subtitle: scene == null
                       ? _workDetails(work)
                       : '${work.author} · 소설 · 대표 구절',
-                  showDivider: index > 0,
                   onTap: _importing ? null : () => _selectCatalogWork(work),
                 );
               },
@@ -1229,7 +1217,6 @@ class _SourceSearchState extends State<_SourceSearch> {
     required String subtitle,
     required String? excerpt,
     required String? illustration,
-    required bool showDivider,
     required VoidCallback? onTap,
   }) => widget.forDesk
       ? CafeShelfWork(
@@ -1240,15 +1227,11 @@ class _SourceSearchState extends State<_SourceSearch> {
           illustration: illustration,
           onTap: onTap,
         )
-      : OriginalListItem(
+      : CatalogWorkRow(
           key: key,
-          style: widget.style,
           title: title,
           subtitle: subtitle,
-          preview: excerpt,
           illustration: illustration,
-          indexCard: true,
-          showDivider: showDivider,
           onTap: onTap,
         );
 
@@ -1281,7 +1264,7 @@ class _SourceSearchState extends State<_SourceSearch> {
     final title = novel != null
         ? (widget.onCatalogSave == null ? '필사할 구절' : novel.title)
         : selected == null
-        ? (widget.forDesk ? _shelfTitle : '새 원문 찾기')
+        ? (widget.forDesk ? _shelfTitle : '원문 찾기')
         : widget.forDesk || _readingCatalog
         ? selected.title
         : preview != null
@@ -1297,9 +1280,11 @@ class _SourceSearchState extends State<_SourceSearch> {
       _linkError = null;
       _workSaveError = null;
     });
+    final headerInset = MediaQuery.sizeOf(context).width < 360 ? 10.0 : 16.0;
     final header = Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      padding: EdgeInsets.fromLTRB(headerInset, 4, headerInset, 0),
       child: PaperHeaderRow(
+        compactActions: true,
         children: [
           PaperBackButton(
             label: hasResultsParent
@@ -1388,28 +1373,6 @@ class _SourceSearchState extends State<_SourceSearch> {
                     ),
                   ),
                 if (_webSearch) ...[
-                  Wrap(
-                    spacing: 8,
-                    alignment: WrapAlignment.center,
-                    children: [
-                      for (final mode in _SearchMode.values)
-                        ChoiceChip(
-                          label: Text(mode.label),
-                          selected: _mode == mode,
-                          onSelected: _loading
-                              ? null
-                              : (_) {
-                                  setState(() {
-                                    _mode = mode;
-                                    _searched = null;
-                                    _linkError = null;
-                                    _results = const [];
-                                  });
-                                  _queueCompletions();
-                                },
-                        ),
-                    ],
-                  ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Row(
@@ -1433,6 +1396,28 @@ class _SourceSearchState extends State<_SourceSearch> {
                         ),
                       ],
                     ),
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      for (final mode in _SearchMode.values)
+                        ChoiceChip(
+                          label: Text(mode.label),
+                          selected: _mode == mode,
+                          onSelected: _loading
+                              ? null
+                              : (_) {
+                                  setState(() {
+                                    _mode = mode;
+                                    _searched = null;
+                                    _linkError = null;
+                                    _results = const [];
+                                  });
+                                  _queueCompletions();
+                                },
+                        ),
+                    ],
                   ),
                   if (_loading) const LinearProgressIndicator(),
                   Flexible(
@@ -1484,19 +1469,17 @@ class _SourceSearchState extends State<_SourceSearch> {
                               const ListTile(title: Text('검색 결과를 가져오지 못했어요.'))
                             else
                               for (final hit in hits)
-                                ListTile(
-                                  title: Text(hit.title),
-                                  trailing: const Icon(
-                                    CupertinoIcons.chevron_right,
-                                    size: 15,
-                                  ),
+                                CatalogWorkRow(
+                                  title: hit.title,
+                                  illustration: hit.work == null
+                                      ? null
+                                      : reviewedWorkIllustration(hit.work!),
                                   subtitle: switch (hit.work) {
-                                    final work? => Text(
+                                    final work? =>
                                       '원문 미리보기 · ${_workDetails(work)}',
-                                    ),
                                     null when _mode == _SearchMode.author =>
                                       null,
-                                    null => const Text('웹 원문 · 복사 또는 캡처'),
+                                    null => '웹 원문 · 복사 또는 캡처',
                                   },
                                   onTap: () => _showHit(hit),
                                 ),

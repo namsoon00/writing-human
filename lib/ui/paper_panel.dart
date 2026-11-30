@@ -155,9 +155,15 @@ MaterialPageRoute<T> paperSheetRoute<T>(WidgetBuilder builder) =>
 
 /// Equal side columns keep the title at the screen's center even when the
 /// actions are asymmetric. Actions wrap within their own column at large type.
+/// Use compact actions when both sides contain at most one icon button.
 class PaperHeaderRow extends StatelessWidget {
-  const PaperHeaderRow({super.key, required this.children});
+  const PaperHeaderRow({
+    super.key,
+    required this.children,
+    this.compactActions = false,
+  });
   final List<Widget> children;
+  final bool compactActions;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -165,7 +171,9 @@ class PaperHeaderRow extends StatelessWidget {
       final middle = children.indexWhere((child) => child is Flexible);
       if (middle < 0) return Row(children: children);
       final title = (children[middle] as Flexible).child;
-      final sideWidth = (box.maxWidth / 3).clamp(48.0, 144.0);
+      final sideWidth = compactActions
+          ? kMinInteractiveDimension
+          : (box.maxWidth / 3).clamp(48.0, 144.0);
       Widget side(Iterable<Widget> items, WrapAlignment alignment) => SizedBox(
         width: sideWidth,
         child: Wrap(

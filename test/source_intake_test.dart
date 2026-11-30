@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -17,6 +18,8 @@ import 'package:writing_human/source/source_scan.dart';
 import 'package:writing_human/source/originals.dart';
 import 'package:writing_human/source/transcription_comparison.dart';
 import 'package:writing_human/ui/collection_sheet.dart';
+import 'package:writing_human/ui/catalog_work_row.dart';
+import 'package:writing_human/ui/work_illustration.dart';
 import 'package:writing_human/ui/book_details.dart';
 import 'package:writing_human/ui/book_detail_design.dart';
 import 'package:writing_human/ui/paper.dart';
@@ -1381,6 +1384,78 @@ void main() {
     );
   }
 
+  testWidgets(
+    'Source search fits its title and shares recommendation rows on a narrow screen',
+    (tester) async {
+      await open(tester, MemoryStore(), FakeIntake());
+      tester.view.physicalSize = const Size(320, 640);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await openRegistration(tester);
+      final recommendation = find.byKey(const ValueKey('intake-work-1866'));
+      expect(tester.widget<CatalogWorkRow>(recommendation).title, '별 헤는 밤');
+      final art = find.descendant(
+        of: recommendation,
+        matching: find.byType(WorkIllustration),
+      );
+      final recommendedArt = tester.widget<WorkIllustration>(art);
+      await openSourceSearch(tester);
+      final title = find.descendant(
+        of: find.byType(PaperPanelTitle),
+        matching: find.text('원문 찾기'),
+      );
+      final paragraph = tester.renderObject<RenderParagraph>(title);
+      final lines = paragraph.getBoxesForSelection(
+        TextSelection(
+          baseOffset: 0,
+          extentOffset: paragraph.text.toPlainText().length,
+        ),
+      );
+      expect(lines.map((line) => line.top).toSet(), hasLength(1));
+      expect(tester.getCenter(title).dx, closeTo(160, .5));
+      final tabs = find.widgetWithText(ChoiceChip, '작품 둘러보기');
+      final query = find.byKey(const ValueKey('source-catalog-query'));
+      final filter = find.widgetWithText(ChoiceChip, '전체');
+      expect(
+        tester.getRect(tabs).top,
+        greaterThanOrEqualTo(tester.getRect(title).bottom),
+      );
+      expect(
+        tester.getRect(query).top,
+        greaterThanOrEqualTo(tester.getRect(tabs).bottom),
+      );
+      expect(
+        tester.getRect(filter).top,
+        greaterThanOrEqualTo(tester.getRect(query).bottom),
+      );
+      await tester.enterText(query, '별 헤는 밤');
+      await tester.pumpAndSettle();
+      final work = find.byKey(const ValueKey('wikisource-work-1866'));
+      await tester.ensureVisible(work);
+      expect(
+        tester
+            .getSize(find.descendant(of: work, matching: find.byType(ListTile)))
+            .height,
+        greaterThanOrEqualTo(48),
+      );
+      final resultArt = tester.widget<WorkIllustration>(
+        find.descendant(of: work, matching: find.byType(WorkIllustration)),
+      );
+      expect(resultArt.asset, recommendedArt.asset);
+      expect(resultArt.width, recommendedArt.width);
+      expect(resultArt.height, recommendedArt.height);
+      await tester.tap(find.widgetWithText(ChoiceChip, '웹 검색'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.byTooltip('자료 검색')).bottom,
+        lessThanOrEqualTo(
+          tester.getRect(find.widgetWithText(ChoiceChip, '작품 제목')).top,
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('The curated shelf includes long poems and omits other works', (
     tester,
   ) async {
@@ -1399,7 +1474,7 @@ void main() {
     await tester.pumpAndSettle();
     final work = find.byKey(const ValueKey('wikisource-work-3044'));
     expect(work, findsOneWidget);
-    expect(tester.widget<OriginalListItem>(work).subtitle, contains('약 610자'));
+    expect(tester.widget<CatalogWorkRow>(work).subtitle, contains('약 610자'));
     expect(store.data.records, isEmpty);
   });
 
@@ -1452,10 +1527,9 @@ void main() {
         await tester.pumpAndSettle();
         expect(requests, isEmpty);
         expect(tester.widget<ChoiceChip>(novelFilter).selected, isTrue);
-        final card = tester.widget<OriginalListItem>(novel);
-        expect(card.indexCard, isTrue);
-        expect(card.subtitle, '현진건 · 소설 · 대표 구절');
-        expect(card.preview, contains('설렁탕'));
+        final row = tester.widget<CatalogWorkRow>(novel);
+        expect(row.title, '운수 좋은 날');
+        expect(row.subtitle, '현진건 · 소설 · 대표 구절');
         await tester.tap(novel);
         await tester.pumpAndSettle();
         expect(requests.single.queryParameters['oldid'], '468924');
@@ -1652,7 +1726,7 @@ void main() {
         final poem = find.byKey(const ValueKey('wikisource-work-3044'));
         await tester.ensureVisible(poem);
         await tester.pumpAndSettle();
-        expect(tester.widget<OriginalListItem>(poem).indexCard, isTrue);
+        expect(tester.widget<CatalogWorkRow>(poem).title, '빼앗긴 들에도 봄은 오는가');
         await tester.tap(poem);
         await tester.pump();
         expect(requests.single.queryParameters['oldid'], '430592');
@@ -2273,30 +2347,25 @@ void main() {
       );
       final row = find.ancestor(
         of: title,
-        matching: find.byType(OriginalListItem),
+        matching: find.byType(CatalogWorkRow),
       );
-      final suggestionCard = tester.widget<SourceSlip>(
-        find.descendant(of: row, matching: find.byType(SourceSlip)),
-      );
-      expect(suggestionCard.choice.toJson(), sourceCard.choice.toJson());
-      expect(suggestionCard.panelColor, sourceCard.panelColor);
-      expect(suggestionCard.compact, sourceCard.compact);
-      expect(suggestionCard.indexCard, sourceCard.indexCard);
-      expect(tester.widget<Text>(title).style!.fontFamily, 'NanumGothic');
+      expect(tester.widget<CatalogWorkRow>(row).subtitle, '김유정 · 소설 · 대표 구절');
       expect(
-        tester
-            .widget<RecordDivider>(
-              find.descendant(of: row, matching: find.byType(RecordDivider)),
-            )
-            .choice
-            .toJson(),
-        divider.toJson(),
+        find.descendant(of: row, matching: find.byType(Divider)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: row, matching: find.byType(SourceSlip)),
+        findsNothing,
       );
       expect(
         tester
             .widget<PaperPanel>(
               find.ancestor(
-                of: find.text('새 원문 찾기'),
+                of: find.descendant(
+                  of: find.byType(PaperPanelTitle),
+                  matching: find.text('원문 찾기'),
+                ),
                 matching: find.byType(PaperPanel),
               ),
             )

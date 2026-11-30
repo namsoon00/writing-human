@@ -72,6 +72,12 @@ void main() {
       final outgoing = (foot(boundary + step) - center) * (1 / step);
       expect((incoming - outgoing).length, lessThan(.018));
     }
+    for (var i = 0; i < 100; i++) {
+      final t = CafeBody.stance + (1 - CafeBody.stance) * i / 100;
+      final speed = (foot(t + step).z - foot(t).z).abs() / step;
+      expect(speed / CafeBody.gaitLength, lessThan(3.4));
+    }
+
     double hip(double cycle) => actor(cycle).skeleton.legs[1].hip.y;
     for (var i = 1; i < 400; i++) {
       final t = i / 400;
@@ -80,6 +86,20 @@ void main() {
         lessThan(.00002),
       );
     }
+  });
+
+  test('The body turns toward a new path during the first slow steps', () {
+    final c = CafeViewController();
+    addTearDown(c.dispose);
+    final opposite = c.actorCamera.forward * -.004;
+    for (var i = 0; i < 3; i++) {
+      c.advanceCamera(
+        CafeCamera(position: c.camera.position + opposite),
+        dt: .1,
+        walking: true,
+      );
+    }
+    expect(c.actorCamera.forward.dot(opposite), greaterThan(0));
   });
 
   test('Seated hands reach the tabletop and both feet reach the floor', () {
@@ -215,28 +235,42 @@ void main() {
     },
   );
 
-  test(
-    'Stopping keeps position and settles one foot before the support foot',
-    () {
+  test('Stopping moves the trailing foot before the forward foot', () {
+    for (final trailingRight in [false, true]) {
       final c = CafeViewController();
       addTearDown(c.dispose);
+      // Check both double-support intervals, just after each heel strike.
+      final cycle = trailingRight ? .53 : .03;
       c.advanceCamera(
-        CafeCamera(position: c.camera.position + const CafePoint(0, 0, -.08)),
+        CafeCamera(
+          position:
+              c.camera.position + CafePoint(0, 0, -cycle * CafeBody.gaitLength),
+        ),
         dt: .2,
         walking: true,
       );
       c.stopWalking(smooth: true);
       final origin = c.camera.position;
-      final before = c.avatar.skeleton.legs[1].ankle;
+      final trailing = trailingRight ? 1 : 0;
+      final forward = 1 - trailing;
+      final before = c.avatar.skeleton.legs;
       expect(c.settling, isTrue);
       c.advanceSettle(.25);
-      expect(c.avatar.skeleton.legs[1].ankle.z, closeTo(before.z, 1e-6));
+      final recovering = c.avatar.skeleton.legs;
+      expect(
+        recovering[forward].ankle.z,
+        closeTo(before[forward].ankle.z, 1e-6),
+      );
+      expect(
+        recovering[trailing].ankle.z.abs(),
+        lessThan(before[trailing].ankle.z.abs()),
+      );
       c.advanceSettle(1);
       expect(c.avatar.stride, 0);
       expect(c.camera.position, same(origin));
       expect(c.settling, isFalse);
-    },
-  );
+    }
+  });
 
   test('A renewed tap blends out of the recovery step without a foot jump', () {
     final c = CafeViewController();

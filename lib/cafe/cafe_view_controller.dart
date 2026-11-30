@@ -302,10 +302,16 @@ class CafeViewController extends ChangeNotifier {
     final delta = value.position - camera.position;
     camera = value;
     final horizontal = CafePoint(delta.x, 0, delta.z).length;
+    walkSpeed = walking ? horizontal / dt : 0;
+    final target = (walkSpeed / CafeBody.walkSpeed).clamp(0.0, 1.0);
     if (walking && horizontal > .00001) {
       final targetYaw = math.atan2(delta.x, -delta.z);
       final turn = (targetYaw - bodyYaw + math.pi) % (2 * math.pi) - math.pi;
-      bodyYaw += (turn * (dt * 7).clamp(0, 1)).clamp(-dt * 4, dt * 4);
+      // Short turning steps bring the body around during the speed ramp.
+      final atLowSpeed = 1 - target;
+      final response = 1 - math.exp(-dt * (7 + 8 * atLowSpeed));
+      final maximumTurn = dt * (4 + 4 * atLowSpeed);
+      bodyYaw += (turn * response).clamp(-maximumTurn, maximumTurn);
       walkPhase += horizontal * 2 * math.pi / CafeBody.gaitLength;
     }
     if (!walking && delta.y <= 0 && (arrival != null || _departure != null)) {
@@ -315,8 +321,6 @@ class CafeViewController extends ChangeNotifier {
     if (settling) _gait = visualStride;
     settleFrom = 0;
     settleProgress = 1;
-    walkSpeed = walking ? CafePoint(delta.x, 0, delta.z).length / dt : 0;
-    final target = (walkSpeed / CafeBody.walkSpeed).clamp(0.0, 1.0);
     _gait = walking ? _gait + (target - _gait) * (1 - math.exp(-dt * 10)) : 0;
     notifyListeners();
   }

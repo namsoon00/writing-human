@@ -145,12 +145,12 @@ extension _CozyAvatar on CafeAvatar {
     final shoulderSwing = s * math.cos(phase - .08) * skeleton.moving;
     final swing = s * math.cos(phase - .28) * skeleton.moving;
     final shoulder =
-        skeleton.torsoPoint(CafePoint(s * .163, .815, shoulderSwing * .018)) -
+        skeleton.torsoPoint(CafePoint(s * .163, .815, shoulderSwing * .010)) -
         CafePoint(0, .02 * skeleton.fold, 0);
     var wrist = skeleton.torsoPoint(
       CafePoint(
-        s * (.188 + .009 * skeleton.moving),
-        .484 - .008 * skeleton.moving + .012 * swing * swing,
+        s * (.188 - .006 * skeleton.moving),
+        .484 - .010 * skeleton.moving + .009 * swing * swing,
         -.012 + swing * .054,
       ),
     );

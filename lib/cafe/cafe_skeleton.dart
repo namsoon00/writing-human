@@ -42,7 +42,7 @@ class CafeSkeleton {
     // Blend into the limb reach instead of snapping to the shorter leg's limit.
     var y =
         hipHeight -
-        moving * (.011 + .021 * (.5 + .5 * math.cos(2 * phase - .32)));
+        moving * (.005 + .009 * (.5 + .5 * math.cos(2 * phase - .32)));
     for (final side in [-1.0, 1.0]) {
       final (x, z, lift, pitch) = _step(side);
       final hip = _hipOffset(side);
@@ -111,31 +111,43 @@ class CafeSkeleton {
     final settling = avatar.settleFrom > 0 && avatar.settleProgress < 1;
     final weight = settling ? avatar.settleFrom : moving;
     final liftArc = math.sin(math.pi * swing);
-    const heel = .095, toe = -.176;
+    const heel = .070, toe = -.118;
     // World-space contact is stationary at both ends of swing. Adding the
     // same travel term on both sides of a footfall keeps its velocity continuous.
     var z =
         CafeBody.gaitLength *
-        (cycle - CafeBody.stance / 2 - CafeBody.ease(swing)) *
+        (cycle - CafeBody.stance / 2 - _swingTravel(swing)) *
         weight;
-    var lift = .033 * liftArc * liftArc * weight;
-    var x = side * (.081 - .008 * liftArc * liftArc * weight);
+    var lift = .023 * liftArc * liftArc * weight;
+    final x = side * .081;
     var pitch =
         (stance < 1
             ? heel * (1 - CafeBody.ease(stance / .26)) +
                   toe * CafeBody.ease((stance - .59) / .41)
-            : toe + (heel - toe) * CafeBody.ease(swing)) *
+            : toe * (1 - CafeBody.ease(swing / .52)) +
+                  heel * CafeBody.ease((swing - .55) / .45)) *
         weight;
     if (settling) {
-      final goesFirst = (side > 0) != (rightCycle < CafeBody.stance);
+      // Even when both soles touch, recover the trailing foot first.
+      final goesFirst = cycle >= .5;
       final start = goesFirst ? 0.0 : .30;
       final p = CafeBody.ease((avatar.settleProgress - start) / .70);
-      x += (side * .081 - x) * p;
       z *= 1 - p;
-      lift = lift * (1 - p) + .013 * math.pow(math.sin(math.pi * p), 2);
+      lift = lift * (1 - p) + .010 * math.pow(math.sin(math.pi * p), 2);
       pitch *= 1 - p;
     }
     return (x, z, lift, pitch);
+  }
+
+  // Integrate a smooth speed ramp, cruise, then mirror it for landing.
+  // This bounds swing-foot speed while preserving the planted endpoints.
+  static double _swingTravel(double t) {
+    const ramp = .25;
+    const speed = 1 / (1 - ramp);
+    if (t > 1 - ramp) return 1 - _swingTravel(1 - t);
+    if (t >= ramp) return speed * (t - ramp / 2);
+    final u = t / ramp;
+    return ramp * speed * u * u * u * (1 - u / 2);
   }
 
   CafeLegPose _leg(double side) {

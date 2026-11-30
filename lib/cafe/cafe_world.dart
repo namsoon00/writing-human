@@ -1236,12 +1236,12 @@ class CafeWorld {
       _ => (4, .75, .22, .064, const [Color(0xff536e4c), Color(0xff6f865d)]),
     };
     for (var i = 0; i < stems; i++) {
-      final angle = i * 2.4 + random.nextDouble() * .38;
+      final angle = -math.pi / 2 + i * 2.4 + random.nextDouble() * .38;
       final direction = CafePoint(math.cos(angle), 0, math.sin(angle));
       final top =
           center +
           direction * (outward * .65) +
-          CafePoint(0, height * (.68 + .30 * random.nextDouble()), 0);
+          CafePoint(0, height * (.76 + .22 * random.nextDouble()), -.36);
       _rod(
         center,
         top,
@@ -1251,7 +1251,7 @@ class CafeWorld {
       );
       final leaves = kind == 2 ? 6 : (kind == 1 ? 5 : 3);
       for (var j = 0; j < leaves; j++) {
-        final root = CafePoint.lerp(center, top, .35 + .61 * j / leaves);
+        final root = CafePoint.lerp(center, top, .50 + .48 * j / (leaves - 1));
         final turn = angle + (j.isEven ? -.68 : .72);
         final length = outward * (1.07 - .55 * j / leaves);
         _leaf(
@@ -2056,7 +2056,7 @@ class CafeWorld {
     _target = null;
     // A few plants at the perimeter rather than obstacles in the aisles.
     _plant(3.77, -3.90, height: .9);
-    _plant(-4.01, 2.76, itemId: windowFloorPlant);
+    _plant(-3.94, 4.10, itemId: windowFloorPlant);
     _interiorDetails();
   }
 }

@@ -275,6 +275,23 @@ void main() {
     final plant = world.objects[vase]!;
     expect(plant.type, CafeItemType.vase);
     expect(world.objects[CafeWorld.windowFloorPlant]!.type, CafeItemType.plant);
+    final leftLeaves = world.faces
+        .where(
+          (f) => f.objectId == CafeWorld.windowFloorPlant && f.center.y > .7,
+        )
+        .map((f) => CafeRenderer.project(f.center, camera, size))
+        .whereType<Offset>()
+        .where(
+          (p) => (Offset.zero & size).contains(p) && p.dx < size.width / 4,
+        );
+    expect(
+      leftLeaves.any(
+        (p) =>
+            CafeRenderer.pick(p, camera, size, world)?.objectId ==
+            CafeWorld.windowFloorPlant,
+      ),
+      isTrue,
+    );
     final card = world.objects['ritual.window.today']!,
         stand = world.objects[lamp]!;
     expect((card.pivot - stand.pivot).length, greaterThan(.30));

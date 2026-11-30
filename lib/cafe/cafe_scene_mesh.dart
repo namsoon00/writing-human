@@ -245,6 +245,9 @@ _SceneNode? _sceneTree(
       if (s == -1 || s == 2) b++;
       if (s == 2) cuts++;
     }
+    // Near-degenerate fragments can classify against their own sampled
+    // plane as straddling. A child must contain fewer faces than its parent.
+    if (f == faces.length || b == faces.length) continue;
     final cost = (f - b).abs() + cuts * 3;
     if (cost < best) {
       best = cost.toDouble();
@@ -252,7 +255,7 @@ _SceneNode? _sceneTree(
     }
     if (cost == 0) break;
   }
-  if (chosen == null) return null;
+  if (chosen == null) return _SceneNode(null, faces, null, null, bounds);
   final front = <_SceneFace>[], back = <_SceneFace>[], on = <_SceneFace>[];
   for (final face in faces) {
     switch (_sceneSide(face, chosen)) {
@@ -399,8 +402,20 @@ class _SceneMesh {
         return;
       }
       node.expand();
+      final visible = node.faces.where(
+        (p) =>
+            (!includeStatic ||
+                ((omit == null || p.objectId != omit) &&
+                    !distant.contains(p.objectId))) &&
+            p.bounds.visible(frustum),
+      );
       final plane = node.plane;
-      if (plane == null) return;
+      if (plane == null) {
+        final unsplit = [...visible, ...changing]
+          ..sort((a, b) => b.center.dot(v).compareTo(a.center.dot(v)));
+        result.addAll(unsplit);
+        return;
+      }
       var front = const <_SceneFace>[];
       var back = const <_SceneFace>[];
       var on = const <_SceneFace>[];
@@ -427,16 +442,7 @@ class _SceneMesh {
         ahead ? back : front,
         includeStatic: includeStatic,
       );
-      final coplanar = [
-        ...node.faces.where(
-          (p) =>
-              (!includeStatic ||
-                  ((omit == null || p.objectId != omit) &&
-                      !distant.contains(p.objectId))) &&
-              p.bounds.visible(frustum),
-        ),
-        ...on,
-      ];
+      final coplanar = [...visible, ...on];
       if (coplanar.length > 1) {
         coplanar.sort((a, b) => b.center.dot(v).compareTo(a.center.dot(v)));
       }

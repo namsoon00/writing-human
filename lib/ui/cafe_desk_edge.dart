@@ -124,15 +124,17 @@ class CafeDeskEdgePainter extends CustomPainter {
         canvas.drawPath(edge.path, haze);
       }
       final isDestination = action is CafeTarget;
+      final foliage =
+          action is String &&
+          (action.startsWith('garden.flowers.') ||
+              action.startsWith('garden.tree.'));
+      final opacity = foliage ? .23 : (isDestination ? .43 : .52);
+      final width = foliage ? 1.15 : (isDestination ? 1.35 : 1.85);
       line
-        ..color = const Color(0xfffff1ce).withValues(
-          alpha: pulseOnly
-              ? .65 * light
-              : isDestination
-              ? .43
-              : .52,
-        )
-        ..strokeWidth = (isDestination ? 1.35 : 1.85) + .9 * light;
+        ..color = const Color(
+          0xfffff1ce,
+        ).withValues(alpha: pulseOnly ? .65 * light : opacity)
+        ..strokeWidth = width + .9 * light;
       canvas.drawPath(edge.path, line);
       canvas.drawPath(edge.path, cutOut);
       void mask(CafeItemEdge blocker) {

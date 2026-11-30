@@ -184,6 +184,17 @@ extension _CafeInterior on CafeWorld {
     _framedPrint(-2.83, 1.94, 4.84, .69, .91, 0, front: false);
     _framedPrint(-1.78, 1.94, 4.84, .59, .79, 2, front: false);
     _framedPrint(2.44, 1.97, 4.84, .96, 1.04, 1, front: false);
+    _framedPrint(
+      .72,
+      1.76,
+      4.84,
+      .48,
+      .64,
+      0,
+      front: false,
+      itemId: 'frame.entry.botanical',
+      label: '풀잎 액자',
+    );
     _sconce(-3.72, 2.06, 4.83, front: false);
     _sconce(3.61, 2.06, 4.83, front: false);
     // A tile splashback gives the coffee counter its own material and scale.
@@ -240,13 +251,16 @@ extension _CafeInterior on CafeWorld {
     int row, {
     bool front = true,
     bool personal = false,
+    String? itemId,
+    String? label,
   }) {
-    final id = personal ? 'ritual.memory' : 'frame.${x}_$z';
+    final id = itemId ?? (personal ? 'ritual.memory' : 'frame.${x}_$z');
     _object(
       id,
-      personal
-          ? '내가 남긴 문장'
-          : '${front ? '\uC548\uCABD \uC561\uC790' : '\uCD9C\uC785\uAD6C \uC561\uC790'} \u00B7 ${['\uC78E\uACFC \uAC00\uC9C0', '\uBB3C\uACB0\uACFC \uBE5B', '\uCC45\uACFC \uC5F0\uD544'][space.art[id] ?? row]}',
+      label ??
+          (personal
+              ? '내가 남긴 문장'
+              : '${front ? '\uC548\uCABD \uC561\uC790' : '\uCD9C\uC785\uAD6C \uC561\uC790'} \u00B7 ${['\uC78E\uACFC \uAC00\uC9C0', '\uBB3C\uACB0\uACFC \uBE5B', '\uCC45\uACFC \uC5F0\uD544'][space.art[id] ?? row]}'),
       CafeObjectKind.frame,
       CafePoint(x, y, z),
       () {
@@ -502,6 +516,15 @@ extension _CafeInterior on CafeWorld {
       );
     }
 
+    _vaseItem(
+      'counter.branch.vase',
+      '카운터 도자기 화병',
+      -.38,
+      1.05,
+      -4.67,
+      support: counter,
+      defaultFinish: 1,
+    );
     item(
       'counter.machine',
       '에스프레소 머신',

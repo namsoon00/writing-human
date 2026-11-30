@@ -804,9 +804,7 @@ class _CafeSceneState extends State<CafeScene>
     final object = c.world.objects[hit.objectId];
     if (object != null &&
         widget.onItemActivated != null &&
-        object.interactionReach > 0 &&
-        ((object.pivot - c.camera.position).length <= object.interactionReach ||
-            c.heldId == object.id)) {
+        object.canUseFrom(c.camera.position, heldId: c.heldId)) {
       return object.id;
     }
     return hit.target;
@@ -842,20 +840,19 @@ class _CafeSceneState extends State<CafeScene>
     _edgeKey = key;
     final near = c.camera.position;
     final actor = c.firstPerson ? null : c.actorCamera;
+    final sightRange = c.atWindowDesk ? 2.35 : 3.5;
     final actions = <Object>[
       if (widget.onItemActivated != null)
         for (final object in world.objects.values)
-          if (object.interactionReach > 0 &&
-              (c.heldId != null
-                  ? c.heldId == object.id
-                  : (object.pivot - near).length <=
-                        math.min(object.interactionReach, 2.35)))
+          if (object.canUseFrom(near, heldId: c.heldId) &&
+              (c.heldId == null
+                  ? (object.pivot - near).length <= sightRange
+                  : c.heldId == object.id))
             object.id,
       if (c.heldId == null)
         for (final target in world.targets)
-          if (target != CafeTarget.trail &&
-              (target.seat == null || c.seat == null) &&
-              (world.targetAnchor(target) - near).length < 2.35)
+          if ((target.seat == null || c.seat == null) &&
+              (world.targetAnchor(target) - near).length < sightRange)
             target,
     ];
     _itemEdges = [
@@ -1360,7 +1357,7 @@ class _CafeSceneState extends State<CafeScene>
                         }
                         if (hit?.target != null) {
                           final target = hit!.target!;
-                          if (target != CafeTarget.trail) _flashEdge(target);
+                          _flashEdge(target);
                           _activate(target);
                         } else if (hit?.floor == true) {
                           if (widget.onWalk != null) {

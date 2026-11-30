@@ -450,15 +450,64 @@ extension _FrontYardGeometry on CafeWorld {
     );
   }
 
-  void _yardLantern(double x, double z) {
-    box(x, .07, z, .20, .14, .20, CafeWorld.dark, wood: true);
-    _lanternGlass(x, z, .14, .35, .077, 'yard.lantern.glass');
-    box(x, .37, z, .24, .045, .24, const Color(0xff71604c));
-    wallLights.add(CafePoint(x, .29, z));
-    wallGains.add(1.5);
-    obstacles.add(
-      Rect.fromCenter(center: Offset(x, z), width: .22, height: .22),
-    );
+  void _yardLantern(double x, double z, {({String id, String label})? item}) {
+    final gain = item == null ? 1.5 : 1.5 * space.light(item.id);
+    void build() {
+      box(x, .07, z, .20, .14, .20, CafeWorld.dark, wood: true);
+      _lanternGlass(
+        x,
+        z,
+        .14,
+        .35,
+        .077,
+        gain > 0 ? 'yard.lantern.glass' : 'yard.lantern.off',
+      );
+      box(x, .37, z, .24, .045, .24, const Color(0xff71604c));
+      if (item != null) {
+        const brass = Color(0xff876b48);
+        box(x, .14, z, .18, .018, .18, brass, surface: CafeSurface.brass);
+        box(x, .35, z, .18, .018, .18, brass, surface: CafeSurface.brass);
+        for (final dx in [-.079, .079]) {
+          for (final dz in [-.079, .079]) {
+            box(
+              x + dx,
+              .246,
+              z + dz,
+              .015,
+              .215,
+              .015,
+              brass,
+              surface: CafeSurface.brass,
+            );
+          }
+        }
+        _rod(
+          CafePoint(x - .045, .407, z),
+          CafePoint(x + .045, .407, z),
+          .009,
+          brass,
+          sides: 6,
+          surface: CafeSurface.brass,
+        );
+      }
+      wallLights.add(CafePoint(x, .29, z));
+      wallGains.add(gain);
+      obstacles.add(
+        Rect.fromCenter(center: Offset(x, z), width: .22, height: .22),
+      );
+    }
+
+    if (item == null) {
+      build();
+    } else {
+      _object(
+        item.id,
+        item.label,
+        CafeObjectKind.light,
+        CafePoint(x, .24, z),
+        build,
+      );
+    }
   }
 
   void _buildFrontYard() {
@@ -507,15 +556,16 @@ extension _FrontYardGeometry on CafeWorld {
     );
     _yardNaturalDetails();
     _yardBoundary();
+    // The two nearby lanterns take precedence over distant city lights.
+    _yardLantern(-1.52, -.37, item: (id: 'lamp.yard.pond', label: '연못 황동등'));
+    _yardLantern(
+      3.3,
+      -6.5,
+      item: (id: 'lamp.yard.meditation', label: '명상 길 황동등'),
+    );
     _yardCity();
     _yardCafeShell();
-    for (final p in [
-      (-7.2, -15.8),
-      (3.3, -6.5),
-      (-1.52, -.37),
-      (-13.5, -5.5),
-      (-14.1, -13.1),
-    ]) {
+    for (final p in [(-7.2, -15.8), (-13.5, -5.5), (-14.1, -13.1)]) {
       _yardLantern(p.$1, p.$2);
     }
     for (final tree in [

@@ -344,6 +344,7 @@ extension _IndividualCafeItems on CafeWorld {
     double z, {
     required Rect support,
     bool compact = false,
+    int defaultFinish = 0,
   }) {
     final scale = compact ? .65 : 1.0;
     double height(double offset) => bottom + offset * scale;
@@ -360,7 +361,7 @@ extension _IndividualCafeItems on CafeWorld {
           Color(0xffbdb09a),
           Color(0xffab806a),
           Color(0xff82917e),
-        ][space.finish(id)];
+        ][space.finish(id, fallback: defaultFinish)];
         final sides = reducedDetail || compact ? 12 : 18;
         _turned(
           x,
@@ -486,6 +487,7 @@ extension _IndividualCafeItems on CafeWorld {
         }
       },
       support: support,
+      defaultFinish: defaultFinish,
       footprint: Rect.fromCenter(
         center: Offset(x, z),
         width: .13 * scale,

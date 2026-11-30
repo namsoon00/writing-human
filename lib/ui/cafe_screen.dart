@@ -905,10 +905,7 @@ class _CafeScreenState extends State<CafeScreen> {
       unawaited(_useItem(id));
       return true;
     }
-    if (object.interactionReach == 0 ||
-        ((object.pivot - view.camera.position).length >
-                object.interactionReach &&
-            view.heldId != id)) {
+    if (!object.canUseFrom(view.camera.position, heldId: view.heldId)) {
       return false;
     }
     if (id == 'desk.window.vase') {
@@ -2201,7 +2198,7 @@ class _CafeScreenState extends State<CafeScreen> {
                   CafeItemType.vase,
                   CafeItemType.frame,
                 }.contains(o.type) &&
-                (o.pivot - view.camera.position).length < 2,
+                o.canUseFrom(view.camera.position),
           ))
             SimpleDialogOption(
               onPressed: () => Navigator.pop(context, obj.id),

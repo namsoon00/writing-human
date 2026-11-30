@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -143,6 +144,55 @@ void main() {
     expect(pulse, findsNothing);
     expect(glow, findsOneWidget);
     expect(tapped.last, 'desk.window.vase');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('The wall and garden objects have directly usable edges', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final controller = CafeViewController(reducedDetail: true);
+    addTearDown(controller.dispose);
+    final tapped = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CafeScene(
+          controller: controller,
+          hardwareRendering: false,
+          moment: DateTime(2026, 11, 30, 19),
+          onItemActivated: (id) {
+            tapped.add(id);
+            return true;
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+
+    Future<void> checkEdge(String id, CafePoint position) async {
+      final object = controller.world.objects[id]!;
+      final to = object.pivot - position;
+      controller.updateCamera(
+        CafeCamera(position: position, yaw: math.atan2(to.x, -to.z)),
+      );
+      await tester.pump();
+      final glow = find.byKey(const ValueKey('cafe-item-edges'));
+      final edges =
+          (tester.widget<CustomPaint>(glow).painter! as CafeDeskEdgePainter)
+              .edges;
+      final edge = edges.singleWhere((e) => e.action == id);
+      final scene = find.byKey(const ValueKey('cafe-third-person-view'));
+      await tester.tapAt(tester.getTopLeft(scene) + edge.anchor);
+      expect(tapped.last, id);
+    }
+
+    await checkEdge('frame.entry.botanical', const CafePoint(.72, 1.62, 2.0));
+    controller.inCourtyard = true;
+    await checkEdge('lamp.yard.pond', const CafePoint(.05, 1.62, .7));
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
   });

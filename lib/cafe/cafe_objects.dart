@@ -25,20 +25,23 @@ class CafeObject {
     if (id.startsWith('ritual.')) return 2;
     return switch (type) {
       CafeItemType.chair => double.infinity,
+      CafeItemType.lamp || CafeItemType.frame => 3.5,
       CafeItemType.cup ||
       CafeItemType.volume ||
       CafeItemType.pencil ||
       CafeItemType.notebook ||
-      CafeItemType.lamp ||
       CafeItemType.plant ||
       CafeItemType.vase ||
-      CafeItemType.frame ||
       CafeItemType.stack ||
       CafeItemType.cloth ||
       CafeItemType.fixture => 2,
       _ => 0,
     };
   }
+
+  bool canUseFrom(CafePoint eye, {String? heldId}) =>
+      interactionReach > 0 &&
+      (heldId == id || (pivot - eye).length <= interactionReach);
 
   final CafeSeat? seat;
   double yaw;

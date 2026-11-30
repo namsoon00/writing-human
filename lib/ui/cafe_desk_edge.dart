@@ -129,7 +129,7 @@ class CafeDeskEdgePainter extends CustomPainter {
           alpha: pulseOnly
               ? .65 * light
               : isDestination
-              ? .32
+              ? .43
               : .52,
         )
         ..strokeWidth = (isDestination ? 1.35 : 1.85) + .9 * light;

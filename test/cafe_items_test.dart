@@ -12,6 +12,54 @@ import 'package:writing_human/cafe/cafe_world.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('Quiet room props and garden lanterns have independent states', () {
+    const pond = 'lamp.yard.pond';
+    const meditation = 'lamp.yard.meditation';
+    const vase = 'counter.branch.vase';
+    final world = CafeWorld();
+    expect(world.validateLayout(), isNull);
+    expect(world.objects[vase]!.type, CafeItemType.vase);
+    expect(world.objects[vase]!.defaultFinish, 1);
+    expect(
+      world.facesForObject(vase).any((f) => f.part == 'vase.leaf'),
+      isTrue,
+    );
+    expect(world.objects['frame.entry.botanical']!.type, CafeItemType.frame);
+    expect(
+      world
+          .facesForObject('frame.entry.botanical')
+          .any((f) => f.surface == CafeSurface.artwork),
+      isTrue,
+    );
+
+    final space = const CafeSpace().withState(pond, false);
+    final garden = CafeWorld(courtyard: true, space: space);
+    expect(garden.validateLayout(), isNull);
+    double gain(String id) {
+      final pivot = garden.objects[id]!.pivot;
+      final at = garden.wallLights.indexWhere(
+        (p) => p.x == pivot.x && p.z == pivot.z,
+      );
+      return garden.wallGains[at];
+    }
+
+    expect(gain(pond), 0);
+    expect(gain(meditation), greaterThan(0));
+    expect(
+      garden.facesForObject(pond).any((f) => f.part == 'yard.lantern.off'),
+      isTrue,
+    );
+    expect(
+      garden
+          .facesForObject(meditation)
+          .any((f) => f.part == 'yard.lantern.glass'),
+      isTrue,
+    );
+    final restored = CafeSpace.decode(space.encode());
+    expect(restored.state(pond), isFalse);
+    expect(restored.state(meditation), isTrue);
+  });
   test(
     'Legacy v1 layouts retain poses and defaults; v2 item states are independent',
     () {

@@ -145,12 +145,28 @@ void main() {
         'shorts-novel-secret-garden',
         'shorts-scene-secret-garden.webp',
       ),
-      ('이상한 나라의 앨리스', 'translated-novel-23000', 'passage-white-rabbit.webp'),
     ]) {
       await tester.enterText(query, title);
       await tester.pumpAndSettle();
-      expect(artwork(find.byKey(ValueKey(key))), endsWith(file));
+      final tile = find.byKey(ValueKey(key));
+      expect(tile, findsOneWidget, reason: title);
+      expect(
+        find.descendant(of: tile, matching: find.byType(WorkIllustration)),
+        findsOneWidget,
+        reason: title,
+      );
+      expect(artwork(tile), endsWith(file));
     }
+
+    await tester.enterText(query, '이상한 나라의 앨리스');
+    await tester.pumpAndSettle();
+    final alice = find.byKey(const ValueKey('translated-novel-23000'));
+    expect(alice, findsOneWidget);
+    expect(
+      find.descendant(of: alice, matching: find.byType(WorkIllustration)),
+      findsNothing,
+    );
+
     await tester.enterText(query, '셜록 홈즈');
     await tester.pumpAndSettle();
     expect(

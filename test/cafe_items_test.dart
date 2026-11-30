@@ -359,6 +359,18 @@ void main() {
       isNot(leafCount(world, CafeWorld.windowFloorPlant)),
     );
     expect(leafCount(changed, vase), isNot(leafCount(world, vase)));
+    final tabletop = world.objects['desk.window.table']!.footprint!;
+    for (final room in [world, changed]) {
+      final plantPoints = room.faces
+          .where((f) => f.objectId == CafeWorld.windowFloorPlant)
+          .expand((f) => f.points);
+      expect(
+        plantPoints.where(
+          (p) => p.y > .02 && p.y < .80 && tabletop.contains(Offset(p.x, p.z)),
+        ),
+        isEmpty,
+      );
+    }
     expect(
       changed.faces.any(
         (f) => f.objectId == 'desk.window.book' && f.part == 'ritual.print',

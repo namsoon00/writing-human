@@ -1231,27 +1231,26 @@ class CafeWorld {
     final center = CafePoint(x, .225, z);
     final random = math.Random(73);
     final (stems, height, outward, leafWidth, colors) = switch (kind) {
-      1 => (5, .78, .18, .026, const [Color(0xff7f9068), Color(0xff9ca889)]),
-      2 => (8, .65, .32, .023, const [Color(0xff668055), Color(0xff94aa72)]),
-      _ => (4, .75, .22, .064, const [Color(0xff536e4c), Color(0xff6f865d)]),
+      1 => (5, .92, .18, .026, const [Color(0xff7f9068), Color(0xff9ca889)]),
+      2 => (8, .79, .25, .023, const [Color(0xff668055), Color(0xff94aa72)]),
+      _ => (4, .85, .22, .064, const [Color(0xff536e4c), Color(0xff6f865d)]),
     };
     for (var i = 0; i < stems; i++) {
       final angle = -math.pi / 2 + i * 2.4 + random.nextDouble() * .38;
       final direction = CafePoint(math.cos(angle), 0, math.sin(angle));
+      // Keep the stem outside the tabletop until it clears the tea service.
+      final bend = CafePoint(x, .89, z) + direction * .035;
       final top =
           center +
           direction * (outward * .65) +
-          CafePoint(0, height * (.76 + .22 * random.nextDouble()), -.36);
-      _rod(
-        center,
-        top,
-        kind == 2 ? .0026 : .0043,
-        const Color(0xff736446),
-        sides: 5,
-      );
+          CafePoint(0, height * (.93 + .07 * random.nextDouble()), -.36);
+      final radius = kind == 2 ? .0026 : .0043;
+      const stem = Color(0xff736446);
+      _rod(center, bend, radius, stem, sides: 5);
+      _rod(bend, top, radius * .75, stem, sides: 5);
       final leaves = kind == 2 ? 6 : (kind == 1 ? 5 : 3);
       for (var j = 0; j < leaves; j++) {
-        final root = CafePoint.lerp(center, top, .50 + .48 * j / (leaves - 1));
+        final root = CafePoint.lerp(bend, top, .14 + .84 * j / (leaves - 1));
         final turn = angle + (j.isEven ? -.68 : .72);
         final length = outward * (1.07 - .55 * j / leaves);
         _leaf(

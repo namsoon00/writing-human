@@ -19,7 +19,7 @@ final _titleMotifs = [
 String reviewedWorkIllustration(WikisourceWork work) {
   final dedicated = switch (work.pageId) {
     featuredSourcePageId => 'assets/images/source-azalea.webp',
-    1866 => _night,
+    1515 || 1866 => _night,
     2036 => _spring,
     2584 => _flowers,
     _ => null,

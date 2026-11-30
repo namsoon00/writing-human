@@ -146,7 +146,12 @@ ShelfWorldWork _shorts(String id) {
     work.title,
     work.author,
     work.citation,
-    NovelPassage(work.label, work.text, scene: work.scene),
+    NovelPassage(
+      work.label,
+      work.text,
+      scene: work.scene,
+      readingLines: work.readingLines,
+    ),
   );
 }
 

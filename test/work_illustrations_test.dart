@@ -268,7 +268,21 @@ void main() {
     await tester.tap(prince);
     await tester.pumpAndSettle();
     expect(find.text('기다리며 가까워지는 일'), findsOneWidget);
-    expect(find.textContaining('생텍쥐페리 · 쓰는 인간 감상 글'), findsOneWidget);
+    final attribution = find.text('판본과 출처');
+    await tester.scrollUntilVisible(
+      attribution,
+      180,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('catalog-novel-passages')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.tap(attribution);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<SelectableText>(find.byType(SelectableText)).data,
+      contains('생텍쥐페리 · 쓰는 인간 감상 글'),
+    );
     expect(find.text('필사하기').hitTestable(), findsOneWidget);
     expect(store.writes, 0);
   });

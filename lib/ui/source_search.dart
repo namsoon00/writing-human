@@ -17,6 +17,7 @@ import '../source/representative_shelf.dart';
 import '../source/wikisource_preview.dart';
 import '../source/work_illustrations.dart';
 import 'cafe_reading.dart';
+import 'catalog_passage_page.dart';
 import 'original_list_item.dart';
 import 'paper.dart';
 import 'source_browser.dart';
@@ -585,39 +586,62 @@ class _SourceSearchState extends State<_SourceSearch> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: ListView(
-              key: const ValueKey('catalog-novel-passages'),
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-              children: [
-                if (widget.onCatalogSave == null)
-                  Text(novel.title, style: theme.textTheme.titleLarge),
-                Text(novel.author, style: const TextStyle(color: muted)),
-                const SizedBox(height: 14),
-                Text(passage.label, style: theme.textTheme.titleSmall),
-                if (passage.scene case final scene?)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6, bottom: 10),
-                    child: Text(
-                      scene,
-                      style: theme.textTheme.bodySmall?.copyWith(color: muted),
+            child: !widget.forDesk
+                ? CatalogPassagePage(
+                    scrollKey: const ValueKey('catalog-novel-passages'),
+                    title: novel.title,
+                    author: novel.author,
+                    passageTitle: passage.readingLines == null
+                        ? passage.label
+                        : null,
+                    scene: passage.scene,
+                    text: passage.text,
+                    readingLines: passage.readingLines,
+                    illustration: artwork,
+                    attribution: ExpansionTile(
+                      title: const Text('판본과 출처'),
+                      tilePadding: EdgeInsets.zero,
+                      children: [
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: SelectableText(
+                            shelfPassageCitation(novel.citation, passage),
+                            style: const TextStyle(color: muted),
+                          ),
+                        ),
+                      ],
                     ),
+                  )
+                : ListView(
+                    key: const ValueKey('catalog-novel-passages'),
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                    children: [
+                      if (widget.onCatalogSave == null)
+                        Text(novel.title, style: theme.textTheme.titleLarge),
+                      Text(novel.author, style: const TextStyle(color: muted)),
+                      const SizedBox(height: 14),
+                      Text(passage.label, style: theme.textTheme.titleSmall),
+                      if (passage.scene case final scene?)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6, bottom: 10),
+                          child: Text(
+                            scene,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: muted,
+                            ),
+                          ),
+                        ),
+                      if (artwork != null) _readingArtwork(artwork),
+                      Text(passage.text, style: cafeReadingText),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 16),
+                        child: Text(
+                          novel.citation,
+                          style: const TextStyle(color: muted),
+                        ),
+                      ),
+                    ],
                   ),
-                if (artwork != null) _readingArtwork(artwork),
-                Text(
-                  passage.text,
-                  style: widget.forDesk
-                      ? cafeReadingText
-                      : theme.textTheme.bodyLarge?.copyWith(height: 1.75),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 16),
-                  child: Text(
-                    novel.citation,
-                    style: const TextStyle(color: muted),
-                  ),
-                ),
-              ],
-            ),
           ),
           const Divider(height: 1),
           Padding(
@@ -827,32 +851,20 @@ class _SourceSearchState extends State<_SourceSearch> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: ListView(
-                key: const ValueKey('intake-work-reading'),
-                padding: const EdgeInsets.fromLTRB(24, 18, 24, 12),
-                children: [
-                  Text(work.author, style: const TextStyle(color: muted)),
-                  const SizedBox(height: 18),
-                  if (artwork != null) _readingArtwork(artwork),
-                  Text(
-                    text,
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      fontSize: 19,
-                      height: 1.55,
-                      color: ink,
-                    ),
+              child: CatalogPassagePage(
+                scrollKey: const ValueKey('intake-work-reading'),
+                title: work.title,
+                author: work.author,
+                text: text,
+                illustration: artwork,
+                attribution: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: _importing ? null : () => _openEdition(work),
+                    icon: const Icon(CupertinoIcons.arrow_up_right, size: 14),
+                    label: const Text('판본과 출처'),
                   ),
-                  const SizedBox(height: 20),
-                  const Divider(height: 1, color: line),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: TextButton.icon(
-                      onPressed: _importing ? null : () => _openEdition(work),
-                      icon: const Icon(CupertinoIcons.arrow_up_right, size: 14),
-                      label: const Text('판본과 출처'),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
             Padding(
@@ -1262,6 +1274,9 @@ class _SourceSearchState extends State<_SourceSearch> {
     final preview = _preview;
     final hasHits = _results.any((entry) => entry.$2?.isNotEmpty ?? false);
     final atDetails = selected != null || novel != null;
+    final passagePage =
+        !widget.forDesk &&
+        (novel != null || (_readingCatalog && preview != null));
     final hasResultsParent = atDetails && widget.initialWork == null;
     final title = novel != null
         ? (widget.onCatalogSave == null ? '필사할 구절' : novel.title)
@@ -1298,7 +1313,9 @@ class _SourceSearchState extends State<_SourceSearch> {
             onPressed: hasResultsParent ? backToResults : null,
           ),
           Expanded(
-            child: PaperPanelTitle(title, fontSize: widget.forDesk ? 19 : 22),
+            child: passagePage
+                ? const SizedBox.shrink()
+                : PaperPanelTitle(title, fontSize: widget.forDesk ? 19 : 22),
           ),
           if (!widget.forDesk && widget.onCatalogSave == null)
             PaperWritingReturn(enabled: !_importing, force: atDetails),

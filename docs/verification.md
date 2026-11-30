@@ -12,10 +12,15 @@
 - 위키문헌에서 앱이 고정한 판본 여섯 편을 받아 실제로 골라지는 본문과 삽화를
   대조했다. 〈메밀꽃 필 무렵〉의 ‘메밀 밭’과 꽃이 따로 적힌 대목도 확인했다.
   판본과 삽화 회귀 검사 15개가 통과했다.
-- 로컬 웹 빌드가 통과했다. Chrome 390×844에서 합성 기록 두 개를 열어 〈청포도〉에
-  포도와 모시 수건 삽화가 한 장 표시되고, 전용 그림이 없는 원문에서는 이미지 요청이
-  없으며 본문과 커서가 유지되는 것을 확인했다.
+- 로컬 웹 빌드가 통과했다. Chrome 390×844에서 합성 기록 세 개를 열어
+  〈청포도〉와 〈메밀꽃 필 무렵〉에 해당 삽화가 한 장씩 표시되고, 전용 그림이 없는
+  원문에서는 이미지 요청이 없으며 세 기록의 본문과 커서가 유지되는 것을 확인했다.
   [로컬 원문 화면](../output/passage-illustrations-20261130/local-original.png)
+- [GitHub Pages 실행 46365071897](https://github.com/namsoon00/writing-human/actions/runs/46365071897)에서
+  Flutter·Chrome 검사, 웹 빌드와 게시가 통과했다. 게시본 Chrome 390×844에서도
+  동일한 세 기록을 열어 각 원문의 삽화와 본문·커서를 확인했고, 웹에서 받은 이미지
+  여섯 개의 SHA-256이 번들과 일치했다.
+  [게시본 원문 화면](../output/passage-illustrations-20261130/published-original.png)
 - [전용 삽화 여섯 장](../output/passage-illustrations-20261130/illustrations.png)
   iOS·Android 실기기는 별도 확인 범위다.
 

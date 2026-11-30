@@ -12,9 +12,8 @@ import '../cafe/cafe_home.dart';
 import 'cafe_ritual.dart';
 import '../cafe/cafe_view_controller.dart';
 import '../data/model.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'cafe_scene.dart';
-import 'cafe_desk.dart';
+import 'cafe_reading.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
 
@@ -62,7 +61,11 @@ class CafeScreen extends StatefulWidget {
   final ({String title, String text, String citation})? preparedOriginal;
   final bool deskBookmark;
   final int deskInk;
-  final Future<CafeSentence?> Function(BuildContext)? onChooseDeskBook;
+  final Future<CafeSentence?> Function(
+    BuildContext, {
+    required bool recommendations,
+  })?
+  onChooseDeskBook;
   final Future<CafeDeskPen?> Function(BuildContext, CafeDeskPen)?
   onChooseDeskPen;
   final bool showWritingReturn;
@@ -742,6 +745,8 @@ class _CafeScreenState extends State<CafeScreen> {
     );
   }
 
+  bool _readingAtCafe = false;
+
   Future<void> _readDeskSource() async {
     final source = _preparedOriginal;
     if (source == null ||
@@ -751,82 +756,34 @@ class _CafeScreenState extends State<CafeScreen> {
         !_showArrival) {
       return;
     }
-    setState(() => dialogOpen = true);
+    setState(() {
+      dialogOpen = true;
+      _readingAtCafe = true;
+    });
+    final bool write;
     try {
-      await Navigator.of(context).push<void>(
-        cafeDeskRoute(
-          (_) => CafeDesk(
-            child: SafeArea(
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: SizedBox(
-                  width: 600,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: const Color(0xfff8f2e6),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            child: PaperPanelHeader(
-                              source.title,
-                              backLabel: '책상',
-                              allowWritingReturn: false,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Expanded(
-                          child: CafeDeskBook(
-                            original: true,
-                            paper: const Color(0xfff8f2e6),
-                            child: ListView(
-                              padding: const EdgeInsets.fromLTRB(
-                                32,
-                                28,
-                                32,
-                                32,
-                              ),
-                              children: [
-                                SelectableText(
-                                  source.text,
-                                  key: const ValueKey('cafe-desk-source'),
-                                  style: const TextStyle(
-                                    fontSize: 22,
-                                    height: 1.75,
-                                  ),
-                                ),
-                                if (source.citation.isNotEmpty)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 16),
-                                    child: Text(
-                                      source.citation,
-                                      style: const TextStyle(
-                                        color: muted,
-                                        height: 1.6,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+      write = await showCafeOriginal(
+        context,
+        title: source.title,
+        text: source.text,
+        citation: source.citation,
+        showRoom: true,
+        canWrite:
+            !roomLoading &&
+            !roomLoadFailed &&
+            !roomSaving &&
+            !widget.saveFailed,
       );
     } finally {
-      if (mounted) setState(() => dialogOpen = false);
+      if (mounted) {
+        setState(() {
+          dialogOpen = false;
+          _readingAtCafe = false;
+        });
+      }
+    }
+    if (write && mounted && ModalRoute.isCurrentOf(context) == true) {
+      await _write();
     }
   }
 
@@ -836,13 +793,22 @@ class _CafeScreenState extends State<CafeScreen> {
     view.stand();
   }
 
-  Future<void> _chooseDeskItem({required bool book}) async {
+  Future<void> _chooseDeskItem({
+    required bool book,
+    bool recommendations = false,
+  }) async {
     if (dialogOpen || !await _putDown() || !mounted || dialogOpen) return;
     view.inspect(null);
-    setState(() => dialogOpen = true);
+    setState(() {
+      dialogOpen = true;
+      _readingAtCafe = book;
+    });
     try {
       if (book) {
-        final chosen = await widget.onChooseDeskBook?.call(context);
+        final chosen = await widget.onChooseDeskBook?.call(
+          context,
+          recommendations: recommendations,
+        );
         if (mounted && chosen != null) {
           setState(() {
             _deskSentence = chosen;
@@ -860,7 +826,12 @@ class _CafeScreenState extends State<CafeScreen> {
         }
       }
     } finally {
-      if (mounted) setState(() => dialogOpen = false);
+      if (mounted) {
+        setState(() {
+          dialogOpen = false;
+          _readingAtCafe = false;
+        });
+      }
     }
   }
 
@@ -2077,84 +2048,8 @@ class _CafeScreenState extends State<CafeScreen> {
     dialogOpen = false;
   }
 
-  Future<void> _recommendations() async {
-    dialogOpen = true;
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xfff3eadb),
-        title: const Text('쓰는 인간의 추천'),
-        scrollable: true,
-        content: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              '짧은 시부터 천천히 만나 보세요.',
-              style: TextStyle(color: muted, height: 1.5),
-            ),
-            const SizedBox(height: 20),
-            _recommendation(
-              '하늘과 바람과 별과 시',
-              '윤동주',
-              '「서시」의 짧은 행을 한 줄씩 옮겨 쓰며 시작해 보세요.',
-              '공유마당 · 서시',
-              'https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?menuNo=200019&wrtSn=9000779',
-            ),
-            const SizedBox(height: 20),
-            _recommendation(
-              '진달래꽃',
-              '김소월',
-              '소리 내어 읽은 뒤 문장의 리듬을 따라 써 보세요.',
-              '국립중앙도서관 · 진달래꽃',
-              'https://www.nl.go.kr/NL/contents/N20103000000.do?schIdSub=CO20221104150848575100&schM=contView',
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('서가에 놓기'),
-          ),
-        ],
-      ),
-    );
-    dialogOpen = false;
-  }
-
-  Widget _recommendation(
-    String title,
-    String author,
-    String reason,
-    String source,
-    String url,
-  ) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(title, style: const TextStyle(fontSize: 20, color: brandInk)),
-      const SizedBox(height: 4),
-      Text(author, style: const TextStyle(color: muted)),
-      const SizedBox(height: 10),
-      Text(reason, style: const TextStyle(height: 1.6)),
-      TextButton(
-        onPressed: () async {
-          try {
-            final opened = await launchUrl(
-              Uri.parse(url),
-              mode: LaunchMode.externalApplication,
-            );
-            if (!opened) throw StateError('Could not open source');
-          } catch (_) {
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('원문 페이지를 열지 못했어요. 다시 눌러 주세요.')),
-              );
-            }
-          }
-        },
-        child: Text(source),
-      ),
-    ],
-  );
+  Future<void> _recommendations() =>
+      _chooseDeskItem(book: true, recommendations: true);
 
   Future<void> _guide() async {
     final navigation = PaperNavigationScope.maybeOf(context);
@@ -2330,246 +2225,260 @@ class _CafeScreenState extends State<CafeScreen> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            CafeScene(
-              controller: view,
-              moment: widget.moment,
-              deskSource: compactDesk ? _preparedOriginal : null,
-              deskAction: compactDesk && _showArrival
-                  ? _preparedWrite(atDesk: true)
-                  : null,
-              showWritingMarker: widget.preparedOriginal == null,
-              interactive:
-                  !opening && !widget.saveFailed && !roomLoading && !roomSaving,
-              editing: editing,
-              placingId: placing ? selectedObject : null,
-              onObjectSelected: (id) async {
-                if (view.using) return;
-                if (!editing) await _editRoom();
-                if (mounted && editing) setState(() => selectedObject = id);
-              },
-              onWalk: _walk,
-              onPutDown: () {
-                unawaited(_putDown());
-              },
-              onObjectPlaced: (point) {
-                if (selectedObject != null) {
-                  _changeRoom(view.world.placed(selectedObject!, point));
-                }
-              },
-              onItemActivated: _activateItem,
-              onTargetSelected: _activate,
-              onWrite: _write,
+            TickerMode(
+              enabled: !dialogOpen,
+              child: CafeScene(
+                controller: view,
+                moment: widget.moment,
+                deskSource: compactDesk ? _preparedOriginal : null,
+                deskAction: compactDesk && _showArrival
+                    ? _preparedWrite(atDesk: true)
+                    : null,
+                showWritingMarker: widget.preparedOriginal == null,
+                interactive:
+                    !dialogOpen &&
+                    !opening &&
+                    !widget.saveFailed &&
+                    !roomLoading &&
+                    !roomSaving,
+                editing: editing,
+                placingId: placing ? selectedObject : null,
+                onObjectSelected: (id) async {
+                  if (view.using) return;
+                  if (!editing) await _editRoom();
+                  if (mounted && editing) setState(() => selectedObject = id);
+                },
+                onWalk: _walk,
+                onPutDown: () {
+                  unawaited(_putDown());
+                },
+                onObjectPlaced: (point) {
+                  if (selectedObject != null) {
+                    _changeRoom(view.world.placed(selectedObject!, point));
+                  }
+                },
+                onItemActivated: _activateItem,
+                onTargetSelected: _activate,
+                onWrite: _write,
+              ),
             ),
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: SafeArea(
-                bottom: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 8, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: compactDesk
-                              ? Colors.transparent
-                              : const Color(0xeefaf5eb),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: IconButtonTheme(
-                          data: IconButtonThemeData(
-                            style: compactDesk
-                                ? IconButton.styleFrom(
-                                    backgroundColor: const Color(0xd9faf5eb),
-                                  )
-                                : null,
+            if (!_readingAtCafe)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 8, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: compactDesk
+                                ? Colors.transparent
+                                : const Color(0xeefaf5eb),
+                            borderRadius: BorderRadius.circular(8),
                           ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            child: Row(
-                              children: [
-                                IconButton(
-                                  tooltip:
-                                      PaperNavigationScope.maybeOf(
-                                        context,
-                                      )?.parentLabel(context) ??
-                                      '뒤로',
-                                  key: const ValueKey('paper-back'),
-                                  onPressed: opening || widget.saveFailed
-                                      ? null
-                                      : _requestClose,
-                                  icon: const Icon(
-                                    Icons.arrow_back,
-                                    color: brandInk,
-                                  ),
-                                ),
-                                if (compactDesk)
+                          child: IconButtonTheme(
+                            data: IconButtonThemeData(
+                              style: compactDesk
+                                  ? IconButton.styleFrom(
+                                      backgroundColor: const Color(0xd9faf5eb),
+                                    )
+                                  : null,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                              ),
+                              child: Row(
+                                children: [
                                   IconButton(
-                                    tooltip: '공간 안내',
-                                    onPressed: canGuide ? _guide : null,
+                                    tooltip:
+                                        PaperNavigationScope.maybeOf(
+                                          context,
+                                        )?.parentLabel(context) ??
+                                        '뒤로',
+                                    key: const ValueKey('paper-back'),
+                                    onPressed: opening || widget.saveFailed
+                                        ? null
+                                        : _requestClose,
                                     icon: const Icon(
-                                      Icons.more_horiz,
+                                      Icons.arrow_back,
                                       color: brandInk,
                                     ),
                                   ),
-                                if (!compactDesk &&
-                                    widget.showWritingReturn &&
-                                    !editing &&
-                                    !roomSaving &&
-                                    !widget.saveFailed)
-                                  PaperWritingReturn(
-                                    enabled:
-                                        !opening && !roomDirty && !view.using,
-                                  ),
-                                Expanded(
-                                  child: Center(
-                                    child: DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(14),
-                                        color: compactDesk
-                                            ? const Color(0xd9faf5eb)
-                                            : Colors.transparent,
+                                  if (compactDesk)
+                                    IconButton(
+                                      tooltip: '공간 안내',
+                                      onPressed: canGuide ? _guide : null,
+                                      icon: const Icon(
+                                        Icons.more_horiz,
+                                        color: brandInk,
                                       ),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 5,
+                                    ),
+                                  if (!compactDesk &&
+                                      widget.showWritingReturn &&
+                                      !editing &&
+                                      !roomSaving &&
+                                      !widget.saveFailed)
+                                    PaperWritingReturn(
+                                      enabled:
+                                          !opening && !roomDirty && !view.using,
+                                    ),
+                                  Expanded(
+                                    child: Center(
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
+                                          color: compactDesk
+                                              ? const Color(0xd9faf5eb)
+                                              : Colors.transparent,
                                         ),
-                                        child: Text(
-                                          view.inCourtyard ? '고요한 뜰' : '필사 카페',
-                                          textAlign: TextAlign.center,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            color: brandInk,
-                                            fontSize: 14,
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 5,
+                                          ),
+                                          child: Text(
+                                            view.inCourtyard
+                                                ? '고요한 뜰'
+                                                : '필사 카페',
+                                            textAlign: TextAlign.center,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: brandInk,
+                                              fontSize: 14,
+                                            ),
                                           ),
                                         ),
                                       ),
                                     ),
                                   ),
-                                ),
-                                if (!compactDesk)
-                                  IconButton(
-                                    tooltip: editing
-                                        ? '\uAFB8\uBBF8\uAE30 \uC644\uB8CC'
-                                        : '\uACF5\uAC04 \uAFB8\uBBF8\uAE30',
-                                    key: const ValueKey('room-edit'),
-                                    onPressed:
-                                        roomLoading ||
-                                            roomLoadFailed ||
-                                            roomSaving ||
-                                            view.travelling ||
-                                            view.using
-                                        ? null
-                                        : editing
-                                        ? _finishRoom
-                                        : _editRoom,
-                                    icon: Icon(
-                                      editing
-                                          ? Icons.check
-                                          : Icons.brush_outlined,
-                                      color: brandInk,
+                                  if (!compactDesk)
+                                    IconButton(
+                                      tooltip: editing
+                                          ? '\uAFB8\uBBF8\uAE30 \uC644\uB8CC'
+                                          : '\uACF5\uAC04 \uAFB8\uBBF8\uAE30',
+                                      key: const ValueKey('room-edit'),
+                                      onPressed:
+                                          roomLoading ||
+                                              roomLoadFailed ||
+                                              roomSaving ||
+                                              view.travelling ||
+                                              view.using
+                                          ? null
+                                          : editing
+                                          ? _finishRoom
+                                          : _editRoom,
+                                      icon: Icon(
+                                        editing
+                                            ? Icons.check
+                                            : Icons.brush_outlined,
+                                        color: brandInk,
+                                      ),
                                     ),
-                                  ),
-                                if (compactDesk) const SizedBox(width: 48),
-                                if (compactDesk)
-                                  IconButton(
-                                    key: const ValueKey('cafe-stand'),
-                                    tooltip: '일어나 둘러보기',
-                                    onPressed: showStand && !opening
-                                        ? _standUp
-                                        : null,
-                                    icon: const Icon(
-                                      Icons.directions_walk,
-                                      color: brandInk,
+                                  if (compactDesk) const SizedBox(width: 48),
+                                  if (compactDesk)
+                                    IconButton(
+                                      key: const ValueKey('cafe-stand'),
+                                      tooltip: '일어나 둘러보기',
+                                      onPressed: showStand && !opening
+                                          ? _standUp
+                                          : null,
+                                      icon: const Icon(
+                                        Icons.directions_walk,
+                                        color: brandInk,
+                                      ),
+                                    )
+                                  else
+                                    IconButton(
+                                      tooltip: '공간 안내',
+                                      onPressed: canGuide ? _guide : null,
+                                      icon: const Icon(
+                                        Icons.explore_outlined,
+                                        color: brandInk,
+                                      ),
                                     ),
-                                  )
-                                else
-                                  IconButton(
-                                    tooltip: '공간 안내',
-                                    onPressed: canGuide ? _guide : null,
-                                    icon: const Icon(
-                                      Icons.explore_outlined,
-                                      color: brandInk,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      if ((!compactDesk && showIntro) ||
-                          opening ||
-                          view.travelling ||
-                          view.resting ||
-                          (!compactDesk && view.seat != null))
-                        IgnorePointer(
-                          child: ColoredBox(
-                            color: const Color(0xccfaf5eb),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 2,
-                              ),
-                              child: Text(
-                                opening
-                                    ? '글 여는 중'
-                                    : view.travelling
-                                    ? (view.strolling
-                                          ? '황토길을 천천히 걷는 중'
-                                          : '천천히 걸어가는 중')
-                                    : view.resting
-                                    ? (view.meditating
-                                          ? '명상 자리 · 편하게 숨을 쉬어요.'
-                                          : '잠시 머물러도 좋아요.')
-                                    : view.seat != null
-                                    ? (view.space.home.mood > 0
-                                          ? '${view.space.home.mood == 2 ? '비 오는 저녁' : '해 질 무렵'} · 잠시 머물러도 좋아요.'
-                                          : widget.preparedOriginal != null
-                                          ? view.seat!.label
-                                          : '${view.seat!.label} · 노트를 눌러 써요')
-                                    : '바닥을 눌러 걷고, 끌어 둘러봐요',
-                                style: const TextStyle(
-                                  color: Color(0xff62503f),
-                                  fontSize: 14,
-                                  height: 1.5,
-                                ),
+                                ],
                               ),
                             ),
                           ),
                         ),
-                      _arrivalNote(),
-                      if (view.strolling)
-                        TextButton(
-                          key: const ValueKey('cafe-stroll-stop'),
-                          onPressed: () {
-                            pending = null;
-                            view.look(0, 0);
-                          },
-                          style: TextButton.styleFrom(
-                            foregroundColor: brandInk,
-                            backgroundColor: const Color(0xccfaf5eb),
+                        if ((!compactDesk && showIntro) ||
+                            opening ||
+                            view.travelling ||
+                            view.resting ||
+                            (!compactDesk && view.seat != null))
+                          IgnorePointer(
+                            child: ColoredBox(
+                              color: const Color(0xccfaf5eb),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 2,
+                                ),
+                                child: Text(
+                                  opening
+                                      ? '글 여는 중'
+                                      : view.travelling
+                                      ? (view.strolling
+                                            ? '황토길을 천천히 걷는 중'
+                                            : '천천히 걸어가는 중')
+                                      : view.resting
+                                      ? (view.meditating
+                                            ? '명상 자리 · 편하게 숨을 쉬어요.'
+                                            : '잠시 머물러도 좋아요.')
+                                      : view.seat != null
+                                      ? (view.space.home.mood > 0
+                                            ? '${view.space.home.mood == 2 ? '비 오는 저녁' : '해 질 무렵'} · 잠시 머물러도 좋아요.'
+                                            : widget.preparedOriginal != null
+                                            ? view.seat!.label
+                                            : '${view.seat!.label} · 노트를 눌러 써요')
+                                      : '바닥을 눌러 걷고, 끌어 둘러봐요',
+                                  style: const TextStyle(
+                                    color: Color(0xff62503f),
+                                    fontSize: 14,
+                                    height: 1.5,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
-                          child: const Text('산책 멈추기'),
-                        ),
-                      if (!compactDesk && showStand)
-                        TextButton(
-                          key: const ValueKey('cafe-stand'),
-                          onPressed: opening ? null : _standUp,
-                          style: TextButton.styleFrom(
-                            foregroundColor: brandInk,
-                            backgroundColor: const Color(0xccfaf5eb),
+                        _arrivalNote(),
+                        if (view.strolling)
+                          TextButton(
+                            key: const ValueKey('cafe-stroll-stop'),
+                            onPressed: () {
+                              pending = null;
+                              view.look(0, 0);
+                            },
+                            style: TextButton.styleFrom(
+                              foregroundColor: brandInk,
+                              backgroundColor: const Color(0xccfaf5eb),
+                            ),
+                            child: const Text('산책 멈추기'),
                           ),
-                          child: const Text('일어나 둘러보기'),
-                        ),
-                    ],
+                        if (!compactDesk && showStand)
+                          TextButton(
+                            key: const ValueKey('cafe-stand'),
+                            onPressed: opening ? null : _standUp,
+                            style: TextButton.styleFrom(
+                              foregroundColor: brandInk,
+                              backgroundColor: const Color(0xccfaf5eb),
+                            ),
+                            child: const Text('일어나 둘러보기'),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
             if (!editing && roomError == null)
               Positioned(
                 bottom: 12,

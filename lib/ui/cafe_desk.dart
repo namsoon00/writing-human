@@ -149,11 +149,12 @@ class CafeDeskBook extends StatelessWidget {
     required this.paper,
     required this.child,
     this.original = false,
+    this.clothCover = false,
   });
 
   final Color paper;
   final Widget child;
-  final bool original;
+  final bool original, clothCover;
 
   static const _corner = BorderRadius.all(Radius.circular(5));
 
@@ -175,7 +176,7 @@ class CafeDeskBook extends StatelessWidget {
         fit: StackFit.expand,
         clipBehavior: Clip.none,
         children: [
-          if (!original)
+          if (!original || clothCover)
             Positioned.fill(
               child: Transform.translate(
                 offset: const Offset(0, 4),
@@ -189,7 +190,7 @@ class CafeDeskBook extends StatelessWidget {
             ),
           Positioned.fill(
             child: Transform.translate(
-              offset: Offset(0, original ? 1 : 2),
+              offset: Offset(0, original && !clothCover ? 1 : 2),
               child: const DecoratedBox(
                 decoration: BoxDecoration(
                   color: Color(0xffcfc1a6),
@@ -205,7 +206,9 @@ class CafeDeskBook extends StatelessWidget {
                 color: tone,
                 image: paperGrain(tone, original ? .12 : .17),
               ),
-              child: CustomPaint(painter: _Binding(notebook: !original)),
+              child: CustomPaint(
+                painter: _Binding(notebook: !original, left: clothCover),
+              ),
             ),
           ),
           child,
@@ -216,19 +219,26 @@ class CafeDeskBook extends StatelessWidget {
 }
 
 class _Binding extends CustomPainter {
-  const _Binding({required this.notebook});
+  const _Binding({required this.notebook, required this.left});
 
-  final bool notebook;
+  final bool notebook, left;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (notebook) {
-      final strip = Rect.fromLTWH(size.width - 9, 0, 9, size.height);
+    if (notebook || left) {
+      final strip = Rect.fromLTWH(
+        left ? 0 : size.width - 9,
+        0,
+        left ? 14 : 9,
+        size.height,
+      );
       canvas.drawRect(
         strip,
         Paint()
-          ..shader = const LinearGradient(
-            colors: [Color(0x00a68a60), Color(0x39a68a60)],
+          ..shader = LinearGradient(
+            colors: left
+                ? const [Color(0x4d785132), Color(0x00a68a60)]
+                : const [Color(0x00a68a60), Color(0x39a68a60)],
           ).createShader(strip),
       );
     }
@@ -244,5 +254,6 @@ class _Binding extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Binding oldDelegate) => oldDelegate.notebook != notebook;
+  bool shouldRepaint(_Binding oldDelegate) =>
+      oldDelegate.notebook != notebook || oldDelegate.left != left;
 }

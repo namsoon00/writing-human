@@ -179,13 +179,20 @@ void main() {
         'ritual.window.today',
         reason: 'Card center projected at $cardPixel',
       );
+      final beforeReading = scene.viewCamera;
       await tester.tapAt(tester.getTopLeft(cafe) + cardPixel);
       await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('cafe-reading-original')),
+        findsOneWidget,
+      );
+      expect(tester.widget<CafeScene>(cafe).controller, same(scene));
       expect(find.byKey(const ValueKey('cafe-desk-source')), findsOneWidget);
       expect(find.text(today.text), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
       await tester.pumpAndSettle();
       expect(scene.atWindowDesk, isTrue);
+      expect(scene.viewCamera, same(beforeReading));
       expect(scene.travelling, isFalse);
       expect(find.byKey(_editorKey), findsNothing);
       expect((await store.load()).records.length, earlier.records.length);
@@ -204,6 +211,20 @@ void main() {
         await tester.tap(target);
         await tester.pumpAndSettle();
       }
+
+      await goTo('cafe-guide-recommendations');
+      expect(find.text('추천 서가'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('wikisource-work-1515')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('wikisource-work-1508')),
+        findsOneWidget,
+      );
+      expect(find.text('웹 검색'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
+      await tester.pumpAndSettle();
 
       await goTo('cafe-guide-courtyard');
       expect(scene.inCourtyard, isTrue);
@@ -454,6 +475,9 @@ void main() {
       expect(world.faces.any((f) => f.part == 'pen.ballpoint'), isTrue);
 
       await touchObject('desk.window.sourceBook');
+      expect(find.byKey(const ValueKey('cafe-reading-shelf')), findsOneWidget);
+      expect(find.byType(CafeScene), findsOneWidget);
+      expect(find.text('웹 검색'), findsNothing);
       final query = find.byKey(const ValueKey('source-catalog-query'));
       await tester.enterText(query, '앨리스');
       await tester.pumpAndSettle();
@@ -596,6 +620,20 @@ void main() {
       final after = await store.load();
       expect(after.records.length, before.records.length + 1);
       expect(after.activePage!.passages.single.source, original.text);
+      final written = tester.widget<TextField>(editor).controller!.value;
+      await tester.tap(find.byType(TranscriptionReference));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('cafe-reading-original')),
+        findsOneWidget,
+      );
+      expect(find.text(original.text), findsOneWidget);
+      expect(find.byKey(const ValueKey('cafe-reading-write')), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      final returned = tester.widget<TextField>(editor);
+      expect(returned.controller!.value, written);
+      expect(returned.focusNode!.hasFocus, isFalse);
       expect(
         after.pages.firstWhere((page) => page.id == before.activePageId).text,
         before.activePage!.text,

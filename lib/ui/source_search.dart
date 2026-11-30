@@ -14,6 +14,7 @@ import '../source/source_intake.dart';
 import '../source/novel_passages.dart';
 import '../source/shorts_excerpts.dart';
 import '../source/wikisource_preview.dart';
+import 'cafe_reading.dart';
 import 'original_list_item.dart';
 import 'paper.dart';
 import 'source_browser.dart';
@@ -238,16 +239,20 @@ Future<SourceSearchChoice?> showSourceSearch(
   SourceIntake intake, {
   CatalogTranscription? onCatalogTranscription,
   bool forDesk = false,
+  bool showCafeRoom = false,
+  bool cafeRecommendations = false,
 }) async {
-  final route = paperPanelRoute<SourceSearchChoice>(
-    (_) => _SourceSearch(
-      style: style,
-      intake: intake,
-      onCatalogTranscription: onCatalogTranscription,
-      forDesk: forDesk,
-    ),
-    color: originalPanelColor,
+  Widget screen(BuildContext context) => _SourceSearch(
+    style: style,
+    intake: intake,
+    onCatalogTranscription: onCatalogTranscription,
+    forDesk: forDesk,
+    showCafeRoom: forDesk && showCafeRoom,
+    cafeRecommendations: forDesk && cafeRecommendations,
   );
+  final route = forDesk
+      ? cafeReadingRoute<SourceSearchChoice>(screen, showRoom: showCafeRoom)
+      : paperPanelRoute<SourceSearchChoice>(screen, color: originalPanelColor);
   final result = await Navigator.of(context).push(route);
   await route.completed;
   return result;
@@ -259,12 +264,14 @@ class _SourceSearch extends StatefulWidget {
     required this.intake,
     this.onCatalogTranscription,
     required this.forDesk,
+    required this.showCafeRoom,
+    required this.cafeRecommendations,
   });
 
   final WritingStyle style;
   final SourceIntake intake;
   final CatalogTranscription? onCatalogTranscription;
-  final bool forDesk;
+  final bool forDesk, showCafeRoom, cafeRecommendations;
 
   @override
   State<_SourceSearch> createState() => _SourceSearchState();
@@ -593,7 +600,9 @@ class _SourceSearchState extends State<_SourceSearch> {
                 ),
               Text(
                 passage.text,
-                style: theme.textTheme.bodyLarge?.copyWith(height: 1.75),
+                style: widget.forDesk
+                    ? cafeReadingText
+                    : theme.textTheme.bodyLarge?.copyWith(height: 1.75),
               ),
               if (failed)
                 Semantics(
@@ -711,26 +720,33 @@ class _SourceSearchState extends State<_SourceSearch> {
         children: [
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: widget.forDesk
+                  ? const EdgeInsets.fromLTRB(26, 20, 22, 24)
+                  : const EdgeInsets.symmetric(horizontal: 16),
               children: [
-                Text(
-                  work.title,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
+                if (!widget.forDesk)
+                  Text(
+                    work.title,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 Text('${_workDetails(work)} · 위키문헌'),
                 const SizedBox(height: 8),
-                Text(stanzas.join('\n\n')),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    onPressed: () => _open(
-                      work.url,
-                      title: work.title,
-                      citation: work.citation,
-                    ),
-                    child: const Text('위키문헌에서 원문 보기'),
-                  ),
+                Text(
+                  stanzas.join('\n\n'),
+                  style: widget.forDesk ? cafeReadingText : null,
                 ),
+                if (!widget.forDesk)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: () => _open(
+                        work.url,
+                        title: work.title,
+                        citation: work.citation,
+                      ),
+                      child: const Text('위키문헌에서 원문 보기'),
+                    ),
+                  ),
                 if (_linkError case final error?)
                   Semantics(liveRegion: true, child: Text(error)),
               ],
@@ -766,27 +782,24 @@ class _SourceSearchState extends State<_SourceSearch> {
           child: const Text('다시 시도'),
         ),
       ],
-      if (_mode != _SearchMode.author) ...[
+      if (!widget.forDesk && _mode != _SearchMode.author) ...[
         const SizedBox(height: 12),
-        Text(
-          widget.forDesk
-              ? '원문에서 필사할 글을 복사한 뒤 가져오세요.'
-              : '원문을 복사하거나 화면을 캡처한 뒤 가져오세요.',
-        ),
+        const Text('원문을 복사하거나 화면을 캡처한 뒤 가져오세요.'),
       ],
       const SizedBox(height: 12),
-      OutlinedButton.icon(
-        onPressed: _importing
-            ? null
-            : () => _open(
-                hit.url,
-                title: hit.title,
-                citation: _mode == _SearchMode.author ? null : hit.citation,
-              ),
-        icon: const Icon(CupertinoIcons.globe, size: 16),
-        label: Text(_mode == _SearchMode.author ? '작품 목록 열기' : '원문 열기'),
-      ),
-      if (_mode != _SearchMode.author) ...[
+      if (!widget.forDesk)
+        OutlinedButton.icon(
+          onPressed: _importing
+              ? null
+              : () => _open(
+                  hit.url,
+                  title: hit.title,
+                  citation: _mode == _SearchMode.author ? null : hit.citation,
+                ),
+          icon: const Icon(CupertinoIcons.globe, size: 16),
+          label: Text(_mode == _SearchMode.author ? '작품 목록 열기' : '원문 열기'),
+        ),
+      if (!widget.forDesk && _mode != _SearchMode.author) ...[
         const SizedBox(height: 8),
         FilledButton(
           onPressed: _importing
@@ -851,22 +864,31 @@ class _SourceSearchState extends State<_SourceSearch> {
     if (_catalogScroll.hasClients) _catalogScroll.jumpTo(0);
   }
 
+  String get _shelfTitle => widget.cafeRecommendations ? '추천 서가' : '카페 서가';
+
   Widget _catalog() {
     final query = _compact(_catalogQuery.text);
     final genre = _catalogGenre;
     bool matches(String title, String author) =>
         _compact(title).contains(query) || _compact(author).contains(query);
-    final works = WikisourceWork.reviewed.values.where((work) {
-      final info = work.catalogInfo;
-      return (genre == null || info?.genre == genre) &&
-          (!_catalogShort ||
-              (info != null &&
-                  (info.genre == WikisourceGenre.fiction ||
-                      info.characters <= shortTranscriptionLimit))) &&
-          matches(work.title, work.author);
-    }).toList();
+    final reviewed = WikisourceWork.reviewed;
+    final works =
+        (widget.cafeRecommendations
+                ? [reviewed[1515]!, reviewed[1508]!]
+                : reviewed.values)
+            .where((work) {
+              final info = work.catalogInfo;
+              return (genre == null || info?.genre == genre) &&
+                  (!_catalogShort ||
+                      (info != null &&
+                          (info.genre == WikisourceGenre.fiction ||
+                              info.characters <= shortTranscriptionLimit))) &&
+                  matches(work.title, work.author);
+            })
+            .toList();
     final translations = <_BundledNovel>[
-      if (genre == null || genre == WikisourceGenre.fiction) ...[
+      if (!widget.cafeRecommendations &&
+          (genre == null || genre == WikisourceGenre.fiction)) ...[
         for (final excerpt in shortsExcerpts)
           if (matches(excerpt.title, excerpt.author))
             (
@@ -904,70 +926,73 @@ class _SourceSearchState extends State<_SourceSearch> {
       key: const PageStorageKey('source-catalog-list'),
       controller: _catalogScroll,
       slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
-          sliver: SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                PaperSearchField(
-                  fieldKey: const ValueKey('source-catalog-query'),
-                  enabled: !_importing,
-                  controller: _catalogQuery,
-                  focusNode: _catalogFocus,
-                  hint: '작품 제목이나 작가',
-                  maxLength: 160,
-                  onChanged: (_) {
-                    _resetCatalogScroll();
-                    setState(() {});
-                  },
-                  onSubmitted: (_) => _catalogFocus.unfocus(),
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    for (final filter in [null, ...WikisourceGenre.values])
-                      ChoiceChip(
-                        label: Text(filter?.label ?? '전체'),
-                        selected: genre == filter,
-                        showCheckmark: false,
-                        selectedColor: brandInk,
-                        backgroundColor: Colors.transparent,
-                        side: BorderSide(
-                          color: genre == filter ? brandInk : line,
+        if (!widget.cafeRecommendations)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  PaperSearchField(
+                    fieldKey: const ValueKey('source-catalog-query'),
+                    enabled: !_importing,
+                    controller: _catalogQuery,
+                    focusNode: _catalogFocus,
+                    hint: '작품 제목이나 작가',
+                    maxLength: 160,
+                    onChanged: (_) {
+                      _resetCatalogScroll();
+                      setState(() {});
+                    },
+                    onSubmitted: (_) => _catalogFocus.unfocus(),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    children: [
+                      for (final filter in [null, ...WikisourceGenre.values])
+                        ChoiceChip(
+                          label: Text(filter?.label ?? '전체'),
+                          selected: genre == filter,
+                          showCheckmark: false,
+                          selectedColor: brandInk,
+                          backgroundColor: Colors.transparent,
+                          side: BorderSide(
+                            color: genre == filter ? brandInk : line,
+                          ),
+                          labelPadding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                          ),
+                          labelStyle: TextStyle(
+                            color: genre == filter ? Colors.white : brandInk,
+                          ),
+                          materialTapTargetSize: MaterialTapTargetSize.padded,
+                          onSelected: _importing
+                              ? null
+                              : (_) {
+                                  _catalogFocus.unfocus();
+                                  _resetCatalogScroll();
+                                  setState(() => _catalogGenre = filter);
+                                },
                         ),
-                        labelPadding: const EdgeInsets.symmetric(horizontal: 5),
-                        labelStyle: TextStyle(
-                          color: genre == filter ? Colors.white : brandInk,
-                        ),
-                        materialTapTargetSize: MaterialTapTargetSize.padded,
+                      FilterChip(
+                        key: const ValueKey('source-catalog-short'),
+                        label: const Text('짧게 필사'),
+                        selected: _catalogShort,
                         onSelected: _importing
                             ? null
-                            : (_) {
+                            : (short) {
                                 _catalogFocus.unfocus();
                                 _resetCatalogScroll();
-                                setState(() => _catalogGenre = filter);
+                                setState(() => _catalogShort = short);
                               },
                       ),
-                    FilterChip(
-                      key: const ValueKey('source-catalog-short'),
-                      label: const Text('짧게 필사'),
-                      selected: _catalogShort,
-                      onSelected: _importing
-                          ? null
-                          : (short) {
-                              _catalogFocus.unfocus();
-                              _resetCatalogScroll();
-                              setState(() => _catalogShort = short);
-                            },
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
         if (widget.onCatalogTranscription != null)
           const SliverPadding(
             padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -1003,7 +1028,12 @@ class _SourceSearchState extends State<_SourceSearch> {
           )
         else
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              widget.cafeRecommendations ? 14 : 0,
+              16,
+              12,
+            ),
             sliver: SliverList.builder(
               itemCount: entries.length,
               itemBuilder: (_, index) {
@@ -1012,14 +1042,12 @@ class _SourceSearchState extends State<_SourceSearch> {
                   final passages = _catalogShort
                       ? shortNovelPassages(entry.passages)
                       : entry.passages;
-                  return OriginalListItem(
+                  return _workTile(
                     key: ValueKey(entry.key),
-                    style: widget.style,
                     title: entry.title,
-                    preview: passages.first.text,
+                    excerpt: passages.first.text,
                     subtitle:
                         '${entry.author} · ${entry.details} · 구절 ${passages.length}개',
-                    indexCard: true,
                     showDivider: index > 0,
                     onTap: _importing
                         ? null
@@ -1032,13 +1060,11 @@ class _SourceSearchState extends State<_SourceSearch> {
                   );
                 }
                 final work = entry as WikisourceWork;
-                return OriginalListItem(
+                return _workTile(
                   key: ValueKey('wikisource-work-${work.pageId}'),
-                  style: widget.style,
                   title: work.title,
-                  preview: work.catalogInfo?.excerpt,
+                  excerpt: work.catalogInfo?.excerpt,
                   subtitle: _workDetails(work, excerpts: true),
-                  indexCard: true,
                   showDivider: index > 0,
                   onTap: _importing ? null : () => _selectCatalogWork(work),
                 );
@@ -1048,6 +1074,32 @@ class _SourceSearchState extends State<_SourceSearch> {
       ],
     );
   }
+
+  Widget _workTile({
+    required Key key,
+    required String title,
+    required String subtitle,
+    required String? excerpt,
+    required bool showDivider,
+    required VoidCallback? onTap,
+  }) => widget.forDesk
+      ? CafeShelfWork(
+          key: key,
+          title: title,
+          subtitle: subtitle,
+          excerpt: excerpt,
+          onTap: onTap,
+        )
+      : OriginalListItem(
+          key: key,
+          style: widget.style,
+          title: title,
+          subtitle: subtitle,
+          preview: excerpt,
+          indexCard: true,
+          showDivider: showDivider,
+          onTap: onTap,
+        );
 
   @override
   void dispose() {
@@ -1074,7 +1126,9 @@ class _SourceSearchState extends State<_SourceSearch> {
     final title = novel != null
         ? '필사할 구절'
         : selected == null
-        ? '새 원문 찾기'
+        ? (widget.forDesk ? _shelfTitle : '새 원문 찾기')
+        : widget.forDesk
+        ? selected.title
         : preview != null
         ? '원문 미리보기'
         : '자료 가져오기';
@@ -1087,6 +1141,29 @@ class _SourceSearchState extends State<_SourceSearch> {
       _failedPassage = null;
       _linkError = null;
     });
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      child: PaperHeaderRow(
+        children: [
+          PaperBackButton(
+            label: atDetails
+                ? (_webSearch
+                      ? '검색 결과'
+                      : widget.forDesk
+                      ? _shelfTitle
+                      : '작품 목록')
+                : null,
+            enabled: !_importing,
+            onPressed: atDetails ? backToResults : null,
+          ),
+          Expanded(
+            child: PaperPanelTitle(title, fontSize: widget.forDesk ? 19 : 22),
+          ),
+          if (!widget.forDesk)
+            PaperWritingReturn(enabled: !_importing, force: atDetails),
+        ],
+      ),
+    );
     return PopScope(
       canPop: !_importing && !atDetails,
       onPopInvokedWithResult: (didPop, _) {
@@ -1095,26 +1172,12 @@ class _SourceSearchState extends State<_SourceSearch> {
       child: PaperInternalBack(
         enabled: atDetails && !_importing,
         onBack: backToResults,
-        child: PaperPanel(
-          color: originalPanelColor,
+        child: _sourceSurface(
+          header: header,
+          atDetails: atDetails,
           child: Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                child: PaperHeaderRow(
-                  children: [
-                    PaperBackButton(
-                      label: atDetails
-                          ? (_webSearch ? '검색 결과' : '작품 목록')
-                          : null,
-                      enabled: !_importing,
-                      onPressed: atDetails ? backToResults : null,
-                    ),
-                    Expanded(child: PaperPanelTitle(title, fontSize: 22)),
-                    PaperWritingReturn(enabled: !_importing, force: atDetails),
-                  ],
-                ),
-              ),
+              if (!widget.forDesk) header,
               if (novel != null)
                 Expanded(child: _novelPassageList(novel))
               else if (selected != null)
@@ -1124,41 +1187,42 @@ class _SourceSearchState extends State<_SourceSearch> {
                       : _previewBody(selected, selected.work!, preview),
                 )
               else ...[
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Wrap(
-                      spacing: 8,
-                      children: [
-                        for (final web in [false, true])
-                          ChoiceChip(
-                            label: Text(web ? '웹 검색' : '작품 둘러보기'),
-                            selected: _webSearch == web,
-                            shape: const RoundedRectangleBorder(),
-                            side: BorderSide.none,
-                            backgroundColor: Colors.transparent,
-                            selectedColor: Colors.transparent,
-                            showCheckmark: false,
-                            labelStyle: TextStyle(
-                              color: _webSearch == web ? brandInk : muted,
-                              decoration: _webSearch == web
-                                  ? TextDecoration.underline
-                                  : null,
+                if (!widget.forDesk)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final web in [false, true])
+                            ChoiceChip(
+                              label: Text(web ? '웹 검색' : '작품 둘러보기'),
+                              selected: _webSearch == web,
+                              shape: const RoundedRectangleBorder(),
+                              side: BorderSide.none,
+                              backgroundColor: Colors.transparent,
+                              selectedColor: Colors.transparent,
+                              showCheckmark: false,
+                              labelStyle: TextStyle(
+                                color: _webSearch == web ? brandInk : muted,
+                                decoration: _webSearch == web
+                                    ? TextDecoration.underline
+                                    : null,
+                              ),
+                              onSelected: _importing
+                                  ? null
+                                  : (_) {
+                                      _focus.unfocus();
+                                      _catalogFocus.unfocus();
+                                      setState(() => _webSearch = web);
+                                      _queueCompletions();
+                                    },
                             ),
-                            onSelected: _importing
-                                ? null
-                                : (_) {
-                                    _focus.unfocus();
-                                    _catalogFocus.unfocus();
-                                    setState(() => _webSearch = web);
-                                    _queueCompletions();
-                                  },
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
                 if (_webSearch) ...[
                   Wrap(
                     spacing: 8,
@@ -1308,4 +1372,20 @@ class _SourceSearchState extends State<_SourceSearch> {
       ),
     );
   }
+
+  Widget _sourceSurface({
+    required Widget header,
+    required bool atDetails,
+    required Widget child,
+  }) => widget.forDesk
+      ? CafeReadingTable(
+          key: ValueKey(
+            atDetails ? 'cafe-reading-preview' : 'cafe-reading-shelf',
+          ),
+          showRoom: widget.showCafeRoom,
+          shelf: !atDetails,
+          header: header,
+          child: child,
+        )
+      : PaperPanel(color: originalPanelColor, child: child);
 }

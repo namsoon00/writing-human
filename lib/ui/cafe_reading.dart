@@ -1,0 +1,226 @@
+import 'package:flutter/material.dart';
+
+import 'cafe_desk.dart';
+import 'paper.dart';
+import 'paper_panel.dart';
+
+PageRoute<T> cafeReadingRoute<T>(
+  WidgetBuilder builder, {
+  required bool showRoom,
+}) => PageRouteBuilder<T>(
+  opaque: !showRoom,
+  transitionDuration: const Duration(milliseconds: 190),
+  reverseTransitionDuration: const Duration(milliseconds: 150),
+  pageBuilder: (context, _, _) => Scaffold(
+    backgroundColor: showRoom ? Colors.transparent : const Color(0xff553c2c),
+    body: builder(context),
+  ),
+  transitionsBuilder: (context, animation, _, child) =>
+      MediaQuery.disableAnimationsOf(context)
+      ? child
+      : FadeTransition(opacity: animation, child: child),
+);
+
+/// A book on the same table as the writer, with the live room visible around it.
+class CafeReadingTable extends StatelessWidget {
+  const CafeReadingTable({
+    super.key,
+    required this.showRoom,
+    required this.header,
+    required this.child,
+    this.shelf = false,
+    this.maxHeight,
+  });
+
+  final bool showRoom, shelf;
+  final Widget header, child;
+  final double? maxHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final view = LayoutBuilder(
+      builder: (context, bounds) => SafeArea(
+        minimum: EdgeInsets.fromLTRB(
+          14,
+          showRoom && bounds.maxHeight >= 560 ? 66 : 10,
+          14,
+          14,
+        ),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 620,
+              maxHeight: maxHeight ?? double.infinity,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0xfff6edde),
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  child: header,
+                ),
+                const SizedBox(height: 10),
+                Expanded(
+                  child: CafeDeskBook(
+                    original: true,
+                    clothCover: true,
+                    paper: shelf
+                        ? const Color(0xfff4e7d4)
+                        : const Color(0xfffbf3e4),
+                    child: child,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    return showRoom
+        ? ColoredBox(color: const Color(0x7040281b), child: view)
+        : CafeDesk(child: view);
+  }
+}
+
+const cafeReadingText = TextStyle(
+  fontSize: 19,
+  height: 1.8,
+  color: Color(0xff3d2c21),
+);
+
+Future<bool> showCafeOriginal(
+  BuildContext context, {
+  required String title,
+  required String text,
+  required String citation,
+  required bool showRoom,
+  String backLabel = '책상',
+  bool canWrite = false,
+}) async {
+  final shortNote =
+      text.characters.length <= 140 && '\n'.allMatches(text).length < 3;
+  final route = cafeReadingRoute<bool>(
+    (routeContext) => CafeReadingTable(
+      key: const ValueKey('cafe-reading-original'),
+      showRoom: showRoom,
+      maxHeight: showRoom && shortNote ? 470 : null,
+      header: PaperPanelHeader(
+        title,
+        backLabel: backLabel,
+        allowWritingReturn: false,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: SelectionArea(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(28, 28, 25, 24),
+                children: [
+                  Text(
+                    text,
+                    key: const ValueKey('cafe-desk-source'),
+                    style: cafeReadingText,
+                  ),
+                  if (citation.trim().isNotEmpty) ...[
+                    const SizedBox(height: 18),
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: SizedBox(width: 48, child: Divider(color: line)),
+                    ),
+                    Text(
+                      citation,
+                      style: const TextStyle(color: muted, height: 1.55),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          if (canWrite)
+            Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 4, 18, 14),
+                child: FilledButton(
+                  key: const ValueKey('cafe-reading-write'),
+                  onPressed: () => Navigator.of(routeContext).pop(true),
+                  child: const Text('필사하기'),
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
+    showRoom: showRoom,
+  );
+  final write = await Navigator.of(context).push(route);
+  await route.completed;
+  return write ?? false;
+}
+
+class CafeShelfWork extends StatelessWidget {
+  const CafeShelfWork({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    this.excerpt,
+    this.onTap,
+  });
+
+  final String title, subtitle;
+  final String? excerpt;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Material(
+      color: const Color(0xfffbf2e0),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(5),
+        side: const BorderSide(color: Color(0xffd4c1a5)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Row(
+          children: [
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 12),
+              child: ExcludeSemantics(
+                child: Icon(Icons.menu_book_outlined, color: Color(0xff627056)),
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(0, 12, 12, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: Theme.of(context).textTheme.titleMedium),
+                    Text(subtitle, style: const TextStyle(color: muted)),
+                    if (excerpt case final preview?)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          preview,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: brandInk, height: 1.5),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

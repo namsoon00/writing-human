@@ -951,12 +951,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   ? picked.pen
                   : null;
             },
-            onChooseDeskBook: (deskContext) async {
+            onChooseDeskBook: (deskContext, {required recommendations}) async {
               final source = await showSourceSearch(
                 deskContext,
                 owner.library.style,
                 _intake,
                 forDesk: true,
+                showCafeRoom: true,
+                cafeRecommendations: recommendations,
               );
               final text = source?.text?.trim();
               return !roomCurrent() || text == null || text.isEmpty

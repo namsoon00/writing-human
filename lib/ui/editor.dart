@@ -22,6 +22,7 @@ import 'handwriting_strokes.dart';
 import 'writing_sound.dart';
 import 'pencil_marks.dart';
 import 'transcription_reference.dart';
+import 'cafe_reading.dart';
 import 'transcription_scene_note.dart';
 import 'transcription_guide.dart';
 import 'editable_geometry.dart';
@@ -501,6 +502,19 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
       onTap: _dismissKeyboard,
     ),
   );
+
+  Future<void> _readCafeReference(RegisteredOriginal source) async {
+    if (_composing || ModalRoute.isCurrentOf(context) != true) return;
+    focus.unfocus();
+    await showCafeOriginal(
+      context,
+      title: '원문',
+      text: source.text,
+      citation: source.citation,
+      showRoom: false,
+      backLabel: '필사 노트',
+    );
+  }
 
   bool get _composing =>
       (text.value.isComposingRangeValid && !text.value.composing.isCollapsed);
@@ -994,7 +1008,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                   onOpen: _composing
                       ? null
                       : widget.cafeFocus
-                      ? widget.onFindOriginal
+                      ? () => _readCafeReference(source)
                       : _showPageOriginals,
                   onDesk: widget.cafeFocus,
                   comparison: _comparison,

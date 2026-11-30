@@ -144,11 +144,16 @@ class CafeRenderer extends CustomPainter {
     this.teaAt,
     this.allowPortal = true,
     this.onTiming,
+    this.onPresented,
     this.cacheGeometry = true,
     this.detailCulling = true,
     this.reducedDetail = false,
     this.viewportClip,
   });
+
+  /// Used by the scene to start its one-time entrance cue after the
+  /// active backend has actually drawn the desk.
+  final VoidCallback? onPresented;
   final ui.Image? letterAtlas;
   final CafeUseFrame? use;
   final CafeCamera? useCamera;
@@ -1159,10 +1164,12 @@ class CafeRenderer extends CustomPainter {
         ),
       );
     }
+    onPresented?.call();
   }
 
   @override
   bool shouldRepaint(CafeRenderer oldDelegate) =>
+      (onPresented != null && oldDelegate.onPresented != onPresented) ||
       oldDelegate.letterAtlas != letterAtlas ||
       oldDelegate.use != use ||
       oldDelegate.useCamera != useCamera ||

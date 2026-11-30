@@ -225,6 +225,7 @@ class _SurfaceState extends State<_Surface> {
       g.id(p.use?.id).toJS,
       (watch.elapsedMicroseconds / 1000).toJS,
     );
+    p.onPresented?.call();
   }
 
   @override

@@ -3,11 +3,88 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
 import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_space.dart';
+import 'package:writing_human/cafe/cafe_view_controller.dart';
+import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/cafe/cafe_world.dart';
+import 'package:writing_human/ui/cafe_desk_edge.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
 
 void main() {
+  testWidgets('Desk edges show once on arrival and follow the touched prop', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final controller = CafeViewController(
+      seat: CafeSeat.window,
+      focusWindowDesk: true,
+      reducedDetail: true,
+    );
+    addTearDown(controller.dispose);
+    final tapped = <String>[];
+    Widget desk({bool interactive = true, bool reduceMotion = false}) =>
+        MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(
+              size: const Size(390, 844),
+              disableAnimations: reduceMotion,
+            ),
+            child: CafeScene(
+              controller: controller,
+              interactive: interactive,
+              hardwareRendering: false,
+              moment: DateTime(2026, 11, 30, 12),
+              onItemActivated: (id) {
+                tapped.add(id);
+                return true;
+              },
+            ),
+          ),
+        );
+    final glow = find.byKey(const ValueKey('cafe-desk-edge-light'));
+    CafeDeskEdgePainter painter() =>
+        tester.widget<CustomPaint>(glow).painter! as CafeDeskEdgePainter;
+
+    await tester.pumpWidget(desk());
+    await tester.pump();
+    expect(painter().welcome, isTrue);
+    expect(painter().silhouettes, hasLength(2));
+    final shapeBounds = painter().silhouettes.map((path) => path.getBounds());
+    expect(shapeBounds.every((bounds) => !bounds.isEmpty), isTrue);
+    expect(tester.getSize(glow), const Size(390, 844));
+    await tester.pump(const Duration(milliseconds: 1580));
+    expect(glow, findsNothing);
+
+    final lamp = find.byKey(const ValueKey('cafe-desk-item-lamp.desk.window'));
+    // The dot and the prop both lead to the same desk interaction.
+    await tester.tap(lamp);
+    await tester.pump();
+    expect(tapped, ['lamp.desk.window']);
+    expect(painter().welcome, isFalse);
+    expect(painter().silhouettes, hasLength(1));
+
+    await tester.pumpWidget(desk(interactive: false));
+    expect(glow, findsNothing);
+    await tester.pumpWidget(desk());
+    await tester.pump();
+    expect(glow, findsNothing);
+    await tester.tap(lamp);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 750));
+    expect(glow, findsNothing);
+
+    await tester.pumpWidget(desk(reduceMotion: true));
+    await tester.tap(lamp);
+    await tester.pump();
+    expect(glow, findsNothing);
+    expect(tapped, List.filled(3, 'lamp.desk.window'));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  });
+
   testWidgets(
     'A real cup hit lifts, sips, refills and returns only that cup; editing remains item scoped',
     (tester) async {

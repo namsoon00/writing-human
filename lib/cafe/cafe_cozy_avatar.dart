@@ -141,16 +141,17 @@ extension _CozyAvatar on CafeAvatar {
 
   void _cozyArm(_AvatarMesh mesh, double s) {
     // At heel strike, the shoulder and wrist on that side trail the foot.
-    // A cosine keeps the arm swinging smoothly even through the foot lift.
-    final swing = s * math.cos(phase) * skeleton.moving;
+    // The hand follows the shoulder with a small lag as the weight transfers.
+    final shoulderSwing = s * math.cos(phase - .08) * skeleton.moving;
+    final swing = s * math.cos(phase - .28) * skeleton.moving;
     final shoulder =
-        skeleton.torsoPoint(CafePoint(s * .163, .815, swing * .013)) -
+        skeleton.torsoPoint(CafePoint(s * .163, .815, shoulderSwing * .018)) -
         CafePoint(0, .02 * skeleton.fold, 0);
     var wrist = skeleton.torsoPoint(
       CafePoint(
         s * (.188 + .009 * skeleton.moving),
-        .491 + .008 * swing.abs(),
-        -.012 + swing * .047,
+        .484 - .008 * skeleton.moving + .012 * swing * swing,
+        -.012 + swing * .054,
       ),
     );
     final frame = use, obj = object;
@@ -257,7 +258,11 @@ extension _CozyAvatar on CafeAvatar {
       wrist,
       .19,
       .165,
-      CafePoint(s * (.12 + .38 * skeleton.desk * (1 - reach)), -.35, .045),
+      CafePoint(
+        s * (.12 - .03 * skeleton.moving + .38 * skeleton.desk * (1 - reach)),
+        -.35,
+        .045 + .05 * skeleton.moving,
+      ),
     );
     mesh.ellipsoid(
       shoulder + CafePoint(-s * .006, 0, 0),

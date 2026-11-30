@@ -51,6 +51,37 @@ void main() {
     expect(ankle(.19).z, closeTo(ankle(.39).z, .002));
   });
 
+  test('Swing joins the ground with continuous foot and hip velocity', () {
+    CafeAvatar actor(double cycle) => CafeAvatar(
+      eye: CafeCamera(
+        position: CafePoint(0, 1.62, -cycle * CafeBody.gaitLength),
+      ),
+      yaw: 0,
+      phase: cycle * 2 * math.pi,
+      stride: 1,
+    );
+    CafePoint foot(double cycle) {
+      final pose = actor(cycle);
+      return pose.origin + pose.skeleton.legs[1].ankle;
+    }
+
+    const step = .0004;
+    for (final boundary in [CafeBody.stance, 1.0]) {
+      final center = foot(boundary);
+      final incoming = (center - foot(boundary - step)) * (1 / step);
+      final outgoing = (foot(boundary + step) - center) * (1 / step);
+      expect((incoming - outgoing).length, lessThan(.018));
+    }
+    double hip(double cycle) => actor(cycle).skeleton.legs[1].hip.y;
+    for (var i = 1; i < 400; i++) {
+      final t = i / 400;
+      expect(
+        (hip(t - step) - 2 * hip(t) + hip(t + step)).abs(),
+        lessThan(.00002),
+      );
+    }
+  });
+
   test('Seated hands reach the tabletop and both feet reach the floor', () {
     final a = CafeAvatar(
       eye: const CafeCamera(position: CafePoint(0, 1.18, 0)),

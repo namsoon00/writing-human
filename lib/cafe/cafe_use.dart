@@ -251,7 +251,7 @@ extension CafeUseGeometry on CafeWorld {
     final amount = deskPour ? space.amount(use.id, fallback: 0) : 0;
     final rise =
         fill * (.038 + .061 - (amount == 0 ? .034 : .038 + amount * .061 / 3));
-    for (final f in _facesByObject[use.id] ?? const <CafeFace>[]) {
+    for (final f in facesForObject(use.id)) {
       if (cup && f.part == null) {
         yield f;
         continue;

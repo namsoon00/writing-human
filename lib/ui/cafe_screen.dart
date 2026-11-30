@@ -905,8 +905,10 @@ class _CafeScreenState extends State<CafeScreen> {
       unawaited(_useItem(id));
       return true;
     }
-    if ((object.pivot - view.camera.position).length > 2.0 &&
-        view.heldId != id) {
+    if (object.interactionReach == 0 ||
+        ((object.pivot - view.camera.position).length >
+                object.interactionReach &&
+            view.heldId != id)) {
       return false;
     }
     if (id == 'desk.window.vase') {
@@ -918,23 +920,8 @@ class _CafeScreenState extends State<CafeScreen> {
       unawaited(_useItem(id));
       return true;
     }
-    if (const {
-      CafeItemType.cup,
-      CafeItemType.volume,
-      CafeItemType.pencil,
-      CafeItemType.notebook,
-      CafeItemType.lamp,
-      CafeItemType.plant,
-      CafeItemType.vase,
-      CafeItemType.frame,
-      CafeItemType.stack,
-      CafeItemType.cloth,
-      CafeItemType.fixture,
-    }.contains(object.type)) {
-      unawaited(_useItem(id));
-      return true;
-    }
-    return false;
+    unawaited(_useItem(id));
+    return true;
   }
 
   Future<bool> _gesture(String id, CafeUseKind kind) async {

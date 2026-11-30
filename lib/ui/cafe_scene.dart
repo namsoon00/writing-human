@@ -89,12 +89,13 @@ class _CafeSceneState extends State<CafeScene>
   late final Ticker calm;
   late final Ticker keyboard;
   late final AnimationController _deskEdge;
-  bool _deskWelcomeShown = false;
-  bool _deskWelcomeQueued = false;
-  bool _welcoming = false;
-  List<String> _litDeskItems = const [];
-  (CafeCamera, CafeWorld, Size)? _edgeKey;
-  final _edgeShapes = <String, ui.Path>{};
+  bool _scenePresented = false, _presentationQueued = false;
+  bool _deskWelcomeShown = false, _welcoming = false;
+  Object? _selectedEdge;
+  (CafeCamera, CafeWorld, Size, String?, bool, bool)? _edgeKey;
+  List<CafeItemEdge> _itemEdges = const [];
+  Object? _avatarEdgeKey;
+  CafeItemEdge? _avatarEdge;
   late final AnimationController gaitRecovery;
   int settledRequest = 0;
   final heldKeys = <LogicalKeyboardKey>{};
@@ -276,7 +277,10 @@ class _CafeSceneState extends State<CafeScene>
     _deskEdge = AnimationController(vsync: this)
       ..addStatusListener((status) {
         if (status == AnimationStatus.completed && mounted) {
-          setState(() => _litDeskItems = const []);
+          setState(() {
+            _selectedEdge = null;
+            _welcoming = false;
+          });
         }
       });
     keyboard = createTicker(_keyFrame);
@@ -663,6 +667,7 @@ class _CafeSceneState extends State<CafeScene>
       travel.stop();
       useAnimation.stop();
       gaitRecovery.stop();
+      _scenePresented = false;
       _deskWelcomeShown = false;
       oldWidget.controller.cancelUse();
       settledRequest = widget.controller.settleRequest;
@@ -672,7 +677,8 @@ class _CafeSceneState extends State<CafeScene>
     }
     if (oldWidget.controller != widget.controller || !widget.interactive) {
       _deskEdge.stop();
-      _litDeskItems = const [];
+      _selectedEdge = null;
+      _welcoming = false;
     }
     if (oldWidget.deskSource != widget.deskSource ||
         oldWidget.deskWriting != widget.deskWriting ||
@@ -756,185 +762,198 @@ class _CafeSceneState extends State<CafeScene>
     }
   }
 
-  static const _deskItems = [
-    ('desk.window.book', .029, Offset(33, 50)),
-    ('ritual.window.today', .064, Offset(20, -39)),
-    ('desk.window.sourceBook', .031, Offset(39, 26)),
-    ('desk.window.pen', .012, Offset(14, -10)),
-    ('desk.window.cup', .066, Offset(16, 5)),
-    ('desk.window.vase', .052, Offset(-14, -8)),
-    ('lamp.desk.window', .17, Offset(14, 9)),
-  ];
-  bool get _deskEdgeEnabled =>
-      widget.interactive &&
-      widget.controller.atWindowDesk &&
-      !widget.editing &&
-      !looking &&
-      !MediaQuery.disableAnimationsOf(context);
+  bool get _showItemEdges =>
+      widget.interactive && !widget.editing && !looking && _scenePresented;
 
-  void _afterDeskPresented() {
-    // This method can run during paint or an asynchronous WebGL upload.
-    if (!mounted || _deskWelcomeShown || _deskWelcomeQueued) return;
-    _deskWelcomeQueued = true;
+  void _afterScenePresented() {
+    if (!mounted || _presentationQueued) return;
+    _presentationQueued = true;
     final controller = widget.controller;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _deskWelcomeQueued = false;
-      if (!mounted ||
-          widget.controller != controller ||
-          !_deskEdgeEnabled ||
-          _deskWelcomeShown) {
+      _presentationQueued = false;
+      if (!mounted || widget.controller != controller || !widget.interactive) {
         return;
       }
-      _deskWelcomeShown = true;
-      _lightDeskEdges(const [
-        'desk.window.book',
-        'ritual.window.today',
-      ], welcome: true);
+      final welcome =
+          controller.atWindowDesk &&
+          !_deskWelcomeShown &&
+          (wood != null || !widget.hardwareRendering);
+      if (_scenePresented && !welcome) return;
+      setState(() {
+        _scenePresented = true;
+        if (welcome) _deskWelcomeShown = true;
+      });
+      if (welcome) _flashEdge(null, welcome: true);
     });
     SchedulerBinding.instance.ensureVisualUpdate();
   }
 
-  void _lightDeskEdges(List<String> ids, {bool welcome = false}) {
+  void _flashEdge(Object? action, {bool welcome = false}) {
+    if (!_showItemEdges || MediaQuery.disableAnimationsOf(context)) return;
     setState(() {
-      _litDeskItems = ids;
+      _selectedEdge = action;
       _welcoming = welcome;
     });
     _deskEdge.duration = Duration(milliseconds: welcome ? 1550 : 720);
     _deskEdge.forward(from: 0);
   }
 
-  void _flashDeskItem(String id) {
-    if (!_deskEdgeEnabled || !_deskItems.any((item) => item.$1 == id)) return;
-    _deskWelcomeShown = true;
-    if (_welcoming ||
-        _litDeskItems.singleOrNull != id ||
-        _deskEdge.value > .20) {
-      _lightDeskEdges([id]);
+  Object? _usableHit(CafeHit? hit) {
+    if (hit == null) return null;
+    final c = widget.controller;
+    final object = c.world.objects[hit.objectId];
+    if (object != null &&
+        widget.onItemActivated != null &&
+        object.interactionReach > 0 &&
+        ((object.pivot - c.camera.position).length <= object.interactionReach ||
+            c.heldId == object.id)) {
+      return object.id;
     }
+    return hit.target;
   }
 
-  bool _activateDeskItem(String id) {
-    _flashDeskItem(id);
-    return widget.onItemActivated?.call(id) == true;
+  Iterable<CafeFace> _edgeFaces(Object action, CafeCamera camera) {
+    final c = widget.controller, world = c.world;
+    if (action is CafeTarget) return world.facesForTarget(action);
+    final id = action as String;
+    final use = c.useFrame;
+    if (use?.id == id) {
+      final thirdPerson = !c.firstPerson;
+      return world.presentedObjectFaces(
+        thirdPerson ? c.actorCamera : camera,
+        use!,
+        thirdPerson: thirdPerson,
+      );
+    }
+    return world.facesForObject(id);
   }
 
-  Widget _deskEdgeLayer(CafeCamera camera, Size size) {
-    final controller = widget.controller;
-    final world = controller.world;
-    if (_edgeKey != (camera, world, size)) {
-      _edgeKey = (camera, world, size);
-      _edgeShapes.clear();
-    }
-    final use = controller.useFrame;
-    final liftedItem = use != null && cafePropLift(use) > .025 ? use.id : null;
-    final shapes = [
-      for (final id in _litDeskItems)
-        if (id != liftedItem)
-          _edgeShapes.putIfAbsent(
-            id,
-            () => cafeDeskEdge(world, camera, size, id),
-          ),
-    ];
-    return IgnorePointer(
-      child: RepaintBoundary(
-        child: CustomPaint(
-          key: const ValueKey('cafe-desk-edge-light'),
-          painter: CafeDeskEdgePainter(shapes, _deskEdge, welcome: _welcoming),
-        ),
-      ),
+  List<CafeItemEdge> _visibleItemEdges(CafeCamera camera, Size size) {
+    final c = widget.controller, world = c.world;
+    final key = (
+      camera,
+      world,
+      size,
+      c.heldId,
+      c.heldBookOpen,
+      widget.onItemActivated != null,
     );
-  }
-
-  (CafeCamera, CafeWorld, Size)? _deskMarkerKey;
-  List<({String id, Offset point})> _deskMarkers = [];
-
-  List<Widget> _deskItemMarkers(CafeCamera camera, Size size) {
-    final world = widget.controller.world;
-    if (_deskMarkerKey != (camera, world, size)) {
-      _deskMarkerKey = (camera, world, size);
-      _deskMarkers = [];
-      for (final (id, height, offset) in _deskItems) {
-        final obj = world.objects[id];
-        if (obj == null) continue;
-        final center = CafeRenderer.project(
-          obj.pivot + CafePoint(0, height, 0),
+    if (_edgeKey == key) return _itemEdges;
+    _edgeKey = key;
+    final near = c.camera.position;
+    final actor = c.firstPerson ? null : c.actorCamera;
+    final actions = <Object>[
+      if (widget.onItemActivated != null)
+        for (final object in world.objects.values)
+          if (object.interactionReach > 0 &&
+              (c.heldId != null
+                  ? c.heldId == object.id
+                  : (object.pivot - near).length <=
+                        math.min(object.interactionReach, 2.35)))
+            object.id,
+      if (c.heldId == null)
+        for (final target in world.targets)
+          if (target != CafeTarget.trail &&
+              (target.seat == null || c.seat == null) &&
+              (world.targetAnchor(target) - near).length < 2.35)
+            target,
+    ];
+    _itemEdges = [
+      for (final action in actions)
+        ?CafeItemEdge.project(
+          action,
+          _edgeFaces(action, camera),
           camera,
           size,
-        );
-        if (center == null) continue;
-        final point = center + offset;
-        if (point.dx < 15 ||
-            point.dx > size.width - 15 ||
-            point.dy < 112 ||
-            point.dy > size.height - 72 ||
-            _deskMarkers.any(
-              (mark) => (mark.point - point).distanceSquared < 900,
-            )) {
-          continue;
-        }
-        if (CafeRenderer.pick(center, camera, size, world)?.objectId == id) {
-          _deskMarkers.add((id: id, point: point));
-        }
-      }
-    }
-    return [
-      for (final marker in _deskMarkers)
-        Positioned(
-          left: marker.point.dx - 15,
-          top: marker.point.dy - 15,
-          width: 30,
-          height: 30,
-          child: Semantics(
-            label: world.objects[marker.id]!.label,
-            button: true,
-            child: GestureDetector(
-              key: ValueKey('cafe-desk-item-${marker.id}'),
-              behavior: HitTestBehavior.opaque,
-              onTapDown: (_) => _flashDeskItem(marker.id),
-              onTap: () => _activateDeskItem(marker.id),
-              child: Center(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: const Color(0xc9fff4df),
-                    border: Border.all(color: const Color(0xb46d5138)),
-                  ),
-                  child: const SizedBox.square(dimension: 8),
-                ),
-              ),
-            ),
-          ),
+          visibleDepth: (point) {
+            final hit = CafeRenderer.pick(
+              point,
+              camera,
+              size,
+              world,
+              use: c.useFrame,
+              useCamera: actor,
+            );
+            return _usableHit(hit) == action
+                ? camera.toView(hit!.position).z
+                : null;
+          },
         ),
     ];
+    return _itemEdges;
   }
 
   String? _nearbyDeskItem(Offset touch, CafeCamera camera, Size size) {
-    final world = widget.controller.world;
-    final candidates = <({String id, Offset point, double distance})>[];
-    for (final (id, height, _) in _deskItems) {
-      final item = world.objects[id];
-      if (item == null) continue;
-      final center = CafeRenderer.project(
-        item.pivot + CafePoint(0, height, 0),
-        camera,
-        size,
-      );
-      if (center == null || !(Offset.zero & size).contains(center)) continue;
-      final distance = (center - touch).distanceSquared;
-      if (distance <= 24 * 24) {
-        candidates.add((id: id, point: center, distance: distance));
-      }
+    String? closest;
+    var distance = 23.0 * 23;
+    for (final edge in _visibleItemEdges(camera, size)) {
+      final action = edge.action;
+      if (action is! String) continue;
+      final next = (edge.anchor - touch).distanceSquared;
+      if (next >= distance) continue;
+      closest = action;
+      distance = next;
     }
-    candidates.sort((a, b) => a.distance.compareTo(b.distance));
-    for (final target in candidates) {
-      // A larger touch area must still respect the desk's visible objects.
-      if (CafeRenderer.pick(target.point, camera, size, world)?.objectId ==
-          target.id) {
-        return target.id;
-      }
-    }
-    return null;
+    return closest;
   }
+
+  bool _activateItem(String id) {
+    final accepted = widget.onItemActivated?.call(id) == true;
+    if (accepted) _flashEdge(id);
+    return accepted;
+  }
+
+  CafeItemEdge? _avatarCutout(CafeCamera camera, Size size) {
+    final c = widget.controller;
+    if (c.firstPerson) return null;
+    final avatar = c.avatar;
+    final key = (camera, size, avatar);
+    if (_avatarEdgeKey != key) {
+      _avatarEdgeKey = key;
+      _avatarEdge = CafeItemEdge.project('avatar', avatar.faces, camera, size);
+    }
+    return _avatarEdge;
+  }
+
+  Widget _paintItemEdges(
+    List<CafeItemEdge> edges,
+    CafeItemEdge? avatar, {
+    required List<CafeItemEdge> nearby,
+    bool pulse = false,
+  }) => IgnorePointer(
+    child: RepaintBoundary(
+      child: CustomPaint(
+        key: ValueKey(pulse ? 'cafe-item-edge-pulse' : 'cafe-item-edges'),
+        painter: CafeDeskEdgePainter(
+          edges,
+          pulse ? _deskEdge : const AlwaysStoppedAnimation(1.0),
+          selected: pulse ? _selectedEdge : null,
+          welcome: pulse && _welcoming,
+          pulseOnly: pulse,
+          avatar: avatar,
+          nearby: nearby,
+        ),
+      ),
+    ),
+  );
+
+  List<Widget> _itemEdgeSemantics(List<CafeItemEdge> edges) => [
+    for (final edge in edges)
+      if (edge.action case final String id)
+        Positioned(
+          left: edge.anchor.dx - 20,
+          top: edge.anchor.dy - 20,
+          width: 40,
+          height: 40,
+          child: Semantics(
+            key: ValueKey('cafe-item-action-$id'),
+            button: true,
+            label: widget.controller.world.objects[id]!.label,
+            onTap: () => _activateItem(id),
+            child: const SizedBox.expand(),
+          ),
+        ),
+  ];
 
   void _travelFrame() {
     if (route.length < 2 || lengths.isEmpty) return;
@@ -1113,6 +1132,33 @@ class _CafeSceneState extends State<CafeScene>
             : c.viewCamera;
         final firstPerson = c.firstPerson;
         final useCamera = firstPerson ? null : c.actorCamera;
+        final still = !c.travelling && !keyboard.isActive && !c.settling;
+        final visibleEdges = _showItemEdges && still && !c.using
+            ? _visibleItemEdges(camera, size)
+            : const <CafeItemEdge>[];
+        final pulseEdges =
+            _showItemEdges && still && (_welcoming || _selectedEdge != null)
+            ? [
+                for (final edge in visibleEdges)
+                  if (edge.action == _selectedEdge ||
+                      (_welcoming &&
+                          (edge.action == 'desk.window.book' ||
+                              edge.action == 'ritual.window.today')))
+                    edge,
+                if (_selectedEdge case final action?)
+                  if (c.using ||
+                      !visibleEdges.any((edge) => edge.action == action))
+                    ?CafeItemEdge.project(
+                      action,
+                      _edgeFaces(action, camera),
+                      camera,
+                      size,
+                    ),
+              ]
+            : const <CafeItemEdge>[];
+        final avatarCutout = visibleEdges.isEmpty
+            ? null
+            : _avatarCutout(camera, size);
         final markers = <Widget>[];
         if (widget.interactive &&
             !looking &&
@@ -1299,7 +1345,7 @@ class _CafeSceneState extends State<CafeScene>
                           return;
                         }
                         if (hit?.objectId != null &&
-                            _activateDeskItem(hit!.objectId!)) {
+                            _activateItem(hit!.objectId!)) {
                           return;
                         }
                         if (c.atWindowDesk &&
@@ -1309,11 +1355,13 @@ class _CafeSceneState extends State<CafeScene>
                             camera,
                             size,
                           );
-                          if (id != null) _activateDeskItem(id);
+                          if (id != null) _activateItem(id);
                           return;
                         }
                         if (hit?.target != null) {
-                          _activate(hit!.target!);
+                          final target = hit!.target!;
+                          if (target != CafeTarget.trail) _flashEdge(target);
+                          _activate(target);
                         } else if (hit?.floor == true) {
                           if (widget.onWalk != null) {
                             widget.onWalk!(hit!.position);
@@ -1361,10 +1409,13 @@ class _CafeSceneState extends State<CafeScene>
                         CafeRenderer(
                           onTiming: widget.onRenderTiming,
                           onPresented:
-                              _deskEdgeEnabled &&
-                                  !_deskWelcomeShown &&
-                                  (wood != null || !widget.hardwareRendering)
-                              ? _afterDeskPresented
+                              widget.interactive &&
+                                  (!_scenePresented ||
+                                      (c.atWindowDesk &&
+                                          !_deskWelcomeShown &&
+                                          (wood != null ||
+                                              !widget.hardwareRendering)))
+                              ? _afterScenePresented
                               : null,
                           cacheGeometry: widget.cacheGeometry,
                           detailCulling: widget.detailCulling,
@@ -1401,18 +1452,17 @@ class _CafeSceneState extends State<CafeScene>
                 ),
               ),
             ),
-            if (_litDeskItems.isNotEmpty && _deskEdgeEnabled)
-              _deskEdgeLayer(camera, size),
+            if (visibleEdges.isNotEmpty)
+              _paintItemEdges(visibleEdges, avatarCutout, nearby: visibleEdges),
+            if (pulseEdges.isNotEmpty)
+              _paintItemEdges(
+                pulseEdges,
+                avatarCutout,
+                nearby: visibleEdges,
+                pulse: true,
+              ),
+            ..._itemEdgeSemantics(visibleEdges),
             ...markers,
-            if (c.atWindowDesk &&
-                widget.interactive &&
-                widget.onItemActivated != null &&
-                !looking &&
-                !widget.editing &&
-                !c.using &&
-                c.heldId == null &&
-                c.contextId == null)
-              ..._deskItemMarkers(camera, size),
             if (widget.deskAction case final action?)
               _deskButton(size, camera, action),
           ],

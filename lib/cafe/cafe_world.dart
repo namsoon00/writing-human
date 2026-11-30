@@ -236,6 +236,19 @@ class CafeWorld {
     }
     return groups;
   }();
+  late final Map<CafeTarget, List<CafeFace>> _facesByTarget = () {
+    final groups = <CafeTarget, List<CafeFace>>{};
+    for (final face in faces) {
+      final target = face.target;
+      if (target != null) (groups[target] ??= []).add(face);
+    }
+    return groups;
+  }();
+
+  List<CafeFace> facesForObject(String id) => _facesByObject[id] ?? const [];
+  List<CafeFace> facesForTarget(CafeTarget target) =>
+      _facesByTarget[target] ?? const [];
+
   final List<Rect> obstacles = [];
   final List<CafePlant> plants = [];
   final List<CafePoint> pendantLights = [];

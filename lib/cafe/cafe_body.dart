@@ -7,7 +7,7 @@ abstract final class CafeBody {
   static const headWidth = 1.27, headScale = .96;
   static const gaitLength = .70;
   static const walkSpeed = .58, strollSpeed = .51;
-  static const stance = .61;
+  static const stance = .57;
   static const chairSeatHeight = .385;
   static double ease(double t) {
     final x = t.clamp(0.0, 1.0);

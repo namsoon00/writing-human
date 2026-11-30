@@ -20,6 +20,26 @@ class CafeObject {
   final String id, label;
   final CafeObjectKind kind;
   final CafeItemType type;
+  double get interactionReach {
+    if (id == 'sound.musicbox') return 2.5;
+    if (id.startsWith('ritual.')) return 2;
+    return switch (type) {
+      CafeItemType.chair => double.infinity,
+      CafeItemType.cup ||
+      CafeItemType.volume ||
+      CafeItemType.pencil ||
+      CafeItemType.notebook ||
+      CafeItemType.lamp ||
+      CafeItemType.plant ||
+      CafeItemType.vase ||
+      CafeItemType.frame ||
+      CafeItemType.stack ||
+      CafeItemType.cloth ||
+      CafeItemType.fixture => 2,
+      _ => 0,
+    };
+  }
+
   final CafeSeat? seat;
   double yaw;
   final bool defaultState;

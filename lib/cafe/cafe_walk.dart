@@ -3,7 +3,7 @@ import 'cafe_camera.dart';
 import 'cafe_world.dart';
 import 'cafe_body.dart';
 
-/// A trapezoidal speed profile with quiet acceleration and a bounded top speed.
+/// Cosine speed ramps start and stop with zero acceleration.
 class CafeWalkTiming {
   CafeWalkTiming(this.distance, {double speed = CafeBody.walkSpeed})
     : seconds = distance / speed + .65;
@@ -12,10 +12,10 @@ class CafeWalkTiming {
     final t = progress.clamp(0.0, 1.0) * seconds;
     final ramp = math.min(.65, seconds / 2),
         speed = distance / (seconds - ramp);
-    if (t < ramp) return .5 * speed / ramp * t * t;
-    if (t > seconds - ramp) {
-      return distance - .5 * speed / ramp * (seconds - t) * (seconds - t);
-    }
+    double rampDistance(double time) =>
+        .5 * speed * (time - ramp / math.pi * math.sin(math.pi * time / ramp));
+    if (t < ramp) return rampDistance(t);
+    if (t > seconds - ramp) return distance - rampDistance(seconds - t);
     return speed * (t - ramp / 2);
   }
 }

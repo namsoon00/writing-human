@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
@@ -11,7 +13,43 @@ import 'package:writing_human/ui/cafe_scene.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
 
 void main() {
-  testWidgets('Desk edges show once on arrival and follow the touched prop', (
+  testWidgets('A nearer avatar hides the far edge but leaves exposed edges', (
+    tester,
+  ) async {
+    final distant = CafeItemEdge(
+      'chair',
+      Path()..addRect(const Rect.fromLTWH(32, 20, 24, 26)),
+      const Offset(40, 27),
+      2,
+    );
+    final avatar = CafeItemEdge(
+      'avatar',
+      Path()..addRect(const Rect.fromLTWH(23, 26, 20, 9)),
+      const Offset(28, 30),
+      1,
+    );
+    await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      CafeDeskEdgePainter(
+        [distant],
+        const AlwaysStoppedAnimation(1.0),
+        avatar: avatar,
+      ).paint(Canvas(recorder), const Size(70, 55));
+      final picture = recorder.endRecording();
+      final rendered = await picture.toImage(70, 55);
+      try {
+        final bytes = (await rendered.toByteData())!;
+        int alpha(int x, int y) => bytes.getUint8(4 * (y * 70 + x) + 3);
+        expect(alpha(31, 23), greaterThan(20));
+        expect(alpha(31, 30), 0);
+      } finally {
+        picture.dispose();
+        rendered.dispose();
+      }
+    });
+  });
+
+  testWidgets('Usable props have quiet edges and can be touched without dots', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -44,43 +82,67 @@ void main() {
             ),
           ),
         );
-    final glow = find.byKey(const ValueKey('cafe-desk-edge-light'));
-    CafeDeskEdgePainter painter() =>
-        tester.widget<CustomPaint>(glow).painter! as CafeDeskEdgePainter;
+    final scene = find.byKey(const ValueKey('cafe-third-person-view'));
+    final glow = find.byKey(const ValueKey('cafe-item-edges'));
+    final pulse = find.byKey(const ValueKey('cafe-item-edge-pulse'));
+    CafeDeskEdgePainter painter(Finder finder) =>
+        tester.widget<CustomPaint>(finder).painter! as CafeDeskEdgePainter;
+    Future<void> touch(String id) => tester.tapAt(
+      tester.getTopLeft(scene) +
+          painter(glow).edges.singleWhere((edge) => edge.action == id).anchor,
+    );
 
     await tester.pumpWidget(desk());
     await tester.pump();
-    expect(painter().welcome, isTrue);
-    expect(painter().silhouettes, hasLength(2));
-    final shapeBounds = painter().silhouettes.map((path) => path.getBounds());
-    expect(shapeBounds.every((bounds) => !bounds.isEmpty), isTrue);
-    expect(tester.getSize(glow), const Size(390, 844));
+    expect(painter(pulse).welcome, isTrue);
+    expect(painter(pulse).edges, hasLength(2));
+    const usable = [
+      'desk.window.book',
+      'ritual.window.today',
+      'desk.window.sourceBook',
+      'desk.window.pen',
+      'desk.window.cup',
+      'desk.window.vase',
+      'lamp.desk.window',
+    ];
+    expect(painter(glow).edges.map((e) => e.action), containsAll(usable));
+    expect(
+      find.byKey(const ValueKey('cafe-desk-item-lamp.desk.window')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('cafe-item-action-lamp.desk.window')),
+      findsOneWidget,
+    );
     await tester.pump(const Duration(milliseconds: 1580));
-    expect(glow, findsNothing);
+    expect(pulse, findsNothing);
+    expect(glow, findsOneWidget);
 
-    final lamp = find.byKey(const ValueKey('cafe-desk-item-lamp.desk.window'));
-    // The dot and the prop both lead to the same desk interaction.
-    await tester.tap(lamp);
-    await tester.pump();
-    expect(tapped, ['lamp.desk.window']);
-    expect(painter().welcome, isFalse);
-    expect(painter().silhouettes, hasLength(1));
+    for (final id in [
+      'lamp.desk.window',
+      'desk.window.pen',
+      'desk.window.cup',
+    ]) {
+      await touch(id);
+      await tester.pump();
+      expect(tapped.last, id);
+      expect(painter(pulse).welcome, isFalse);
+      expect(painter(pulse).edges.single.action, id);
+    }
 
     await tester.pumpWidget(desk(interactive: false));
     expect(glow, findsNothing);
     await tester.pumpWidget(desk());
     await tester.pump();
-    expect(glow, findsNothing);
-    await tester.tap(lamp);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 750));
-    expect(glow, findsNothing);
+    expect(pulse, findsNothing);
+    expect(glow, findsOneWidget);
 
     await tester.pumpWidget(desk(reduceMotion: true));
-    await tester.tap(lamp);
+    await touch('desk.window.vase');
     await tester.pump();
-    expect(glow, findsNothing);
-    expect(tapped, List.filled(3, 'lamp.desk.window'));
+    expect(pulse, findsNothing);
+    expect(glow, findsOneWidget);
+    expect(tapped.last, 'desk.window.vase');
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
   });
@@ -113,6 +175,14 @@ void main() {
         CafeCamera(position: cup + const CafePoint(0, .65, .7), pitch: -.70),
       );
       await tester.pumpAndSettle();
+      final painter =
+          tester
+                  .widget<CustomPaint>(
+                    find.byKey(const ValueKey('cafe-item-edges')),
+                  )
+                  .painter!
+              as CafeDeskEdgePainter;
+      expect(painter.edges.map((e) => e.action), contains('shared.cup'));
       final scene = find.byKey(const ValueKey('cafe-third-person-view'));
       final size = tester.getSize(scene);
       final point = CafeRenderer.project(

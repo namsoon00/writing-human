@@ -580,45 +580,57 @@ class _SourceSearchState extends State<_SourceSearch> {
         passage.text,
         shelfPassageCitation(novel.citation, passage),
       );
-      return ListView(
-        key: const ValueKey('catalog-novel-passages'),
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      return Column(
+        key: const ValueKey('catalog-passage-1'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (widget.onCatalogSave == null)
-            Text(novel.title, style: theme.textTheme.titleLarge),
-          Text(novel.author, style: const TextStyle(color: muted)),
-          const SizedBox(height: 14),
-          Column(
-            key: const ValueKey('catalog-passage-1'),
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Text(passage.label, style: theme.textTheme.titleSmall),
-              ),
-              if (passage.scene case final scene?)
+          Expanded(
+            child: ListView(
+              key: const ValueKey('catalog-novel-passages'),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              children: [
+                if (widget.onCatalogSave == null)
+                  Text(novel.title, style: theme.textTheme.titleLarge),
+                Text(novel.author, style: const TextStyle(color: muted)),
+                const SizedBox(height: 14),
+                Text(passage.label, style: theme.textTheme.titleSmall),
+                if (passage.scene case final scene?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6, bottom: 10),
+                    child: Text(
+                      scene,
+                      style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                    ),
+                  ),
+                if (artwork != null) _readingArtwork(artwork),
+                Text(
+                  passage.text,
+                  style: widget.forDesk
+                      ? cafeReadingText
+                      : theme.textTheme.bodyLarge?.copyWith(height: 1.75),
+                ),
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.only(top: 16),
                   child: Text(
-                    scene,
-                    style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                    novel.citation,
+                    style: const TextStyle(color: muted),
                   ),
                 ),
-              if (artwork != null) _readingArtwork(artwork),
-              Text(
-                passage.text,
-                style: widget.forDesk
-                    ? cafeReadingText
-                    : theme.textTheme.bodyLarge?.copyWith(height: 1.75),
-              ),
-              if (_passageSaveFailed)
-                Semantics(
-                  liveRegion: true,
-                  child: Text(_workSaveError ?? '원문과 필사 쪽을 저장하지 못했어요.'),
-                ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Wrap(
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_passageSaveFailed)
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(_workSaveError ?? '원문과 필사 쪽을 저장하지 못했어요.'),
+                  ),
+                Wrap(
                   alignment: WrapAlignment.end,
                   children: [
                     if (widget.onCatalogSave != null)
@@ -648,13 +660,8 @@ class _SourceSearchState extends State<_SourceSearch> {
                     ),
                   ],
                 ),
-              ),
-              const Divider(height: 22),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: Text(novel.citation, style: const TextStyle(color: muted)),
+              ],
+            ),
           ),
         ],
       );

@@ -38,6 +38,7 @@ class CafeScreen extends StatefulWidget {
     this.hasDailyWriting = false,
     this.preparedOriginal,
     this.deskBookmark = false,
+    this.deskWriting = '',
     this.onChooseDeskBook,
     this.onChooseDeskPen,
     this.deskInk = 0,
@@ -60,6 +61,7 @@ class CafeScreen extends StatefulWidget {
   final bool saveFailed, hasDailyWriting;
   final ({String title, String text, String citation})? preparedOriginal;
   final bool deskBookmark;
+  final String deskWriting;
   final int deskInk;
   final Future<CafeSentence?> Function(
     BuildContext, {
@@ -904,8 +906,11 @@ class _CafeScreenState extends State<CafeScreen> {
         view.heldId != id) {
       return false;
     }
-    if (object.type == CafeItemType.lamp ||
-        (view.atWindowDesk && object.type == CafeItemType.vase)) {
+    if (id == 'desk.window.vase') {
+      unawaited(_chooseFoliage(id));
+      return true;
+    }
+    if (object.type == CafeItemType.lamp) {
       view.inspect(null);
       unawaited(_useItem(id));
       return true;
@@ -1144,6 +1149,62 @@ class _CafeScreenState extends State<CafeScreen> {
     return _storeUse(next);
   }
 
+  List<String> _foliageChoices(String id) => id == CafeWorld.windowFloorPlant
+      ? const ['고무나무', '올리브', '고사리']
+      : const ['유칼립투스', '가을 가지', '마른 풀'];
+
+  Future<void> _chooseFoliage(String id) async {
+    if (roomSaving ||
+        dialogOpen ||
+        !await _putDown() ||
+        !mounted ||
+        dialogOpen) {
+      return;
+    }
+    view.inspect(null);
+    setState(() => dialogOpen = true);
+    try {
+      final current = view.space.accent(id);
+      final names = _foliageChoices(id);
+      final route = paperPanelRoute<int>(
+        (context) => PaperPanel(
+          child: Column(
+            children: [
+              PaperPanelHeader(
+                view.world.objects[id]!.label,
+                backLabel: '카페',
+                allowWritingReturn: false,
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    for (var i = 0; i < names.length; i++)
+                      ListTile(
+                        key: ValueKey('cafe-foliage-$i'),
+                        title: Text(names[i]),
+                        trailing: i == current ? const Icon(Icons.check) : null,
+                        onTap: () => Navigator.of(context).pop(i),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      final selection = await Navigator.of(context).push(route);
+      await route.completed;
+      if (mounted && selection != null) {
+        await _storeUse(
+          view.space.withAccent(id, selection).withState(id, true),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => dialogOpen = false);
+    }
+  }
+
   Timer? _waterFeedbackTimer;
   String? _wateredPlant;
 
@@ -1178,7 +1239,7 @@ class _CafeScreenState extends State<CafeScreen> {
         widget.saveFailed;
     if (obj.type == CafeItemType.plant) {
       final done = _wateredPlant == id;
-      return Semantics(
+      final water = Semantics(
         liveRegion: true,
         child: TextButton.icon(
           key: const ValueKey('cafe-use-water'),
@@ -1200,6 +1261,26 @@ class _CafeScreenState extends State<CafeScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 14),
           ),
         ),
+      );
+      if (id != CafeWorld.windowFloorPlant) return water;
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          water,
+          if (!done && !view.using) ...[
+            const SizedBox(width: 5),
+            IconButton(
+              tooltip: '화초 고르기',
+              style: IconButton.styleFrom(
+                backgroundColor: const Color(0xf5faf5eb),
+                foregroundColor: brandInk,
+                minimumSize: const Size(48, 48),
+              ),
+              onPressed: busy ? null : () => _chooseFoliage(obj.id),
+              icon: const Icon(Icons.local_florist_outlined, size: 19),
+            ),
+          ],
+        ],
       );
     }
     Widget action(String label, Future<void> Function() run, String key) =>
@@ -1589,11 +1670,20 @@ class _CafeScreenState extends State<CafeScreen> {
                         },
                         (v) => _changeRoom(space.withFinish(object.id, v)),
                       ),
-                    if ([
-                      CafeItemType.cup,
-                      CafeItemType.vase,
-                      CafeItemType.chair,
-                    ].contains(object.type))
+                    if (object.id == CafeWorld.windowFloorPlant ||
+                        object.id == 'desk.window.vase')
+                      options(
+                        '식물 종류',
+                        space.accent(object.id),
+                        _foliageChoices(object.id),
+                        (i) => _changeRoom(space.withAccent(object.id, i)),
+                      ),
+                    if (object.id != 'desk.window.vase' &&
+                        [
+                          CafeItemType.cup,
+                          CafeItemType.vase,
+                          CafeItemType.chair,
+                        ].contains(object.type))
                       options(
                         object.type == CafeItemType.cup
                             ? '담을 차'
@@ -2231,6 +2321,7 @@ class _CafeScreenState extends State<CafeScreen> {
                 controller: view,
                 moment: widget.moment,
                 deskSource: compactDesk ? _preparedOriginal : null,
+                deskWriting: widget.deskWriting,
                 deskAction: compactDesk && _showArrival
                     ? _preparedWrite(atDesk: true)
                     : null,

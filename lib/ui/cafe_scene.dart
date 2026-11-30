@@ -41,6 +41,7 @@ class CafeScene extends StatefulWidget {
     this.moment,
     this.clock = DateTime.now,
     this.deskSource,
+    this.deskWriting = '',
     this.deskAction,
     this.showWritingMarker = true,
     this.onRenderTiming,
@@ -55,6 +56,7 @@ class CafeScene extends StatefulWidget {
   final DateTime? moment;
   final DateTime Function() clock;
   final ({String title, String text, String citation})? deskSource;
+  final String deskWriting;
   final Widget? deskAction;
   final bool showWritingMarker;
   final CafeViewController controller;
@@ -238,7 +240,8 @@ class _CafeSceneState extends State<CafeScene>
   int request = 0;
   List<ui.Image?> framedArt = [];
   ui.Image? letterAtlas;
-  ({int day, String? pinned, String? source})? atlasKey;
+  ({int day, String? pinned, String? source, String? title, String writing})?
+  atlasKey;
   int atlasGeneration = 0;
   late final defaultMoment = DateTime.now();
   ui.Image? wood,
@@ -325,6 +328,8 @@ class _CafeSceneState extends State<CafeScene>
       day: CafeEditorial.day(date),
       pinned: home.pinned,
       source: source,
+      title: widget.deskSource?.title,
+      writing: widget.deskWriting,
     );
     if (key == atlasKey) return;
     atlasKey = key;
@@ -334,6 +339,7 @@ class _CafeSceneState extends State<CafeScene>
     // All copies of a card share one small atlas. No manuscript is uploaded.
     final drawing = Canvas(recorder);
     drawing.drawColor(const Color(0xfff5ecd8), BlendMode.src);
+    drawing.scale(1, .75);
     final titles = ['오늘의 문장', '쓰는 인간의 쪽지', '내가 남긴 문장'];
     final bodies = [
       sentence.text,
@@ -343,25 +349,39 @@ class _CafeSceneState extends State<CafeScene>
     for (var row = 0; row < 3; row++) {
       final y = row * 512.0;
       if (row == 0 && source != null) {
-        final excerpt = source.trim().replaceAll(RegExp(r'\s+'), ' ');
-        final painter = TextPainter(
-          text: TextSpan(
-            text: excerpt,
-            style: TextStyle(
-              fontFamily: appFontFamily,
-              fontFamilyFallback: appFontFallback,
-              fontSize: excerpt.length < 55 ? 60 : 50,
-              height: 1.42,
-              color: const Color(0xff352219),
-            ),
-          ),
-          textAlign: TextAlign.center,
-          textDirection: TextDirection.ltr,
-          maxLines: 3,
-          ellipsis: '…',
-        )..layout(minWidth: 660, maxWidth: 660);
-        painter.paint(drawing, Offset(54, (512 - painter.height) / 2));
-        painter.dispose();
+        drawing.drawRect(
+          const Rect.fromLTWH(0, 0, 768, 512),
+          Paint()..color = const Color(0xfff7e8c9),
+        );
+        drawing.drawRect(
+          const Rect.fromLTWH(23, 22, 722, 461),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 4
+            ..color = const Color(0xffa98e69),
+        );
+        drawing.drawRect(
+          const Rect.fromLTWH(54, 112, 660, 3),
+          Paint()..color = const Color(0xffae7856),
+        );
+        _paintAtlasText(
+          drawing,
+          widget.deskSource!.title,
+          const Offset(54, 46),
+          width: 660,
+          size: 46,
+          lines: 1,
+          color: brandInk,
+        );
+        _paintAtlasText(
+          drawing,
+          source.trim().replaceAll(RegExp(r'\s+'), ' '),
+          const Offset(54, 148),
+          width: 660,
+          size: 59,
+          lines: 3,
+          color: const Color(0xff38261c),
+        );
         continue;
       }
       drawing.drawRect(
@@ -416,8 +436,34 @@ class _CafeSceneState extends State<CafeScene>
         lines: 1,
       );
     }
+    const writingTop = 512.0 * (CafeWorld.letterRows - 1);
+    drawing.drawRect(
+      const Rect.fromLTWH(0, writingTop, 768, 512),
+      Paint()..color = const Color(0xfffcf5e8),
+    );
+    for (var i = 1; i <= 5; i++) {
+      final rule = writingTop + 29 + i * 89;
+      drawing.drawLine(
+        Offset(38, rule),
+        Offset(730, rule),
+        Paint()
+          ..color = const Color(0xffdfd0b5)
+          ..strokeWidth = 2,
+      );
+    }
+    if (widget.deskWriting.isNotEmpty) {
+      _paintAtlasText(
+        drawing,
+        widget.deskWriting.characters.take(220).join(),
+        const Offset(45, writingTop + 35),
+        width: 678,
+        size: 59,
+        lines: 5,
+        color: const Color(0xff392c25),
+      );
+    }
     final picture = recorder.endRecording();
-    final image = await picture.toImage(768, 1536);
+    final image = await picture.toImage(768, CafeWorld.letterRows * 384);
     picture.dispose();
     if (!mounted || generation != atlasGeneration) {
       image.dispose();
@@ -428,6 +474,34 @@ class _CafeSceneState extends State<CafeScene>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       previous?.dispose();
     });
+  }
+
+  void _paintAtlasText(
+    Canvas canvas,
+    String value,
+    Offset at, {
+    required double width,
+    required double size,
+    required int lines,
+    required Color color,
+  }) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: value,
+        style: TextStyle(
+          fontFamily: appFontFamily,
+          fontFamilyFallback: appFontFallback,
+          fontSize: size,
+          height: 1.50,
+          color: color,
+        ),
+      ),
+      maxLines: lines,
+      ellipsis: '…',
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: width);
+    painter.paint(canvas, at);
+    painter.dispose();
   }
 
   Future<ui.Image?> _texture(String name, {int width = 768}) async {
@@ -574,6 +648,7 @@ class _CafeSceneState extends State<CafeScene>
       widget.controller.addListener(_changed);
     }
     if (oldWidget.deskSource != widget.deskSource ||
+        oldWidget.deskWriting != widget.deskWriting ||
         oldWidget.moment != widget.moment ||
         oldWidget.controller != widget.controller) {
       _refreshAtlas();
@@ -607,12 +682,12 @@ class _CafeSceneState extends State<CafeScene>
           milliseconds: switch (frame?.kind) {
             CafeUseKind.sip => 3100,
             CafeUseKind.refill => 4800,
-            CafeUseKind.water => 3200,
-            CafeUseKind.pickUp ||
-            CafeUseKind.putDown when c.atWindowDesk && cup => 950,
-            CafeUseKind.pickUp ||
-            CafeUseKind.putDown => c.atWindowDesk ? 380 : 1200,
-            _ => c.atWindowDesk ? 420 : 900,
+            CafeUseKind.water => 3900,
+            CafeUseKind.putDown => cup ? 2200 : 1700,
+            CafeUseKind.pickUp => cup ? 1550 : 1300,
+            CafeUseKind.open || CafeUseKind.close => 1250,
+            CafeUseKind.write => 650,
+            _ => 1150,
           },
         );
         useAnimation.forward(from: 0);
@@ -662,7 +737,7 @@ class _CafeSceneState extends State<CafeScene>
       ('desk.window.cup', .066),
       ('desk.window.vase', .052),
       ('desk.window.sourceBook', .031),
-      ('ritual.window.today', .026),
+      ('ritual.window.today', .064),
     ]) {
       final item = world.objects[id];
       if (item == null) continue;

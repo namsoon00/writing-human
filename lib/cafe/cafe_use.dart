@@ -31,9 +31,10 @@ class CafeUseFrame {
 }
 
 // Contact precedes lift; release follows placement. Hands and props share it.
+const _placementEnd = .85;
 double cafePropLift(CafeUseFrame use) => switch (use.kind) {
   CafeUseKind.pickUp => CafeBody.ease((use.progress - .30) / .70),
-  CafeUseKind.putDown => 1 - CafeBody.ease(use.progress / .72),
+  CafeUseKind.putDown => 1 - CafeBody.ease(use.progress / _placementEnd),
   _ => use.held ? 1.0 : 0.0,
 };
 double cafeContactProgress(CafeUseFrame use) =>
@@ -44,13 +45,15 @@ double cafeHandReach(CafeUseFrame use) => switch (use.kind) {
     CafeBody.ease(use.progress / .22) *
         (1 - CafeBody.ease((use.progress - .78) / .22)),
   CafeUseKind.pickUp => CafeBody.ease(use.progress / .30),
-  CafeUseKind.putDown => 1 - CafeBody.ease((use.progress - .75) / .25),
+  CafeUseKind.putDown =>
+    1 - CafeBody.ease((use.progress - _placementEnd) / (1 - _placementEnd)),
   _ => use.held ? 1.0 : math.sin(use.progress.clamp(0.0, 1.0) * math.pi),
 };
 double cafeGrip(CafeUseFrame use) => switch (use.kind) {
   CafeUseKind.pull => cafeHandReach(use) * .65,
   CafeUseKind.pickUp => CafeBody.ease((use.progress - .14) / .16),
-  CafeUseKind.putDown => 1 - CafeBody.ease((use.progress - .72) / .18),
+  CafeUseKind.putDown =>
+    1 - CafeBody.ease((use.progress - _placementEnd) / .12),
   _ => use.held ? 1.0 : 0.0,
 };
 
@@ -324,7 +327,12 @@ extension CafeUseGeometry on CafeWorld {
     if (use.kind == CafeUseKind.refill || use.kind == CafeUseKind.water) {
       final destination = use.kind == CafeUseKind.refill
           ? (use.held ? held : obj.pivot) + const CafePoint(0, .10, 0)
-          : obj.pivot + const CafePoint(0, .32, 0);
+          : obj.pivot +
+                CafePoint(
+                  0,
+                  use.id == CafeWorld.windowFloorPlant ? .23 : .32,
+                  0,
+                );
       if (deskPour) {
         final volumeHeight =
             .099 - (1 - fill) * (amount == 0 ? .065 : .061 * (1 - amount / 3));

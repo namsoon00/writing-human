@@ -273,7 +273,24 @@ void main() {
     expect(world.validateLayout(), isNull);
     final camera = desk.viewCamera;
     final plant = world.objects[vase]!;
-    expect(plant.type, CafeItemType.plant);
+    expect(plant.type, CafeItemType.vase);
+    expect(world.objects[CafeWorld.windowFloorPlant]!.type, CafeItemType.plant);
+    final card = world.objects['ritual.window.today']!,
+        stand = world.objects[lamp]!;
+    expect((card.pivot - stand.pivot).length, greaterThan(.30));
+    expect(card.footprint!.height, lessThan(.26));
+    final handle = world.faces.where(
+      (f) => f.objectId == cup && f.part == 'vessel.handle',
+    );
+    expect(handle, isNotEmpty);
+    for (final face in handle) {
+      for (final point in face.points) {
+        final delta = point - world.objects[cup]!.pivot;
+        final cavity =
+            .049 * (.87 - ((.102 - delta.y) / .067).clamp(0, 1) * .22);
+        expect(delta.x, greaterThan(cavity));
+      }
+    }
     expect(plant.footprint!.width, lessThan(.10));
 
     for (final (id, part) in [
@@ -311,6 +328,26 @@ void main() {
       isEmpty,
     );
     expect(saved.pendantGains.where((gain) => gain == 0), hasLength(1));
+    final changed = CafeWorld(
+      space: const CafeSpace()
+          .withAccent(vase, 2)
+          .withAccent(CafeWorld.windowFloorPlant, 2),
+      deskBookmark: true,
+      reducedDetail: true,
+    );
+    int leafCount(CafeWorld w, String id) =>
+        w.faces.where((f) => f.objectId == id).length;
+    expect(
+      leafCount(changed, CafeWorld.windowFloorPlant),
+      isNot(leafCount(world, CafeWorld.windowFloorPlant)),
+    );
+    expect(leafCount(changed, vase), isNot(leafCount(world, vase)));
+    expect(
+      changed.faces.any(
+        (f) => f.objectId == 'desk.window.book' && f.part == 'ritual.print',
+      ),
+      isTrue,
+    );
   });
 
   test('Desk tools retain their separate ink choice and placement', () {

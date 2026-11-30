@@ -280,7 +280,7 @@ void main() {
         id,
         CafeUseKind.putDown,
         held: true,
-        progress: .72,
+        progress: .85,
       );
       expect(cafePropLift(placed), 0);
       expect(cafeGrip(placed), 1);

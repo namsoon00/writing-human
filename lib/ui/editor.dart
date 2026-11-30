@@ -49,6 +49,7 @@ class PageEditor extends StatefulWidget {
     this.keyboardOverlap = 0,
     this.cafeFocus = false,
     this.deskPen = CafeDeskPen.fountain,
+    this.onCafeFreePage,
     this.onFindOriginal,
     this.originals = const [],
     this.guidedOriginal,
@@ -59,7 +60,7 @@ class PageEditor extends StatefulWidget {
   final bool showFirstWritingHint, cafeFocus;
   final CafeDeskPen deskPen;
   final VoidCallback? onAddOriginal, onWriteWithoutOriginal;
-  final VoidCallback? onFindOriginal;
+  final VoidCallback? onFindOriginal, onCafeFreePage;
   final ValueChanged<String>? onRemoveOriginal;
   final ValueChanged<double>? onFontSizeChanged;
   final void Function(bool focused, bool composing)? onEditingState;
@@ -648,11 +649,6 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
           height: 1.35,
           color: muted,
         );
-        final showCitation =
-            widget.cafeFocus &&
-            source?.citation.trim().isNotEmpty == true &&
-            paperHeight >= scaler.scale(11) * 2 + 96;
-        final citationHeight = showCitation ? scaler.scale(11) * 1.35 + 2 : 0.0;
         final sourceGap = widget.cafeFocus ? 9.0 : 0.0;
         final lineHeight = scaler.scale(style.fontSize) * 1.8;
         final minimumReferenceHeight = widget.cafeFocus
@@ -687,9 +683,19 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
           0.0,
           paperHeight - minimumWritingHeight - sourceGap,
         );
+        final referenceLineSpace =
+            scaler.scale(referenceStyle.fontSize!) * referenceStyle.height! +
+            sourcePadding.vertical +
+            14;
+        final fullCitationHeight = scaler.scale(11) * 1.35 + 2;
+        final showCitation =
+            widget.cafeFocus &&
+            source?.citation.trim().isNotEmpty == true &&
+            spaceBelowWriting >= referenceLineSpace + fullCitationHeight;
+        final citationHeight = showCitation ? fullCitationHeight : 0.0;
         final referenceBudget = math.min(
           widget.cafeFocus
-              ? paperHeight
+              ? math.max(referenceLineSpace + citationHeight, paperHeight * .27)
               : math.max(minimumReferenceHeight, paperHeight * .34),
           spaceBelowWriting,
         );
@@ -703,7 +709,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             )
             .trimLeft();
         final referenceLines = widget.cafeFocus
-            ? 2
+            ? (keyboardVisible ? 1 : 2)
             : keyboardVisible
             ? 3
             : 4;
@@ -726,7 +732,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         var referenceHeight = !hasChosenGuide || showInlineGuide
             ? 0.0
             : referenceFor(referenceBudget - bookOverhead, referenceLines);
-        final scene = _sceneFor(source);
+        final scene = widget.cafeFocus ? null : _sceneFor(source);
         // At the café the same open book should keep its height when the
         // keyboard takes over the lower part of the desk.
         final sceneBudget = math.min(
@@ -811,7 +817,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         final writing = Stack(
           fit: hasChosenGuide ? StackFit.expand : StackFit.loose,
           children: [
-            if (style.guides && !widget.cafeFocus)
+            if (style.guides)
               Positioned.fill(
                 child: IgnorePointer(
                   child: ExcludeSemantics(
@@ -863,8 +869,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                             ? EdgeInsets.zero
                             : const EdgeInsets.all(20),
                         focusNode: focus,
-                        // Keep native input/selection, with a separate ink indicator.
-                        showCursor: false,
+                        showCursor: widget.cafeFocus && !marking,
                         readOnly: marking,
                         canRequestFocus: !marking,
                         enableInteractiveSelection: !marking,
@@ -879,7 +884,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                         contextMenuBuilder: _selectionMenu,
                         style: bodyStyle,
                         cursorColor: widget.cafeFocus
-                            ? Colors.transparent
+                            ? penColors[style.penIndex]
                             : brandInk,
                         cursorWidth: 1.2,
                         // Keep the native scroll viewport the height of the
@@ -1026,6 +1031,15 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
           onEnd: _endTextZoom,
           child: writing,
         );
+        final reservedSourceHeight = reference == null
+            ? 0.0
+            : sourceGap + referenceHeight + sourceOverhead;
+        final canWriteOwn =
+            widget.cafeFocus &&
+            widget.onCafeFreePage != null &&
+            active?.id == passages.lastOrNull?.id &&
+            end == text.text.length &&
+            paperHeight >= minimumWritingHeight + reservedSourceHeight + 57;
         final Widget? sourceBook;
         if (widget.cafeFocus && reference != null) {
           sourceBook = SizedBox(
@@ -1083,10 +1097,6 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (widget.cafeFocus && sourceBook != null) ...[
-                sourceBook,
-                SizedBox(height: sourceGap),
-              ],
               Expanded(
                 child: widget.cafeFocus
                     ? CafeDeskBook(
@@ -1096,7 +1106,42 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                       )
                     : editable,
               ),
-              if (!widget.cafeFocus && sourceBook != null) sourceBook,
+              if (sourceBook != null) ...[
+                if (widget.cafeFocus) SizedBox(height: sourceGap),
+                sourceBook,
+              ],
+              if (canWriteOwn)
+                ValueListenableBuilder(
+                  valueListenable: text,
+                  builder: (context, written, _) {
+                    final composing =
+                        written.isComposingRangeValid &&
+                        !written.composing.isCollapsed;
+                    final limit = written.text.length;
+                    final startAt = start.clamp(0, limit);
+                    if (composing ||
+                        _comparison?.isComplete(
+                              written.text.substring(startAt, limit),
+                            ) !=
+                            true) {
+                      return const SizedBox.shrink();
+                    }
+                    return Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        key: const ValueKey('cafe-write-own-page'),
+                        style: TextButton.styleFrom(
+                          backgroundColor: const Color(0xfff6ecd9),
+                          foregroundColor: brandInk,
+                          minimumSize: const Size(48, 48),
+                        ),
+                        onPressed: widget.onCafeFreePage,
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text('내 글 쓰기'),
+                      ),
+                    );
+                  },
+                ),
             ],
           ),
         );

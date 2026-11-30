@@ -768,13 +768,18 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   WritingPage? _lastCafePage(Library library) {
     bool isCafePage(WritingPage page) =>
-        page.text.trim().isNotEmpty &&
-        (page.recordId.startsWith(_deskRecordPrefix) ||
-            CafeEditorial.isDailyRecord(page.recordId));
+        page.recordId.startsWith(_deskRecordPrefix) ||
+        CafeEditorial.isDailyRecord(page.recordId);
     final active = library.activePage;
-    return active != null && isCafePage(active)
+    return active != null &&
+            isCafePage(active) &&
+            library.pages.any(
+              (p) => p.recordId == active.recordId && p.text.trim().isNotEmpty,
+            )
         ? active
-        : library.pages.reversed.where(isCafePage).firstOrNull;
+        : library.pages.reversed
+              .where((p) => isCafePage(p) && p.text.trim().isNotEmpty)
+              .firstOrNull;
   }
 
   WritingPage _dailyCafeDraft(Library library, String dateId) {
@@ -840,24 +845,52 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       final readingPage = fromWriting && session?.recordId == page.recordId
           ? page
           : _lastCafePage(owner.library);
-      final readingOriginal = readingPage?.id == _guidedDraft?.page.id
-          ? _guidedDraft?.original
-          : readingPage?.passages.map(passageOriginal).nonNulls.firstOrNull;
-      final writingText = readingPage?.text.trim() ?? '';
+      RegisteredOriginal? deskOriginal(WritingPage? current) {
+        if (current == null) return null;
+        if (current.id == _guidedDraft?.page.id) return _guidedDraft?.original;
+        return current.passages.map(passageOriginal).nonNulls.firstOrNull ??
+            owner.library.pages.reversed
+                .where(
+                  (p) =>
+                      p.recordId == current.recordId &&
+                      p.number < current.number,
+                )
+                .expand((p) => p.passages)
+                .map(passageOriginal)
+                .nonNulls
+                .firstOrNull;
+      }
+
+      String savedDeskWriting(WritingPage? current) {
+        if (current == null) return '';
+        final saved = owner.library.pages
+            .where((p) => p.id == current.id)
+            .firstOrNull;
+        final text = saved?.text.trim() ?? '';
+        return text.isNotEmpty
+            ? text
+            : owner.library.pages.reversed
+                      .where(
+                        (p) =>
+                            p.recordId == current.recordId &&
+                            p.number < current.number &&
+                            p.text.trim().isNotEmpty,
+                      )
+                      .firstOrNull
+                      ?.text
+                      .trim() ??
+                  '';
+      }
+
+      var writingText = savedDeskWriting(readingPage);
       final initialSeat = fromWriting ? session?.seat : null;
-      var deskBookmark = writingText.isNotEmpty;
+      final readingOriginal = deskOriginal(readingPage);
       var deskPreview = (
-        title: readingOriginal == null && deskBookmark
-            ? '쓰던 쪽'
-            : (readingOriginal?.text ?? sentence.text) == sentence.text
+        title: (readingOriginal?.text ?? sentence.text) == sentence.text
             ? '오늘의 문장'
             : '원문',
-        text:
-            readingOriginal?.text ??
-            (deskBookmark ? writingText : sentence.text),
-        citation:
-            readingOriginal?.citation ??
-            (deskBookmark ? '' : sentence.citation),
+        text: readingOriginal?.text ?? sentence.text,
+        citation: readingOriginal?.citation ?? sentence.citation,
       );
       String? deskPageId;
       CafeSentence? deskPageSource;
@@ -899,10 +932,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         final currentPage = page;
         deskPageId = currentPage.id;
         deskPageSource = chosen;
-        deskBookmark = currentPage.text.trim().isNotEmpty;
-        final original = _guidedDraft?.page.id == currentPage.id
-            ? _guidedDraft?.original
-            : currentPage.passages.map(passageOriginal).nonNulls.firstOrNull;
+        writingText = savedDeskWriting(currentPage);
+        final original = deskOriginal(currentPage);
         if (original != null) {
           deskPreview = (
             title: original.text == sentence.text ? '오늘의 문장' : '원문',
@@ -922,7 +953,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             currentWritingLabel: '쓰던 쪽',
             spaceStore: room,
             initialSeat: initialSeat ?? CafeSeat.window,
-            deskBookmark: deskBookmark,
+            deskBookmark: writingText.isNotEmpty,
+            deskWriting: writingText,
             preparedOriginal: deskPreview,
             showWritingReturn: !fromWriting,
             saveFailed: owner.saveError != null,
@@ -1126,6 +1158,46 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             page.id == next.id
         ? next.id
         : null;
+  }
+
+  Future<void> _startCafeFreePage(String originId) async {
+    final owner = c;
+    final origin = page;
+    final route = _cafeNotebookRoute;
+    if (route?.isCurrent != true ||
+        origin.id != originId ||
+        fresh ||
+        _pageNavigationBusy ||
+        owner.saveError != null ||
+        !_canLeaveInput()) {
+      return;
+    }
+    await _navigatePage(() async {
+      final next = owner.library.pages
+          .where(
+            (p) =>
+                p.recordId == origin.recordId &&
+                p.number > origin.number &&
+                p.passages.isEmpty &&
+                p.guidedOriginalId == null,
+          )
+          .firstOrNull;
+      if (next == null) {
+        owner.addPage(recordId: origin.recordId);
+      } else {
+        owner.openPage(next.id);
+      }
+      _bookLeaf = null;
+      _paperTool = PaperTool.writing;
+      _guidedDraft = null;
+    }, paperTurn: false);
+    if (mounted &&
+        c == owner &&
+        route?.isCurrent == true &&
+        owner.saveError == null &&
+        page.id != originId) {
+      _focusTranscription(owner, page.id);
+    }
   }
 
   Future<void> _openCafeTools(LibraryController owner, String? bookId) async {
@@ -2826,6 +2898,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         focusNode: editorFocus,
                         cafeFocus: focus,
                         deskPen: deskPen,
+                        onCafeFreePage: focus && navigationEnabled
+                            ? () => _startCafeFreePage(currentPage.id)
+                            : null,
                         onFindOriginal: focus && navigationEnabled
                             ? _findDeskOriginal
                             : null,

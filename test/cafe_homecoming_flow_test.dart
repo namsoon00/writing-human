@@ -245,18 +245,18 @@ void main() {
       expect(reference, findsOneWidget);
       expect(notebook, findsOneWidget);
       expect(
-        tester.getBottomLeft(reference).dy,
-        lessThan(tester.getTopLeft(editor).dy),
+        tester.getTopLeft(reference).dy,
+        greaterThan(tester.getTopLeft(editor).dy),
       );
       final field = tester.widget<TextField>(editor);
       expect(field.focusNode!.hasFocus, isTrue);
-      expect(field.showCursor, isFalse);
+      expect(field.showCursor, isTrue);
       expect(find.byType(WritingPen), findsNothing);
       expect(
         find.byWidgetPredicate(
           (widget) => widget is CustomPaint && widget.painter is WritingGuides,
         ),
-        findsNothing,
+        findsOneWidget,
       );
       expect((await store.load()).records.length, earlier.records.length);
       tester.view.viewInsets = const FakeViewPadding(bottom: 315);
@@ -291,6 +291,10 @@ void main() {
           .widget<CafeScene>(find.byType(CafeScene))
           .controller;
       expect(returned, same(scene));
+      expect(
+        tester.widget<CafeScene>(find.byType(CafeScene)).deskWriting,
+        saved.text,
+      );
       expect(returned.seat, CafeSeat.shared);
       expect(returned.viewCamera, same(returned.camera));
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
@@ -340,8 +344,8 @@ void main() {
       expect(reopened.activePage!.text, saved.text);
       expect(reopened.records.length, earlier.records.length + 1);
       expect(
-        tester.getBottomLeft(reference).dy,
-        lessThan(tester.getTopLeft(editor).dy),
+        tester.getTopLeft(reference).dy,
+        greaterThan(tester.getTopLeft(editor).dy),
       );
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
@@ -502,14 +506,12 @@ void main() {
       final sourceBook = find.byKey(const ValueKey('cafe-desk-original'));
       final writingTop = tester.getTopLeft(editor);
       final notebookTop = tester.getTopLeft(notebook);
-      final sourceTop = tester.getTopLeft(sourceBook);
-      final referenceSize = tester.getSize(sourceBook);
+      expect(tester.getTopLeft(sourceBook).dy, greaterThan(writingTop.dy));
 
       void expectAnchored() {
         expect(tester.getTopLeft(editor), writingTop);
         expect(tester.getTopLeft(notebook), notebookTop);
-        expect(tester.getTopLeft(sourceBook), sourceTop);
-        expect(tester.getSize(sourceBook), referenceSize);
+        expect(tester.getTopLeft(sourceBook).dy, greaterThan(writingTop.dy));
         expect(
           tester.widget<TextField>(editor).controller,
           same(field.controller),
@@ -552,6 +554,61 @@ void main() {
       final saved = library.activePage!;
       expect(saved.passages.single.source, source.text);
       expect(saved.text, '창가에서 고른 문장을 쓴다.');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'Completing the original opens a free page without replacing the transcription',
+    (tester) async {
+      final store = _CafeStore();
+      await tester.pumpWidget(WritingHumanApp(store: store));
+      await tester.pumpAndSettle();
+      await _desk(tester);
+      final editor = find.byKey(_editorKey);
+      final own = find.byKey(const ValueKey('cafe-write-own-page'));
+      final original = tester
+          .widget<TranscriptionReference>(find.byType(TranscriptionReference))
+          .original;
+      await tester.enterText(editor, original.text.substring(0, 2));
+      await tester.pumpAndSettle();
+      expect(own, findsNothing);
+      await tester.enterText(editor, original.text);
+      await tester.pumpAndSettle();
+      final written = (await store.load()).activePage!;
+      expect(own, findsOneWidget);
+      await tester.tap(own);
+      await tester.pumpAndSettle();
+      final ready = await store.load();
+      expect(ready.activePage!.recordId, written.recordId);
+      expect(ready.activePage!.id, isNot(written.id));
+      expect(ready.activePage!.text, isEmpty);
+      expect(ready.activePage!.passages, isEmpty);
+      expect(
+        ready.pages.firstWhere((p) => p.id == written.id).text,
+        original.text,
+      );
+      expect(find.byType(TranscriptionReference), findsNothing);
+      await tester.enterText(editor, '내가 고른 문장을 남겨 둔다.');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(_roomReturnKey));
+      await tester.pumpAndSettle();
+      final scene = tester.widget<CafeScene>(find.byType(CafeScene));
+      expect(scene.deskWriting, '내가 고른 문장을 남겨 둔다.');
+      expect(
+        scene.controller.world.faces.any(
+          (f) => f.objectId == 'desk.window.book' && f.part == 'ritual.print',
+        ),
+        isTrue,
+      );
+      await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('open-cafe')));
+      await tester.pumpAndSettle();
+      final resumed = tester.widget<CafeScene>(find.byType(CafeScene));
+      expect(resumed.deskSource?.text, original.text);
+      expect(resumed.deskWriting, '내가 고른 문장을 남겨 둔다.');
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
     },

@@ -216,6 +216,8 @@ class CafeWorld {
   );
   final CafeSpace space;
   final bool deskBookmark, reducedDetail;
+  static const letterRows = 4;
+  static const windowFloorPlant = 'plant.-3.9_3.75';
   final int deskInk;
   final Map<String, CafeObject> objects = {};
   String? _buildingObject, layoutError;
@@ -1077,6 +1079,7 @@ class CafeWorld {
     }
     for (final side in [-1, 1]) {
       final center = x + side * .104;
+      final preview = blank && bookmark && side < 0;
       box(
         center,
         y + .023,
@@ -1103,14 +1106,17 @@ class CafeWorld {
             );
           }
 
-          Offset ink(double u, double v) => Offset(u, 1 - v / 3);
+          Offset ink(double u, double v) => preview
+              ? Offset(1 - u, (letterRows - 1 + v) / letterRows)
+              : Offset(u, 1 - v / 3);
           faces.add(
             CafeFace(
               [page(u, v), page(uu, v), page(uu, vv), page(u, vv)],
               paper,
               surface: blank ? CafeSurface.paper : CafeSurface.artwork,
               target: _target,
-              textureCoordinates: blank
+              part: preview ? 'ritual.print' : null,
+              textureCoordinates: blank && !preview
                   ? null
                   : [ink(u, v), ink(uu, v), ink(uu, vv), ink(u, vv)],
             ),
@@ -1171,16 +1177,97 @@ class CafeWorld {
     }
   }
 
-  void _plant(double x, double z, {double height = .9}) {
+  void _plant(double x, double z, {double height = .9, String? itemId}) {
+    final id = itemId ?? 'plant.${x}_$z';
     _object(
-      'plant.${x}_$z',
-      '\uD654\uBD84',
+      id,
+      id == windowFloorPlant ? '창가 큰 화분' : '화분',
       CafeObjectKind.floor,
       CafePoint(x, 0, z),
       () {
-        _plantMesh(x, z, height: height);
+        if (id == windowFloorPlant) {
+          _windowPlant(x, z, id);
+        } else {
+          _plantMesh(x, z, height: height);
+        }
       },
     );
+  }
+
+  void _windowPlant(double x, double z, String id) {
+    final kind = space.accent(id);
+    final color = const [
+      Color(0xffa37055),
+      sage,
+      cream,
+    ][space.finish(id, fallback: space.pot)];
+    obstacles.add(
+      Rect.fromCenter(center: Offset(x, z), width: .32, height: .32),
+    );
+    _turned(
+      x,
+      z,
+      [
+        (.004, .112),
+        (.024, .117),
+        (.190, .147),
+        (.213, .153),
+        (.235, .153),
+        (.235, .138),
+        (.218, .136),
+      ],
+      color,
+      sides: reducedDetail ? 12 : 18,
+    );
+    cylinder(
+      x,
+      .220,
+      z,
+      .135,
+      .009,
+      space.uses[id] == true ? const Color(0xff302820) : dark,
+      sides: reducedDetail ? 12 : 18,
+    );
+    final center = CafePoint(x, .225, z);
+    final random = math.Random(73);
+    final (stems, height, outward, leafWidth, colors) = switch (kind) {
+      1 => (5, .78, .18, .026, const [Color(0xff7f9068), Color(0xff9ca889)]),
+      2 => (8, .65, .32, .023, const [Color(0xff668055), Color(0xff94aa72)]),
+      _ => (4, .75, .22, .064, const [Color(0xff536e4c), Color(0xff6f865d)]),
+    };
+    for (var i = 0; i < stems; i++) {
+      final angle = i * 2.4 + random.nextDouble() * .38;
+      final direction = CafePoint(math.cos(angle), 0, math.sin(angle));
+      final top =
+          center +
+          direction * (outward * .65) +
+          CafePoint(0, height * (.68 + .30 * random.nextDouble()), 0);
+      _rod(
+        center,
+        top,
+        kind == 2 ? .0026 : .0043,
+        const Color(0xff736446),
+        sides: 5,
+      );
+      final leaves = kind == 2 ? 6 : (kind == 1 ? 5 : 3);
+      for (var j = 0; j < leaves; j++) {
+        final root = CafePoint.lerp(center, top, .35 + .61 * j / leaves);
+        final turn = angle + (j.isEven ? -.68 : .72);
+        final length = outward * (1.07 - .55 * j / leaves);
+        _leaf(
+          root,
+          root +
+              CafePoint(
+                math.cos(turn) * length,
+                kind == 2 ? .026 : .062,
+                math.sin(turn) * length,
+              ),
+          leafWidth,
+          colors[(i + j) % colors.length],
+        );
+      }
+    }
+    shadow(x, z, .25, .24, strength: .07);
   }
 
   void _plantMesh(double x, double z, {double height = .9}) {
@@ -1524,9 +1611,9 @@ class CafeWorld {
           _tableItem('$group.table', '${seat.label} 책상', seat, (support) {
             _sentenceCard(
               'ritual.${seat.name}.today',
-              -4.01,
+              seat == CafeSeat.window ? -3.925 : -4.01,
               .770,
-              z - .05,
+              z + (seat == CafeSeat.window ? .067 : -.05),
               support,
               wide: seat == CafeSeat.window,
             );
@@ -1570,12 +1657,12 @@ class CafeWorld {
             );
             _vaseItem(
               '$group.vase',
-              seat == CafeSeat.window ? '창가 화분' : '${seat.label} 화병',
+              seat == CafeSeat.window ? '작은 화병' : '${seat.label} 화병',
               -4.0,
               .754,
               z + .42,
               support: support,
-              compactPlant: seat == CafeSeat.window,
+              compact: seat == CafeSeat.window,
             );
             if (seat == CafeSeat.window) {
               _deskSourceBook(z, support);
@@ -1969,7 +2056,7 @@ class CafeWorld {
     _target = null;
     // A few plants at the perimeter rather than obstacles in the aisles.
     _plant(3.77, -3.90, height: .9);
-    _plant(-3.90, 3.75, height: .85);
+    _plant(-4.01, 2.76, itemId: windowFloorPlant);
     _interiorDetails();
   }
 }

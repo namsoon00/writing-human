@@ -33,7 +33,8 @@ void main() {
     for (final (id, kind, middle, rest) in [
       ('desk.window.cup', CafeUseKind.sip, 1550, 1600),
       ('desk.window.cup', CafeUseKind.refill, 2400, 2450),
-      (plant, CafeUseKind.water, 1800, 1450),
+      (plant, CafeUseKind.water, 1800, 2150),
+      ('desk.window.cup', CafeUseKind.putDown, 1650, 600),
     ]) {
       final done = c.performUse(id, kind);
       expect(c.useFrame!.kind, kind);

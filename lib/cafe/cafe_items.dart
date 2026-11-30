@@ -343,9 +343,9 @@ extension _IndividualCafeItems on CafeWorld {
     double bottom,
     double z, {
     required Rect support,
-    bool compactPlant = false,
+    bool compact = false,
   }) {
-    final scale = compactPlant ? .65 : 1.0;
+    final scale = compact ? .65 : 1.0;
     double height(double offset) => bottom + offset * scale;
     List<(double, double)> profile(List<(double, double)> rings) => [
       for (final (y, r) in rings) (height(y), r * scale),
@@ -361,7 +361,7 @@ extension _IndividualCafeItems on CafeWorld {
           Color(0xffab806a),
           Color(0xff82917e),
         ][space.finish(id)];
-        final sides = reducedDetail || compactPlant ? 12 : 18;
+        final sides = reducedDetail || compact ? 12 : 18;
         _turned(
           x,
           z,
@@ -395,9 +395,7 @@ extension _IndividualCafeItems on CafeWorld {
           z,
           .028 * scale,
           .006 * scale,
-          compactPlant && space.uses[id] == true
-              ? const Color(0xff332c21)
-              : const Color(0xff584b3b),
+          const Color(0xff584b3b),
           sides: sides,
         );
         if (space.state(id)) {
@@ -407,11 +405,25 @@ extension _IndividualCafeItems on CafeWorld {
             (Color(0xff996c54), Color(0xffb38468)),
             (Color(0xffa4a078), Color(0xffc0b98c)),
           ][space.accent(id)];
-          for (final (turn, reach, height, count) in [
-            (.55, .068, .20, 4),
-            (2.70, .051, .24, 3),
-            (4.85, .083, .16, 4),
-          ]) {
+          final accent = space.accent(id);
+          final stems = switch (accent) {
+            1 => const [
+              (.25, .095, .11, 4),
+              (2.1, .063, .16, 5),
+              (4.52, .082, .12, 4),
+            ],
+            2 => const [
+              (.50, .028, .26, 3),
+              (2.6, .043, .31, 3),
+              (4.32, .060, .23, 3),
+            ],
+            _ => const [
+              (.55, .068, .20, 4),
+              (2.70, .051, .24, 3),
+              (4.85, .083, .16, 4),
+            ],
+          };
+          for (final (turn, reach, height, count) in stems) {
             final direction = CafePoint(math.cos(turn), 0, math.sin(turn));
             final origin =
                 CafePoint(x, heightAtSoil, z) + direction * (.009 * scale);
@@ -432,7 +444,7 @@ extension _IndividualCafeItems on CafeWorld {
               final base = stem(.35 + i * .19);
               final angle = turn + (i.isEven ? .95 : -1.15);
               final side = CafePoint(-math.sin(angle), .24, math.cos(angle));
-              final length = (.071 - i * .006) * scale;
+              final length = ((accent == 2 ? .040 : .071) - i * .006) * scale;
               final tip =
                   base +
                   CafePoint(
@@ -460,7 +472,7 @@ extension _IndividualCafeItems on CafeWorld {
                   );
                 }
               }
-              if (!reducedDetail && !compactPlant) {
+              if (!reducedDetail && !compact) {
                 _rod(
                   base,
                   middle + const CafePoint(0, .0008, 0),
@@ -474,7 +486,6 @@ extension _IndividualCafeItems on CafeWorld {
         }
       },
       support: support,
-      type: compactPlant ? CafeItemType.plant : null,
       footprint: Rect.fromCenter(
         center: Offset(x, z),
         width: .13 * scale,

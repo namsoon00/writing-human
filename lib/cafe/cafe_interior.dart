@@ -373,10 +373,10 @@ extension _CafeInterior on CafeWorld {
             part: personal ? 'ritual.print' : null,
             textureCoordinates: personal
                 ? const [
-                    Offset(.25, 1),
-                    Offset(.75, 1),
-                    Offset(.75, 2 / 3),
-                    Offset(.25, 2 / 3),
+                    Offset(.25, .75),
+                    Offset(.75, .75),
+                    Offset(.75, .50),
+                    Offset(.25, .50),
                   ]
                 : const [
                     Offset(0, 1),
@@ -767,30 +767,52 @@ extension _CafeInterior on CafeWorld {
         );
       }
     }
-    // A continuous elliptical tube, with matching normals at each joint.
-    const count = 24, rings = 8;
-    CafePoint normal(double a, double q) =>
-        CafePoint(math.cos(a) / .025, math.sin(a) / .030, 0).normalized *
+    // Open arch seated into the ceramic wall, clear of the inside of the cup.
+    final rings = reducedDetail ? 6 : 8;
+    final segments = reducedDetail ? 16 : 24;
+    double reach(double t) =>
+        radius * (.985 - .171 * t) - .001 + .042 * math.sin(math.pi * t);
+    CafePoint normal(double t, double q) =>
+        CafePoint(
+              .053,
+              -radius * .171 + .042 * math.pi * math.cos(math.pi * t),
+              0,
+            ).normalized *
             math.cos(q) +
         const CafePoint(0, 0, 1) * math.sin(q);
-    CafePoint handle(double a, double q) =>
-        CafePoint(
-          x + radius + math.cos(a) * .025,
-          bottom + .055 + math.sin(a) * .030,
-          z,
-        ) +
-        normal(a, q) * .0048;
-    for (var i = 0; i < count; i++) {
+    CafePoint handle(double t, double q) {
+      final offset = normal(t, q) * .0048;
+      final h = .085 - .053 * t + offset.y;
+      final cavity = radius * (.87 - ((.102 - h) / .067).clamp(0, 1) * .22);
+      return CafePoint(
+        x + math.max(cavity + .001, reach(t) + offset.x),
+        bottom + h,
+        z + offset.z,
+      );
+    }
+
+    for (var i = 0; i < segments; i++) {
       for (var j = 0; j < rings; j++) {
-        final a = i * math.pi * 2 / count, b = (i + 1) * math.pi * 2 / count;
+        final a = i / segments, b = (i + 1) / segments;
         final u = j * math.pi * 2 / rings, v = (j + 1) * math.pi * 2 / rings;
-        var p = [handle(a, u), handle(b, u), handle(b, v), handle(a, v)];
-        var n = [normal(a, u), normal(b, u), normal(b, v), normal(a, v)];
-        if ((p[1] - p[0]).cross(p[2] - p[0]).dot(n[0]) < 0) {
-          p = p.reversed.toList();
-          n = n.reversed.toList();
+        var points = [handle(a, u), handle(b, u), handle(b, v), handle(a, v)];
+        var normals = [normal(a, u), normal(b, u), normal(b, v), normal(a, v)];
+        if ((points[1] - points[0])
+                .cross(points[2] - points[0])
+                .dot(normals[0]) <
+            0) {
+          points = points.reversed.toList();
+          normals = normals.reversed.toList();
         }
-        faces.add(CafeFace(p, ceramic, vertexNormals: n, target: _target));
+        faces.add(
+          CafeFace(
+            points,
+            ceramic,
+            vertexNormals: normals,
+            target: _target,
+            part: 'vessel.handle',
+          ),
+        );
       }
     }
     for (final f in faces.skip(vesselStart)) {

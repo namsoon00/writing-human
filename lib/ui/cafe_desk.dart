@@ -179,7 +179,7 @@ class CafeDeskBook extends StatelessWidget {
           if (!original || clothCover)
             Positioned.fill(
               child: Transform.translate(
-                offset: const Offset(0, 4),
+                offset: Offset(0, original ? 4 : 6),
                 child: const DecoratedBox(
                   decoration: BoxDecoration(
                     color: Color(0xff4f5946),
@@ -190,7 +190,7 @@ class CafeDeskBook extends StatelessWidget {
             ),
           Positioned.fill(
             child: Transform.translate(
-              offset: Offset(0, original && !clothCover ? 1 : 2),
+              offset: Offset(0, original && !clothCover ? 1 : 3),
               child: const DecoratedBox(
                 decoration: BoxDecoration(
                   color: Color(0xffcfc1a6),
@@ -227,9 +227,9 @@ class _Binding extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (notebook || left) {
       final strip = Rect.fromLTWH(
-        left ? 0 : size.width - 9,
+        left ? 0 : size.width - 15,
         0,
-        left ? 14 : 9,
+        left ? 14 : 15,
         size.height,
       );
       canvas.drawRect(

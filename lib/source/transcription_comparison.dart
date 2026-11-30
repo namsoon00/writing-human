@@ -29,6 +29,19 @@ class TranscriptionComparison {
   var _offset = 0;
   var _following = true;
 
+  bool isComplete(String written) {
+    if (_source.isEmpty) {
+      return _original.trim() == written.trim() && written.trim().isNotEmpty;
+    }
+    if (written.length < _source.length) return false;
+    final typed = _comparedCharacters(written);
+    if (typed.length < _source.length) return false;
+    for (var i = 0; i < _source.length; i++) {
+      if (typed[i].value != _source[i].value) return false;
+    }
+    return true;
+  }
+
   int sourceOffsetFor(String written) {
     _compare(written);
     return _offset;

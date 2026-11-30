@@ -17,12 +17,26 @@ extension CafeHomeGeometry on CafeWorld {
       CafeObjectKind.prop,
       CafePoint(x, y, z),
       () {
-        final w = wide ? .31 : .26, h = wide ? .145 : .17;
+        final w = wide ? .222 : .26, h = wide ? .107 : .17;
+        if (wide) {
+          _roundedSlab(
+            x - .015,
+            z,
+            .144,
+            .247,
+            top: y + .014,
+            thickness: .016,
+            radius: .012,
+            color: CafeWorld.dark,
+            surface: CafeSurface.walnut,
+          );
+        }
+        final foot = y + (wide ? .014 : 0);
         final points = [
-          CafePoint(x + .035, y, z + w / 2),
-          CafePoint(x + .035, y, z - w / 2),
-          CafePoint(x - .025, y + h, z - w / 2),
-          CafePoint(x - .025, y + h, z + w / 2),
+          CafePoint(x + .035, foot, z + w / 2),
+          CafePoint(x + .035, foot, z - w / 2),
+          CafePoint(x - .025, foot + h, z - w / 2),
+          CafePoint(x - .025, foot + h, z + w / 2),
         ];
         faces.add(
           CafeFace(
@@ -32,10 +46,10 @@ extension CafeHomeGeometry on CafeWorld {
             surface: CafeSurface.artwork,
             unlit: wide,
             textureCoordinates: [
-              Offset(0, (row + 1) / 3),
-              Offset(1, (row + 1) / 3),
-              Offset(1, row / 3),
-              Offset(0, row / 3),
+              Offset(0, (row + 1) / CafeWorld.letterRows),
+              Offset(1, (row + 1) / CafeWorld.letterRows),
+              Offset(1, row / CafeWorld.letterRows),
+              Offset(0, row / CafeWorld.letterRows),
             ],
           ),
         );
@@ -45,8 +59,8 @@ extension CafeHomeGeometry on CafeWorld {
             [
               top[1],
               top[0],
-              CafePoint(x - .085, y, z - w / 2),
-              CafePoint(x - .085, y, z + w / 2),
+              CafePoint(x - .085, foot, z - w / 2),
+              CafePoint(x - .085, foot, z + w / 2),
             ],
             const Color(0xffe0d5bd),
             doubleSided: true,
@@ -59,8 +73,8 @@ extension CafeHomeGeometry on CafeWorld {
       support: support,
       footprint: Rect.fromCenter(
         center: Offset(x - .025, z),
-        width: .12,
-        height: wide ? .31 : .26,
+        width: wide ? .145 : .12,
+        height: wide ? .247 : .26,
       ),
     );
   }

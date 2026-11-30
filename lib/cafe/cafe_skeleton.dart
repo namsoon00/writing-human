@@ -36,7 +36,7 @@ class CafeSkeleton {
       .517 - drop - .020 * (fold + seated * (1 - fold)) - .068 * desk;
   late final bob = moving == 0
       ? 0.0
-      : math.min(-.009 * moving, _supportHip - hipHeight);
+      : math.min(-.004 * moving, _supportHip - hipHeight);
   // Keep the hips as high as the current step allows. This avoids the
   // permanent crouch while both feet can still reach their contact points.
   late final _supportHip = [-1.0, 1.0]
@@ -52,8 +52,8 @@ class CafeSkeleton {
             math.sqrt(math.max(0, reach * reach - dx * dx - dz * dz));
       })
       .reduce(math.min);
-  late final sway = .012 * moving * math.sin(avatar.phase);
-  late final _pelvicYaw = -.063 * math.cos(avatar.phase) * moving;
+  late final sway = .009 * moving * math.sin(avatar.phase);
+  late final _pelvicYaw = -.045 * math.cos(avatar.phase) * moving;
   late final lean = -.019 * desk + .02 * math.sin(math.pi * fold);
   late final bend =
       -.19 * desk - .12 * math.sin(math.pi * fold) - .036 * moving;
@@ -96,10 +96,10 @@ class CafeSkeleton {
             ? -span / 2 + span * cycle / CafeBody.stance
             : span / 2 - span * CafeBody.ease(swing)) *
         weight;
-    var z = travel(moving);
-    var lift = .020 * math.pow(math.sin(math.pi * swing), 2) * moving;
+    var z = travel(CafeBody.ease(moving / .83));
+    var lift = .026 * math.pow(math.sin(math.pi * swing), 2) * moving;
     final stance = cycle / CafeBody.stance;
-    const heel = .135, toe = -.18;
+    const heel = .110, toe = -.150;
     var pitch =
         (stance < 1
             ? heel * (1 - CafeBody.ease(stance / .24)) +
@@ -112,7 +112,7 @@ class CafeSkeleton {
       final p = CafeBody.ease(
         (avatar.settleProgress - (goesFirst ? 0 : .5)) * 2,
       );
-      z = travel(avatar.settleFrom) * (1 - p);
+      z = travel(CafeBody.ease(avatar.settleFrom / .83)) * (1 - p);
       lift =
           .014 * math.sin(math.pi * p) +
           .015 *

@@ -89,6 +89,7 @@
   globalThis.writingCafeGpuCreate = canvas => {
     const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,depth:true,powerPreference:'high-performance'});
     if(!gl) return null;
+    const anisotropy=gl.getExtension('EXT_texture_filter_anisotropic');
     const shader=(type,source)=>{
       const s=gl.createShader(type); gl.shaderSource(s,source); gl.compileShader(s);
       if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
@@ -163,7 +164,7 @@
       gl.bindVertexArray(null);
     };
     const api={
-      texture(id,width,height,bytes,clamp){
+      texture(id,width,height,bytes,clamp,printedInk){
         const previous=textures.get(id);if(previous)gl.deleteTexture(previous);
         const t=gl.createTexture();textures.set(id,t);gl.bindTexture(gl.TEXTURE_2D,t);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
@@ -171,7 +172,12 @@
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,clamp?gl.CLAMP_TO_EDGE:gl.REPEAT);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,clamp?gl.CLAMP_TO_EDGE:gl.REPEAT);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+        if(printedInk && anisotropy){
+          const max=gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT);
+          gl.texParameterf(gl.TEXTURE_2D,anisotropy.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,max));
+        }
+        gl.generateMipmap(gl.TEXTURE_2D);
       },
       keepTextures(ids){for(const [key,t] of textures){if(!ids.includes(key)){gl.deleteTexture(t);textures.delete(key);}}},
       clear(){remove(statics);remove(dynamics);},

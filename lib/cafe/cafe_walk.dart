@@ -33,7 +33,9 @@ List<CafeCamera> cafeWalkRoute(List<CafeCamera> input, CafeWorld world) {
         0,
         b.position.z - a.position.z,
       ).length;
-      if (horizontal > .01 && (a.position.y - b.position.y).abs() > .01) {
+      if (!b.chairTransfer &&
+          horizontal > .01 &&
+          (a.position.y - b.position.y).abs() > .01) {
         final rising = a.position.y < b.position.y;
         final anchor = rising ? a : b;
         staged.add(

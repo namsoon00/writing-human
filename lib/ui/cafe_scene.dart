@@ -378,9 +378,9 @@ class _CafeSceneState extends State<CafeScene>
           source.trim().replaceAll(RegExp(r'\s+'), ' '),
           const Offset(54, 148),
           width: 660,
-          size: 59,
+          size: 62,
           lines: 3,
-          color: const Color(0xff38261c),
+          color: const Color(0xff2a1e15),
         );
         continue;
       }
@@ -452,15 +452,21 @@ class _CafeSceneState extends State<CafeScene>
       );
     }
     if (widget.deskWriting.isNotEmpty) {
+      // This atlas row covers one narrow notebook leaf. Lay out real
+      // character proportions in half the logical width of the landscape card.
+      drawing.save();
+      drawing.scale(2, 1);
       _paintAtlasText(
         drawing,
         widget.deskWriting.characters.take(220).join(),
-        const Offset(45, writingTop + 35),
-        width: 678,
-        size: 59,
+        const Offset(21, writingTop + 29),
+        width: 340,
+        size: 47,
         lines: 5,
-        color: const Color(0xff392c25),
+        lineHeight: 1.89,
+        color: const Color(0xff2b2019),
       );
+      drawing.restore();
     }
     final picture = recorder.endRecording();
     final image = await picture.toImage(768, CafeWorld.letterRows * 384);
@@ -484,6 +490,7 @@ class _CafeSceneState extends State<CafeScene>
     required double size,
     required int lines,
     required Color color,
+    double lineHeight = 1.50,
   }) {
     final painter = TextPainter(
       text: TextSpan(
@@ -492,7 +499,8 @@ class _CafeSceneState extends State<CafeScene>
           fontFamily: appFontFamily,
           fontFamilyFallback: appFontFallback,
           fontSize: size,
-          height: 1.50,
+          fontWeight: FontWeight.w600,
+          height: lineHeight,
           color: color,
         ),
       ),
@@ -708,7 +716,7 @@ class _CafeSceneState extends State<CafeScene>
           total = 0;
           for (var i = 1; i < route.length; i++) {
             final physical = (route[i].position - route[i - 1].position).length;
-            final length = physical > 1e-5 ? physical : .12;
+            final length = physical > 1e-5 ? physical : .24;
             lengths.add(length);
             total += length;
           }
@@ -729,16 +737,81 @@ class _CafeSceneState extends State<CafeScene>
     }
   }
 
+  static const _deskItems = [
+    ('desk.window.book', .029, Offset(33, 50)),
+    ('ritual.window.today', .064, Offset(20, -39)),
+    ('desk.window.sourceBook', .031, Offset(39, 26)),
+    ('desk.window.pen', .012, Offset(14, -10)),
+    ('desk.window.cup', .066, Offset(16, 5)),
+    ('desk.window.vase', .052, Offset(-14, -8)),
+    ('lamp.desk.window', .17, Offset(14, 9)),
+  ];
+  (CafeCamera, CafeWorld, Size)? _deskMarkerKey;
+  List<({String id, Offset point})> _deskMarkers = [];
+
+  List<Widget> _deskItemMarkers(CafeCamera camera, Size size) {
+    final world = widget.controller.world;
+    if (_deskMarkerKey != (camera, world, size)) {
+      _deskMarkerKey = (camera, world, size);
+      _deskMarkers = [];
+      for (final (id, height, offset) in _deskItems) {
+        final obj = world.objects[id];
+        if (obj == null) continue;
+        final center = CafeRenderer.project(
+          obj.pivot + CafePoint(0, height, 0),
+          camera,
+          size,
+        );
+        if (center == null) continue;
+        final point = center + offset;
+        if (point.dx < 15 ||
+            point.dx > size.width - 15 ||
+            point.dy < 112 ||
+            point.dy > size.height - 72 ||
+            _deskMarkers.any(
+              (mark) => (mark.point - point).distanceSquared < 900,
+            )) {
+          continue;
+        }
+        if (CafeRenderer.pick(center, camera, size, world)?.objectId == id) {
+          _deskMarkers.add((id: id, point: point));
+        }
+      }
+    }
+    return [
+      for (final marker in _deskMarkers)
+        Positioned(
+          left: marker.point.dx - 15,
+          top: marker.point.dy - 15,
+          width: 30,
+          height: 30,
+          child: Semantics(
+            label: world.objects[marker.id]!.label,
+            button: true,
+            child: GestureDetector(
+              key: ValueKey('cafe-desk-item-${marker.id}'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => widget.onItemActivated?.call(marker.id),
+              child: Center(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xc9fff4df),
+                    border: Border.all(color: const Color(0xb46d5138)),
+                  ),
+                  child: const SizedBox.square(dimension: 8),
+                ),
+              ),
+            ),
+          ),
+        ),
+    ];
+  }
+
   String? _nearbyDeskItem(Offset touch, CafeCamera camera, Size size) {
     final world = widget.controller.world;
     final candidates = <({String id, Offset point, double distance})>[];
-    for (final (id, height) in const [
-      ('desk.window.pen', .012),
-      ('desk.window.cup', .066),
-      ('desk.window.vase', .052),
-      ('desk.window.sourceBook', .031),
-      ('ritual.window.today', .064),
-    ]) {
+    for (final (id, height, _) in _deskItems) {
       final item = world.objects[id];
       if (item == null) continue;
       final center = CafeRenderer.project(
@@ -791,7 +864,8 @@ class _CafeSceneState extends State<CafeScene>
       dt: dt,
       walking:
           (route[segment].position.y - 1.62).abs() < .01 &&
-          (route[segment + 1].position.y - 1.62).abs() < .01,
+          (route[segment + 1].position.y - 1.62).abs() < .01 &&
+          (route[segment].position - route[segment + 1].position).length > .001,
     );
     if (travel.isCompleted) {
       route = [];
@@ -1222,6 +1296,15 @@ class _CafeSceneState extends State<CafeScene>
               ),
             ),
             ...markers,
+            if (c.atWindowDesk &&
+                widget.interactive &&
+                widget.onItemActivated != null &&
+                !looking &&
+                !widget.editing &&
+                !c.using &&
+                c.heldId == null &&
+                c.contextId == null)
+              ..._deskItemMarkers(camera, size),
             if (widget.deskAction case final action?)
               _deskButton(size, camera, action),
           ],

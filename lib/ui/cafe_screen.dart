@@ -2477,18 +2477,24 @@ class _CafeScreenState extends State<CafeScreen> {
                                         color: brandInk,
                                       ),
                                     ),
-                                  if (compactDesk) const SizedBox(width: 48),
                                   if (compactDesk)
-                                    IconButton(
+                                    TextButton(
                                       key: const ValueKey('cafe-stand'),
-                                      tooltip: '일어나 둘러보기',
                                       onPressed: showStand && !opening
                                           ? _standUp
                                           : null,
-                                      icon: const Icon(
-                                        Icons.directions_walk,
-                                        color: brandInk,
+                                      style: TextButton.styleFrom(
+                                        foregroundColor: brandInk,
+                                        backgroundColor: const Color(
+                                          0xd9faf5eb,
+                                        ),
+                                        minimumSize: const Size(88, 48),
+                                        shape: const StadiumBorder(),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                        ),
                                       ),
+                                      child: const Text('둘러보기'),
                                     )
                                   else
                                     IconButton(

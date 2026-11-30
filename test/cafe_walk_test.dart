@@ -90,6 +90,55 @@ void main() {
       }
     }
   });
+  test('A chair is entered from its side and lowered into from the front', () {
+    final c = CafeViewController();
+    addTearDown(c.dispose);
+    final w = c.world;
+    for (final id in [
+      'desk.window.chair',
+      'desk.windowMiddle.chair',
+      'quiet.chair',
+      'shared.chair.right.1',
+    ]) {
+      final chair = w.objects[id]!;
+      expect(c.visitChair(id), isTrue, reason: id);
+      final route = cafeWalkRoute([c.camera, ...c.journey], w);
+      final front = route[route.length - 2].position;
+      final offset = front - chair.pivot;
+      final forward = CafePoint(math.sin(chair.yaw), 0, -math.cos(chair.yaw));
+      final right = CafePoint(math.cos(chair.yaw), 0, math.sin(chair.yaw));
+      expect(c.destination!.chairTransfer, isTrue, reason: id);
+      expect(front.y, 1.62);
+      expect(offset.dot(forward), inInclusiveRange(.209, .291));
+      expect(offset.dot(right).abs(), lessThan(.0001));
+      expect(
+        route
+            .take(route.length - 3)
+            .any(
+              (step) => (step.position - chair.pivot).dot(right).abs() > .38,
+            ),
+        isTrue,
+      );
+      expect(
+        route.where(
+          (step) =>
+              step.position.y == 1.62 &&
+              (step.position - chair.pivot).dot(forward).abs() < .12 &&
+              (step.position - chair.pivot).dot(right).abs() < .28,
+        ),
+        isEmpty,
+      );
+      c.updateCamera(c.destination!);
+      c.finishTravel();
+      c.stand();
+      final exit = cafeWalkRoute([c.camera, ...c.journey], w);
+      expect(exit[1].chairTransfer, isTrue);
+      expect(exit[1].position.y, 1.62);
+      expect(w.canStand(exit.last.position), isTrue);
+      c.updateCamera(CafeCamera.entrance);
+      c.finishTravel();
+    }
+  });
   test('Retargeting or cancelling a seat walk uses the current position', () {
     final c = CafeViewController();
     addTearDown(c.dispose);

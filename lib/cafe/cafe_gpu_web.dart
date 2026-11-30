@@ -21,6 +21,7 @@ extension type _Gpu(JSObject _) implements JSObject {
     JSNumber h,
     JSUint8Array bytes,
     JSBoolean clamp,
+    JSBoolean printedInk,
   );
   external void clear();
   external void keepTextures(JSAny? ids);
@@ -137,6 +138,7 @@ class _SurfaceState extends State<_Surface> {
                   p.letterAtlas,
                   ...p.framedArt,
                 ].contains(source).toJS,
+                identical(source, p.letterAtlas).toJS,
               );
               uploaded.add(source);
             }

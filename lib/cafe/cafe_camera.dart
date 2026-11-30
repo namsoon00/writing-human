@@ -27,6 +27,7 @@ class CafeCamera {
     this.yaw = 0,
     this.pitch = -.06,
     this.lens = 1,
+    this.chairTransfer = false,
   });
   static const entrance = CafeCamera(
     position: CafePoint(0, 1.62, 0),
@@ -35,6 +36,7 @@ class CafeCamera {
   );
   final CafePoint position;
   final double yaw, pitch, lens;
+  final bool chairTransfer;
   bool get isFinite =>
       position.isFinite &&
       yaw.isFinite &&

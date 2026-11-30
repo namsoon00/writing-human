@@ -148,9 +148,9 @@ extension _CozyAvatar on CafeAvatar {
         CafePoint(0, .02 * skeleton.fold, 0);
     var wrist = skeleton.torsoPoint(
       CafePoint(
-        s * (.190 + .014 * skeleton.moving),
+        s * (.188 + .009 * skeleton.moving),
         .491 + .008 * swing.abs(),
-        -.012 + swing * .054,
+        -.012 + swing * .047,
       ),
     );
     final frame = use, obj = object;
@@ -615,19 +615,43 @@ List<CafeFace> _makeCozyHead() {
     slices: 12,
     rings: 7,
   );
-  m.tube(
-    [
-      _p(-.041, -.060, .177),
-      _p(-.024, -.071, .187),
-      _p(0, -.074, .190),
-      _p(.024, -.069, .187),
-      _p(.041, -.058, .177),
-    ],
-    [.0013, .0023, .0027, .0023, .0013],
-    const Color(0xff875134),
-    'mouth',
-    sides: 6,
-  );
+  // Follow the cheek curve with a narrow mark on the skin. A separate lip
+  // tube extended beyond the face in profile.
+  CafePoint smile(int i, double side) {
+    final t = i / 24 * 2 - 1;
+    final x = .041 * t;
+    final y =
+        -.071 +
+        .013 * t * t +
+        .0015 * t +
+        side * (.0006 + .00125 * (1 - t * t));
+    final z =
+        .183 * math.sqrt(1 - math.pow(x / .205, 2) - math.pow(y / .213, 2));
+    return _p(x, y, z + .00035);
+  }
+
+  for (var i = 0; i < 24; i++) {
+    final points = [
+      smile(i, -1),
+      smile(i + 1, -1),
+      smile(i + 1, 1),
+      smile(i, 1),
+    ];
+    m.patch(
+      points,
+      const Color(0xff875134),
+      'mouth',
+      normals: points
+          .map(
+            (p) => CafePoint(
+              p.x / (.205 * .205),
+              p.y / (.213 * .213),
+              p.z / (.183 * .183),
+            ).normalized,
+          )
+          .toList(),
+    );
+  }
   _cozyHair(m);
   return m.faces;
 }

@@ -432,17 +432,46 @@ class CafeViewController extends ChangeNotifier {
         pitch: pitch,
       );
 
+  CafePoint? _chairRecovery;
+  String? get _currentChair {
+    final selected = seat;
+    return activeChairId ??
+        (selected == null ? null : world.defaultChairId(selected));
+  }
+
   CafePoint get _origin {
     if (resting) return world.targetApproach(_restTarget);
     if (seat != null) {
-      return activeChairId == null
+      final chair = _currentChair;
+      return chair == null
           ? world.targetApproach(CafeTarget.forSeat(seat!))
-          : world.chairApproach(activeChairId!);
+          : world.chairApproach(chair);
     }
-    if (!world.canStand(camera.position) && _departure != null) {
-      return world.targetApproach(_departure!);
+    if (!world.canStand(camera.position)) {
+      if (_chairRecovery case final recovery?) return recovery;
+      if (_departure case final departure?) {
+        return world.targetApproach(departure);
+      }
     }
     return camera.position;
+  }
+
+  List<CafeCamera> _chairExit() {
+    final chair = _currentChair;
+    if (chair == null) return [];
+    final steps = world.chairAccess(chair).firstOrNull;
+    if (steps == null) return [];
+    final yaw = world.objects[chair]!.yaw;
+    return [
+      CafeCamera(
+        position: steps.last,
+        yaw: yaw,
+        pitch: -.10,
+        chairTransfer: true,
+      ),
+      for (final p in steps.reversed.skip(1))
+        CafeCamera(position: p, yaw: yaw, pitch: -.10),
+    ];
   }
 
   bool visitChair(String id) {
@@ -456,12 +485,38 @@ class CafeViewController extends ChangeNotifier {
       return false;
     }
     final next = target.seat;
-    final approach = chairId == null
-        ? world.targetApproach(target)
-        : world.chairApproach(chairId);
-    final origin = _origin;
-    final path = world.path(origin, approach);
+    final chair = chairId ?? (next == null ? null : world.defaultChairId(next));
+    final exit = _chairExit();
+    final origin = exit.lastOrNull?.position ?? _origin;
+    final approach = world.targetApproach(target);
+    List<CafePoint> path;
+    List<CafePoint> entry = [];
+    if (chair == null) {
+      path = world.path(origin, approach);
+    } else {
+      path = [];
+      final lanes = world.chairAccess(chair).toList()
+        ..sort(
+          (a, b) =>
+              (a.first - origin).length.compareTo((b.first - origin).length),
+        );
+      for (final lane in lanes) {
+        path = world.path(origin, lane.first);
+        if (path.isNotEmpty) {
+          entry = lane;
+          break;
+        }
+      }
+    }
     if (path.isEmpty) return false;
+    if (exit.isEmpty &&
+        (_currentChair != null ||
+            (_chairRecovery != null && !world.canStand(camera.position)))) {
+      // A saved chair can be surrounded by furniture. Resume at the nearest
+      // clear approach without animating a move through the obstruction.
+      camera = _facing(origin, world.targetAnchor(target));
+    }
+    _chairRecovery = entry.firstOrNull ?? exit.lastOrNull?.position;
     _departure = resting
         ? _restTarget
         : seat == null
@@ -471,17 +526,30 @@ class CafeViewController extends ChangeNotifier {
     strolling = false;
     resting = false;
     final gaze = world.targetAnchor(target);
+    final sitting = next == null
+        ? null
+        : world.seatedCamera(next, chairId: chair);
     journey = [
-      if (seat != null) _facing(origin, gaze),
+      ...exit,
+      if (seat != null && exit.isEmpty) _facing(origin, gaze),
       for (final p in path) _facing(p, gaze),
-      if (next != null) world.seatedCamera(next, chairId: chairId),
+      for (final p in entry.skip(1)) _facing(p, gaze),
+      if (sitting != null && entry.isNotEmpty)
+        CafeCamera(position: entry.last, yaw: sitting.yaw, pitch: -.10),
+      if (sitting != null)
+        CafeCamera(
+          position: sitting.position,
+          yaw: sitting.yaw,
+          pitch: sitting.pitch,
+          chairTransfer: entry.isNotEmpty,
+        ),
       if (target == CafeTarget.bench) CafeCamera.gardenRest,
       if (target == CafeTarget.meditation) CafeCamera.meditation,
       if (target == CafeTarget.trailRest) CafeCamera.trailRest,
       if (target == CafeTarget.pond) _facing(approach, gaze, pitch: -.55),
     ];
     _pendingSeat = next;
-    _pendingChairId = chairId;
+    _pendingChairId = chair;
     activeChairId = null;
     seat = null;
     _begin();
@@ -494,11 +562,12 @@ class CafeViewController extends ChangeNotifier {
     if (using || heldId != null) return;
     final selected = seat;
     if (selected == null && !resting) return;
-    final p = activeChairId == null
-        ? world.targetApproach(
-            selected == null ? _restTarget : CafeTarget.forSeat(selected),
-          )
-        : world.chairApproach(activeChairId!);
+    final exit = _chairExit();
+    final p = exit.lastOrNull?.position ?? _origin;
+    if (_currentChair != null && exit.isEmpty) {
+      camera = CafeCamera(position: p, yaw: camera.yaw, pitch: -.10);
+    }
+    _chairRecovery = exit.lastOrNull?.position;
     _departure = selected == null ? _restTarget : CafeTarget.forSeat(selected);
     resting = false;
     strolling = false;
@@ -507,17 +576,26 @@ class CafeViewController extends ChangeNotifier {
     _pendingChairId = null;
     activeChairId = null;
     seat = null;
-    journey = [CafeCamera(position: p, yaw: camera.yaw, pitch: -.10)];
+    journey = exit.isEmpty
+        ? [CafeCamera(position: p, yaw: camera.yaw, pitch: -.10)]
+        : exit;
     _begin();
   }
 
   bool walkTo(CafePoint point) {
     if (using || heldId != null) return false;
     contextId = null;
-    final origin = _origin;
+    final exit = _chairExit();
+    final origin = exit.lastOrNull?.position ?? _origin;
     final target = CafePoint(point.x, 1.62, point.z);
     final path = world.path(origin, target);
     if (path.isEmpty) return false;
+    if (exit.isEmpty &&
+        (_currentChair != null ||
+            (_chairRecovery != null && !world.canStand(camera.position)))) {
+      camera = CafeCamera(position: origin, yaw: camera.yaw, pitch: -.10);
+    }
+    _chairRecovery = exit.lastOrNull?.position ?? _chairRecovery;
     _departure = resting
         ? _restTarget
         : seat == null
@@ -531,7 +609,8 @@ class CafeViewController extends ChangeNotifier {
     strolling = false;
     arrival = null;
     journey = [
-      if ((origin - camera.position).length > .1)
+      ...exit,
+      if (exit.isEmpty && (origin - camera.position).length > .1)
         CafeCamera(position: origin, yaw: camera.yaw, pitch: -.10),
       for (final p in path)
         CafeCamera(
@@ -625,6 +704,7 @@ class CafeViewController extends ChangeNotifier {
       bodyYaw = camera.yaw;
     }
     _departure = null;
+    _chairRecovery = null;
     resting = const {
       CafeTarget.bench,
       CafeTarget.meditation,
@@ -644,9 +724,11 @@ class CafeViewController extends ChangeNotifier {
     if (using || !dx.isFinite || !dy.isFinite) return;
     _travelDone?.complete(false);
     _travelDone = null;
-    if (travelling && !world.canStand(camera.position) && _departure != null) {
+    if (travelling &&
+        !world.canStand(camera.position) &&
+        (_chairRecovery != null || _departure != null)) {
       camera = CafeCamera(
-        position: world.targetApproach(_departure!),
+        position: _chairRecovery ?? world.targetApproach(_departure!),
         yaw: camera.yaw,
         pitch: camera.pitch,
       );
@@ -660,6 +742,7 @@ class CafeViewController extends ChangeNotifier {
     _pendingSeat = null;
     _pendingChairId = null;
     _departure = null;
+    _chairRecovery = null;
     destination = null;
     journey = [];
     arrival = null;

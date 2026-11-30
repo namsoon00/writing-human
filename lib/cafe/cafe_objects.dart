@@ -274,16 +274,57 @@ extension CafePersonalObjects on CafeWorld {
     );
   }
 
-  CafePoint chairApproach(String id) {
-    final chair = objects[id]!;
-    final back = CafePoint(-math.sin(chair.yaw), 0, math.cos(chair.yaw));
-    final right = CafePoint(math.cos(chair.yaw), 0, math.sin(chair.yaw));
-    for (final delta in [back * .65, right * .65, right * -.65, back * .85]) {
-      final p = chair.pivot + const CafePoint(0, 1.62, 0) + delta;
-      if (canStand(p)) return p;
-    }
-    return targetApproach(CafeTarget.forSeat(chair.seat!));
+  String? defaultChairId(CafeSeat seat) {
+    final id = _group(CafeTarget.forSeat(seat));
+    if (id == 'shared') return 'shared.chair.right.2';
+    final candidate = '$id.chair';
+    return objects[candidate]?.type == CafeItemType.chair ? candidate : null;
   }
+
+  /// Deliberate side steps reserve a narrower lane than normal walking.
+  /// The selected chair is tested in its own axes: its curved rail has
+  /// no material in front of the seat or past its widest side.
+  Iterable<List<CafePoint>> chairAccess(String id) sync* {
+    final chair = objects[id]!;
+    final right = CafePoint(math.cos(chair.yaw), 0, math.sin(chair.yaw));
+    final forward = CafePoint(math.sin(chair.yaw), 0, -math.cos(chair.yaw));
+    final pivot = chair.pivot + const CafePoint(0, 1.62, 0);
+    final others = obstacles
+        .where((r) => !chair.ownedObstacles.contains(r))
+        .map((r) => r.inflate(.105))
+        .toList();
+    bool clear(CafePoint a, CafePoint b) {
+      final steps = ((a - b).length / .045).ceil();
+      for (var i = 0; i <= steps; i++) {
+        final p = CafePoint.lerp(a, b, i / steps);
+        final point = Offset(p.x, p.z);
+        if (!walkBounds.deflate(.105).contains(point) ||
+            others.any((r) => r.contains(point))) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    for (final width in [.40, .49, .63]) {
+      for (final side in [right * width, right * -width]) {
+        final entry = pivot + side - forward * .55;
+        if (!canStand(entry)) continue;
+        for (final distance in [.26, .24, .29, .21]) {
+          final front = pivot + forward * distance;
+          final corner = front + side;
+          if (clear(entry, corner) && clear(corner, front)) {
+            yield [entry, corner, front];
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  CafePoint chairApproach(String id) =>
+      chairAccess(id).firstOrNull?.first ??
+      targetApproach(CafeTarget.forSeat(objects[id]!.seat!));
 
   bool _itemChanged(String id) {
     String? next = id;

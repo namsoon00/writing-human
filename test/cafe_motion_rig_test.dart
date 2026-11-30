@@ -34,6 +34,23 @@ void main() {
       }
     },
   );
+  test('A planted shoe holds its world position through a steady step', () {
+    const revolution = 2 * math.pi;
+    CafePoint ankle(double cycle) {
+      final a = CafeAvatar(
+        eye: CafeCamera(
+          position: CafePoint(0, 1.62, -cycle * CafeBody.gaitLength),
+        ),
+        yaw: 0,
+        phase: cycle * revolution,
+        stride: 1,
+      );
+      return a.origin + a.skeleton.legs[1].ankle;
+    }
+
+    expect(ankle(.19).z, closeTo(ankle(.39).z, .002));
+  });
+
   test('Seated hands reach the tabletop and both feet reach the floor', () {
     final a = CafeAvatar(
       eye: const CafeCamera(position: CafePoint(0, 1.18, 0)),

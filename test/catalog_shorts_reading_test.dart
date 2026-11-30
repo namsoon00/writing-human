@@ -61,6 +61,8 @@ void main() {
 
     final attribution = find.text('판본과 출처');
     await tester.ensureVisible(attribution);
+    await tester.pumpAndSettle();
+    expect(attribution.hitTestable(), findsOneWidget);
     await tester.tap(attribution);
     await tester.pumpAndSettle();
     final source = find.byType(SelectableText);

@@ -74,7 +74,8 @@ String? passageIllustration(String text, String citation) {
       _springFarm,
     '메밀꽃 필 무렵'
         when citation.endsWith(' · 달빛 아래 메밀밭') &&
-            words.contains('메밀꽃') &&
+            (words.contains('메밀꽃') ||
+                words.contains('메밀밭') && words.contains('꽃')) &&
             (words.contains('달빛') || words.contains('달의숨소리')) =>
       _buckwheat,
     '이상한 나라의 앨리스'

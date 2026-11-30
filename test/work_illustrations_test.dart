@@ -67,7 +67,10 @@ void main() {
     final moon = WikisourceWork.reviewed[2584]!.citation;
     expect(passageIllustration('한낮의 여름장이 쓸쓸했다.', moon), isNull);
     expect(
-      passageIllustration('달빛 아래 메밀꽃이 하얗게 피었다.', '$moon · 달빛 아래 메밀밭'),
+      passageIllustration(
+        '달빛 아래 메밀 밭에 꽃이 소금을 뿌린 듯 하얗게 피었다.',
+        '$moon · 달빛 아래 메밀밭',
+      ),
       endsWith('passage-buckwheat-moon.webp'),
     );
     final alice = translatedNovels.first.citation;

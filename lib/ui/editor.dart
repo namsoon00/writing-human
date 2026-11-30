@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../cafe/cafe_home.dart';
 import '../cafe/cafe_space.dart';
 import '../data/model.dart';
+import '../source/original_scene.dart';
 import '../source/transcription_comparison.dart';
 import '../source/page_originals.dart';
 import 'notebook_reflection.dart';
@@ -21,6 +22,7 @@ import 'handwriting_strokes.dart';
 import 'writing_sound.dart';
 import 'pencil_marks.dart';
 import 'transcription_reference.dart';
+import 'transcription_scene_note.dart';
 import 'cafe_reading.dart';
 import 'transcription_guide.dart';
 import 'editable_geometry.dart';
@@ -45,6 +47,7 @@ class PageEditor extends StatefulWidget {
     this.onHighlight,
     this.paperTool = PaperTool.writing,
     this.keyboardOverlap = 0,
+    this.keyboardActive = false,
     this.cafeFocus = false,
     this.deskPen = CafeDeskPen.fountain,
     this.onCafeFreePage,
@@ -70,6 +73,7 @@ class PageEditor extends StatefulWidget {
   final List<RegisteredOriginal> originals;
   final RegisteredOriginal? guidedOriginal;
   final double keyboardOverlap;
+  final bool keyboardActive;
   final ({int offset, int request})? reveal;
   final int? startAtTopRequest;
   @override
@@ -87,6 +91,19 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
   TranscriptionComparison? _progressComparison;
   Object? _progressKey;
   TranscriptionProgress? _progress;
+  (String, String, int?, int?)? _sceneKey;
+  OriginalScene? _scene;
+
+  OriginalScene? _contextFor(RegisteredOriginal original) {
+    final range = original.writingRange;
+    final key = (original.text, original.citation, range?.start, range?.end);
+    if (key != _sceneKey) {
+      _sceneKey = key;
+      _scene = OriginalScene.forOriginal(original);
+    }
+    return _scene;
+  }
+
   List<PagePassage> get _passages => PagePassage.afterEdit(
     widget.page.text,
     text.text,
@@ -666,7 +683,9 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         final hasChosenGuide = source?.canTranscribe == true;
         final scaler = MediaQuery.textScalerOf(context);
         final keyboardVisible =
-            overlap > 0 || MediaQuery.viewInsetsOf(context).bottom > 0;
+            widget.keyboardActive ||
+            overlap > 0 ||
+            MediaQuery.viewInsetsOf(context).bottom > 0;
         final selection = text.selection;
         final showInlineGuide =
             !widget.cafeFocus &&
@@ -692,6 +711,40 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         final minimumReferenceHeight = widget.cafeFocus
             ? 0.0
             : kMinInteractiveDimension;
+        final sourceWidth = widget.cafeFocus
+            ? constraints.maxWidth - sourcePadding.horizontal
+            : constraints.maxWidth - writingMargins.horizontal;
+        final quote = source?.text
+            .substring(
+              source.writingRange?.start ?? 0,
+              source.writingRange?.end,
+            )
+            .trimLeft();
+        final referenceLines = widget.cafeFocus
+            ? (keyboardVisible ? 1 : 2)
+            : keyboardVisible
+            ? 3
+            : 4;
+        double referenceFor(double height, int lines) =>
+            TranscriptionReference.heightForText(
+              style: referenceStyle,
+              scaler: scaler,
+              maxLines: lines,
+              minimumHeight: minimumReferenceHeight,
+              availableHeight: math.max(0, height),
+              // Longer originals use the full scroll viewport without
+              // laying out the whole passage to size the panel.
+              text: widget.cafeFocus || (quote?.length ?? 0) <= 300
+                  ? quote
+                  : null,
+              width: sourceWidth,
+            );
+
+        final typingWithReference =
+            !widget.cafeFocus && keyboardVisible && hasChosenGuide && !complete;
+        final typingReferenceHeight = typingWithReference
+            ? referenceFor(paperHeight - lineHeight, 3)
+            : 0.0;
         var visiblePadding = padding.copyWith(
           top: !widget.cafeFocus && hasChosenGuide && keyboardVisible
               ? math.min(
@@ -703,12 +756,14 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
               : padding.top,
           bottom: overlap > 0 ? 12 : padding.bottom,
         );
-        if (!widget.cafeFocus && hasChosenGuide && keyboardVisible) {
-          // Use the paper margins first when a short viewport has room for a
-          // line of writing and the reference, but little space around them.
-          final marginBudget =
-              paperHeight - lineHeight - minimumReferenceHeight;
-          if (marginBudget >= 0 && marginBudget < visiblePadding.vertical) {
+        if (typingWithReference) {
+          // Reserve a complete writing line and the available source lines
+          // before using the remaining space for the paper's margins.
+          final marginBudget = math.max(
+            0.0,
+            paperHeight - lineHeight - typingReferenceHeight,
+          );
+          if (marginBudget < visiblePadding.vertical) {
             final bottom = math.min(visiblePadding.bottom, marginBudget);
             visiblePadding = visiblePadding.copyWith(
               top: marginBudget - bottom,
@@ -741,37 +796,10 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
               : math.max(minimumReferenceHeight, paperHeight * .34),
           spaceBelowWriting,
         );
-        final sourceWidth = widget.cafeFocus
-            ? constraints.maxWidth - sourcePadding.horizontal
-            : constraints.maxWidth - writingMargins.horizontal;
-        final quote = source?.text
-            .substring(
-              source.writingRange?.start ?? 0,
-              source.writingRange?.end,
-            )
-            .trimLeft();
-        final referenceLines = widget.cafeFocus
-            ? (keyboardVisible ? 1 : 2)
-            : keyboardVisible
-            ? 3
-            : 4;
-        double referenceFor(double height, int lines) =>
-            TranscriptionReference.heightForText(
-              style: referenceStyle,
-              scaler: scaler,
-              maxLines: lines,
-              minimumHeight: minimumReferenceHeight,
-              availableHeight: math.max(0, height),
-              // Longer originals use the full scroll viewport without
-              // laying out the whole passage to size the panel.
-              text: widget.cafeFocus || (quote?.length ?? 0) <= 300
-                  ? quote
-                  : null,
-              width: sourceWidth,
-            );
-
         final referenceHeight = !hasChosenGuide || showInlineGuide || complete
             ? 0.0
+            : typingWithReference
+            ? typingReferenceHeight
             : referenceFor(
                 referenceBudget - sourcePadding.vertical,
                 referenceLines,
@@ -780,6 +808,22 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             !complete &&
             (progress?.total ?? 0) > 0 &&
             spaceBelowWriting - referenceHeight >= progressHeight;
+        final sceneBudget = math.min(
+          scaler.scale(90),
+          spaceBelowWriting -
+              referenceHeight -
+              (showProgress ? progressHeight : 0),
+        );
+        final scene =
+            !widget.cafeFocus &&
+                !keyboardVisible &&
+                !complete &&
+                source != null &&
+                sceneBudget >= 54
+            ? _contextFor(source)
+            : null;
+        final showScene =
+            scene != null && (scene.hasContext || scene.illustration != null);
         final canCenter =
             !widget.cafeFocus &&
             hasChosenGuide &&
@@ -1049,7 +1093,10 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
               child: Padding(padding: sourcePadding, child: reference),
             ),
           );
-        } else if (reference != null || showProgress || showCompletion) {
+        } else if (reference != null ||
+            showProgress ||
+            showCompletion ||
+            showScene) {
           sourceBook = Padding(
             padding: writingMargins,
             child: DecoratedBox(
@@ -1077,6 +1124,18 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                       ),
                     ),
                   ?reference,
+                  if (showScene)
+                    ConstrainedBox(
+                      key: const ValueKey('notebook-passage-scene'),
+                      constraints: BoxConstraints(maxHeight: sceneBudget),
+                      child: SingleChildScrollView(
+                        primary: false,
+                        child: TranscriptionSceneNote(
+                          scene: scene,
+                          showHeading: false,
+                        ),
+                      ),
+                    ),
                   if (showCompletion)
                     TextFieldTapRegion(
                       child: Wrap(

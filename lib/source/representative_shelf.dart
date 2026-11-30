@@ -82,6 +82,22 @@ const _koreanScenes = <int, _KoreanScene>{
 
 String? representativeKoreanPreview(int id) => _koreanScenes[id]?.description;
 
+({String title, String description})? representativeKoreanScene(
+  String text,
+  String citation,
+) {
+  for (final work in representativeKoreanWorks) {
+    final scene = _koreanScenes[work.pageId];
+    if (scene != null &&
+        citation == '${work.citation} · 발췌 · ${scene.label}' &&
+        text.contains(scene.start) &&
+        (scene.end == null || text.contains(scene.end!))) {
+      return (title: work.title, description: scene.description);
+    }
+  }
+  return null;
+}
+
 NovelPassage? representativeKoreanPassage(int id, List<String> paragraphs) {
   final scene = _koreanScenes[id];
   if (scene == null) return null;

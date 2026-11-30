@@ -45,6 +45,17 @@ class OriginalScene {
       return OriginalScene(title, scene, illustration);
     }
 
+    if (representativeKoreanScene(passage, original.citation) case (
+      title: final title,
+      description: final description,
+    )) {
+      return OriginalScene(
+        title,
+        description,
+        passageIllustration(passage, original.citation),
+      );
+    }
+
     final title = originalWritingTitle(original);
     final illustration = passageIllustration(passage, original.citation);
     if (illustration != null && passage.trim() == unwrittenLines) {

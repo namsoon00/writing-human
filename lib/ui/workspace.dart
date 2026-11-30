@@ -2959,6 +2959,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                           }
                         },
                         keyboardOverlap: focus ? 0 : keyboardOverlap,
+                        keyboardActive: !focus && typing,
                         startAtTopRequest:
                             _firstPageView?.pageId == currentPage.id
                             ? _firstPageView?.request

@@ -6,6 +6,7 @@ import 'book_details.dart';
 import 'original_photo.dart';
 import 'paper.dart';
 import 'reading_details.dart';
+import 'work_illustration.dart';
 
 class OriginalListItem extends StatelessWidget {
   const OriginalListItem({
@@ -18,11 +19,12 @@ class OriginalListItem extends StatelessWidget {
     this.showDivider = false,
     this.indexCard = false,
     this.photoId,
+    this.illustration,
   });
 
   final WritingStyle style;
   final String title;
-  final String? subtitle, photoId, preview;
+  final String? subtitle, photoId, preview, illustration;
   final VoidCallback? onTap;
   final bool showDivider, indexCard;
 
@@ -147,6 +149,9 @@ class OriginalListItem extends StatelessWidget {
               thumbnailSize: const Size(46, 68),
             ),
           ),
+        ] else if (illustration case final asset?) ...[
+          const SizedBox(width: 9),
+          WorkIllustration(asset, width: 58, height: 58),
         ],
         const SizedBox(width: 9),
         const Icon(CupertinoIcons.chevron_right, color: brandInk, size: 14),

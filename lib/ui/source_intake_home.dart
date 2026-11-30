@@ -2,7 +2,9 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../source/wikisource_preview.dart';
+import '../source/work_illustrations.dart';
 import 'paper.dart';
+import 'work_illustration.dart';
 
 class SourceIntakeHome extends StatelessWidget {
   const SourceIntakeHome({
@@ -56,7 +58,18 @@ class SourceIntakeHome extends StatelessWidget {
               contentPadding: const EdgeInsets.symmetric(horizontal: 8),
               title: Text(work.title, style: titleStyle),
               subtitle: Text(work.author, style: const TextStyle(color: muted)),
-              trailing: const Icon(CupertinoIcons.chevron_right, size: 15),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  WorkIllustration(
+                    reviewedWorkIllustration(work),
+                    width: 54,
+                    height: 45,
+                  ),
+                  const SizedBox(width: 6),
+                  const Icon(CupertinoIcons.chevron_right, size: 15),
+                ],
+              ),
               onTap: enabled ? () => onWork(work) : null,
             ),
             const Divider(height: 1, color: line),
@@ -169,55 +182,52 @@ class _FeaturedWork extends StatelessWidget {
           onTap: onPressed,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-            child: LayoutBuilder(
-              builder: (context, constraints) => Stack(
-                children: [
-                  if (constraints.maxWidth >= 235 &&
-                      MediaQuery.textScalerOf(context).scale(16) <= 20)
-                    const PositionedDirectional(
-                      top: 0,
-                      end: 0,
-                      child: Image(
-                        image: AssetImage('assets/images/source-azalea.webp'),
-                        width: 82,
-                        height: 69,
-                        fit: BoxFit.contain,
-                        excludeFromSemantics: true,
-                      ),
-                    ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(end: 78),
-                        child: Text(
-                          work.title,
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                      ),
-                      Text(work.author, style: const TextStyle(color: muted)),
-                      const SizedBox(height: 10),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: Text(
-                              featuredSourceStanzas.first,
-                              style: const TextStyle(color: ink, height: 1.5),
-                            ),
+                          Text(
+                            work.title,
+                            style: Theme.of(context).textTheme.titleLarge,
                           ),
-                          const SizedBox(width: 4),
-                          const Icon(
-                            CupertinoIcons.chevron_right,
-                            size: 15,
-                            color: brandInk,
+                          Text(
+                            work.author,
+                            style: const TextStyle(color: muted),
                           ),
                         ],
                       ),
-                    ],
-                  ),
-                ],
-              ),
+                    ),
+                    WorkIllustration(
+                      reviewedWorkIllustration(work),
+                      width: 82,
+                      height: 54,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        featuredSourceStanzas.first,
+                        style: const TextStyle(color: ink, height: 1.5),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(
+                      CupertinoIcons.chevron_right,
+                      size: 15,
+                      color: brandInk,
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
         ),

@@ -144,3 +144,17 @@ Use case: photorealistic-natural. Asset type: exterior garden color texture seen
 고정 시드로 원본 합성 소리를 만든다. 외부 녹음·음원은 사용하지 않았다.
 `assets/audio/cafe-bell.wav`(5초), `cafe-tea.wav`(2.2초), `cafe-water.wav`(8초)는
 22,050Hz·16bit·mono WAV다. 종과 차는 직접 누를 때, 물소리는 직접 켤 때만 재생한다.
+
+## 작품 둘러보기 삽화
+
+기본 ImageGen 도구에서 만든 투명 그림을 288px 이내 WebP로 줄여 번들에 넣었다.
+〈별 헤는 밤〉은 남빛 하늘에 별과 가을 언덕을, 〈봄봄〉은 봄 밭과 초가를 그렸다.
+
+- [별 헤는 밤](../assets/images/source-starry-night.webp)
+- [봄봄](../assets/images/source-spring-farm.webp)
+
+도구에 입력한 프롬프트
+
+> An original miniature watercolor vignette for Yun Dong-ju’s Korean poem 별 헤는 밤. A small crescent of dusty indigo night sky with tiny uneven gold and ivory stars and the vague silhouette of an autumn hill below. Three or four stars must remain visible at tiny 44px UI display. Translucent rough-edged watercolor wash softens out into real transparent alpha from all four edges. Quiet Korean literary pocket anthology printed illustration, a restrained pigment palette matching an ivory paper screen. No solid rectangle or painted label, no neon, no typography, no words, no frame, no photographed paper. Single isolated vignette centered with a little transparent margin, nearly square silhouette.
+
+> An original miniature watercolor vignette for Kim Yu-jeong's Korean rural novella 봄봄. Small 1930s Korean spring farm scene in muted watercolor: sloping ridges of freshly worked earth, one tiny straw-roof farmhouse among pale apricot blossoms, hazy low green hills. No people, no modern objects. Earthy cream, faded olive and ochre, decorative pocket-book marginal illustration that reads even at 44px. Rough natural brush edges taper to actual transparent alpha around a compact nearly square silhouette. Single isolated vignette centered, with transparent space around it, no background field, no text, no frame, no photographed paper.

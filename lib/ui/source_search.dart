@@ -15,6 +15,7 @@ import '../source/source_intake.dart';
 import '../source/novel_passages.dart';
 import '../source/shorts_excerpts.dart';
 import '../source/wikisource_preview.dart';
+import '../source/work_illustrations.dart';
 import 'cafe_reading.dart';
 import 'original_list_item.dart';
 import 'paper.dart';
@@ -299,6 +300,7 @@ typedef _BundledNovel = ({
   String citation,
   List<NovelPassage> passages,
   String details,
+  String illustration,
 });
 
 class _SourceSearchState extends State<_SourceSearch> {
@@ -1083,6 +1085,7 @@ class _SourceSearchState extends State<_SourceSearch> {
               citation: excerpt.citation,
               passages: [NovelPassage(excerpt.label, excerpt.text)],
               details: '하루 한 줄 필사',
+              illustration: excerpt.illustration,
             ),
         for (final novel in translatedNovels)
           if (matches(novel.title, novel.author) &&
@@ -1095,6 +1098,7 @@ class _SourceSearchState extends State<_SourceSearch> {
               citation: novel.citation,
               passages: novel.passages,
               details: '소설',
+              illustration: translatedWorkIllustration(novel),
             ),
       ],
     ];
@@ -1232,6 +1236,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                     key: ValueKey(entry.key),
                     title: entry.title,
                     excerpt: passages.first.text,
+                    illustration: entry.illustration,
                     subtitle:
                         '${entry.author} · ${entry.details} · 구절 ${passages.length}개',
                     showDivider: index > 0,
@@ -1250,6 +1255,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                   key: ValueKey('wikisource-work-${work.pageId}'),
                   title: work.title,
                   excerpt: work.catalogInfo?.excerpt,
+                  illustration: reviewedWorkIllustration(work),
                   subtitle: _workDetails(work, excerpts: true),
                   showDivider: index > 0,
                   onTap: _importing ? null : () => _selectCatalogWork(work),
@@ -1266,6 +1272,7 @@ class _SourceSearchState extends State<_SourceSearch> {
     required String title,
     required String subtitle,
     required String? excerpt,
+    required String illustration,
     required bool showDivider,
     required VoidCallback? onTap,
   }) => widget.forDesk
@@ -1274,6 +1281,7 @@ class _SourceSearchState extends State<_SourceSearch> {
           title: title,
           subtitle: subtitle,
           excerpt: excerpt,
+          illustration: illustration,
           onTap: onTap,
         )
       : OriginalListItem(
@@ -1282,6 +1290,7 @@ class _SourceSearchState extends State<_SourceSearch> {
           title: title,
           subtitle: subtitle,
           preview: excerpt,
+          illustration: illustration,
           indexCard: true,
           showDivider: showDivider,
           onTap: onTap,

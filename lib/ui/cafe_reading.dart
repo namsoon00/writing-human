@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'cafe_desk.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
+import 'work_illustration.dart';
 
 PageRoute<T> cafeReadingRoute<T>(
   WidgetBuilder builder, {
@@ -168,11 +169,12 @@ class CafeShelfWork extends StatelessWidget {
     super.key,
     required this.title,
     required this.subtitle,
+    required this.illustration,
     this.excerpt,
     this.onTap,
   });
 
-  final String title, subtitle;
+  final String title, subtitle, illustration;
   final String? excerpt;
   final VoidCallback? onTap;
 
@@ -190,11 +192,9 @@ class CafeShelfWork extends StatelessWidget {
         onTap: onTap,
         child: Row(
           children: [
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 12),
-              child: ExcludeSemantics(
-                child: Icon(Icons.menu_book_outlined, color: Color(0xff627056)),
-              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: WorkIllustration(illustration, width: 42, height: 42),
             ),
             Expanded(
               child: Padding(

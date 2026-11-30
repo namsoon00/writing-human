@@ -547,7 +547,8 @@ void main() {
       expectAnchored();
       expect(field.controller!.value, composing);
 
-      expect(find.byKey(const ValueKey('cafe-desk-citation')), findsOneWidget);
+      expect(find.byKey(const ValueKey('cafe-desk-citation')), findsNothing);
+      expect(find.byType(TranscriptionSceneNote), findsNothing);
       expect(find.byType(TranscriptionReference), findsOneWidget);
       await tester.enterText(editor, '창가에서 고른 문장을 쓴다.');
       await tester.pumpAndSettle();
@@ -556,6 +557,7 @@ void main() {
       expect(library.records.length, before.records.length + 1);
       final saved = library.activePage!;
       expect(saved.passages.single.source, source.text);
+      expect(saved.passages.single.citation, source.citation);
       expect(saved.text, '창가에서 고른 문장을 쓴다.');
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();

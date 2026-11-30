@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../data/model.dart';
+import '../source/original_scene.dart';
 import 'cafe_desk.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
+import 'transcription_scene_note.dart';
 import 'work_illustration.dart';
 
 PageRoute<T> cafeReadingRoute<T>(
@@ -96,12 +99,14 @@ const cafeReadingText = TextStyle(
 Future<bool> showCafeOriginal(
   BuildContext context, {
   required String title,
-  required String text,
-  required String citation,
+  required RegisteredOriginal original,
   required bool showRoom,
   String backLabel = '책상',
   bool canWrite = false,
 }) async {
+  final text = original.text;
+  final citation = original.citation;
+  final scene = OriginalScene.forOriginal(original);
   final shortNote =
       text.characters.length <= 140 && '\n'.allMatches(text).length < 3;
   final route = cafeReadingRoute<bool>(
@@ -138,6 +143,14 @@ Future<bool> showCafeOriginal(
                       style: const TextStyle(color: muted, height: 1.55),
                     ),
                   ],
+                  if (scene != null && scene.hasContext)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: TranscriptionSceneNote(
+                        scene: scene,
+                        showHeading: scene.heading != title,
+                      ),
+                    ),
                 ],
               ),
             ),

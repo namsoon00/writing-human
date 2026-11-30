@@ -1141,16 +1141,6 @@ class _OriginalTextState extends State<_OriginalText> {
     return LayoutBuilder(
       builder: (context, box) {
         final scene = _scene;
-        final sceneNote = scene != null && !widget.editing && !widget.selecting
-            ? TranscriptionSceneNote.fit(
-                context,
-                scene,
-                width: box.maxWidth - 8,
-                maxHeight: double.infinity,
-                showHeading:
-                    scene.heading != originalWritingTitle(widget.original),
-              )
-            : null;
         final focus = widget.editing
             ? null
             : widget.match?.start ?? mark?.start;
@@ -1210,10 +1200,14 @@ class _OriginalTextState extends State<_OriginalText> {
                 ),
               if (widget.footer case final footer?)
                 Padding(padding: const EdgeInsets.only(top: 24), child: footer),
-              if (sceneNote != null)
+              if (scene != null && !widget.editing && !widget.selecting)
                 Padding(
                   padding: const EdgeInsets.only(top: 16),
-                  child: sceneNote,
+                  child: TranscriptionSceneNote(
+                    scene: scene,
+                    showHeading:
+                        scene.heading != originalWritingTitle(widget.original),
+                  ),
                 ),
             ],
           ),

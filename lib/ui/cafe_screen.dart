@@ -767,8 +767,11 @@ class _CafeScreenState extends State<CafeScreen> {
       write = await showCafeOriginal(
         context,
         title: source.title,
-        text: source.text,
-        citation: source.citation,
+        original: RegisteredOriginal(
+          'cafe-preview',
+          source.text,
+          citation: source.citation,
+        ),
         showRoom: true,
         canWrite:
             !roomLoading &&

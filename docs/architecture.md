@@ -467,11 +467,9 @@ SQLite v13은 쪽에 선택 필드 `original_slip`을 추가한다. 쪽지를 �
 `OriginalScene`은 연결 원문의 본문·출처·선택 범위만 읽는다. 쇼츠 구절은 본문과
 출처가 모두 일치할 때 일러스트와 상황 설명을 찾고, 다른 자료에는 알려진 장면이나
 본문에서 확인할 수 있는 앞 문장과 소재를 사용한다. 분석은 로컬에서 동작하며 저장
-형식이나 필사 비교에 관여하지 않는다. `TranscriptionSceneNote`는 실제 글씨 크기에
-맞춰 높이를 잰다. 전체 설명이 들어가지 않으면 제목과 삽화 없이 짧은 설명을
-표시한다. 설명에 쓸 맥락이 있을 때만 필요에 따라 원문 표시 줄을 줄여
-입력과 원문을 각각 한 줄 이상 확보한다.
-`SourceReading`에서 본문과 출처를 읽은 뒤 전체 설명을 확인할 수 있다.
+형식이나 필사 비교에 관여하지 않는다. `SourceReading`과 카페 원문 읽기는
+본문과 출처 아래에 `TranscriptionSceneNote`를 배치한다. `PageEditor`는
+입력 공간을 확보한 뒤 원문 줄 높이에 맞춰 `TranscriptionReference`를 배치한다.
 
 직접 고른 원문의 ID는 `WritingPage.guidedOriginalId`로 저장한다. SQLite v11에서
 nullable 컬럼을 추가하고 웹·백업 JSON과 동기화에서도 선택 필드로 유지한다.

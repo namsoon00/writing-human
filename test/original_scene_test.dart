@@ -4,6 +4,7 @@ import 'package:writing_human/data/model.dart';
 import 'package:writing_human/source/original_scene.dart';
 import 'package:writing_human/source/shorts_excerpts.dart';
 import 'package:writing_human/ui/editor.dart';
+import 'package:writing_human/ui/source_reading.dart';
 import 'package:writing_human/ui/transcription_scene_note.dart';
 
 void main() {
@@ -71,78 +72,91 @@ void main() {
     );
   });
 
-  testWidgets('the scene follows the reference in both writing layouts', (
-    tester,
-  ) async {
-    final excerpt = shortsExcerpts[3];
-    final original = RegisteredOriginal(
-      excerpt.id,
-      excerpt.text,
-      citation: '${excerpt.citation} · ${excerpt.label}',
-    );
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    tester.view.viewInsets = const FakeViewPadding(bottom: 290);
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetViewInsets);
+  testWidgets(
+    'both writing layouts show the passage and keep context in reading',
+    (tester) async {
+      final excerpt = shortsExcerpts[3];
+      final original = RegisteredOriginal(
+        excerpt.id,
+        excerpt.text,
+        citation: '${excerpt.citation} · ${excerpt.label}',
+      );
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 290);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
 
-    final body = find.byKey(const ValueKey('page-text'));
-    final quote = find.byKey(const ValueKey('transcription-reference'));
-    final scene = find.byType(TranscriptionSceneNote);
-    for (final cafe in [false, true]) {
+      final body = find.byKey(const ValueKey('page-text'));
+      final quote = find.byKey(const ValueKey('transcription-reference'));
+      final scene = find.byType(TranscriptionSceneNote);
+      for (final cafe in [false, true]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              resizeToAvoidBottomInset: false,
+              body: Padding(
+                padding: const EdgeInsets.only(bottom: 290),
+                child: PageEditor(
+                  key: ValueKey(cafe),
+                  page: WritingPage(
+                    id: 'p',
+                    recordId: 'r',
+                    number: 1,
+                    guidedOriginalId: original.id,
+                  ),
+                  originals: [original],
+                  cafeFocus: cafe,
+                  onChanged: (_, _, _, _, _) {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(scene, findsNothing);
+        expect(quote, findsOneWidget);
+        expect(
+          tester.getTopLeft(quote).dy,
+          greaterThanOrEqualTo(tester.getBottomLeft(body).dy),
+        );
+        await tester.enterText(body, '지난 일');
+        await tester.pumpAndSettle();
+        expect(tester.widget<TextField>(body).controller!.text, '지난 일');
+        expect(scene, findsNothing);
+        expect(tester.takeException(), isNull);
+        if (cafe) {
+          await tester.tap(quote);
+          await tester.pumpAndSettle();
+          expect(find.text(excerpt.scene), findsOneWidget);
+          expect(find.text(original.citation), findsOneWidget);
+        }
+      }
+
+      tester.view.resetViewInsets();
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            resizeToAvoidBottomInset: false,
-            body: Padding(
-              padding: const EdgeInsets.only(bottom: 290),
-              child: PageEditor(
-                key: ValueKey(cafe),
-                page: WritingPage(
-                  id: 'p',
-                  recordId: 'r',
-                  number: 1,
-                  guidedOriginalId: original.id,
-                ),
-                originals: [original],
-                cafeFocus: cafe,
-                onChanged: (_, _, _, _, _) {},
-              ),
+            body: SourceReading(
+              originals: [original],
+              initialOriginalId: original.id,
+              transcribeLabel: '필사하기',
             ),
           ),
         ),
       );
       await tester.pumpAndSettle();
+      expect(find.text(excerpt.scene), findsOneWidget);
       expect(
-        find.text(excerpt.scene).evaluate().length +
-            find.text(excerpt.scenePreview).evaluate().length,
-        1,
+        find.descendant(of: scene, matching: find.byType(Image)),
+        findsOneWidget,
       );
-      expect(
-        tester.getBottomLeft(scene).dy,
-        lessThanOrEqualTo(tester.getTopLeft(quote).dy),
-      );
-      if (cafe) {
-        expect(
-          tester.getTopLeft(quote).dy,
-          greaterThanOrEqualTo(tester.getBottomLeft(body).dy),
-        );
-      } else {
-        expect(
-          tester.getBottomLeft(body).dy,
-          lessThanOrEqualTo(tester.getTopLeft(scene).dy),
-        );
-      }
-      await tester.enterText(body, '지난 일');
-      await tester.pumpAndSettle();
-      expect(tester.widget<TextField>(body).controller!.text, '지난 일');
-      expect(tester.takeException(), isNull);
-    }
-  });
+    },
+  );
 
   testWidgets(
-    'a small writing surface keeps the short scene and the original',
+    'a small writing surface keeps the original and preserves composing text',
     (tester) async {
       final excerpt = shortsExcerpts.first;
       final original = RegisteredOriginal(
@@ -180,15 +194,12 @@ void main() {
 
       final body = find.byKey(const ValueKey('page-text'));
       final quote = find.byKey(const ValueKey('transcription-reference'));
-      final preview = find.text(excerpt.scenePreview);
-      expect(preview, findsOneWidget);
+      final scene = find.byType(TranscriptionSceneNote);
+      expect(scene, findsNothing);
+      expect(quote, findsOneWidget);
       expect(
         tester.getBottomLeft(body).dy,
-        lessThan(tester.getTopLeft(preview).dy),
-      );
-      expect(
-        tester.getBottomLeft(preview).dy,
-        lessThan(tester.getTopLeft(quote).dy),
+        lessThanOrEqualTo(tester.getTopLeft(quote).dy),
       );
       await tester.showKeyboard(body);
       const composing = TextEditingValue(
@@ -198,7 +209,8 @@ void main() {
       );
       tester.testTextInput.updateEditingValue(composing);
       await tester.pumpAndSettle();
-      expect(preview, findsOneWidget);
+      expect(scene, findsNothing);
+      expect(quote, findsOneWidget);
       expect(tester.widget<TextField>(body).controller!.value, composing);
       expect(tester.takeException(), isNull);
     },

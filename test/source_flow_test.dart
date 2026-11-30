@@ -95,15 +95,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(reading, findsOneWidget);
       expect(sourceField, findsNothing);
-      expect(find.text('새 원문 찾기').hitTestable(), findsOneWidget);
+      expect(find.text('원문 목록').hitTestable(), findsOneWidget);
+      expect(find.text('새 원문 찾기'), findsNothing);
       final add = find.widgetWithText(FilledButton, '원문 담기');
       expect(add.hitTestable(), findsOneWidget);
-      expect(
-        tester.getTopLeft(add).dy -
-            tester.getBottomLeft(find.text('담은 원문이 없어요.')).dy,
-        inInclusiveRange(0, 20),
-      );
-      await tester.tap(find.text('새 원문 찾기'));
+      await tester.tap(add);
+      await settleSourceSheets(tester);
+      expect(find.text('사진 찍기').hitTestable(), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('source-search-direct')));
       await settleSourceSheets(tester);
       expect(find.text('작품 제목이나 작가'), findsOneWidget);
       bool hasInkMark(String label) => tester
@@ -123,6 +122,9 @@ void main() {
       expect(store.writes, 0);
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
       await settleSourceSheets(tester);
+      expect(find.byType(SourceImportSheet), findsOneWidget);
+      await tester.tap(closeIn(find.byType(SourceImportSheet)));
+      await settleSourceSheets(tester);
       expect(reading, findsOneWidget);
       expect(find.byType(SourceImportSheet), findsNothing);
       expect(find.byType(AlertDialog), findsNothing);
@@ -131,7 +133,7 @@ void main() {
   );
 
   testWidgets(
-    'The footer opens the current original and still offers the list',
+    'The footer always opens the list and the quote opens the current original',
     (tester) async {
       const first = RegisteredOriginal('guided', '햇빛이 책장에 내려앉았다.');
       const second = RegisteredOriginal('other', '정오에 종소리가 울렸다.');
@@ -160,15 +162,21 @@ void main() {
       final before = input.value;
       final writes = store.writes;
 
+      tester.view.viewInsets = const FakeViewPadding(bottom: 290);
+      await tester.showKeyboard(bodyField);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('transcription-reference')));
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      expect(find.text('필사 원문'), findsOneWidget);
+      expect(reading, findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(input.value, before);
+
       await tester.tap(place);
       await tester.pumpAndSettle();
-      expect(readingText, findsOneWidget);
-      expect(
-        tester.widget<Text>(readingText).textSpan!.toPlainText(),
-        first.text,
-      );
-      await tester.tap(find.byTooltip('원문 목록'));
-      await tester.pumpAndSettle();
+      expect(readingText, findsNothing);
       expect(find.text(first.text).hitTestable(), findsOneWidget);
       expect(find.byKey(const ValueKey('other')).hitTestable(), findsOneWidget);
       expect(find.text('원문 담기').hitTestable(), findsOneWidget);
@@ -188,13 +196,7 @@ void main() {
 
       await tester.tap(place);
       await tester.pumpAndSettle();
-      expect(readingText, findsOneWidget);
-      expect(
-        tester.widget<Text>(readingText).textSpan!.toPlainText(),
-        first.text,
-      );
-      await tester.tap(find.byTooltip('원문 목록'));
-      await tester.pumpAndSettle();
+      expect(readingText, findsNothing);
       await tester.tap(find.text('원문 담기'));
       await tester.pumpAndSettle();
       expect(find.text('직접 쓰기').hitTestable(), findsOneWidget);
@@ -254,10 +256,19 @@ void main() {
       await tester.tap(confirm);
       await settleSourceSheets(tester);
       expect(reading, findsOneWidget);
+      expect(readingText, findsNothing);
+      expect(find.text('원문을 담았어요.'), findsOneWidget);
+      final saved = store.data.activeRecord!.originals.single;
+      final item = find.byKey(ValueKey(saved.id));
+      expect(item.hitTestable(), findsOneWidget);
+      await tester.tap(item);
+      await tester.pumpAndSettle();
       expect(
         tester.widget<Text>(readingText).textSpan!.toPlainText(),
-        '고쳐서 보관할 문장',
+        saved.text,
       );
+      await tester.tap(closeIn(reading));
+      await tester.pumpAndSettle();
       expect(store.data.activeRecord!.originals.single.text, '고쳐서 보관할 문장');
       expect(store.data.activePageId, 'p');
       expect(body.value, before);
@@ -278,7 +289,19 @@ void main() {
       await openDirectSourceEntry(tester);
       await tester.enterText(sourceField, '지금 옮겨 쓰고 싶은 문장');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('필사하기'));
+      final start = find.byKey(const ValueKey('source-save-and-write'));
+      store.fail = true;
+      await tester.tap(start);
+      await settleSourceSheets(tester);
+      expect(
+        tester.widget<TextField>(sourceField).controller!.text,
+        '지금 옮겨 쓰고 싶은 문장',
+      );
+      expect(store.data.activeRecord!.originals, isEmpty);
+      expect(store.data.pages, hasLength(1));
+
+      store.fail = false;
+      await tester.tap(start);
       await settleSourceSheets(tester);
       final original = store.data.activeRecord!.originals.single;
       expect(reading, findsNothing);
@@ -336,10 +359,8 @@ void main() {
       tester.view.resetViewInsets();
       await settleSourceSheets(tester);
       expect(reading, findsOneWidget);
-      expect(
-        tester.widget<Text>(readingText).textSpan!.toPlainText(),
-        '다른 책에 보관할 원문',
-      );
+      expect(readingText, findsNothing);
+      expect(find.text('‘담을 책’에 담았어요.'), findsOneWidget);
       expect(store.data.books.first.originals, isEmpty);
       expect(store.data.books.last.originals.single.text, '다른 책에 보관할 원문');
       expect(store.data.books.last.originals.single.citation, '원문 12쪽');

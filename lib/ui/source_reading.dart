@@ -32,12 +32,11 @@ class SourceReading extends StatefulWidget {
     required this.transcribeLabel,
     this.match,
     this.initialOriginalId,
+    this.revealOriginalId,
     this.bookTitle,
     this.previousCitations = const [],
-    this.onReadOriginal,
     this.style = const WritingStyle(),
     this.onRegister,
-    this.onFind,
     this.writingLocations = const {},
     this.onTranscribe,
     this.onExtractPhoto,
@@ -52,12 +51,10 @@ class SourceReading extends StatefulWidget {
   final List<RegisteredOriginal> originals;
   final String transcribeLabel;
   final OriginalMatch? match;
-  final String? initialOriginalId, bookTitle;
+  final String? initialOriginalId, revealOriginalId, bookTitle;
   final List<String> previousCitations;
-  final ValueChanged<String>? onReadOriginal;
   final WritingStyle style;
   final Future<RegisteredOriginal?> Function()? onRegister;
-  final Future<RegisteredOriginal?> Function()? onFind;
   final Map<String, ({Passage passage, bool marked})> writingLocations;
   final ValueChanged<RegisteredOriginal>? onTranscribe;
   final Future<RegisteredOriginal?> Function(RegisteredOriginal)?
@@ -81,7 +78,9 @@ class SourceReading extends StatefulWidget {
 
 class _SourceReadingState extends State<SourceReading> {
   late String? selectedId = widget.initialOriginalId;
+  late String? _recentlySavedId = widget.revealOriginalId;
   final searchField = TextEditingController();
+  final _listScroll = ScrollController();
   final searchFocus = FocusNode(debugLabel: 'saved original search');
   String query = '';
   final reflectionField = TextEditingController();
@@ -137,7 +136,6 @@ class _SourceReadingState extends State<SourceReading> {
       selectedId = id;
       _openedFromList = fromList;
     });
-    widget.onReadOriginal?.call(id);
   }
 
   void _showList() {
@@ -160,30 +158,24 @@ class _SourceReadingState extends State<SourceReading> {
     });
   }
 
-  Future<void> _register({bool find = false}) async {
+  Future<void> _register() async {
     searchFocus.unfocus();
-    final registered = await (find ? widget.onFind! : widget.onRegister!)();
+    final registered = await widget.onRegister!();
     if (!mounted || registered == null) return;
-    markedOnly = false;
-    _open(
-      widget.originals
-              .where(
-                (item) =>
-                    item.id == registered.id ||
-                    (item.text == registered.text &&
-                        item.citation == registered.citation &&
-                        item.photoId == registered.photoId),
-              )
-              .firstOrNull
-              ?.id ??
-          registered.id,
-    );
+    searchField.clear();
+    setState(() {
+      query = '';
+      markedOnly = false;
+      _recentlySavedId = registered.id;
+    });
+    if (_listScroll.hasClients) _listScroll.jumpTo(0);
   }
 
   @override
   void dispose() {
     _autosave?.cancel();
     searchField.dispose();
+    _listScroll.dispose();
     searchFocus.dispose();
     reflectionField.dispose();
     reflectionFocus.dispose();
@@ -419,11 +411,6 @@ class _SourceReadingState extends State<SourceReading> {
               value: _OriginalAction.position,
               child: Text('필사 위치 고르기'),
             ),
-          if (widget.onRegister != null)
-            const PopupMenuItem(
-              value: _OriginalAction.register,
-              child: Text('원문 담기'),
-            ),
           if (widget.onEdit != null)
             const PopupMenuItem(
               value: _OriginalAction.edit,
@@ -437,34 +424,18 @@ class _SourceReadingState extends State<SourceReading> {
         ],
         onSelected: (action) => switch (action) {
           _OriginalAction.position => setState(() => _choosingPosition = true),
-          _OriginalAction.register => _register(),
           _OriginalAction.edit => _editOriginal(original, originalPanelColor),
           _OriginalAction.delete => _delete(original),
         },
       );
 
-  Widget _findNewOriginal() => TextButton.icon(
-    key: const ValueKey('originals-find-new'),
-    onPressed: saving ? null : () => _register(find: true),
-    icon: const Icon(CupertinoIcons.search, size: 17),
-    label: const Text('새 원문 찾기'),
-  );
-
   Widget _emptyLibrary() => Center(
     child: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text('담은 원문이 없어요.', textAlign: TextAlign.center),
-          const SizedBox(height: 12),
-          if (widget.onRegister != null)
-            FilledButton.icon(
-              onPressed: saving ? null : _register,
-              icon: const Icon(CupertinoIcons.plus, size: 16),
-              label: const Text('원문 담기'),
-            ),
-          if (widget.onFind != null) _findNewOriginal(),
-        ],
+      child: Text(
+        widget.onRegister == null
+            ? '담은 원문이 없어요.'
+            : '담은 원문이 없어요. 위에서 원문을 담아 보세요.',
+        textAlign: TextAlign.center,
       ),
     ),
   );
@@ -577,6 +548,9 @@ class _SourceReadingState extends State<SourceReading> {
             .indexed
             .toList()
           ..sort((a, b) {
+            final firstSaved = a.$2.id == _recentlySavedId;
+            final secondSaved = b.$2.id == _recentlySavedId;
+            if (firstSaved != secondSaved) return firstSaved ? -1 : 1;
             final byDate = (b.$2.registeredAt ?? 0).compareTo(
               a.$2.registeredAt ?? 0,
             );
@@ -713,34 +687,16 @@ class _SourceReadingState extends State<SourceReading> {
                                   !original.canTranscribe &&
                                   original.citation.trim().isNotEmpty
                             ? original.citation
+                            : original == null
+                            ? '원문 목록'
                             : '원문',
-                        fontSize: original == null ? 27 : 22,
+                        fontSize: 22,
                       ),
                     ),
-                    if (original == null &&
-                        widget.originals.isNotEmpty &&
-                        widget.onRegister != null)
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: MediaQuery.sizeOf(context).width * .42,
-                        ),
-                        child: TextButton.icon(
-                          onPressed: saving ? null : _register,
-                          icon: const Icon(CupertinoIcons.plus, size: 16),
-                          label: const Text(
-                            '원문 담기',
-                            textAlign: TextAlign.center,
-                          ),
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                          ),
-                        ),
-                      ),
                     if (original != null &&
                         !editing &&
                         !_choosingPosition &&
                         (widget.onSetPosition != null ||
-                            widget.onRegister != null ||
                             widget.onEdit != null ||
                             widget.onDelete != null))
                       _originalMenu(original),
@@ -764,20 +720,27 @@ class _SourceReadingState extends State<SourceReading> {
                       ),
                     ),
                   ),
+                if (original == null &&
+                    (bookTitle.isNotEmpty || widget.onRegister != null))
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          bookTitle,
+                          style: const TextStyle(color: muted, fontSize: 14),
+                        ),
+                      ),
+                      if (widget.onRegister != null)
+                        FilledButton.icon(
+                          key: const ValueKey('original-list-register'),
+                          onPressed: saving ? null : _register,
+                          icon: const Icon(CupertinoIcons.plus, size: 16),
+                          label: const Text('원문 담기'),
+                        ),
+                    ],
+                  ),
                 if (searching) ...[
                   const SizedBox(height: 10),
-                  if (bookTitle.isNotEmpty) ...[
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        bookTitle,
-                        style: const TextStyle(color: muted, fontSize: 14),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
                   const Divider(color: Color(0xffa58e70), height: 1),
                   const Divider(color: Color(0xffd1bda1), height: 5),
                   const SizedBox(height: 7),
@@ -873,7 +836,22 @@ class _SourceReadingState extends State<SourceReading> {
                       ? _emptyLibrary()
                       : CustomScrollView(
                           key: const PageStorageKey('saved-original-list'),
+                          controller: _listScroll,
                           slivers: [
+                            if (pattern == null &&
+                                !markedOnly &&
+                                visibleOriginals.firstOrNull?.$2.id ==
+                                    _recentlySavedId &&
+                                _recentlySavedId != null)
+                              SliverToBoxAdapter(
+                                child: Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: Semantics(
+                                    liveRegion: true,
+                                    child: const Text('원문을 담았어요.'),
+                                  ),
+                                ),
+                              ),
                             SliverToBoxAdapter(
                               child: ConstrainedBox(
                                 constraints: const BoxConstraints(
@@ -987,7 +965,7 @@ class _SourceReadingState extends State<SourceReading> {
   }
 }
 
-enum _OriginalAction { position, register, edit, delete }
+enum _OriginalAction { position, edit, delete }
 
 class _OriginalText extends StatefulWidget {
   const _OriginalText({

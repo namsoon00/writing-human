@@ -37,9 +37,9 @@ void main() {
     final field = find.byKey(const ValueKey('page-text'));
     final example = find.byKey(const ValueKey('first-writing-example'));
     expect(example, findsOneWidget);
-    final importSource = find.text('필사할 글 가져오기');
+    final importSource = find.text('원문 목록');
     expect(importSource.hitTestable(), findsOneWidget);
-    expect(tester.widget<Text>(importSource).style!.fontSize, 14);
+    expect(tester.widget<Text>(importSource).style!.fontSize, 16);
     expect(
       tester.getSize(find.byKey(const ValueKey('writing-originals'))).height,
       greaterThanOrEqualTo(48),
@@ -568,7 +568,7 @@ void main() {
       );
       await tester.pumpWidget(WritingHumanApp(store: store));
       await tester.pumpAndSettle();
-      for (final label in ['책장', '원문', '쓰기 도구']) {
+      for (final label in ['책장', '원문 목록', '쓰기 도구']) {
         final menu = find.text(label).hitTestable();
         expect(tester.widget<Text>(menu).style!.fontSize, 16);
       }

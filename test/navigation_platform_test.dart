@@ -19,8 +19,6 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('writing-originals')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('원문 목록'));
-      await tester.pumpAndSettle();
       await tester.tap(find.text('종이 위에 문장을 씁니다.'));
       await tester.pumpAndSettle();
       expect(

@@ -107,8 +107,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   int _revealRequest = 0;
   ({String pageId, int request})? _firstPageView;
   int _firstPageRequest = 0;
-  final _originalByPage = <String, String>{};
-  final _originalByVolume = <({String? bookId, String? recordId}), String>{};
 
   late final SourceIntake _intake = widget.sourceIntake ?? createSourceIntake();
   StreamSubscription<void>? _incomingEvents;
@@ -456,8 +454,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       _paperTool = PaperTool.writing;
 
       _cafeFocus = null;
-      _originalByPage.clear();
-      _originalByVolume.clear();
       _bookLeaf = null;
       _reveal = null;
       _firstPageView = null;
@@ -479,8 +475,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       if (fresh && !userFresh && c.library.activePage != null) fresh = false;
       if (_accountLocked) {
         _cafeFocus = null;
-        _originalByPage.clear();
-        _originalByVolume.clear();
       }
       if (_accountLocked || _leafBook == null) _bookLeaf = null;
       if (_accountLocked || _reveal?.pageId != page.id) _reveal = null;
@@ -548,15 +542,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       );
     });
     editorFocus.requestFocus();
-  }
-
-  bool _leaveGuidedDraft(String pageId) {
-    if (_guidedDraft?.page.id != pageId) return false;
-    setState(() {
-      _guidedDraft = null;
-      _dismissedExamplePage = pageId;
-    });
-    return true;
   }
 
   Widget _firstWritingExamplePreview(WritingStyle style) {
@@ -1462,7 +1447,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     Future<bool> Function(SourceImportResult)? onSaveExtraction,
     Future<bool> Function(SourceImportResult)? onSaveOriginal,
     Future<bool> Function(SourceImportResult)? onSaveTranscription,
-    bool initialSearch = false,
     String? bookId,
     bool allowUnbound = true,
   }) async {
@@ -1494,7 +1478,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               onSaveExtraction: onSaveExtraction,
               onSaveOriginal: onSaveOriginal,
               onSaveTranscription: onSaveTranscription,
-              initialSearch: initialSearch,
               initialPhotoRegion: extractFrom?.photoRegion,
               style: style,
               shared: shared != null,
@@ -1516,7 +1499,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     String? bookId,
     WritingPage? selectedPage,
     SourcePhoto? initialPhoto,
-    bool initialSearch = false,
   }) async {
     if (_sourceBusy || _accountLocked || !_canLeaveInput()) return null;
     final owner = c;
@@ -1551,7 +1533,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
       final result = await _reviewOriginal(
         initialPhoto: initialPhoto,
-        initialSearch: initialSearch,
         bookId: bookId,
         allowUnbound: selectedPage != null,
         onSaveOriginal: (result) async {
@@ -1574,12 +1555,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             original: original,
           );
           if (!saved || !mounted || c != owner || _accountLocked) return false;
-          setState(() {
-            _bookLeaf = null;
-            fresh = false;
-            userFresh = false;
-            _directPageChange++;
-          });
+          _showImportedTranscription();
           registered = original;
           transcriptionPageId = next.id;
           return true;
@@ -1647,36 +1623,56 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       }
       final SourceImportResult? result;
       RegisteredOriginal? registered;
+      String? transcriptionPageId;
+      final registeredAt = DateTime.now().millisecondsSinceEpoch;
+      final sharedPage = WritingPage(id: '$id-page', recordId: id, number: 1);
+      bool canSave() =>
+          mounted &&
+          c == owner &&
+          !_accountLocked &&
+          !owner.composing &&
+          page.id == selectedPage.id &&
+          !_isShareRegistered(shared);
+      RegisteredOriginal originalFor(SourceImportResult result) =>
+          RegisteredOriginal(
+            id,
+            result.text,
+            citation: result.citation,
+            registeredAt: registeredAt,
+            photoId: result.photoId,
+            photoRegion: result.photoRegion,
+            isFullPage: result.isFullPage,
+            photoLines: result.photoLines,
+          );
       try {
         result = await _reviewOriginal(
           shared: shared,
           bookId: book?.id,
           onSaveOriginal: (result) async {
-            if (!mounted ||
-                c != owner ||
-                _accountLocked ||
-                owner.composing ||
-                page.id != selectedPage.id ||
-                _isShareRegistered(shared)) {
-              return false;
-            }
+            if (!canSave()) return false;
             registered = await owner.saveNewOriginal(
               bookId: result.bookId,
-              page: result.bookId == null
-                  ? WritingPage(id: '$id-page', recordId: id, number: 1)
-                  : selectedPage,
-              original: RegisteredOriginal(
-                id,
-                result.text,
-                citation: result.citation,
-                registeredAt: DateTime.now().millisecondsSinceEpoch,
-                photoId: result.photoId,
-                photoRegion: result.photoRegion,
-                isFullPage: result.isFullPage,
-                photoLines: result.photoLines,
-              ),
+              page: result.bookId == null ? sharedPage : selectedPage,
+              original: originalFor(result),
             );
             return registered != null;
+          },
+          onSaveTranscription: (result) async {
+            if (!canSave()) return false;
+            final original = originalFor(result);
+            final saved = await owner.saveImportedTranscription(
+              draft: sharedPage,
+              bookId: result.bookId,
+              looseRecordId: selectedPage.recordId,
+              original: original,
+            );
+            if (!saved || !mounted || c != owner || _accountLocked) {
+              return false;
+            }
+            _showImportedTranscription();
+            registered = original;
+            transcriptionPageId = sharedPage.id;
+            return true;
           },
         );
       } on SourceIntakeException catch (error) {
@@ -1701,7 +1697,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         bookId: result.bookId,
         original: registered!,
         startWriting: result.startWriting,
-        transcriptionPageId: null,
+        transcriptionPageId: transcriptionPageId,
       ));
     } finally {
       _sourceBusy = false;
@@ -1762,6 +1758,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     }
   }
 
+  void _showImportedTranscription() => setState(() {
+    _bookLeaf = null;
+    fresh = false;
+    userFresh = false;
+    _directPageChange++;
+  });
+
   Future<void> _afterOriginalSave(
     WritingPage origin,
     _SavedOriginal saved,
@@ -1780,7 +1783,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         .firstOrNull;
     await _showOriginals(
       originalBook: destination,
-      openOriginalId: saved.original.id,
+      revealOriginalId: saved.original.id,
       unbound: saved.bookId == null,
     );
   }
@@ -1860,7 +1863,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   Future<void> _showOriginals({
     Book? bookDetails,
     Book? originalBook,
-    String? openOriginalId,
+    String? revealOriginalId,
     bool unbound = false,
   }) async {
     if (_readingSource || _sourceBusy || _accountLocked || !_canLeaveInput()) {
@@ -1899,23 +1902,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       return locations;
     }
 
-    Future<_SavedOriginal?> register({bool find = false}) => _registerOriginal(
-      initialSearch: find,
+    Future<_SavedOriginal?> register() => _registerOriginal(
       bookId: bookId,
       selectedPage: bookDetails == null ? selectedPage : null,
     );
 
     try {
       final available = originals();
-      final scope = (
-        bookId: bookId,
-        recordId: bookId == null ? selectedPage.recordId : null,
-      );
-      String? availableId(String? id) =>
-          available.any((item) => item.id == id) ? id : null;
-      final pageChoice = bookDetails == null
-          ? _originalByPage[selectedPage.id]
-          : null;
       final activeLink = bookDetails == null
           ? passageAt(
               pageOriginals(selectedPage, available),
@@ -1931,16 +1924,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           ? guideMatch ??
                 matchOriginal(available, selectedPage.text, selectedPage.extent)
           : null;
-      final guided =
-          activeLink?.original?.id ??
-          (bookDetails == null ? selectedPage.guidedOriginalId : null);
-      final initialId =
-          availableId(openOriginalId) ??
-          availableId(guided) ??
-          availableId(pageChoice) ??
-          match?.original.id ??
-          availableId(_originalByVolume[scope]);
-      if (initialId != null) _originalByVolume[scope] = initialId;
       _SavedOriginal? savedAfterPanel;
       bool openedWriting = false;
       late final MaterialPageRoute<RegisteredOriginal> route;
@@ -1954,42 +1937,31 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             previousCitations: bookDetails == null
                 ? selectedPage.originalCitations
                 : const [],
-            initialOriginalId: initialId,
+            revealOriginalId: revealOriginalId,
             match: match,
-            onReadOriginal: (id) {
-              if (!mounted || c != owner || _accountLocked) return;
-              _originalByVolume[scope] = id;
-              if (bookDetails == null) {
-                _originalByPage[selectedPage.id] = id;
-              }
-            },
             style: _paperStyle(selectedBook),
-            onFind: owner.saveError != null
-                ? null
-                : () async {
-                    final saved = await register(find: true);
-                    if (saved == null) return null;
-                    if (saved.bookId != bookId || saved.startWriting) {
-                      if (context.mounted &&
-                          ModalRoute.of(context)?.isCurrent == true) {
-                        savedAfterPanel = saved;
-                        Navigator.of(context).pop();
-                      }
-                      return null;
-                    }
-                    return saved.original;
-                  },
             onRegister: owner.saveError != null
                 ? null
                 : () async {
                     final saved = await register();
-                    if (saved == null) return null;
-                    if (saved.bookId != bookId || saved.startWriting) {
-                      if (context.mounted &&
-                          ModalRoute.of(context)?.isCurrent == true) {
-                        savedAfterPanel = saved;
-                        Navigator.of(context).pop();
-                      }
+                    if (saved == null ||
+                        !context.mounted ||
+                        ModalRoute.of(context)?.isCurrent != true) {
+                      return null;
+                    }
+                    if (saved.startWriting) {
+                      savedAfterPanel = saved;
+                      Navigator.of(context).pop();
+                      return null;
+                    }
+                    if (saved.bookId != bookId) {
+                      final title = owner.library.books
+                          .where((item) => item.id == saved.bookId)
+                          .firstOrNull
+                          ?.title;
+                      _sourceNotice(
+                        title == null ? '책 없이 담았어요.' : '‘$title’에 담았어요.',
+                      );
                       return null;
                     }
                     return saved.original;
@@ -2935,29 +2907,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                                       .guidedOriginalId,
                             )
                             .firstOrNull,
-                        onAddOriginal: navigationEnabled
-                            ? () => _showOriginals()
-                            : null,
-                        onRemoveOriginal: (id) {
-                          if (navigationEnabled &&
-                              !_editorComposing &&
-                              !c.composing &&
-                              page.id == currentPage.id) {
-                            if (!_leaveGuidedDraft(currentPage.id)) {
-                              c.detachOriginal(currentPage.id, id);
-                            }
-                          }
-                        },
-                        onWriteWithoutOriginal: () {
-                          if (navigationEnabled &&
-                              !_editorComposing &&
-                              !c.composing &&
-                              page.id == currentPage.id) {
-                            if (!_leaveGuidedDraft(currentPage.id)) {
-                              c.writeWithoutOriginal(currentPage.id);
-                            }
-                          }
-                        },
                         keyboardOverlap: focus ? 0 : keyboardOverlap,
                         keyboardActive: !focus && typing,
                         startAtTopRequest:
@@ -3032,10 +2981,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                             : _dismissWritingKeyboard,
                       )
                     : WritingFooter(
-                        offerSourceImport:
-                            !preview &&
-                            (example != null || originals.isEmpty) &&
-                            currentPage.originalCitations.isEmpty,
                         ornament: style.bookDetails.ornament,
                         onMenu: _menu,
                         paperTool: tool,

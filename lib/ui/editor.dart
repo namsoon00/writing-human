@@ -40,9 +40,6 @@ class PageEditor extends StatefulWidget {
     this.onEditingState,
     this.showFirstWritingHint = false,
     this.onFontSizeChanged,
-    this.onAddOriginal,
-    this.onRemoveOriginal,
-    this.onWriteWithoutOriginal,
     this.onEraseHighlight,
     this.onHighlight,
     this.paperTool = PaperTool.writing,
@@ -60,9 +57,7 @@ class PageEditor extends StatefulWidget {
   final FocusNode? focusNode;
   final bool showFirstWritingHint, cafeFocus;
   final CafeDeskPen deskPen;
-  final VoidCallback? onAddOriginal, onWriteWithoutOriginal;
   final VoidCallback? onFindOriginal, onCafeFreePage;
-  final ValueChanged<String>? onRemoveOriginal;
   final ValueChanged<double>? onFontSizeChanged;
   final void Function(bool focused, bool composing)? onEditingState;
   final WritingPage page;
@@ -192,42 +187,18 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
     focus.requestFocus();
   }
 
-  void _selectOriginal(PagePassage passage) {
-    if (_composing || widget.paperTool != PaperTool.writing) return;
-    text.selection = TextSelection.collapsed(
-      offset: passage.start.clamp(0, text.text.length),
-    );
-    focus.requestFocus();
-    _followWritingLine();
-  }
-
   Future<void> _showPageOriginals() async {
     if (_composing) return;
     focus.unfocus();
-    final passages = _passages;
-    final route = paperSheetRoute<PageOriginalChoice>(
-      (_) => PageOriginalsPanel(
-        passages: passages,
-        textLength: text.text.length,
-        style: widget.style,
-        selectedId: _activePassage?.id,
+    await Navigator.of(context).push<void>(
+      paperSheetRoute(
+        (_) => PageOriginalsPanel(
+          passages: _passages,
+          style: widget.style,
+          selectedId: _activePassage?.id,
+        ),
       ),
     );
-    final choice = await Navigator.of(context).push(route);
-    await route.completed;
-    if (!mounted || choice == null || _composing) return;
-    switch (choice.action) {
-      case PageOriginalAction.jump:
-        final passage = _passages.where((p) => p.id == choice.id).firstOrNull;
-        if (passage != null) _selectOriginal(passage);
-      case PageOriginalAction.remove:
-        if (choice.id != null) widget.onRemoveOriginal?.call(choice.id!);
-      case PageOriginalAction.add:
-        widget.onAddOriginal?.call();
-      case PageOriginalAction.free:
-        widget.onWriteWithoutOriginal?.call();
-        focus.requestFocus();
-    }
   }
 
   late final focus = widget.focusNode ?? FocusNode();

@@ -153,9 +153,11 @@ void main() {
     'Opening the current original returns directly to paper without an invented list parent',
     (tester) async {
       final store = await open(tester);
-      await tester.tap(find.byKey(const ValueKey('writing-originals')));
+      await tester.tap(find.byKey(const ValueKey('transcription-reference')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('source-open-writing')), findsOneWidget);
+      expect(find.text('필사 원문'), findsOneWidget);
+      expect(find.text(sourceA.text), findsOneWidget);
+      expect(find.byType(SourceReading), findsNothing);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(SourceReading), findsNothing);

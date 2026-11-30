@@ -33,7 +33,7 @@ typedef SourceImportResult = ({
   bool startWriting,
 });
 
-enum _ImportAction { search, share }
+enum _ImportAction { share }
 
 enum _PhotoAction { adjust, join, photoOnly, replace }
 
@@ -48,7 +48,6 @@ class SourceImportSheet extends StatefulWidget {
     this.onSaveExtraction,
     this.onSaveOriginal,
     this.onSaveTranscription,
-    this.initialSearch = false,
     this.initialPhotoRegion,
     this.initialCitation = '',
     this.shared = false,
@@ -68,7 +67,6 @@ class SourceImportSheet extends StatefulWidget {
   final Future<bool> Function(SourceImportResult)? onSaveExtraction;
   final Future<bool> Function(SourceImportResult)? onSaveOriginal;
   final Future<bool> Function(SourceImportResult)? onSaveTranscription;
-  final bool initialSearch;
   final List<double>? initialPhotoRegion;
   final bool shared, registration, allowUnbound;
   final Map<String, String> books;
@@ -118,7 +116,6 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
   bool get _hasIntakeHome =>
       widget.registration &&
       !widget.shared &&
-      !widget.initialSearch &&
       widget.initialPhoto == null &&
       widget.initialText.isEmpty &&
       widget.initialCitation.isEmpty &&
@@ -243,11 +240,6 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
   @override
   void initState() {
     super.initState();
-    if (widget.initialSearch) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _searchSources(closeOnCancel: true);
-      });
-    }
     if (widget.initialPhoto != null && widget.initialText.trim().isEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _extractPhoto();
@@ -304,10 +296,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     }
   }
 
-  Future<void> _searchSources({
-    bool closeOnCancel = false,
-    WikisourceWork? work,
-  }) async {
+  Future<void> _searchSources({WikisourceWork? work}) async {
     if (!_editable) return;
     FocusScope.of(context).unfocus();
     SourceImportResult? catalogResult;
@@ -371,10 +360,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       return;
     }
     if (!_editable) return;
-    if (choice == null) {
-      if (closeOnCancel) await _close();
-      return;
-    }
+    if (choice == null) return;
     final SourceSearchChoice(:text, :citation, :photo) = choice;
     if (!await _confirmSourceReplacement(
           text: photo == null ? text : '',
@@ -804,7 +790,11 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       photoRegion: photo == null ? null : photoRegion,
       startWriting: startWriting,
     );
-    if ((widget.onSaveExtraction ?? widget.onSaveOriginal) case final save?) {
+    final save =
+        widget.onSaveExtraction ??
+        (startWriting ? widget.onSaveTranscription : null) ??
+        widget.onSaveOriginal;
+    if (save != null) {
       FocusScope.of(context).unfocus();
       setState(() {
         _busy = true;
@@ -876,7 +866,6 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
   }
 
   Future<void> _import(_ImportAction action) => switch (action) {
-    _ImportAction.search => _searchSources(),
     _ImportAction.share => _shareHelp(),
   };
 
@@ -889,7 +878,6 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     color: originalPanelColor,
     surfaceTintColor: Colors.transparent,
     itemBuilder: (_) => const [
-      PopupMenuItem(value: _ImportAction.search, child: Text('새 원문 찾기')),
       PopupMenuItem(value: _ImportAction.share, child: Text('다른 앱에서 공유')),
     ],
   );
@@ -1344,7 +1332,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
             ? '필사하기'
             : _extractionOnly
             ? '원문에 글 추가'
-            : '담기',
+            : '원문만 담기',
         textAlign: TextAlign.center,
       ),
     );

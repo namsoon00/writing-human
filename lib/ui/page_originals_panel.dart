@@ -9,20 +9,14 @@ import 'paper.dart';
 import 'paper_panel.dart';
 import 'source_browser.dart';
 
-enum PageOriginalAction { jump, remove, add, free }
-
-typedef PageOriginalChoice = ({PageOriginalAction action, String? id});
-
 class PageOriginalsPanel extends StatefulWidget {
   const PageOriginalsPanel({
     super.key,
     required this.passages,
-    required this.textLength,
     required this.style,
     this.selectedId,
   });
   final List<PagePassage> passages;
-  final int textLength;
   final WritingStyle style;
   final String? selectedId;
 
@@ -161,15 +155,6 @@ class _PageOriginalsPanelState extends State<PageOriginalsPanel> {
                 onPressed: () => _history(sources),
                 child: const Text('이전 원문 기록'),
               ),
-            const SizedBox(height: 8),
-            TextButton.icon(
-              onPressed: () => Navigator.pop(context, (
-                action: PageOriginalAction.add,
-                id: null,
-              )),
-              icon: const Icon(CupertinoIcons.pencil, size: 18),
-              label: const Text('다른 원문으로 필사하기'),
-            ),
           ],
         ),
       ),

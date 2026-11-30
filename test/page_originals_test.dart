@@ -428,6 +428,9 @@ void main() {
       final before = input.value;
       await tester.tap(find.byKey(const ValueKey('writing-originals')));
       await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('source-reading-text')), findsNothing);
+      await tester.tap(find.widgetWithText(OriginalListItem, first.text));
+      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('source-reading-text')), findsOneWidget);
       final resume = find.byKey(const ValueKey('source-open-writing'));
       final start = find.byKey(const ValueKey('source-start-transcription'));
@@ -450,8 +453,6 @@ void main() {
       expect(input.value, before);
 
       await tester.tap(find.byKey(const ValueKey('writing-originals')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('원문 목록'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(OriginalListItem, second.text));
       await tester.pumpAndSettle();
@@ -575,7 +576,8 @@ void main() {
       expect(find.text(second.citation), findsOneWidget);
       expect(find.text(second.text), findsOneWidget);
       expect(find.text('이전 원문 기록'), findsNothing);
-      expect(find.text('다른 원문으로 필사하기'), findsOneWidget);
+      expect(find.text('다른 원문으로 필사하기'), findsNothing);
+      expect(find.byType(OriginalListItem), findsNothing);
       expect(
         tester.widget<PaperPanel>(find.byType(PaperPanel)).color,
         originalPanelColor,

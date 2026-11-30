@@ -110,7 +110,6 @@ class WritingFooter extends StatelessWidget {
     this.pageCount = 1,
     this.onPages,
     this.onSource,
-    this.offerSourceImport = false,
     this.showKeyboardDismiss = false,
     this.onKeyboardDismiss,
     this.onPrevious,
@@ -129,7 +128,6 @@ class WritingFooter extends StatelessWidget {
   bool get _marking => paperTool != PaperTool.writing;
   final VoidCallback? onPages, onPrevious, onNext, onSource;
   final bool showKeyboardDismiss;
-  final bool offerSourceImport;
   final VoidCallback? onKeyboardDismiss;
   final String? pageLabel;
   final int pageCount;
@@ -192,11 +190,10 @@ class WritingFooter extends StatelessWidget {
                     minimumSize: const Size(48, 48),
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                   ),
-                  child: _PaperActionLabel(
-                    offerSourceImport ? '필사할 글 가져오기' : '원문',
+                  child: const _PaperActionLabel(
+                    '원문 목록',
                     CupertinoIcons.doc_plaintext,
-                    menuLabel: !offerSourceImport,
-                    fontSize: offerSourceImport ? 14 : null,
+                    menuLabel: true,
                   ),
                 ),
               ),
@@ -319,26 +316,18 @@ class WritingFooter extends StatelessWidget {
 }
 
 class _PaperActionLabel extends StatelessWidget {
-  const _PaperActionLabel(
-    this.label,
-    this.icon, {
-    this.menuLabel = false,
-    this.fontSize,
-  });
+  const _PaperActionLabel(this.label, this.icon, {this.menuLabel = false});
 
   final String label;
   final IconData icon;
   final bool menuLabel;
-  final double? fontSize;
 
   @override
   Widget build(BuildContext context) {
     const iconSize = 16.0;
     const gap = 5.0;
     final scaler = MediaQuery.textScalerOf(context);
-    final style = TextStyle(
-      fontSize: fontSize ?? (menuLabel ? _menuFontSize : 12),
-    );
+    final style = TextStyle(fontSize: menuLabel ? _menuFontSize : 12);
     return LayoutBuilder(
       builder: (context, constraints) {
         // When space is tight, keep the menu name in preference to its icon.

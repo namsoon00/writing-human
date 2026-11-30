@@ -153,11 +153,15 @@ void main() {
         await finishPhotoLoad(tester);
         expect(body, findsOneWidget);
 
-        await tester.tap(find.byTooltip('원문 더 보기'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('원문 담기'));
+        final register = find.byKey(const ValueKey('original-list-register'));
+        expect(register, findsNothing);
+        await tester.tap(find.byTooltip('원문 목록'));
+        await finishPhotoLoad(tester);
+        await tester.tap(register);
         await tester.pumpAndSettle();
         expect(openedRegistration, isTrue);
+        await tester.tap(find.byType(OriginalPhoto));
+        await finishPhotoLoad(tester);
 
         await tester.tap(transcribe);
         expect(transcribed, same(original));
@@ -360,7 +364,6 @@ void main() {
           home: Scaffold(
             body: PageOriginalsPanel(
               passages: links,
-              textLength: 10,
               style: WritingStyle(),
               selectedId: 'b',
             ),

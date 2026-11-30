@@ -30,49 +30,24 @@ class SourceIntakeHome extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: Text('작품 둘러보기', style: titleStyle),
-              ),
-            ),
-            TextButton(
-              key: const ValueKey('source-search-direct'),
-              onPressed: enabled ? onBrowse : null,
-              child: const Text('모두 보기'),
-            ),
-          ],
+        ListTile(
+          key: const ValueKey('source-search-direct'),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+          tileColor: const Color(0xfff4ebdc),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(7),
+            side: const BorderSide(color: line),
+          ),
+          title: Text('작품 둘러보기', style: titleStyle),
+          subtitle: const Text('앱에 있는 시와 소설 구절'),
+          trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
+          onTap: enabled ? onBrowse : null,
         ),
-        _FeaturedWork(
-          work: featured,
-          onPressed: enabled ? () => onWork(featured) : null,
-        ),
-        const SizedBox(height: 8),
-        for (final id in sourceIntakeWorkIds.skip(1))
-          if (WikisourceWork.reviewed[id] case final work?) ...[
-            ListTile(
-              key: ValueKey('intake-work-${work.pageId}'),
-              dense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-              title: Text(work.title, style: titleStyle),
-              subtitle: Text(work.author, style: const TextStyle(color: muted)),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (reviewedWorkIllustration(work) case final artwork?)
-                    WorkIllustration(artwork, width: 54, height: 45),
-                  const SizedBox(width: 6),
-                  const Icon(CupertinoIcons.chevron_right, size: 15),
-                ],
-              ),
-              onTap: enabled ? () => onWork(work) : null,
-            ),
-            const Divider(height: 1, color: line),
-          ],
         const SizedBox(height: 16),
-        Semantics(header: true, child: Text('내 원문 담기', style: titleStyle)),
+        Semantics(
+          header: true,
+          child: Text('내 글이나 사진 가져오기', style: titleStyle),
+        ),
         const SizedBox(height: 8),
         LayoutBuilder(
           builder: (context, constraints) {
@@ -148,6 +123,35 @@ class SourceIntakeHome extends StatelessWidget {
             );
           },
         ),
+        const SizedBox(height: 20),
+        Semantics(header: true, child: Text('추천 작품', style: titleStyle)),
+        const SizedBox(height: 8),
+        _FeaturedWork(
+          work: featured,
+          onPressed: enabled ? () => onWork(featured) : null,
+        ),
+        const SizedBox(height: 8),
+        for (final id in sourceIntakeWorkIds.skip(1))
+          if (WikisourceWork.reviewed[id] case final work?) ...[
+            ListTile(
+              key: ValueKey('intake-work-${work.pageId}'),
+              dense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+              title: Text(work.title, style: titleStyle),
+              subtitle: Text(work.author, style: const TextStyle(color: muted)),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (reviewedWorkIllustration(work) case final artwork?)
+                    WorkIllustration(artwork, width: 54, height: 45),
+                  const SizedBox(width: 6),
+                  const Icon(CupertinoIcons.chevron_right, size: 15),
+                ],
+              ),
+              onTap: enabled ? () => onWork(work) : null,
+            ),
+            const Divider(height: 1, color: line),
+          ],
       ],
     );
   }

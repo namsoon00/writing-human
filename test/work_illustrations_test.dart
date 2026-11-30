@@ -63,6 +63,37 @@ void main() {
     expect(passageIllustration('빛이 전혀 들지 않는다.', '쓰는 인간 · 오늘의 문장'), isNull);
   });
 
+  test('All short translated excerpts have distinct illustrations', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final illustrations = {
+      for (final novel in translatedNovels)
+        for (final passage in shortNovelPassages(novel.passages))
+          passageIllustration(
+            passage.text,
+            '${novel.citation} · ${passage.label}',
+          ),
+    };
+    expect(illustrations, hasLength(20));
+    for (final illustration in illustrations) {
+      expect(illustration, isNotNull);
+      expect(
+        (await rootBundle.load(illustration!)).lengthInBytes,
+        greaterThan(0),
+      );
+    }
+    final novel = translatedNovels.first;
+    final first = novel.passages.first;
+    final citation = '${novel.citation} · ${first.label}';
+    expect(
+      passageIllustration(first.text, citation),
+      endsWith('passage-white-rabbit.webp'),
+    );
+    expect(
+      passageIllustration(shortNovelPassages([first]).single.text, citation),
+      endsWith('catalog-novel-23000-0.webp'),
+    );
+  });
+
   test('Saved sources keep the art for their specific passage', () {
     final prelude = WikisourceWork.reviewed[1515]!;
     final stars = WikisourceWork.reviewed[1866]!;
@@ -166,12 +197,14 @@ void main() {
     expect(find.text('사진 찍기').hitTestable(), findsOneWidget);
 
     await openSourceSearch(tester);
+    expect(find.text('소설과 긴 수필은 짧은 구절로 보여요.'), findsOneWidget);
     final query = find.byKey(const ValueKey('source-catalog-query'));
     await tester.tap(find.byKey(const ValueKey('source-catalog-short')));
     await tester.pumpAndSettle();
     for (final (title, key, file) in [
       ('별 헤는 밤', 'wikisource-work-1866', 'passage-counting-stars.webp'),
       ('봄봄', 'wikisource-work-2036', 'source-spring-farm.webp'),
+      ('자화상', 'wikisource-work-1861', 'catalog-work-387749.webp'),
       (
         '비밀의 화원',
         'shorts-novel-secret-garden',
@@ -194,18 +227,13 @@ void main() {
     await tester.pumpAndSettle();
     final alice = find.byKey(const ValueKey('translated-novel-23000'));
     expect(alice, findsOneWidget);
-    expect(
-      find.descendant(of: alice, matching: find.byType(WorkIllustration)),
-      findsNothing,
-    );
+    expect(artwork(alice), endsWith('catalog-novel-23000-0.webp'));
 
     await tester.enterText(query, '셜록 홈즈');
     await tester.pumpAndSettle();
-    expect(
-      find.byKey(const ValueKey('translated-novel-23022')),
-      findsOneWidget,
-    );
-    expect(find.byType(WorkIllustration), findsNothing);
+    final sherlock = find.byKey(const ValueKey('translated-novel-23022'));
+    expect(sherlock, findsOneWidget);
+    expect(artwork(sherlock), endsWith('catalog-novel-23022-0.webp'));
     expect(store.writes, 0);
   });
 }

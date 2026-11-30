@@ -21,6 +21,74 @@ const _catalogWorkArt = <int, String>{
 };
 
 const _catalogPassageArt = <String, Map<String, String>>{
+  'novel-22996': {
+    '3ca9e2c82613e14004460fd70bbdf8312f4b067a0ba02a192e5aaa190f29e192':
+        'assets/images/catalog-novel-22996-1.webp',
+    '520208ce0ce4fc814ded8bcd7dfde0332c21859f0ae24956d2a68b184baa165c':
+        'assets/images/catalog-novel-22996-4.webp',
+    '5ce0308cb1bf2370ee3672170c6f953347322535081151517922f20b0f94f411':
+        'assets/images/catalog-novel-22996-0.webp',
+    'a625768db5c10ecbe42969a83fb5d8edf2db95030a042a6bd791d6c49abb6f34':
+        'assets/images/catalog-novel-22996-1.webp',
+    'd67640b26938565f551ead9915a97718108f72a05ad61a24f32dea060a9b88e1':
+        'assets/images/catalog-novel-22996-0.webp',
+    'e59185aad6356afb19e853c332f3e9eb509d902954ede677aeeada404ecf5eef':
+        'assets/images/catalog-novel-22996-3.webp',
+    'e850a4fe491c6eabca3cb64787c3dd668cefb5f197bc4ffeca2dee86105a370c':
+        'assets/images/catalog-novel-22996-4.webp',
+    'f4341cd0ef680e9f997d1a5e243de12e0c59af535edc6f76827f8537ec318119':
+        'assets/images/catalog-novel-22996-2.webp',
+  },
+  'novel-23000': {
+    '441693b04e582a1afac3978fd147bddf7ada418e38eb4cec060c455d1af1562f':
+        'assets/images/catalog-novel-23000-2.webp',
+    '6ca8d49b0808157c91dbb79ac797597a64115898f93c63cbe0d7d1862107ab45':
+        'assets/images/catalog-novel-23000-0.webp',
+    '764f682ee087a29b157d649e2168059938a580691673236ef1365dbc752e8471':
+        'assets/images/catalog-novel-23000-3.webp',
+    '7cb7871183546186896d9b3ab10ea7050d49a00d2064eaea5280f1feb7495a46':
+        'assets/images/catalog-novel-23000-2.webp',
+    '8e0bea22069509e1070f3edb208543493fae26dcff0eba15d7c7420c3821f68e':
+        'assets/images/catalog-novel-23000-1.webp',
+    'd48d8cbafea79d87a68693d529a9ca279b48826c83d948fcb292d0e157dafe6e':
+        'assets/images/catalog-novel-23000-1.webp',
+    'd57926e2ae135d874656db062b3c59ec4ecffab3a4edcdf1f5fa89ce5e197f80':
+        'assets/images/catalog-novel-23000-3.webp',
+    'f1ab044ded4256537885e6e3ce6f1fb241849d067eae93355b211b4aeceb5815':
+        'assets/images/catalog-novel-23000-4.webp',
+    'fc89f589ffa4fcce2452780b4378acd7d697ffcf218a48c5b2efc69ce20239fe':
+        'assets/images/catalog-novel-23000-4.webp',
+  },
+  'novel-23022': {
+    '0453403781dd734059a516c2318b5442b27eb61a60e444aeaceef94667eff035':
+        'assets/images/catalog-novel-23022-1.webp',
+    '0fcda8940f5f896b6ac7ab85d5b4dd0371fb4ead0c4d999e36fd330f52042590':
+        'assets/images/catalog-novel-23022-0.webp',
+    '34461f323b9564992bd1ea308bf78817f486ee20564984d06186837b7fe13052':
+        'assets/images/catalog-novel-23022-1.webp',
+    '8ea0886914649e8ecb3d3351f708d42d8db10fc839df6c3ced781f5ad773f2d9':
+        'assets/images/catalog-novel-23022-4.webp',
+    'ae601cec46b4542d168791f0bda1fced3fe0542eb299cb92fac746962762b086':
+        'assets/images/catalog-novel-23022-0.webp',
+    'b0f2075b4d090b7308ba8dbda6918e77a7d7f71240d3e7c835c241e6f80c2a76':
+        'assets/images/catalog-novel-23022-2.webp',
+    'd2cf917c55cb04bb0878d6aff66950a8d5d05c9bc759d4a6b988a31afa229f64':
+        'assets/images/catalog-novel-23022-3.webp',
+  },
+  'novel-23178': {
+    '33e9fdb375898dab236365700004b83ed2b702814d192e1a28a82a5e4cbe3310':
+        'assets/images/catalog-novel-23178-2.webp',
+    '3a5faedb9daf5abe4c0efdc237e7ceefed21728e7b5e2cf109afc331a11b0b7c':
+        'assets/images/catalog-novel-23178-1.webp',
+    '3a9ea7c23956cbe05c66c13b0d5c2d54df1d49f585585afe9213d67551421c41':
+        'assets/images/catalog-novel-23178-3.webp',
+    '614e32852a10fcc4375485103dffb79ca86b5562031afe9ce21ed37ecaf688df':
+        'assets/images/catalog-novel-23178-0.webp',
+    '86e1960e2605b734309b7161443f0314defa61b43a4c6e5252536e1d4e89b5b0':
+        'assets/images/catalog-novel-23178-1.webp',
+    'e0bb19db980bdf8aec17bf31ab9d14893a47a8b91c6ec2ef4449b34b0fd7875a':
+        'assets/images/catalog-novel-23178-4.webp',
+  },
   'wiki-202465': {
     '55361ff62a9ea95b4170922581bf8124342919b987f086bdc566ccae7e2f8ae5':
         'assets/images/catalog-work-202465.webp',

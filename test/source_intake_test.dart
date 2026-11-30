@@ -19,7 +19,6 @@ import 'package:writing_human/source/transcription_comparison.dart';
 import 'package:writing_human/ui/collection_sheet.dart';
 import 'package:writing_human/ui/book_details.dart';
 import 'package:writing_human/ui/book_detail_design.dart';
-import 'package:writing_human/ui/ink_mark.dart';
 import 'package:writing_human/ui/paper.dart';
 import 'package:writing_human/ui/paper_panel.dart';
 import 'package:writing_human/ui/photo_original_paper.dart';

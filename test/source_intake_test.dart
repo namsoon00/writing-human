@@ -3605,8 +3605,8 @@ void main() {
 
       await tester.enterText(bodyField, source);
       await tester.pumpAndSettle();
-      expect(remainingReference(tester), isEmpty);
-      expect(scroll.offset, closeTo(scroll.position.maxScrollExtent, 1));
+      expect(transcriptionReference, findsNothing);
+      expect(find.text('원문을 다 썼어요'), findsOneWidget);
       await tester.enterText(bodyField, written);
       await tester.pumpAndSettle();
 

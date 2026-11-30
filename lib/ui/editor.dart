@@ -84,6 +84,9 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
   final _guideLayout = TextPainter();
   TranscriptionComparison? _comparison;
   Object? _comparisonKey;
+  TranscriptionComparison? _progressComparison;
+  Object? _progressKey;
+  TranscriptionProgress? _progress;
   List<PagePassage> get _passages => PagePassage.afterEdit(
     widget.page.text,
     text.text,
@@ -113,6 +116,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
     final key = (
       passage?.id,
       source?.text,
+      source?.writingRange,
       sourceOffset,
       passage?.referenceOnly,
     );
@@ -122,6 +126,53 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         source?.canTranscribe == true && passage?.referenceOnly != true
         ? TranscriptionComparison(source!, sourceOffset: sourceOffset)
         : null;
+  }
+
+  TranscriptionProgress? _notebookProgress(
+    PagePassage? passage,
+    RegisteredOriginal? source,
+    int end,
+  ) {
+    if (widget.cafeFocus ||
+        passage == null ||
+        passage.referenceOnly ||
+        source?.canTranscribe != true) {
+      return null;
+    }
+    final key = (
+      passage.id,
+      source!.text,
+      source.writingRange,
+      passage.sourceOffset,
+    );
+    if (_progressKey != key) {
+      _progressKey = key;
+      _progressComparison = TranscriptionComparison(
+        source,
+        sourceOffset: passage.sourceOffset,
+      );
+      _progress = null;
+    }
+    if (!_composing) {
+      _progress = _progressComparison!.progressFor(
+        text.text.substring(passage.start, end),
+      );
+    }
+    return _progress;
+  }
+
+  void _startPersonalWriting() {
+    if (_composing || widget.paperTool != PaperTool.writing) return;
+    final existing = text.text;
+    final after = existing.substring(existing.trimRight().length);
+    final newlines = '\n'.allMatches(after).length;
+    final next = existing + '\n' * math.max(0, 2 - newlines);
+    // This is an explicit action on the paper. IME listeners only observe.
+    text.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: next.length),
+    );
+    focus.requestFocus();
   }
 
   void _selectOriginal(PagePassage passage) {
@@ -376,6 +427,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
     }
     if (previous.text != next.text || previous.composing != next.composing) {
       _followWritingLine();
+      if (!widget.cafeFocus && _guidedSource != null) setState(() {});
     }
     _save();
     final sound = _sound;
@@ -599,6 +651,18 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         final end = active == null
             ? text.text.length
             : passageEnd(passages, active, text.text.length);
+        final progress = _notebookProgress(active, source, end);
+        final complete = progress?.complete == true;
+        final writingEnd = complete
+            ? (active!.start + progress!.writingEnd).clamp(0, end)
+            : end;
+        final atLastPassage =
+            active?.id == passages.lastOrNull?.id && end == text.text.length;
+        final canWriteThought =
+            complete &&
+            atLastPassage &&
+            (writingEnd >= end ||
+                text.text.substring(writingEnd, end).trim().isEmpty);
         final hasChosenGuide = source?.canTranscribe == true;
         final scaler = MediaQuery.textScalerOf(context);
         final keyboardVisible =
@@ -607,11 +671,11 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         final showInlineGuide =
             !widget.cafeFocus &&
             _comparison != null &&
+            !complete &&
             !keyboardVisible &&
             selection.isCollapsed &&
             selection.extentOffset == text.text.length &&
-            active?.id == passages.lastOrNull?.id &&
-            end == text.text.length;
+            atLastPassage;
         final referenceStyle = writingTextStyle(
           style.fontIndex,
           size: widget.cafeFocus
@@ -657,6 +721,16 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
           0.0,
           paperHeight - minimumWritingHeight - sourceGap,
         );
+        const progressHeight = 8.0;
+        final completionLabelHeight = scaler.scale(13) * 1.2 + 4;
+        final showThoughtAction = canWriteThought && spaceBelowWriting >= 48;
+        final showCompleteLabel =
+            complete &&
+            spaceBelowWriting >=
+                (showThoughtAction
+                    ? 48 + completionLabelHeight
+                    : completionLabelHeight);
+        final showCompletion = showThoughtAction || showCompleteLabel;
         final referenceLineSpace =
             scaler.scale(referenceStyle.fontSize!) * referenceStyle.height! +
             sourcePadding.vertical +
@@ -696,12 +770,16 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
               width: sourceWidth,
             );
 
-        final referenceHeight = !hasChosenGuide || showInlineGuide
+        final referenceHeight = !hasChosenGuide || showInlineGuide || complete
             ? 0.0
             : referenceFor(
                 referenceBudget - sourcePadding.vertical,
                 referenceLines,
               );
+        final showProgress =
+            !complete &&
+            (progress?.total ?? 0) > 0 &&
+            spaceBelowWriting - referenceHeight >= progressHeight;
         final canCenter =
             !widget.cafeFocus &&
             hasChosenGuide &&
@@ -971,8 +1049,66 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
               child: Padding(padding: sourcePadding, child: reference),
             ),
           );
-        } else if (reference != null) {
-          sourceBook = Padding(padding: writingMargins, child: reference);
+        } else if (reference != null || showProgress || showCompletion) {
+          sourceBook = Padding(
+            padding: writingMargins,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: showCompletion
+                    ? const Border(top: BorderSide(color: line))
+                    : null,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (showProgress)
+                    SizedBox(
+                      height: progressHeight,
+                      child: Center(
+                        child: LinearProgressIndicator(
+                          key: const ValueKey('transcription-progress'),
+                          value: progress!.matched / progress.total,
+                          minHeight: 2,
+                          backgroundColor: line,
+                          color: brandInk,
+                          semanticsLabel: '필사 진행률',
+                        ),
+                      ),
+                    ),
+                  ?reference,
+                  if (showCompletion)
+                    TextFieldTapRegion(
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (showCompleteLabel)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 4),
+                              child: Text(
+                                '원문을 다 썼어요',
+                                key: ValueKey('transcription-complete'),
+                                style: TextStyle(
+                                  color: _notebookAccent,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          if (showThoughtAction)
+                            TextButton(
+                              onPressed: marking || _composing
+                                  ? null
+                                  : _startPersonalWriting,
+                              child: const Text('내 생각 쓰기'),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
         } else {
           sourceBook = null;
         }
@@ -1035,6 +1171,8 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
     );
   }
 }
+
+const _notebookAccent = Color(0xff4a5b3d);
 
 class _WritingScrollController extends ScrollController {
   _WritingScrollController({

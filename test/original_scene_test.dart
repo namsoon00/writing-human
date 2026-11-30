@@ -2,12 +2,67 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/source/original_scene.dart';
+import 'package:writing_human/source/transcription_comparison.dart';
 import 'package:writing_human/source/shorts_excerpts.dart';
 import 'package:writing_human/ui/editor.dart';
 import 'package:writing_human/ui/source_reading.dart';
 import 'package:writing_human/ui/transcription_scene_note.dart';
 
 void main() {
+  test(
+    'progress counts matched graphemes and leaves skipped source uncovered',
+    () {
+      const original = RegisteredOriginal('guide', '봄빛이다. 바다를 보는 오후다.');
+      final comparison = TranscriptionComparison(original);
+      final skipped = comparison.progressFor('바다를 보는 오후다.');
+      expect(skipped.matched, greaterThan(0));
+      expect(skipped.matched, lessThan(skipped.total));
+      expect(skipped.complete, isFalse);
+      final complete = comparison.progressFor('봄빛이다\n바다를 보는 오후다.');
+      expect(complete.matched, complete.total);
+      expect(complete.complete, isTrue);
+      final resumed = TranscriptionComparison(
+        original,
+        sourceOffset: '봄빛이다. '.length,
+      ).progressFor('바다를 보는 오후다.');
+      expect(resumed.matched, skipped.matched);
+      expect(resumed.total, skipped.total);
+      expect(resumed.complete, isFalse);
+    },
+  );
+  test(
+    'A typo still completes the transcription when the ending is written',
+    () {
+      const source = '지난 일은 떠올렸을 때 마음이 즐거워지는 것만 생각해요.';
+      final comparison = TranscriptionComparison(
+        const RegisteredOriginal('guide', source),
+      );
+
+      final typed = comparison.progressFor(source.replaceFirst('마음', '미음'));
+      expect(typed.total, 23);
+      expect(typed.matched, 22);
+      expect(typed.complete, isTrue);
+      expect(
+        comparison.progressFor(source.replaceFirst('마음', '음')).complete,
+        isFalse,
+      );
+      expect(comparison.progressFor(source).matched, typed.total);
+    },
+  );
+  test('A final typo completes only after the last syllable is attempted', () {
+    const source = '지난 일은 떠올렸을 때 마음이 즐거워지는 것만 생각해요.';
+    const partial = '지난 일은 떠올렸을 때 마음이 즐거워지는 것만 생각해';
+    final comparison = TranscriptionComparison(
+      const RegisteredOriginal('guide', source),
+    );
+
+    expect(comparison.progressFor(partial).complete, isFalse);
+    expect(comparison.progressFor('$partial\n\n내 생각').complete, isFalse);
+    const finished = '$partial유.';
+    final completed = comparison.progressFor('$finished\n\n내 생각');
+    expect(completed.complete, isTrue);
+    expect(completed.writingEnd, finished.length);
+  });
   test('each Shorts excerpt resolves to its own scene and picture', () {
     for (final excerpt in shortsExcerpts) {
       final original = RegisteredOriginal(

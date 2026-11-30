@@ -5,29 +5,50 @@ import '../data/model.dart';
 typedef _ComparedCharacter = ({String value, int start, int end});
 typedef _Anchor = (String, String, String);
 
+typedef TranscriptionProgress = ({
+  int matched,
+  int total,
+  int writingEnd,
+  bool complete,
+});
+
 /// Finds the next part of the original to show while the writer transcribes.
 /// Offsets always refer to the original UTF-16 text.
 class TranscriptionComparison {
   TranscriptionComparison(RegisteredOriginal original, {int sourceOffset = 0})
-    : _original = _remaining(original, sourceOffset);
+    : _fullText = original.text
+          .substring(
+            original.writingRange?.start ?? 0,
+            original.writingRange?.end,
+          )
+          .trimLeft(),
+      _startingOffset = sourceOffset;
 
-  static String _remaining(RegisteredOriginal original, int offset) {
-    final text = original.text
-        .substring(
-          original.writingRange?.start ?? 0,
-          original.writingRange?.end,
-        )
-        .trimLeft();
-    return text.substring(offset.clamp(0, text.length));
-  }
-
-  final String _original;
+  final String _fullText;
+  final int _startingOffset;
+  late final _original = _fullText.substring(
+    _startingOffset.clamp(0, _fullText.length),
+  );
   late final _source = _comparedCharacters(_original);
+  late final _total = _startingOffset == 0
+      ? _source.length
+      : _comparedCharacters(_fullText).length;
   late final _anchors = _indexAnchors();
   String? _lastWritten;
   var _progress = 0;
   var _offset = 0;
-  var _following = true;
+  var _following = true, _complete = false;
+  var _matched = 0, _writingEnd = 0;
+
+  TranscriptionProgress progressFor(String written) {
+    _compare(written);
+    return (
+      matched: _matched,
+      total: _total,
+      writingEnd: _writingEnd,
+      complete: _complete,
+    );
+  }
 
   bool isComplete(String written) {
     if (_source.isEmpty) {
@@ -62,6 +83,8 @@ class TranscriptionComparison {
     r'^[\p{P}\p{S}\p{White_Space}]',
     unicode: true,
   );
+  static final _paragraphBreak = RegExp(r'\r?\n[ \t]*\r?\n');
+  static const _maxTypoRun = 2;
 
   static List<_ComparedCharacter> _comparedCharacters(String text) {
     final result = <_ComparedCharacter>[];
@@ -153,6 +176,15 @@ class TranscriptionComparison {
     return match;
   }
 
+  static String _formattingAfter(
+    String written,
+    List<_ComparedCharacter> typed,
+    int index,
+  ) => written.substring(
+    index < 0 ? 0 : typed[index].end,
+    index + 1 < typed.length ? typed[index + 1].start : written.length,
+  );
+
   void _compare(String written) {
     if (_lastWritten == written) return;
     _lastWritten = written;
@@ -160,6 +192,8 @@ class TranscriptionComparison {
     final typed = _comparedCharacters(written);
     var source = 0;
     var lastMatch = -1;
+    var matched = 0;
+    var replaced = 0;
     var following = true;
 
     for (
@@ -174,21 +208,50 @@ class TranscriptionComparison {
           continue;
         }
         following = true;
+        final gap = match - source;
+        // A short gap with one typed character per source character is an
+        // attempted transcription. Jumping ahead without typing it leaves a gap.
+        if (gap <= _maxTypoRun && gap == input - lastMatch - 1) {
+          replaced += gap;
+        }
         source = match;
       }
       source++;
+      matched++;
       lastMatch = input;
     }
 
     _progress = source;
     _following = following;
-    final formattingStart = lastMatch < 0 ? 0 : typed[lastMatch].end;
-    final formattingEnd = lastMatch + 1 < typed.length
-        ? typed[lastMatch + 1].start
-        : written.length;
-    _offset = _sourcePosition(
-      source,
-      written.substring(formattingStart, formattingEnd),
-    );
+    final formatting = _formattingAfter(written, typed, lastMatch);
+    _offset = _sourcePosition(source, formatting);
+    _matched = matched;
+
+    // A typo at the end has no later match to anchor it. Count a short final
+    // attempt on the same paragraph and keep its boundary for personal notes.
+    var writingMatch = lastMatch;
+    final remaining = _source.length - source;
+    if (lastMatch >= 0 &&
+        remaining > 0 &&
+        remaining <= _maxTypoRun &&
+        lastMatch + remaining < typed.length &&
+        !_paragraphBreak.hasMatch(
+          written.substring(
+            typed[lastMatch].end,
+            typed[lastMatch + remaining].start,
+          ),
+        )) {
+      replaced += remaining;
+      writingMatch += remaining;
+    }
+    _complete = matched + replaced == _total && matched > replaced;
+    if (!_complete) writingMatch = lastMatch;
+    final trailing = writingMatch == lastMatch
+        ? formatting
+        : _formattingAfter(written, typed, writingMatch);
+    _writingEnd = writingMatch < 0
+        ? 0
+        : typed[writingMatch].end +
+              (_paragraphBreak.firstMatch(trailing)?.start ?? trailing.length);
   }
 }

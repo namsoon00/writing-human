@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/ui/ink_mark.dart';
+import 'package:writing_human/ui/paper_palette.dart';
 import 'package:writing_human/ui/source_import_sheet.dart';
 import 'package:writing_human/data/model.dart';
 
@@ -23,6 +24,68 @@ import 'source_intake_test.dart'
 import 'widget_test.dart' show MemoryStore;
 
 void main() {
+  testWidgets('A small typo completes a full transcription on the same page', (
+    tester,
+  ) async {
+    const source = '지난 일은 떠올렸을 때 마음이 즐거워지는 것만 생각해요.';
+    const original = RegisteredOriginal('original', source);
+    final store = MemoryStore()
+      ..data = const Library(
+        records: [
+          WritingRecord(id: 'record', title: '연습장', originals: [original]),
+        ],
+        pages: [
+          WritingPage(
+            id: 'page',
+            recordId: 'record',
+            number: 1,
+            guidedOriginalId: 'original',
+          ),
+        ],
+        activePageId: 'page',
+        writing: true,
+      );
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+    await open(tester, store, FakeIntake());
+
+    const partial = '지난 일은 떠올렸을 때 미음이';
+    final full = source.replaceFirst('마음', '미음');
+    await tester.enterText(bodyField, partial);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 310);
+    await tester.pumpAndSettle();
+    final bar = find.byKey(const ValueKey('transcription-progress'));
+    final done = find.text('원문을 다 썼어요');
+    final progress = tester.widget<LinearProgressIndicator>(bar);
+    expect(progress.value, inExclusiveRange(0, 1));
+    expect(progress.color, brandInk);
+    expect(progress.semanticsLabel, '필사 진행률');
+    expect(find.textContaining(RegExp(r'필사 \d+%')), findsNothing);
+
+    tester.testTextInput.updateEditingValue(
+      TextEditingValue(
+        text: full,
+        selection: TextSelection.collapsed(offset: full.length),
+        composing: TextRange(start: partial.length, end: full.length),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<LinearProgressIndicator>(bar).value, progress.value);
+    expect(done, findsNothing);
+
+    await tester.enterText(bodyField, full);
+    await tester.pumpAndSettle();
+    expect(bar, findsNothing);
+    expect(done, findsOneWidget);
+    await tester.tap(find.text('내 생각 쓰기'));
+    await tester.pumpAndSettle();
+    expect(store.data.activePageId, 'page');
+    expect(store.data.activePage!.text, '$full\n\n');
+  });
+
   testWidgets(
     'An empty original library offers reading discovery before a form',
     (tester) async {

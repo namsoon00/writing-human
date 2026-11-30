@@ -679,8 +679,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   Future<void> _openPageFromPanel(
     ModalRoute<dynamic>? route,
     LibraryController? owner,
-    Future<void> Function() open,
-  ) async {
+    Future<void> Function() open, {
+    bool keepParent = false,
+  }) async {
     if (_openingFromPanel ||
         _pageNavigationBusy ||
         owner != c ||
@@ -695,7 +696,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       await WidgetsBinding.instance.endOfFrame;
       if (mounted && c == owner && !_accountLocked && route!.isCurrent) {
         route.navigator!.pop();
-        if (route != _sourceRoute) await _finishWritingNavigation();
+        if (!keepParent && route != _sourceRoute) {
+          await _finishWritingNavigation();
+        }
       }
     } finally {
       _openingFromPanel = false;
@@ -2141,6 +2144,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     _blur();
     final owner = c;
     final selectedRecord = record;
+    final fromCafe = _cafeNotebookRoute?.isCurrent == true;
     bool choosingBook = false, binding = false;
     late final PageRoute<void> route;
     late StateSetter updatePanel;
@@ -2282,19 +2286,30 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                           style: style,
                           coverTitle: book?.title,
                           coverVariant: _coverVariant,
-                          onChoose: (choice) =>
-                              _openPageFromPanel(route, owner, () async {
-                                if (choice.append) {
-                                  await _appendPage(paperTurn: false);
-                                } else if (choice.cover) {
-                                  await _openCover(
-                                    back: choice.backCover,
-                                    paperTurn: false,
-                                  );
-                                } else if (choice.pageId case final id?) {
-                                  await _openPage(id, paperTurn: false);
-                                }
-                              }),
+                          onChoose: (choice) => _openPageFromPanel(
+                            route,
+                            owner,
+                            () async {
+                              if (choice.append) {
+                                await _appendPage(paperTurn: false);
+                              } else if (choice.cover) {
+                                await _openCover(
+                                  back: choice.backCover,
+                                  paperTurn: false,
+                                );
+                              } else if (choice.pageId case final id?) {
+                                await _openPage(id, paperTurn: false);
+                              }
+                            },
+                            keepParent:
+                                fromCafe &&
+                                (choice.append ||
+                                    pages.any(
+                                      (item) =>
+                                          item.id == choice.pageId &&
+                                          item.recordId == selectedRecord?.id,
+                                    )),
+                          ),
                           onReadAloud: () {
                             if (route.isCurrent != true ||
                                 c != owner ||

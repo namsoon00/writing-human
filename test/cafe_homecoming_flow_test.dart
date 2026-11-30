@@ -15,6 +15,7 @@ import 'package:writing_human/ui/cafe_scene.dart';
 import 'package:writing_human/ui/paper.dart';
 import 'package:writing_human/ui/writing_pen.dart';
 import 'package:writing_human/ui/transcription_reference.dart';
+import 'package:writing_human/ui/transcription_scene_note.dart';
 
 const _deskKey = ValueKey('cafe-desk-scene');
 const _findOriginalKey = ValueKey('cafe-desk-find-original');
@@ -593,6 +594,26 @@ void main() {
       expect(find.byType(TranscriptionReference), findsNothing);
       await tester.enterText(editor, '내가 고른 문장을 남겨 둔다.');
       await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('쪽 목록'));
+      await tester.pumpAndSettle();
+      final semantics = tester.ensureSemantics();
+      try {
+        await tester.pump();
+        await tester.tap(find.bySemanticsLabel('1쪽'));
+        await tester.pumpAndSettle();
+      } finally {
+        semantics.dispose();
+      }
+      expect(find.byKey(_deskKey), findsOneWidget);
+      expect(tester.widget<TextField>(editor).controller!.text, original.text);
+      expect(find.byType(TranscriptionSceneNote), findsNothing);
+      await tester.tap(own);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(editor).controller!.text,
+        '내가 고른 문장을 남겨 둔다.',
+      );
+      expect((await store.load()).activePageId, ready.activePageId);
       await tester.tap(find.byKey(_roomReturnKey));
       await tester.pumpAndSettle();
       final scene = tester.widget<CafeScene>(find.byType(CafeScene));

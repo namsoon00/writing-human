@@ -1202,12 +1202,14 @@ class _SourceSearchState extends State<_SourceSearch> {
             ),
           ),
         if (widget.onCatalogTranscription != null)
-          const SliverPadding(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             sliver: SliverToBoxAdapter(
               child: Text(
-                '소설은 작품을 열고 필사할 구절을 골라요.',
-                style: TextStyle(color: muted, fontSize: 13),
+                _readingCatalog
+                    ? '소설과 긴 수필은 짧은 구절로 보여요.'
+                    : '소설은 작품을 열고 필사할 구절을 골라요.',
+                style: const TextStyle(color: muted, fontSize: 13),
               ),
             ),
           ),

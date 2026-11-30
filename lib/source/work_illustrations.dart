@@ -1,6 +1,12 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+
 import '../data/model.dart';
 import 'shorts_excerpts.dart';
 import 'wikisource_preview.dart';
+
+part 'catalog_illustrations.dart';
 
 const _azalea = 'assets/images/source-azalea.webp';
 const _prelude = 'assets/images/source-starry-night.webp';
@@ -17,18 +23,42 @@ const unwrittenLines = '아무것도 적지 않은 줄도 책을 펼쳐 둔 시�
 const _dailyCitation = '쓰는 인간 · 오늘의 문장';
 
 // A catalog card represents a whole work, rather than every excerpt from it.
-String? reviewedWorkIllustration(WikisourceWork work) => switch (work.pageId) {
-  featuredSourcePageId => _azalea,
-  1515 => _prelude,
-  1866 => _countingStars,
-  1517 => _grapes,
-  2036 => _springFarm,
-  _ => null,
-};
+String? reviewedWorkIllustration(WikisourceWork work) =>
+    _catalogWorkArt[work.revisionId] ??
+    switch (work.pageId) {
+      featuredSourcePageId => _azalea,
+      1515 => _prelude,
+      1866 => _countingStars,
+      1517 => _grapes,
+      2036 => _springFarm,
+      _ => null,
+    };
 
 final _guicheonHeading = RegExp(
   r'^\s*귀천[\s|｜:·—]*(?:\(?歸天\)?[\s|｜:·—]*)?(?:천상병|나\s*하늘)',
 );
+final _catalogSpacing = RegExp(r'[ \t\r\n\u00a0\u3000]+');
+final _wikiEdition = RegExp(
+  r'https://ko\.wikisource\.org/w/index\.php\?oldid=(\d+)(?:[\s&]|$)',
+);
+final _novelEdition = RegExp(r'https://lib\.txid\.uk/book/(\d+)(?:[\s/]|$)');
+
+String? _editionArtwork(String text, String citation) {
+  final wiki = _wikiEdition.firstMatch(citation)?.group(1);
+  final novel = wiki == null
+      ? _novelEdition.firstMatch(citation)?.group(1)
+      : null;
+  final source = wiki != null
+      ? 'wiki-$wiki'
+      : novel != null
+      ? 'novel-$novel'
+      : citation;
+  final artworks = _catalogPassageArt[source];
+  if (artworks == null) return null;
+  final content = text.replaceAll(_catalogSpacing, '');
+  return artworks[sha256.convert(utf8.encode(content)).toString()];
+}
+
 final _spacing = RegExp(r'\s+');
 
 String? originalIllustration(RegisteredOriginal original) =>
@@ -45,6 +75,7 @@ String? passageIllustration(String text, String citation) {
   if (ShortsExcerpt.forOriginal(text, citation) case final excerpt?) {
     return excerpt.illustration;
   }
+  if (_editionArtwork(text, citation) case final artwork?) return artwork;
   if (citation == _dailyCitation && text.trim() == unwrittenLines) {
     return _unwritten;
   }

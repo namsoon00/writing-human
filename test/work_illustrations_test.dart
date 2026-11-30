@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:writing_human/cafe/cafe_home.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/source/novel_passages.dart';
 import 'package:writing_human/source/shorts_excerpts.dart';
@@ -32,6 +33,34 @@ void main() {
       expect((await rootBundle.load(asset)).lengthInBytes, greaterThan(0));
     }
     expect(reviewedWorkIllustration(WikisourceWork.reviewed[3715]!), isNull);
+  });
+
+  test('Editorial sentences have their own bundled illustration', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final illustrations = {
+      for (final text in CafeEditorial.dailyLines)
+        passageIllustration(text, '쓰는 인간 · 오늘의 문장'),
+      for (final sentence in CafeEditorial.sentences)
+        passageIllustration(sentence.text, sentence.citation),
+    };
+    expect(illustrations, hasLength(30));
+    for (final illustration in illustrations) {
+      expect(illustration, isNotNull);
+      expect(
+        (await rootBundle.load(illustration!)).lengthInBytes,
+        greaterThan(0),
+      );
+    }
+    final first = CafeEditorial.dailyLines.first;
+    expect(
+      passageIllustration(
+        first.replaceFirst('쓰는 동안', '쓰는 동안\n'),
+        '쓰는 인간 · 오늘의 문장',
+      ),
+      passageIllustration(first, '쓰는 인간 · 오늘의 문장'),
+    );
+    expect(passageIllustration(first, '쓰는 인간 · 지친 날'), isNull);
+    expect(passageIllustration('빛이 전혀 들지 않는다.', '쓰는 인간 · 오늘의 문장'), isNull);
   });
 
   test('Saved sources keep the art for their specific passage', () {

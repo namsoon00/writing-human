@@ -124,6 +124,14 @@ Future<void> openRegistration(WidgetTester tester) async {
   expect(reading, findsNothing);
 }
 
+Future<void> openDirectSourceEntry(WidgetTester tester) async {
+  final write = find.byKey(const ValueKey('source-write-direct'));
+  if (write.evaluate().isEmpty) return;
+  await tester.ensureVisible(write);
+  await tester.tap(write);
+  await tester.pumpAndSettle();
+}
+
 class FakeIntake extends SourceIntake {
   final events = StreamController<void>.broadcast();
   final shares = <IncomingSource>[];
@@ -274,7 +282,9 @@ Future<void> saveWithPhoto(WidgetTester tester, {Finder? action}) async {
 }
 
 Future<void> openSourceSearch(WidgetTester tester) async {
-  await tester.tap(find.byKey(const ValueKey('source-search-direct')));
+  final search = find.byKey(const ValueKey('source-search-direct'));
+  await tester.ensureVisible(search);
+  await tester.tap(search);
   await tester.pumpAndSettle();
 }
 
@@ -373,17 +383,20 @@ void main() {
       final store = MemoryStore();
       final intake = FakeIntake();
       await open(tester, store, intake);
+      tester.view.physicalSize = const Size(390, 680);
       await openRegistration(tester);
 
       expect(find.text('원문 담기'), findsOneWidget);
       expect(find.text('사진 찍기').hitTestable(), findsOneWidget);
-      expect(sourceField.hitTestable(), findsOneWidget);
+      expect(sourceField, findsNothing);
       expect(find.text('붙여넣기').hitTestable(), findsOneWidget);
-      expect(find.text('새 원문 찾기').hitTestable(), findsOneWidget);
+      expect(find.text('직접 쓰기').hitTestable(), findsOneWidget);
+      expect(find.text('모두 보기').hitTestable(), findsOneWidget);
+      expect(find.text('진달래꽃').hitTestable(), findsOneWidget);
       expect(find.text('작품 제목이나 작가'), findsNothing);
       expect(find.byType(OriginalListItem), findsNothing);
-      expect(sourceCitation.hitTestable(), findsOneWidget);
-      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+      expect(sourceCitation, findsNothing);
+      expect(confirm, findsNothing);
 
       await tester.tap(find.text('사진 고르기'));
       await tester.pumpAndSettle();
@@ -400,6 +413,44 @@ void main() {
     },
   );
 
+  testWidgets('Featured poem is readable before saving or opening a new page', (
+    tester,
+  ) async {
+    final store = MemoryStore()..data = existing();
+    await open(tester, store, FakeIntake());
+    final before = store.data.activePage!;
+    final writes = store.writes;
+    await openRegistration(tester);
+    final featured = find.byKey(const ValueKey('intake-work-1508'));
+    await tester.tap(featured);
+    await tester.pumpAndSettle();
+    final preview = find.byKey(const ValueKey('intake-work-reading'));
+    expect(preview, findsOneWidget);
+    expect(find.textContaining('죽어도 아니 눈물 흘리오리다.'), findsOneWidget);
+    expect(store.writes, writes);
+
+    await tester.binding.handlePopRoute();
+    await settleSourceSheets(tester);
+    expect(featured.hitTestable(), findsOneWidget);
+    expect(store.writes, writes);
+    await tester.tap(featured);
+    await tester.pumpAndSettle();
+    final archive = find.text('원문만 담기');
+    store.fail = true;
+    await tester.tap(archive);
+    await tester.pumpAndSettle();
+    expect(preview, findsOneWidget);
+    expect(find.text('원문을 담지 못했어요. 다시 눌러 주세요.'), findsOneWidget);
+    expect(store.data.activePageId, before.id);
+    store.fail = false;
+    await tester.tap(archive);
+    await settleSourceSheets(tester);
+    final saved = store.data.activeRecord!.originals.single;
+    expect(saved.citation, contains('oldid=430575'));
+    expect(store.data.activePage!.toJson(), before.toJson());
+    expect(reading, findsOneWidget);
+  });
+
   testWidgets(
     'Camera capture opens all paragraphs and keeps corrections when reading',
     (tester) async {
@@ -407,10 +458,8 @@ void main() {
       await open(tester, MemoryStore(), intake);
       await openRegistration(tester);
       final camera = find.byKey(const ValueKey('source-camera-direct'));
-      expect(
-        tester.getTopLeft(camera).dy,
-        lessThan(tester.getTopLeft(sourceField).dy),
-      );
+      expect(camera.hitTestable(), findsOneWidget);
+      expect(sourceField, findsNothing);
 
       await tester.tap(camera);
       await tester.pumpAndSettle();
@@ -613,6 +662,7 @@ void main() {
     await openRegistration(tester);
     const original = '“봄”…\n별★바람';
     const cleaned = '"봄"...\n별 바람';
+    await openDirectSourceEntry(tester);
     await tester.enterText(sourceField, original);
     await tester.pumpAndSettle();
     final clean = find.text('특수문자 정리');
@@ -654,6 +704,7 @@ void main() {
     await open(tester, store, FakeIntake());
     await tester.tap(place);
     await tester.pumpAndSettle();
+    await showOriginalList(tester);
     await tester.tap(find.byKey(const ValueKey('source')));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('원문 더 보기'));
@@ -804,6 +855,7 @@ void main() {
     final writes = store.writes;
     await tester.tap(place);
     await tester.pumpAndSettle();
+    await showOriginalList(tester);
     final search = find.byKey(const ValueKey('saved-original-search'));
     final register = find.widgetWithText(TextButton, '원문 담기');
     expect(tester.widget<TextField>(search).decoration!.hintText, '담은 원문 찾기');
@@ -911,7 +963,7 @@ void main() {
     await tester.tap(register);
     await tester.pumpAndSettle();
     expect(find.byType(SourceImportSheet), findsOneWidget);
-    expect(find.text('새 원문 찾기'), findsOneWidget);
+    expect(find.text('작품 둘러보기'), findsOneWidget);
     expect(tester.takeException(), isNull);
     expect(store.writes, writes);
   });
@@ -1089,6 +1141,7 @@ void main() {
       final store = MemoryStore();
       await open(tester, store, FakeIntake());
       await openRegistration(tester);
+      await openDirectSourceEntry(tester);
       await tester.enterText(sourceField, '직접 고른 구절');
       await openSourceSearch(tester);
       await tester.tap(find.widgetWithText(ChoiceChip, '웹 검색'));
@@ -1267,6 +1320,7 @@ void main() {
           const oldText = '직접 적은 초안';
           const oldCitation = '메모해 둔 출처';
           if (fromBrowser) {
+            await openDirectSourceEntry(tester);
             await tester.enterText(sourceField, oldText);
             await revealSourceCitation(tester);
             await tester.enterText(
@@ -1421,11 +1475,11 @@ void main() {
         await tester.tap(novel);
         await tester.pumpAndSettle();
         expect(requests.single.queryParameters['oldid'], '468924');
-        expect(find.text('필사할 구절'), findsOneWidget);
+        expect(find.text('운수 좋은 날'), findsOneWidget);
         expect(find.text('비가 내리는 아침'), findsOneWidget);
         expect(find.text('설렁탕을 사줄 수도 있다'), findsOneWidget);
         expect(store.data.records, isEmpty);
-        Navigator.of(tester.element(find.text('필사할 구절'))).maybePop();
+        Navigator.of(tester.element(find.text('운수 좋은 날'))).maybePop();
         await tester.pumpAndSettle();
         expect(tester.widget<ChoiceChip>(novelFilter).selected, isTrue);
         expect(tester.widget<FilterChip>(short).selected, isTrue);
@@ -1451,10 +1505,10 @@ void main() {
         await tester.ensureVisible(transcribe);
         await tester.tap(transcribe);
         await tester.pumpAndSettle();
-        expect(find.text('원문과 필사 쪽을 저장하지 못했어요.'), findsOneWidget);
+        expect(find.text('필사 쪽을 저장하지 못했어요. 다시 눌러 주세요.'), findsOneWidget);
         expect(store.data.records, isEmpty);
         store.fail = false;
-        await tester.tap(find.text('다시 저장'));
+        await tester.tap(transcribe);
         await settleSourceSheets(tester);
         expect(requests, hasLength(2));
         expect(find.byType(SourceImportSheet), findsNothing);
@@ -1579,7 +1633,7 @@ void main() {
   });
 
   testWidgets(
-    'One catalog tap saves the chosen edition and opens its first page',
+    'Browsing opens the reviewed edition before starting transcription',
     (tester) async {
       final requests = <Uri>[];
       final release = Completer<void>();
@@ -1608,7 +1662,7 @@ void main() {
         final store = MemoryStore();
         await open(tester, store, FakeIntake());
         await openRegistration(tester);
-        final more = find.text('새 원문 찾기');
+        final more = find.text('모두 보기');
         await tester.ensureVisible(more);
         await tester.tap(more);
         await tester.pumpAndSettle();
@@ -1628,10 +1682,12 @@ void main() {
         await tester.pump();
         expect(requests.single.queryParameters['oldid'], '430577');
         expect(store.writes, 0);
-        await tester.tap(poem);
-        await tester.pump();
         expect(requests, hasLength(1));
         release.complete();
+        await settleSourceSheets(tester);
+        expect(find.text('첫 줄\n둘째 줄'), findsOneWidget);
+        expect(store.writes, 0);
+        await tester.tap(find.text('필사하기'));
         await settleSourceSheets(tester);
         expect(store.writes, 1);
         expect(find.text('원문 미리보기'), findsNothing);
@@ -1694,6 +1750,7 @@ void main() {
           await tester.pumpAndSettle();
           if (existingText) {
             await openOriginalRegistration(tester);
+            await openDirectSourceEntry(tester);
             await tester.enterText(sourceField, '새로 적던 원문');
             await tester.pumpAndSettle();
           }
@@ -1895,6 +1952,7 @@ void main() {
     expect(find.byTooltip('여기에 필사 추가'), findsNothing);
     expect(find.text('다음 쪽'), findsNothing);
     Future<void> saveOriginal(String source, String citation) async {
+      await openDirectSourceEntry(tester);
       await tester.enterText(sourceField, source);
       await revealSourceCitation(tester);
       await tester.enterText(
@@ -2216,7 +2274,7 @@ void main() {
         panel,
       );
       expect(find.text('서시'), findsNothing);
-      final catalog = find.text('새 원문 찾기');
+      final catalog = find.byKey(const ValueKey('source-search-direct'));
       await tester.ensureVisible(catalog);
       await tester.tap(catalog);
       await tester.pumpAndSettle();
@@ -2622,6 +2680,7 @@ void main() {
       final intake = FakeIntake()..cancelPicker = true;
       await open(tester, store, intake);
       await openRegistration(tester);
+      await openDirectSourceEntry(tester);
       await tester.enterText(sourceField, '직접 입력한 원문');
       await takePhoto(tester);
       expect(
@@ -2649,7 +2708,8 @@ void main() {
       intake.reading!.complete(['늦게 온 결과']);
       await tester.pumpAndSettle();
       expect(store.writes, 0);
-      expect(find.byType(SourceImportSheet), findsNothing);
+      expect(find.text('직접 쓰기').hitTestable(), findsOneWidget);
+      expect(find.text('늦게 온 결과'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
@@ -2762,6 +2822,7 @@ void main() {
       tester.view.physicalSize = const Size(320, 640);
       await tester.pumpAndSettle();
       await openRegistration(tester);
+      await openDirectSourceEntry(tester);
       await tester.tap(sourceField);
       await tester.pumpAndSettle();
       expect(tester.testTextInput.isVisible, isTrue);
@@ -2830,6 +2891,7 @@ void main() {
       const first = '한 문장을 옮겨 쓴다.';
       const second = '그다음 문장을 읽는다.';
       const original = '$first\n$second';
+      await openDirectSourceEntry(tester);
       await tester.enterText(sourceField, original);
       await tester.pumpAndSettle();
       await tester.tap(confirm);
@@ -3586,6 +3648,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(reading, findsOneWidget);
       await openOriginalRegistration(tester);
+      await openDirectSourceEntry(tester);
       final registration = find.byType(SourceImportSheet);
       expect(
         find.ancestor(of: registration, matching: find.byType(PaperBackdrop)),

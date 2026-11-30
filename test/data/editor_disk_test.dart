@@ -91,6 +91,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('원문 담기'));
     await tester.pumpAndSettle();
+    final direct = find.byKey(const ValueKey('source-write-direct'));
+    await tester.ensureVisible(direct);
+    await tester.tap(direct);
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('source-text')),
       '먼저 골라 둔 실제 파일 원문',

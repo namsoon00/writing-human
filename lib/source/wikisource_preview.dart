@@ -204,6 +204,17 @@ class WikisourceWork {
   }
 }
 
+const featuredSourcePageId = 1508;
+const sourceIntakeWorkIds = [featuredSourcePageId, 1866, 2036];
+
+// First transcription of the reviewed Wikisource revision, available offline.
+const featuredSourceStanzas = [
+  '나 보기가 역겨워\n가실 때에는\n말없이 고이 보내드리오리다.',
+  '영변(寧邊)에 약산(藥山)\n진달래꽃\n아름따다 가실 길에 뿌리오리다.',
+  '가시는 걸음 걸음\n놓인 그 꽃을\n사뿐히 즈려밟고 가시옵소서.',
+  '나 보기가 역겨워\n가실 때에는\n죽어도 아니 눈물 흘리오리다.',
+];
+
 String _readBlock(Element block, String title) {
   final text = StringBuffer();
   void append(Node node) {

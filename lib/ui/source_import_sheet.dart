@@ -10,6 +10,7 @@ import '../source/ocr_photo_adjustment.dart';
 import '../source/photo_lines.dart';
 import '../source/source_intake.dart';
 import '../source/source_scan.dart';
+import '../source/wikisource_preview.dart';
 import 'book_details.dart';
 import 'paper.dart';
 import 'photo_original_paper.dart';
@@ -18,6 +19,7 @@ import 'original_photo_crop.dart';
 import 'original_text_cleanup.dart';
 import 'long_source_text.dart';
 import 'source_search.dart';
+import 'source_intake_home.dart';
 import 'writing_pen.dart';
 
 typedef SourceImportResult = ({
@@ -99,9 +101,11 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
   ({SourceScan scan, CameraPage? page})? _beforeAdjustment;
   bool _savingPhoto = false;
   bool _showPhotoText = false;
+  bool _draftEntry = false;
   late final OriginalPhotoStore _photos = const OriginalPhotoStore();
   String? _error;
   bool _busy = false, _readingPhoto = false;
+  int _recognitionVersion = 0;
   bool _allowClose = false, _askingToClose = false;
 
   bool get _hasDraft =>
@@ -111,8 +115,32 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       _bookId != widget.bookId ||
       _scan != null;
 
+  bool get _hasIntakeHome =>
+      widget.registration &&
+      !widget.shared &&
+      !widget.initialSearch &&
+      widget.initialPhoto == null &&
+      widget.initialText.isEmpty &&
+      widget.initialCitation.isEmpty &&
+      !_extractionOnly;
+
+  bool get _showIntakeHome => _hasIntakeHome && !_draftEntry;
+  bool get _backToIntakeHome => _hasIntakeHome && _draftEntry;
+  bool get _changingDraft => _backToIntakeHome && _busy && !_readingPhoto;
+
+  void _openDraft({bool focus = false}) {
+    setState(() {
+      _draftEntry = true;
+      _error = null;
+    });
+    if (_bodyScroll.hasClients) _bodyScroll.jumpTo(0);
+    if (focus) _focus.requestFocus();
+  }
+
   Future<void> _close() async {
-    if (_savingPhoto || _askingToClose || _composing) return;
+    if (_savingPhoto || _askingToClose || _composing || _changingDraft) {
+      return;
+    }
     if (_hasDraft) {
       _askingToClose = true;
       final discard = await showDialog<bool>(
@@ -136,6 +164,34 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       if (!mounted || discard != true) return;
     }
     if (!mounted) return;
+    if (_backToIntakeHome) {
+      if (_readingPhoto) {
+        _recognitionVersion++;
+        widget.intake.cancelRecognition();
+      }
+      _focus.unfocus();
+      _text.clear();
+      _citation.clear();
+      setState(() {
+        _clearWholeEditor();
+        _draftEntry = false;
+        _busy = false;
+        _readingPhoto = false;
+        _showPhotoText = false;
+        _editingLongText = false;
+        _originalPhoto = null;
+        _photoRegion = null;
+        _scan = null;
+        _cameraPage = null;
+        _scanRegion = null;
+        _beforeAdjustment = null;
+        _photoBeforeAdjustment = null;
+        _bookId = widget.bookId;
+        _error = null;
+      });
+      if (_bodyScroll.hasClients) _bodyScroll.jumpTo(0);
+      return;
+    }
     setState(() => _allowClose = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) Navigator.pop(context);
@@ -229,6 +285,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       } else if (_text.text != beforePaste) {
         setState(() => _error = '입력한 원문을 유지했어요. 다시 붙여넣어 주세요.');
       } else if (!_composing) {
+        if (_showIntakeHome) _openDraft();
         if (text.length >= LongSourceText.threshold) {
           _editingLongText = false;
           _focus.unfocus();
@@ -247,48 +304,66 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     }
   }
 
-  Future<void> _searchSources({bool closeOnCancel = false}) async {
+  Future<void> _searchSources({
+    bool closeOnCancel = false,
+    WikisourceWork? work,
+  }) async {
     if (!_editable) return;
     FocusScope.of(context).unfocus();
     SourceImportResult? catalogResult;
-    (String, String)? confirmedCatalog;
+    (String, String, bool)? confirmedCatalog;
     final saveTranscription = widget.onSaveTranscription;
+    final saveOriginal = widget.onSaveOriginal;
+    final browseWorks = _showIntakeHome;
+
+    Future<bool?> saveWork(
+      String text,
+      String citation,
+      bool startWriting,
+      Future<bool> Function(SourceImportResult) save,
+    ) async {
+      if (!mounted || !_editable) return null;
+      final work = (text, citation, startWriting);
+      if (confirmedCatalog != work) {
+        if (!await _confirmSourceReplacement(
+              text: text,
+              citation: citation,
+              replacePhoto: _originalPhoto != null,
+              startWriting: startWriting,
+            ) ||
+            !mounted ||
+            !_editable) {
+          return null;
+        }
+        confirmedCatalog = work;
+      }
+      final SourceImportResult result = (
+        text: text,
+        citation: citation,
+        bookId: _bookId,
+        isFullPage: false,
+        photoLines: const [],
+        photoId: null,
+        photoRegion: null,
+        startWriting: startWriting,
+      );
+      if (!await save(result)) return false;
+      catalogResult = result;
+      return true;
+    }
+
     final choice = await showSourceSearch(
       context,
       widget.style,
       widget.intake,
+      initialWork: work,
+      onCatalogSave: browseWorks && saveOriginal != null
+          ? (text, citation) => saveWork(text, citation, false, saveOriginal)
+          : null,
       onCatalogTranscription: saveTranscription == null
           ? null
-          : (text, citation) async {
-              if (!mounted || !_editable) return null;
-              final work = (text, citation);
-              if (confirmedCatalog != work) {
-                if (!await _confirmSourceReplacement(
-                      text: text,
-                      citation: citation,
-                      replacePhoto: _originalPhoto != null,
-                      startWriting: true,
-                    ) ||
-                    !mounted ||
-                    !_editable) {
-                  return null;
-                }
-                confirmedCatalog = work;
-              }
-              final SourceImportResult result = (
-                text: text,
-                citation: citation,
-                bookId: _bookId,
-                isFullPage: false,
-                photoLines: const [],
-                photoId: null,
-                photoRegion: null,
-                startWriting: true,
-              );
-              if (!await saveTranscription(result)) return false;
-              catalogResult = result;
-              return true;
-            },
+          : (text, citation) =>
+                saveWork(text, citation, true, saveTranscription),
     );
     if (!mounted) return;
     if (catalogResult case final result?) {
@@ -311,6 +386,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
         !_editable) {
       return;
     }
+    if (_showIntakeHome) _openDraft();
     if (photo != null) {
       await _importScreenshot(photo, citation);
       return;
@@ -340,6 +416,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     final scan = hasDraft ? await _recognize(photo) : null;
     if (!mounted || (hasDraft && scan == null)) return;
     setState(() => _setPickedPhoto(photo));
+    if (_bodyScroll.hasClients) _bodyScroll.jumpTo(0);
     if (citation != null) _citation.text = citation;
     if (scan == null) {
       await _extractPhoto();
@@ -426,6 +503,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
         if (!mounted || replacement == null) return;
       }
       setState(() => _setPickedPhoto(photo));
+      if (_bodyScroll.hasClients) _bodyScroll.jumpTo(0);
       if (replacement != null) {
         _reviewScan(replacement);
         return;
@@ -446,6 +524,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
 
   void _setPickedPhoto(SourcePhoto photo) {
     _clearWholeEditor();
+    _draftEntry = true;
     _originalPhoto = photo;
     _photoRegion = null;
     _scan = null;
@@ -459,6 +538,8 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     Rect? region,
     Future<SourcePhoto> Function()? preparePhoto,
   }) async {
+    final version = ++_recognitionVersion;
+    bool current() => mounted && _recognitionVersion == version;
     setState(() {
       _busy = true;
       _readingPhoto = true;
@@ -466,25 +547,25 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     });
     try {
       final input = preparePhoto == null ? photo : await preparePhoto();
-      if (!mounted) return null;
+      if (!current()) return null;
       final scan = await widget.intake
           .scan(input, region: region)
           .timeout(const Duration(seconds: 90));
-      if (!mounted) return null;
+      if (!current()) return null;
       if (scan.paragraphs.isEmpty) {
         setState(() => _error = '읽힌 글자가 없어요. 글자 영역을 고르거나 선명한 사진으로 다시 시도해 주세요.');
         return null;
       }
       return scan;
     } on SourceIntakeException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (current()) setState(() => _error = error.message);
     } catch (_) {
-      widget.intake.cancelRecognition();
-      if (mounted) {
+      if (current()) {
+        widget.intake.cancelRecognition();
         setState(() => _error = '글자를 읽지 못했어요. 다시 시도하거나 원문을 붙여넣어 주세요.');
       }
     } finally {
-      if (mounted) {
+      if (current()) {
         setState(() {
           _readingPhoto = false;
           _busy = false;
@@ -1236,6 +1317,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final intakeHome = _showIntakeHome;
     final text = _confirmedText;
     final canSubmit =
         _editable &&
@@ -1269,8 +1351,10 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     PaperNavigationScope.maybeOf(
       context,
     )?.name(context, _reviewing ? '원문 확인' : '원문 담기');
-    return PopScope(
-      canPop: !_composing && (_allowClose || (!_savingPhoto && !_hasDraft)),
+    final surface = PopScope(
+      canPop:
+          !_composing &&
+          (_allowClose || (!_savingPhoto && !_hasDraft && !_backToIntakeHome)),
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _close();
       },
@@ -1288,8 +1372,10 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
                   child: PaperHeaderRow(
                     children: [
                       PaperBackButton(
-                        enabled: !_savingPhoto && !_composing,
+                        enabled:
+                            !_savingPhoto && !_composing && !_changingDraft,
                         onPressed: _close,
+                        label: _backToIntakeHome ? '원문 담기' : null,
                       ),
                       Expanded(
                         child: PaperPanelTitle(
@@ -1325,6 +1411,11 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
                     ],
                   ),
                 ),
+                if (intakeHome)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20),
+                    child: Divider(height: 1, color: line),
+                  ),
                 if (_busy)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
@@ -1356,7 +1447,19 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
                             ),
                           ),
                         ),
-                      if (_wholeEditor case final editor?)
+                      if (intakeHome)
+                        SourceIntakeHome(
+                          enabled: _editable,
+                          onBrowse: _searchSources,
+                          onWork: (work) => _searchSources(work: work),
+                          onCamera: widget.intake.canUseCamera
+                              ? () => _choosePhoto(camera: true)
+                              : null,
+                          onPhoto: () => _choosePhoto(camera: false),
+                          onPaste: _paste,
+                          onWrite: () => _openDraft(focus: true),
+                        )
+                      else if (_wholeEditor case final editor?)
                         ..._wholeReviewPanel(editor)
                       else if (!_readingPhoto) ...[
                         if (!_extractionOnly) _importTools(),
@@ -1438,62 +1541,69 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
                       ],
                       if (text.length > sourceLengthLimit)
                         const Text('원문이 너무 길어요. 글을 줄여 주세요.'),
-                      if (widget.registration || widget.shared) ...[
+                      if (!intakeHome &&
+                          (widget.registration || widget.shared)) ...[
                         const SizedBox(height: 12),
                         _details(),
                       ],
                     ],
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
-                  child: TextFieldTapRegion(
-                    enabled: _wholeEditor != null,
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (_wholeEditor != null)
-                            Row(
-                              children: [
-                                _photoCorrectionButton(),
-                                const SizedBox(width: 8),
-                                Expanded(child: confirm),
-                              ],
-                            )
-                          else
-                            _completionActions(
-                              confirm,
-                              showWriting:
-                                  !photoWriting &&
-                                  !_offerExtraction &&
-                                  !_extractionOnly,
-                              canWrite: canSubmit && text.isNotEmpty,
-                            ),
-                          if (photoWriting)
-                            TextButton(
-                              onPressed: canSubmit ? _submit : null,
-                              child: const Text('원문만 담기'),
-                            ),
-                          if (_offerExtraction &&
-                              !_readingPhoto &&
-                              !_extractionOnly)
-                            TextButton(
-                              onPressed: canSubmit ? _submit : null,
-                              child: const Text('사진만 담기'),
-                            ),
-                        ],
+                if (!intakeHome)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+                    child: TextFieldTapRegion(
+                      enabled: _wholeEditor != null,
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (_wholeEditor != null)
+                              Row(
+                                children: [
+                                  _photoCorrectionButton(),
+                                  const SizedBox(width: 8),
+                                  Expanded(child: confirm),
+                                ],
+                              )
+                            else
+                              _completionActions(
+                                confirm,
+                                showWriting:
+                                    !photoWriting &&
+                                    !_offerExtraction &&
+                                    !_extractionOnly,
+                                canWrite: canSubmit && text.isNotEmpty,
+                              ),
+                            if (photoWriting)
+                              TextButton(
+                                onPressed: canSubmit ? _submit : null,
+                                child: const Text('원문만 담기'),
+                              ),
+                            if (_offerExtraction &&
+                                !_readingPhoto &&
+                                !_extractionOnly)
+                              TextButton(
+                                onPressed: canSubmit ? _submit : null,
+                                child: const Text('사진만 담기'),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
               ],
             ),
           ),
         ),
       ),
+    );
+    return PaperInternalBack(
+      enabled: _backToIntakeHome,
+      onBack: _close,
+      child: surface,
     );
   }
 }

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:html/parser.dart' as html;
 import 'package:http/http.dart' as http;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/library_search.dart';
 import '../data/model.dart';
@@ -238,6 +239,8 @@ Future<SourceSearchChoice?> showSourceSearch(
   WritingStyle style,
   SourceIntake intake, {
   CatalogTranscription? onCatalogTranscription,
+  CatalogTranscription? onCatalogSave,
+  WikisourceWork? initialWork,
   bool forDesk = false,
   bool showCafeRoom = false,
   bool cafeRecommendations = false,
@@ -246,6 +249,8 @@ Future<SourceSearchChoice?> showSourceSearch(
     style: style,
     intake: intake,
     onCatalogTranscription: onCatalogTranscription,
+    onCatalogSave: onCatalogSave,
+    initialWork: initialWork,
     forDesk: forDesk,
     showCafeRoom: forDesk && showCafeRoom,
     cafeRecommendations: forDesk && cafeRecommendations,
@@ -263,6 +268,8 @@ class _SourceSearch extends StatefulWidget {
     required this.style,
     required this.intake,
     this.onCatalogTranscription,
+    this.onCatalogSave,
+    this.initialWork,
     required this.forDesk,
     required this.showCafeRoom,
     required this.cafeRecommendations,
@@ -270,7 +277,8 @@ class _SourceSearch extends StatefulWidget {
 
   final WritingStyle style;
   final SourceIntake intake;
-  final CatalogTranscription? onCatalogTranscription;
+  final CatalogTranscription? onCatalogTranscription, onCatalogSave;
+  final WikisourceWork? initialWork;
   final bool forDesk, showCafeRoom, cafeRecommendations;
 
   @override
@@ -303,6 +311,7 @@ class _SourceSearchState extends State<_SourceSearch> {
   String? _searched, _linkError;
   bool _loading = false, _importing = false;
   bool _webSearch = false;
+  bool get _readingCatalog => widget.onCatalogSave != null && !_webSearch;
   ({WikisourceWork work, String? text, String error})? _catalogRetry;
   WikisourceGenre? _catalogGenre;
   bool _catalogShort = true;
@@ -311,6 +320,7 @@ class _SourceSearchState extends State<_SourceSearch> {
   _CatalogNovel? _novel;
   Future<List<NovelPassage>?>? _passages;
   int? _failedPassage;
+  String? _workSaveError;
   Future<List<String>?>? _preview;
   List<(_Collection, List<_SourceHit>?)> _results = const [];
 
@@ -324,6 +334,9 @@ class _SourceSearchState extends State<_SourceSearch> {
     super.initState();
     _query.addListener(_queueCompletions);
     _focus.addListener(_queueCompletions);
+    if (widget.initialWork case final work?) {
+      _openCatalogWork(work);
+    }
   }
 
   void _queueCompletions() {
@@ -479,6 +492,7 @@ class _SourceSearchState extends State<_SourceSearch> {
   }
 
   Future<List<String>?> _loadPreview(WikisourceWork work) async {
+    if (work.pageId == featuredSourcePageId) return featuredSourceStanzas;
     try {
       return await work.load(_client);
     } on Exception {
@@ -488,7 +502,7 @@ class _SourceSearchState extends State<_SourceSearch> {
 
   void _showNovel(_CatalogNovel novel) {
     _catalogFocus.unfocus();
-    final short = _catalogShort;
+    final short = _catalogShort || _readingCatalog;
     setState(() {
       _novel = novel;
       _passages = novel.load().then(
@@ -504,13 +518,16 @@ class _SourceSearchState extends State<_SourceSearch> {
   Future<void> _selectPassage(
     _CatalogNovel novel,
     NovelPassage passage,
-    int index,
-  ) async {
+    int index, {
+    bool startWriting = true,
+  }) async {
     if (_importing) return;
     final label = passage.label.isEmpty ? '구절 ${index + 1}' : passage.label;
     final citation = '${novel.citation} · $label';
-    final transcribe = widget.onCatalogTranscription;
-    if (transcribe == null) {
+    final save = startWriting
+        ? widget.onCatalogTranscription
+        : widget.onCatalogSave;
+    if (save == null) {
       Navigator.pop(
         context,
         SourceSearchChoice(text: passage.text, citation: citation),
@@ -520,10 +537,11 @@ class _SourceSearchState extends State<_SourceSearch> {
     setState(() {
       _importing = true;
       _failedPassage = null;
+      _workSaveError = null;
     });
     bool? saved;
     try {
-      saved = await transcribe(passage.text, citation);
+      saved = await save(passage.text, citation);
       if (mounted && saved == true && ModalRoute.isCurrentOf(context) == true) {
         Navigator.pop(context);
       }
@@ -534,6 +552,9 @@ class _SourceSearchState extends State<_SourceSearch> {
         setState(() {
           _importing = false;
           _failedPassage = saved == false ? index : null;
+          if (saved == false && widget.onCatalogSave != null) {
+            _workSaveError = _saveError(startWriting: startWriting);
+          }
         });
       }
     }
@@ -548,10 +569,10 @@ class _SourceSearchState extends State<_SourceSearch> {
         return const Center(child: CircularProgressIndicator());
       }
       final passages = snapshot.data;
-      if (passages?.isEmpty == true && _catalogShort) {
+      if (passages?.isEmpty == true && (_readingCatalog || _catalogShort)) {
         return const Center(child: Text('이 작품에는 짧게 옮길 구절이 없어요.'));
       }
-      if (passages == null || passages.isEmpty) {
+      if (passages == null) {
         return Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -575,7 +596,8 @@ class _SourceSearchState extends State<_SourceSearch> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(novel.title, style: theme.textTheme.titleLarge),
+                if (widget.onCatalogSave == null)
+                  Text(novel.title, style: theme.textTheme.titleLarge),
                 Text(novel.author, style: const TextStyle(color: muted)),
                 const SizedBox(height: 14),
               ],
@@ -598,6 +620,14 @@ class _SourceSearchState extends State<_SourceSearch> {
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Text(passage.label, style: theme.textTheme.titleSmall),
                 ),
+              if (widget.onCatalogSave != null && passage.scene != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Text(
+                    passage.scene!,
+                    style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                  ),
+                ),
               Text(
                 passage.text,
                 style: widget.forDesk
@@ -607,23 +637,40 @@ class _SourceSearchState extends State<_SourceSearch> {
               if (failed)
                 Semantics(
                   liveRegion: true,
-                  child: const Text('원문과 필사 쪽을 저장하지 못했어요.'),
+                  child: Text(_workSaveError ?? '원문과 필사 쪽을 저장하지 못했어요.'),
                 ),
               Align(
                 alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: _importing
-                      ? null
-                      : () => _selectPassage(novel, passage, index - 1),
-                  child: Text(
-                    failed
-                        ? '다시 저장'
-                        : widget.forDesk
-                        ? '책상에 펼치기'
-                        : widget.onCatalogTranscription == null
-                        ? '구절 가져오기'
-                        : '필사하기',
-                  ),
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  children: [
+                    if (widget.onCatalogSave != null)
+                      TextButton(
+                        onPressed: _importing
+                            ? null
+                            : () => _selectPassage(
+                                novel,
+                                passage,
+                                index - 1,
+                                startWriting: false,
+                              ),
+                        child: const Text('원문만 담기'),
+                      ),
+                    TextButton(
+                      onPressed: _importing
+                          ? null
+                          : () => _selectPassage(novel, passage, index - 1),
+                      child: Text(
+                        failed && widget.onCatalogSave == null
+                            ? '다시 저장'
+                            : widget.forDesk
+                            ? '책상에 펼치기'
+                            : widget.onCatalogTranscription == null
+                            ? '구절 가져오기'
+                            : '필사하기',
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const Divider(height: 22),
@@ -634,9 +681,15 @@ class _SourceSearchState extends State<_SourceSearch> {
     },
   );
 
-  Future<void> _selectCatalogWork(WikisourceWork work, {String? text}) async {
-    if (_importing) return;
-    if (work.catalogInfo?.genre == WikisourceGenre.fiction) {
+  bool _usesPassages(WikisourceWorkInfo? info) =>
+      info != null &&
+      (info.genre == WikisourceGenre.fiction ||
+          (_readingCatalog &&
+              info.genre == WikisourceGenre.essay &&
+              info.characters > shortTranscriptionLimit));
+
+  void _openCatalogWork(WikisourceWork work) {
+    if (_usesPassages(work.catalogInfo)) {
       _showNovel((
         title: work.title,
         author: work.author,
@@ -648,6 +701,15 @@ class _SourceSearchState extends State<_SourceSearch> {
               : novelPassages(work.pageId, paragraphs);
         },
       ));
+      return;
+    }
+    _showHit(_SourceHit(_Collection.works, work.title, work.pageId));
+  }
+
+  Future<void> _selectCatalogWork(WikisourceWork work, {String? text}) async {
+    if (_importing) return;
+    if (_usesPassages(work.catalogInfo) || widget.onCatalogSave != null) {
+      _openCatalogWork(work);
       return;
     }
     final transcribe = widget.onCatalogTranscription;
@@ -702,6 +764,56 @@ class _SourceSearchState extends State<_SourceSearch> {
     });
   }
 
+  Future<void> _savePreview(
+    WikisourceWork work,
+    String text, {
+    required bool startWriting,
+  }) async {
+    if (_importing) return;
+    final save = startWriting
+        ? widget.onCatalogTranscription
+        : widget.onCatalogSave;
+    if (save == null) return;
+    setState(() {
+      _importing = true;
+      _workSaveError = null;
+    });
+    bool? saved;
+    try {
+      saved = await save(text, work.citation);
+      if (mounted && saved == true && ModalRoute.isCurrentOf(context) == true) {
+        Navigator.pop(context);
+      }
+    } on Exception {
+      saved = false;
+    } finally {
+      if (mounted) {
+        setState(() {
+          _importing = false;
+          if (saved == false) {
+            _workSaveError = _saveError(startWriting: startWriting);
+          }
+        });
+      }
+    }
+  }
+
+  String _saveError({required bool startWriting}) =>
+      startWriting ? '필사 쪽을 저장하지 못했어요. 다시 눌러 주세요.' : '원문을 담지 못했어요. 다시 눌러 주세요.';
+
+  Future<void> _openEdition(WikisourceWork work) async {
+    var opened = false;
+    try {
+      opened = await launchUrl(work.url, mode: LaunchMode.externalApplication);
+    } on Exception {
+      // Leave the current work open when the system cannot launch its source.
+    }
+    if (opened || !mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('출처를 열지 못했어요. 다시 눌러 주세요.')));
+  }
+
   Widget _previewBody(
     _SourceHit hit,
     WikisourceWork work,
@@ -713,6 +825,79 @@ class _SourceSearchState extends State<_SourceSearch> {
         return const Center(child: CircularProgressIndicator());
       }
       final stanzas = snapshot.data;
+      if (_readingCatalog) {
+        if (stanzas == null) {
+          return ListView(
+            padding: const EdgeInsets.all(24),
+            children: [
+              const Text('원문을 불러오지 못했어요. 다시 불러와 주세요.'),
+              TextButton(
+                onPressed: () => _showHit(hit),
+                child: const Text('다시 불러오기'),
+              ),
+            ],
+          );
+        }
+        final text = stanzas.join('\n\n');
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: ListView(
+                key: const ValueKey('intake-work-reading'),
+                padding: const EdgeInsets.fromLTRB(24, 18, 24, 12),
+                children: [
+                  Text(work.author, style: const TextStyle(color: muted)),
+                  const SizedBox(height: 18),
+                  Text(
+                    text,
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      fontSize: 19,
+                      height: 1.55,
+                      color: ink,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  const Divider(height: 1, color: line),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      onPressed: _importing ? null : () => _openEdition(work),
+                      icon: const Icon(CupertinoIcons.arrow_up_right, size: 14),
+                      label: const Text('판본과 출처'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_workSaveError case final error?)
+                    Semantics(liveRegion: true, child: Text(error)),
+                  if (_importing)
+                    const LinearProgressIndicator(semanticsLabel: '원문을 담고 있어요'),
+                  if (widget.onCatalogTranscription != null)
+                    FilledButton(
+                      onPressed: _importing
+                          ? null
+                          : () => _savePreview(work, text, startWriting: true),
+                      child: const Text('필사하기'),
+                    ),
+                  TextButton(
+                    onPressed: _importing
+                        ? null
+                        : () => _savePreview(work, text, startWriting: false),
+                    child: const Text('원문만 담기'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      }
       if (stanzas == null) {
         return _details(hit, previewFailed: true);
       }
@@ -848,8 +1033,8 @@ class _SourceSearchState extends State<_SourceSearch> {
   String _workDetails(WikisourceWork work, {bool excerpts = false}) {
     final info = work.catalogInfo;
     if (info == null) return work.author;
-    if (excerpts && info.genre == WikisourceGenre.fiction) {
-      return '${work.author} · 소설 · 필사할 구절';
+    if (excerpts && _usesPassages(info)) {
+      return '${work.author} · ${info.genre.label} · 필사할 구절';
     }
     final unit = info.characters < 1000 ? 10 : 100;
     final rounded = (info.characters / unit).round() * unit;
@@ -881,7 +1066,7 @@ class _SourceSearchState extends State<_SourceSearch> {
               return (genre == null || info?.genre == genre) &&
                   (!_catalogShort ||
                       (info != null &&
-                          (info.genre == WikisourceGenre.fiction ||
+                          (_usesPassages(info) ||
                               info.characters <= shortTranscriptionLimit))) &&
                   matches(work.title, work.author);
             })
@@ -901,7 +1086,8 @@ class _SourceSearchState extends State<_SourceSearch> {
             ),
         for (final novel in translatedNovels)
           if (matches(novel.title, novel.author) &&
-              (!_catalogShort || shortNovelPassages(novel.passages).isNotEmpty))
+              (!(_catalogShort || _readingCatalog) ||
+                  shortNovelPassages(novel.passages).isNotEmpty))
             (
               key: 'translated-novel-${novel.id}',
               title: novel.title,
@@ -1039,7 +1225,7 @@ class _SourceSearchState extends State<_SourceSearch> {
               itemBuilder: (_, index) {
                 final entry = entries[index];
                 if (entry is _BundledNovel) {
-                  final passages = _catalogShort
+                  final passages = (_catalogShort || _readingCatalog)
                       ? shortNovelPassages(entry.passages)
                       : entry.passages;
                   return _workTile(
@@ -1123,11 +1309,12 @@ class _SourceSearchState extends State<_SourceSearch> {
     final preview = _preview;
     final hasHits = _results.any((entry) => entry.$2?.isNotEmpty ?? false);
     final atDetails = selected != null || novel != null;
+    final hasResultsParent = atDetails && widget.initialWork == null;
     final title = novel != null
-        ? '필사할 구절'
+        ? (widget.onCatalogSave == null ? '필사할 구절' : novel.title)
         : selected == null
         ? (widget.forDesk ? _shelfTitle : '새 원문 찾기')
-        : widget.forDesk
+        : widget.forDesk || _readingCatalog
         ? selected.title
         : preview != null
         ? '원문 미리보기'
@@ -1140,13 +1327,14 @@ class _SourceSearchState extends State<_SourceSearch> {
       _passages = null;
       _failedPassage = null;
       _linkError = null;
+      _workSaveError = null;
     });
     final header = Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
       child: PaperHeaderRow(
         children: [
           PaperBackButton(
-            label: atDetails
+            label: hasResultsParent
                 ? (_webSearch
                       ? '검색 결과'
                       : widget.forDesk
@@ -1154,24 +1342,26 @@ class _SourceSearchState extends State<_SourceSearch> {
                       : '작품 목록')
                 : null,
             enabled: !_importing,
-            onPressed: atDetails ? backToResults : null,
+            onPressed: hasResultsParent ? backToResults : null,
           ),
           Expanded(
             child: PaperPanelTitle(title, fontSize: widget.forDesk ? 19 : 22),
           ),
-          if (!widget.forDesk)
+          if (!widget.forDesk && widget.onCatalogSave == null)
             PaperWritingReturn(enabled: !_importing, force: atDetails),
         ],
       ),
     );
     return PopScope(
-      canPop: !_importing && !atDetails,
+      canPop: !_importing && !hasResultsParent,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !_importing && atDetails) backToResults();
+        if (!didPop && !_importing && hasResultsParent) backToResults();
       },
       child: PaperInternalBack(
-        enabled: atDetails && !_importing,
-        onBack: backToResults,
+        enabled: hasResultsParent,
+        onBack: () {
+          if (!_importing) backToResults();
+        },
         child: _sourceSurface(
           header: header,
           atDetails: atDetails,

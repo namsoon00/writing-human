@@ -3,9 +3,10 @@ import 'dart:math' as math;
 part 'translated_novel_passages.dart';
 
 class NovelPassage {
-  const NovelPassage(this.label, this.text);
+  const NovelPassage(this.label, this.text, {this.scene});
 
   final String label, text;
+  final String? scene;
 }
 
 class TranslatedNovel {
@@ -75,6 +76,12 @@ const _readingPoints = <int, List<(String, String)>>{
   ],
 };
 
+const _springScenes = {
+  '삼 년 일곱 달': '점순이와의 혼인을 기다리며 일만 해 온 세월을 돌아보는 대목이에요.',
+  '논에서 벌어진 일': '일하던 논에서 배가 아프다고 드러눕자 장인님이 달려와요.',
+  '장인님과 실랑이': '장인님에게 맞서던 화자는 눈물을 보고 그제야 겁이 나요.',
+};
+
 final _sentenceBoundary = RegExp(r'''[.!?。！？…]+[”’"'」』)]*(?:\s+|$)''');
 
 const shortTranscriptionLimit = 300;
@@ -88,6 +95,7 @@ List<NovelPassage> shortNovelPassages(List<NovelPassage> passages) => [
       NovelPassage(
         passage.label,
         passage.text.substring(0, end.end).trimRight(),
+        scene: passage.scene,
       ),
 ];
 
@@ -104,7 +112,13 @@ List<NovelPassage> novelPassages(int pageId, List<String> paragraphs) {
       return;
     }
     final text = blocks[index];
-    if (used.add(text)) passages[index] = NovelPassage(label, text);
+    if (used.add(text)) {
+      passages[index] = NovelPassage(
+        label,
+        text,
+        scene: pageId == 2036 ? _springScenes[label] : null,
+      );
+    }
   }
 
   for (final (label, anchor)

@@ -11,6 +11,7 @@ import 'source_intake_test.dart'
         confirm,
         existing,
         open,
+        openDirectSourceEntry,
         openRegistration,
         place,
         reading,
@@ -118,7 +119,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('원문 담기'));
       await tester.pumpAndSettle();
-      expect(sourceField.hitTestable(), findsOneWidget);
+      expect(find.text('직접 쓰기').hitTestable(), findsOneWidget);
       expect(store.data.activePage!.guidedOriginalId, first.id);
       expect(store.writes, writes);
     },
@@ -130,6 +131,7 @@ void main() {
     final store = MemoryStore();
     await open(tester, store, FakeIntake());
     await openRegistration(tester);
+    await openDirectSourceEntry(tester);
     await tester.enterText(sourceField, '천천히 읽고 담을 문장');
     final controller = tester.widget<TextField>(sourceField).controller!;
     final value = controller.value;
@@ -144,6 +146,9 @@ void main() {
     expect(find.text('담지 않은 원문을 닫을까요?'), findsOneWidget);
     await tester.tap(find.widgetWithText(TextButton, '닫기'));
     await tester.pumpAndSettle();
+    expect(find.text('직접 쓰기').hitTestable(), findsOneWidget);
+    await tester.tap(closeIn(find.byType(SourceImportSheet)));
+    await settleSourceSheets(tester);
     expect(reading, findsOneWidget);
     expect(store.writes, 0);
   });
@@ -156,6 +161,7 @@ void main() {
       final body = tester.widget<TextField>(bodyField).controller!;
       final before = body.value;
       await openRegistration(tester);
+      await openDirectSourceEntry(tester);
       await tester.enterText(sourceField, '처음 고른 문장');
       await tester.pumpAndSettle();
       store.fail = true;
@@ -191,6 +197,7 @@ void main() {
       await open(tester, store, FakeIntake());
       final before = store.data.activePage!;
       await openRegistration(tester);
+      await openDirectSourceEntry(tester);
       await tester.enterText(sourceField, '지금 옮겨 쓰고 싶은 문장');
       await tester.pumpAndSettle();
       await tester.tap(find.text('필사하기'));
@@ -221,6 +228,7 @@ void main() {
       final before = store.data.activePage!;
       tester.view.physicalSize = const Size(320, 640);
       await openRegistration(tester);
+      await openDirectSourceEntry(tester);
       final destination = find.byType(DropdownButtonFormField<String>);
       expect(destination.hitTestable(), findsOneWidget);
       expect(sourceCitation.hitTestable(), findsOneWidget);

@@ -1,0 +1,86 @@
+{
+  "method": "built-in imagegen with transparent background",
+  "variants": [
+    {
+      "id": "last-leaf",
+      "prompt": "Use case: illustration-story. Single small editorial illustration for a Korean literary notebook. From inside a modest 1907 New York apartment, frame a window looking onto a close red-brown brick wall. There is a single muted green and yellow ivy leaf clinging near its stalk; bare tendrils descend the wall. A slightly pulled aside curtain, cold clear morning after an overnight storm. Keep the leaf visible and distinct at small sizes. No additional foliage. Traditional hand-painted granulating watercolor and very light graphite on archival watercolor texture, muted antique natural color, legible silhouette at 84 pixels, soft irregular painted edges fading into fully transparent alpha. Horizontal vignette centered in a square canvas with at least 8% clear margins, fill most of the interior, subject unobstructed. One scene, original composition, true transparent background. No text, lettering, watermark, rectangular paper sheet, border, graphic poster styling, or photorealism.",
+      "originalFile": "exec-a8851300-73d3-44ba-9623-6b19b3eb031b.png",
+      "finalFile": "exec-a8851300-73d3-44ba-9623-6b19b3eb031b.png",
+      "asset": "assets/images/world-shelf-last-leaf.webp",
+      "title": "마지막 잎새"
+    },
+    {
+      "id": "happy-prince",
+      "prompt": "Use case: illustration-story. Single small editorial illustration for a Korean literary notebook. A small dark swallow in flight is carrying one loose, thin flake of golden leaf above an old European street. Off to one edge, some of the dulled stone folds of a statue are visible. Tiny warm windows against blue evening; the swallow and gold are the clear focus. No ornate framing. Traditional hand-painted granulating watercolor and very light graphite on archival watercolor texture, muted antique natural color, legible silhouette at 84 pixels, soft irregular painted edges fading into fully transparent alpha. Horizontal vignette centered in a square canvas with at least 8% clear margins, fill most of the interior, subject unobstructed. One scene, original composition, true transparent background. No text, lettering, watermark, rectangular paper sheet, border, graphic poster styling, or photorealism.",
+      "originalFile": "exec-e3aecb8d-1c09-47cc-b2bc-adeb5112bf8b.png",
+      "editPrompt": "Use case: precise-object-edit. Edit the attached illustration in one small place: replace the gold-colored botanical leaf hanging from the swallow's bill with a small irregular flake of extremely thin hammered gold foil, a torn fragment of a metal gilding sheet from the statue. The bird is pinching the edge of the foil directly in its bill. No plant stem, no veins, no recognizable leaf shape. Keep all else identical, especially the swallow's flight posture, muted blue evening street, weathered statue foliage-free, framing, and watercolor texture. Preserve the PNG's true transparent alpha outside the soft edges. No text.",
+      "finalFile": "exec-c655c6d8-a8ab-4045-9a64-d0946f5be714.png",
+      "asset": "assets/images/world-shelf-happy-prince.webp",
+      "title": "행복한 왕자"
+    },
+    {
+      "id": "anne-of-green-gables",
+      "prompt": "Use case: illustration-story. Single small editorial illustration for a Korean literary notebook. A late nineteenth-century rural Canadian railway platform. A young red-haired girl with plain straw hat, two braids and a worn carpetbag waits by a bench and looks eagerly toward a soft-spoken older man in a brown coat. Keep both figures and the bag readable. Small station, muted evening warmth. Traditional hand-painted granulating watercolor and very light graphite on archival watercolor texture, muted antique natural color, legible silhouette at 84 pixels, soft irregular painted edges fading into fully transparent alpha. Horizontal vignette centered in a square canvas with at least 8% clear margins, fill most of the interior, subject unobstructed. One scene, original composition, true transparent background. No text, lettering, watermark, rectangular paper sheet, border, graphic poster styling, or photorealism.",
+      "originalFile": "exec-7144c263-309f-4479-a82f-65180ab809be.png",
+      "finalFile": "exec-7144c263-309f-4479-a82f-65180ab809be.png",
+      "asset": "assets/images/world-shelf-anne-of-green-gables.webp",
+      "title": "빨간 머리 앤"
+    },
+    {
+      "id": "i-am-a-cat",
+      "prompt": "Use case: illustration-story. Single small editorial illustration for a Korean literary notebook. An unnamed small charcoal tabby cat peeks out from a shadowed damp corner beneath a modest wooden Japanese dwelling around 1905. Low viewpoint at the curious cat's eye level, a patch of pale light on the floor and almost no props. Wry and tender atmosphere; neither human clothing nor human hands. Traditional hand-painted granulating watercolor and very light graphite on archival watercolor texture, muted antique natural color, legible silhouette at 84 pixels, soft irregular painted edges fading into fully transparent alpha. Horizontal vignette centered in a square canvas with at least 8% clear margins, fill most of the interior, subject unobstructed. One scene, original composition, true transparent background. No text, lettering, watermark, rectangular paper sheet, border, graphic poster styling, or photorealism.",
+      "originalFile": "exec-09fa715e-df6c-43fe-9c3c-0cb0c8874f47.png",
+      "finalFile": "exec-09fa715e-df6c-43fe-9c3c-0cb0c8874f47.png",
+      "asset": "assets/images/world-shelf-i-am-a-cat.webp",
+      "title": "나는 고양이로소이다"
+    },
+    {
+      "id": "what-men-live-by",
+      "prompt": "Use case: illustration-story. Single small editorial illustration for a Korean literary notebook. A woman at a simple wooden table offers the last rough brown bread to a tired stranger seated on a bench. A cup and two plain wooden spoons, stove glow, poor Russian cobbler's one-room home in the late nineteenth century. Kindness communicated through the bread being set down. No sumptuous food or elaborate clothing. Traditional hand-painted granulating watercolor and very light graphite on archival watercolor texture, muted antique natural color, legible silhouette at 84 pixels, soft irregular painted edges fading into fully transparent alpha. Horizontal vignette centered in a square canvas with at least 8% clear margins, fill most of the interior, subject unobstructed. One scene, original composition, true transparent background. No text, lettering, watermark, rectangular paper sheet, border, graphic poster styling, or photorealism.",
+      "originalFile": "exec-ced6a80a-935a-43b1-af98-e7c891cdcf2a.png",
+      "finalFile": "exec-ced6a80a-935a-43b1-af98-e7c891cdcf2a.png",
+      "asset": "assets/images/world-shelf-what-men-live-by.webp",
+      "title": "사람은 무엇으로 사는가"
+    },
+    {
+      "id": "the-little-prince",
+      "prompt": "Use case: illustration-story. Single small editorial illustration for a Korean literary notebook. An original complementary vignette about learning to approach gently: a lone russet fox seen in profile at the edge of a quiet, grassy meadow, looking across a small empty space. Gentle light across wild grasses. There are no people or book characters. Avoid any existing illustrated fox design and any visual details associated with the famous book or its adaptations. Traditional hand-painted granulating watercolor and very light graphite on archival watercolor texture, muted antique natural color, legible silhouette at 84 pixels, soft irregular painted edges fading into fully transparent alpha. Horizontal vignette centered in a square canvas with at least 8% clear margins, fill most of the interior, subject unobstructed. One scene, original composition, true transparent background. No text, lettering, watermark, rectangular paper sheet, border, graphic poster styling, or photorealism.",
+      "originalFile": "exec-b9a0a2a6-0b24-4626-ae81-1b08fb524095.png",
+      "finalFile": "exec-b9a0a2a6-0b24-4626-ae81-1b08fb524095.png",
+      "asset": "assets/images/world-shelf-the-little-prince.webp",
+      "title": "어린 왕자"
+    },
+    {
+      "id": "eighty-days",
+      "prompt": "Use case: illustration-story. Single small editorial illustration for a Korean literary notebook. Four Victorian gentlemen lean forward around a dark wood table at a restrained London gentlemen's club, one composed gentleman just holding out a pocket watch while another has paused over a spread newspaper. Warm soft lamplight, dark ochre and pine green. No visible written words or numbers. Traditional hand-painted granulating watercolor and very light graphite on archival watercolor texture, muted antique natural color, legible silhouette at 84 pixels, soft irregular painted edges fading into fully transparent alpha. Horizontal vignette centered in a square canvas with at least 8% clear margins, fill most of the interior, subject unobstructed. One scene, original composition, true transparent background. No text, lettering, watermark, rectangular paper sheet, border, graphic poster styling, or photorealism.",
+      "originalFile": "exec-52d45041-c42e-4dd1-a4b6-4f0d7faa98f8.png",
+      "finalFile": "exec-52d45041-c42e-4dd1-a4b6-4f0d7faa98f8.png",
+      "asset": "assets/images/world-shelf-eighty-days.webp",
+      "title": "80일간의 세계 일주"
+    },
+    {
+      "id": "treasure-island",
+      "prompt": "Use case: illustration-story. Single small editorial illustration for a Korean literary notebook. A worn sea chest with the lid raised, an anonymous hand easing up a bundle of papers wrapped in dull green-brown oilcloth. Inside is weathered sailor's cloth and a little brass compass; the background dissolves into warm shadows. Keep the wrapped bundle, not a map, as the focus. Traditional hand-painted granulating watercolor and very light graphite on archival watercolor texture, muted antique natural color, legible silhouette at 84 pixels, soft irregular painted edges fading into fully transparent alpha. Horizontal vignette centered in a square canvas with at least 8% clear margins, fill most of the interior, subject unobstructed. One scene, original composition, true transparent background. No text, lettering, watermark, rectangular paper sheet, border, graphic poster styling, or photorealism.",
+      "originalFile": "exec-20c0c840-abd2-420c-a339-43f72a0a19c7.png",
+      "finalFile": "exec-20c0c840-abd2-420c-a339-43f72a0a19c7.png",
+      "asset": "assets/images/world-shelf-treasure-island.webp",
+      "title": "보물섬"
+    },
+    {
+      "id": "jane-eyre",
+      "prompt": "Use case: illustration-story. Single small editorial illustration for a Korean literary notebook. In an English garden at dusk, an early nineteenth-century young woman in a plain dark dress stands straight and speaks earnestly to a man in a charcoal coat. A few shadowy chestnut leaves arch above the two, soft fading daylight separates their silhouettes. They stand apart; emphasize her clear upright expression, with period clothing understated. Traditional hand-painted granulating watercolor and very light graphite on archival watercolor texture, muted antique natural color, legible silhouette at 84 pixels, soft irregular painted edges fading into fully transparent alpha. Horizontal vignette centered in a square canvas with at least 8% clear margins, fill most of the interior, subject unobstructed. One scene, original composition, true transparent background. No text, lettering, watermark, rectangular paper sheet, border, graphic poster styling, or photorealism.",
+      "originalFile": "exec-cdf530f1-4a24-4e76-a536-133ef4c34127.png",
+      "finalFile": "exec-cdf530f1-4a24-4e76-a536-133ef4c34127.png",
+      "asset": "assets/images/world-shelf-jane-eyre.webp",
+      "title": "제인 에어"
+    },
+    {
+      "id": "metamorphosis",
+      "prompt": "Use case: illustration-story. Single small editorial illustration for a Korean literary notebook. A narrow early twentieth-century Central European bedroom in grey morning light. On the bed, the edge of a sheet reveals an ambiguous dark, curved segmented shell in silhouette. Blurred window beyond, plain cloth and simple wooden furniture, atmosphere of quiet disorientation. No gore, no injury, and no literal identification of a specific insect species. Traditional hand-painted granulating watercolor and very light graphite on archival watercolor texture, muted antique natural color, legible silhouette at 84 pixels, soft irregular painted edges fading into fully transparent alpha. Horizontal vignette centered in a square canvas with at least 8% clear margins, fill most of the interior, subject unobstructed. One scene, original composition, true transparent background. No text, lettering, watermark, rectangular paper sheet, border, graphic poster styling, or photorealism.",
+      "originalFile": "exec-bfcbedcd-c5a4-4030-9cef-796abc8db9ba.png",
+      "finalFile": "exec-bfcbedcd-c5a4-4030-9cef-796abc8db9ba.png",
+      "asset": "assets/images/world-shelf-metamorphosis.webp",
+      "title": "변신"
+    }
+  ]
+}

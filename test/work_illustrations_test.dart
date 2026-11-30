@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_home.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/source/novel_passages.dart';
+import 'package:writing_human/source/original_scene.dart';
 import 'package:writing_human/source/representative_shelf.dart';
 import 'package:writing_human/source/wikisource_preview.dart';
 import 'package:writing_human/source/work_illustrations.dart';
@@ -17,7 +18,7 @@ import 'widget_test.dart' show MemoryStore;
 
 void main() {
   test(
-    'The 31 representative works have distinct bundled illustrations',
+    'The 41 representative works have distinct bundled illustrations',
     () async {
       TestWidgetsFlutterBinding.ensureInitialized();
       expect(
@@ -30,7 +31,7 @@ void main() {
       );
       expect(
         representativeWorldWorks.map((work) => work.title).toSet(),
-        hasLength(7),
+        hasLength(17),
       );
       final illustrations = [
         for (final work in representativeKoreanWorks)
@@ -38,13 +39,39 @@ void main() {
         for (final work in representativeWorldWorks)
           passageIllustration(work.passage.text, work.passageCitation),
       ];
-      expect(illustrations.toSet(), hasLength(31));
+      expect(illustrations.toSet(), hasLength(41));
       for (final asset in illustrations) {
         expect(asset, isNotNull);
         expect((await rootBundle.load(asset!)).lengthInBytes, greaterThan(0));
       }
     },
   );
+
+  test('New world editions restore their scene and art with exact credits', () {
+    final editions = representativeWorldWorks
+        .where((work) => work.illustration != null)
+        .toList();
+    expect(editions, hasLength(10));
+    expect(
+      editions.where((work) => work.readingNote).map((work) => work.title),
+      ['어린 왕자'],
+    );
+
+    for (final work in editions) {
+      final saved = RegisteredOriginal(
+        work.key,
+        work.passage.text,
+        citation: work.passageCitation,
+      );
+      expect(originalIllustration(saved), work.illustration);
+      final scene = OriginalScene.forOriginal(saved);
+      expect(scene?.heading, work.title);
+      expect(scene?.description, work.passage.scene);
+      expect(scene?.illustration, work.illustration);
+      expect(passageIllustration('다른 본문', work.passageCitation), isNull);
+      expect(passageIllustration(work.passage.text, work.title), isNull);
+    }
+  });
 
   test('Editorial sentences have their own bundled illustration', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -232,6 +259,17 @@ void main() {
       find.byKey(const ValueKey('shorts-novel-wizard-of-oz')),
       findsOneWidget,
     );
+    await tester.enterText(query, '생텍쥐페리');
+    await tester.pumpAndSettle();
+    final prince = find.byKey(const ValueKey('world-the-little-prince'));
+    expect(prince, findsOneWidget);
+    expect(artwork(prince), endsWith('world-shelf-the-little-prince.webp'));
+    expect(find.textContaining('세계문학 · 감상 글'), findsOneWidget);
+    await tester.tap(prince);
+    await tester.pumpAndSettle();
+    expect(find.text('기다리며 가까워지는 일'), findsOneWidget);
+    expect(find.textContaining('생텍쥐페리 · 쓰는 인간 감상 글'), findsOneWidget);
+    expect(find.text('필사하기').hitTestable(), findsOneWidget);
     expect(store.writes, 0);
   });
 }

@@ -2,6 +2,8 @@ import 'novel_passages.dart';
 import 'shorts_excerpts.dart';
 import 'wikisource_preview.dart';
 
+part 'world_shelf_excerpts.dart';
+
 final representativeKoreanWorks = List<WikisourceWork>.unmodifiable([
   for (final id in const [
     1515, 1866, 1861, // 윤동주
@@ -103,11 +105,15 @@ class ShelfWorldWork {
     this.title,
     this.author,
     this.citation,
-    this.passage,
-  );
+    this.passage, {
+    this.illustration,
+    this.readingNote = false,
+  });
 
   final String key, title, author, citation;
   final NovelPassage passage;
+  final String? illustration;
+  final bool readingNote;
 
   String get passageCitation => shelfPassageCitation(citation, passage);
 }
@@ -144,6 +150,33 @@ ShelfWorldWork _shorts(String id) {
   );
 }
 
+ShelfWorldWork _shelfEdition(
+  String id,
+  String title,
+  String author,
+  String source,
+  NovelPassage passage, {
+  bool readingNote = false,
+}) => ShelfWorldWork(
+  'world-$id',
+  title,
+  author,
+  readingNote
+      ? '$title · $author · 쓰는 인간 감상 글 · $source'
+      : '$title · $author · 직접 번역 · $source',
+  passage,
+  illustration: 'assets/images/world-shelf-$id.webp',
+  readingNote: readingNote,
+);
+
+ShelfWorldWork? addedWorldWorkForPassage(String text, String citation) =>
+    _additionalWorldWorks
+        .where(
+          (work) =>
+              work.passage.text == text && work.passageCitation == citation,
+        )
+        .firstOrNull;
+
 final representativeWorldWorks = List<ShelfWorldWork>.unmodifiable([
   _translated(23000, '흰 토끼를 따라', firstParagraph: true),
   _shorts('wizard-of-oz'),
@@ -152,4 +185,5 @@ final representativeWorldWorks = List<ShelfWorldWork>.unmodifiable([
   _shorts('secret-garden'),
   _shorts('little-women'),
   _shorts('pride-and-prejudice'),
+  ..._additionalWorldWorks,
 ]);

@@ -1,5 +1,7 @@
 import '../data/model.dart';
 import '../data/writing_title.dart';
+import 'novel_passages.dart';
+import 'representative_shelf.dart';
 import 'shorts_excerpts.dart';
 import 'work_illustrations.dart';
 
@@ -32,6 +34,15 @@ class OriginalScene {
         curated.illustration,
         preview: curated.scenePreview,
       );
+    }
+
+    if (addedWorldWorkForPassage(passage, original.citation)
+        case ShelfWorldWork(
+          :final title,
+          passage: NovelPassage(scene: final scene?),
+          :final illustration,
+        )) {
+      return OriginalScene(title, scene, illustration);
     }
 
     final title = originalWritingTitle(original);

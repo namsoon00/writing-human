@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 
 import '../data/model.dart';
+import 'representative_shelf.dart';
 import 'shorts_excerpts.dart';
 import 'wikisource_preview.dart';
 
@@ -74,6 +75,10 @@ String? originalIllustration(RegisteredOriginal original) =>
 String? passageIllustration(String text, String citation) {
   if (ShortsExcerpt.forOriginal(text, citation) case final excerpt?) {
     return excerpt.illustration;
+  }
+  if (addedWorldWorkForPassage(text, citation)?.illustration
+      case final artwork?) {
+    return artwork;
   }
   if (_editionArtwork(text, citation) case final artwork?) return artwork;
   if (citation == _dailyCitation && text.trim() == unwrittenLines) {

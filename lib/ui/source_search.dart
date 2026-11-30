@@ -1177,7 +1177,9 @@ class _SourceSearchState extends State<_SourceSearch> {
                       entry.passage.text,
                       entry.passageCitation,
                     ),
-                    subtitle: '${entry.author} · 세계문학',
+                    subtitle: entry.readingNote
+                        ? '${entry.author} · 세계문학 · 감상 글'
+                        : '${entry.author} · 세계문학',
                     showDivider: index > 0,
                     onTap: _importing
                         ? null

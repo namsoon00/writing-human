@@ -33,15 +33,29 @@ class CafeReadingTable extends StatelessWidget {
     required this.header,
     required this.child,
     this.shelf = false,
+    this.fromNotebook = false,
     this.maxHeight,
   });
 
-  final bool showRoom, shelf;
+  final bool showRoom, shelf, fromNotebook;
   final Widget header, child;
   final double? maxHeight;
 
   @override
   Widget build(BuildContext context) {
+    if (fromNotebook) {
+      return PaperPanel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            header,
+            if (MediaQuery.sizeOf(context).height >= 460)
+              const CafeDeskWindow(),
+            Expanded(child: child),
+          ],
+        ),
+      );
+    }
     final view = LayoutBuilder(
       builder: (context, bounds) => SafeArea(
         minimum: EdgeInsets.fromLTRB(
@@ -103,6 +117,7 @@ Future<bool> showCafeOriginal(
   required bool showRoom,
   String backLabel = '책상',
   bool canWrite = false,
+  bool fromNotebook = false,
 }) async {
   final text = original.text;
   final citation = original.citation;
@@ -113,6 +128,7 @@ Future<bool> showCafeOriginal(
     (routeContext) => CafeReadingTable(
       key: const ValueKey('cafe-reading-original'),
       showRoom: showRoom,
+      fromNotebook: fromNotebook,
       maxHeight: showRoom && shortNote ? 470 : null,
       header: PaperPanelHeader(
         title,

@@ -117,6 +117,7 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/full_works/
     - assets/audio/page-turn.mp3
     - assets/audio/pencil-on-paper-original.wav
     - assets/audio/pencil-on-paper-original-info.json

@@ -329,6 +329,27 @@ ID로 출처 링크를 만든다. 미리보기는 공개 저작물 표시를 확
 쇼츠 회차의 표시 줄바꿈은 `readingLines`로 전달한다. 원문과 판본·번역 출처,
 새 필사 쪽은 선택한 대목을 기준으로 기존 저장 경로에서 한 저장본으로 커밋한다.
 이미 저장된 원문은 독립된 사본이다.
+작품의 전문 제공 여부와 판본은 `catalog_full_work.dart`에서 관리한다. 한국 소설 9편은
+대표 대목을 고를 때 가져온 위키문헌의 고정 판본 문단을 재사용한다. 현재 목록에서
+〈치숙〉의 전문은 배포 지역 검토가 남아 있다. 세계문학 9편의 전문은
+`assets/full_works/`에 책별 JSON으로 두고 사용자가 열 때 불러온다. 장 순서와 문단,
+시의 줄바꿈을 보존한다. 아래 여덟 판본의 `Dao Consulting (lib.txid.uk) 한국어판`은
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ko)이며 EPUB 본문을
+앱 읽기 형식으로 옮겼다. 삽화는 EPUB에서 가져오지 않았다.
+〈마지막 잎새〉는 [Standard Ebooks 영문 판본](https://standardebooks.org/ebooks/o-henry/short-fiction/text/the-last-leaf)의
+55문단을 새로 한국어로 번역했다.
+
+| 번역 전문 | 판본 |
+| --- | --- |
+| 이상한 나라의 앨리스 | [Dao Consulting 23000](https://lib.txid.uk/book/23000) |
+| 오즈의 마법사 | [Dao Consulting 23178](https://lib.txid.uk/book/23178) |
+| 셜록 홈즈의 모험 | [Dao Consulting 23022](https://lib.txid.uk/book/23022) |
+| 크리스마스 캐럴 | [Dao Consulting 22996](https://lib.txid.uk/book/22996) |
+| 작은 아씨들 | [Dao Consulting 23115](https://lib.txid.uk/book/23115) |
+| 오만과 편견 | [Dao Consulting 23101](https://lib.txid.uk/book/23101) |
+| 보물섬 | [Dao Consulting 23053](https://lib.txid.uk/book/23053) |
+| 제인 에어 | [Dao Consulting 23113](https://lib.txid.uk/book/23113) |
+
 웹 검색의 ‘원문 가져오기’는 미리보기에서 전문과 출처를 등록 초안으로 전달한다.
 긴 초안의 읽기 화면은 보이는 텍스트 구간부터 그린다. ‘글 고치기’에는 전문을 가진
 기존 편집기를 쓴다. 커서와 선택만 달라질 때는 등록 화면 전체를 다시 만들지 않고,

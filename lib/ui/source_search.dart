@@ -11,12 +11,14 @@ import 'package:url_launcher/url_launcher.dart';
 import '../data/library_search.dart';
 import '../data/model.dart';
 
+import '../source/catalog_full_work.dart';
 import '../source/source_intake.dart';
 import '../source/novel_passages.dart';
 import '../source/representative_shelf.dart';
 import '../source/wikisource_preview.dart';
 import '../source/work_illustrations.dart';
 import 'cafe_reading.dart';
+import 'catalog_full_work_page.dart';
 import 'catalog_passage_page.dart';
 import 'catalog_work_row.dart';
 import 'paper.dart';
@@ -297,6 +299,7 @@ typedef _CatalogNovel = ({
   String author,
   String citation,
   Future<List<NovelPassage>> Function() load,
+  CatalogFullWork? fullWork,
 });
 
 enum _ShelfGenre {
@@ -564,6 +567,23 @@ class _SourceSearchState extends State<_SourceSearch> {
     }
   }
 
+  Widget _fullWorkButton(_CatalogNovel novel, CatalogFullWork work) =>
+      TextButton(
+        onPressed: _importing
+            ? null
+            : () => Navigator.of(context).push(
+                paperPanelRoute<void>(
+                  (_) => CatalogFullWorkPage(
+                    title: novel.title,
+                    author: novel.author,
+                    work: work,
+                  ),
+                  color: originalPanelColor,
+                ),
+              ),
+        child: const Text('작품 전체 보기'),
+      );
+
   Widget _novelReading(
     _CatalogNovel novel,
   ) => FutureBuilder<List<NovelPassage>>(
@@ -583,6 +603,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                 onPressed: () => _showNovel(novel),
                 child: const Text('다시 불러오기'),
               ),
+              if (novel.fullWork case final work?) _fullWorkButton(novel, work),
             ],
           ),
         );
@@ -687,6 +708,8 @@ class _SourceSearchState extends State<_SourceSearch> {
                 Wrap(
                   alignment: WrapAlignment.end,
                   children: [
+                    if (novel.fullWork case final work?)
+                      _fullWorkButton(novel, work),
                     if (widget.onCatalogSave != null)
                       TextButton(
                         onPressed: _importing
@@ -727,16 +750,24 @@ class _SourceSearchState extends State<_SourceSearch> {
     author: work.author,
     citation: work.citation,
     load: () async => worldShelfPassages(work),
+    fullWork: CatalogFullWork.world(work.key),
   ));
 
   void _openCatalogWork(WikisourceWork work) {
     if (representativeKoreanPreview(work.pageId) != null) {
+      Future<List<String>?>? pending;
+      Future<List<String>?> loadParagraphs() =>
+          pending ??= _loadPreview(work).then((result) {
+            if (result == null) pending = null;
+            return result;
+          });
       _showNovel((
         title: work.title,
         author: work.author,
         citation: '${work.citation} · 발췌',
+        fullWork: CatalogFullWork.korean(work, loadParagraphs),
         load: () async {
-          final paragraphs = await _loadPreview(work);
+          final paragraphs = await loadParagraphs();
           return paragraphs == null
               ? const []
               : representativeKoreanPassages(work.pageId, paragraphs);

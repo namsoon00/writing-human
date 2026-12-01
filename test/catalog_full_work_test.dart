@@ -134,8 +134,9 @@ void main() {
       );
       final page = find.byKey(const ValueKey('full-work-page'));
       final number = find.byKey(const ValueKey('full-work-page-number'));
-      final text = find.byWidgetPredicate(
-        (w) => w is SelectableText && (w.key as ValueKey?)?.value is Record,
+      final text = find.descendant(
+        of: find.byType(SelectionArea),
+        matching: find.byType(Text),
       );
       await tester.pumpWidget(reader());
       await tester.pumpAndSettle();
@@ -178,20 +179,14 @@ void main() {
       await right.up();
       await tester.pumpAndSettle();
       expect(store.data[work.source]!.offset, anchor);
-      expect(
-        tester.widget<SelectableText>(text).style!.fontSize,
-        greaterThan(18),
-      );
+      expect(tester.widget<Text>(text).style!.fontSize, greaterThan(18));
       final active = (await store.load(work.source))!;
 
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
       await tester.pumpWidget(reader());
       await tester.pumpAndSettle();
-      expect(
-        tester.widget<SelectableText>(text).style!.fontSize,
-        active.fontSize,
-      );
+      expect(tester.widget<Text>(text).style!.fontSize, active.fontSize);
       expect(store.data[work.source], active);
     },
   );
@@ -232,16 +227,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(WorkIllustration), findsOneWidget);
       expect(find.text('다음 문단은 그대로 남아요.'), findsNothing);
-      final editable = tester.state<EditableTextState>(
-        find.byType(EditableText),
-      );
-      editable.userUpdateTextEditingValue(
-        TextEditingValue(
-          text: editable.textEditingValue.text,
-          selection: const TextSelection(baseOffset: 0, extentOffset: 6),
-        ),
-        SelectionChangedCause.longPress,
-      );
+      tester
+          .state<SelectableRegionState>(find.byType(SelectableRegion))
+          .selectAll();
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(TextButton, '원문만 담기').first);
       await tester.pumpAndSettle();
@@ -250,7 +238,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(collected.length, 2);
       expect(collected.first, collected.last);
-      expect(collected.last.$1, '준비한 구절');
+      expect(collected.last.$1, '준비한 구절과 다음 문장입니다.');
       expect(collected.last.$2, contains('작품 · 작가 · 첫 장 · 발췌'));
       expect(
         collected.last.$2,

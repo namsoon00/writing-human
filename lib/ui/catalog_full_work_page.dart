@@ -186,10 +186,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
       unawaited(_remember());
       return;
     }
-    if (event is! PointerUpEvent ||
-        !_canSwipe ||
-        _selected != null ||
-        _saving) {
+    if (event is! PointerUpEvent || !_canSwipe || !_swipeStarted || _saving) {
       return;
     }
     final delta = event.localPosition - _touchOrigin;
@@ -258,43 +255,39 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     TextStyle style,
     FullWorkChapter chapter,
     Key key,
-  ) => SelectableText(
-    text,
+  ) => SelectionArea(
     key: key,
-    style: style,
-    onSelectionChanged: (selection, _) {
-      final selected = selection.isValid && !selection.isCollapsed
-          ? selection.textInside(text)
-          : null;
+    onSelectionChanged: (content) {
+      // Some web engines also select text during a quick touch drag.
+      if (_canSwipe && _swipeStarted && _touches.isNotEmpty) return;
+      final selected = content?.plainText;
       if (_selected != selected && mounted) {
         setState(() => _selected = selected);
       }
     },
-    contextMenuBuilder: (context, editable) {
-      final copy = editable.contextMenuButtonItems
-          .where((item) => item.type == ContextMenuButtonType.copy)
-          .toList();
-      final selection = editable.textEditingValue.selection;
+    contextMenuBuilder: (context, region) {
+      final selected = _selected;
       return PaperSelectionMenu(
-        anchors: editable.contextMenuAnchors,
-        editActions: copy,
+        anchors: region.contextMenuAnchors,
+        editActions: region.contextMenuButtonItems
+            .where((item) => item.type == ContextMenuButtonType.copy)
+            .toList(),
         writingActions: [
-          if (widget.onCollect != null &&
-              selection.isValid &&
-              !selection.isCollapsed)
+          if (widget.onCollect != null && selected != null)
             ContextMenuButtonItem(
               label: widget.collectLabel,
               onPressed: _saving
                   ? null
                   : () {
-                      ContextMenuController.removeAny();
-                      unawaited(_collect(chapter, selection.textInside(text)));
+                      region.hideToolbar();
+                      unawaited(_collect(chapter, selected));
                     },
             ),
         ],
         otherActions: const [],
       );
     },
+    child: Text(text, style: style),
   );
 
   Widget _controls(List<FullWorkChapter> chapters) => LayoutBuilder(
@@ -368,7 +361,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SelectableText(widget.work.citation),
+              SelectionArea(child: Text(widget.work.citation)),
               Wrap(
                 children: [
                   TextButton(

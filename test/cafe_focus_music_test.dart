@@ -7,7 +7,7 @@ import 'package:writing_human/cafe/cafe_space.dart';
 import 'package:writing_human/ui/cafe_focus_header.dart';
 
 class _Player implements AudioPlayer {
-  final completions = StreamController<void>.broadcast();
+  final completions = StreamController<void>.broadcast(sync: true);
   final assets = <String>[];
   final releaseModes = <ReleaseMode>[];
   int stops = 0;
@@ -94,12 +94,14 @@ void main() {
 
     player.completions.add(null);
     player.completions.add(null);
+    await tester.idle();
     await tester.pumpAndSettle();
     expect(player.assets, tracks.take(2).toList());
     expect(find.byTooltip('음악 끄기 · 짐노페디 3번'), findsOneWidget);
 
     for (var i = 0; i < 3; i++) {
       player.completions.add(null);
+      await tester.idle();
       await tester.pumpAndSettle();
     }
     expect(player.assets, [...tracks, tracks.first]);
@@ -122,6 +124,7 @@ void main() {
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     player.completions.add(null);
+    await tester.idle();
     await tester.pumpAndSettle();
     expect(player.stops, greaterThan(0));
     expect(player.assets, [tracks.first]);
@@ -132,6 +135,7 @@ void main() {
 
     await tester.tap(music);
     player.completions.add(null);
+    await tester.idle();
     await tester.pumpAndSettle();
     expect(player.assets, [tracks.first, tracks.first]);
     expect((await room.load()).focusMusicEnabled, isFalse);

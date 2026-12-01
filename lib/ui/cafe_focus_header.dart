@@ -103,9 +103,11 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
 
   bool get _canPlay => mounted && _active && _enabled;
 
-  Future<void> _cancelCompletion() async {
+  void _cancelCompletion() {
     _playbackGeneration++;
-    await _completion?.cancel();
+    // Cancellation removes our subscription immediately. The player owns
+    // the source stream and keeps it open for the next track.
+    unawaited(_completion?.cancel());
     _completion = null;
   }
 
@@ -118,7 +120,7 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
     }
     try {
       if (!_canPlay) {
-        await _cancelCompletion();
+        _cancelCompletion();
         await _player?.stop();
         _session.release();
         if (mounted && _playing) setState(() => _playing = false);
@@ -129,7 +131,7 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
       } else if (_playing) {
         return;
       }
-      await _cancelCompletion();
+      _cancelCompletion();
       if (!_canPlay) return;
 
       final track = _focusPlaylist[_trackIndex];
@@ -158,14 +160,14 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
         ),
       );
       if (!_canPlay) {
-        await _cancelCompletion();
+        _cancelCompletion();
         await player.stop();
         _session.release();
         return;
       }
       setState(() => _playing = true);
     } catch (_) {
-      await _cancelCompletion();
+      _cancelCompletion();
       _session.release();
       if (mounted) {
         setState(() {
@@ -212,7 +214,7 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
     _session.release();
     unawaited(
       _operation.then((_) async {
-        await _cancelCompletion();
+        _cancelCompletion();
         await _player?.dispose();
       }),
     );

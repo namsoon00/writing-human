@@ -3,6 +3,7 @@ import 'shorts_excerpts.dart';
 import 'wikisource_preview.dart';
 
 part 'world_shelf_excerpts.dart';
+part 'world_shelf_new_translations.dart';
 part 'world_shelf_additional_passages.dart';
 part 'korean_shelf_additional_passages.dart';
 
@@ -214,10 +215,12 @@ ShelfWorldWork _shelfEdition(
 );
 
 ShelfWorldWork? addedWorldWorkForPassage(String text, String citation) =>
-    _additionalWorldWorks
+    representativeWorldWorks
         .where(
           (work) =>
-              work.passage.text == text && work.passageCitation == citation,
+              work.illustration != null &&
+              work.passage.text == text &&
+              work.passageCitation == citation,
         )
         .firstOrNull;
 
@@ -256,8 +259,10 @@ Iterable<NovelPassage> _buildWorldPassages(ShelfWorldWork work) {
             scene: passage.scene,
             citation: translated.citation,
           ),
-    for (final scene
-        in _additionalWorldPassages[work.key] ?? const <_TranslatedScene>[])
+    for (final scene in [
+      ...?_additionalWorldPassages[work.key],
+      ...?_newWorldTranslations[work],
+    ])
       NovelPassage(
         scene.passage.label,
         scene.passage.text,
@@ -292,4 +297,5 @@ final representativeWorldWorks = List<ShelfWorldWork>.unmodifiable([
   _shorts('little-women'),
   _shorts('pride-and-prejudice'),
   ..._additionalWorldWorks,
+  ..._newWorldTranslations.keys,
 ]);

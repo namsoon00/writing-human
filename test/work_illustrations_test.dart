@@ -20,7 +20,7 @@ import 'widget_test.dart' show MemoryStore;
 
 void main() {
   test(
-    'The 41 representative works have distinct bundled illustrations',
+    'The 49 representative works have distinct bundled illustrations',
     () async {
       TestWidgetsFlutterBinding.ensureInitialized();
       expect(
@@ -33,7 +33,7 @@ void main() {
       );
       expect(
         representativeWorldWorks.map((work) => work.title).toSet(),
-        hasLength(17),
+        hasLength(25),
       );
       final illustrations = [
         for (final work in representativeKoreanWorks)
@@ -41,7 +41,7 @@ void main() {
         for (final work in representativeWorldWorks)
           passageIllustration(work.passage.text, work.passageCitation),
       ];
-      expect(illustrations.toSet(), hasLength(41));
+      expect(illustrations.toSet(), hasLength(49));
       for (final asset in illustrations) {
         expect(asset, isNotNull);
         expect((await rootBundle.load(asset!)).lengthInBytes, greaterThan(0));
@@ -53,7 +53,7 @@ void main() {
     final editions = representativeWorldWorks
         .where((work) => work.illustration != null)
         .toList();
-    expect(editions, hasLength(10));
+    expect(editions, hasLength(18));
     expect(
       editions.where((work) => work.readingNote).map((work) => work.title),
       ['어린 왕자'],
@@ -118,6 +118,35 @@ void main() {
           hasLength(passages.length),
         );
         expect(passages.map((p) => p.text).toSet(), hasLength(passages.length));
+      }
+      final newWorks = {
+        '동방박사의 선물': 4,
+        '키다리 아저씨': 5,
+        '알프스 소녀 하이디': 4,
+        '눈의 여왕': 5,
+        '은하철도의 밤': 5,
+        '고향': 4,
+        '피노키오의 모험': 4,
+        '마지막 수업': 4,
+      };
+      for (final MapEntry(key: title, value: count) in newWorks.entries) {
+        final work = excerpts.singleWhere((work) => work.title == title);
+        final passages = worldShelfPassages(work);
+        expect(passages, hasLength(count), reason: title);
+        for (final passage in passages) {
+          final credit = shelfPassageCitation(work.citation, passage);
+          expect(
+            credit,
+            startsWith('$title · ${work.author} · 직접 번역 · https://'),
+          );
+          final saved = RegisteredOriginal(
+            work.key,
+            passage.text,
+            citation: credit,
+          );
+          expect(OriginalScene.forOriginal(saved)?.heading, title);
+          expect(OriginalScene.forOriginal(saved)?.description, passage.scene);
+        }
       }
       final women = excerpts.singleWhere((work) => work.title == '작은 아씨들');
       final passage = worldShelfPassages(women)[1];
@@ -292,6 +321,16 @@ void main() {
     expect(
       find.byKey(const ValueKey('shorts-novel-wizard-of-oz')),
       findsOneWidget,
+    );
+    await tester.enterText(query, '미야자와 겐지');
+    await tester.pumpAndSettle();
+    final galaxy = find.byKey(
+      const ValueKey('world-night-on-the-galactic-railroad'),
+    );
+    expect(galaxy, findsOneWidget);
+    expect(
+      artwork(galaxy),
+      endsWith('world-shelf-night-on-the-galactic-railroad.webp'),
     );
     await tester.enterText(query, '생텍쥐페리');
     await tester.pumpAndSettle();

@@ -203,3 +203,22 @@ Use case: photorealistic-natural. Asset type: exterior garden color texture seen
 > An original miniature watercolor vignette for Yun Dong-ju’s Korean poem 별 헤는 밤. A small crescent of dusty indigo night sky with tiny uneven gold and ivory stars and the vague silhouette of an autumn hill below. Three or four stars must remain visible at tiny 44px UI display. Translucent rough-edged watercolor wash softens out into real transparent alpha from all four edges. Quiet Korean literary pocket anthology printed illustration, a restrained pigment palette matching an ivory paper screen. No solid rectangle or painted label, no neon, no typography, no words, no frame, no photographed paper. Single isolated vignette centered with a little transparent margin, nearly square silhouette.
 
 > An original miniature watercolor vignette for Kim Yu-jeong's Korean rural novella 봄봄. Small 1930s Korean spring farm scene in muted watercolor: sloping ridges of freshly worked earth, one tiny straw-roof farmhouse among pale apricot blossoms, hazy low green hills. No people, no modern objects. Earthy cream, faded olive and ochre, decorative pocket-book marginal illustration that reads even at 44px. Rough natural brush edges taper to actual transparent alpha around a compact nearly square silhouette. Single isolated vignette centered, with transparent space around it, no background field, no text, no frame, no photographed paper.
+
+### 세계문학 대표 장면 · 2026-12-01
+
+아래 여덟 장은 내장 ImageGen에서 각 작품의 대표 대목을 바탕으로 만들었다.
+번들에는 투명 여백을 살린 448×299 WebP를 넣었다.
+
+| 그림 | 프롬프트의 장면 |
+| --- | --- |
+| [동방박사의 선물](../assets/images/world-shelf-gift-of-the-magi.webp) | 작은 선물 상자 위 보석 장식 머리빗과 백금 시곗줄 |
+| [키다리 아저씨](../assets/images/world-shelf-daddy-long-legs.webp) | 가을 단풍이 보이는 대학의 창가에 놓인 편지와 펜 |
+| [알프스 소녀 하이디](../assets/images/world-shelf-heidi.webp) | 저녁빛에 물든 알프스와 초원 위 작은 나무 오두막 |
+| [눈의 여왕](../assets/images/world-shelf-snow-queen.webp) | 얼음 조각이 흩어진 궁전에서 다시 만난 두 아이 |
+| [은하철도의 밤](../assets/images/world-shelf-night-on-the-galactic-railroad.webp) | 남빛 별밭을 달리는 작은 열차와 노란 객실 불빛 |
+| [고향](../assets/images/world-shelf-hometown-lu-xun.webp) | 보름달이 뜬 바닷가 수박밭과 쇠스랑을 든 아이 |
+| [피노키오의 모험](../assets/images/world-shelf-pinocchio.webp) | 작은 나무 인형과 제페토가 있는 옛 목공방 |
+| [마지막 수업](../assets/images/world-shelf-the-last-lesson.webp) | 알자스 마을 교실의 나무 책상과 칠판 앞 선생님 |
+
+공통 프롬프트는 옛 책에 실릴 작은 수채화, 옅은 흑연선과 낮은 채도의 황토색·갈색·
+청록색, 액자와 글씨가 없는 투명 배경, 가장자리가 부드럽게 번지는 작은 장면을 요청했다.

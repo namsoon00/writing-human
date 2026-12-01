@@ -136,14 +136,20 @@ class CafeSkeleton {
     final swing = ((cycle - stance) / (1 - stance)).clamp(0.0, 1.0);
     final settling = avatar.settleProgress < 1;
     final weight = settling ? avatar.settleFrom : moving;
-    // Cancel the room translation during stance. Only the airborne foot uses
-    // the captured forward path, scaled to meet the next stationary footprint.
+    // The rounded sole rolls around the heel at contact and the forefoot
+    // at push-off. Keep the contact edge in place as the ankle moves.
+    final pitch = _walkingPitch(side, cycle, stance, swing) * weight;
+    final depth = bareFeet ? .093 : .108;
+    final edge = pitch >= 0
+        ? (bareFeet ? .038 : .065)
+        : (bareFeet ? -.093 : -.112);
+    final rollTravel = depth * math.sin(pitch) + edge * (1 - math.cos(pitch));
     final z =
         CafeBody.gaitLength *
-        (cycle - stance / 2 - CafeRecordedMotion.swingTravel(side, swing)) *
-        weight;
+            (cycle - stance / 2 - CafeRecordedMotion.swingTravel(side, swing)) *
+            weight +
+        rollTravel;
     final lift = CafeRecordedMotion.footLift(side, cycle, swing) * .78 * weight;
-    final pitch = CafeRecordedMotion.footPitch(side, cycle) * .64 * weight;
     final transition = avatar.transitionSteps;
     final pose = (z: z, lift: lift, pitch: pitch);
     final previous = (side < 0 ? transition?.left : transition?.right) ?? pose;
@@ -176,6 +182,19 @@ class CafeSkeleton {
       lift: previous.lift + (lift - previous.lift) * blend,
       pitch: previous.pitch + (pitch - previous.pitch) * blend,
     );
+  }
+
+  double _walkingPitch(double side, double cycle, double stance, double swing) {
+    final grounded = cycle <= stance;
+    final heel = grounded
+        ? 1 - CafeBody.ease(cycle / .14)
+        : CafeBody.ease((swing - .60) / .40);
+    final toe = grounded
+        ? CafeBody.ease((cycle - .64 * stance) / (.36 * stance))
+        : 1 - CafeBody.ease(swing / .47);
+    final recorded = CafeRecordedMotion.footPitch(side, cycle);
+    final contact = .25 + .75 * math.max(heel, toe);
+    return .64 * recorded * contact + .16 * heel - .105 * toe;
   }
 
   CafeLegPose _leg(double side) {

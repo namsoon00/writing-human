@@ -5,6 +5,7 @@ import '../cafe/cafe_space.dart';
 import '../data/library_controller.dart';
 import '../data/model.dart';
 import 'bookshelf.dart';
+import 'new_book_dialog.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
 
@@ -61,22 +62,18 @@ class CafeDeskWindow extends StatelessWidget {
   }
 }
 
-typedef CafeNotebookSelection = ({String? bookId});
-
-Future<CafeNotebookSelection?> chooseCafeNotebook(
+Future<String?> chooseCafeNotebook(
   BuildContext context, {
   required List<Book> books,
   required String? selectedId,
   required int Function(Book?) coverIndexFor,
-  String looseTitle = '제본 없는 노트',
   LibraryController? library,
 }) async {
-  final route = cafeDeskRoute<CafeNotebookSelection>(
+  final route = cafeDeskRoute<String>(
     (_) => _CafeNotebookChoice(
       books: books,
       selectedId: selectedId,
       coverIndexFor: coverIndexFor,
-      looseTitle: looseTitle,
       library: library,
     ),
   );
@@ -90,14 +87,12 @@ class _CafeNotebookChoice extends StatefulWidget {
     required this.books,
     required this.selectedId,
     required this.coverIndexFor,
-    required this.looseTitle,
     required this.library,
   });
 
   final List<Book> books;
   final String? selectedId;
   final int Function(Book?) coverIndexFor;
-  final String looseTitle;
   final LibraryController? library;
 
   @override
@@ -106,6 +101,29 @@ class _CafeNotebookChoice extends StatefulWidget {
 
 class _CafeNotebookChoiceState extends State<_CafeNotebookChoice> {
   late String? _selectedId = widget.selectedId;
+  bool _creating = false;
+
+  Future<void> _createBook(LibraryController library) async {
+    if (_creating || library.saving || library.saveError != null) return;
+    setState(() => _creating = true);
+    try {
+      final entry = await showDialog<(String, String)>(
+        context: context,
+        builder: (_) => const NewBookDialog(),
+      );
+      if (entry == null || !mounted || library.saveError != null) return;
+      final book = library.addBook(entry.$1, entry.$2);
+      setState(() => _selectedId = book.id);
+      await library.settled;
+      if (mounted &&
+          library.saveError == null &&
+          ModalRoute.isCurrentOf(context) == true) {
+        Navigator.of(context).pop(book.id);
+      }
+    } finally {
+      if (mounted) setState(() => _creating = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -122,12 +140,9 @@ class _CafeNotebookChoiceState extends State<_CafeNotebookChoice> {
   Widget _picker(BuildContext context) {
     final library = widget.library;
     final books = library?.library.books ?? widget.books;
-    final practiceId = LibraryController.defaultPracticeBook.id;
-    final virtualPractice =
-        library?.hasPracticeHistory == true &&
-        !books.any((book) => book.id == practiceId);
-    final valid =
-        _selectedId == null || books.any((book) => book.id == _selectedId);
+    final blocked =
+        _creating || library?.saving == true || library?.saveError != null;
+    final selection = books.where((book) => book.id == _selectedId).firstOrNull;
     return SafeArea(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -158,18 +173,22 @@ class _CafeNotebookChoiceState extends State<_CafeNotebookChoice> {
                     stops: [0, .15, .77, 1],
                   ),
                 ),
-                child: Bookshelf.forSelection(
-                  controller: library,
-                  fallbackBooks: books,
-                  fallbackCoverIndex: widget.coverIndexFor,
-                  selectedBookId:
-                      _selectedId ?? (virtualPractice ? practiceId : null),
-                  onOpen: (book) => setState(
-                    () => _selectedId = virtualPractice && book.id == practiceId
-                        ? null
-                        : book.id,
-                  ),
-                ),
+                child: books.isEmpty && library != null
+                    ? const Center(
+                        child: Text(
+                          '필사를 담을 책을 만들어 주세요.',
+                          style: TextStyle(color: paper),
+                        ),
+                      )
+                    : Bookshelf.forSelection(
+                        controller: library,
+                        fallbackBooks: books,
+                        fallbackCoverIndex: widget.coverIndexFor,
+                        selectedBookId: _selectedId,
+                        onOpen: (book) {
+                          if (!blocked) setState(() => _selectedId = book.id);
+                        },
+                      ),
               ),
             ),
           ),
@@ -185,34 +204,35 @@ class _CafeNotebookChoiceState extends State<_CafeNotebookChoice> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (!virtualPractice)
-                        Semantics(
-                          selected: _selectedId == null,
-                          child: TextButton.icon(
-                            key: const ValueKey('cafe-current-writing'),
-                            onPressed: () => setState(() => _selectedId = null),
-                            icon: Icon(
-                              _selectedId == null
-                                  ? Icons.check
-                                  : Icons.edit_note,
-                              size: 16,
-                            ),
-                            label: Text(widget.looseTitle),
-                          ),
+                      if (library?.saveError != null) ...[
+                        const Text(
+                          '책을 저장하지 못했어요.',
+                          textAlign: TextAlign.center,
                         ),
+                        TextButton(
+                          onPressed: library!.saving ? null : library.retrySave,
+                          child: const Text('다시 저장'),
+                        ),
+                      ],
                       FilledButton(
                         key: const ValueKey('cafe-confirm-notebook'),
-                        onPressed: valid
-                            ? () => Navigator.of(
-                                context,
-                              ).pop((bookId: _selectedId))
-                            : null,
+                        onPressed: blocked
+                            ? null
+                            : books.isEmpty && library != null
+                            ? () => _createBook(library)
+                            : selection == null
+                            ? null
+                            : () => Navigator.of(context).pop(selection.id),
                         style: FilledButton.styleFrom(
                           minimumSize: const Size(48, 48),
                           backgroundColor: brandInk,
                           foregroundColor: appPaper,
                         ),
-                        child: const Text('책상에 펼치기'),
+                        child: Text(
+                          books.isEmpty && library != null
+                              ? '새 책 만들기'
+                              : '책상에 펼치기',
+                        ),
                       ),
                     ],
                   ),

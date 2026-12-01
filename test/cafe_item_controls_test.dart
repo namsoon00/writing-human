@@ -210,7 +210,6 @@ void main() {
         MaterialApp(
           home: CafeScreen(
             books: const [],
-            currentWritingLabel: 'test',
             spaceStore: store,
             onWrite: (_, _) async => true,
             onLeave: () {},
@@ -320,7 +319,6 @@ void main() {
         MaterialApp(
           home: CafeScreen(
             books: const [],
-            currentWritingLabel: 'test',
             spaceStore: store,
             onWrite: (_, _) async => true,
             onLeave: () {},

@@ -10,50 +10,55 @@ import '../source/photo_lines.dart';
 import '../source/page_originals.dart';
 
 class LibraryController extends ChangeNotifier {
-  static const defaultPracticeBook = Book(
-    id: '43f5a710-9efc-4a38-bb13-cec175a96266',
-    title: '연습장',
-  );
+  static const legacyNotebookId = '43f5a710-9efc-4a38-bb13-cec175a96266';
+  static const _archiveTitle = '이전 필사';
 
-  Book get practiceBook =>
-      library.books
-          .where((book) => book.id == defaultPracticeBook.id)
-          .firstOrNull ??
-      defaultPracticeBook;
-
-  bool get hasPracticeHistory {
-    final practice = practiceBook;
-    return practice.originals.isNotEmpty ||
-        library.records.any(
-          (record) => record.bookId == null || record.bookId == practice.id,
-        );
+  static Library _convertLegacyNotebook(
+    Library input, {
+    required bool includeLoose,
+  }) {
+    final previous = input.books
+        .where((book) => book.id == legacyNotebookId)
+        .firstOrNull;
+    final loose =
+        includeLoose && input.records.any((record) => record.bookId == null);
+    final rename = previous?.title == '연습장';
+    if (!loose && !rename) return input;
+    final converted = input.copy(
+      books: [
+        for (final book in input.books)
+          if (rename && book.id == legacyNotebookId)
+            book.copy(title: _archiveTitle)
+          else
+            book,
+        if (previous == null)
+          const Book(id: legacyNotebookId, title: _archiveTitle),
+      ],
+      records: loose
+          ? [
+              for (final record in input.records)
+                record.bookId == null
+                    ? record.copy(bookId: legacyNotebookId)
+                    : record,
+            ]
+          : null,
+    );
+    return converted
+        .copy(
+          bookPositions: converted.validBookPositions(converted.bookPositions),
+        )
+        .rememberActiveBookPosition();
   }
 
-  bool get hasWritingBooks =>
-      library.books.any((book) => book.id != defaultPracticeBook.id);
-
-  Future<bool> openPracticeBook() async {
-    await settled;
-    if (_disposed || saveError != null) return false;
-    final book = practiceBook;
-    final exists = library.books.any((item) => item.id == book.id);
-    if (!exists || library.records.any((record) => record.bookId == null)) {
-      _publish(
-        library.copy(
-          books: exists ? null : [...library.books, book],
-          records: [
-            for (final record in library.records)
-              if (record.bookId == null)
-                record.copy(bookId: book.id)
-              else
-                record,
-          ],
-        ),
-        positionChanged: library.activeRecord?.bookId == null,
-      );
-      await settled;
-    }
-    return !_disposed && saveError == null;
+  void convertLegacyNotebook({bool includeLoose = true}) {
+    if (_disposed || saveError != null) return;
+    final next = _convertLegacyNotebook(library, includeLoose: includeLoose);
+    if (identical(next, library)) return;
+    _publish(
+      next,
+      positionChanged:
+          next.activeRecord?.bookId != library.activeRecord?.bookId,
+    );
   }
 
   LibraryController(this.store, Library library)
@@ -156,13 +161,20 @@ class LibraryController extends ChangeNotifier {
             before?.scroll != after?.scroll)) {
       editorEpoch++;
     }
-    _publish(next.copy(lastBackupAt: library.lastBackupAt), fromSync: true);
+    final converted = _convertLegacyNotebook(next, includeLoose: false);
+    _publish(
+      converted.copy(lastBackupAt: library.lastBackupAt),
+      fromSync: identical(converted, next),
+    );
     await settled;
     return saveError == null;
   }
 
   void importLocal(Library next) => _publish(
-    next.copy(lastBackupAt: library.lastBackupAt),
+    _convertLegacyNotebook(
+      next,
+      includeLoose: false,
+    ).copy(lastBackupAt: library.lastBackupAt),
     positionChanged: true,
   );
 
@@ -170,7 +182,10 @@ class LibraryController extends ChangeNotifier {
       _publish(library.copy(lastBackupAt: createdAt.toUtc()), fromSync: true);
 
   Future<bool> restoreBackup(Library backup) async {
-    final next = mergeBackup(library, backup);
+    final next = mergeBackup(
+      library,
+      _convertLegacyNotebook(backup, includeLoose: false),
+    );
     _publish(next, positionChanged: next.activePageId != library.activePageId);
     await settled;
     return saveError == null;
@@ -632,16 +647,10 @@ class LibraryController extends ChangeNotifier {
 
   void saveShelfPlacements(Map<String, ShelfPlacement> placements) {
     if (_disposed || placements.isEmpty) return;
-    final books = [
-      ...library.books,
-      if (placements.containsKey(defaultPracticeBook.id) &&
-          !library.books.any((book) => book.id == defaultPracticeBook.id))
-        defaultPracticeBook,
-    ];
     _publish(
       library.copy(
         books: [
-          for (final book in books)
+          for (final book in library.books)
             book.copy(shelfPlacement: placements[book.id]),
         ],
       ),

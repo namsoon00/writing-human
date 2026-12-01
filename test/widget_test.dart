@@ -882,12 +882,15 @@ void main() {
       expect(editor, findsNothing);
       await tester.tap(find.widgetWithText(FilledButton, '예시로 필사해 보기'));
       await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).first, '나의 필사');
+      await tester.tap(find.text('책 만들고 쓰기'));
+      await tester.pumpAndSettle();
       expect(editor, findsOneWidget);
-      expect(store.writes, 0);
+      expect(store.data.records, isEmpty);
       final controller = tester.widget<TextField>(editor).controller!;
       await tester.tap(editor);
       await tester.pumpAndSettle();
-      expect(store.writes, 0);
+      expect(store.data.records, isEmpty);
       const composing = TextEditingValue(
         text: 'ㅎ',
         selection: TextSelection.collapsed(offset: 1),
@@ -897,7 +900,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(editor).controller, same(controller));
       expect(controller.value, composing);
-      expect(store.data.books, isEmpty);
+      expect(store.data.activeBook?.title, '나의 필사');
       expect(store.data.records.length, 1);
       expect(store.data.pages.single.text, 'ㅎ');
       await tester.enterText(editor, '한 문장 🌿');

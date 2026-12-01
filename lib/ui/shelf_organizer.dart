@@ -79,11 +79,9 @@ class _ShelfOrganizerState extends State<_ShelfOrganizer> {
       final placements = resolveShelfPlacements(_controller);
       final placement = placements[_selected];
       final locked = _controller.saving || _controller.saveError != null;
-      final book = _selected == _controller.practiceBook.id
-          ? _controller.practiceBook
-          : _controller.library.books
-                .where((book) => book.id == _selected)
-                .firstOrNull;
+      final book = _controller.library.books
+          .where((book) => book.id == _selected)
+          .firstOrNull;
       final rows = placements.values.map((item) => item.row).toSet().toList()
         ..sort();
       final rowBooks =

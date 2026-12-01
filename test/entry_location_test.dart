@@ -68,12 +68,16 @@ void main() {
       expect(field, findsNothing);
       await tester.tap(find.byKey(const ValueKey('try-first-transcription')));
       await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).first, '첫 필사 노트');
+      await tester.tap(find.text('책 만들고 쓰기'));
+      await tester.pumpAndSettle();
       final input = tester.widget<TextField>(field).controller!;
       expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
       expect(find.byKey(const ValueKey('transcription-guide')), findsOneWidget);
       expect(input.text, isEmpty);
-      expect(find.byTooltip('한 쪽 더'), findsNothing);
-      expect(store.writes, 0);
+      expect(find.byTooltip('한 쪽 더'), findsOneWidget);
+      expect(store.data.books.single.title, '첫 필사 노트');
+      expect(store.data.records, isEmpty);
 
       const typed = '마지막 빛이';
       await tester.enterText(field, typed);

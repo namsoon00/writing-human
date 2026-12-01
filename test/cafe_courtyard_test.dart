@@ -20,7 +20,6 @@ void main() {
         MaterialApp(
           home: CafeScreen(
             books: const [],
-            currentWritingLabel: '지금 펼친 쪽',
             initialSeat: CafeSeat.window,
             onWrite: (s, b) async => true,
             onLeave: () {},
@@ -99,7 +98,6 @@ void main() {
         MaterialApp(
           home: CafeScreen(
             books: const [],
-            currentWritingLabel: '지금 펼친 쪽',
             onWrite: (s, b) async {
               writes++;
               expect(s, CafeSeat.garden);
@@ -149,7 +147,6 @@ void main() {
         MaterialApp(
           home: CafeScreen(
             books: const [],
-            currentWritingLabel: '지금 펼친 쪽',
             initialSeat: CafeSeat.garden,
             onWrite: (s, b) async => true,
             onLeave: () {},

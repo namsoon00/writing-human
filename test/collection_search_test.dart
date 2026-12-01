@@ -166,6 +166,7 @@ void main() {
           .position
           .pixels;
 
+      final writesBeforeSearch = store.writes;
       await tester.drag(shelf, const Offset(0, -280));
       await tester.pumpAndSettle();
       final shelfOffset = position(shelf);
@@ -176,11 +177,11 @@ void main() {
       await tester.enterText(search, '둘째 문장 13');
       await tester.pumpAndSettle();
       expect(find.textContaining('둘째 문장 13').last, findsOneWidget);
-      expect(find.byKey(const ValueKey('shelf-practice-book')), findsNothing);
+      expect(find.text('이전 필사'), findsNothing);
       await tester.tap(find.byTooltip('책장 검색 닫기'));
       await tester.pumpAndSettle();
       expect(position(shelf), closeTo(shelfOffset, .01));
-      expect(store.writes, 0);
+      expect(store.writes, writesBeforeSearch);
 
       await tester.tap(find.byTooltip('책장 검색'));
       await tester.pumpAndSettle();
@@ -189,7 +190,7 @@ void main() {
       await tester.tap(find.textContaining('둘째 문장 13').last);
       await tester.pumpAndSettle();
       expect(store.data.activePageId, 'p13');
-      expect(store.data.activeRecord?.bookId, isNull);
+      expect(store.data.activeBook?.title, '이전 필사');
     },
   );
 }

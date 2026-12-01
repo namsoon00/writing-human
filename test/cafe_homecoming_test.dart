@@ -144,7 +144,6 @@ void main() {
       MaterialApp(
         home: CafeScreen(
           books: const [],
-          currentWritingLabel: '지금 쓰던 글',
           lastSentence: text,
           moment: DateTime(2026, 11, 24),
           spaceStore: store,

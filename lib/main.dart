@@ -145,7 +145,8 @@ class _BootstrapState extends State<_Bootstrap> with WidgetsBindingObserver {
         return;
       }
       setState(() {
-        controller = LibraryController(store!, library);
+        controller = LibraryController(store!, library)
+          ..convertLegacyNotebook(includeLoose: false);
         if (syncContext != null) {
           sync = SyncCoordinator(controller!, syncContext!);
         }

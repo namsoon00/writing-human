@@ -8,6 +8,7 @@ import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_space.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/data/demo_store.dart';
+import 'package:writing_human/data/library_controller.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/main.dart';
 import 'package:writing_human/source/wikisource_preview.dart';
@@ -56,6 +57,33 @@ Future<void> _room(WidgetTester tester) async {
 Future<void> _begin(WidgetTester tester) async {
   await tester.tap(find.byKey(_beginKey));
   await tester.pumpAndSettle();
+  final confirm = find.byKey(const ValueKey('cafe-confirm-notebook'));
+  if (confirm.evaluate().isNotEmpty) {
+    expect(find.text('제본 없는 노트'), findsNothing);
+    final create = find.text('새 책 만들기').hitTestable();
+    if (create.evaluate().isNotEmpty) {
+      await tester.tap(create);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).first, '카페 노트');
+      await tester.tap(find.text('책 만들고 쓰기'));
+    } else {
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+      final cover = find
+          .byWidgetPredicate(
+            (widget) =>
+                widget is InkWell &&
+                widget.key is ValueKey<String> &&
+                (widget.key! as ValueKey<String>).value.startsWith(
+                  'shelf-book-',
+                ),
+          )
+          .hitTestable();
+      await tester.tap(cover.first);
+      await tester.pumpAndSettle();
+      await tester.tap(confirm);
+    }
+    await tester.pumpAndSettle();
+  }
   expect(find.byType(CafeScreen), findsNothing);
   expect(find.byKey(_deskKey), findsOneWidget);
 }
@@ -174,6 +202,7 @@ void main() {
       );
     }
     await tester.tap(shelved('day'));
+    await tester.pumpAndSettle();
     await tester.tap(confirm);
     await tester.pumpAndSettle();
 
@@ -234,6 +263,7 @@ void main() {
     await tester.tap(picker);
     await tester.pumpAndSettle();
     await tester.tap(shelved('night'));
+    await tester.pumpAndSettle();
     await tester.tap(confirm);
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(field).controller!.text, '저녁에 쓴 글');
@@ -286,6 +316,7 @@ void main() {
     tester,
   ) async {
     final store = _SlowCafeStore();
+    await store.save(const Library());
     await tester.pumpWidget(WritingHumanApp(store: store));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
@@ -303,6 +334,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(CafeScene), findsOneWidget);
     expect(find.byKey(_beginKey), findsOneWidget);
+    await tester.tap(find.byKey(_beginKey));
+    await tester.pumpAndSettle();
+    expect(find.text('필사를 담을 책을 만들어 주세요.'), findsOneWidget);
+    expect(find.text('제본 없는 노트'), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(CafeScene), findsOneWidget);
+    expect((await store.load()).books, isEmpty);
+    expect((await store.load()).records, isEmpty);
+    await _begin(tester);
+    expect((await store.load()).books.single.title, '카페 노트');
+    expect((await store.load()).records, isEmpty);
+    await tester.enterText(find.byKey(_editorKey), '새 책에서 이어 쓴다.');
+    await tester.pumpAndSettle();
+    final saved = await store.load();
+    expect(saved.activeRecord!.bookId, saved.books.single.id);
+    await tester.tap(find.byKey(_roomReturnKey));
+    await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(tester.widget<TextButton>(button).onPressed, isNotNull);
@@ -473,6 +522,7 @@ void main() {
       await tester.pumpAndSettle();
       final saved = (await store.load()).activePage!;
       expect(saved.recordId, today.id);
+      expect((await store.load()).activeRecord?.bookId, isNotNull);
       expect(saved.passages.single.source, today.text);
 
       final dismiss = find.byTooltip('키보드 내리기');
@@ -502,7 +552,9 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
       await tester.pumpAndSettle();
       expect(find.text('책장'), findsOneWidget);
-      final practice = find.byKey(const ValueKey('shelf-practice-book'));
+      final savedLibrary = await store.load();
+      final book = savedLibrary.activeBook!;
+      final practice = find.byKey(ValueKey('shelf-book-${book.id}'));
       await tester.ensureVisible(practice);
       await tester.tap(practice);
       await tester.pumpAndSettle();
@@ -510,7 +562,7 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('open-book-contents')));
         await tester.pumpAndSettle();
         await tester.tap(
-          find.byKey(ValueKey('writing-sheet-${saved.recordId}')),
+          find.byKey(ValueKey('contents-record-${saved.recordId}')),
         );
         await tester.pumpAndSettle();
       }
@@ -616,6 +668,12 @@ void main() {
       final field = tester.widget<TextField>(find.byKey(_editorKey));
       expect(field.controller!.text, previous.text);
       expect((await store.load()).records.length, stored.records.length + 1);
+      final converted = await store.load();
+      expect(
+        converted.activeRecord!.bookId,
+        LibraryController.legacyNotebookId,
+      );
+      expect(converted.activeBook!.title, '이전 필사');
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
     },

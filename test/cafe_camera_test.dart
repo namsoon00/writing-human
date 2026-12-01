@@ -23,7 +23,6 @@ Future<void> _enter(WidgetTester tester) async {
       builder: (context) => Scaffold(
         body: CafeScreen(
           books: const [],
-          currentWritingLabel: '쓰던 쪽',
           onWrite: (seat, book) async {
             Navigator.of(context).pop();
             return true;

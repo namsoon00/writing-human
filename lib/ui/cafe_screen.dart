@@ -25,7 +25,7 @@ class CafeScreen extends StatefulWidget {
   const CafeScreen({
     super.key,
     required this.books,
-    required this.currentWritingLabel,
+    this.initialBookId,
     required this.onWrite,
     required this.onLeave,
     required this.onRetry,
@@ -66,9 +66,8 @@ class CafeScreen extends StatefulWidget {
   final int Function(Book?)? coverIndexFor;
   final LibraryController? notebookLibrary;
   final ValueChanged<String?>? onNotebookChanged;
-  final bool Function(String? bookId, CafeSentence? source, bool allowLegacy)?
-  canResumeWriting;
-  final String currentWritingLabel;
+  final bool Function(String? bookId, CafeSentence? source)? canResumeWriting;
+  final String? initialBookId;
   final CafeSeat? initialSeat;
   final bool saveFailed, hasDailyWriting;
   final ({String title, String text, String citation})? preparedOriginal;
@@ -169,8 +168,15 @@ class _CafeScreenState extends State<CafeScreen> {
       roomError = null;
     });
     try {
-      final value = await widget.spaceStore!.load();
+      final saved = await widget.spaceStore!.load();
       if (!mounted) return;
+      final initial = widget.initialBookId;
+      final value =
+          !widget.books.any((book) => book.id == saved.selectedBookId) &&
+              initial != null &&
+              widget.books.any((book) => book.id == initial)
+          ? saved.withNotebook(initial)
+          : saved;
       // Schema and storage errors still fail the load. Preserve a prior valid
       // saved arrangement if newer item footprints require a small adjustment.
       if (_view == null) {
@@ -187,7 +193,7 @@ class _CafeScreenState extends State<CafeScreen> {
         roomError =
             '\uC800\uC7A5\uD55C \uBC30\uCE58\uB97C \uBD88\uB7EC\uC654\uC5B4\uC694. \uAFB8\uBBF8\uAE30\uC5D0\uC11C \uC0C1\uD310 \uB05D\uACFC \uD1B5\uB85C\uB97C \uD655\uC778\uD574 \uC8FC\uC138\uC694.';
       }
-      savedRoom = value;
+      savedRoom = saved;
       bookId = widget.books.any((b) => b.id == value.selectedBookId)
           ? value.selectedBookId
           : null;
@@ -580,7 +586,12 @@ class _CafeScreenState extends State<CafeScreen> {
           )) {
         return;
       }
-      if (!mounted || view.seat == null) return;
+      if (!mounted ||
+          view.seat == null ||
+          !await _ensureWritingBook() ||
+          !mounted) {
+        return;
+      }
       setState(() => opening = true);
       if (view.space.home.seat == null) {
         view.applySpace(
@@ -665,12 +676,7 @@ class _CafeScreenState extends State<CafeScreen> {
       _dailySeat != null && _dailySeat == view.seat ? _daily : _deskSentence;
 
   String get _deskWriteLabel =>
-      widget.canResumeWriting?.call(
-            bookId,
-            _sentenceToWrite,
-            !view.space.hasNotebookChoice,
-          ) ==
-          true
+      widget.canResumeWriting?.call(bookId, _sentenceToWrite) == true
       ? '이어서 쓰기'
       : '필사하기';
 
@@ -2041,7 +2047,11 @@ class _CafeScreenState extends State<CafeScreen> {
     if (!await _putDown() || !mounted) return;
     final seat = view.seat;
     if (opening || widget.saveFailed || seat == null) return;
-    if (_sentenceToWrite case final chosen?) {
+    final needsBook =
+        widget.notebookLibrary != null &&
+        !widget.books.any((book) => book.id == bookId);
+    final chosen = _sentenceToWrite ?? (needsBook ? _daily : null);
+    if (chosen != null) {
       await _startSentence(chosen);
       return;
     }
@@ -2072,24 +2082,28 @@ class _CafeScreenState extends State<CafeScreen> {
     }
   }
 
-  Future<void> _chooseBook({bool openNotebook = false}) async {
+  Future<bool> _ensureWritingBook() async =>
+      widget.notebookLibrary == null ||
+      widget.books.any((book) => book.id == bookId) ||
+      await _chooseBook();
+
+  Future<bool> _chooseBook({bool openNotebook = false}) async {
     if (dialogOpen ||
         opening ||
         roomLoading ||
         roomSaving ||
         roomLoadFailed ||
         widget.saveFailed) {
-      return;
+      return false;
     }
-    if (roomDirty && !await _saveRoom()) return;
-    if (!mounted || !await _putDown() || !mounted) return;
+    if (roomDirty && !await _saveRoom()) return false;
+    if (!mounted || !await _putDown() || !mounted) return false;
     setState(() => dialogOpen = true);
     try {
-      final choice = await chooseCafeNotebook(
+      final selected = await chooseCafeNotebook(
         context,
         books: widget.books,
         selectedId: bookId,
-        looseTitle: widget.currentWritingLabel,
         library: widget.notebookLibrary,
         coverIndexFor:
             widget.coverIndexFor ??
@@ -2097,21 +2111,22 @@ class _CafeScreenState extends State<CafeScreen> {
                 book?.coverIndex ??
                 (book == null ? 0 : widget.books.indexOf(book) % 3),
       );
-      if (!mounted || choice == null) return;
-      final selected = choice.bookId;
+      if (!mounted ||
+          selected == null ||
+          !widget.books.any((book) => book.id == selected)) {
+        return false;
+      }
       if (selected != bookId || !view.space.hasNotebookChoice) {
         view.applySpace(
-          view.space.copy(
-            selectedBookId: selected,
-            clearBook: selected == null,
-          ),
+          view.space.withNotebook(selected),
           validate: false,
           preserveCamera: true,
         );
-        if (!await _saveRoom() || !mounted) return;
+        if (!await _saveRoom() || !mounted) return false;
         widget.onNotebookChanged?.call(bookId);
       }
       if (openNotebook) await _write();
+      return true;
     } finally {
       if (mounted) setState(() => dialogOpen = false);
     }

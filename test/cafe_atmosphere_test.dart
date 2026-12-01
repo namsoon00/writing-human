@@ -398,7 +398,6 @@ void main() {
       MaterialApp(
         home: CafeScreen(
           books: const [],
-          currentWritingLabel: '지금 펼친 쪽',
           spaceStore: store,
           onWrite: (_, _) async => true,
           onLeave: () {},

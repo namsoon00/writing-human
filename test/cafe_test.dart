@@ -62,6 +62,14 @@ Future<void> _enterDesk(
   expect(ready, findsOneWidget);
   await tester.tap(_beginButton);
   await tester.pumpAndSettle();
+  final create = find.text('새 책 만들기').hitTestable();
+  if (create.evaluate().isNotEmpty) {
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, '카페 노트');
+    await tester.tap(find.text('책 만들고 쓰기'));
+    await tester.pumpAndSettle();
+  }
   await waitFor(_notebook);
   expect(_notebook, findsOneWidget);
 }
@@ -95,7 +103,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
     await tester.pumpAndSettle();
     expect(_notebook, findsOneWidget);
-    expect(store.writes, 0);
+    expect(store.writes, 1);
     expect(store.data.records, isEmpty);
     await tester.enterText(_field, '책상에서 처음 쓰는 글');
     await tester.pumpAndSettle();
@@ -138,7 +146,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
     await tester.pumpAndSettle();
     expect(_notebook, findsOneWidget);
-    expect(store.writes, 0);
+    expect(store.writes, 1);
   });
 
   testWidgets('a projected page keeps the Korean composing range intact', (
@@ -275,6 +283,10 @@ void main() {
     });
     expect(controller.library.activePage?.id, page.id);
     expect(controller.library.activePage?.text, '실제 파일에 남기는 책상의 문장');
+    expect(
+      controller.library.activeRecord?.bookId,
+      controller.library.books.single.id,
+    );
     expect(
       controller.library.activePage?.passages.single.source,
       page.passages.single.source,

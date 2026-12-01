@@ -12,26 +12,13 @@ import 'paper.dart';
 
 Map<String, ShelfPlacement> resolveShelfPlacements(
   LibraryController controller,
-) => _resolveShelfPlacements(
-  controller.library,
-  controller.practiceBook,
-  controller.hasPracticeHistory,
-);
+) => _resolveShelfPlacements(controller.library);
 
-Map<String, ShelfPlacement> _resolveShelfPlacements(
-  Library library,
-  Book practice,
-  bool hasPracticeHistory,
-) {
-  final books = [
-    if (hasPracticeHistory) practice,
-    ...library.books.where((book) => book.id != practice.id),
-  ];
+Map<String, ShelfPlacement> _resolveShelfPlacements(Library library) {
+  final books = library.books;
   final placements = {for (final book in books) book.id: ?book.shelfPlacement};
-  final recent =
-      library.activeBook ??
-      library.books.where((book) => book.id != practice.id).lastOrNull;
-  if (placements.isEmpty && recent != null && recent.id != practice.id) {
+  final recent = library.activeBook ?? books.lastOrNull;
+  if (placements.isEmpty && recent != null) {
     placements[recent.id] = (row: 0, order: 0, display: ShelfDisplay.cover);
   }
   var row = placements.values.fold(1, (last, item) => math.max(last, item.row));
@@ -44,8 +31,7 @@ Map<String, ShelfPlacement> _resolveShelfPlacements(
   final largeCollection = books.length > 5;
   for (final book in books) {
     if (placements.containsKey(book.id)) continue;
-    final display =
-        largeCollection && book.id != practice.id && book.id != recent?.id
+    final display = largeCollection && book.id != recent?.id
         ? ShelfDisplay.spine
         : ShelfDisplay.cover;
     final units = _shelfUnits(display);
@@ -206,11 +192,9 @@ class _BookshelfState extends State<Bookshelf>
     if (!mounted || _pull != pull) return;
     setState(() => _pull = null);
     if (ModalRoute.isCurrentOf(context) == false) return;
-    final current = book.id == controller.practiceBook.id
-        ? controller.practiceBook
-        : controller.library.books
-              .where((item) => item.id == book.id)
-              .firstOrNull;
+    final current = controller.library.books
+        .where((candidate) => candidate.id == book.id)
+        .firstOrNull;
     if (current != null) widget.onOpen(current);
   }
 
@@ -247,23 +231,8 @@ class _BookshelfState extends State<Bookshelf>
   Widget build(BuildContext context) {
     final controller = widget.controller;
     final library = controller?.library ?? Library(books: widget.fallbackBooks);
-    final defaultPractice = LibraryController.defaultPracticeBook;
-    final practice =
-        controller?.practiceBook ??
-        library.books
-            .where((book) => book.id == defaultPractice.id)
-            .firstOrNull ??
-        defaultPractice;
-    final books = {
-      for (final book in library.books) book.id: book,
-      practice.id: practice,
-    };
-    final placements = _resolveShelfPlacements(
-      library,
-      practice,
-      controller?.hasPracticeHistory ??
-          library.books.any((book) => book.id == practice.id),
-    );
+    final books = {for (final book in library.books) book.id: book};
+    final placements = _resolveShelfPlacements(library);
     final term = widget.query.trim().toLowerCase();
     final ids =
         placements.keys
@@ -365,11 +334,9 @@ class _BookshelfState extends State<Bookshelf>
               widget.fallbackCoverIndex?.call(book) ??
               book.coverIndex ??
               math.max(0, library.books.indexOf(book)) % 3;
-          final isPractice = id == practice.id;
           final selected = widget.selectedBookId == id;
           final pulling = _pull?.id == id;
-          final pageCount =
-              (pageCounts[id] ?? 0) + (isPractice ? pageCounts[null] ?? 0 : 0);
+          final pageCount = pageCounts[id] ?? 0;
           Widget cover(double width) => BookCover(
             title: book.title,
             width: width,
@@ -414,9 +381,7 @@ class _BookshelfState extends State<Bookshelf>
                   message: book.title,
                   excludeFromSemantics: true,
                   child: InkWell(
-                    key: isPractice
-                        ? const ValueKey('shelf-practice-book')
-                        : ValueKey('shelf-book-$id'),
+                    key: ValueKey('shelf-book-$id'),
                     borderRadius: BorderRadius.circular(4),
                     onTap: _pull == null ? onTap : null,
                     child: DecoratedBox(

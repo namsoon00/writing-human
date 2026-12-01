@@ -15,7 +15,6 @@ import 'shelf_organizer.dart';
 import 'reading_details.dart';
 import 'read_aloud_screen.dart';
 import 'new_book_dialog.dart';
-import 'writing_sheet_preview.dart';
 
 class CollectionSheet extends StatefulWidget {
   const CollectionSheet({
@@ -62,8 +61,6 @@ class _CollectionSheetState extends State<CollectionSheet> {
     }
   }
 
-  bool returnToShelfOnBack = false;
-  ({bool search, String query})? _shelfState;
   late String? bookId = widget.initialBookId;
   String query = '';
   final searchField = TextEditingController();
@@ -519,41 +516,6 @@ class _CollectionSheetState extends State<CollectionSheet> {
     });
   }
 
-  Future<void> _openPractice() async {
-    final controller = c;
-    if (!await controller.openPracticeBook() || !mounted || controller != c) {
-      return;
-    }
-    final practice = controller.practiceBook;
-    if (controller.resumePageForBook(practice.id) == null) {
-      _openBook(practice);
-    } else {
-      widget.onResumeBook(practice);
-    }
-  }
-
-  void _showShelf() {
-    setState(() {
-      bookId = null;
-      returnToShelfOnBack = false;
-      searchFocus.unfocus();
-      showSearch = _shelfState?.search ?? false;
-      query = _shelfState?.query ?? '';
-      searchField.text = query;
-    });
-  }
-
-  void _openBook(Book book) {
-    if (bookId == null) {
-      _shelfState = (search: showSearch, query: query);
-    }
-    setState(() {
-      bookId = book.id;
-      returnToShelfOnBack = true;
-      _clearSearch();
-    });
-  }
-
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: c,
@@ -565,12 +527,9 @@ class _CollectionSheetState extends State<CollectionSheet> {
       PaperNavigationScope.maybeOf(
         context,
       )?.name(context, topLevel ? '책장' : '목차');
-      final showingPractice =
-          book?.id == LibraryController.defaultPracticeBook.id;
-      final records =
-          (showingPractice ? c.library.records.reversed : c.library.records)
-              .where((r) => r.bookId == bookId)
-              .toList();
+      final records = c.library.records
+          .where((r) => r.bookId == bookId)
+          .toList();
       final canSearch =
           topLevel || (records.isNotEmpty && widget.onPassage != null);
       const searchLabel = '책장 검색';
@@ -592,10 +551,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
             child: PaperHeaderRow(
               children: [
-                PaperBackButton(
-                  label: returnToShelfOnBack ? '책장' : null,
-                  onPressed: returnToShelfOnBack ? _showShelf : null,
-                ),
+                const PaperBackButton(),
                 if (topLevel) ...[
                   if (!showSearch)
                     IconButton(
@@ -614,25 +570,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
                       icon: const Icon(CupertinoIcons.gear, size: 20),
                     ),
                 ] else if (book != null) ...[
-                  if (showingPractice)
-                    Expanded(
-                      child: Semantics(
-                        header: true,
-                        child: InkMarkedLabel(
-                          child: Text(
-                            book.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 21,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    const Spacer(),
+                  const Spacer(),
                   if (showSearch)
                     IconButton(
                       tooltip: '이 책에서 찾기 닫기',
@@ -661,7 +599,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
                     ),
                   ),
                 if (!volume.any((p) => p.id == c.library.activePageId))
-                  PaperWritingReturn(force: returnToShelfOnBack),
+                  const PaperWritingReturn(),
               ],
             ),
           ),
@@ -699,7 +637,6 @@ class _CollectionSheetState extends State<CollectionSheet> {
                 ],
               ),
             ),
-          if (showingPractice && !showSearch) _bookActions(book!),
           if (canSearch && showSearch)
             Padding(
               key: topLevel ? null : const ValueKey('collection-search'),
@@ -724,9 +661,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
                 options: (query) => {
                   if (topLevel)
                     ...searchCompletions(query, [
-                      for (final book in c.library.books)
-                        if (book.id != c.practiceBook.id) book.title,
-                      if (c.hasPracticeHistory) c.practiceBook.title,
+                      for (final book in c.library.books) book.title,
                     ]),
                   ...?passages?.completions(query, bookId: bookId),
                 },
@@ -750,18 +685,10 @@ class _CollectionSheetState extends State<CollectionSheet> {
                             count: results.length,
                             builder: (_, i) => _passageTile(results[i]),
                           ),
-                    onOpen: (book) {
-                      if (book.id == c.practiceBook.id) {
-                        _openPractice();
-                      } else {
-                        widget.onResumeBook(book);
-                      }
-                    },
+                    onOpen: widget.onResumeBook,
                   )
                 : searching
                 ? _results(results)
-                : showingPractice
-                ? _practiceSheets(records, book!)
                 : book == null
                 ? const SizedBox.shrink()
                 : _contents(records, volume, book, summary),
@@ -776,79 +703,26 @@ class _CollectionSheetState extends State<CollectionSheet> {
             ),
         ],
       );
-      return PopScope<void>(
-        canPop: !returnToShelfOnBack,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop && returnToShelfOnBack) _showShelf();
-        },
-        child: PaperInternalBack(
-          enabled: returnToShelfOnBack,
-          onBack: _showShelf,
-          child: PageStorage(
-            bucket: scrollStorage,
-            child: PaperPanel(
-              color: book == null ? const Color(0xfff7f2e8) : bookPaper,
-              grainOpacity: book == null
-                  ? panelGrainOpacity
-                  : paperGrainOpacity[paperIndex],
-              child: book == null
-                  ? sheet
-                  : Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        BookBinding(choice: c.detailsFor(book).binding),
-                        sheet,
-                      ],
-                    ),
-            ),
-          ),
+      return PageStorage(
+        bucket: scrollStorage,
+        child: PaperPanel(
+          color: book == null ? const Color(0xfff7f2e8) : bookPaper,
+          grainOpacity: book == null
+              ? panelGrainOpacity
+              : paperGrainOpacity[paperIndex],
+          child: book == null
+              ? sheet
+              : Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    BookBinding(choice: c.detailsFor(book).binding),
+                    sheet,
+                  ],
+                ),
         ),
       );
     },
   );
-
-  Widget _practiceSheets(List<WritingRecord> records, Book book) {
-    if (records.isEmpty) {
-      return const Center(
-        child: Text('아직 쓴 글이 없어요.', style: TextStyle(color: muted)),
-      );
-    }
-    final pages = <String, List<WritingPage>>{};
-    for (final page in c.library.pages) {
-      (pages[page.recordId] ??= []).add(page);
-    }
-    for (final recordPages in pages.values) {
-      recordPages.sort((a, b) => a.number.compareTo(b.number));
-    }
-    final style = c.styleFor(book);
-    return ListView.separated(
-      key: const PageStorageKey('practice-writing'),
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
-      itemCount: records.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 18),
-      itemBuilder: (_, index) {
-        final record = records[index];
-        final recordPages = pages[record.id] ?? const [];
-        return WritingSheetPreview(
-          key: ValueKey('writing-sheet-${record.id}'),
-          excerpt: _firstWriting(recordPages),
-          date: recordPages.firstOrNull?.writtenOn,
-          style: style,
-          onOpen: () => widget.onRecord(record),
-        );
-      },
-    );
-  }
-
-  String _firstWriting(List<WritingPage> pages, {int maxLines = 3}) {
-    for (final page in pages) {
-      final text = page.text.trim();
-      if (text.isEmpty) continue;
-      final lines = text.split('\n').where((line) => line.trim().isNotEmpty);
-      return lines.take(maxLines).join('\n');
-    }
-    return '아직 비어 있는 종이';
-  }
 
   Widget _results(List<Passage> results) => results.isEmpty
       ? const Center(child: Text('일치하는 글이 없어요.'))

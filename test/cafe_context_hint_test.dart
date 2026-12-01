@@ -19,7 +19,6 @@ void main() {
         MaterialApp(
           home: CafeScreen(
             books: const [],
-            currentWritingLabel: '지금 펼친 쪽',
             onWrite: (seat, book) async => true,
             onLeave: () {},
             onRetry: () {},

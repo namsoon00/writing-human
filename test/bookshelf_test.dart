@@ -341,7 +341,7 @@ void main() {
   );
 
   testWidgets(
-    'Practice notebook opens legacy writing and moves the same record',
+    'Legacy writing opens in an ordinary book and keeps the same record',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 844);
@@ -350,7 +350,15 @@ void main() {
 
       final store = MemoryStore()
         ..data = const Library(
-          books: [Book(id: 'book', title: '책에 묶인 글')],
+          books: [
+            Book(id: 'book', title: '책에 묶인 글'),
+            Book(
+              id: LibraryController.legacyNotebookId,
+              title: '연습장',
+              paperIndex: 2,
+              originals: [RegisteredOriginal('source', '담아 둔 원문')],
+            ),
+          ],
           records: [
             WritingRecord(id: 'a', title: '첫 낱장'),
             WritingRecord(id: 'b', title: '둘째 낱장'),
@@ -369,25 +377,24 @@ void main() {
       await tester.pumpWidget(WritingHumanApp(store: store));
       await tester.pumpAndSettle();
       await shelf(tester);
-      final practiceCover = find.byKey(const ValueKey('shelf-practice-book'));
+      final id = LibraryController.legacyNotebookId;
+      final practiceCover = find.byKey(ValueKey('shelf-book-$id'));
       expect(practiceCover, findsOneWidget);
       expect(
         find.descendant(of: practiceCover, matching: find.byType(BookCover)),
         findsOneWidget,
       );
-      expect(store.writes, 0);
+      expect(store.writes, 2);
       await tester.tap(practiceCover);
       await tester.pumpAndSettle();
 
-      expect(find.text('연습장'), findsOneWidget);
+      expect(find.text('이전 필사'), findsOneWidget);
       expect(find.text('목차'), findsNothing);
       await tester.tap(contentsEntry);
       await tester.pumpAndSettle();
-      expect(find.text('새 글'), findsNothing);
-      expect(find.text('첫 문장\n둘째 줄'), findsOneWidget);
-      expect(find.byKey(const ValueKey('writing-sheet-b')), findsOneWidget);
-      expect(find.byKey(const ValueKey('writing-sheet-bound')), findsNothing);
-      final id = LibraryController.defaultPracticeBook.id;
+      expect(find.text('새 글'), findsOneWidget);
+      expect(find.byKey(const ValueKey('contents-record-b')), findsOneWidget);
+      expect(find.byKey(const ValueKey('contents-record-bound')), findsNothing);
       expect(store.data.books.map((book) => book.id), ['book', id]);
       expect(store.data.records.map((record) => record.bookId), [
         id,
@@ -395,13 +402,15 @@ void main() {
         'book',
       ]);
       expect(store.data.pages.first.text, '첫 문장\n둘째 줄');
-      await tester.tap(find.byKey(const ValueKey('writing-sheet-a')));
+      expect(store.data.books.last.paperIndex, 2);
+      expect(store.data.books.last.originals.single.text, '담아 둔 원문');
+      await tester.tap(find.byKey(const ValueKey('contents-record-a')));
       await tester.pumpAndSettle();
-      expect(store.data.activePageId, 'a2');
+      expect(store.data.activePageId, 'a1');
       expect(store.data.activeRecord!.bookId, id);
 
       final heading = find.byKey(const ValueKey('writing-title'));
-      expect(tester.widget<Text>(heading).data, '연습장');
+      expect(tester.widget<Text>(heading).data, '이전 필사');
       await tester.tap(find.byKey(const ValueKey('page-number')));
       await tester.pumpAndSettle();
       final move = find.text('다른 책으로 옮기기');
@@ -417,8 +426,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(contentsEntry);
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('writing-sheet-a')), findsNothing);
-      expect(find.text('새 글'), findsNothing);
+      expect(find.byKey(const ValueKey('contents-record-a')), findsNothing);
+      expect(find.text('새 글'), findsOneWidget);
       expect(store.data.records, hasLength(3));
       expect(store.data.books.map((book) => book.id), ['book', id]);
       expect(store.data.activeRecord!.bookId, id);

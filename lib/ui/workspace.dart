@@ -323,9 +323,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (!c.library.books.any((entry) => entry.id == book.id)) return;
     final target = c.resumePageForBook(book.id);
     if (target == null) {
-      if (book.id != LibraryController.defaultPracticeBook.id) {
-        await _newWriting(book.id);
-      }
+      await _newWriting(book.id);
     } else {
       await _openPage(target.id, paperTurn: paperTurn);
     }
@@ -526,10 +524,26 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       c.library.records.isEmpty &&
       c.library.books.isEmpty;
 
-  void _startFirstWritingExample() {
+  Future<void> _startFirstWritingExample() async {
     if (!_canShowFirstWritingExample ||
         !_canLeaveInput() ||
         c.saveError != null) {
+      return;
+    }
+    final owner = c;
+    final values = await showDialog<(String, String)>(
+      context: context,
+      builder: (_) => const NewBookDialog(),
+    );
+    if (values == null ||
+        !mounted ||
+        c != owner ||
+        !_canShowFirstWritingExample) {
+      return;
+    }
+    final book = owner.addBook(values.$1, values.$2);
+    await owner.settled;
+    if (!mounted || c != owner || _accountLocked || owner.saveError != null) {
       return;
     }
     final original = RegisteredOriginal(
@@ -538,6 +552,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       citation: '쓰는 인간 · 필사 예시',
     );
     setState(() {
+      draftBookId = book.id;
       _guidedDraft = (
         page: c.attachedPage(draft, original),
         original: original,
@@ -586,7 +601,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 TextButton(
                   onPressed: _chooseWritingBook,
                   style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  child: Text(c.hasWritingBooks ? '책 고르기' : '새 책 만들기'),
+                  child: Text(c.library.books.isNotEmpty ? '책 고르기' : '새 책 만들기'),
                 ),
               ],
             ),
@@ -625,8 +640,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   }
 
   Future<void> _newWriting(String bookId) => _navigatePage(() async {
-    if (bookId == LibraryController.defaultPracticeBook.id ||
-        !c.library.books.any((book) => book.id == bookId)) {
+    if (!c.library.books.any((book) => book.id == bookId)) {
       return;
     }
     setState(() {
@@ -714,6 +728,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   void _collection({String? initialBookId}) {
     if (!_canLeaveInput()) return;
     _blur();
+    if (initialBookId == null) c.convertLegacyNotebook();
     _openPanel(
       CollectionSheet(
         initialBookId: initialBookId,
@@ -752,20 +767,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     LibraryController owner,
     String? bookId, {
     String? dailyId,
-    bool allowLegacyPractice = false,
+    bool formerDesk = false,
   }) {
-    if (bookId != null && dailyId == null) {
-      return owner.resumePageForBook(bookId);
-    }
+    if (bookId == null) return null;
+    if (dailyId == null && !formerDesk) return owner.resumePageForBook(bookId);
     final library = owner.library;
     final recordIds = library.records
         .where((record) {
-          if (record.bookId != bookId &&
-              !(allowLegacyPractice &&
-                  bookId == null &&
-                  record.bookId == LibraryController.defaultPracticeBook.id)) {
-            return false;
-          }
+          if (record.bookId != bookId) return false;
           final id = record.id;
           if (dailyId != null) {
             return id == dailyId || id.startsWith('$dailyId-');
@@ -845,7 +854,17 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       final sentence = CafeEditorial.daily(now);
       final readingPage = fromWriting && session?.recordId == page.recordId
           ? page
-          : _cafeNotebookPage(owner, null, allowLegacyPractice: true);
+          : _cafeNotebookPage(
+              owner,
+              LibraryController.legacyNotebookId,
+              formerDesk: true,
+            );
+      final restoredBook = readingPage == null
+          ? null
+          : owner.library.records
+                .where((record) => record.id == readingPage.recordId)
+                .firstOrNull
+                ?.bookId;
       RegisteredOriginal? deskOriginal(WritingPage? current) {
         if (current == null) return null;
         if (current.id == _guidedDraft?.page.id) return _guidedDraft?.original;
@@ -901,19 +920,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           book?.id == bookId &&
           (chosen == null || identical(deskPageSource, chosen));
 
-      WritingPage? resumeDeskPage(
-        String? bookId,
-        CafeSentence? chosen,
-        bool allowLegacyPractice,
-      ) {
+      WritingPage? resumeDeskPage(String? bookId, CafeSentence? chosen) {
         if (isOpenDeskPage(bookId, chosen)) return page;
         if (chosen != null && chosen.id != sentence.id) return null;
-        return _cafeNotebookPage(
-          owner,
-          bookId,
-          dailyId: chosen?.id,
-          allowLegacyPractice: allowLegacyPractice,
-        );
+        return _cafeNotebookPage(owner, bookId, dailyId: chosen?.id);
       }
 
       late final PageRoute<void> route;
@@ -923,15 +933,18 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         String? bookId, [
         CafeSentence? chosen,
       ]) async {
-        if (!roomCurrent() || !_canLeaveInput() || owner.saveError != null) {
+        if (!roomCurrent() ||
+            !_canLeaveInput() ||
+            owner.saveError != null ||
+            bookId == null ||
+            !owner.library.books.any((book) => book.id == bookId)) {
           return false;
         }
         final space = await room.load();
         if (!roomCurrent()) return false;
         final selected = chosen ?? sentence;
-        final allowLegacyPractice = !space.hasNotebookChoice;
         if (!isOpenDeskPage(bookId, chosen)) {
-          final resume = resumeDeskPage(bookId, chosen, allowLegacyPractice);
+          final resume = resumeDeskPage(bookId, chosen);
           final target = await _prepareCafeWriting(
             owner,
             room,
@@ -982,7 +995,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               );
               _cafeNotebookUpdates.value++;
             },
-            currentWritingLabel: '제본 없는 노트',
+            initialBookId: restoredBook,
             spaceStore: room,
             initialSeat: initialSeat ?? CafeSeat.window,
             deskBookmark: writingText.isNotEmpty,
@@ -993,10 +1006,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             onRetry: _retrySave,
             onLeave: () => route.navigator?.pop(),
             onWrite: startWriting,
-            canResumeWriting: (bookId, chosen, allowLegacyPractice) =>
-                savedDeskWriting(
-                  resumeDeskPage(bookId, chosen, allowLegacyPractice),
-                ).isNotEmpty,
+            canResumeWriting: (bookId, chosen) =>
+                savedDeskWriting(resumeDeskPage(bookId, chosen)).isNotEmpty,
             onTranscribe: (seat, bookId, chosen) =>
                 startWriting(seat, bookId, chosen),
             onTools: (bookId) => _openCafeTools(owner, bookId),
@@ -1155,16 +1166,15 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     _blur();
     await owner.settled;
     if (!current() || owner.saveError != null) return;
-    final choice = await chooseCafeNotebook(
+    final bookId = await chooseCafeNotebook(
       route.subtreeContext!,
       books: owner.library.books,
       selectedId: previous,
       coverIndexFor: owner.coverIndexFor,
       library: owner,
     );
-    if (!current() || choice == null) return;
-    final bookId = choice.bookId;
-    if (bookId != null &&
+    if (!current() ||
+        bookId == null ||
         !owner.library.books.any((book) => book.id == bookId)) {
       return;
     }
@@ -1199,7 +1209,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     CafeSpaceStore room,
     CafeSeat seat,
     WritingPage? existing,
-    String? selectedBookId,
+    String selectedBookId,
     CafeSentence sentence,
     DateTime now, {
     RegisteredOriginal? source,
@@ -1237,14 +1247,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       registeredAt: now.millisecondsSinceEpoch,
     );
     await _navigatePage(() async {
+      if (!owner.library.books.any((book) => book.id == selectedBookId)) return;
       setState(() {
         _bookLeaf = null;
         _paperTool = PaperTool.writing;
         _cafeFocus = (recordId: next.recordId, room: room, seat: seat);
-        draftBookId =
-            owner.library.books.any((book) => book.id == selectedBookId)
-            ? selectedBookId
-            : null;
+        draftBookId = selectedBookId;
         draft = next;
         fresh = true;
         userFresh = true;
@@ -1403,7 +1411,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   }
 
   void _chooseWritingBook() {
-    if (c.hasWritingBooks) {
+    if (c.library.books.isNotEmpty) {
       _collection();
     } else {
       _createBook();
@@ -2348,12 +2356,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                                   children: [
                                     for (final target
                                         in owner.library.books.where(
-                                          (b) =>
-                                              b.id != book?.id &&
-                                              b.id !=
-                                                  LibraryController
-                                                      .defaultPracticeBook
-                                                      .id,
+                                          (b) => b.id != book?.id,
                                         ))
                                       ListTile(
                                         title: Text(target.title),
@@ -3075,7 +3078,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                             : FilledButton(
                                 onPressed: _chooseWritingBook,
                                 child: Text(
-                                  c.hasWritingBooks ? '책 고르기' : '새 책 만들기',
+                                  c.library.books.isNotEmpty
+                                      ? '책 고르기'
+                                      : '새 책 만들기',
                                 ),
                               ),
                       )

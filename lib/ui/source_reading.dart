@@ -1048,7 +1048,7 @@ class _OriginalTextState extends State<_OriginalText> {
   void didUpdateWidget(_OriginalText oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.selecting != widget.selecting) {
-      _moveBetweenReadingAndSelection(oldWidget);
+      _moveBetweenReadingAndSelection();
     }
     if (oldWidget.original.text != widget.original.text ||
         oldWidget.original.citation != widget.original.citation ||
@@ -1064,49 +1064,64 @@ class _OriginalTextState extends State<_OriginalText> {
     }
   }
 
-  double? _offsetOf(GlobalKey key) {
-    final target = key.currentContext?.findRenderObject();
-    if (target == null) return null;
-    return RenderAbstractViewport.of(
-      target,
-    ).getOffsetToReveal(target, 0).offset;
+  double _offsetOf(RenderObject target) =>
+      RenderAbstractViewport.of(target).getOffsetToReveal(target, 0).offset;
+
+  T? _textRenderObject<T extends RenderObject>(RenderObject? root) {
+    if (root is T) return root;
+    T? result;
+    root?.visitChildren((child) {
+      result ??= _textRenderObject<T>(child);
+    });
+    return result;
   }
 
-  void _moveBetweenReadingAndSelection(_OriginalText oldWidget) {
+  ({GlobalKey section, TextPosition position, double inset})? _readingAnchor(
+    double pixels,
+  ) {
+    final after = afterNote.currentContext?.findRenderObject();
+    final note = noteKey.currentContext?.findRenderObject();
+    final section = after != null && pixels >= _offsetOf(note ?? after)
+        ? afterNote
+        : beforeNote;
+    final paragraph = _textRenderObject<RenderParagraph>(
+      section.currentContext?.findRenderObject(),
+    );
+    if (paragraph == null || !paragraph.hasSize) return null;
+    final y = (pixels - _offsetOf(paragraph)).clamp(0.0, paragraph.size.height);
+    final x = paragraph.textDirection == TextDirection.rtl
+        ? paragraph.size.width
+        : 0.0;
+    final position = paragraph.getPositionForOffset(Offset(x, y));
+    final inset = paragraph.getOffsetForCaret(position, Rect.zero).dy - y;
+    return (section: section, position: position, inset: inset);
+  }
+
+  void _moveBetweenReadingAndSelection() {
+    if (!scroll.hasClients) return;
     final selecting = widget.selecting;
-    var target = _readingOffset;
-    double? offsetAfterNote;
-    if (selecting && scroll.hasClients) {
-      target = _readingOffset = scroll.offset;
-      // The reflection is hidden while choosing a position. Keep the same
-      // line of source text rather than the same pixel within the scroll view.
-      if (oldWidget.note != null && widget.note == null) {
-        final noteStart = _offsetOf(noteKey);
-        final afterNoteStart = _offsetOf(afterNote);
-        if (noteStart != null &&
-            afterNoteStart != null &&
-            target >= noteStart) {
-          offsetAfterNote = (target - afterNoteStart).clamp(
-            0.0,
-            double.infinity,
-          );
-        }
-      }
-    } else {
-      _readingOffset = null;
-    }
-    if (target == null) return;
-    final offset = target;
+    final offset = selecting ? scroll.offset : _readingOffset;
+    _readingOffset = selecting ? offset : null;
+    if (offset == null) return;
+    // The selection cursor changes wrapping, and the reading note is hidden.
+    // Anchor selection to the visible text and cancellation to the reading offset.
+    final anchor = selecting ? _readingAnchor(offset) : null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || widget.selecting != selecting || !scroll.hasClients) {
         return;
       }
-      final afterNoteStart = offsetAfterNote == null
-          ? null
-          : _offsetOf(afterNote);
-      final destination = afterNoteStart == null
-          ? offset
-          : afterNoteStart + offsetAfterNote!;
+      var destination = offset;
+      if (anchor != null) {
+        final editable = _textRenderObject<RenderEditable>(
+          anchor.section.currentContext?.findRenderObject(),
+        );
+        if (editable != null && editable.hasSize) {
+          destination =
+              _offsetOf(editable) +
+              editable.getLocalRectForCaret(anchor.position).top -
+              anchor.inset;
+        }
+      }
       final pixels = destination.clamp(0.0, scroll.position.maxScrollExtent);
       if (scroll.offset != pixels) scroll.jumpTo(pixels);
     });
@@ -1227,7 +1242,9 @@ class _OriginalTextState extends State<_OriginalText> {
           painter.dispose();
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted || !scroll.hasClients) return;
-            final start = _offsetOf(inAfter ? afterNote : beforeNote) ?? 0.0;
+            final target = (inAfter ? afterNote : beforeNote).currentContext
+                ?.findRenderObject();
+            final start = target == null ? 0.0 : _offsetOf(target);
             scroll.jumpTo(
               (start + offset - box.maxHeight * .22).clamp(
                 0,

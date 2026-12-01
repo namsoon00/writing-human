@@ -17,6 +17,8 @@ import 'package:writing_human/ui/paper.dart';
 import 'package:writing_human/ui/paper_panel.dart';
 import 'package:writing_human/ui/transcription_reference.dart';
 
+import 'source_intake_test.dart' show showOriginalList;
+
 const first = RegisteredOriginal('a', '첫 원문을 씁니다.', citation: '첫 책');
 const second = RegisteredOriginal('b', '다음 원문입니다.', citation: '둘째 책');
 Library fixture({String text = '내 생각\n'}) => Library(
@@ -428,9 +430,6 @@ void main() {
       final before = input.value;
       await tester.tap(find.byKey(const ValueKey('writing-originals')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('source-reading-text')), findsNothing);
-      await tester.tap(find.widgetWithText(OriginalListItem, first.text));
-      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('source-reading-text')), findsOneWidget);
       final resume = find.byKey(const ValueKey('source-open-writing'));
       final start = find.byKey(const ValueKey('source-start-transcription'));
@@ -454,6 +453,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('writing-originals')));
       await tester.pumpAndSettle();
+      await showOriginalList(tester);
       await tester.tap(find.widgetWithText(OriginalListItem, second.text));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('source-open-writing')), findsNothing);
@@ -475,11 +475,7 @@ void main() {
       Future<void> readOriginal(String id) async {
         await tester.tap(find.byKey(const ValueKey('writing-originals')));
         await tester.pumpAndSettle();
-        final list = find.byTooltip('원문 목록');
-        if (list.evaluate().isNotEmpty) {
-          await tester.tap(list);
-          await tester.pumpAndSettle();
-        }
+        await showOriginalList(tester);
         await tester.tap(
           find.widgetWithText(
             OriginalListItem,

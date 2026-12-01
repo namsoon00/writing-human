@@ -1644,6 +1644,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     String? bookId,
     WritingPage? selectedPage,
     SourcePhoto? initialPhoto,
+    SourceRecommendation? work,
   }) async {
     if (_sourceBusy || _accountLocked || !_canLeaveInput()) return null;
     final owner = c;
@@ -1676,36 +1677,72 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             photoLines: result.photoLines,
           );
 
-      final result = await _reviewOriginal(
-        initialPhoto: initialPhoto,
-        bookId: bookId,
-        allowUnbound: selectedPage != null,
-        onSaveOriginal: (result) async {
-          if (!canSave()) return false;
-          registered = await owner.saveNewOriginal(
-            bookId: result.bookId,
-            page: selectedPage,
-            original: originalFor(result),
-          );
-          return registered != null;
-        },
-        onSaveTranscription: (result) async {
-          if (!canSave()) return false;
-          final original = originalFor(result);
-          final next = fresh ? draft : _blank();
-          final saved = await owner.saveImportedTranscription(
-            draft: next,
-            bookId: result.bookId,
-            looseRecordId: origin.recordId,
-            original: original,
-          );
-          if (!saved || !mounted || c != owner || _accountLocked) return false;
-          _showImportedTranscription();
-          registered = original;
-          transcriptionPageId = next.id;
-          return true;
-        },
-      );
+      Future<bool> saveOriginal(SourceImportResult result) async {
+        if (!canSave()) return false;
+        registered = await owner.saveNewOriginal(
+          bookId: result.bookId,
+          page: selectedPage,
+          original: originalFor(result),
+        );
+        return registered != null;
+      }
+
+      Future<bool> saveTranscription(SourceImportResult result) async {
+        if (!canSave()) return false;
+        final original = originalFor(result);
+        final next = fresh ? draft : _blank();
+        final saved = await owner.saveImportedTranscription(
+          draft: next,
+          bookId: result.bookId,
+          looseRecordId: origin.recordId,
+          original: original,
+        );
+        if (!saved || !mounted || c != owner || _accountLocked) return false;
+        _showImportedTranscription();
+        registered = original;
+        transcriptionPageId = next.id;
+        return true;
+      }
+
+      SourceImportResult? savedWork;
+      Future<bool> saveWork(String text, String citation, bool write) async {
+        final SourceImportResult result = (
+          text: text,
+          citation: citation,
+          bookId: bookId,
+          isFullPage: false,
+          photoLines: const [],
+          photoId: null,
+          photoRegion: null,
+          startWriting: write,
+        );
+        final saved = await (write ? saveTranscription : saveOriginal)(result);
+        if (saved) savedWork = result;
+        return saved;
+      }
+
+      SourceImportResult? result;
+      if (work == null) {
+        result = await _reviewOriginal(
+          initialPhoto: initialPhoto,
+          bookId: bookId,
+          allowUnbound: selectedPage != null,
+          onSaveOriginal: saveOriginal,
+          onSaveTranscription: saveTranscription,
+        );
+      } else {
+        await showSourceSearch(
+          context,
+          _paperStyle(book),
+          _intake,
+          initialWork: work.korean,
+          initialWorldWork: work.world,
+          onCatalogSave: (text, citation) => saveWork(text, citation, false),
+          onCatalogTranscription: (text, citation) =>
+              saveWork(text, citation, true),
+        );
+        result = savedWork;
+      }
       if (result == null ||
           registered == null ||
           !mounted ||
@@ -2010,6 +2047,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     Book? originalBook,
     String? revealOriginalId,
     bool unbound = false,
+    bool fromWritingFooter = false,
   }) async {
     if (_readingSource || _sourceBusy || _accountLocked || !_canLeaveInput()) {
       return;
@@ -2047,11 +2085,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       return locations;
     }
 
-    Future<_SavedOriginal?> register() => _registerOriginal(
-      bookId: bookId,
-      selectedPage: bookDetails == null ? selectedPage : null,
-    );
-
     try {
       final available = originals();
       final activeLink = bookDetails == null
@@ -2069,8 +2102,50 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           ? guideMatch ??
                 matchOriginal(available, selectedPage.text, selectedPage.extent)
           : null;
+      final linked = !fromWritingFooter || activeLink == null
+          ? null
+          : passageOriginal(activeLink);
+      final savedLink = linked == null
+          ? null
+          : available
+                .where((item) => originalGuideStart(linked, item) != null)
+                .firstOrNull;
+      final recommendations = fromWritingFooter
+          ? recommendedOriginalWorks(owner.library, today: DateTime.now())
+          : const <SourceRecommendation>[];
       _SavedOriginal? savedAfterPanel;
       bool openedWriting = false;
+
+      Future<RegisteredOriginal?> register(
+        BuildContext context, [
+        SourceRecommendation? work,
+      ]) async {
+        final saved = await _registerOriginal(
+          bookId: bookId,
+          selectedPage: bookDetails == null ? selectedPage : null,
+          work: work,
+        );
+        if (saved == null ||
+            !context.mounted ||
+            ModalRoute.of(context)?.isCurrent != true) {
+          return null;
+        }
+        if (saved.startWriting) {
+          savedAfterPanel = saved;
+          Navigator.of(context).pop();
+          return null;
+        }
+        if (saved.bookId != bookId) {
+          final title = owner.library.books
+              .where((item) => item.id == saved.bookId)
+              .firstOrNull
+              ?.title;
+          _sourceNotice(title == null ? '책 없이 담았어요.' : '‘$title’에 담았어요.');
+          return null;
+        }
+        return saved.original;
+      }
+
       late final MaterialPageRoute<RegisteredOriginal> route;
       route = paperPanelRoute<RegisteredOriginal>(
         (_) => ListenableBuilder(
@@ -2083,34 +2158,18 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 ? selectedPage.originalCitations
                 : const [],
             revealOriginalId: revealOriginalId,
+            initialOriginalId: savedLink?.id ?? linked?.id,
+            initialSnapshot: savedLink == null ? linked : null,
+            recommendations: recommendations,
+            startWithRecommendations: fromWritingFooter && linked == null,
             match: match,
             style: _paperStyle(selectedBook),
             onRegister: owner.saveError != null
                 ? null
-                : () async {
-                    final saved = await register();
-                    if (saved == null ||
-                        !context.mounted ||
-                        ModalRoute.of(context)?.isCurrent != true) {
-                      return null;
-                    }
-                    if (saved.startWriting) {
-                      savedAfterPanel = saved;
-                      Navigator.of(context).pop();
-                      return null;
-                    }
-                    if (saved.bookId != bookId) {
-                      final title = owner.library.books
-                          .where((item) => item.id == saved.bookId)
-                          .firstOrNull
-                          ?.title;
-                      _sourceNotice(
-                        title == null ? '책 없이 담았어요.' : '‘$title’에 담았어요.',
-                      );
-                      return null;
-                    }
-                    return saved.original;
-                  },
+                : () => register(context),
+            onRecommendedWork: owner.saveError != null
+                ? null
+                : (work) => register(context, work),
             writingLocations: writingLocations(),
             onExtractPhoto: owner.saveError == null
                 ? (original) => _extractArchivedPhoto(
@@ -3199,7 +3258,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                             ? null
                             : _dismissWritingKeyboard,
                         onSource: navigationEnabled
-                            ? () => _showOriginals()
+                            ? () => _showOriginals(fromWritingFooter: true)
                             : null,
                         failed: c.saveError != null,
                         pageLabel: '${index + 1}',

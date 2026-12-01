@@ -52,7 +52,7 @@ void main() {
     final field = find.byKey(const ValueKey('page-text'));
     final example = find.byKey(const ValueKey('first-writing-example'));
     expect(example, findsOneWidget);
-    final importSource = find.text('원문 목록');
+    final importSource = find.text('원문');
     expect(importSource.hitTestable(), findsOneWidget);
     expect(tester.widget<Text>(importSource).style!.fontSize, 16);
     expect(
@@ -595,7 +595,7 @@ void main() {
       );
       await tester.pumpWidget(WritingHumanApp(store: store));
       await tester.pumpAndSettle();
-      for (final label in ['책장', '원문 목록', '쓰기 도구']) {
+      for (final label in ['책장', '원문', '쓰기 도구']) {
         final menu = find.text(label).hitTestable();
         expect(tester.widget<Text>(menu).style!.fontSize, 16);
       }
@@ -1079,6 +1079,11 @@ void main() {
     expect(find.byKey(const ValueKey('transcription-reference')), findsNothing);
     expect(store.data.books.single.originals.single.text, source);
     await tester.tap(find.byKey(const ValueKey('writing-originals')));
+    await tester.pumpAndSettle();
+    final recommendation = find.widgetWithText(ChoiceChip, '추천 원문');
+    expect(tester.widget<ChoiceChip>(recommendation).selected, isTrue);
+    expect(find.byKey(const ValueKey('o')), findsNothing);
+    await tester.tap(find.widgetWithText(ChoiceChip, '담은 원문'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('o')));
     await tester.pumpAndSettle();

@@ -203,32 +203,30 @@ class _PaperInternalBackState extends State<PaperInternalBack> {
   double distance = 0;
   @override
   Widget build(BuildContext context) {
-    if (!widget.enabled) {
-      return widget.child;
-    }
     return Stack(
       fit: StackFit.expand,
       children: [
         widget.child,
-        Positioned(
-          left: 0,
-          top: 0,
-          bottom: 0,
-          width: 18,
-          child: GestureDetector(
-            key: const ValueKey('paper-internal-back-edge'),
-            behavior: HitTestBehavior.translucent,
-            excludeFromSemantics: true,
-            onHorizontalDragStart: (_) => distance = 0,
-            onHorizontalDragUpdate: (event) => distance += event.delta.dx,
-            onHorizontalDragEnd: (event) {
-              if (widget.enabled &&
-                  (distance > 70 || (event.primaryVelocity ?? 0) > 700)) {
-                widget.onBack();
-              }
-            },
+        if (widget.enabled)
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: 18,
+            child: GestureDetector(
+              key: const ValueKey('paper-internal-back-edge'),
+              behavior: HitTestBehavior.translucent,
+              excludeFromSemantics: true,
+              onHorizontalDragStart: (_) => distance = 0,
+              onHorizontalDragUpdate: (event) => distance += event.delta.dx,
+              onHorizontalDragEnd: (event) {
+                if (widget.enabled &&
+                    (distance > 70 || (event.primaryVelocity ?? 0) > 700)) {
+                  widget.onBack();
+                }
+              },
+            ),
           ),
-        ),
       ],
     );
   }

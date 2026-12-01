@@ -210,7 +210,7 @@ void main() {
         await finishPhotoLoad(tester);
         final preview = find.byType(OriginalPhoto);
         final thumbnail = tester.widget<OriginalPhoto>(preview);
-        expect(thumbnail.thumbnailSize, const Size(46, 68));
+        expect(thumbnail.thumbnailSize, const Size(54, 45));
         final previewImage = tester.widget<Image>(
           find.descendant(
             of: preview,

@@ -273,7 +273,6 @@ void main() {
         BookDetailKind.pressedFlower,
       ];
       const pageDecorations = [
-        BookDetailKind.sourceSlip,
         BookDetailKind.pencil,
         BookDetailKind.ornament,
         BookDetailKind.recordDivider,
@@ -298,6 +297,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.getRect(preview), previewRect);
       expect(row(BookDetailKind.ribbon), findsNothing);
+      expect(row(BookDetailKind.sourceSlip), findsNothing);
       await expectRows(pageDecorations);
       final dateStamp = row(BookDetailKind.dateStamp);
       final dateOffset = tester.getTopLeft(dateStamp);
@@ -465,7 +465,6 @@ void main() {
       (
         '쪽 장식',
         [
-          BookDetailKind.sourceSlip,
           BookDetailKind.pencil,
           BookDetailKind.ornament,
           BookDetailKind.recordDivider,

@@ -106,11 +106,19 @@ class CatalogReadingLayout {
       while (next < last && tops[next + 1] - tops[first] <= height) {
         next++;
       }
-      if (hasArt &&
-          next == last &&
-          next > first + 1 &&
-          tops[last] - tops[first] + artHeight + artGap > height) {
-        next--;
+      if (hasArt && next > first + 1) {
+        final textHeight = height - artHeight - artGap;
+        if (next < last || tops[last] - tops[first] > textHeight) {
+          // Keep the end of the scene with its art, even when the paragraph
+          // was about to break after only one remaining line.
+          final earliest = math.max(first + 1, last - 6);
+          var artStart = last - 1;
+          while (artStart > earliest &&
+              tops[last] - tops[artStart - 1] <= textHeight) {
+            artStart--;
+          }
+          next = math.min(next, artStart);
+        }
       }
       pages.add((
         start: start + starts[first],

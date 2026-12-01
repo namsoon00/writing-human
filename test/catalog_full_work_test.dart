@@ -5,6 +5,7 @@ import 'package:writing_human/source/catalog_bookmark.dart';
 import 'package:writing_human/source/catalog_full_work.dart';
 import 'package:writing_human/source/representative_shelf.dart';
 import 'package:writing_human/ui/catalog_full_work_page.dart';
+import 'package:writing_human/ui/catalog_reading_layout.dart';
 import 'package:writing_human/ui/work_illustration.dart';
 
 class _Bookmarks extends CatalogBookmarkStore {
@@ -63,6 +64,30 @@ void main() {
     final story = await CatalogFullWork.world('world-last-leaf')!.load();
     expect(story.single.paragraphs, hasLength(55));
     expect(CatalogFullWork.world('world-the-little-prince'), isNull);
+  });
+
+  test('The illustration keeps the end of its scene on the same page', () {
+    final text = List.generate(17, (i) => '장면의 ${i + 1}번째 줄').join('\n');
+    final chapter = FullWorkChapter(
+      '첫 장',
+      [text],
+      illustrations: const {0: 'scene'},
+    );
+    final layout = CatalogReadingLayout(
+      chapter,
+      width: 300,
+      height: 440,
+      style: const TextStyle(fontSize: 18, height: 1.5),
+      scaler: TextScaler.noScaling,
+      direction: TextDirection.ltr,
+    );
+    final last = layout.pages.last;
+    expect(last.illustration, 'scene');
+    expect(layout.pageText(last).split('\n').length, greaterThan(3));
+    expect(
+      layout.pages.map((p) => layout.text.substring(p.start, p.end)).join(),
+      text,
+    );
   });
 
   testWidgets('The whole work reader switches chapters and shows its license', (

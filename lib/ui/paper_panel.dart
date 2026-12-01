@@ -26,11 +26,13 @@ class PaperPanel extends StatelessWidget {
   const PaperPanel({
     super.key,
     required this.child,
+    this.header,
     this.color = paper,
     this.grainOpacity = panelGrainOpacity,
   });
 
   final Widget child;
+  final Widget? header;
   final Color color;
   final double grainOpacity;
 
@@ -45,7 +47,17 @@ class PaperPanel extends StatelessWidget {
         child: Center(
           child: SizedBox(
             width: PaperLayout.contentWidth,
-            child: SizedBox.expand(child: child),
+            child: SizedBox.expand(
+              child: header == null
+                  ? child
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        header!,
+                        Expanded(child: child),
+                      ],
+                    ),
+            ),
           ),
         ),
       ),
@@ -104,26 +116,152 @@ class PaperPanelHeader extends StatelessWidget {
 }
 
 class PaperPanelTitle extends StatelessWidget {
-  const PaperPanelTitle(this.title, {super.key, this.fontSize = 25});
+  const PaperPanelTitle(
+    this.title, {
+    super.key,
+    this.fontSize = 25,
+    this.reserveMarkSpace = true,
+  });
   final String title;
   final double fontSize;
+  final bool reserveMarkSpace;
+
+  TextStyle get _style => TextStyle(
+    fontSize: fontSize,
+    color: brandInk,
+    height: 1.3,
+    letterSpacing: -.5,
+  );
 
   @override
   Widget build(BuildContext context) => Semantics(
     header: true,
     child: InkMarkedLabel(
+      reserveSpace: reserveMarkSpace,
       child: Text(
         title,
         textAlign: TextAlign.center,
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontSize: fontSize,
-          color: brandInk,
-          height: 1.3,
-          letterSpacing: -.5,
-        ),
+        style: _style,
       ),
+    ),
+  );
+}
+
+/// A centered list title with one labeled action. Keep the action intact below
+/// the title when the two cannot fit, including at larger accessibility sizes.
+class PaperTitledActionHeader extends StatelessWidget {
+  const PaperTitledActionHeader({
+    super.key,
+    required this.title,
+    required this.leading,
+    required this.actionLabel,
+    required this.actionName,
+    required this.actionIcon,
+    required this.onPressed,
+    this.actionKey,
+  });
+
+  final String title, actionLabel, actionName;
+  final Widget leading;
+  final IconData actionIcon;
+  final VoidCallback? onPressed;
+  final Key? actionKey;
+
+  static const _iconSize = 14.0;
+  static const _iconGap = 4.0;
+  static const _padding = EdgeInsets.symmetric(horizontal: 6, vertical: 4);
+
+  double _textWidth(BuildContext context, String text, TextStyle style) {
+    var inherited = DefaultTextStyle.of(context).style.merge(style);
+    if (MediaQuery.boldTextOf(context)) {
+      inherited = inherited.merge(const TextStyle(fontWeight: FontWeight.bold));
+    }
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: inherited),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: PaperLayout.headerInsets(context, top: 12),
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        final labelStyle = Theme.of(context).textTheme.labelLarge!;
+        final actionWidth =
+            (_textWidth(context, actionLabel, labelStyle) +
+                    _iconSize +
+                    _iconGap +
+                    _padding.horizontal)
+                .ceilToDouble()
+                .clamp(PaperLayout.minTarget, double.infinity);
+        final compactTitle = PaperPanelTitle(
+          title,
+          fontSize: PaperLayout.screenTitleSize,
+          reserveMarkSpace: false,
+        );
+        final fits =
+            constraints.maxWidth >=
+            2 * actionWidth +
+                _textWidth(context, title, compactTitle._style) +
+                PaperLayout.actionGap;
+        final action = Tooltip(
+          message: actionName,
+          excludeFromSemantics: true,
+          child: OutlinedButton(
+            key: actionKey,
+            onPressed: onPressed,
+            style: OutlinedButton.styleFrom(
+              textStyle: labelStyle,
+              foregroundColor: brandInk,
+              backgroundColor: panelSelectedColor(paper),
+              minimumSize: const Size(PaperLayout.minTarget, 34),
+              padding: _padding,
+              visualDensity: VisualDensity.standard,
+              tapTargetSize: MaterialTapTargetSize.padded,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(actionIcon, size: _iconSize),
+                const SizedBox(width: _iconGap),
+                Flexible(child: Text(actionLabel, semanticsLabel: actionName)),
+              ],
+            ),
+          ),
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PaperHeaderRow(
+              compactActions: !fits,
+              actionExtent: fits ? actionWidth : null,
+              children: [
+                leading,
+                Expanded(
+                  child: fits
+                      ? compactTitle
+                      : PaperPanelTitle(
+                          title,
+                          fontSize: PaperLayout.screenTitleSize,
+                        ),
+                ),
+                if (fits) action,
+              ],
+            ),
+            if (!fits)
+              Align(alignment: AlignmentDirectional.centerEnd, child: action),
+          ],
+        );
+      },
     ),
   );
 }
@@ -173,9 +311,11 @@ class PaperHeaderRow extends StatelessWidget {
     super.key,
     required this.children,
     this.compactActions = false,
+    this.actionExtent,
   });
   final List<Widget> children;
   final bool compactActions;
+  final double? actionExtent;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -183,9 +323,11 @@ class PaperHeaderRow extends StatelessWidget {
       final middle = children.indexWhere((child) => child is Flexible);
       if (middle < 0) return Row(children: children);
       final title = (children[middle] as Flexible).child;
-      final sideWidth = compactActions
-          ? PaperLayout.minTarget
-          : (box.maxWidth / 3).clamp(PaperLayout.minTarget, 144.0);
+      final sideWidth =
+          actionExtent ??
+          (compactActions
+              ? PaperLayout.minTarget
+              : (box.maxWidth / 3).clamp(PaperLayout.minTarget, 144.0));
       Widget side(Iterable<Widget> items, WrapAlignment alignment) => SizedBox(
         width: sideWidth,
         child: Wrap(

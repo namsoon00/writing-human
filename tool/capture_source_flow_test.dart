@@ -100,7 +100,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('writing-originals')));
       await tester.pumpAndSettle();
       await capture('01-originals');
-      await tester.tap(find.text('원문 담기'));
+      await tester.tap(find.byKey(const ValueKey('original-list-register')));
       await tester.pumpAndSettle();
       await capture('02-import');
       await tester.tap(find.byKey(const ValueKey('source-search-direct')));
@@ -116,7 +116,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('source-confirm')));
       await tester.pumpAndSettle();
       await capture('06-saved');
-      await tester.tap(find.text('원문 담기'));
+      await tester.tap(find.byKey(const ValueKey('original-list-register')));
       await tester.pumpAndSettle();
       tester.view.physicalSize = const Size(320, 700);
       tester.platformDispatcher.textScaleFactorTestValue = 2;

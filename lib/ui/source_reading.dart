@@ -643,13 +643,29 @@ class _SourceReadingState extends State<SourceReading> {
         resume != null &&
         resume.page.id ==
             PaperNavigationScope.maybeOf(context)?.currentWritingPageId?.call();
-    PaperNavigationScope.maybeOf(context)?.name(
+    final navigation = PaperNavigationScope.maybeOf(context);
+    navigation?.name(
       context,
       _choosingPosition
           ? '필사 위치'
           : original == null
           ? '원문 목록'
           : '원문',
+    );
+    final registrationHeader = original == null && widget.onRegister != null;
+    final showWritingReturn =
+        !editing &&
+        !resumesOrigin &&
+        !_choosingPosition &&
+        (internalBack || navigation?.hasParentScreen(context) == true);
+    final backButton = PaperBackButton(
+      label: _choosingPosition
+          ? '원문'
+          : internalBack
+          ? '원문 목록'
+          : null,
+      enabled: !saving,
+      onPressed: () => _navigate(back),
     );
     return PopScope(
       canPop: _canLeave && !editing && !localBack,
@@ -664,54 +680,58 @@ class _SourceReadingState extends State<SourceReading> {
         child: PaperPanel(
           key: const ValueKey('source-paper'),
           color: panel,
+          header: registrationHeader
+              ? PaperTitledActionHeader(
+                  title: '원문 목록',
+                  leading: backButton,
+                  actionLabel: '담기',
+                  actionName: '원문 담기',
+                  actionIcon: CupertinoIcons.plus,
+                  actionKey: const ValueKey('original-list-register'),
+                  onPressed: saving ? null : _register,
+                )
+              : null,
           child: Padding(
             padding: original == null
-                ? const EdgeInsets.fromLTRB(
+                ? EdgeInsets.fromLTRB(
                     PaperLayout.pageGutter,
-                    12,
+                    registrationHeader ? 0 : 12,
                     PaperLayout.pageGutter,
                     12,
                   )
                 : const EdgeInsets.fromLTRB(24, 2, 24, 12),
             child: Column(
               children: [
-                PaperHeaderRow(
-                  compactActions: original == null || _choosingPosition,
-                  children: [
-                    PaperBackButton(
-                      label: _choosingPosition
-                          ? '원문'
-                          : internalBack
-                          ? '원문 목록'
-                          : null,
-                      enabled: !saving,
-                      onPressed: () => _navigate(back),
-                    ),
-                    Expanded(
-                      child: PaperPanelTitle(
-                        _choosingPosition
-                            ? '필사 위치'
-                            : original != null &&
-                                  !original.canTranscribe &&
-                                  original.citation.trim().isNotEmpty
-                            ? original.citation
-                            : original == null
-                            ? '원문 목록'
-                            : '원문',
-                        fontSize: PaperLayout.screenTitleSize,
+                if (!registrationHeader)
+                  PaperHeaderRow(
+                    compactActions: original == null || _choosingPosition,
+                    children: [
+                      backButton,
+                      Expanded(
+                        child: PaperPanelTitle(
+                          _choosingPosition
+                              ? '필사 위치'
+                              : original != null &&
+                                    !original.canTranscribe &&
+                                    original.citation.trim().isNotEmpty
+                              ? original.citation
+                              : original == null
+                              ? '원문 목록'
+                              : '원문',
+                          fontSize: PaperLayout.screenTitleSize,
+                        ),
                       ),
-                    ),
-                    if (original != null &&
-                        !editing &&
-                        !_choosingPosition &&
-                        (widget.onSetPosition != null ||
-                            widget.onEdit != null ||
-                            widget.onDelete != null))
-                      _originalMenu(original),
-                    if (!editing && !resumesOrigin && !_choosingPosition)
-                      PaperWritingReturn(force: internalBack),
-                  ],
-                ),
+                      if (original != null &&
+                          !editing &&
+                          !_choosingPosition &&
+                          (widget.onSetPosition != null ||
+                              widget.onEdit != null ||
+                              widget.onDelete != null))
+                        _originalMenu(original),
+                      if (showWritingReturn)
+                        PaperWritingReturn(force: internalBack),
+                    ],
+                  ),
                 if (_choosingPosition)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 8),
@@ -729,7 +749,8 @@ class _SourceReadingState extends State<SourceReading> {
                     ),
                   ),
                 if (original == null &&
-                    (bookTitle.isNotEmpty || widget.onRegister != null))
+                    (bookTitle.isNotEmpty ||
+                        (registrationHeader && showWritingReturn)))
                   Row(
                     children: [
                       Expanded(
@@ -738,19 +759,8 @@ class _SourceReadingState extends State<SourceReading> {
                           style: const TextStyle(color: muted, fontSize: 14),
                         ),
                       ),
-                      if (widget.onRegister != null)
-                        FilledButton.icon(
-                          key: const ValueKey('original-list-register'),
-                          onPressed: saving ? null : _register,
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size.square(
-                              kMinInteractiveDimension,
-                            ),
-                            visualDensity: VisualDensity.standard,
-                          ),
-                          icon: const Icon(CupertinoIcons.plus, size: 16),
-                          label: const Text('원문 담기'),
-                        ),
+                      if (registrationHeader && showWritingReturn)
+                        const PaperWritingReturn(),
                     ],
                   ),
                 if (searching) ...[

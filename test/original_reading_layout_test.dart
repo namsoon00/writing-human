@@ -1,4 +1,7 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/data/library_search.dart';
 import 'package:writing_human/data/model.dart';
@@ -22,6 +25,79 @@ Future<void> finishPhotoLoad(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('Source list keeps the labeled add action beside its title', (
+    tester,
+  ) async {
+    const font = 'OriginalListHeadingTest';
+    await tester.runAsync(() async {
+      await (FontLoader(font)..addFont(
+            rootBundle.load('assets/fonts/WritingHumanDevelopment-Regular.ttf'),
+          ))
+          .load();
+    });
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final semantics = tester.ensureSemantics();
+    addTearDown(semantics.dispose);
+    var opened = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(fontFamily: font),
+        home: Scaffold(
+          body: SourceReading(
+            originals: const [],
+            transcribeLabel: '필사하기',
+            bookTitle: '연습장',
+            onRegister: () async {
+              opened++;
+              return null;
+            },
+          ),
+        ),
+      ),
+    );
+    final title = find.text('원문 목록');
+    final button = find.byKey(const ValueKey('original-list-register'));
+    final label = find.descendant(of: button, matching: find.text('담기'));
+    final icon = find.descendant(
+      of: button,
+      matching: find.byIcon(CupertinoIcons.plus),
+    );
+    for (final (width, scale) in [(390.0, 1.0), (320.0, 1.6), (320.0, 2.5)]) {
+      tester.view.physicalSize = Size(width, 680);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      await tester.pumpAndSettle();
+      final titleRect = tester.getRect(title);
+      final buttonRect = tester.getRect(button);
+      expect(titleRect.center.dx, closeTo(width / 2, .5));
+      expect(buttonRect.width, greaterThanOrEqualTo(48));
+      expect(buttonRect.height, greaterThanOrEqualTo(48));
+      expect(tester.getRect(icon).right, lessThan(tester.getRect(label).left));
+      expect(find.bySemanticsLabel('원문 담기'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('연습장')).dy,
+        greaterThanOrEqualTo(buttonRect.bottom),
+      );
+      if (scale < 2) {
+        expect(buttonRect.center.dy, closeTo(titleRect.center.dy, .5));
+        expect(buttonRect.left, greaterThan(titleRect.right));
+        final paragraph = tester.renderObject<RenderParagraph>(title);
+        final lines = paragraph.getBoxesForSelection(
+          const TextSelection(baseOffset: 0, extentOffset: 5),
+        );
+        expect(lines.map((line) => line.top).toSet(), hasLength(1));
+      } else {
+        expect(buttonRect.top, greaterThanOrEqualTo(titleRect.bottom));
+      }
+      expect(tester.takeException(), isNull);
+    }
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(opened, 1);
+  });
+
   for (final size in [
     const Size(390, 844),
     const Size(900, 700),

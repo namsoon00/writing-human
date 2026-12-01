@@ -91,7 +91,7 @@ void main() {
       find.descendant(of: collection, matching: find.text('원문')),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('원문 담기'));
+    await tester.tap(find.byKey(const ValueKey('original-list-register')));
     await tester.pumpAndSettle();
     final direct = find.byKey(const ValueKey('source-write-direct'));
     await tester.ensureVisible(direct);

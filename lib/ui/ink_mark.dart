@@ -26,34 +26,51 @@ class InkMarkedLabel extends StatelessWidget {
     required this.child,
     this.visible = true,
     this.emphasized = false,
+    this.reserveSpace = true,
     this.color,
   });
 
   final Widget child;
-  final bool visible, emphasized;
+  final bool visible, emphasized, reserveSpace;
   final Color? color;
 
   static const _markSize = 10.0;
   static const _sideWidth = _markSize + 2;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      SizedBox(
-        width: _sideWidth,
-        child: visible
-            ? Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Opacity(
-                  opacity: emphasized ? 1 : .58,
-                  child: InkMark(size: _markSize, color: color),
-                ),
-              )
-            : null,
-      ),
-      Flexible(child: child),
-      const SizedBox(width: _sideWidth),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final mark = visible
+        ? Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Opacity(
+              opacity: emphasized ? 1 : .58,
+              child: InkMark(size: _markSize, color: color),
+            ),
+          )
+        : null;
+    if (!reserveSpace) {
+      return Stack(
+        clipBehavior: Clip.none,
+        children: [
+          child,
+          if (mark != null)
+            PositionedDirectional(
+              start: -_sideWidth,
+              top: 0,
+              bottom: 0,
+              width: _sideWidth,
+              child: mark,
+            ),
+        ],
+      );
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(width: _sideWidth, child: mark),
+        Flexible(child: child),
+        const SizedBox(width: _sideWidth),
+      ],
+    );
+  }
 }

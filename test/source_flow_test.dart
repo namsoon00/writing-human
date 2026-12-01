@@ -97,7 +97,7 @@ void main() {
       expect(sourceField, findsNothing);
       expect(find.text('원문 목록').hitTestable(), findsOneWidget);
       expect(find.text('새 원문 찾기'), findsNothing);
-      final add = find.widgetWithText(FilledButton, '원문 담기');
+      final add = find.byKey(const ValueKey('original-list-register'));
       expect(add.hitTestable(), findsOneWidget);
       expect(tester.getSize(add).height, greaterThanOrEqualTo(48));
       await tester.tap(add);
@@ -180,7 +180,10 @@ void main() {
       expect(readingText, findsNothing);
       expect(find.text(first.text).hitTestable(), findsOneWidget);
       expect(find.byKey(const ValueKey('other')).hitTestable(), findsOneWidget);
-      expect(find.text('원문 담기').hitTestable(), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('original-list-register')).hitTestable(),
+        findsOneWidget,
+      );
       await tester.tap(find.byKey(const ValueKey('other')));
       await tester.pumpAndSettle();
       expect(
@@ -198,7 +201,7 @@ void main() {
       await tester.tap(place);
       await tester.pumpAndSettle();
       expect(readingText, findsNothing);
-      await tester.tap(find.text('원문 담기'));
+      await tester.tap(find.byKey(const ValueKey('original-list-register')));
       await tester.pumpAndSettle();
       expect(find.text('직접 쓰기').hitTestable(), findsOneWidget);
       expect(store.data.activePage!.guidedOriginalId, first.id);

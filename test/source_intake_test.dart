@@ -3063,6 +3063,110 @@ void main() {
   );
 
   testWidgets(
+    'Choosing or cancelling a position preserves the visible original passage',
+    (tester) async {
+      const written = '첫 문장.\n';
+      final original = RegisteredOriginal(
+        'o',
+        '$written${List.generate(34, (i) => '${i + 2}번째 대목. 페이지를 천천히 넘겼습니다.\n\n').join()}',
+        reflection: const OriginalReflection('여기서 잠시 멈춰 읽었다.'),
+      );
+      final store = MemoryStore()
+        ..data = Library(
+          records: [
+            WritingRecord(id: 'r', title: '필사 노트', originals: [original]),
+          ],
+          pages: [
+            WritingPage(
+              id: 'p',
+              recordId: 'r',
+              number: 1,
+              text: written,
+              base: written.length,
+              extent: written.length,
+              guidedOriginalId: 'o',
+            ),
+          ],
+          activePageId: 'p',
+          writing: true,
+        );
+      await open(tester, store, FakeIntake());
+      await tester.tap(place);
+      await tester.pumpAndSettle();
+      final originalRow = find.byType(OriginalListItem).hitTestable();
+      if (originalRow.evaluate().isNotEmpty) {
+        await tester.tap(originalRow);
+        await tester.pumpAndSettle();
+      }
+
+      final viewport = find.ancestor(
+        of: readingText,
+        matching: find.byType(SingleChildScrollView),
+      );
+      final controller = tester
+          .widget<SingleChildScrollView>(viewport)
+          .controller!;
+      final tail = find.byWidgetPredicate(
+        (widget) =>
+            widget is RichText &&
+            widget.text.toPlainText().contains('15번째 대목.'),
+      );
+      final paragraph = tester.renderObject<RenderParagraph>(tail);
+      final target = paragraph.text.toPlainText().indexOf('15번째 대목.');
+      final box = paragraph
+          .getBoxesForSelection(
+            TextSelection(baseOffset: target, extentOffset: target + 1),
+          )
+          .single;
+      final readingY = paragraph.localToGlobal(Offset(box.left, box.top)).dy;
+      controller.jumpTo(
+        controller.offset + readingY - tester.getTopLeft(viewport).dy - 32,
+      );
+      await tester.pumpAndSettle();
+      final readingOffset = controller.offset;
+      final before = store.data.encode();
+
+      await tester.tap(find.byTooltip('원문 더 보기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('필사 위치 고르기'));
+      await tester.pumpAndSettle();
+
+      final selection = find.byType(SelectableText).last;
+      final editable = find.descendant(
+        of: selection,
+        matching: find.byType(EditableText),
+      );
+      final render = tester.state<EditableTextState>(editable).renderEditable;
+      final offset = tester
+          .widget<SelectableText>(selection)
+          .textSpan!
+          .toPlainText()
+          .indexOf('15번째 대목.');
+      final caret = render.localToGlobal(
+        render.getLocalRectForCaret(TextPosition(offset: offset)).centerLeft,
+      );
+      expect(caret.dy - tester.getTopLeft(viewport).dy, closeTo(32, 16));
+
+      await tester.dragFrom(tester.getCenter(viewport), const Offset(0, -240));
+      await tester.pumpAndSettle();
+      await tester.tapAt(tester.getCenter(viewport));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, '이 위치에서 이어 쓰기'),
+            )
+            .onPressed,
+        isNotNull,
+      );
+      await tester.tap(closeIn(reading));
+      await tester.pumpAndSettle();
+      expect(controller.offset, closeTo(readingOffset, 1));
+      expect(store.data.encode(), before);
+    },
+  );
+
+  testWidgets(
     'A manual original position returns to the same cursor and survives retry',
     (tester) async {
       const written = '첫 문장.\n';

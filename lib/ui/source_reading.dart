@@ -841,6 +841,7 @@ class _SourceReadingState extends State<SourceReading> {
                     ),
                   ),
                 Expanded(
+                  key: const ValueKey('source-reading-content'),
                   child: original != null
                       ? Padding(
                           padding: const EdgeInsets.only(top: 20),
@@ -1041,10 +1042,14 @@ class _OriginalTextState extends State<_OriginalText> {
   final afterNote = GlobalKey();
   final noteKey = GlobalKey();
   late OriginalScene? _scene = OriginalScene.forOriginal(widget.original);
+  double? _readingOffset;
 
   @override
   void didUpdateWidget(_OriginalText oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.selecting != widget.selecting) {
+      _moveBetweenReadingAndSelection(oldWidget);
+    }
     if (oldWidget.original.text != widget.original.text ||
         oldWidget.original.citation != widget.original.citation ||
         oldWidget.original.writingRange != widget.original.writingRange) {
@@ -1057,6 +1062,54 @@ class _OriginalTextState extends State<_OriginalText> {
         if (field != null) Scrollable.ensureVisible(field, alignment: .7);
       });
     }
+  }
+
+  double? _offsetOf(GlobalKey key) {
+    final target = key.currentContext?.findRenderObject();
+    if (target == null) return null;
+    return RenderAbstractViewport.of(
+      target,
+    ).getOffsetToReveal(target, 0).offset;
+  }
+
+  void _moveBetweenReadingAndSelection(_OriginalText oldWidget) {
+    final selecting = widget.selecting;
+    var target = _readingOffset;
+    double? offsetAfterNote;
+    if (selecting && scroll.hasClients) {
+      target = _readingOffset = scroll.offset;
+      // The reflection is hidden while choosing a position. Keep the same
+      // line of source text rather than the same pixel within the scroll view.
+      if (oldWidget.note != null && widget.note == null) {
+        final noteStart = _offsetOf(noteKey);
+        final afterNoteStart = _offsetOf(afterNote);
+        if (noteStart != null &&
+            afterNoteStart != null &&
+            target >= noteStart) {
+          offsetAfterNote = (target - afterNoteStart).clamp(
+            0.0,
+            double.infinity,
+          );
+        }
+      }
+    } else {
+      _readingOffset = null;
+    }
+    if (target == null) return;
+    final offset = target;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || widget.selecting != selecting || !scroll.hasClients) {
+        return;
+      }
+      final afterNoteStart = offsetAfterNote == null
+          ? null
+          : _offsetOf(afterNote);
+      final destination = afterNoteStart == null
+          ? offset
+          : afterNoteStart + offsetAfterNote!;
+      final pixels = destination.clamp(0.0, scroll.position.maxScrollExtent);
+      if (scroll.offset != pixels) scroll.jumpTo(pixels);
+    });
   }
 
   bool positioned = false;
@@ -1174,13 +1227,7 @@ class _OriginalTextState extends State<_OriginalText> {
           painter.dispose();
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted || !scroll.hasClients) return;
-            final target = (inAfter ? afterNote : beforeNote).currentContext
-                ?.findRenderObject();
-            final start = target == null
-                ? 0.0
-                : RenderAbstractViewport.of(
-                    target,
-                  ).getOffsetToReveal(target, 0).offset;
+            final start = _offsetOf(inAfter ? afterNote : beforeNote) ?? 0.0;
             scroll.jumpTo(
               (start + offset - box.maxHeight * .22).clamp(
                 0,

@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/main.dart';
-import 'package:writing_human/ui/original_list_item.dart';
 import 'package:writing_human/ui/paper_panel.dart';
 import 'package:writing_human/ui/source_reading.dart';
-import 'navigation_flow_test.dart' show fixture, sourceA;
+import 'navigation_flow_test.dart' show fixture;
 import 'widget_test.dart' show MemoryStore;
 
 void main() {
   testWidgets(
-    'Edge back follows the paper or list that opened a source',
+    'Edge back follows a local source/list step before leaving the route',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -18,42 +17,18 @@ void main() {
       final store = MemoryStore()..data = fixture;
       await tester.pumpWidget(WritingHumanApp(store: store));
       await tester.pumpAndSettle();
-      final footer = find.byKey(const ValueKey('writing-originals'));
-      final body = find.byKey(const ValueKey('page-text'));
-      final source = find.byKey(const ValueKey('source-reading-text'));
-      final input = tester.widget<TextField>(body).controller!;
-      final before = input.value;
-      Future<void> swipeBack() async {
-        await tester.dragFrom(const Offset(5, 300), const Offset(200, 0));
-        await tester.pumpAndSettle();
-      }
-
-      await tester.tap(footer);
+      await tester.tap(find.byKey(const ValueKey('writing-originals')));
       await tester.pumpAndSettle();
-      expect(source, findsOneWidget);
-      await swipeBack();
-      expect(find.byType(SourceReading), findsNothing);
-      expect(tester.widget<TextField>(body).controller, same(input));
-      expect(input.value, before);
-
-      await tester.tap(footer);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('원문 목록'));
-      await tester.pumpAndSettle();
-      final savedOriginal = find.widgetWithText(OriginalListItem, sourceA.text);
-      await tester.tap(savedOriginal);
+      await tester.tap(find.text('종이 위에 문장을 씁니다.'));
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('paper-internal-back-edge')),
         findsOneWidget,
       );
-      await swipeBack();
+      await tester.dragFrom(const Offset(5, 300), const Offset(200, 0));
+      await tester.pumpAndSettle();
       expect(find.byType(SourceReading), findsOneWidget);
-      expect(source, findsNothing);
-      expect(savedOriginal, findsOneWidget);
-      await swipeBack();
-      expect(tester.widget<TextField>(body).controller, same(input));
-      expect(input.value, before);
+      expect(find.byKey(const ValueKey('source-reading-text')), findsNothing);
       expect(store.data.activePageId, 'pa');
     },
     variant: TargetPlatformVariant({

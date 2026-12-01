@@ -53,10 +53,13 @@ void main() {
       final old = store.data.activePage!.toJson();
       await tester.tap(find.byKey(const ValueKey('writing-originals')));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ChoiceChip, '담은 원문'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('source')));
-      await tester.pumpAndSettle();
+      if (find
+          .byKey(const ValueKey('source-start-transcription'))
+          .evaluate()
+          .isEmpty) {
+        await tester.tap(find.byKey(const ValueKey('source')));
+        await tester.pumpAndSettle();
+      }
       await tester.tap(
         find.byKey(const ValueKey('source-start-transcription')),
       );

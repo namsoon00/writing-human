@@ -65,10 +65,10 @@ void main() {
       expect(store.writes, 0);
 
       final field = find.byKey(const ValueKey('page-text'));
-      final input = tester.widget<TextField>(field).controller!;
+      expect(field, findsNothing);
       await tester.tap(find.byKey(const ValueKey('try-first-transcription')));
       await tester.pumpAndSettle();
-      expect(tester.widget<TextField>(field).controller, same(input));
+      final input = tester.widget<TextField>(field).controller!;
       expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
       expect(find.byKey(const ValueKey('transcription-guide')), findsOneWidget);
       expect(input.text, isEmpty);
@@ -88,65 +88,46 @@ void main() {
     },
   );
 
-  testWidgets(
-    'Choosing a blank paper dismisses the example and keeps free writing',
-    (tester) async {
-      final store = MemoryStore();
-      await tester.pumpWidget(WritingHumanApp(store: store));
-      await tester.pumpAndSettle();
+  testWidgets('Start free writing by creating a book', (tester) async {
+    final store = MemoryStore();
+    await tester.pumpWidget(WritingHumanApp(store: store));
+    await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const ValueKey('skip-first-transcription')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('first-writing-example')), findsNothing);
-      expect(store.writes, 0);
-      await tester.enterText(find.byKey(const ValueKey('page-text')), '내 첫 글');
-      await tester.pumpAndSettle();
-      expect(store.data.pages.single.text, '내 첫 글');
-      expect(store.data.activeRecord!.originals, isEmpty);
-      expect(store.data.activePage!.guidedOriginalId, isNull);
-    },
-  );
+    final editor = find.byKey(const ValueKey('page-text'));
+    expect(editor, findsNothing);
+    await tester.tap(find.text('새 책 만들기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    expect(editor, findsNothing);
+    expect(store.writes, 0);
 
-  testWidgets(
-    'An empty collection offers actual writing and never creates example records',
-    (tester) async {
-      final store = MemoryStore();
-      await tester.pumpWidget(WritingHumanApp(store: store));
-      await tester.pumpAndSettle();
-      expect(store.writes, 0);
-      await tester.tap(find.text('책장'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('예시'), findsNothing);
-      expect(find.text('연습장'), findsOneWidget);
-      expect(store.writes, 0);
-      expect(store.data.records, isEmpty);
-      await tester.tap(find.byKey(const ValueKey('shelf-practice-book')));
-      await tester.pumpAndSettle();
-      expect(store.data.records, isEmpty);
-      expect(find.text('목차'), findsNothing);
-      await tester.tap(find.text('새 글'));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('page-text')),
-        '내가 쓰는 실제 기록',
-      );
-      await tester.pumpAndSettle();
-      expect(store.data.pages.single.text, '내가 쓰는 실제 기록');
-      expect(store.data.activeBook?.title, '연습장');
-      await tester.pumpWidget(const SizedBox());
-      await tester.pumpAndSettle();
-      await tester.pumpWidget(WritingHumanApp(store: store));
-      await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<TextField>(find.byKey(const ValueKey('page-text')))
-            .controller!
-            .text,
-        '내가 쓰는 실제 기록',
-      );
-      expect(find.textContaining('예시'), findsNothing);
-    },
-  );
+    await tester.tap(find.text('새 책 만들기'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, '책 이름'), '첫 노트');
+    await tester.tap(find.text('책 만들고 쓰기'));
+    await tester.pumpAndSettle();
+    await tester.enterText(editor, '내 첫 글');
+    await tester.pumpAndSettle();
+    expect(store.data.pages.single.text, '내 첫 글');
+    expect(store.data.activeRecord?.bookId, store.data.books.single.id);
+    expect(store.data.activeBook?.title, '첫 노트');
+  });
+
+  testWidgets('An empty shelf offers a new book and has no practice notebook', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    await tester.pumpWidget(WritingHumanApp(store: store));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('책장'));
+    await tester.pumpAndSettle();
+    expect(find.text('새 책'), findsOneWidget);
+    expect(find.text('연습장'), findsNothing);
+    expect(find.text('새 글'), findsNothing);
+    expect(store.writes, 0);
+    expect(store.data.records, isEmpty);
+  });
 
   testWidgets(
     'Existing writing opens with real details and a live customization preview, without a demo screen',
@@ -179,6 +160,8 @@ void main() {
       await tester.tap(
         find.byKey(ValueKey('shelf-book-${specimen().books.single.id}')),
       );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('open-book-contents')));
       await tester.pumpAndSettle();
       expect(find.text('책 낭독').hitTestable(), findsOneWidget);
       await tester.tap(find.text('책 꾸미기'));

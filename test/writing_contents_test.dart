@@ -93,6 +93,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('shelf-book-book')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('open-book-contents')));
+      await tester.pumpAndSettle();
       expect(find.text('2편 · 3쪽'), findsOneWidget);
       expect(find.text('지은이 검수 지은이'), findsOneWidget);
       expect(find.text('필사 7'), findsNothing);

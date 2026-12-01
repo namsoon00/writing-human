@@ -70,7 +70,7 @@ void main() {
     final field = find.byKey(const ValueKey('page-text'));
     expect(tester.widget<Text>(heading).data, '쓰는 인간');
     expect(find.byKey(const ValueKey('first-writing-example')), findsOneWidget);
-    expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+    expect(field, findsNothing);
     await tester.tap(find.text('책장'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('새 책'));
@@ -83,6 +83,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('목차'), findsNothing);
     await tester.tap(find.byKey(ValueKey('shelf-book-$initialBookId')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('open-book-contents')));
     await tester.pumpAndSettle();
     final collection = find.byType(CollectionSheet);
     await tester.tap(
@@ -164,6 +166,8 @@ void main() {
     expect(find.text('목차'), findsNothing);
     await tester.tap(find.byKey(ValueKey('shelf-book-$bookId')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('open-book-contents')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('책 더 보기'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('책 이름 변경'));
@@ -180,8 +184,6 @@ void main() {
     await tester.enterText(titleInput, '  새 이름으로 남긴 책  ');
     await tester.tap(find.text('저장'));
     await saved();
-    await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
-    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
     await tester.pumpAndSettle();
     expect(tester.widget<Text>(heading).data, '새 이름으로 남긴 책');

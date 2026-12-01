@@ -14,7 +14,8 @@ class WritingHeader extends StatelessWidget {
   const WritingHeader({
     super.key,
     required this.onCollection,
-    required this.onAdd,
+    this.onAdd,
+    this.onContents,
     this.bookTitle,
     this.loosePage = false,
     this.compact = false,
@@ -23,80 +24,98 @@ class WritingHeader extends StatelessWidget {
     this.bookmarked = false,
     this.ribbon = const BookDetailChoice(),
   });
-  final VoidCallback onCollection, onAdd;
+  final VoidCallback onCollection;
+  final VoidCallback? onAdd, onContents;
   final String? bookTitle;
   final bool compact, editing, useDevelopmentTypeface;
   final bool bookmarked, loosePage;
   final BookDetailChoice ribbon;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height:
-        (compact ? 68 : 98) +
-        (MediaQuery.textScalerOf(context).scale(20) - 20) * 1.3,
-    child: Stack(
-      alignment: Alignment.center,
-      children: [
-        if (bookmarked)
-          Positioned(
-            right: 64,
-            top: 0,
-            child: RibbonBookmark(height: compact ? 23 : 38, choice: ribbon),
+  Widget build(BuildContext context) {
+    final title = Semantics(
+      header: true,
+      child: InkMarkedLabel(
+        emphasized: editing,
+        child: Text(
+          bookTitle ?? (loosePage ? '낱장' : '쓰는 인간'),
+          key: const ValueKey('writing-title'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontFamily: appFontFamily,
+            fontFamilyFallback: appFontFallback,
+            fontSize: 20,
+            color: brandInk,
+            height: 1.3,
+            letterSpacing: .4,
           ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 88),
-          child: Semantics(
-            header: true,
-            child: InkMarkedLabel(
-              emphasized: editing,
-              child: Text(
-                bookTitle ?? (loosePage ? '낱장' : '쓰는 인간'),
-                key: const ValueKey('writing-title'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontFamily: appFontFamily,
-                  fontFamilyFallback: appFontFallback,
-                  fontSize: 20,
-                  color: brandInk,
-                  height: 1.3,
-                  letterSpacing: .4,
+        ),
+      ),
+    );
+    return SizedBox(
+      height:
+          (compact ? 68 : 98) +
+          (MediaQuery.textScalerOf(context).scale(20) - 20) * 1.3,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (bookmarked)
+            Positioned(
+              right: 64,
+              top: 0,
+              child: RibbonBookmark(height: compact ? 23 : 38, choice: ribbon),
+            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 88),
+            child: onContents == null
+                ? title
+                : Tooltip(
+                    message: '목차',
+                    child: TextButton(
+                      key: const ValueKey('open-book-contents'),
+                      onPressed: onContents,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        padding: EdgeInsets.zero,
+                      ),
+                      child: title,
+                    ),
+                  ),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 88),
+              child: TextButton(
+                key: const ValueKey('open-bookshelf'),
+                onPressed: onCollection,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(68, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                ),
+                child: const _PaperActionLabel(
+                  '책장',
+                  CupertinoIcons.book,
+                  menuLabel: true,
                 ),
               ),
             ),
           ),
-        ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 88),
-            child: TextButton(
-              key: const ValueKey('open-bookshelf'),
-              onPressed: onCollection,
-              style: TextButton.styleFrom(
-                minimumSize: const Size(68, 48),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-              ),
-              child: const _PaperActionLabel(
-                '책장',
-                CupertinoIcons.book,
-                menuLabel: true,
+          if (onAdd != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: IconButton(
+                onPressed: onAdd,
+                tooltip: '한 쪽 더',
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                icon: const Icon(CupertinoIcons.plus, size: 25),
               ),
             ),
-          ),
-        ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: IconButton(
-            onPressed: onAdd,
-            tooltip: bookTitle == null ? '새 글' : '한 쪽 더',
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            icon: const Icon(CupertinoIcons.plus, size: 25),
-          ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 class WritingFooter extends StatelessWidget {

@@ -67,13 +67,17 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, '책장'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('shelf-book-b')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('open-book-contents')));
     await capture('04-book-contents');
     await tester.tap(find.text('원문'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('source-b')));
     await capture('05-original');
-    await tester.tap(find.byKey(const ValueKey('return-to-writing')));
-    await tester.pumpAndSettle();
+    for (var depth = 0; depth < 3; depth++) {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
     await tester.tap(find.text('쓰기 도구'));
     await capture('06-tools-fullscreen');
     tester.view.physicalSize = const Size(320, 640);

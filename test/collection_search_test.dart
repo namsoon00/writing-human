@@ -7,7 +7,7 @@ import 'package:writing_human/ui/workspace.dart';
 import 'widget_test.dart' show MemoryStore;
 
 void main() {
-  testWidgets('Create stays at the end of the shelf and writing action bars', (
+  testWidgets('New book stays at the end of both empty-library action bars', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(320, 844);
@@ -36,9 +36,9 @@ void main() {
     await tester.tap(writing);
     await tester.pumpAndSettle();
 
-    final newWriting = find.widgetWithText(TextButton, '새 글');
-    expect(tester.getRect(newWriting).right, closeTo(300, .5));
-    expect(tester.getSize(newWriting).height, greaterThanOrEqualTo(48));
+    expect(find.text('새 글'), findsNothing);
+    expect(tester.getRect(newBook).right, closeTo(300, .5));
+    expect(tester.getSize(newBook).height, greaterThanOrEqualTo(48));
     expect(tester.takeException(), isNull);
   });
 

@@ -13,6 +13,7 @@ import 'widget_test.dart' show MemoryStore;
 void main() {
   final collection = find.byKey(const ValueKey('open-bookshelf'));
   final editor = find.byKey(const ValueKey('page-text'));
+  final contentsEntry = find.byKey(const ValueKey('open-book-contents'));
   Finder cover(String id) => find.byKey(ValueKey('shelf-book-$id'));
   final scroll = find.descendant(
     of: find.byKey(const ValueKey('bookshelf-scroll')),
@@ -24,7 +25,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('A book leaves its shelf, then opens its existing contents', (
+  testWidgets('A book leaves its shelf before returning to its paper', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -110,10 +111,13 @@ void main() {
       expect(tester.getRect(lifted), pulled);
       expect(contents, findsNothing);
       await tester.pumpAndSettle();
-      expect(contents, findsOneWidget);
+      expect(contents, findsNothing);
       expect(lifted, findsNothing);
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('writing-title'))).data,
+        {'face': '표지 노트', 'spine': '책등 노트', 'stack': '눕힌 노트'}[id],
+      );
+      await shelf(tester);
     }
     expect(store.data.activePageId, 'p');
     expect(store.writes, writes);
@@ -126,7 +130,7 @@ void main() {
     expect(find.byKey(const ValueKey('book-contents-face')), findsNothing);
   });
 
-  testWidgets('Reduced motion opens contents without a shelf transition', (
+  testWidgets('Reduced motion resumes the paper without a shelf transition', (
     tester,
   ) async {
     final store = MemoryStore()
@@ -146,9 +150,10 @@ void main() {
     await tester.pumpAndSettle();
     await shelf(tester);
     await tester.tap(cover('a'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('shelf-lifted-a')), findsNothing);
-    expect(find.byKey(const ValueKey('book-contents-a')), findsOneWidget);
+    expect(find.byKey(const ValueKey('book-contents-a')), findsNothing);
+    expect(editor, findsOneWidget);
   });
 
   testWidgets(
@@ -166,7 +171,14 @@ void main() {
           ],
           pages: [
             WritingPage(id: 'one', recordId: 'a1', number: 1, text: '첫 쪽'),
-            WritingPage(id: 'two', recordId: 'a1', number: 2, text: '둘째 쪽'),
+            WritingPage(
+              id: 'two',
+              recordId: 'a1',
+              number: 2,
+              text: '둘째 쪽',
+              base: 1,
+              extent: 3,
+            ),
             WritingPage(id: 'other', recordId: 'b1', number: 1, text: '다른 글'),
           ],
           activePageId: 'two',
@@ -180,19 +192,15 @@ void main() {
       final writes = store.writes;
       await tester.tap(cover('a'));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('book-contents-a')), findsOneWidget);
+      expect(find.byKey(const ValueKey('book-contents-a')), findsNothing);
       expect(store.data.activePageId, 'two');
       expect(store.writes, writes);
 
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
+      await shelf(tester);
       await tester.scrollUntilVisible(cover('b'), 200, scrollable: scroll);
       await Scrollable.ensureVisible(tester.element(cover('b')), alignment: .5);
       await tester.pumpAndSettle();
       await tester.tap(cover('b'));
-      await tester.pumpAndSettle();
-      expect(store.data.activePageId, 'two');
-      await tester.tap(find.text('이어서 쓰기 · 1쪽'));
       await tester.pumpAndSettle();
       expect(store.data.activePageId, 'other');
 
@@ -208,11 +216,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(cover('a'));
       await tester.pumpAndSettle();
-      expect(store.data.activePageId, 'other');
-      await tester.tap(find.text('이어서 쓰기 · 2쪽'));
-      await tester.pumpAndSettle();
       expect(store.data.activePageId, 'two');
-      expect(tester.widget<TextField>(editor).controller!.text, '둘째 쪽');
+      final input = tester.widget<TextField>(editor).controller!;
+      expect(input.text, '둘째 쪽');
+      expect(
+        input.selection,
+        const TextSelection(baseOffset: 1, extentOffset: 3),
+      );
       expect(store.data.pages.length, 3);
     },
   );
@@ -249,6 +259,8 @@ void main() {
       expect(find.text('목차'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('shelf-book-book')));
       await tester.pumpAndSettle();
+      await tester.tap(contentsEntry);
+      await tester.pumpAndSettle();
       expect(find.text('2편 · 4쪽'), findsOneWidget);
       expect(find.text('이어서 쓰기 · 4쪽'), findsOneWidget);
       await tester.tap(find.text('이어서 쓰기 · 4쪽'));
@@ -259,6 +271,8 @@ void main() {
       await shelf(tester);
       expect(find.text('목차'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('shelf-book-book')));
+      await tester.pumpAndSettle();
+      await tester.tap(contentsEntry);
       await tester.pumpAndSettle();
       final firstNumber = find.byKey(const ValueKey('contents-page-a'));
       final secondNumber = find.byKey(const ValueKey('contents-page-b'));
@@ -304,6 +318,8 @@ void main() {
       expect(find.text('목차'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('shelf-book-book')));
       await tester.pumpAndSettle();
+      await tester.tap(contentsEntry);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('새 글'));
       await tester.pumpAndSettle();
       expect(store.data.records, hasLength(3));
@@ -320,7 +336,7 @@ void main() {
   );
 
   testWidgets(
-    'Practice notebook collects loose records once and uses notebook tools',
+    'Practice notebook opens legacy writing and moves the same record',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 844);
@@ -360,6 +376,9 @@ void main() {
 
       expect(find.text('연습장'), findsOneWidget);
       expect(find.text('목차'), findsNothing);
+      await tester.tap(contentsEntry);
+      await tester.pumpAndSettle();
+      expect(find.text('새 글'), findsNothing);
       expect(find.text('첫 문장\n둘째 줄'), findsOneWidget);
       expect(find.byKey(const ValueKey('writing-sheet-b')), findsOneWidget);
       expect(find.byKey(const ValueKey('writing-sheet-bound')), findsNothing);
@@ -391,11 +410,11 @@ void main() {
       await shelf(tester);
       await tester.tap(practiceCover);
       await tester.pumpAndSettle();
+      await tester.tap(contentsEntry);
+      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('writing-sheet-a')), findsNothing);
-      await tester.tap(find.widgetWithText(TextButton, '새 글'));
-      await tester.pumpAndSettle();
-      await tester.enterText(editor, '새로 쓴 낱장');
-      await tester.pumpAndSettle();
+      expect(find.text('새 글'), findsNothing);
+      expect(store.data.records, hasLength(3));
       expect(store.data.books.map((book) => book.id), ['book', id]);
       expect(store.data.activeRecord!.bookId, id);
     },
@@ -463,7 +482,9 @@ void main() {
       expect(tester.getSize(cover('b')).height, 48);
       await tester.tap(cover('b'));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('book-contents-b')), findsOneWidget);
+      expect(find.byKey(const ValueKey('book-contents-b')), findsNothing);
+      expect(find.widgetWithText(TextButton, '옮길 책'), findsOneWidget);
+      expect(editor, findsOneWidget);
       expect(store.data.activePageId, 'p');
     },
   );
@@ -492,9 +513,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(cover('b1'), findsNothing);
     expect(store.data.activePageId, 'p');
-    expect(find.byKey(const ValueKey('book-contents-b1')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
-    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('book-contents-b1')), findsNothing);
+    expect(editor, findsOneWidget);
+    await shelf(tester);
     expect(find.text('최근 책'), findsNothing);
     expect(find.text('다른 책'), findsNothing);
     expect(
@@ -560,7 +581,9 @@ void main() {
     await tester.tap(cover('b16'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('bookshelf-scroll')), findsNothing);
-    expect(find.byKey(const ValueKey('book-contents-b16')), findsOneWidget);
+    expect(find.byKey(const ValueKey('book-contents-b16')), findsNothing);
+    expect(find.widgetWithText(TextButton, '노트 16'), findsOneWidget);
+    expect(editor, findsOneWidget);
     expect(store.data.books.length, 16);
     expect(store.data.pages.length, 1);
   });

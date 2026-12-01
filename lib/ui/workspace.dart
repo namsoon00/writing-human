@@ -89,7 +89,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   late bool fresh = c.library.pages.isEmpty;
   bool userFresh = false;
   ({WritingPage page, RegisteredOriginal original})? _guidedDraft;
-  String? _dismissedExamplePage;
 
   String? draftBookId;
   bool _pageNavigationBusy = false;
@@ -323,7 +322,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (!c.library.books.any((entry) => entry.id == book.id)) return;
     final target = c.resumePageForBook(book.id);
     if (target == null) {
-      await _newWriting(book.id);
+      if (book.id != LibraryController.defaultPracticeBook.id) {
+        await _newWriting(book.id);
+      }
     } else {
       await _openPage(target.id, paperTurn: paperTurn);
     }
@@ -396,6 +397,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     bool paperTurn = true,
   }) => _navigatePage(() async {
     if (fresh) {
+      if (draftBookId == null && _guidedDraft == null) return;
       // Explicitly adding a page is intent to keep blank pages as well.
       fresh = false;
       userFresh = false;
@@ -461,7 +463,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       userFresh = false;
       draft = _blank();
       _guidedDraft = null;
-      _dismissedExamplePage = null;
       draftBookId = null;
       _closePageSound();
       _updatePageSound();
@@ -582,13 +583,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   child: const Text('이어서 필사하기'),
                 ),
                 TextButton(
-                  key: const ValueKey('skip-first-transcription'),
-                  onPressed: () {
-                    setState(() => _dismissedExamplePage = page.id);
-                    editorFocus.requestFocus();
-                  },
+                  onPressed: _chooseWritingBook,
                   style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  child: const Text('빈 종이 쓰기'),
+                  child: Text(c.hasWritingBooks ? '책 고르기' : '새 책 만들기'),
                 ),
               ],
             ),
@@ -602,6 +599,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (!c.library.pages.any((p) => p.id == id)) {
       if (text.isEmpty) return;
       final example = _guidedDraft?.page.id == id ? _guidedDraft : null;
+      if (draftBookId == null && example == null) return;
       final next = (example?.page ?? draft).edited(
         text: text,
         base: base,
@@ -625,12 +623,15 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _newWriting([String? bookId]) => _navigatePage(() async {
+  Future<void> _newWriting(String bookId) => _navigatePage(() async {
+    if (bookId == LibraryController.defaultPracticeBook.id ||
+        !c.library.books.any((book) => book.id == bookId)) {
+      return;
+    }
     setState(() {
       _bookLeaf = null;
       draft = _blank();
       _guidedDraft = null;
-      _dismissedExamplePage = null;
       draftBookId = bookId;
       fresh = true;
       userFresh = true;
@@ -1390,19 +1391,34 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     );
   }
 
+  void _chooseWritingBook() {
+    if (c.hasWritingBooks) {
+      _collection();
+    } else {
+      _createBook();
+    }
+  }
+
   Future<void> _createBook() async {
+    if (_accountLocked || !_canLeaveInput()) return;
+    final owner = c;
     _blur();
     final values = await showDialog<(String, String)>(
       context: context,
       builder: (_) => const NewBookDialog(),
     );
-    if (values != null && mounted) {
+    if (values == null || !mounted || c != owner || _accountLocked) return;
+    await owner.settled;
+    if (!mounted || c != owner || _accountLocked || owner.saveError != null) {
+      return;
+    }
+    setState(() {
       _bookLeaf = null;
       fresh = false;
       userFresh = false;
-      c.createBook(values.$1, values.$2);
-      await _finishWritingNavigation();
-    }
+    });
+    owner.createBook(values.$1, values.$2);
+    await _finishWritingNavigation();
   }
 
   void _menu() {
@@ -2316,7 +2332,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                                   children: [
                                     for (final target
                                         in owner.library.books.where(
-                                          (b) => b.id != book?.id,
+                                          (b) =>
+                                              b.id != book?.id &&
+                                              b.id !=
+                                                  LibraryController
+                                                      .defaultPracticeBook
+                                                      .id,
                                         ))
                                       ListTile(
                                         title: Text(target.title),
@@ -2839,7 +2860,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         !preview &&
         _canShowFirstWritingExample &&
         example == null &&
-        _dismissedExamplePage != currentPage.id &&
         !editorFocus.hasFocus &&
         keyboardInset == 0 &&
         navigationEnabled &&
@@ -2858,6 +2878,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         ? session?.room
         : null;
     final focus = focusRoom != null;
+    final needsWritingBook =
+        !preview && !focus && fresh && bookId == null && example == null;
     final typing = keyboardInset > 0 || (mobileWeb && editorFocus.hasFocus);
     final status = c.saveError != null
         ? '저장 실패'
@@ -2922,8 +2944,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   bookTitle: book?.title,
                   loosePage: book == null && record != null,
                   onCollection: _collection,
-                  onAdd: book == null
-                      ? () => _newWriting()
+                  onContents: book == null
+                      ? null
+                      : () => _collection(initialBookId: book.id),
+                  onAdd: needsWritingBook
+                      ? null
                       : () => _appendPage(addAfterDraft: false),
                 ),
               if (widget.sync != null &&
@@ -2997,6 +3022,17 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         page: currentPage,
                         fromTop: previewFromTop,
                         style: style,
+                      )
+                    else if (needsWritingBook)
+                      Center(
+                        child: showExample
+                            ? null
+                            : FilledButton(
+                                onPressed: _chooseWritingBook,
+                                child: Text(
+                                  c.hasWritingBooks ? '책 고르기' : '새 책 만들기',
+                                ),
+                              ),
                       )
                     else
                       PageEditor(
@@ -3117,12 +3153,16 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         failed: c.saveError != null,
                         pageLabel: '${index + 1}',
                         pageCount: count,
-                        onPages: navigationEnabled ? _pages : null,
+                        onPages: navigationEnabled && !needsWritingBook
+                            ? _pages
+                            : null,
                         onPrevious:
                             navigationEnabled && (book != null || index > 0)
                             ? () => _stepPage(-1)
                             : null,
-                        onNext: navigationEnabled ? () => _stepPage(1) : null,
+                        onNext: navigationEnabled && !needsWritingBook
+                            ? () => _stepPage(1)
+                            : null,
                         onTurnStart: _pageTurn.start,
                         onTurnUpdate: _pageTurn.update,
                         onTurnEnd: _pageTurn.end,

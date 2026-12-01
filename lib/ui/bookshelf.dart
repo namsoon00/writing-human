@@ -16,7 +16,7 @@ Map<String, ShelfPlacement> resolveShelfPlacements(
   final library = controller.library;
   final practice = controller.practiceBook;
   final books = [
-    practice,
+    if (controller.hasPracticeHistory) practice,
     ...library.books.where((book) => book.id != practice.id),
   ];
   final placements = {for (final book in books) book.id: ?book.shelfPlacement};
@@ -188,7 +188,7 @@ class _BookshelfState extends State<Bookshelf>
   Widget _liftedBook(_BookPull pull) => AnimatedBuilder(
     animation: _motion,
     builder: (context, _) {
-      // Let the extracted book register before opening the contents.
+      // Let the extracted book register before opening its saved place.
       final progress = const Interval(
         0,
         .78,
@@ -237,7 +237,7 @@ class _BookshelfState extends State<Bookshelf>
             return order == 0 ? left.compareTo(right) : order;
           });
     if (ids.isEmpty) {
-      return const Center(child: Text('일치하는 책이 없어요.'));
+      return Center(child: Text(term.isEmpty ? '아직 책이 없어요.' : '일치하는 책이 없어요.'));
     }
     final groups = <int, List<String>>{};
     for (final id in ids) {

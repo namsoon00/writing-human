@@ -142,10 +142,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.data.pages, isEmpty);
     expect(find.text('이어서 쓰기'), findsNothing);
-    expect(find.text('아직 쓴 글이 없어요.'), findsOneWidget);
-    await tester.tap(find.text('새 글'));
-    await tester.pumpAndSettle();
-    expect(store.data.pages, isEmpty);
+    expect(find.byKey(const ValueKey('book-contents-book')), findsNothing);
+    expect(field, findsOneWidget);
     await tester.tap(find.byTooltip('한 쪽 더'));
     await tester.pumpAndSettle();
     expect(store.data.activeRecord!.bookId, 'book');

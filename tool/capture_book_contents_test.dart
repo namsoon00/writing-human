@@ -84,6 +84,8 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('shelf-book-book')));
         await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('open-book-contents')));
+        await tester.pumpAndSettle();
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 300)),
         );

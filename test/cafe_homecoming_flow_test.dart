@@ -451,8 +451,14 @@ void main() {
       await tester.ensureVisible(practice);
       await tester.tap(practice);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(ValueKey('writing-sheet-${saved.recordId}')));
-      await tester.pumpAndSettle();
+      if ((await store.load()).activePageId != saved.id) {
+        await tester.tap(find.byKey(const ValueKey('open-book-contents')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(ValueKey('writing-sheet-${saved.recordId}')),
+        );
+        await tester.pumpAndSettle();
+      }
       expect(notebook, findsNothing);
       expect((await store.load()).activePageId, saved.id);
       expect(find.byKey(const ValueKey('transcription-guide')), findsOneWidget);

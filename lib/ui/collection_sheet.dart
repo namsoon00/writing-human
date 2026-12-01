@@ -37,7 +37,7 @@ class CollectionSheet extends StatefulWidget {
   final String? initialBookId;
   final ValueChanged<WritingRecord> onRecord;
   final ValueChanged<Book> onResumeBook;
-  final ValueChanged<String?> onNewWriting;
+  final ValueChanged<String> onNewWriting;
   final VoidCallback onNewBook;
   final VoidCallback? onSettings;
   final Future<void> Function()? onCafe;
@@ -534,7 +534,12 @@ class _CollectionSheetState extends State<CollectionSheet> {
     if (!await controller.openPracticeBook() || !mounted || controller != c) {
       return;
     }
-    _openBook(controller.practiceBook);
+    final practice = controller.practiceBook;
+    if (controller.resumePageForBook(practice.id) == null) {
+      _openBook(practice);
+    } else {
+      widget.onResumeBook(practice);
+    }
   }
 
   void _showShelf() {
@@ -682,13 +687,13 @@ class _CollectionSheetState extends State<CollectionSheet> {
                 horizontal: PaperLayout.pageGutter,
               ),
               child: PaperActionBar(
-                primary: TextButton.icon(
-                  onPressed: shelf
-                      ? widget.onNewBook
-                      : () => widget.onNewWriting(null),
-                  icon: const Icon(CupertinoIcons.plus, size: 15),
-                  label: Text(shelf ? '새 책' : '새 글'),
-                ),
+                primary: shelf || !c.hasWritingBooks
+                    ? TextButton.icon(
+                        onPressed: widget.onNewBook,
+                        icon: const Icon(CupertinoIcons.plus, size: 15),
+                        label: const Text('새 책'),
+                      )
+                    : null,
                 children: [
                   TextButton(
                     onPressed: _switchView,
@@ -722,20 +727,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
                 ],
               ),
             ),
-          if (showingPractice && !showSearch) ...[
-            _bookActions(book!),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: TextButton.icon(
-                  onPressed: () => widget.onNewWriting(book.id),
-                  icon: const Icon(CupertinoIcons.plus, size: 15),
-                  label: const Text('새 글'),
-                ),
-              ),
-            ),
-          ],
+          if (showingPractice && !showSearch) _bookActions(book!),
           if (canSearch && showSearch)
             Padding(
               key: shelf ? null : const ValueKey('collection-search'),
@@ -758,7 +750,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
                 options: (query) => shelf
                     ? searchCompletions(query, [
                         for (final book in c.library.books) book.title,
-                        LibraryController.defaultPracticeBook.title,
+                        if (c.hasPracticeHistory) c.practiceBook.title,
                       ])
                     : passages!.completions(query, bookId: bookId),
                 onSelected: (value) => setState(() => query = value),
@@ -779,7 +771,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
                       if (book.id == c.practiceBook.id) {
                         _openPractice();
                       } else {
-                        _openBook(book);
+                        widget.onResumeBook(book);
                       }
                     },
                   )

@@ -27,6 +27,21 @@ class MemoryStore implements LibraryStore {
   Future<void> close() async {}
 }
 
+const blankBookLibrary = Library(
+  books: [Book(id: 'b', title: '필사 노트')],
+  records: [WritingRecord(id: 'r', bookId: 'b', title: '첫 기록')],
+  pages: [WritingPage(id: 'p', recordId: 'r', number: 1)],
+  activePageId: 'p',
+  writing: true,
+);
+
+Future<void> addWritingFromContents(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('open-book-contents')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('새 글'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('Free writing on the first paper preserves composition', (
     tester,
@@ -45,7 +60,12 @@ void main() {
       greaterThanOrEqualTo(48),
     );
     expect(store.data.pages, isEmpty);
-    await tester.tap(find.byKey(const ValueKey('skip-first-transcription')));
+    await tester.tap(find.text('새 책 만들기'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, '첫 책');
+    await tester.tap(find.text('책 만들고 쓰기'));
+    await tester.pumpAndSettle();
+    await tester.tap(field);
     await tester.pumpAndSettle();
     expect(example, findsNothing);
     expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
@@ -61,8 +81,7 @@ void main() {
       composing.copyWith(composing: TextRange.empty),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('새 글'));
-    await tester.pumpAndSettle();
+    await addWritingFromContents(tester);
     expect(tester.widget<TextField>(field).controller!.text, isEmpty);
     expect(example, findsNothing);
     expect(store.data.pages.single.text, '하');
@@ -220,7 +239,8 @@ void main() {
   testWidgets(
     'iOS touch opens and reopens input at the existing caret',
     (tester) async {
-      await tester.pumpWidget(WritingHumanApp(store: MemoryStore()));
+      final store = MemoryStore()..data = blankBookLibrary;
+      await tester.pumpWidget(WritingHumanApp(store: store));
       await tester.pumpAndSettle();
       final field = find.byKey(const ValueKey('page-text'));
       final render = tester
@@ -334,7 +354,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPadding);
-    await tester.pumpWidget(WritingHumanApp(store: MemoryStore()));
+    final store = MemoryStore()..data = blankBookLibrary;
+    await tester.pumpWidget(WritingHumanApp(store: store));
     await tester.pumpAndSettle();
     final paper = find.byKey(const ValueKey('page-turn-live'));
     final body = find.byKey(const ValueKey('page-text'));
@@ -504,7 +525,7 @@ void main() {
   testWidgets('Save failure is visible; retry persists the latest draft', (
     tester,
   ) async {
-    final store = MemoryStore();
+    final store = MemoryStore()..data = blankBookLibrary;
     await tester.pumpWidget(WritingHumanApp(store: store));
     await tester.pumpAndSettle();
     final editor = find.byKey(const ValueKey('page-text'));
@@ -846,12 +867,15 @@ void main() {
   );
 
   testWidgets(
-    'Open directly on paper; first Korean input persists without replacing the editor',
+    'First guided Korean input persists without replacing the editor',
     (tester) async {
       final store = MemoryStore();
       await tester.pumpWidget(WritingHumanApp(store: store));
       await tester.pumpAndSettle();
       final editor = find.byKey(const ValueKey('page-text'));
+      expect(editor, findsNothing);
+      await tester.tap(find.byKey(const ValueKey('try-first-transcription')));
+      await tester.pumpAndSettle();
       expect(editor, findsOneWidget);
       expect(store.writes, 0);
       final controller = tester.widget<TextField>(editor).controller!;
@@ -886,18 +910,16 @@ void main() {
   testWidgets(
     'New paper stays ephemeral until input, and does not disturb a saved page',
     (tester) async {
-      final store = MemoryStore();
+      final store = MemoryStore()..data = blankBookLibrary;
       await tester.pumpWidget(WritingHumanApp(store: store));
       await tester.pumpAndSettle();
       final editor = find.byKey(const ValueKey('page-text'));
       await tester.enterText(editor, '먼저 남긴 글');
       await tester.pumpAndSettle();
       final firstId = store.data.activePageId;
-      await tester.tap(find.byTooltip('새 글'));
-      await tester.pumpAndSettle();
+      await addWritingFromContents(tester);
       expect(tester.widget<TextField>(editor).controller!.text, '');
-      await tester.tap(find.byTooltip('새 글'));
-      await tester.pumpAndSettle();
+      await addWritingFromContents(tester);
       expect(store.data.records.length, 1);
       expect(store.data.activePageId, firstId);
       await tester.enterText(editor, '새 종이에 남긴 글');
@@ -908,19 +930,28 @@ void main() {
     },
   );
 
-  testWidgets('Write first, then bind the same record into a new book', (
-    tester,
-  ) async {
+  testWidgets('Move a legacy record into a new book', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
-    final store = MemoryStore();
+    final store = MemoryStore()
+      ..data = const Library(
+        records: [WritingRecord(id: 'r', title: '이전 기록')],
+        pages: [
+          WritingPage(
+            id: 'p',
+            recordId: 'r',
+            number: 1,
+            text: '쓰고 나서 책으로 묶는 문장',
+          ),
+        ],
+        activePageId: 'p',
+        writing: true,
+      );
     await tester.pumpWidget(WritingHumanApp(store: store));
     await tester.pumpAndSettle();
     final editor = find.byKey(const ValueKey('page-text'));
-    await tester.enterText(editor, '쓰고 나서 책으로 묶는 문장');
-    await tester.pumpAndSettle();
     final pageId = store.data.activePageId;
     final controller = tester.widget<TextField>(editor).controller!;
     final source = find.byKey(const ValueKey('writing-originals'));

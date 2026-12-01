@@ -415,6 +415,8 @@ void main() {
         find.byKey(ValueKey('shelf-book-${store.data.books.single.id}')),
       );
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('open-book-contents')));
+      await tester.pumpAndSettle();
       expect(find.byType(Bookplate), findsNothing);
       await tester.tap(find.byTooltip('책 더 보기'));
       await tester.pumpAndSettle();
@@ -433,8 +435,6 @@ void main() {
       tester.view.physicalSize = const Size(320, 640);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
-      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());

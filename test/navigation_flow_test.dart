@@ -66,8 +66,17 @@ const fixture = Library(
         ),
       ],
     ),
+    WritingPage(
+      id: 'pb-later',
+      recordId: 'rb',
+      number: 2,
+      text: '다른 책의 다음 쪽',
+      base: 3,
+      extent: 5,
+    ),
   ],
   activePageId: 'pa',
+  bookPositions: {'b': 'pb-later'},
   writing: true,
   style: WritingStyle(pageMotion: false),
 );
@@ -94,7 +103,8 @@ void main() {
   }
 
   Future<void> originalB(WidgetTester tester) async {
-    await bookB(tester);
+    await tester.tap(find.byKey(const ValueKey('open-book-contents')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('원문'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('source-b')));
@@ -105,14 +115,19 @@ void main() {
     'Browsing another book and source returns to the exact origin without creating writing',
     (tester) async {
       final store = await open(tester);
+      await bookB(tester);
       final before = store.data.pages.map((p) => p.toJson()).toList();
       final controller = tester
           .widget<TextField>(find.byKey(editorKey))
           .controller!;
       final selection = controller.selection;
       await originalB(tester);
-      expect(store.data.activePageId, 'pa');
-      await tester.tap(find.byKey(const ValueKey('return-to-writing')));
+      expect(store.data.activePageId, 'pb-later');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(SourceReading), findsNothing);
       expect(find.byType(CollectionSheet), findsNothing);
@@ -128,9 +143,10 @@ void main() {
   );
 
   testWidgets(
-    'System back follows original list then book then shelf without changing the active page',
+    'System back follows original list then contents then the current page',
     (tester) async {
       final store = await open(tester);
+      await bookB(tester);
       await originalB(tester);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -144,8 +160,9 @@ void main() {
       expect(find.text('목차'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('shelf-book-b')), findsOneWidget);
-      expect(store.data.activePageId, 'pa');
+      expect(find.byType(CollectionSheet), findsNothing);
+      expect(find.byKey(editorKey), findsOneWidget);
+      expect(store.data.activePageId, 'pb-later');
     },
   );
 
@@ -169,6 +186,7 @@ void main() {
     'Selecting a different existing transcription clears exploration and becomes the new writing',
     (tester) async {
       final store = await open(tester);
+      await bookB(tester);
       await originalB(tester);
       await tester.tap(find.byKey(const ValueKey('source-open-writing')));
       await tester.pumpAndSettle();
@@ -187,6 +205,7 @@ void main() {
     'Returning during a source exit does not let its delayed callback pop the writing page',
     (tester) async {
       final store = await open(tester);
+      await bookB(tester);
       await originalB(tester);
       await tester.tap(find.byKey(const ValueKey('source-open-writing')));
       await tester.pump();

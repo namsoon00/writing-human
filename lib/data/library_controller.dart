@@ -21,6 +21,17 @@ class LibraryController extends ChangeNotifier {
           .firstOrNull ??
       defaultPracticeBook;
 
+  bool get hasPracticeHistory {
+    final practice = practiceBook;
+    return practice.originals.isNotEmpty ||
+        library.records.any(
+          (record) => record.bookId == null || record.bookId == practice.id,
+        );
+  }
+
+  bool get hasWritingBooks =>
+      library.books.any((book) => book.id != defaultPracticeBook.id);
+
   Future<bool> openPracticeBook() async {
     await settled;
     if (_disposed || saveError != null) return false;

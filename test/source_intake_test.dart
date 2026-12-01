@@ -1502,6 +1502,7 @@ void main() {
   testWidgets('A catalog novel keeps the chosen scene through a save retry', (
     tester,
   ) async {
+    await preparePhotoStorage(tester);
     final requests = <Uri>[];
     final client = MockClient((request) async {
       requests.add(request.url);
@@ -1558,7 +1559,15 @@ void main() {
       expect(find.text('운수 좋은 날'), findsOneWidget);
       expect(find.text('설렁탕을 들고 집으로'), findsOneWidget);
       expect(find.text('인제 설렁탕을 사줄 수도 있다.'), findsNothing);
-      await tester.tap(find.text('작품 전체 보기'));
+      final page = find.byKey(const ValueKey('full-work-page'));
+      await tester.runAsync(() async {
+        await tester.tap(find.text('작품 전체 보기'));
+        await tester.pump();
+        for (var frame = 0; frame < 50 && page.evaluate().isEmpty; frame++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          await tester.pump(const Duration(milliseconds: 30));
+        }
+      });
       await tester.pumpAndSettle();
       expect(find.textContaining('인제 설렁탕을 사줄 수도 있다.'), findsOneWidget);
       expect(find.text('필사하기'), findsNothing);

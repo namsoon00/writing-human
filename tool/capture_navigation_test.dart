@@ -75,7 +75,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('source-b')));
     await capture('05-original');
     for (var depth = 0; depth < 3; depth++) {
-      await tester.binding.handlePopRoute();
+      await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
       await tester.pumpAndSettle();
     }
     await tester.tap(find.text('쓰기 도구'));

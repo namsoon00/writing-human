@@ -695,8 +695,15 @@ void main() {
   testWidgets(
     'Explicit blank-page addition turns to a saved second page with one editor',
     (tester) async {
-      final store = MemoryStore();
+      final store = MemoryStore()
+        ..data = const Library(
+          books: [Book(id: 'book', title: '빈 노트')],
+        );
       await open(tester, store);
+      await tester.tap(find.text('책장'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('shelf-book-book')));
+      await tester.pumpAndSettle();
       expect(store.writes, 0);
       expect(find.text('1'), findsOneWidget);
       await nextSheet(tester);

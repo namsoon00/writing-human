@@ -39,8 +39,6 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
     var opened = 0;
     await tester.pumpWidget(
       MaterialApp(

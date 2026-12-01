@@ -250,9 +250,16 @@ class _ArchiveSheetState extends State<ArchiveSheet> {
                     title: const Text('전체 백업 내보내기'),
                     subtitle: last == null
                         ? null
-                        : Text(
-                            '마지막 내보내기 ${locale.formatMediumDate(last)} '
-                            '${locale.formatTimeOfDay(TimeOfDay.fromDateTime(last))}',
+                        : Wrap(
+                            spacing: 4,
+                            children: [
+                              Text('마지막 내보내기 ${locale.formatMediumDate(last)}'),
+                              Text(
+                                locale.formatTimeOfDay(
+                                  TimeOfDay.fromDateTime(last),
+                                ),
+                              ),
+                            ],
                           ),
                     onTap: _busy
                         ? null

@@ -1038,10 +1038,8 @@ void main() {
       greaterThanOrEqualTo(47),
     );
     expect(find.text('전체 백업 내보내기'), findsOneWidget);
-    expect(
-      find.textContaining(RegExp(r'^마지막 내보내기 12월 1일.*오전 11:08$')),
-      findsOneWidget,
-    );
+    expect(find.textContaining('마지막 내보내기 12월 1일'), findsOneWidget);
+    expect(find.text('오전 11:08'), findsOneWidget);
     expect(find.text('백업에서 가져오기'), findsOneWidget);
     expect(find.text('이 글을 텍스트로 내보내기'), findsOneWidget);
   });

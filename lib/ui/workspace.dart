@@ -581,7 +581,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(48, 48),
                   ),
-                  child: const Text('이어서 필사하기'),
+                  child: const Text('예시로 필사해 보기'),
                 ),
                 TextButton(
                   onPressed: _chooseWritingBook,

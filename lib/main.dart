@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'data/library_controller.dart';
 import 'entry_location.dart';
 import 'data/store.dart';
@@ -45,6 +46,8 @@ class _WritingHumanAppState extends State<WritingHumanApp> {
   Widget build(BuildContext context) => MaterialApp(
     navigatorObservers: [navigation],
     title: '쓰는 인간',
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    supportedLocales: const [Locale('ko')],
     builder: (context, child) {
       final media = MediaQuery.of(context);
       return PaperNavigationScope(

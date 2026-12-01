@@ -60,8 +60,14 @@ void main() {
       greaterThanOrEqualTo(48),
     );
     expect(store.data.pages, isEmpty);
-    await tester.tap(find.text('새 책 만들기'));
-    await tester.pumpAndSettle();
+    final semantics = tester.ensureSemantics();
+    try {
+      await tester.tap(find.text('새 책 만들기'));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('닫기'), findsOneWidget);
+    } finally {
+      semantics.dispose();
+    }
     await tester.enterText(find.byType(TextFormField).first, '첫 책');
     await tester.tap(find.text('책 만들고 쓰기'));
     await tester.pumpAndSettle();
@@ -874,7 +880,7 @@ void main() {
       await tester.pumpAndSettle();
       final editor = find.byKey(const ValueKey('page-text'));
       expect(editor, findsNothing);
-      await tester.tap(find.byKey(const ValueKey('try-first-transcription')));
+      await tester.tap(find.widgetWithText(FilledButton, '예시로 필사해 보기'));
       await tester.pumpAndSettle();
       expect(editor, findsOneWidget);
       expect(store.writes, 0);
@@ -948,7 +954,7 @@ void main() {
         ],
         activePageId: 'p',
         writing: true,
-      );
+      ).copy(lastBackupAt: DateTime(2026, 12, 1, 11, 8));
     await tester.pumpWidget(WritingHumanApp(store: store));
     await tester.pumpAndSettle();
     final editor = find.byKey(const ValueKey('page-text'));
@@ -1032,6 +1038,10 @@ void main() {
       greaterThanOrEqualTo(47),
     );
     expect(find.text('전체 백업 내보내기'), findsOneWidget);
+    expect(
+      find.textContaining(RegExp(r'^마지막 내보내기 12월 1일.*오전 11:08$')),
+      findsOneWidget,
+    );
     expect(find.text('백업에서 가져오기'), findsOneWidget);
     expect(find.text('이 글을 텍스트로 내보내기'), findsOneWidget);
   });

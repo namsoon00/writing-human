@@ -67,6 +67,94 @@ void main() {
       }
     },
   );
+  test(
+    'A retarget keeps the incoming speed and still brakes before stopping',
+    () {
+      for (final distance in [.03, .30, 1.6]) {
+        for (final speed in [.10, .37, CafeBody.walkSpeed]) {
+          final timing = CafeWalkTiming(distance, initialSpeed: speed);
+          const dt = .0001;
+          expect(timing.at(dt / timing.seconds) / dt, closeTo(speed, .005));
+          final beforeStop = timing.at(1 - dt / timing.seconds);
+          expect((distance - beforeStop) / dt, lessThan(.005));
+          expect(timing.at(1), distance);
+          var previous = 0.0;
+          for (var i = 1; i <= 100; i++) {
+            final next = timing.at(i / 100);
+            expect(next, greaterThanOrEqualTo(previous - 1e-9));
+            expect(
+              (next - previous) * 100 / timing.seconds,
+              lessThan(CafeBody.walkSpeed + .001),
+            );
+            previous = next;
+          }
+        }
+      }
+    },
+  );
+
+  test('A new heading rounds into the route without an interruption', () {
+    final world = CafeWorld();
+    const start = CafeCamera(position: CafePoint(2.8, 1.62, 2.8));
+    const goal = CafeCamera(position: CafePoint(2.8, 1.62, 1.8));
+    const velocity = CafePoint(-.38, 0, 0);
+    final route = cafeWalkRoute([start, goal], world, velocity: velocity);
+    final walking = CafeWalkJourney(
+      route,
+      speed: CafeBody.walkSpeed,
+      velocity: velocity,
+    );
+    final first = walking.at(.01);
+    expect(first.walking, isTrue);
+    expect(
+      first.camera.position.x,
+      closeTo(start.position.x + velocity.x * .01, .0002),
+    );
+    expect(first.camera.position.z, closeTo(start.position.z, 1e-8));
+    expect(
+      (walking.at(walking.seconds).camera.position - goal.position).length,
+      lessThan(1e-9),
+    );
+    for (var i = 1; i < route.length; i++) {
+      expect(
+        world.clearSegment(route[i - 1].position, route[i].position),
+        isTrue,
+      );
+    }
+  });
+
+  test('The last footfall slows down before the seated motion starts', () {
+    const start = CafeCamera(position: CafePoint(0, 1.62, 0));
+    const front = CafeCamera(position: CafePoint(0, 1.62, -1));
+    const chair = CafeCamera(position: CafePoint(0, 1.18, -1.2));
+    const velocity = CafePoint(0, 0, -.4);
+    final walking = CafeWalkJourney(
+      [start, front, chair],
+      speed: CafeBody.walkSpeed,
+      velocity: velocity,
+    );
+    final seatStarts = CafeWalkTiming(1, initialSpeed: velocity.length).seconds;
+    const dt = .01;
+    final contact = walking.at(seatStarts);
+    final earlier = walking.at(seatStarts - dt);
+    final seated = walking.at(seatStarts + dt);
+    expect(earlier.walking, isTrue);
+    expect((contact.camera.position - front.position).length, lessThan(1e-9));
+    expect(seated.walking, isFalse);
+    expect(
+      (contact.camera.position - earlier.camera.position).length / dt,
+      lessThan(.005),
+    );
+    expect(
+      (seated.camera.position - contact.camera.position).length / dt,
+      lessThan(.005),
+    );
+    expect(
+      (walking.at(walking.seconds).camera.position - chair.position).length,
+      lessThan(1e-9),
+    );
+  });
+
   test('Rounded walking paths never cut the table, chair or pond corners', () {
     for (final courtyard in [false, true]) {
       final world = CafeWorld(courtyard: courtyard);

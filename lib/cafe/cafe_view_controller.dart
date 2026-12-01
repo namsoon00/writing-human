@@ -158,6 +158,8 @@ class CafeViewController extends ChangeNotifier {
       _travelDone?.future ?? Future.value(!travelling);
   Future<void> roomReady = Future<void>.value();
   double walkSpeed = 0, _gait = 0;
+  CafePoint _walkVelocity = const CafePoint(0, 0, 0);
+  CafePoint get walkVelocity => _walkVelocity;
   double settleFrom = 0, settleProgress = 1;
   int settleRequest = 0;
   static const _stepBlendSeconds = .22;
@@ -186,6 +188,7 @@ class CafeViewController extends ChangeNotifier {
     _transitionSteps = recover ? avatar.skeleton.steps : null;
     _stepBlendTime = _stepBlendSeconds;
     walkSpeed = 0;
+    _walkVelocity = const CafePoint(0, 0, 0);
     _gait = 0;
     settleFrom = recover ? before : 0;
     settleProgress = recover ? 0 : 1;
@@ -342,8 +345,12 @@ class CafeViewController extends ChangeNotifier {
     }
     final delta = value.position - camera.position;
     camera = value;
-    final horizontal = CafePoint(delta.x, 0, delta.z).length;
+    final horizontalDelta = CafePoint(delta.x, 0, delta.z);
+    final horizontal = horizontalDelta.length;
     walkSpeed = walking ? horizontal / dt : 0;
+    _walkVelocity = walking
+        ? horizontalDelta * (1 / dt)
+        : const CafePoint(0, 0, 0);
     final target = (walkSpeed / CafeBody.walkSpeed).clamp(0.0, 1.0);
     if (walking && horizontal > .00001) {
       final targetYaw = math.atan2(delta.x, -delta.z);
@@ -861,5 +868,6 @@ class CafeViewController extends ChangeNotifier {
     request++;
     advanceCamera(next, dt: .2, walking: true);
     walkSpeed = 0;
+    _walkVelocity = const CafePoint(0, 0, 0);
   }
 }

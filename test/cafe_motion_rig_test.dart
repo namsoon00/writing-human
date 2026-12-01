@@ -380,6 +380,37 @@ void main() {
     }
   });
 
+  test('Stopping lands the airborne foot before the other foot moves', () {
+    final c = CafeViewController();
+    addTearDown(c.dispose);
+    c.advanceCamera(
+      CafeCamera(position: c.camera.position + const CafePoint(0, 0, -.22)),
+      dt: .5,
+      walking: true,
+    );
+    for (var i = 0; i <= 64; i++) {
+      c.advanceCamera(
+        CafeCamera(position: c.camera.position + const CafePoint(0, 0, -.006)),
+        dt: .012,
+        walking: true,
+      );
+      if (c.avatar.skeleton.steps.right.lift > .008) break;
+    }
+    expect(c.avatar.skeleton.steps.right.lift, greaterThan(.008));
+    c.stopWalking(smooth: true);
+    final left = c.avatar.skeleton.steps.left;
+    c.advanceSettle(.35);
+    expect(c.avatar.skeleton.steps.left, left);
+    c.advanceSettle(.54);
+    expect(c.avatar.skeleton.steps.right.lift, closeTo(0, 1e-10));
+    expect(c.avatar.skeleton.steps.left, left);
+    c.advanceSettle(.75);
+    expect(c.avatar.skeleton.steps.right.lift, closeTo(0, 1e-10));
+    c.advanceSettle(1);
+    expect(c.avatar.skeleton.steps.left.lift, 0);
+    expect(c.avatar.skeleton.steps.right.lift, 0);
+  });
+
   test('Leaving a walking segment keeps its pose for the first frame', () {
     final c = CafeViewController();
     addTearDown(c.dispose);

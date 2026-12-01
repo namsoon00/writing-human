@@ -148,13 +148,24 @@ class CafeSkeleton {
     final pose = (z: z, lift: lift, pitch: pitch);
     final previous = (side < 0 ? transition?.left : transition?.right) ?? pose;
     if (settling) {
-      // Even when both soles touch, recover the trailing foot first.
-      final start = cycle >= .5 ? 0.0 : .30;
-      final p = CafeBody.ease((avatar.settleProgress - start) / .70);
+      // Finish the step already in the air. With both feet down, move the
+      // trailing foot first and keep the other sole planted until it lands.
+      final leftLift = transition?.left.lift ?? 0;
+      final rightLift = transition?.right.lift ?? 0;
+      final first = (leftLift - rightLift).abs() > .0001
+          ? (side < 0 ? leftLift > rightLift : rightLift > leftLift)
+          : cycle >= .5;
+      const landing = .54;
+      final progress = avatar.settleProgress;
+      final p = CafeBody.ease(
+        first ? progress / landing : (progress - landing) / (1 - landing),
+      );
+      final clearance = math.min(.009, previous.z.abs() * .14);
       return (
         z: previous.z * (1 - p),
         lift:
-            previous.lift * (1 - p) + .010 * math.pow(math.sin(math.pi * p), 2),
+            previous.lift * (1 - p) +
+            clearance * math.pow(math.sin(math.pi * p), 2),
         pitch: previous.pitch * (1 - p),
       );
     }

@@ -86,7 +86,7 @@ class _CafeSceneState extends State<CafeScene>
   late final AnimationController useAnimation;
   int useRequest = 0;
   double lastTravelTime = 0;
-  CafeWalkTiming? timing;
+  CafeWalkJourney? travelMotion;
   late final Ticker calm;
   late final Ticker keyboard;
   late final AnimationController _deskEdge;
@@ -244,9 +244,6 @@ class _CafeSceneState extends State<CafeScene>
     }
   }
 
-  List<CafeCamera> route = [];
-  List<double> lengths = [];
-  double total = 0;
   int request = 0;
   List<ui.Image?> framedArt = [];
   ui.Image? letterAtlas;
@@ -287,7 +284,7 @@ class _CafeSceneState extends State<CafeScene>
     keyboard = createTicker(_keyFrame);
     gaitRecovery = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 420),
+      duration: const Duration(milliseconds: 520),
     )..addListener(() => widget.controller.advanceSettle(gaitRecovery.value));
     calm = createTicker((elapsed) {
       final next = heldTime + elapsed.inMicroseconds / 1000000;
@@ -731,27 +728,27 @@ class _CafeSceneState extends State<CafeScene>
     if (request != c.request) {
       request = c.request;
       travel.stop();
-      route = cafeWalkRoute([c.camera, ...c.journey], c.world);
       lastTravelTime = 0;
+      travelMotion = null;
       if (c.destination != null) {
         if (MediaQuery.disableAnimationsOf(context)) {
           c.updateCamera(c.destination!);
           c.finishTravel();
         } else {
-          lengths = [];
-          total = 0;
-          for (var i = 1; i < route.length; i++) {
-            final physical = (route[i].position - route[i - 1].position).length;
-            final length = physical > 1e-5 ? physical : .24;
-            lengths.add(length);
-            total += length;
-          }
-          timing = CafeWalkTiming(
-            total,
-            speed: c.strolling ? CafeBody.strollSpeed : CafeBody.walkSpeed,
+          final velocity = c.walkVelocity;
+          final route = cafeWalkRoute(
+            [c.camera, ...c.journey],
+            c.world,
+            velocity: velocity,
           );
+          final motion = CafeWalkJourney(
+            route,
+            speed: c.strolling ? CafeBody.strollSpeed : CafeBody.walkSpeed,
+            velocity: velocity,
+          );
+          travelMotion = motion;
           travel.duration = Duration(
-            milliseconds: (timing!.seconds * 1000).round(),
+            milliseconds: (motion.seconds * 1000).round(),
           );
           travel.forward(from: 0);
         }
@@ -954,8 +951,12 @@ class _CafeSceneState extends State<CafeScene>
   ];
 
   void _travelFrame() {
-    if (route.length < 2 || lengths.isEmpty) return;
-    final seconds = travel.value * (travel.duration!.inMicroseconds / 1000000);
+    final motion = travelMotion;
+    if (motion == null) return;
+    final seconds = travel.value * motion.seconds;
+    // A new destination may reset the animation at its same starting point.
+    // Wait for elapsed time so that this sample keeps the incoming gait.
+    if (seconds <= lastTravelTime && !travel.isCompleted) return;
     final dt = (seconds - lastTravelTime).clamp(.001, .2);
     lastTravelTime = seconds;
     if (!MediaQuery.disableAnimationsOf(context)) {
@@ -963,29 +964,14 @@ class _CafeSceneState extends State<CafeScene>
       heldTime = sceneTime;
       widget.controller.effectTime = sceneTime;
     }
-    var distance = timing!.at(travel.value);
-    var segment = 0;
-    while (segment < lengths.length - 1 && distance > lengths[segment]) {
-      distance -= lengths[segment];
-      segment++;
-    }
-    final posture =
-        (route[segment].position.y - route[segment + 1].position.y).abs() > .01;
-    final progress = (distance / lengths[segment]).clamp(0.0, 1.0);
+    final frame = motion.at(seconds);
     widget.controller.advanceCamera(
-      CafeCamera.interpolate(
-        route[segment],
-        route[segment + 1],
-        posture ? CafeBody.ease(progress) : progress,
-      ),
+      frame.camera,
       dt: dt,
-      walking:
-          (route[segment].position.y - 1.62).abs() < .01 &&
-          (route[segment + 1].position.y - 1.62).abs() < .01 &&
-          (route[segment].position - route[segment + 1].position).length > .001,
+      walking: frame.walking,
     );
     if (travel.isCompleted) {
-      route = [];
+      travelMotion = null;
       widget.controller.finishTravel();
     }
   }

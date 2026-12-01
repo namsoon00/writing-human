@@ -26,17 +26,43 @@ abstract final class CafeRecordedMotion {
   static double pelvis(double phase) => _sample(_walkSamples, phase, 2);
   static double wrist(double phase, double side) =>
       _sample(_walkSamples, phase, side < 0 ? 3 : 4);
-  static double footPitch(double cycle) => _sample(_walkSamples, cycle, 6);
+  static int _footChannel(double side) => side < 0 ? 0 : 1;
+  static List<List<double>> _footRows(double side) =>
+      side < 0 ? _leftFootSamples : _rightFootSamples;
+  static double stanceEnd(double side) =>
+      _footContactSamples[0][_footChannel(side)];
+  static double footPitch(double side, double cycle) =>
+      _sample(_footRows(side), cycle, 1);
 
-  static double footLift(double cycle, double swing) {
+  static double footLift(double side, double cycle, double swing) {
     double contact(double value) {
       final t = value.clamp(0.0, 1.0);
       return t * t * (3 - 2 * t);
     }
 
-    return math.max(0, _sample(_walkSamples, cycle, 5)) *
-        contact(swing / .16) *
-        contact((1 - swing) / .18);
+    return math.max(0, _sample(_footRows(side), cycle, 0)) *
+        contact(swing / .19) *
+        contact((1 - swing) / .19);
+  }
+
+  /// The measured swing covers one stride, with zero world speed at both ends.
+  static double swingTravel(double side, double phase) {
+    if (phase <= 0) return 0;
+    if (phase >= 1) return 1;
+    final last = _footSwingSamples.length - 1;
+    final position = phase * last;
+    final i = math.min(position.floor(), last - 1);
+    final t = position - i;
+    final channel = _footChannel(side);
+    double at(int index) => _footSwingSamples[index][channel];
+    double tangent(double a, double b) => a * b <= 0 ? 0 : 2 * a * b / (a + b);
+    final start = at(i);
+    final end = at(i + 1);
+    final delta = end - start;
+    final m0 = i == 0 ? 0.0 : tangent(start - at(i - 1), delta);
+    final m1 = i + 1 == last ? 0.0 : tangent(delta, at(i + 2) - end);
+    return start +
+        t * (m0 + t * (3 * delta - 2 * m0 - m1 + t * (m0 + m1 - 2 * delta)));
   }
 
   /// Integral of the measured speed ramp. Both ramps join at half distance

@@ -60,8 +60,26 @@ class CafeSkeleton {
     return y - hipHeight;
   }
 
-  late final sway =
-      (CafeRecordedMotion.sway(_cycle) + avatar.turn.sway) * moving;
+  // Transfer weight while both feet can support the body. The shoulders
+  // follow the same shift through torsoNormal rather than a separate beat.
+  double _stanceLoad(double side) {
+    final cycle = _footCycle(side);
+    const transfer = .125;
+    return CafeBody.ease(cycle / transfer) *
+        CafeBody.ease((CafeRecordedMotion.stanceEnd(side) - cycle) / transfer);
+  }
+
+  late final double sway = _walkingSway();
+  double _walkingSway() {
+    if (moving <= 0) return 0;
+    final left = _stanceLoad(-1), right = _stanceLoad(1);
+    final support = (right - left) / math.max(.001, right + left);
+    return (.0105 * support +
+            .70 * CafeRecordedMotion.sway(_cycle) +
+            avatar.turn.sway) *
+        moving;
+  }
+
   late final _pelvicYaw = CafeRecordedMotion.pelvis(_cycle) * moving;
   late final lean = -.019 * desk + .02 * math.sin(math.pi * fold);
   late final bend =
@@ -74,7 +92,7 @@ class CafeSkeleton {
   late final _torsoYaw = -_pelvicYaw * .60 + avatar.turn.shoulderYaw * moving;
   late final _torsoCos = math.cos(_torsoYaw);
   late final _torsoSin = math.sin(_torsoYaw);
-  late final _leanRoll = .025 * moving * math.sin(avatar.phase - .42);
+  late final _leanRoll = -.72 * sway;
   late final _rollCos = math.cos(_leanRoll), _rollSin = math.sin(_leanRoll);
   CafePoint _yaw(CafePoint p, double c, double s) =>
       CafePoint(p.x * c - p.z * s, p.y, p.x * s + p.z * c);
@@ -105,22 +123,22 @@ class CafeSkeleton {
 
   late final CafeStepPair steps = (left: _step(-1), right: _step(1));
 
+  double _footCycle(double side) => (_cycle + (side < 0 ? .5 : 0)) % 1;
+
   CafeStepPose _step(double side) {
-    final cycle = (_cycle + (side < 0 ? .5 : 0)) % 1;
-    final swing = ((cycle - CafeBody.stance) / (1 - CafeBody.stance)).clamp(
-      0.0,
-      1.0,
-    );
+    final cycle = _footCycle(side);
+    final stance = CafeRecordedMotion.stanceEnd(side);
+    final swing = ((cycle - stance) / (1 - stance)).clamp(0.0, 1.0);
     final settling = avatar.settleProgress < 1;
     final weight = settling ? avatar.settleFrom : moving;
-    // World-space contact is stationary at both ends of swing. Adding the
-    // same travel term on both sides of a footfall keeps its velocity continuous.
+    // Cancel the room translation during stance. Only the airborne foot uses
+    // the captured forward path, scaled to meet the next stationary footprint.
     final z =
         CafeBody.gaitLength *
-        (cycle - CafeBody.stance / 2 - _swingTravel(swing)) *
+        (cycle - stance / 2 - CafeRecordedMotion.swingTravel(side, swing)) *
         weight;
-    final lift = CafeRecordedMotion.footLift(cycle, swing) * weight;
-    final pitch = CafeRecordedMotion.footPitch(cycle) * weight;
+    final lift = CafeRecordedMotion.footLift(side, cycle, swing) * weight;
+    final pitch = CafeRecordedMotion.footPitch(side, cycle) * weight;
     final transition = avatar.transitionSteps;
     final pose = (z: z, lift: lift, pitch: pitch);
     final previous = (side < 0 ? transition?.left : transition?.right) ?? pose;
@@ -142,17 +160,6 @@ class CafeSkeleton {
       lift: previous.lift + (lift - previous.lift) * blend,
       pitch: previous.pitch + (pitch - previous.pitch) * blend,
     );
-  }
-
-  // Integrate a smooth speed ramp, cruise, then mirror it for landing.
-  // This bounds swing-foot speed while preserving the planted endpoints.
-  static double _swingTravel(double t) {
-    const ramp = .25;
-    const speed = 1 / (1 - ramp);
-    if (t > 1 - ramp) return 1 - _swingTravel(1 - t);
-    if (t >= ramp) return speed * (t - ramp / 2);
-    final u = t / ramp;
-    return ramp * speed * u * u * u * (1 - u / 2);
   }
 
   CafeLegPose _leg(double side) {

@@ -11,24 +11,35 @@ import 'package:writing_human/cafe/cafe_yard.dart';
 import 'package:writing_human/cafe/cafe_body.dart';
 
 void main() {
-  test('A planted short foot holds its ground through the stance phase', () {
-    double? planted;
-    for (final t in [0.0, .12, .25, .40]) {
-      final a = CafeAvatar(
-        eye: CafeCamera(position: CafePoint(0, 1.62, -CafeBody.gaitLength * t)),
-        yaw: 0,
-        stride: 1,
-        phase: t * 2 * math.pi,
-      );
-      final foot = a.faces
-          .where((f) => f.part == 'shoe.sole')
-          .expand((f) => f.points)
-          .where((p) => p.x > 0)
-          .toList();
-      final z = foot.map((p) => p.z).reduce((a, b) => a + b) / foot.length;
-      planted ??= z;
-      expect(z, closeTo(planted, .015));
-      expect(foot.map((p) => p.y).reduce(math.min), greaterThanOrEqualTo(0));
+  test('Both feet stay grounded where they are planted in a steady walk', () {
+    for (final barefoot in [false, true]) {
+      for (final side in [-1, 1]) {
+        double? planted;
+        for (final local in [.0, .12, .25, .40]) {
+          final phase = local + (side < 0 ? .5 : 0);
+          final a = CafeAvatar(
+            eye: CafeCamera(
+              position: CafePoint(0, 1.62, -CafeBody.gaitLength * phase),
+            ),
+            yaw: 0,
+            stride: 1,
+            phase: phase * 2 * math.pi,
+            barefoot: barefoot,
+          );
+          final foot = a.faces
+              .where((face) => face.part == (barefoot ? 'foot' : 'shoe.sole'))
+              .expand((face) => face.points)
+              .where((p) => p.x * side > 0)
+              .toList();
+          final z = foot.map((p) => p.z).reduce((a, b) => a + b) / foot.length;
+          planted ??= z;
+          expect(z, closeTo(planted, .015));
+          expect(
+            foot.map((p) => p.y).reduce(math.min),
+            inInclusiveRange(0, .013),
+          );
+        }
+      }
     }
   });
   test(

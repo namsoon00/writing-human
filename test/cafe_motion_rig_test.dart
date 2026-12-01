@@ -83,23 +83,40 @@ void main() {
       phase: cycle * 2 * math.pi,
       stride: 1,
     );
-    CafePoint foot(double cycle) {
+    CafePoint foot(double cycle, int index) {
       final pose = actor(cycle);
-      return pose.origin + pose.skeleton.legs[1].ankle;
+      return pose.origin + pose.skeleton.legs[index].ankle;
     }
 
     const step = .0004;
-    for (final boundary in [CafeBody.stance, 1.0]) {
-      final center = foot(boundary);
-      final incoming = (center - foot(boundary - step)) * (1 / step);
-      final outgoing = (foot(boundary + step) - center) * (1 / step);
-      expect((incoming - outgoing).length, lessThan(.018));
+    for (final side in [-1.0, 1.0]) {
+      final index = side < 0 ? 0 : 1;
+      final offset = side < 0 ? .5 : 0.0;
+      final stance = CafeRecordedMotion.stanceEnd(side);
+      for (final boundary in [stance + offset, 1.0 + offset]) {
+        final center = foot(boundary, index);
+        final incoming = (center - foot(boundary - step, index)) * (1 / step);
+        final outgoing = (foot(boundary + step, index) - center) * (1 / step);
+        expect((incoming - outgoing).length, lessThan(.018));
+      }
+      for (var i = 0; i < 100; i++) {
+        final t = offset + stance + (1 - stance) * i / 100;
+        final speed = (foot(t + step, index).z - foot(t, index).z).abs() / step;
+        expect(speed / CafeBody.gaitLength, lessThan(3.4));
+      }
     }
-    for (var i = 0; i < 100; i++) {
-      final t = CafeBody.stance + (1 - CafeBody.stance) * i / 100;
-      final speed = (foot(t + step).z - foot(t).z).abs() / step;
-      expect(speed / CafeBody.gaitLength, lessThan(3.4));
-    }
+    expect(
+      CafeRecordedMotion.stanceEnd(-1),
+      lessThan(CafeRecordedMotion.stanceEnd(1)),
+    );
+    expect(
+      (CafeRecordedMotion.swingTravel(-1, .62) -
+              CafeRecordedMotion.swingTravel(1, .62))
+          .abs(),
+      greaterThan(.003),
+    );
+    expect(actor(.26).skeleton.sway, greaterThan(.008));
+    expect(actor(.76).skeleton.sway, lessThan(-.008));
 
     double hip(double cycle) => actor(cycle).skeleton.legs[1].hip.y;
     for (var i = 1; i < 400; i++) {

@@ -40,12 +40,15 @@ class CafePose {
 
 enum CafeDeskPen { fountain, ballpoint, pencil }
 
+enum CafeCharacter { man, woman }
+
 class CafeSpace {
   const CafeSpace({
     this.atmosphere = const CafeAtmosphere(),
     this.soundEnabled = false,
     this.focusMusicEnabled = false,
     this.home = const CafeHome(),
+    this.character = CafeCharacter.man,
     this.poses = const {},
     this.amounts = const {},
     this.uses = const {},
@@ -69,6 +72,7 @@ class CafeSpace {
     this.doorOpen = true,
   });
   final CafeHome home;
+  final CafeCharacter character;
   final CafeAtmosphere atmosphere;
   final bool soundEnabled, focusMusicEnabled;
   final Map<String, CafePose> poses;
@@ -148,6 +152,7 @@ class CafeSpace {
     bool? soundEnabled,
     bool? focusMusicEnabled,
     CafeHome? home,
+    CafeCharacter? character,
     Map<String, CafePose>? poses,
     Map<String, int>? amounts,
     Map<String, bool>? uses,
@@ -175,6 +180,7 @@ class CafeSpace {
     soundEnabled: soundEnabled ?? this.soundEnabled,
     focusMusicEnabled: focusMusicEnabled ?? this.focusMusicEnabled,
     home: home ?? this.home,
+    character: character ?? this.character,
     poses: poses ?? this.poses,
     amounts: amounts ?? this.amounts,
     uses: uses ?? this.uses,
@@ -206,6 +212,7 @@ class CafeSpace {
     'soundEnabled': soundEnabled,
     if (focusMusicEnabled) 'focusMusicEnabled': true,
     'home': home.toJson(),
+    if (character != CafeCharacter.man) 'character': character.name,
     'amounts': amounts,
     'uses': uses,
     'finishes': finishes,
@@ -293,6 +300,9 @@ class CafeSpace {
           ? const CafeAtmosphere()
           : CafeAtmosphere.read(j['atmosphere'], legacy: j['version'] == 5),
       home: j['version'] < 4 ? const CafeHome() : CafeHome.read(j['home']),
+      character: j['character'] == 'woman'
+          ? CafeCharacter.woman
+          : CafeCharacter.man,
       amounts: map('amounts', (v) {
         if (v is! int || v < 0 || v > 3) {
           throw const FormatException('Invalid drink amount');

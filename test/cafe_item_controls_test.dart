@@ -13,7 +13,92 @@ import 'package:writing_human/ui/cafe_desk_edge.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
 
+class _FailOnceCharacterStore extends MemoryCafeSpaceStore {
+  bool failNext = true;
+
+  @override
+  Future<void> save(CafeSpace value) async {
+    if (failNext) {
+      failNext = false;
+      throw StateError('Could not save');
+    }
+    await super.save(value);
+  }
+}
+
 void main() {
+  testWidgets('Choose a character in the cafe, retry saving and reopen', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final store = _FailOnceCharacterStore();
+    Widget cafe() => MaterialApp(
+      home: CafeScreen(
+        books: const [],
+        spaceStore: store,
+        initialSeat: CafeSeat.window,
+        onWrite: (_, _) async => true,
+        onLeave: () {},
+        onRetry: () {},
+      ),
+    );
+    await tester.pumpWidget(cafe());
+    await tester.pumpAndSettle();
+    final controller = tester
+        .widget<CafeScene>(find.byType(CafeScene))
+        .controller;
+    final camera = controller.camera;
+    Future<void> openPicker() async {
+      await tester.tap(find.byTooltip('공간 안내'));
+      await tester.pumpAndSettle();
+      final entry = find.byKey(const ValueKey('cafe-pick-character'));
+      await tester.ensureVisible(entry);
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+    }
+
+    await openPicker();
+    final woman = find.byKey(const ValueKey('cafe-character-woman'));
+    await tester.tap(woman);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('카페'));
+    await tester.pumpAndSettle();
+    expect(controller.avatar.character, CafeCharacter.man);
+
+    await openPicker();
+    await tester.tap(woman);
+    await tester.pumpAndSettle();
+    final apply = find.byKey(const ValueKey('cafe-character-save'));
+    await tester.tap(apply);
+    await tester.pumpAndSettle();
+    expect(find.text('다시 저장'), findsOneWidget);
+    expect(store.value.character, CafeCharacter.man);
+    expect(controller.avatar.character, CafeCharacter.man);
+    await tester.tap(apply);
+    await tester.pumpAndSettle();
+    expect(find.text('캐릭터 고르기'), findsNothing);
+    expect(controller.camera, same(camera));
+    expect(controller.seat, CafeSeat.window);
+    expect(controller.avatar.character, CafeCharacter.woman);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(cafe());
+    await tester.pumpAndSettle();
+    final reopened = tester
+        .widget<CafeScene>(find.byType(CafeScene))
+        .controller;
+    expect(reopened.avatar.character, CafeCharacter.woman);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('A nearer avatar hides the far edge but leaves exposed edges', (
     tester,
   ) async {

@@ -4,17 +4,19 @@ import 'dart:ui';
 import 'cafe_camera.dart';
 import 'cafe_body.dart';
 import 'cafe_recorded_motion.dart';
+import 'cafe_space.dart';
 import 'cafe_world.dart';
 
 part 'cafe_cozy_avatar.dart';
 part 'cafe_skeleton.dart';
 
-/// The approved A outfit. All dimensions are metres; the mesh shares the room's
-/// lighting and depth ordering. No character state is written into a record.
+/// Both characters use the room’s proportions, lighting and depth ordering.
+/// The pose is transient. Dimensions are metres.
 class CafeAvatar {
   CafeAvatar({
     required this.eye,
     required this.yaw,
+    this.character = CafeCharacter.man,
     this.phase = 0,
     this.stride = 0,
     this.use,
@@ -28,8 +30,9 @@ class CafeAvatar {
     this.stepBlend = 1,
     this.turn = (shoulderYaw: 0, sway: 0),
   });
-  static const id = 'avatar.a.male';
+  static const id = 'cafe.avatar';
   final CafeCamera eye;
+  final CafeCharacter character;
   final double yaw, phase, stride;
   final CafeUseFrame? use;
   final CafeObject? object;

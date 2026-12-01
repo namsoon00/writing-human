@@ -15,6 +15,7 @@ import '../cafe/cafe_view_controller.dart';
 import '../data/library_controller.dart';
 import '../data/model.dart';
 import 'cafe_scene.dart';
+import 'cafe_character_picker.dart';
 import 'cafe_desk.dart';
 import 'cafe_reading.dart';
 import 'paper.dart';
@@ -215,25 +216,30 @@ class _CafeScreenState extends State<CafeScreen> {
     }
   }
 
-  Future<bool> _saveRoom() async {
+  Future<bool> _saveRoom({CafeCharacter? character}) async {
     if (roomLoadFailed || roomSaving) return false;
-    if (!roomDirty) return true;
+    if (character == null ? !roomDirty : character == view.space.character) {
+      return true;
+    }
     setState(() {
       roomSaving = true;
       roomSaveFailed = false;
       roomError = null;
     });
-    final value = view.space;
+    final value = character == null
+        ? view.space
+        : view.space.copy(character: character);
     try {
       await (widget.spaceStore ?? _memoryRoom).save(value);
       if (!mounted) return false;
       savedRoom = value;
+      if (character != null) view.chooseCharacter(character);
       bookId = widget.books.any((b) => b.id == value.selectedBookId)
           ? value.selectedBookId
           : null;
       return true;
     } catch (_) {
-      if (mounted) {
+      if (mounted && character == null) {
         roomSaveFailed = true;
         setState(
           () => roomError =
@@ -2135,6 +2141,31 @@ class _CafeScreenState extends State<CafeScreen> {
   Future<void> _recommendations() =>
       _chooseDeskItem(book: true, recommendations: true);
 
+  bool get _canChooseCharacter =>
+      !roomLoading &&
+      !roomLoadFailed &&
+      !roomSaving &&
+      !roomSaveFailed &&
+      !editing &&
+      !dialogOpen;
+
+  Future<void> _chooseCharacter() async {
+    if (!_canChooseCharacter) return;
+    setState(() => dialogOpen = true);
+    try {
+      final route = paperPanelRoute<void>(
+        (_) => CafeCharacterPicker(
+          current: view.space.character,
+          onSave: (character) => _saveRoom(character: character),
+        ),
+      );
+      await Navigator.of(context).push(route);
+      await route.completed;
+    } finally {
+      if (mounted) setState(() => dialogOpen = false);
+    }
+  }
+
   Future<void> _guide() async {
     final navigation = PaperNavigationScope.maybeOf(context);
     final target = await showDialog<Object>(
@@ -2193,6 +2224,12 @@ class _CafeScreenState extends State<CafeScreen> {
               ],
             ),
           ),
+          if (_canChooseCharacter)
+            SimpleDialogOption(
+              key: const ValueKey('cafe-pick-character'),
+              onPressed: () => Navigator.pop(context, 'character'),
+              child: const Text('캐릭터 고르기'),
+            ),
           SimpleDialogOption(
             onPressed: () => Navigator.pop(context, 'desk-notebook'),
             child: const Text('노트 고르기'),
@@ -2280,6 +2317,8 @@ class _CafeScreenState extends State<CafeScreen> {
         _activate(target);
       } else if (target is String) {
         switch (target) {
+          case 'character':
+            await _chooseCharacter();
           case 'desk-source':
             await _readDeskSource();
           case 'desk-notebook':

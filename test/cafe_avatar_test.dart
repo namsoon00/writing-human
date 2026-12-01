@@ -6,76 +6,113 @@ import 'package:writing_human/cafe/cafe_body.dart';
 import 'package:writing_human/cafe/cafe_chase_camera.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
 import 'package:writing_human/cafe/cafe_renderer.dart';
+import 'package:writing_human/cafe/cafe_space.dart';
 import 'package:writing_human/cafe/cafe_view_controller.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/cafe/cafe_world.dart';
 
 void main() {
   test(
-    'A is a complete smooth lit mesh in standing, walking and seated poses',
+    'Both characters have complete lit meshes in standing, walking and seated poses',
     () {
-      for (final seated in [false, true]) {
-        for (final phase in [0.0, math.pi / 2, math.pi, 3 * math.pi / 2]) {
-          final a = CafeAvatar(
-            eye: CafeCamera(position: CafePoint(0, seated ? 1.18 : 1.62, 0)),
-            yaw: .4,
-            phase: phase,
-            stride: 1,
-          );
-          expect(a.faces.length, inInclusiveRange(1000, 3500));
-          final parts = a.faces.map((f) => f.part).toSet();
-          expect(
-            parts,
-            containsAll([
-              'face',
-              'iris',
-              'eye.glint',
-              'mouth',
-              'neck',
-              'shirt.neckline',
-              'hair',
-              'hair.sweep',
-              'knit.collar',
-              'knit.pocket',
-              'knit.button',
-              'knit.cuff',
-              'knit.hem',
-              'finger',
-              'thumb',
-              'shoe.sole',
-              'shoe.stitch',
-            ]),
-          );
-          for (final f in a.faces) {
-            expect(f.layer, 2);
-            expect(f.unlit, isFalse);
-            expect(f.points.every((p) => p.isFinite), isTrue);
-            expect(f.normal.isFinite, isTrue);
+      for (final character in CafeCharacter.values) {
+        for (final seated in [false, true]) {
+          for (final phase in [0.0, math.pi / 2, math.pi, 3 * math.pi / 2]) {
+            final a = CafeAvatar(
+              character: character,
+              eye: CafeCamera(position: CafePoint(0, seated ? 1.18 : 1.62, 0)),
+              yaw: .4,
+              phase: phase,
+              stride: 1,
+            );
+            expect(a.faces.length, inInclusiveRange(1000, 3500));
+            final parts = a.faces.map((f) => f.part).toSet();
             expect(
-              f.vertexNormals!.every(
-                (n) => n.isFinite && (n.length - 1).abs() < 1e-8,
-              ),
-              isTrue,
+              parts,
+              containsAll([
+                'face',
+                'iris',
+                'eye.glint',
+                'mouth',
+                'neck',
+                'shirt.neckline',
+                'hair',
+                'hair.sweep',
+                'knit.collar',
+                'knit.pocket',
+                'knit.button',
+                'knit.cuff',
+                'knit.hem',
+                'finger',
+                'thumb',
+                'shoe.sole',
+                'shoe.stitch',
+              ]),
+            );
+            for (final f in a.faces) {
+              expect(f.layer, 2);
+              expect(f.unlit, isFalse);
+              expect(f.points.every((p) => p.isFinite), isTrue);
+              expect(f.normal.isFinite, isTrue);
+              expect(
+                f.vertexNormals!.every(
+                  (n) => n.isFinite && (n.length - 1).abs() < 1e-8,
+                ),
+                isTrue,
+              );
+            }
+            final skin = a.faces.where((f) => f.part == 'face');
+            expect(skin.every((f) => f.litVertexColors), isTrue);
+            expect(
+              skin.expand((f) => f.vertexColors!).toSet().length,
+              greaterThan(3),
+            );
+            final bottom = a.faces
+                .expand((f) => f.points)
+                .map((p) => p.y)
+                .reduce(math.min);
+            expect(
+              bottom,
+              seated ? greaterThanOrEqualTo(0) : inInclusiveRange(0, .03),
             );
           }
-          final skin = a.faces.where((f) => f.part == 'face');
-          expect(skin.every((f) => f.litVertexColors), isTrue);
-          expect(
-            skin.expand((f) => f.vertexColors!).toSet().length,
-            greaterThan(3),
-          );
-          final bottom = a.faces
-              .expand((f) => f.points)
-              .map((p) => p.y)
-              .reduce(math.min);
-          expect(
-            bottom,
-            seated ? greaterThanOrEqualTo(0) : inInclusiveRange(0, .03),
-          );
         }
       }
     },
   );
+  test('The saved character changes appearance without moving the camera', () {
+    final original = const CafeSpace(
+      poses: {'shared.cup': CafePose(x: -.2)},
+      selectedBookId: 'desk-book',
+    );
+    expect(CafeSpace.decode(original.encode()).character, CafeCharacter.man);
+    final room = CafeSpace.decode(
+      original.copy(character: CafeCharacter.woman).encode(),
+    );
+    final controller = CafeViewController(space: room);
+    addTearDown(controller.dispose);
+    final world = controller.world, eye = controller.camera;
+    final woman = controller.avatar;
+    controller.chooseCharacter(CafeCharacter.man);
+    final man = controller.avatar;
+    expect(woman.character, CafeCharacter.woman);
+    expect(man.character, CafeCharacter.man);
+    expect(controller.space.encode(), original.encode());
+    expect(controller.camera, same(eye));
+    expect(controller.world, same(world));
+    expect(woman.skeleton.steps, equals(man.skeleton.steps));
+
+    double hairline(CafeAvatar avatar) => avatar.faces
+        .where((face) => face.part!.startsWith('hair'))
+        .expand((face) => face.points)
+        .map((p) => p.y)
+        .reduce(math.min);
+    expect(hairline(woman), lessThan(hairline(man) - .02));
+    expect(
+      woman.faces.firstWhere((f) => f.part == 'knit.body').color,
+      isNot(man.faces.firstWhere((f) => f.part == 'knit.body').color),
+    );
+  });
   test('A wall corner never pushes the observer through a wall', () {
     final c = CafeViewController();
     addTearDown(c.dispose);

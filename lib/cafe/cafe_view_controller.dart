@@ -26,6 +26,7 @@ class CafeViewController extends ChangeNotifier {
     CafeSpace space = const CafeSpace(),
   }) : camera = seat == null ? CafeCamera.entrance : CafeCamera.seated(seat),
        inCourtyard = seat == CafeSeat.garden,
+       _space = space,
        _cafe = CafeWorld(
          space: space,
          deskBookmark: deskBookmark,
@@ -279,6 +280,7 @@ class CafeViewController extends ChangeNotifier {
         ? ((1.62 - eye.position.y) / .84).clamp(0.0, 1.0)
         : 0.0;
     if (previous != null &&
+        previous.character == space.character &&
         previous.eye.position.x == eye.position.x &&
         previous.eye.position.y == eye.position.y &&
         previous.eye.position.z == eye.position.z &&
@@ -303,6 +305,7 @@ class CafeViewController extends ChangeNotifier {
       return previous;
     }
     return _avatar = CafeAvatar(
+      character: space.character,
       eye: eye,
       yaw: eye.yaw,
       phase: walkPhase,
@@ -380,7 +383,16 @@ class CafeViewController extends ChangeNotifier {
 
   CafeWorld _cafe;
   CafeWorld get _courtyard => _cafe.linkedWorld;
-  CafeSpace get space => _cafe.space;
+  CafeSpace _space;
+  CafeSpace get space => _space;
+
+  void chooseCharacter(CafeCharacter character) {
+    if (space.character == character) return;
+    // Appearance uses the existing skeleton and does not invalidate the room.
+    _space = space.copy(character: character);
+    notifyListeners();
+  }
+
   bool inCourtyard;
   bool resting = false, teaFilled = false;
   bool barefoot = false, strolling = false;
@@ -440,6 +452,7 @@ class CafeViewController extends ChangeNotifier {
         : null;
     if (error != null) return error;
     _cafe = cafe;
+    _space = next;
     teaFilled = next.gardenTea;
     if (seat != null && !preserveCamera) {
       camera = world.seatedCamera(seat!, chairId: activeChairId);

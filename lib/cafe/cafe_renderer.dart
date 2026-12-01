@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
+import 'cafe_avatar.dart';
 import 'cafe_camera.dart';
 import 'cafe_world.dart';
 import 'cafe_visit.dart';
@@ -376,7 +377,7 @@ class CafeRenderer extends CustomPainter {
   }
 
   ui.Image? _texture(CafeFace face) {
-    if (face.objectId == 'avatar.a.male') {
+    if (face.objectId == CafeAvatar.id) {
       if (face.part?.startsWith('knit') == true) return knit ?? woven;
       return face.part?.startsWith('linen') == true ||
               face.part?.startsWith('trousers') == true

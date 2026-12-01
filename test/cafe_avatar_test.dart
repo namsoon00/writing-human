@@ -39,14 +39,19 @@ void main() {
                 'hair',
                 'hair.sweep',
                 'knit.collar',
-                'knit.pocket',
+                if (character == CafeCharacter.man) 'knit.pocket',
                 'knit.button',
                 'knit.cuff',
                 'knit.hem',
                 'finger',
                 'thumb',
                 'shoe.sole',
-                'shoe.stitch',
+                if (character == CafeCharacter.man) 'shoe.stitch',
+                if (character == CafeCharacter.woman) ...[
+                  'shoe.binding',
+                  'shoe.strap',
+                  'shoe.buckle',
+                ],
               ]),
             );
             for (final f in a.faces) {

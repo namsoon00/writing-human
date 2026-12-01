@@ -15,6 +15,7 @@ enum CafeItemType {
   cloth,
   stack,
   fixture,
+  stoneStack,
   decoration;
 
   String get category => switch (this) {

@@ -1046,6 +1046,19 @@ class _CafeScreenState extends State<CafeScreen> {
         }
       case CafeItemType.lamp:
         await _storeUse(view.space.withState(id, !view.space.state(id)));
+      case CafeItemType.stoneStack:
+        if (roomSaveFailed) return;
+        final count = view.space.stackedStones;
+        if (count == CafeSpace.stoneStackLimit) {
+          view.inspect(view.contextId == id ? null : id);
+        } else if (await _gesture(id, CafeUseKind.touch)) {
+          final saved = await _storeUse(
+            view.space.copy(stackedStones: count + 1),
+          );
+          if (saved && mounted && count + 1 < CafeSpace.stoneStackLimit) {
+            view.inspect(null);
+          }
+        }
       case CafeItemType.plant:
         _waterFeedbackTimer?.cancel();
         _wateredPlant = null;
@@ -1314,6 +1327,20 @@ class _CafeScreenState extends State<CafeScreen> {
           onPressed: busy ? null : run,
           child: Text(label),
         );
+    if (obj.type == CafeItemType.stoneStack) {
+      final complete = view.space.stackedStones == CafeSpace.stoneStackLimit;
+      if (!complete || view.using || roomSaveFailed) {
+        return const SizedBox.shrink();
+      }
+      return Card(
+        color: const Color(0xf5faf5eb),
+        child: action('돌탑 다시 쌓기', () async {
+          if (await _storeUse(view.space.copy(stackedStones: 0)) && mounted) {
+            view.inspect(null);
+          }
+        }, 'reset-stones'),
+      );
+    }
     final cup = obj.type == CafeItemType.cup;
     final deskCup = view.atWindowDesk && id == 'desk.window.cup';
     final amount = view.space.amount(id!, fallback: obj.defaultState ? 3 : 0);
@@ -2245,6 +2272,7 @@ class _CafeScreenState extends State<CafeScreen> {
                   CafeItemType.plant,
                   CafeItemType.vase,
                   CafeItemType.frame,
+                  CafeItemType.stoneStack,
                 }.contains(o.type) &&
                 o.canUseFrom(view.camera.position),
           ))
@@ -2257,7 +2285,11 @@ class _CafeScreenState extends State<CafeScreen> {
                 ),
                 alignment: AlignmentDirectional.centerStart,
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text('${obj.label} · 사용하기'),
+                child: Text(
+                  obj.type == CafeItemType.stoneStack
+                      ? obj.label
+                      : '${obj.label} · 사용하기',
+                ),
               ),
             ),
           for (final target in view.world.targets)

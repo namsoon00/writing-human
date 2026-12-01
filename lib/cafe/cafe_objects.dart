@@ -33,6 +33,7 @@ class CafeObject {
       CafeItemType.plant ||
       CafeItemType.vase ||
       CafeItemType.stack ||
+      CafeItemType.stoneStack ||
       CafeItemType.cloth ||
       CafeItemType.fixture => 2,
       _ => 0,

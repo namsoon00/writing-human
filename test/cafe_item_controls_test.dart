@@ -99,6 +99,54 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('Build and reset a stone stack in the yard', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final store = MemoryCafeSpaceStore();
+    Widget yard() => MaterialApp(
+      home: CafeScreen(
+        books: const [],
+        initialSeat: CafeSeat.garden,
+        spaceStore: store,
+        onWrite: (_, _) async => true,
+        onLeave: () {},
+        onRetry: () {},
+      ),
+    );
+    CafeScene scene() => tester.widget<CafeScene>(find.byType(CafeScene));
+    const camera = CafeCamera(position: CafePoint(2.65, 1.30, -6.04));
+    await tester.pumpWidget(yard());
+    await tester.pumpAndSettle();
+    expect(scene().controller.inCourtyard, isTrue);
+    scene().controller.updateCamera(camera);
+    await tester.pumpAndSettle();
+    for (var i = 1; i <= CafeSpace.stoneStackLimit; i++) {
+      expect(scene().onItemActivated!(CafeWorld.stoneStackId), isTrue);
+      await tester.pumpAndSettle();
+      expect(store.value.stackedStones, i);
+    }
+    expect(scene().controller.camera, same(camera));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(yard());
+    await tester.pumpAndSettle();
+    final view = scene().controller;
+    expect(view.space.stackedStones, CafeSpace.stoneStackLimit);
+    view.updateCamera(camera);
+    await tester.pumpAndSettle();
+    scene().onItemActivated!(CafeWorld.stoneStackId);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('cafe-use-reset-stones')));
+    await tester.pumpAndSettle();
+    expect(store.value.stackedStones, 0);
+    expect(scene().onItemActivated!('lamp.yard.stone'), isTrue);
+    await tester.pumpAndSettle();
+    expect(store.value.state('lamp.yard.stone'), isFalse);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('A nearer avatar hides the far edge but leaves exposed edges', (
     tester,
   ) async {

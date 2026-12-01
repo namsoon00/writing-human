@@ -257,6 +257,8 @@ class CafeSkeleton {
               math.pow(yRadius * cr * c, 2) +
               math.pow(zRadius * s, 2),
         );
+    double support(CafePoint center, CafePoint radii) =>
+        bottom(center.y, center.z, radii.x, radii.y, radii.z);
     final low = barefoot
         ? bottom(
             bareFootCenter.y,
@@ -264,6 +266,11 @@ class CafeSkeleton {
             _bareFootRadii.x,
             _bareFootRadii.y,
             _bareFootRadii.z,
+          )
+        : avatar.character == CafeCharacter.woman
+        ? math.min(
+            support(_strapSoleCenter, _strapSoleRadii),
+            support(_strapToeCenter, _strapToeRadii),
           )
         : math.min(
             bottom(-.091, -.025, .068, .017, .106),

@@ -3,17 +3,21 @@ part of 'cafe_avatar.dart';
 const _skin = Color(0xffedba8e), _hair = Color(0xff62432e);
 const _knit = Color(0xffd8c4a3), _cream = Color(0xffeee3cc);
 const _pants = Color(0xff79604c), _slipper = Color(0xffb6a28a);
-const _sageKnit = Color(0xffa3a88b);
+const _roseKnit = Color(0xffc78b8b);
+const _strapSoleCenter = CafePoint(0, -.091, -.025);
+const _strapSoleRadii = CafePoint(.058, .017, .106);
+const _strapToeCenter = CafePoint(0, -.069, -.079);
+const _strapToeRadii = CafePoint(.055, .031, .051);
 const _zero = CafePoint(0, 0, 0);
 CafePoint _p(double x, double y, double z) => CafePoint(x, y, -z);
 final _cozyHead = _makeCozyHead();
 final _cozyCoat = _makeCozyCoat();
-final _sageCoat = _makeCozyCoat(woman: true);
-final _bobHead = _makeCozyHead(woman: true);
+final _roseCoat = _makeCozyCoat(woman: true);
+final _wavedHead = _makeCozyHead(woman: true);
 
 extension _CozyAvatar on CafeAvatar {
   bool get _woman => character == CafeCharacter.woman;
-  Color get _coatColor => _woman ? _sageKnit : _knit;
+  Color get _coatColor => _woman ? _roseKnit : _knit;
   List<CafeFace> _cozyBuild() {
     final rig = skeleton;
     final drop = rig.drop;
@@ -35,12 +39,14 @@ extension _CozyAvatar on CafeAvatar {
         rig.torsoNormal(CafePoint(n.x / 1.0925, n.y / .9975, n.z / 1.045)),
       ),
     );
-    _copyTemplate(coat, _woman ? _sageCoat : _cozyCoat);
-    _copyTemplate(head, _woman ? _bobHead : _cozyHead);
-    final trousers = _woman ? const Color(0xff665246) : _pants;
+    _copyTemplate(coat, _woman ? _roseCoat : _cozyCoat);
+    _copyTemplate(head, _woman ? _wavedHead : _cozyHead);
+    final trousers = _woman ? const Color(0xff795e55) : _pants;
     mesh.ellipsoid(
-      CafePoint(rig.sway, .454 + bob - drop, rig.lean),
-      const CafePoint(.132, .063, .103),
+      CafePoint(rig.sway, (_woman ? .471 : .454) + bob - drop, rig.lean),
+      _woman
+          ? const CafePoint(.137, .071, .105)
+          : const CafePoint(.132, .063, .103),
       trousers,
       'trousers',
       slices: 14,
@@ -55,22 +61,23 @@ extension _CozyAvatar on CafeAvatar {
       final leg = rig.legs[s < 0 ? 0 : 1];
       final hip = leg.hip, knee = leg.knee, ankle = leg.ankle;
       final fold = rig.fold;
+      final shin = (knee - ankle).normalized;
+      final wide = _woman ? 1 - fold : 0.0;
       mesh.tube(
-        _roundedLimb(hip, knee, ankle),
+        _roundedLimb(hip, knee, ankle + shin * (.036 * wide)),
         [
           .060,
           .057 - .005 * fold,
-          .050 - .010 * fold,
-          .045 - .008 * fold,
-          .043 - .010 * fold,
-          .039 - .008 * fold,
-          .034 - .004 * fold,
+          .050 - .010 * fold + .003 * wide,
+          .045 - .008 * fold + .007 * wide,
+          .043 - .010 * fold + .010 * wide,
+          .039 - .008 * fold + .016 * wide,
+          .034 - .004 * fold + .023 * wide,
         ],
         trousers,
         'trousers',
         sides: 12,
       );
-      final shin = (knee - ankle).normalized;
       final naked = rig.bareFeet;
       final cr = math.cos(leg.roll), sr = math.sin(leg.roll);
       final cp = math.cos(leg.pitch), sp = math.sin(leg.pitch);
@@ -92,11 +99,25 @@ extension _CozyAvatar on CafeAvatar {
           ankle + shin * .038,
           ankle - shin * .009,
           ankle +
-              turn(CafePoint(0, naked ? rig.bareFootCenter.y : -.060, -.014)),
+              turn(
+                CafePoint(
+                  0,
+                  naked
+                      ? rig.bareFootCenter.y
+                      : _woman
+                      ? -.057
+                      : -.060,
+                  !naked && _woman ? .003 : -.014,
+                ),
+              ),
         ],
-        naked ? [.019, .022, .024] : [.031, .033, .034],
-        naked ? _skin : _cream,
-        naked ? 'ankle' : 'sock',
+        naked
+            ? [.019, .022, .024]
+            : _woman
+            ? [.027, .028, .029]
+            : [.031, .033, .034],
+        naked || _woman ? _skin : _cream,
+        naked || _woman ? 'ankle' : 'sock',
         sides: 10,
         caps: false,
       );
@@ -109,6 +130,8 @@ extension _CozyAvatar on CafeAvatar {
           slices: 12,
           rings: 5,
         );
+      } else if (_woman) {
+        _strapShoe(foot, s);
       } else {
         foot.ellipsoid(
           const CafePoint(0, -.091, -.025),
@@ -283,7 +306,9 @@ extension _CozyAvatar on CafeAvatar {
     );
     mesh.tube(
       _roundedLimb(sleeveStart, elbow, wrist),
-      [.046, .050, .049, .046, .043, .038, .030],
+      _woman
+          ? [.046, .049, .050, .047, .044, .035, .026]
+          : [.046, .050, .049, .046, .043, .038, .030],
       _coatColor,
       'knit.sleeve',
       sides: 12,
@@ -291,8 +316,8 @@ extension _CozyAvatar on CafeAvatar {
     final towardElbow = (elbow - wrist).normalized;
     mesh.tube(
       [wrist, wrist + towardElbow * .035],
-      [.033, .037],
-      _woman ? const Color(0xff8b9275) : const Color(0xffcdb894),
+      _woman ? [.029, .036] : [.033, .037],
+      _woman ? const Color(0xffac6d72) : const Color(0xffcdb894),
       'knit.cuff',
       sides: 12,
     );
@@ -430,6 +455,90 @@ void _cozyHand(
   );
 }
 
+void _strapShoe(_AvatarMesh foot, double side) {
+  const upper = Color(0xff743f44), edge = Color(0xff9b6267);
+  foot.ellipsoid(
+    _strapSoleCenter,
+    _strapSoleRadii,
+    const Color(0xff422d2b),
+    'shoe.sole',
+  );
+  foot.ellipsoid(
+    const CafePoint(0, -.068, .022),
+    const CafePoint(.042, .017, .049),
+    _skin,
+    'shoe.instep',
+    slices: 10,
+    rings: 4,
+  );
+  foot.ellipsoid(_strapToeCenter, _strapToeRadii, upper, 'shoe');
+  const sides = 16;
+  CafePoint rim(int i, double scale, double lift) {
+    final angle = i * math.pi * 2 / sides;
+    final t = math.cos(angle);
+    return CafePoint(
+      math.sin(angle) * .053 * scale,
+      -.081 + lift + .023 * math.pow(math.max(0, t), 3),
+      -.021 + .094 * scale * t,
+    );
+  }
+
+  for (var i = 0; i < sides; i++) {
+    final angle = (i + .5) * math.pi * 2 / sides;
+    final normal = CafePoint(math.sin(angle), .25, math.cos(angle));
+    foot.patch(
+      [
+        rim(i, 1, -.007),
+        rim(i + 1, 1, -.007),
+        rim(i + 1, 1, .006),
+        rim(i, 1, .006),
+      ],
+      upper,
+      'shoe.quarter',
+      normals: List.filled(4, normal),
+    );
+    foot.patch(
+      [
+        rim(i, 1, .006),
+        rim(i + 1, 1, .006),
+        rim(i + 1, .92, .008),
+        rim(i, .92, .008),
+      ],
+      edge,
+      'shoe.binding',
+      normals: List.filled(4, const CafePoint(0, 1, 0)),
+    );
+  }
+
+  const across = [
+    CafePoint(-.052, -.079, -.024),
+    CafePoint(-.040, -.039, -.024),
+    CafePoint(-.022, -.022, -.024),
+    CafePoint(0, -.017, -.024),
+    CafePoint(.022, -.022, -.024),
+    CafePoint(.040, -.039, -.024),
+    CafePoint(.052, -.079, -.024),
+  ];
+  const lip = CafePoint(0, 0, -.015);
+  for (var i = 0; i + 1 < across.length; i++) {
+    final normal = CafePoint((i - 2.5) * .21, 1, 0);
+    foot.patch(
+      [across[i], across[i + 1], across[i + 1] + lip, across[i] + lip],
+      upper,
+      'shoe.strap',
+      normals: List.filled(4, normal),
+    );
+  }
+  foot.ellipsoid(
+    CafePoint(side * .042, -.044, -.032),
+    const CafePoint(.007, .005, .007),
+    const Color(0xffc29b65),
+    'shoe.buckle',
+    slices: 6,
+    rings: 3,
+  );
+}
+
 void _footShadow(_AvatarMesh mesh, CafePoint ankle) {
   for (var j = 0; j < 16; j++) {
     CafePoint edge(int k) => CafePoint(
@@ -460,16 +569,19 @@ void _copyTemplate(_AvatarMesh into, List<CafeFace> source) {
 
 List<CafeFace> _makeCozyCoat({bool woman = false}) {
   final mesh = _AvatarMesh((p) => p, (n) => n);
-  final knit = woman ? _sageKnit : _knit;
+  final knit = woman ? _roseKnit : _knit;
   const rows = 8, columns = 24;
-  const low = .452, height = .428;
+  final low = woman ? .505 : .452;
+  final height = woman ? .375 : .428;
   final widths = woman
-      ? const [.151, .151, .147, .143, .149, .161, .166, .136, .066]
+      ? const [.140, .137, .135, .139, .148, .160, .165, .134, .066]
       : const [.149, .153, .151, .150, .154, .162, .166, .136, .066];
   const depths = [.099, .103, .106, .107, .111, .114, .112, .094, .057];
   CafePoint at(int row, int column) {
     final t = row / rows;
-    final opening = .029 + math.max(0, t - .54) * 1.85;
+    final opening = woman
+        ? .018 + math.max(0, t - .59) * 2.12
+        : .029 + math.max(0, t - .54) * 1.85;
     final angle = opening + (2 * math.pi - 2 * opening) * column / columns;
     final c = math.cos(angle), s = math.sin(angle);
     final facing = math.max(0.0, c);
@@ -558,8 +670,8 @@ List<CafeFace> _makeCozyCoat({bool woman = false}) {
     }
   }
   mesh.ellipsoid(
-    _p(0, .453, 0),
-    const CafePoint(.150, .017, .101),
+    _p(0, woman ? low + .002 : .453, 0),
+    CafePoint(woman ? widths.first : .150, .017, .101),
     knit,
     'knit.hem',
     slices: 20,
@@ -591,60 +703,66 @@ List<CafeFace> _makeCozyCoat({bool woman = false}) {
       'knit.collar',
       sides: 7,
     );
-    final pocket = [
-      for (var y = 0; y < 4; y++)
-        [
-          for (var x = 0; x < 4; x++)
-            surface(
-              side * (.041 + x * .027 + (y == 0 ? (1.5 - x) * .004 : 0)),
-              .502 + y * .023 + (x == 0 || x == 3 ? .002 : 0),
-              .0026,
-            ),
-        ],
-    ];
-    final pocketNormal = CafePoint(side * .26, 0, -1).normalized;
-    for (var y = 0; y < 3; y++) {
-      for (var x = 0; x < 3; x++) {
-        mesh.patch(
+    if (!woman) {
+      final pocket = [
+        for (var y = 0; y < 4; y++)
           [
-            pocket[y][x],
-            pocket[y + 1][x],
-            pocket[y + 1][x + 1],
-            pocket[y][x + 1],
+            for (var x = 0; x < 4; x++)
+              surface(
+                side * (.041 + x * .027 + (y == 0 ? (1.5 - x) * .004 : 0)),
+                .502 + y * .023 + (x == 0 || x == 3 ? .002 : 0),
+                .0026,
+              ),
           ],
-          woman ? const Color(0xff969e80) : const Color(0xffd0b895),
-          'knit.pocket',
-          normals: List.filled(4, pocketNormal),
-        );
+      ];
+      final pocketNormal = CafePoint(side * .26, 0, -1).normalized;
+      for (var y = 0; y < 3; y++) {
+        for (var x = 0; x < 3; x++) {
+          mesh.patch(
+            [
+              pocket[y][x],
+              pocket[y + 1][x],
+              pocket[y + 1][x + 1],
+              pocket[y][x + 1],
+            ],
+            const Color(0xffd0b895),
+            'knit.pocket',
+            normals: List.filled(4, pocketNormal),
+          );
+        }
       }
+      mesh.tube(
+        pocket.last,
+        List.filled(4, .0025),
+        const Color(0xffdcc8a5),
+        'knit.pocket.edge',
+        sides: 5,
+      );
     }
-    mesh.tube(
-      pocket.last,
-      List.filled(4, .0025),
-      woman ? const Color(0xffb0b597) : const Color(0xffdcc8a5),
-      'knit.pocket.edge',
-      sides: 5,
-    );
     for (var i = 0; i < 6; i++) {
       final x = side * (.024 + i * .016);
       mesh.tube(
-        [surface(x, .451, .0021), surface(x, .469, .002)],
+        [
+          surface(x, woman ? low - .001 : .451, .0021),
+          surface(x, woman ? low + .017 : .469, .002),
+        ],
         [.0011, .0011],
-        woman ? const Color(0xffb7bda0) : const Color(0xffe1d0b2),
+        woman ? const Color(0xffdba8a1) : const Color(0xffe1d0b2),
         'knit.rib',
         sides: 4,
       );
     }
   }
-  for (final y in [.665, .583, .501]) {
+  for (final y in woman ? [.661, .605, .549] : [.665, .583, .501]) {
     mesh.ellipsoid(
       surface(.014, y, .010),
       const CafePoint(.0095, .0095, .0041),
-      const Color(0xff755038),
+      woman ? const Color(0xffecd2b9) : const Color(0xff755038),
       'knit.button',
       slices: 10,
       rings: 4,
     );
+    if (woman) continue;
     for (final x in [.011, .017]) {
       mesh.ellipsoid(
         surface(x, y, .014),
@@ -813,33 +931,41 @@ List<CafeFace> _makeCozyHead({bool woman = false}) {
       normals: points.map(normal).toList(),
     );
   }
-  _cozyHair(mesh, bob: woman);
+  _cozyHair(mesh, waved: woman);
   return mesh.faces;
 }
 
-void _cozyHair(_AvatarMesh mesh, {required bool bob}) {
-  final rx = bob ? .214 : .203;
-  final ry = bob ? .215 : .211;
-  final rz = bob ? .196 : .185;
-  final hair = bob ? const Color(0xff58392b) : _hair;
+void _cozyHair(_AvatarMesh mesh, {required bool waved}) {
+  final rx = waved ? .214 : .203;
+  final ry = waved ? .215 : .211;
+  final rz = waved ? .196 : .185;
+  final hair = waved ? const Color(0xff58392b) : _hair;
   const slices = 36, rings = 9;
   CafePoint cap(int row, int column) {
     final radians = column / slices * math.pi * 2;
     final angle = math.atan2(math.sin(radians), math.cos(radians));
-    final fringe = bob
-        ? 1.13 +
-              .72 * (1 - math.cos(angle)) +
-              .40 * math.pow(math.sin(angle), 2) +
-              .10 * math.sin(angle) * math.exp(-angle.abs())
+    final fall = waved
+        ? CafeBody.ease(((angle.abs() - .65) / .84).clamp(0.0, 1.0))
+        : 0.0;
+    final tuck = waved ? math.exp(-math.pow((angle - 1.25) / .52, 2)) : 0.0;
+    final fringe = waved
+        ? 1.04 +
+              .26 * (1 - math.cos(angle)) +
+              .64 * fall -
+              .23 * tuck +
+              .14 * math.exp(-math.pow((angle - .46) / .39, 2))
         : 1.10 +
               .54 * (1 - math.cos(angle)) +
               .075 * math.exp(-math.pow((angle + .8) / .4, 2)) -
               .05 * math.exp(-math.pow((angle - .25) / .18, 2));
     final t = (row + .001) / (rings + .001) * fringe;
+    final end = CafeBody.ease(((row / rings - .50) / .50).clamp(0.0, 1.0));
+    final drop = fall * end * (1 - .56 * tuck);
+    final wave = drop * (.008 + .009 * math.sin(7 * angle + row * .68));
     return _p(
-      rx * math.sin(t) * math.sin(angle),
-      .005 + ry * math.cos(t),
-      rz * math.sin(t) * math.cos(angle),
+      (rx * math.sin(t) + wave) * math.sin(angle),
+      .005 + ry * math.cos(t) - drop * (.113 + .011 * math.cos(angle * 6)),
+      (rz * math.sin(t) + wave) * math.cos(angle),
     );
   }
 
@@ -854,7 +980,10 @@ void _cozyHair(_AvatarMesh mesh, {required bool bob}) {
   Color shade(CafePoint point) {
     final x = point.x / rx, y = (point.y - .005) / ry, z = -point.z / rz;
     final bend = x + .18 * z + .13 * (1 - y);
-    final sweep = math.pow(.5 + .5 * math.cos(18 * bend), 3);
+    final strands = waved
+        ? 19 * bend + .8 * math.sin(y * 6 + z * 1.3)
+        : 18 * bend;
+    final sweep = math.pow(.5 + .5 * math.cos(strands), 3);
     final strength = (.028 + .086 * sweep) * (.65 + .35 * y);
     return Color.lerp(hair, const Color(0xff987252), strength)!;
   }

@@ -8,9 +8,56 @@ import 'package:writing_human/cafe/cafe_view_controller.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/cafe/cafe_world.dart';
 import 'package:writing_human/cafe/cafe_yard.dart';
+import 'package:writing_human/cafe/cafe_space.dart';
 import 'package:writing_human/cafe/cafe_body.dart';
 
 void main() {
+  test('A stone lifts from the tray and lands on the saved stack', () {
+    CafeWorld yard(int count) =>
+        CafeWorld(space: CafeSpace(stackedStones: count)).linkedWorld;
+    final before = yard(1), after = yard(2);
+    const id = CafeWorld.stoneStackId;
+    const eye = CafeCamera.courtyardEntrance;
+    expect(before.objects.containsKey('garden.pagoda'), isTrue);
+    expect(before.objects['lamp.yard.stone']?.type, CafeItemType.lamp);
+    final all = before.facesForObject(id).toList();
+    List<CafeFace> shown(double t) => before
+        .presentedObjectFaces(
+          eye,
+          CafeUseFrame(id, CafeUseKind.touch, progress: t),
+        )
+        .toList();
+    final middle = shown(.50), end = shown(1);
+    expect(middle.length, all.length);
+    expect(
+      middle.where((f) => f.part != 'stone.next'),
+      orderedEquals(all.where((f) => f.part != 'stone.next')),
+    );
+    double centerY(Iterable<CafeFace> faces) {
+      final heights = faces.expand((f) => f.points).map((p) => p.y).toList();
+      return heights.reduce((a, b) => a + b) / heights.length;
+    }
+
+    final moving = middle.where((f) => f.part == 'stone.next');
+    final landed = end.where((f) => f.part == 'stone.next');
+    expect(centerY(moving), greaterThan(centerY(landed) + .06));
+    expect(
+      centerY(landed),
+      closeTo(
+        centerY(
+          after
+              .facesForObject(id)
+              .where((f) => f.part == 'stone.placed')
+              .skip(60),
+        ),
+        1e-8,
+      ),
+    );
+    expect(CafeSpace.decode(after.space.encode()).stackedStones, 2);
+    expect(CafeSpace.decode(const CafeSpace().encode()).stackedStones, 0);
+    expect(before.canStand(const CafePoint(2.8, 1.62, -6.65)), isTrue);
+  });
+
   test('The night floor survives with the observer across the bay', () async {
     final view = CafeViewController();
     addTearDown(view.dispose);
@@ -70,78 +117,85 @@ void main() {
   });
 
   test('Both soles stay grounded and stay in place when flat', () {
-    for (final barefoot in [false, true]) {
-      for (final side in [-1, 1]) {
-        double? planted;
-        for (final local in [.0, .08, .18, .25, .32, .42, .54, .58]) {
-          final phase = local + (side < 0 ? .5 : 0);
-          final a = CafeAvatar(
-            eye: CafeCamera(
-              position: CafePoint(0, 1.62, -CafeBody.gaitLength * phase),
-            ),
-            yaw: 0,
-            stride: 1,
-            phase: phase * 2 * math.pi,
-            barefoot: barefoot,
-          );
-          final foot = a.faces
-              .where((face) => face.part == (barefoot ? 'foot' : 'shoe.sole'))
-              .expand((face) => face.points)
-              .where((p) => p.x * side > 0)
-              .toList();
-          final z = foot.map((p) => p.z).reduce((a, b) => a + b) / foot.length;
-          if (local >= .18 && local <= .32) {
-            planted ??= z;
-            expect(z, closeTo(planted, .015));
+    for (final character in CafeCharacter.values) {
+      for (final barefoot in [false, true]) {
+        for (final side in [-1, 1]) {
+          double? planted;
+          for (final local in [.0, .08, .18, .25, .32, .42, .54, .58]) {
+            final phase = local + (side < 0 ? .5 : 0);
+            final a = CafeAvatar(
+              character: character,
+              eye: CafeCamera(
+                position: CafePoint(0, 1.62, -CafeBody.gaitLength * phase),
+              ),
+              yaw: 0,
+              stride: 1,
+              phase: phase * 2 * math.pi,
+              barefoot: barefoot,
+            );
+            final foot = a.faces
+                .where((face) => face.part == (barefoot ? 'foot' : 'shoe.sole'))
+                .expand((face) => face.points)
+                .where((p) => p.x * side > 0)
+                .toList();
+            final z =
+                foot.map((p) => p.z).reduce((a, b) => a + b) / foot.length;
+            if (local >= .18 && local <= .32) {
+              planted ??= z;
+              expect(z, closeTo(planted, .015));
+            }
+            expect(
+              foot.map((p) => p.y).reduce(math.min),
+              inInclusiveRange(0, .013),
+            );
           }
-          expect(
-            foot.map((p) => p.y).reduce(math.min),
-            inInclusiveRange(0, .013),
-          );
         }
       }
     }
   });
   test('Rendered feet land on the heel and leave the floor at the toes', () {
-    for (final barefoot in [false, true]) {
-      for (final side in [-1.0, 1.0]) {
-        (double, double, double) edges(double cycle) {
-          final phase = cycle + (side < 0 ? .5 : 0.0);
-          final avatar = CafeAvatar(
-            eye: const CafeCamera(position: CafePoint(0, 1.62, 0)),
-            yaw: 0,
-            phase: phase * 2 * math.pi,
-            stride: 1,
-            barefoot: barefoot,
-          );
-          final leg = avatar.skeleton.legs[side < 0 ? 0 : 1];
-          final center = avatar.origin.z + leg.ankle.z - .027;
-          final edge = barefoot ? .026 : .037;
-          final points = avatar.faces
-              .where((face) => face.part == (barefoot ? 'foot' : 'shoe.sole'))
-              .expand((face) => face.points)
-              .where((p) => p.x * side > 0);
-          final heel = points
-              .where((p) => p.z > center + edge)
-              .map((p) => p.y)
-              .reduce(math.min);
-          final toe = points
-              .where((p) => p.z < center - edge)
-              .map((p) => p.y)
-              .reduce(math.min);
-          return (heel, toe, leg.pitch);
-        }
+    for (final character in CafeCharacter.values) {
+      for (final barefoot in [false, true]) {
+        for (final side in [-1.0, 1.0]) {
+          (double, double, double) edges(double cycle) {
+            final phase = cycle + (side < 0 ? .5 : 0.0);
+            final avatar = CafeAvatar(
+              character: character,
+              eye: const CafeCamera(position: CafePoint(0, 1.62, 0)),
+              yaw: 0,
+              phase: phase * 2 * math.pi,
+              stride: 1,
+              barefoot: barefoot,
+            );
+            final leg = avatar.skeleton.legs[side < 0 ? 0 : 1];
+            final center = avatar.origin.z + leg.ankle.z - .027;
+            final edge = barefoot ? .026 : .037;
+            final points = avatar.faces
+                .where((face) => face.part == (barefoot ? 'foot' : 'shoe.sole'))
+                .expand((face) => face.points)
+                .where((p) => p.x * side > 0);
+            final heel = points
+                .where((p) => p.z > center + edge)
+                .map((p) => p.y)
+                .reduce(math.min);
+            final toe = points
+                .where((p) => p.z < center - edge)
+                .map((p) => p.y)
+                .reduce(math.min);
+            return (heel, toe, leg.pitch);
+          }
 
-        final (heelAtLanding, toesAtLanding, landingPitch) = edges(0);
-        final (heelFlat, toesFlat, _) = edges(.23);
-        final (heelAtTakeoff, toesAtTakeoff, takeoffPitch) = edges(.58);
-        expect(heelAtLanding, inInclusiveRange(0, .013));
-        expect(toesAtLanding - heelAtLanding, greaterThan(.004));
-        expect(landingPitch, greaterThan(.18));
-        expect((heelFlat - toesFlat).abs(), lessThan(.006));
-        expect(toesAtTakeoff, inInclusiveRange(0, .013));
-        expect(heelAtTakeoff - toesAtTakeoff, greaterThan(.004));
-        expect(takeoffPitch, lessThan(-.16));
+          final (heelAtLanding, toesAtLanding, landingPitch) = edges(0);
+          final (heelFlat, toesFlat, _) = edges(.23);
+          final (heelAtTakeoff, toesAtTakeoff, takeoffPitch) = edges(.58);
+          expect(heelAtLanding, inInclusiveRange(0, .013));
+          expect(toesAtLanding - heelAtLanding, greaterThan(.004));
+          expect(landingPitch, greaterThan(.18));
+          expect((heelFlat - toesFlat).abs(), lessThan(.006));
+          expect(toesAtTakeoff, inInclusiveRange(0, .013));
+          expect(heelAtTakeoff - toesAtTakeoff, greaterThan(.004));
+          expect(takeoffPitch, lessThan(-.16));
+        }
       }
     }
   });

@@ -198,6 +198,10 @@ extension CafeUseGeometry on CafeWorld {
   }) sync* {
     final obj = objects[use.id];
     if (obj == null) return;
+    if (obj.type == CafeItemType.stoneStack) {
+      yield* _presentStoneStack(use, obj.yaw);
+      return;
+    }
     final p = use.progress.clamp(0.0, 1.0);
     final wave = math.sin(p * math.pi);
     final lift = cafePropLift(use);

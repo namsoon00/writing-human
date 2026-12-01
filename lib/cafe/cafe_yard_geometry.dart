@@ -564,6 +564,7 @@ extension _FrontYardGeometry on CafeWorld {
       -6.5,
       item: (id: 'lamp.yard.meditation', label: '명상 길 황동등'),
     );
+    _stoneGarden();
     _yardCity();
     _yardCafeShell();
     for (final p in [(-7.2, -15.8), (-13.5, -5.5), (-14.1, -13.1)]) {
@@ -653,6 +654,7 @@ extension _FrontYardGeometry on CafeWorld {
         top: .018,
         thickness: .018,
         radius: .03,
+        topCellSize: .08,
       );
     }
     for (final x in [1.3, 4.1]) {

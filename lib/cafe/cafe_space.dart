@@ -43,12 +43,14 @@ enum CafeDeskPen { fountain, ballpoint, pencil }
 enum CafeCharacter { man, woman }
 
 class CafeSpace {
+  static const stoneStackLimit = 4;
   const CafeSpace({
     this.atmosphere = const CafeAtmosphere(),
     this.soundEnabled = false,
     this.focusMusicEnabled = false,
     this.home = const CafeHome(),
     this.character = CafeCharacter.man,
+    this.stackedStones = 0,
     this.poses = const {},
     this.amounts = const {},
     this.uses = const {},
@@ -73,6 +75,7 @@ class CafeSpace {
   });
   final CafeHome home;
   final CafeCharacter character;
+  final int stackedStones;
   final CafeAtmosphere atmosphere;
   final bool soundEnabled, focusMusicEnabled;
   final Map<String, CafePose> poses;
@@ -153,6 +156,7 @@ class CafeSpace {
     bool? focusMusicEnabled,
     CafeHome? home,
     CafeCharacter? character,
+    int? stackedStones,
     Map<String, CafePose>? poses,
     Map<String, int>? amounts,
     Map<String, bool>? uses,
@@ -181,6 +185,7 @@ class CafeSpace {
     focusMusicEnabled: focusMusicEnabled ?? this.focusMusicEnabled,
     home: home ?? this.home,
     character: character ?? this.character,
+    stackedStones: stackedStones ?? this.stackedStones,
     poses: poses ?? this.poses,
     amounts: amounts ?? this.amounts,
     uses: uses ?? this.uses,
@@ -213,6 +218,7 @@ class CafeSpace {
     if (focusMusicEnabled) 'focusMusicEnabled': true,
     'home': home.toJson(),
     if (character != CafeCharacter.man) 'character': character.name,
+    if (stackedStones > 0) 'stackedStones': stackedStones,
     'amounts': amounts,
     'uses': uses,
     'finishes': finishes,
@@ -241,6 +247,12 @@ class CafeSpace {
     if (j is! Map<String, dynamic> ||
         ![1, 2, 3, 4, 5, 6, 7].contains(j['version'])) {
       throw const FormatException('Invalid room data');
+    }
+    final stackedStones = j['stackedStones'] ?? 0;
+    if (stackedStones is! int ||
+        stackedStones < 0 ||
+        stackedStones > stoneStackLimit) {
+      throw const FormatException('Invalid stone stack');
     }
     final selected = j['selectedBookId'];
     if (selected != null && (selected is! String || selected.length > 256)) {
@@ -293,6 +305,7 @@ class CafeSpace {
     }
 
     return CafeSpace(
+      stackedStones: stackedStones,
       soundEnabled: j.containsKey('soundEnabled') && flag('soundEnabled'),
       focusMusicEnabled:
           j.containsKey('focusMusicEnabled') && flag('focusMusicEnabled'),

@@ -11,6 +11,7 @@ import 'cafe_atmosphere.dart';
 
 part 'cafe_courtyard.dart';
 part 'cafe_yard_geometry.dart';
+part 'cafe_stone_garden.dart';
 part 'cafe_natural_yard.dart';
 part 'cafe_interior.dart';
 part 'cafe_objects.dart';
@@ -165,6 +166,7 @@ class CafePlant {
 
 /// All geometry is in metres. The viewer stands inside the same room they visit.
 class CafeWorld {
+  static const stoneStackId = 'garden.stoneStack';
   CafeWorld({
     this.courtyard = false,
     this.space = const CafeSpace(),
@@ -802,6 +804,7 @@ class CafeWorld {
     double top = .7525,
     double thickness = .035,
     double radius = .10,
+    double topCellSize = .05,
     CafeSurface? surface = CafeSurface.oak,
     Color color = oak,
   }) {
@@ -834,7 +837,7 @@ class CafeWorld {
         bottom = ring(0, top - thickness);
     // Clip a fine regular grid to the rounded outline. Radial fans have long
     // triangles whose average depth can incorrectly cover a notebook or cup.
-    final cell = reducedDetail ? .13 : .05;
+    final cell = math.max(topCellSize, reducedDetail ? .13 : .05);
     final nx = (width / cell).ceil(), nz = (depth / cell).ceil();
     for (var ix = 0; ix < nx; ix++) {
       for (var iz = 0; iz < nz; iz++) {

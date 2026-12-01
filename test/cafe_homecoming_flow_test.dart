@@ -94,8 +94,25 @@ void main() {
     await store.save(
       Library(
         books: const [
-          Book(id: 'day', title: '날장', coverIndex: 2, paperIndex: 1),
-          Book(id: 'night', title: '저녁 노트', coverIndex: 0, paperIndex: 2),
+          Book(
+            id: 'day',
+            title: '날장',
+            coverIndex: 2,
+            paperIndex: 1,
+            shelfPlacement: (row: 1, order: 1, display: ShelfDisplay.cover),
+          ),
+          Book(
+            id: 'night',
+            title: '저녁 노트',
+            coverIndex: 0,
+            paperIndex: 2,
+            shelfPlacement: (row: 1, order: 0, display: ShelfDisplay.spine),
+          ),
+          Book(
+            id: 'notes',
+            title: '쪽지',
+            shelfPlacement: (row: 2, order: 0, display: ShelfDisplay.stack),
+          ),
         ],
         records: const [
           WritingRecord(id: 'a', bookId: 'day', title: '봄·봄'),
@@ -128,14 +145,35 @@ void main() {
     );
     await tester.pumpWidget(WritingHumanApp(store: store));
     await tester.pumpAndSettle();
-    await _room(tester);
+    await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
+    await tester.pumpAndSettle();
+    Finder shelved(String id) => find.byKey(ValueKey('shelf-book-$id'));
+    final libraryRects = {
+      for (final id in ['day', 'night', 'notes'])
+        id: tester.getRect(shelved(id)),
+    };
+    expect(libraryRects['night']!.left, lessThan(libraryRects['day']!.left));
+    expect(libraryRects['night']!.width, lessThan(libraryRects['day']!.width));
+    expect(libraryRects['day']!.bottom, lessThan(libraryRects['notes']!.top));
+    await tester.tap(find.byKey(const ValueKey('open-cafe')));
+    await tester.pumpAndSettle();
     final room = tester.widget<CafeScreen>(find.byType(CafeScreen));
     final scene = tester.widget<CafeScene>(find.byType(CafeScene)).controller;
     final camera = scene.viewCamera;
     final confirm = find.byKey(const ValueKey('cafe-confirm-notebook'));
     await tester.tap(find.byKey(const ValueKey('cafe-desk-choose-notebook')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('cafe-book-day')));
+    for (final entry in libraryRects.entries) {
+      final rect = tester.getRect(shelved(entry.key));
+      expect(rect.left, closeTo(entry.value.left, .01));
+      expect(rect.width, closeTo(entry.value.width, .01));
+      expect(rect.height, closeTo(entry.value.height, .01));
+      expect(
+        rect.top - tester.getRect(shelved('day')).top,
+        closeTo(entry.value.top - libraryRects['day']!.top, .01),
+      );
+    }
+    await tester.tap(shelved('day'));
     await tester.tap(confirm);
     await tester.pumpAndSettle();
 
@@ -144,7 +182,12 @@ void main() {
     expect(selected.controller!.text, written);
     expect(selected.style!.fontFamily, developmentSerif);
     expect(find.text('날장'), findsOneWidget);
-    expect(tester.widget<PaperBackdrop>(find.byKey(_deskKey)).coverIndex, 2);
+    final deskPaper = tester.widget<PaperBackdrop>(find.byKey(_deskKey));
+    expect(deskPaper.atDesk, isTrue);
+    expect(deskPaper.coverIndex, 2);
+    expect(deskPaper.color, paperColors[1]);
+    expect(deskPaper.grainOpacity, paperGrainOpacity[1]);
+    expect(find.byKey(const ValueKey('cafe-notebook-window')), findsNothing);
     final context = find.byKey(const ValueKey('notebook-passage-scene'));
     expect(
       find.descendant(of: context, matching: find.byType(WorkIllustration)),
@@ -179,7 +222,7 @@ void main() {
     final picker = find.byKey(const ValueKey('cafe-focus-choose-notebook'));
     await tester.tap(picker);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('cafe-book-night')));
+    await tester.tap(shelved('night'));
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(
@@ -190,11 +233,15 @@ void main() {
 
     await tester.tap(picker);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('cafe-book-night')));
+    await tester.tap(shelved('night'));
     await tester.tap(confirm);
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(field).controller!.text, '저녁에 쓴 글');
     expect(tester.widget<PaperBackdrop>(find.byKey(_deskKey)).coverIndex, 0);
+    expect(
+      tester.widget<PaperBackdrop>(find.byKey(_deskKey)).color,
+      paperColors[2],
+    );
     expect((await store.room.load()).selectedBookId, 'night');
 
     await tester.enterText(field, '저녁에 이어 쓴 글');

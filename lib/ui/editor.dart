@@ -618,7 +618,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         final overlap = widget.keyboardOverlap;
         final paperHeight = math.max(0.0, constraints.maxHeight - overlap);
         final padding = widget.cafeFocus
-            ? const EdgeInsets.fromLTRB(22, 14, 24, 14)
+            ? const EdgeInsets.fromLTRB(22, 22, 24, 14)
             : writingPagePadding(constraints.biggest);
         final writingMargins = EdgeInsets.only(
           left: padding.left,

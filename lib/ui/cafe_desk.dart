@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../cafe/cafe_atmosphere.dart';
 import '../cafe/cafe_space.dart';
+import '../data/library_controller.dart';
 import '../data/model.dart';
+import 'bookshelf.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
 
@@ -67,6 +69,7 @@ Future<CafeNotebookSelection?> chooseCafeNotebook(
   required String? selectedId,
   required int Function(Book?) coverIndexFor,
   String looseTitle = '제본 없는 노트',
+  LibraryController? library,
 }) async {
   final route = cafeDeskRoute<CafeNotebookSelection>(
     (_) => _CafeNotebookChoice(
@@ -74,6 +77,7 @@ Future<CafeNotebookSelection?> chooseCafeNotebook(
       selectedId: selectedId,
       coverIndexFor: coverIndexFor,
       looseTitle: looseTitle,
+      library: library,
     ),
   );
   final choice = await Navigator.of(context).push(route);
@@ -87,12 +91,14 @@ class _CafeNotebookChoice extends StatefulWidget {
     required this.selectedId,
     required this.coverIndexFor,
     required this.looseTitle,
+    required this.library,
   });
 
   final List<Book> books;
   final String? selectedId;
   final int Function(Book?) coverIndexFor;
   final String looseTitle;
+  final LibraryController? library;
 
   @override
   State<_CafeNotebookChoice> createState() => _CafeNotebookChoiceState();
@@ -104,6 +110,24 @@ class _CafeNotebookChoiceState extends State<_CafeNotebookChoice> {
   @override
   Widget build(BuildContext context) {
     PaperNavigationScope.maybeOf(context)?.name(context, '노트 고르기');
+    final library = widget.library;
+    return library == null
+        ? _picker(context)
+        : ListenableBuilder(
+            listenable: library,
+            builder: (context, _) => _picker(context),
+          );
+  }
+
+  Widget _picker(BuildContext context) {
+    final library = widget.library;
+    final books = library?.library.books ?? widget.books;
+    final practiceId = LibraryController.defaultPracticeBook.id;
+    final virtualPractice =
+        library?.hasPracticeHistory == true &&
+        !books.any((book) => book.id == practiceId);
+    final valid =
+        _selectedId == null || books.any((book) => book.id == _selectedId);
     return SafeArea(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -112,110 +136,26 @@ class _CafeNotebookChoiceState extends State<_CafeNotebookChoice> {
             padding: PaperLayout.headerInsets(context),
             child: const PaperPanelHeader('노트 고르기', allowWritingReturn: false),
           ),
-          const CafeDeskWindow(),
           Expanded(
-            child: CafeDesk(
-              light: true,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 640),
-                  child: GridView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 28, 16, 24),
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 204,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 16,
-                          childAspectRatio: .78,
-                        ),
-                    itemCount: widget.books.length + 1,
-                    itemBuilder: (context, index) {
-                      final book = index < widget.books.length
-                          ? widget.books[index]
-                          : null;
-                      final title = book?.title ?? widget.looseTitle;
-                      final selected = _selectedId == book?.id;
-                      void select() => setState(() => _selectedId = book?.id);
-                      return Semantics(
-                        selected: selected,
-                        button: true,
-                        label: title,
-                        onTap: select,
-                        child: ExcludeSemantics(
-                          child: Material(
-                            type: MaterialType.transparency,
-                            child: InkWell(
-                              key: ValueKey(
-                                book == null
-                                    ? 'cafe-current-writing'
-                                    : 'cafe-book-${book.id}',
-                              ),
-                              borderRadius: BorderRadius.circular(8),
-                              onTap: select,
-                              child: Column(
-                                children: [
-                                  Expanded(
-                                    child: Stack(
-                                      alignment: Alignment.topRight,
-                                      children: [
-                                        Padding(
-                                          padding: const EdgeInsets.all(4),
-                                          child: FittedBox(
-                                            child: DecoratedBox(
-                                              decoration: BoxDecoration(
-                                                border: Border.all(
-                                                  color: selected
-                                                      ? const Color(0xfffff4d8)
-                                                      : Colors.transparent,
-                                                  width: 2,
-                                                ),
-                                                borderRadius:
-                                                    BorderRadius.circular(6),
-                                              ),
-                                              child: book == null
-                                                  ? const SizedBox(
-                                                      width: 132,
-                                                      height: 180,
-                                                      child: PaperBackdrop(
-                                                        child:
-                                                            SizedBox.expand(),
-                                                      ),
-                                                    )
-                                                  : BookCover(
-                                                      title: title,
-                                                      variant: widget
-                                                          .coverIndexFor(book),
-                                                    ),
-                                            ),
-                                          ),
-                                        ),
-                                        if (selected)
-                                          const Icon(
-                                            Icons.check_circle,
-                                            color: Color(0xff4e604a),
-                                            size: 22,
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 5),
-                                    child: Text(
-                                      title,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(color: ink),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                color: Color(0xffb69476),
+                image: DecorationImage(
+                  image: AssetImage('assets/images/cafe-walnut-longgrain.jpg'),
+                  fit: BoxFit.cover,
+                  opacity: .42,
+                ),
+              ),
+              child: Bookshelf.forSelection(
+                controller: library,
+                fallbackBooks: books,
+                fallbackCoverIndex: widget.coverIndexFor,
+                selectedBookId:
+                    _selectedId ?? (virtualPractice ? practiceId : null),
+                onOpen: (book) => setState(
+                  () => _selectedId = virtualPractice && book.id == practiceId
+                      ? null
+                      : book.id,
                 ),
               ),
             ),
@@ -226,18 +166,42 @@ class _CafeNotebookChoiceState extends State<_CafeNotebookChoice> {
                 horizontal: PaperLayout.pageGutter,
               ),
               child: Center(
-                child: SizedBox(
-                  width: 370,
-                  child: FilledButton(
-                    key: const ValueKey('cafe-confirm-notebook'),
-                    onPressed: () =>
-                        Navigator.of(context).pop((bookId: _selectedId)),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                      backgroundColor: const Color(0xff4e604a),
-                      foregroundColor: Colors.white,
-                    ),
-                    child: const Text('책상에 펼치기'),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 370),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (!virtualPractice)
+                        Semantics(
+                          selected: _selectedId == null,
+                          child: TextButton.icon(
+                            key: const ValueKey('cafe-current-writing'),
+                            onPressed: () => setState(() => _selectedId = null),
+                            icon: Icon(
+                              _selectedId == null
+                                  ? Icons.check
+                                  : Icons.edit_note,
+                              size: 16,
+                            ),
+                            label: Text(widget.looseTitle),
+                          ),
+                        ),
+                      FilledButton(
+                        key: const ValueKey('cafe-confirm-notebook'),
+                        onPressed: valid
+                            ? () => Navigator.of(
+                                context,
+                              ).pop((bookId: _selectedId))
+                            : null,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                          backgroundColor: brandInk,
+                          foregroundColor: appPaper,
+                        ),
+                        child: const Text('책상에 펼치기'),
+                      ),
+                    ],
                   ),
                 ),
               ),

@@ -966,6 +966,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           animation: Listenable.merge([owner, _cafeNotebookUpdates]),
           builder: (context, _) => CafeScreen(
             books: owner.library.books,
+            notebookLibrary: owner,
             coverIndexFor: owner.coverIndexFor,
             onNotebookChanged: (bookId) {
               if (!sameOwner()) return;
@@ -1159,6 +1160,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       books: owner.library.books,
       selectedId: previous,
       coverIndexFor: owner.coverIndexFor,
+      library: owner,
     );
     if (!current() || choice == null) return;
     final bookId = choice.bookId;
@@ -2903,8 +2905,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         : c.saving
         ? '저장 중'
         : '저장됨';
-    Widget backdrop(Widget child) => PaperBackdrop(
-      key: focus ? const ValueKey('cafe-desk-scene') : null,
+    Widget backdrop(Widget child, {bool atDesk = false}) => PaperBackdrop(
+      key: atDesk ? const ValueKey('cafe-desk-scene') : null,
+      atDesk: atDesk,
       binding: book == null
           ? const BookDetailChoice(enabled: false)
           : style.bookDetails.binding,
@@ -2915,7 +2918,21 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       pagesAfter: count - index - 1,
       child: child,
     );
-    final surface = backdrop(
+    Widget frame(Widget child) => focus
+        ? ColoredBox(
+            color: paperColors[style.paperIndex],
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: writingSurfaceMaxWidth,
+                ),
+                child: child,
+              ),
+            ),
+          )
+        : backdrop(child);
+    final surface = frame(
       SafeArea(
         minimum: EdgeInsets.symmetric(horizontal: sideInset),
         maintainBottomViewPadding: true,
@@ -3023,14 +3040,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                     ),
                   ],
                 ),
-              if (focus && MediaQuery.sizeOf(context).height >= 460)
-                const CafeDeskWindow(),
               if (showExample) _firstWritingExamplePreview(style),
               Expanded(
                 key: const ValueKey('writing-surface'),
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
+                    if (focus) backdrop(const SizedBox.expand(), atDesk: true),
                     if (preview)
                       PageReadPreview(
                         key: ValueKey((currentPage.id, previewFromTop)),

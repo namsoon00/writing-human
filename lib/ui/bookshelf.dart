@@ -12,11 +12,19 @@ import 'paper.dart';
 
 Map<String, ShelfPlacement> resolveShelfPlacements(
   LibraryController controller,
+) => _resolveShelfPlacements(
+  controller.library,
+  controller.practiceBook,
+  controller.hasPracticeHistory,
+);
+
+Map<String, ShelfPlacement> _resolveShelfPlacements(
+  Library library,
+  Book practice,
+  bool hasPracticeHistory,
 ) {
-  final library = controller.library;
-  final practice = controller.practiceBook;
   final books = [
-    if (controller.hasPracticeHistory) practice,
+    if (hasPracticeHistory) practice,
     ...library.books.where((book) => book.id != practice.id),
   ];
   final placements = {for (final book in books) book.id: ?book.shelfPlacement};
@@ -61,7 +69,7 @@ int _shelfUnits(ShelfDisplay display) => switch (display) {
 class Bookshelf extends StatefulWidget {
   const Bookshelf({
     super.key,
-    required this.controller,
+    required LibraryController this.controller,
     required this.onOpen,
     required this.query,
     this.scrollController,
@@ -69,15 +77,33 @@ class Bookshelf extends StatefulWidget {
     this.selectedBookId,
     this.organizing = false,
     this.animateOpening = true,
-  });
+  }) : selecting = false,
+       fallbackBooks = const [],
+       fallbackCoverIndex = null;
 
-  final LibraryController controller;
+  const Bookshelf.forSelection({
+    super.key,
+    this.controller,
+    this.fallbackBooks = const [],
+    this.fallbackCoverIndex,
+    required this.onOpen,
+    required this.selectedBookId,
+  }) : selecting = true,
+       query = '',
+       scrollController = null,
+       writingMatches = null,
+       organizing = false,
+       animateOpening = false;
+
+  final LibraryController? controller;
+  final List<Book> fallbackBooks;
+  final int Function(Book?)? fallbackCoverIndex;
   final ValueChanged<Book> onOpen;
   final String query;
   final ScrollController? scrollController;
   final ({int count, IndexedWidgetBuilder builder})? writingMatches;
   final String? selectedBookId;
-  final bool organizing, animateOpening;
+  final bool organizing, selecting, animateOpening;
 
   @override
   State<Bookshelf> createState() => _BookshelfState();
@@ -131,9 +157,11 @@ class _BookshelfState extends State<Bookshelf>
 
   Future<void> _open(BuildContext tileContext, Book book, Widget tile) async {
     if (_pull != null) return;
+    final controller = widget.controller;
     if (widget.organizing ||
         !widget.animateOpening ||
-        !widget.controller.library.style.pageMotion ||
+        controller == null ||
+        !controller.library.style.pageMotion ||
         MediaQuery.disableAnimationsOf(context) ||
         // The app always exposes semantics on the web, even for ordinary taps.
         (!kIsWeb && MediaQuery.accessibleNavigationOf(context)) ||
@@ -178,7 +206,6 @@ class _BookshelfState extends State<Bookshelf>
     if (!mounted || _pull != pull) return;
     setState(() => _pull = null);
     if (ModalRoute.isCurrentOf(context) == false) return;
-    final controller = widget.controller;
     final current = book.id == controller.practiceBook.id
         ? controller.practiceBook
         : controller.library.books
@@ -219,13 +246,24 @@ class _BookshelfState extends State<Bookshelf>
   @override
   Widget build(BuildContext context) {
     final controller = widget.controller;
-    final library = controller.library;
-    final practice = controller.practiceBook;
+    final library = controller?.library ?? Library(books: widget.fallbackBooks);
+    final defaultPractice = LibraryController.defaultPracticeBook;
+    final practice =
+        controller?.practiceBook ??
+        library.books
+            .where((book) => book.id == defaultPractice.id)
+            .firstOrNull ??
+        defaultPractice;
     final books = {
       for (final book in library.books) book.id: book,
       practice.id: practice,
     };
-    final placements = resolveShelfPlacements(controller);
+    final placements = _resolveShelfPlacements(
+      library,
+      practice,
+      controller?.hasPracticeHistory ??
+          library.books.any((book) => book.id == practice.id),
+    );
     final term = widget.query.trim().toLowerCase();
     final ids =
         placements.keys
@@ -315,9 +353,18 @@ class _BookshelfState extends State<Bookshelf>
 
         Widget bookTile(String id, _ShelfItem item) {
           final book = books[id]!;
-          final details = controller.detailsFor(book);
+          final details =
+              controller?.detailsFor(book) ??
+              book.detailOverrides.entries.fold<BookDetailsStyle>(
+                library.style.bookDetails,
+                (style, entry) => style.withChoice(entry.key, entry.value),
+              );
           final active = library.activeBook?.id == id;
-          final variant = controller.coverIndexFor(book);
+          final variant =
+              controller?.coverIndexFor(book) ??
+              widget.fallbackCoverIndex?.call(book) ??
+              book.coverIndex ??
+              math.max(0, library.books.indexOf(book)) % 3;
           final isPractice = id == practice.id;
           final selected = widget.selectedBookId == id;
           final pulling = _pull?.id == id;
@@ -354,9 +401,12 @@ class _BookshelfState extends State<Bookshelf>
             builder: (context) {
               void onTap() => _open(context, book, tile);
               return Semantics(
-                label: '${book.title} ${widget.organizing ? '고르기' : '펼치기'}',
+                label:
+                    '${book.title} ${widget.organizing || widget.selecting ? '고르기' : '펼치기'}',
                 value: active ? '쓰던 책' : null,
-                selected: widget.organizing ? selected : null,
+                selected: widget.organizing || widget.selecting
+                    ? selected
+                    : null,
                 excludeSemantics: true,
                 button: true,
                 onTap: _pull == null ? onTap : null,
@@ -374,7 +424,12 @@ class _BookshelfState extends State<Bookshelf>
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(4),
                         border: selected
-                            ? Border.all(color: brandInk, width: 2)
+                            ? Border.all(
+                                color: widget.selecting
+                                    ? const Color(0xfff4e8ca)
+                                    : brandInk,
+                                width: 2,
+                              )
                             : null,
                       ),
                       child: Opacity(opacity: pulling ? 0 : 1, child: tile),

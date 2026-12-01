@@ -52,6 +52,7 @@ class PaperBackdrop extends StatelessWidget {
     this.pagesAfter = 0,
     this.grainOpacity = .24,
     this.outsideColor = appPaper,
+    this.atDesk = false,
   });
   final Widget child;
   final Color color, outsideColor;
@@ -59,9 +60,34 @@ class PaperBackdrop extends StatelessWidget {
   final int? coverIndex;
   final int pagesBefore, pagesAfter;
   final double grainOpacity;
+  final bool atDesk;
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
+  Widget build(BuildContext context) {
+    if (atDesk) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          IgnorePointer(
+            child: RepaintBoundary(
+              child: _DeskPaper(
+                color: color,
+                grainOpacity: grainOpacity,
+                cover: coverIndex == null
+                    ? const Color(0xff756047)
+                    : _coverColors[coverIndex!],
+                depth: pagesAfter,
+              ),
+            ),
+          ),
+          child,
+        ],
+      );
+    }
+    return _flatPage();
+  }
+
+  Widget _flatPage() => ColoredBox(
     color: outsideColor,
     child: Align(
       alignment: Alignment.topCenter,
@@ -139,6 +165,127 @@ class PaperBackdrop extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// The seated view changes the material silhouette. Text, guides and touch
+/// coordinates remain on the editor's flat layout.
+class _DeskPaper extends StatelessWidget {
+  const _DeskPaper({
+    required this.color,
+    required this.grainOpacity,
+    required this.cover,
+    required this.depth,
+  });
+  final Color color, cover;
+  final double grainOpacity;
+  final int depth;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(
+      color: Color(0xff8a6b52),
+      image: DecorationImage(
+        image: AssetImage('assets/images/cafe-walnut-longgrain.jpg'),
+        fit: BoxFit.cover,
+        opacity: .42,
+      ),
+    ),
+    child: CustomPaint(
+      painter: _DeskPaperEdges(color, cover, depth),
+      child: ClipPath(
+        clipper: const _DeskPageClip(),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: color,
+            image: paperGrain(color, grainOpacity),
+          ),
+          child: const Align(
+            alignment: Alignment.centerLeft,
+            child: SizedBox(
+              width: 21,
+              height: double.infinity,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Color(0x2e4e3523),
+                      Color(0x0f4e3523),
+                      Color(0x004e3523),
+                    ],
+                    stops: [0, .35, 1],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _DeskPageClip extends CustomClipper<Path> {
+  const _DeskPageClip();
+
+  @override
+  Path getClip(Size size) => _deskPagePath(size);
+
+  @override
+  bool shouldReclip(_DeskPageClip oldClipper) => false;
+}
+
+Path _deskPagePath(Size size) {
+  final w = size.width, h = size.height;
+  final radius = math.min(9.0, size.shortestSide * .07);
+  final far = math.min(w * .04, 15.0);
+  final near = far * .34;
+  final top = math.min(5.0, h * .13);
+  final bottom = h - math.min(9.0, h * .19);
+  return Path()
+    ..moveTo(far, top + radius)
+    ..quadraticBezierTo(far + 1, top, far + radius, top)
+    ..lineTo(w - far - radius, top)
+    ..quadraticBezierTo(w - far, top, w - far, top + radius)
+    ..lineTo(w - near, bottom - radius)
+    ..quadraticBezierTo(w - near, bottom, w - near - radius, bottom)
+    ..lineTo(near + radius, bottom)
+    ..quadraticBezierTo(near, bottom, near, bottom - radius)
+    ..close();
+}
+
+class _DeskPaperEdges extends CustomPainter {
+  const _DeskPaperEdges(this.paper, this.cover, this.depth);
+  final Color paper, cover;
+  final int depth;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.shortestSide < 32) return;
+    final page = _deskPagePath(size);
+    canvas.drawShadow(
+      page.shift(const Offset(0, 3)),
+      const Color(0x944e3523),
+      3,
+      false,
+    );
+    // A sliver of the facing page stays visible beside the fold.
+    canvas.drawPath(
+      page.shift(const Offset(-10, 1)),
+      Paint()..color = Color.lerp(paper, cover, .17)!,
+    );
+    canvas.drawPath(page.shift(const Offset(0, 6)), Paint()..color = cover);
+    final layers = depth > 12 ? 4 : 3;
+    for (var layer = layers; layer >= 1; layer--) {
+      canvas.drawPath(
+        page.shift(Offset(0, layer * 5 / layers)),
+        Paint()..color = Color.lerp(paper, cover, layer.isEven ? .22 : .33)!,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DeskPaperEdges old) =>
+      old.paper != paper || old.cover != cover || old.depth != depth;
 }
 
 DecorationImage paperGrain(Color color, double opacity) => DecorationImage(

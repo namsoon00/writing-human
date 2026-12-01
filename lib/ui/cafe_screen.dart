@@ -12,6 +12,7 @@ import '../cafe/cafe_space.dart';
 import '../cafe/cafe_home.dart';
 import 'cafe_ritual.dart';
 import '../cafe/cafe_view_controller.dart';
+import '../data/library_controller.dart';
 import '../data/model.dart';
 import 'cafe_scene.dart';
 import 'cafe_desk.dart';
@@ -46,6 +47,7 @@ class CafeScreen extends StatefulWidget {
     this.deskInk = 0,
     this.showWritingReturn = true,
     this.coverIndexFor,
+    this.notebookLibrary,
     this.onNotebookChanged,
     this.canResumeWriting,
   });
@@ -62,6 +64,7 @@ class CafeScreen extends StatefulWidget {
   onTranscribe;
   final List<Book> books;
   final int Function(Book?)? coverIndexFor;
+  final LibraryController? notebookLibrary;
   final ValueChanged<String?>? onNotebookChanged;
   final bool Function(String? bookId, CafeSentence? source, bool allowLegacy)?
   canResumeWriting;
@@ -2087,6 +2090,7 @@ class _CafeScreenState extends State<CafeScreen> {
         books: widget.books,
         selectedId: bookId,
         looseTitle: widget.currentWritingLabel,
+        library: widget.notebookLibrary,
         coverIndexFor:
             widget.coverIndexFor ??
             (book) =>

@@ -102,9 +102,7 @@ Future<void> settleSourceSheets(WidgetTester tester) async {
 }
 
 Future<void> openOriginalRegistration(WidgetTester tester) async {
-  final add = find.byKey(const ValueKey('original-list-register'));
-  if (add.evaluate().isEmpty) await showOriginalList(tester);
-  await tester.tap(add);
+  await tester.tap(find.byKey(const ValueKey('original-list-register')));
   await tester.pumpAndSettle();
 }
 
@@ -112,12 +110,6 @@ Future<void> showOriginalList(WidgetTester tester) async {
   final back = find.byTooltip('원문 목록');
   if (back.evaluate().isNotEmpty) {
     await tester.tap(back);
-    await tester.pumpAndSettle();
-  }
-  final saved = find.widgetWithText(ChoiceChip, '담은 원문');
-  if (saved.evaluate().isNotEmpty &&
-      !tester.widget<ChoiceChip>(saved).selected) {
-    await tester.tap(saved);
     await tester.pumpAndSettle();
   }
 }
@@ -796,7 +788,8 @@ void main() {
       await open(tester, store, FakeIntake());
       await tester.tap(place);
       await tester.pumpAndSettle();
-      expect(readingText, findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('remove')));
+      await tester.pumpAndSettle();
 
       Future<void> askToDelete() async {
         await tester.tap(find.byTooltip('원문 더 보기'));
@@ -2198,7 +2191,6 @@ void main() {
       final field = find.byKey(const ValueKey('original-reflection-input'));
       await tester.tap(place);
       await tester.pumpAndSettle();
-      await showOriginalList(tester);
       await tester.tap(find.byKey(const ValueKey('o')));
       await tester.pumpAndSettle();
       expect(find.text('첫 원문'), findsOneWidget);
@@ -2247,7 +2239,6 @@ void main() {
 
       await tester.tap(place);
       await tester.pumpAndSettle();
-      await showOriginalList(tester);
       await tester.tap(find.byKey(const ValueKey('o')));
       await tester.pumpAndSettle();
       await tester.tap(find.text(note).hitTestable().last);
@@ -2322,7 +2313,6 @@ void main() {
       expect(writingPaper.color, paperColors[3]);
       await tester.tap(place);
       await tester.pumpAndSettle();
-      await showOriginalList(tester);
       final surface = find.byKey(const ValueKey('source-paper'));
       final paper = tester.widget<PaperBackdrop>(
         find.descendant(of: surface, matching: find.byType(PaperBackdrop)),
@@ -2458,7 +2448,6 @@ void main() {
     await open(tester, store, FakeIntake());
     await tester.tap(place);
     await tester.pumpAndSettle();
-    await showOriginalList(tester);
     expect(find.text('기록에 있던 원문'), findsOneWidget);
     expect(find.text('줄에 붙인 원문'), findsOneWidget);
     expect(find.text('책 · 24쪽'), findsOneWidget);
@@ -2604,7 +2593,6 @@ void main() {
       await settleSourceSheets(tester);
       await tester.tap(place.hitTestable());
       await tester.pumpAndSettle();
-      await showOriginalList(tester);
       await tester.tap(
         find.byKey(ValueKey(store.data.activeRecord!.originals.single.id)),
       );
@@ -2764,11 +2752,8 @@ void main() {
     final writingArea = tester.getRect(bodyField);
     await tester.tap(place);
     await tester.pumpAndSettle();
-    await showOriginalList(tester);
-    final row = find.byType(OriginalListItem).first;
-    await tester.ensureVisible(row);
-    await tester.pumpAndSettle();
-    await tester.tap(row);
+    expect(readingText, findsNothing);
+    await tester.tap(find.byType(OriginalListItem).first);
     await tester.pumpAndSettle();
     expect(readingText, findsOneWidget);
     final scrollView = find.ancestor(
@@ -3222,7 +3207,8 @@ void main() {
       await open(tester, store, FakeIntake());
       await tester.tap(place);
       await tester.pumpAndSettle();
-      expect(readingText, findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('o')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('원문 더 보기'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('필사 위치 고르기'));
@@ -3328,9 +3314,11 @@ void main() {
     await tester.tap(place);
     await tester.pumpAndSettle();
     final savedList = tester.widget<SourceReading>(reading);
-    expect(savedList.initialOriginalId, original.id);
+    expect(savedList.initialOriginalId, isNull);
     expect(savedList.match?.original.id, original.id);
     expect(savedList.match?.start, anchor + repeated.length);
+    await tester.tap(find.byKey(const ValueKey('o')));
+    await tester.pumpAndSettle();
     expect(readingText, findsOneWidget);
     await tester.tap(find.text('이전에 남긴 생각'));
     await tester.pumpAndSettle();
@@ -3344,6 +3332,8 @@ void main() {
     final reflection = store.data.activeRecord!.originals.single.reflection;
     expect(reflection?.text, note);
     expect(reflection?.mark, isNull);
+    await tester.tap(closeIn(reading));
+    await tester.pumpAndSettle();
     await tester.tap(closeIn(reading));
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(bodyField).controller, same(input));
@@ -4174,7 +4164,6 @@ void main() {
     await open(tester, store, FakeIntake());
     await tester.tap(place);
     await tester.pumpAndSettle();
-    await showOriginalList(tester);
     await tester.tap(find.text('밑칠만 보기'));
     await tester.pumpAndSettle();
     expect(find.text('정오의 종소리가 들렸다.'), findsNothing);

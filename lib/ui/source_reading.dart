@@ -11,8 +11,6 @@ import '../source/original_scene.dart';
 import '../source/work_illustrations.dart';
 import '../source/originals.dart';
 import '../source/photo_lines.dart';
-import '../source/source_recommendations.dart';
-import 'catalog_work_row.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
 import 'original_edit.dart';
@@ -34,10 +32,6 @@ class SourceReading extends StatefulWidget {
     required this.transcribeLabel,
     this.match,
     this.initialOriginalId,
-    this.initialSnapshot,
-    this.recommendations = const [],
-    this.startWithRecommendations = false,
-    this.onRecommendedWork,
     this.revealOriginalId,
     this.bookTitle,
     this.previousCitations = const [],
@@ -58,11 +52,6 @@ class SourceReading extends StatefulWidget {
   final String transcribeLabel;
   final OriginalMatch? match;
   final String? initialOriginalId, revealOriginalId, bookTitle;
-  final RegisteredOriginal? initialSnapshot;
-  final List<SourceRecommendation> recommendations;
-  final bool startWithRecommendations;
-  final Future<RegisteredOriginal?> Function(SourceRecommendation)?
-  onRecommendedWork;
   final List<String> previousCitations;
   final WritingStyle style;
   final Future<RegisteredOriginal?> Function()? onRegister;
@@ -89,8 +78,6 @@ class SourceReading extends StatefulWidget {
 
 class _SourceReadingState extends State<SourceReading> {
   late String? selectedId = widget.initialOriginalId;
-  late bool _showRecommendations = widget.startWithRecommendations;
-  late bool _readingSnapshot = widget.initialSnapshot != null;
   late String? _recentlySavedId = widget.revealOriginalId;
   final searchField = TextEditingController();
   final _listScroll = ScrollController();
@@ -154,8 +141,7 @@ class _SourceReadingState extends State<SourceReading> {
   void _showList() {
     final restoreScrollOffset = _openedFromList;
     setState(() {
-      _readingId = _readingSnapshot ? null : selectedId;
-      _readingSnapshot = false;
+      _readingId = selectedId;
       _openedFromList = false;
       if (markedOnly &&
           !widget.originals.any(
@@ -172,17 +158,14 @@ class _SourceReadingState extends State<SourceReading> {
     });
   }
 
-  Future<void> _register([SourceRecommendation? work]) async {
+  Future<void> _register() async {
     searchFocus.unfocus();
-    final registered = work == null
-        ? await widget.onRegister!()
-        : await widget.onRecommendedWork!(work);
+    final registered = await widget.onRegister!();
     if (!mounted || registered == null) return;
     searchField.clear();
     setState(() {
       query = '';
       markedOnly = false;
-      _showRecommendations = false;
       _recentlySavedId = registered.id;
     });
     if (_listScroll.hasClients) _listScroll.jumpTo(0);
@@ -457,39 +440,9 @@ class _SourceReadingState extends State<SourceReading> {
     ),
   );
 
-  Widget _recommendationList() {
-    if (widget.recommendations.isEmpty) {
-      return ListView(
-        children: const [
-          Padding(
-            padding: EdgeInsets.symmetric(vertical: 16),
-            child: Text('위의 담기에서 다른 작품을 찾아볼 수 있어요.'),
-          ),
-        ],
-      );
-    }
-    return ListView(
-      key: const PageStorageKey('recommended-original-list'),
-      children: [
-        for (final work in widget.recommendations)
-          CatalogWorkRow(
-            key: ValueKey('recommended-original-${work.key}'),
-            title: work.title,
-            subtitle: work.author,
-            illustration: work.illustration,
-            onTap: widget.onRecommendedWork == null
-                ? null
-                : () => _register(work),
-          ),
-      ],
-    );
-  }
-
   Widget _readingActions(RegisteredOriginal original) {
-    final transcribe = _readingSnapshot ? null : widget.onTranscribe;
-    final writing = _readingSnapshot
-        ? null
-        : widget.writingLocations[original.id]?.passage;
+    final transcribe = widget.onTranscribe;
+    final writing = widget.writingLocations[original.id]?.passage;
     final resume = original.canTranscribe && widget.onOpenWriting != null
         ? writing
         : null;
@@ -567,9 +520,9 @@ class _SourceReadingState extends State<SourceReading> {
 
   @override
   Widget build(BuildContext context) {
-    final original = _readingSnapshot
-        ? widget.initialSnapshot
-        : widget.originals.where((item) => item.id == selectedId).firstOrNull;
+    final original = widget.originals
+        .where((item) => item.id == selectedId)
+        .firstOrNull;
     final previousMatch = widget.match;
     final match =
         previousMatch != null &&
@@ -578,12 +531,7 @@ class _SourceReadingState extends State<SourceReading> {
         ? previousMatch
         : null;
     final reflection = original?.reflection;
-    final showRecommendations = original == null && _showRecommendations;
-    final showTabs =
-        original == null &&
-        (widget.startWithRecommendations || widget.recommendations.isNotEmpty);
-    final searching =
-        original == null && !showRecommendations && widget.originals.isNotEmpty;
+    final searching = original == null && widget.originals.isNotEmpty;
     final pattern = searching ? originalSearchPattern(query) : null;
     final bookTitle = widget.bookTitle?.trim() ?? '';
     final scopedOriginals = markedOnly
@@ -667,8 +615,7 @@ class _SourceReadingState extends State<SourceReading> {
                         onOpenPhoto: original.photoId == null || saving
                             ? null
                             : () => _showPhoto(original),
-                        onAddCitation:
-                            _readingSnapshot || widget.onEdit == null || saving
+                        onAddCitation: widget.onEdit == null || saving
                             ? null
                             : () => _editOriginal(original, originalPanelColor),
                       ),
@@ -689,7 +636,7 @@ class _SourceReadingState extends State<SourceReading> {
       }
     }
 
-    final resume = original == null || _readingSnapshot
+    final resume = original == null
         ? null
         : widget.writingLocations[original.id]?.passage;
     final resumesOrigin =
@@ -697,13 +644,12 @@ class _SourceReadingState extends State<SourceReading> {
         resume.page.id ==
             PaperNavigationScope.maybeOf(context)?.currentWritingPageId?.call();
     final navigation = PaperNavigationScope.maybeOf(context);
-    final listTitle = showTabs ? '원문' : '원문 목록';
     navigation?.name(
       context,
       _choosingPosition
           ? '필사 위치'
           : original == null
-          ? listTitle
+          ? '원문 목록'
           : '원문',
     );
     final registrationHeader = original == null && widget.onRegister != null;
@@ -736,7 +682,7 @@ class _SourceReadingState extends State<SourceReading> {
           color: panel,
           header: registrationHeader
               ? PaperTitledActionHeader(
-                  title: listTitle,
+                  title: '원문 목록',
                   leading: backButton,
                   actionLabel: '담기',
                   actionName: '원문 담기',
@@ -770,13 +716,12 @@ class _SourceReadingState extends State<SourceReading> {
                                     original.citation.trim().isNotEmpty
                               ? original.citation
                               : original == null
-                              ? listTitle
+                              ? '원문 목록'
                               : '원문',
                           fontSize: PaperLayout.screenTitleSize,
                         ),
                       ),
                       if (original != null &&
-                          !_readingSnapshot &&
                           !editing &&
                           !_choosingPosition &&
                           (widget.onSetPosition != null ||
@@ -817,30 +762,6 @@ class _SourceReadingState extends State<SourceReading> {
                       if (registrationHeader && showWritingReturn)
                         const PaperWritingReturn(),
                     ],
-                  ),
-                if (showTabs)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Wrap(
-                      spacing: 8,
-                      children: [
-                        for (final (label, recommended) in [
-                          ('추천 원문', true),
-                          ('담은 원문', false),
-                        ])
-                          ChoiceChip(
-                            label: Text(label),
-                            selected: _showRecommendations == recommended,
-                            onSelected: (selected) {
-                              if (!selected) return;
-                              searchFocus.unfocus();
-                              setState(
-                                () => _showRecommendations = recommended,
-                              );
-                            },
-                          ),
-                      ],
-                    ),
                   ),
                 if (searching) ...[
                   const SizedBox(height: 10),
@@ -935,8 +856,6 @@ class _SourceReadingState extends State<SourceReading> {
                                   child: originalText!,
                                 ),
                         )
-                      : showRecommendations
-                      ? _recommendationList()
                       : widget.originals.isEmpty
                       ? _emptyLibrary()
                       : CustomScrollView(
@@ -1016,7 +935,6 @@ class _SourceReadingState extends State<SourceReading> {
                         ),
                 ),
                 if (original != null &&
-                    !_readingSnapshot &&
                     original.photoId != null &&
                     !original.canTranscribe &&
                     widget.onExtractPhoto != null &&

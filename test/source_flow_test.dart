@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:writing_human/ui/catalog_work_row.dart';
 import 'package:writing_human/ui/ink_mark.dart';
 import 'package:writing_human/ui/paper_palette.dart';
 import 'package:writing_human/ui/source_import_sheet.dart';
@@ -96,9 +95,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(reading, findsOneWidget);
       expect(sourceField, findsNothing);
-      final recommended = find.widgetWithText(ChoiceChip, '추천 원문');
-      expect(tester.widget<ChoiceChip>(recommended).selected, isTrue);
-      expect(find.byType(CatalogWorkRow), findsNWidgets(3));
+      expect(find.text('원문 목록').hitTestable(), findsOneWidget);
       expect(find.text('새 원문 찾기'), findsNothing);
       final add = find.byKey(const ValueKey('original-list-register'));
       expect(add.hitTestable(), findsOneWidget);
@@ -137,7 +134,7 @@ void main() {
   );
 
   testWidgets(
-    'The footer reads the linked original and returns to the same paper',
+    'The footer always opens the list and the quote opens the current original',
     (tester) async {
       const first = RegisteredOriginal('guided', '햇빛이 책장에 내려앉았다.');
       const second = RegisteredOriginal('other', '정오에 종소리가 울렸다.');
@@ -180,19 +177,6 @@ void main() {
 
       await tester.tap(place);
       await tester.pumpAndSettle();
-      expect(
-        tester.widget<Text>(readingText).textSpan!.toPlainText(),
-        first.text,
-      );
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(tester.widget<TextField>(bodyField).controller, same(input));
-      expect(input.value, before);
-
-      await tester.tap(place);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('원문 목록'));
-      await tester.pumpAndSettle();
       expect(readingText, findsNothing);
       expect(find.text(first.text).hitTestable(), findsOneWidget);
       expect(find.byKey(const ValueKey('other')).hitTestable(), findsOneWidget);
@@ -216,8 +200,7 @@ void main() {
 
       await tester.tap(place);
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('원문 목록'));
-      await tester.pumpAndSettle();
+      expect(readingText, findsNothing);
       await tester.tap(find.byKey(const ValueKey('original-list-register')));
       await tester.pumpAndSettle();
       expect(find.text('직접 쓰기').hitTestable(), findsOneWidget);
@@ -225,53 +208,6 @@ void main() {
       expect(store.writes, writes);
     },
   );
-
-  testWidgets('The footer opens a preserved copy outside the saved list', (
-    tester,
-  ) async {
-    const historicalText = '당시 읽고 옮기던 원문';
-    const historical = RegisteredOriginal('archived', historicalText);
-    const later = RegisteredOriginal('archived', '나중에 바꾼 목록 원문');
-    final store = MemoryStore()
-      ..data = const Library(
-        books: [
-          Book(id: 'b', title: '노트', originals: [later]),
-        ],
-        records: [WritingRecord(id: 'r', bookId: 'b', title: '기록')],
-        pages: [
-          WritingPage(
-            id: 'p',
-            recordId: 'r',
-            number: 1,
-            passages: [
-              PagePassage(
-                id: 'link',
-                start: 0,
-                source: historicalText,
-                original: historical,
-                attached: true,
-              ),
-            ],
-          ),
-        ],
-        activePageId: 'p',
-        writing: true,
-      );
-    await open(tester, store, FakeIntake());
-    await tester.tap(place);
-    await tester.pumpAndSettle();
-    String readingBody() =>
-        tester.widget<Text>(readingText).textSpan!.toPlainText();
-    expect(readingBody(), historical.text);
-    expect(find.byTooltip('원문 더 보기'), findsNothing);
-
-    await tester.tap(find.byTooltip('원문 목록'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(later.text));
-    await tester.pumpAndSettle();
-    expect(readingBody(), later.text);
-    expect(store.writes, 0);
-  });
 
   testWidgets('Close and system back protect an edited original draft', (
     tester,

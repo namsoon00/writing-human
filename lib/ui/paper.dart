@@ -73,10 +73,7 @@ class PaperBackdrop extends StatelessWidget {
               child: _DeskPaper(
                 color: color,
                 grainOpacity: grainOpacity,
-                cover: coverIndex == null
-                    ? const Color(0xff756047)
-                    : _coverColors[coverIndex!],
-                depth: pagesAfter,
+                coverIndex: coverIndex,
               ),
             ),
           ),
@@ -167,125 +164,226 @@ class PaperBackdrop extends StatelessWidget {
   );
 }
 
-/// The seated view changes the material silhouette. Text, guides and touch
-/// coordinates remain on the editor's flat layout.
+/// The notebook photo keeps its edges at a stable scale while the writing area
+/// stretches. The actual editor and its touch coordinates remain independent.
 class _DeskPaper extends StatelessWidget {
   const _DeskPaper({
     required this.color,
     required this.grainOpacity,
-    required this.cover,
-    required this.depth,
+    required this.coverIndex,
   });
-  final Color color, cover;
+  final Color color;
   final double grainOpacity;
-  final int depth;
+  final int? coverIndex;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
-      color: Color(0xff8a6b52),
-      image: DecorationImage(
-        image: AssetImage('assets/images/cafe-walnut-longgrain.jpg'),
-        fit: BoxFit.cover,
-        opacity: .42,
-      ),
-    ),
-    child: CustomPaint(
-      painter: _DeskPaperEdges(color, cover, depth),
-      child: ClipPath(
-        clipper: const _DeskPageClip(),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: color,
-            image: paperGrain(color, grainOpacity),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final layout = _DeskPhotoLayout(constraints.biggest);
+      final cover = coverIndex;
+      if (cover == null) {
+        final margins = layout.writingMargins;
+        return DecoratedBox(
+          decoration: const BoxDecoration(
+            color: Color(0xff654831),
+            image: DecorationImage(
+              image: AssetImage('assets/images/cafe-walnut-longgrain.jpg'),
+              fit: BoxFit.cover,
+              opacity: .76,
+            ),
           ),
-          child: const Align(
-            alignment: Alignment.centerLeft,
-            child: SizedBox(
-              width: 21,
-              height: double.infinity,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              15,
+              margins.top - 18,
+              15,
+              margins.bottom - 17,
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: color,
+                image: paperGrain(color, grainOpacity),
+                border: Border.all(color: const Color(0xffbaab94), width: .5),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x801e130e),
+                    blurRadius: 8,
+                    offset: Offset(1, 4),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: const Color(0xff624638),
+              image: layout.photo(),
+            ),
+          ),
+          ClipPath(
+            clipper: _DeskMaterialClipper(layout, cover: true),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                image: layout.photo(_materialTone(_coverColors[cover], 70)),
+              ),
+            ),
+          ),
+          ClipPath(
+            clipper: _DeskMaterialClipper(layout),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                image: layout.photo(
+                  _materialTone(
+                    Color.lerp(color, const Color(0xff99826c), .06)!,
+                    212,
+                  ),
+                ),
+              ),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Color(0x2e4e3523),
-                      Color(0x0f4e3523),
-                      Color(0x004e3523),
-                    ],
-                    stops: [0, .35, 1],
-                  ),
+                  image: paperGrain(color, grainOpacity * .40),
                 ),
               ),
             ),
           ),
-        ),
-      ),
-    ),
+        ],
+      );
+    },
   );
 }
 
-class _DeskPageClip extends CustomClipper<Path> {
-  const _DeskPageClip();
-
-  @override
-  Path getClip(Size size) => _deskPagePath(size);
-
-  @override
-  bool shouldReclip(_DeskPageClip oldClipper) => false;
+ColorFilter _materialTone(Color color, double reference) {
+  // Map the photograph's local brightness to the chosen material's color.
+  const red = .228, green = .478, blue = .124;
+  final neutral = reference * (red + green + blue);
+  return ColorFilter.matrix([
+    red,
+    green,
+    blue,
+    0,
+    color.r * 255 - neutral,
+    red,
+    green,
+    blue,
+    0,
+    color.g * 255 - neutral,
+    red,
+    green,
+    blue,
+    0,
+    color.b * 255 - neutral,
+    0,
+    0,
+    0,
+    1,
+    0,
+  ]);
 }
 
-Path _deskPagePath(Size size) {
-  final w = size.width, h = size.height;
-  final radius = math.min(9.0, size.shortestSide * .07);
-  final far = math.min(w * .04, 15.0);
-  final near = far * .34;
-  final top = math.min(5.0, h * .13);
-  final bottom = h - math.min(9.0, h * .19);
-  return Path()
-    ..moveTo(far, top + radius)
-    ..quadraticBezierTo(far + 1, top, far + radius, top)
-    ..lineTo(w - far - radius, top)
-    ..quadraticBezierTo(w - far, top, w - far, top + radius)
-    ..lineTo(w - near, bottom - radius)
-    ..quadraticBezierTo(w - near, bottom, w - near - radius, bottom)
-    ..lineTo(near + radius, bottom)
-    ..quadraticBezierTo(near, bottom, near, bottom - radius)
-    ..close();
-}
+EdgeInsets cafePageWritingPadding(Size size) =>
+    _DeskPhotoLayout(Size(size.width + 24, size.height)).writingMargins;
 
-class _DeskPaperEdges extends CustomPainter {
-  const _DeskPaperEdges(this.paper, this.cover, this.depth);
-  final Color paper, cover;
-  final int depth;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.shortestSide < 32) return;
-    final page = _deskPagePath(size);
-    canvas.drawShadow(
-      page.shift(const Offset(0, 3)),
-      const Color(0x944e3523),
-      3,
-      false,
-    );
-    // A sliver of the facing page stays visible beside the fold.
-    canvas.drawPath(
-      page.shift(const Offset(-10, 1)),
-      Paint()..color = Color.lerp(paper, cover, .17)!,
-    );
-    canvas.drawPath(page.shift(const Offset(0, 6)), Paint()..color = cover);
-    final layers = depth > 12 ? 4 : 3;
-    for (var layer = layers; layer >= 1; layer--) {
-      canvas.drawPath(
-        page.shift(Offset(0, layer * 5 / layers)),
-        Paint()..color = Color.lerp(paper, cover, layer.isEven ? .22 : .33)!,
+class _DeskPhotoLayout {
+  _DeskPhotoLayout(this.size)
+    : scale = math.max(
+        2.48,
+        math.max(941 / math.max(1, size.width), 590 / math.max(1, size.height)),
       );
+  final Size size;
+  final double scale;
+  static const _imageSize = Size(941, 1672);
+  static const _stretch = Rect.fromLTRB(56, 195, 813, 1455);
+
+  DecorationImage photo([ColorFilter? filter]) => DecorationImage(
+    image: const AssetImage('assets/images/cafe-open-notebook.webp'),
+    fit: BoxFit.fill,
+    scale: scale,
+    centerSlice: Rect.fromLTRB(
+      _stretch.left / scale,
+      _stretch.top / scale,
+      _stretch.right / scale,
+      _stretch.bottom / scale,
+    ),
+    colorFilter: filter,
+    filterQuality: FilterQuality.medium,
+  );
+
+  double _position(
+    double value,
+    double start,
+    double end,
+    double image,
+    double target,
+  ) {
+    if (value <= start) return value / scale;
+    if (value >= end) return target - (image - value) / scale;
+    final stretchWidth = target - (image + start - end) / scale;
+    return start / scale + (value - start) / (end - start) * stretchWidth;
+  }
+
+  double x(double value) => _position(
+    value,
+    _stretch.left,
+    _stretch.right,
+    _imageSize.width,
+    size.width,
+  );
+  double y(double value) => _position(
+    value,
+    _stretch.top,
+    _stretch.bottom,
+    _imageSize.height,
+    size.height,
+  );
+
+  EdgeInsets get writingMargins => EdgeInsets.fromLTRB(
+    size.width < 350 ? 25 : 32,
+    y(161) + (size.height < 350 ? 12 : 18),
+    size.width - x(866) + 9,
+    size.height - y(1480) + 10,
+  );
+}
+
+class _DeskMaterialClipper extends CustomClipper<Path> {
+  const _DeskMaterialClipper(this.layout, {this.cover = false});
+  final _DeskPhotoLayout layout;
+  final bool cover;
+
+  @override
+  Path getClip(Size size) {
+    final x = layout.x, y = layout.y;
+    // Trace the photographed materials in source coordinates so the seams and
+    // highlights stay attached to each material at each aspect ratio.
+    if (cover) {
+      return Path()
+        ..moveTo(x(0), y(145))
+        ..cubicTo(x(176), y(135), x(605), y(129), x(846), y(139))
+        ..quadraticBezierTo(x(900), y(139), x(903), y(171))
+        ..cubicTo(x(900), y(535), x(919), y(1190), x(911), y(1485))
+        ..quadraticBezierTo(x(912), y(1530), x(865), y(1527))
+        ..lineTo(x(0), y(1527))
+        ..close();
     }
+    return Path()
+      ..moveTo(x(0), y(144))
+      ..lineTo(x(23), y(159))
+      ..cubicTo(x(111), y(136), x(626), y(139), x(826), y(146))
+      ..quadraticBezierTo(x(882), y(149), x(887), y(184))
+      ..cubicTo(x(883), y(536), x(901), y(1200), x(899), y(1480))
+      ..quadraticBezierTo(x(894), y(1512), x(859), y(1515))
+      ..cubicTo(x(634), y(1511), x(194), y(1509), x(25), y(1508))
+      ..lineTo(x(0), y(1501))
+      ..close();
   }
 
   @override
-  bool shouldRepaint(_DeskPaperEdges old) =>
-      old.paper != paper || old.cover != cover || old.depth != depth;
+  bool shouldReclip(_DeskMaterialClipper old) =>
+      cover != old.cover || old.layout.size != layout.size;
 }
 
 DecorationImage paperGrain(Color color, double opacity) => DecorationImage(

@@ -143,19 +143,32 @@ class _CafeNotebookChoiceState extends State<_CafeNotebookChoice> {
                 image: DecorationImage(
                   image: AssetImage('assets/images/cafe-walnut-longgrain.jpg'),
                   fit: BoxFit.cover,
-                  opacity: .42,
+                  opacity: .78,
                 ),
               ),
-              child: Bookshelf.forSelection(
-                controller: library,
-                fallbackBooks: books,
-                fallbackCoverIndex: widget.coverIndexFor,
-                selectedBookId:
-                    _selectedId ?? (virtualPractice ? practiceId : null),
-                onOpen: (book) => setState(
-                  () => _selectedId = virtualPractice && book.id == practiceId
-                      ? null
-                      : book.id,
+              child: DecoratedBox(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Color(0x832a160e),
+                      Color(0x19563828),
+                      Color(0x10563828),
+                      Color(0x8425150e),
+                    ],
+                    stops: [0, .15, .77, 1],
+                  ),
+                ),
+                child: Bookshelf.forSelection(
+                  controller: library,
+                  fallbackBooks: books,
+                  fallbackCoverIndex: widget.coverIndexFor,
+                  selectedBookId:
+                      _selectedId ?? (virtualPractice ? practiceId : null),
+                  onOpen: (book) => setState(
+                    () => _selectedId = virtualPractice && book.id == practiceId
+                        ? null
+                        : book.id,
+                  ),
                 ),
               ),
             ),

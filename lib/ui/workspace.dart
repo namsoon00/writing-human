@@ -3045,8 +3045,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 key: const ValueKey('writing-surface'),
                 child: Stack(
                   fit: StackFit.expand,
+                  clipBehavior: focus ? Clip.none : Clip.hardEdge,
                   children: [
-                    if (focus) backdrop(const SizedBox.expand(), atDesk: true),
+                    if (focus)
+                      Positioned.fill(
+                        left: -12,
+                        right: -12,
+                        child: backdrop(const SizedBox.expand(), atDesk: true),
+                      ),
                     if (preview)
                       PageReadPreview(
                         key: ValueKey((currentPage.id, previewFromTop)),

@@ -470,6 +470,7 @@ class _BookshelfState extends State<Bookshelf>
                       width: width,
                       child: _WalnutShelf(
                         minimumHeight: row.featured ? 0 : bookHeight + 17,
+                        inCabinet: widget.selecting,
                         child: Row(
                           mainAxisAlignment: row.featured
                               ? MainAxisAlignment.center
@@ -612,19 +613,33 @@ class _ShelfSpine extends StatelessWidget {
 const _walnutAsset = 'assets/images/cafe-walnut-longgrain.jpg';
 
 class _WalnutBoard extends StatelessWidget {
-  const _WalnutBoard();
+  const _WalnutBoard({required this.inCabinet});
+  final bool inCabinet;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(2),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x304e3625),
-          blurRadius: 4,
-          offset: Offset(0, 2),
-        ),
-      ],
+      boxShadow: inCabinet
+          ? const [
+              BoxShadow(
+                color: Color(0x9525140d),
+                blurRadius: 3,
+                offset: Offset(0, 2),
+              ),
+              BoxShadow(
+                color: Color(0x5725140d),
+                blurRadius: 12,
+                offset: Offset(0, 6),
+              ),
+            ]
+          : const [
+              BoxShadow(
+                color: Color(0x304e3625),
+                blurRadius: 4,
+                offset: Offset(0, 2),
+              ),
+            ],
     ),
     child: ClipRRect(
       borderRadius: BorderRadius.circular(2),
@@ -643,18 +658,30 @@ class _WalnutBoard extends StatelessWidget {
                 cacheWidth: 700,
               ),
             ),
-            const DecoratedBox(
+            DecoratedBox(
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0x3dffedda),
-                    Color(0x0cffe4bb),
-                    Color(0x46230e08),
-                  ],
-                  stops: [0, .35, 1],
-                ),
+                gradient: inCabinet
+                    ? const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Color(0x8de6c2a0),
+                          Color(0x24f3d3ae),
+                          Color(0x5423110a),
+                          Color(0x9223110a),
+                        ],
+                        stops: [0, .22, .57, 1],
+                      )
+                    : const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Color(0x3dffedda),
+                          Color(0x0cffe4bb),
+                          Color(0x46230e08),
+                        ],
+                        stops: [0, .35, 1],
+                      ),
               ),
             ),
           ],
@@ -665,9 +692,14 @@ class _WalnutBoard extends StatelessWidget {
 }
 
 class _WalnutShelf extends StatelessWidget {
-  const _WalnutShelf({required this.minimumHeight, required this.child});
+  const _WalnutShelf({
+    required this.minimumHeight,
+    required this.child,
+    required this.inCabinet,
+  });
   final double minimumHeight;
   final Widget child;
+  final bool inCabinet;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -682,7 +714,7 @@ class _WalnutShelf extends StatelessWidget {
           ),
         ),
       ),
-      const _WalnutBoard(),
+      _WalnutBoard(inCabinet: inCabinet),
     ],
   );
 }

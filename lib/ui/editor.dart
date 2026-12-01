@@ -615,11 +615,15 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
     final preciseSelection = defaultTargetPlatform == TargetPlatform.iOS;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final overlap = widget.keyboardOverlap;
+        final deskPadding = widget.cafeFocus
+            ? cafePageWritingPadding(constraints.biggest)
+            : null;
+        final deskFoot = deskPadding == null ? 0.0 : deskPadding.bottom - 12;
+        final overlap = widget.keyboardOverlap + deskFoot;
         final paperHeight = math.max(0.0, constraints.maxHeight - overlap);
-        final padding = widget.cafeFocus
-            ? const EdgeInsets.fromLTRB(22, 22, 24, 14)
-            : writingPagePadding(constraints.biggest);
+        final padding =
+            deskPadding?.copyWith(bottom: 12) ??
+            writingPagePadding(constraints.biggest);
         final writingMargins = EdgeInsets.only(
           left: padding.left,
           right: padding.right,
@@ -654,7 +658,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         final scaler = MediaQuery.textScalerOf(context);
         final keyboardVisible =
             widget.keyboardActive ||
-            overlap > 0 ||
+            widget.keyboardOverlap > 0 ||
             MediaQuery.viewInsetsOf(context).bottom > 0;
         final selection = text.selection;
         final showInlineGuide =
@@ -708,7 +712,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                   paperHeight / 8,
                 )
               : padding.top,
-          bottom: overlap > 0 ? 12 : padding.bottom,
+          bottom: widget.keyboardOverlap > 0 ? 12 : padding.bottom,
         );
         if (typingWithReference) {
           // Reserve a complete writing line and the available source lines
@@ -831,7 +835,9 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             RepaintBoundary(
               key: fieldRenderKey,
               child: Padding(
-                padding: hasChosenGuide ? visiblePadding : writingMargins,
+                padding: hasChosenGuide || widget.cafeFocus
+                    ? visiblePadding
+                    : writingMargins,
                 child: Semantics(
                   identifier: marking
                       ? 'writing-page-marking'

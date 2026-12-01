@@ -237,6 +237,10 @@ void main() {
     await tester.tap(confirm);
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(field).controller!.text, '저녁에 쓴 글');
+    expect(
+      tester.getTopLeft(field).dy - tester.getTopLeft(find.byKey(_deskKey)).dy,
+      greaterThan(40),
+    );
     expect(tester.widget<PaperBackdrop>(find.byKey(_deskKey)).coverIndex, 0);
     expect(
       tester.widget<PaperBackdrop>(find.byKey(_deskKey)).color,

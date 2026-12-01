@@ -128,6 +128,32 @@ void main() {
     }
   });
 
+  test('Small steps keep both knees softly bent on the floor and in swing', () {
+    for (final barefoot in [false, true]) {
+      var deepestBend = 0.0;
+      for (var i = 0; i < 200; i++) {
+        final avatar = CafeAvatar(
+          eye: const CafeCamera(position: CafePoint(0, 1.62, 0)),
+          yaw: 0,
+          phase: 2 * math.pi * i / 200,
+          stride: 1,
+          barefoot: barefoot,
+        );
+        for (final leg in avatar.skeleton.legs) {
+          final thigh = (leg.knee - leg.hip).normalized;
+          final shin = (leg.ankle - leg.knee).normalized;
+          final angle = math.acos(thigh.dot(shin).clamp(-1.0, 1.0));
+          deepestBend = math.max(deepestBend, angle);
+        }
+      }
+      expect(
+        deepestBend * 180 / math.pi,
+        lessThan(40),
+        reason: 'barefoot=$barefoot',
+      );
+    }
+  });
+
   test('The body turns toward a new path during the first slow steps', () {
     final c = CafeViewController();
     addTearDown(c.dispose);

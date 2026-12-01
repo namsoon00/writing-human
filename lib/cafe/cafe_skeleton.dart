@@ -41,9 +41,10 @@ class CafeSkeleton {
   late final bob = _walkingBob();
   double _walkingBob() {
     if (moving <= 0) return 0;
-    // Weight lowers the body around each contact and rises through mid-stance.
-    // Blend into the limb reach instead of snapping to the shorter leg's limit.
-    var y = hipHeight + moving * CafeRecordedMotion.bob(_cycle);
+    // Carry the hips high over the supporting foot. Keep a small amount of
+    // the recorded vertical motion and lower only as far as both legs need.
+    final recordedBob = CafeRecordedMotion.bob(_cycle);
+    var y = hipHeight + moving * (.005 + .28 * recordedBob);
     for (final side in [-1.0, 1.0]) {
       final (:z, :lift, :pitch) = side < 0 ? steps.left : steps.right;
       final hip = _hipOffset(side);
@@ -53,7 +54,7 @@ class CafeSkeleton {
           footSupport(bareFeet, pitch, 0) +
           lift +
           math.sqrt(math.max(0, reach * reach - dx * dx - dz * dz));
-      final width = .018 * moving;
+      final width = .012 * moving;
       final blend = math.max(0.0, width - (y - limit).abs()) / width;
       y = math.min(y, limit) - width * blend * blend / 4;
     }
@@ -81,7 +82,11 @@ class CafeSkeleton {
   }
 
   late final _pelvicYaw = CafeRecordedMotion.pelvis(_cycle) * moving;
-  late final lean = -.019 * desk + .02 * math.sin(math.pi * fold);
+  // Bring the pelvis between the feet as the swing foot passes the stance foot.
+  late final lean =
+      -.019 * desk +
+      .02 * math.sin(math.pi * fold) +
+      .20 * (steps.left.z + steps.right.z) * (1 - fold) * (1 - seated);
   late final bend =
       -.19 * desk -
       .12 * math.sin(math.pi * fold) -
@@ -137,8 +142,8 @@ class CafeSkeleton {
         CafeBody.gaitLength *
         (cycle - stance / 2 - CafeRecordedMotion.swingTravel(side, swing)) *
         weight;
-    final lift = CafeRecordedMotion.footLift(side, cycle, swing) * weight;
-    final pitch = CafeRecordedMotion.footPitch(side, cycle) * weight;
+    final lift = CafeRecordedMotion.footLift(side, cycle, swing) * .78 * weight;
+    final pitch = CafeRecordedMotion.footPitch(side, cycle) * .64 * weight;
     final transition = avatar.transitionSteps;
     final pose = (z: z, lift: lift, pitch: pitch);
     final previous = (side < 0 ? transition?.left : transition?.right) ?? pose;

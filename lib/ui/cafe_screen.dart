@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../cafe/cafe_atmosphere.dart';
 import 'cafe_atmosphere_sheet.dart';
 
@@ -2221,6 +2222,36 @@ class _CafeScreenState extends State<CafeScreen> {
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: const Text('닫기'),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  '보행 데이터 · ACCAD / The Ohio State University\n'
+                  'Open Motion Project의 동작을 카페 아바타에 맞췄어요.',
+                  style: TextStyle(fontSize: 12, height: 1.5),
+                ),
+                Wrap(
+                  children: [
+                    for (final entry in const {
+                      '원본 자료':
+                          'https://accad.osu.edu/research/motion-lab/mocap-system-and-data',
+                      'CC BY 3.0':
+                          'https://creativecommons.org/licenses/by/3.0/',
+                    }.entries)
+                      TextButton(
+                        onPressed: () => launchUrl(
+                          Uri.parse(entry.value),
+                          mode: LaunchMode.externalApplication,
+                        ),
+                        child: Text(entry.key),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),

@@ -2,8 +2,9 @@ import 'dart:math' as math;
 import 'cafe_camera.dart';
 import 'cafe_world.dart';
 import 'cafe_body.dart';
+import 'cafe_recorded_motion.dart';
 
-/// Cosine speed ramps start and stop with zero acceleration.
+/// Captured acceleration ramps preserve the cafe's travel speed and distance.
 class CafeWalkTiming {
   CafeWalkTiming(this.distance, {double speed = CafeBody.walkSpeed})
     : seconds = distance / speed + .65;
@@ -12,10 +13,14 @@ class CafeWalkTiming {
     final t = progress.clamp(0.0, 1.0) * seconds;
     final ramp = math.min(.65, seconds / 2),
         speed = distance / (seconds - ramp);
-    double rampDistance(double time) =>
-        .5 * speed * (time - ramp / math.pi * math.sin(math.pi * time / ramp));
-    if (t < ramp) return rampDistance(t);
-    if (t > seconds - ramp) return distance - rampDistance(seconds - t);
+    double rampDistance(double time, {required bool stopping}) =>
+        speed *
+        ramp *
+        CafeRecordedMotion.rampDistance(time / ramp, stopping: stopping);
+    if (t < ramp) return rampDistance(t, stopping: false);
+    if (t > seconds - ramp) {
+      return distance - rampDistance(seconds - t, stopping: true);
+    }
     return speed * (t - ramp / 2);
   }
 }

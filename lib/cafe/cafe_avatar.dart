@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'cafe_camera.dart';
 import 'cafe_body.dart';
+import 'cafe_recorded_motion.dart';
 import 'cafe_world.dart';
 
 part 'cafe_cozy_avatar.dart';
@@ -25,6 +26,7 @@ class CafeAvatar {
     this.settleProgress = 1,
     this.transitionSteps,
     this.stepBlend = 1,
+    this.turn = (shoulderYaw: 0, sway: 0),
   });
   static const id = 'avatar.a.male';
   final CafeCamera eye;
@@ -35,6 +37,7 @@ class CafeAvatar {
   final double meditation;
   final double settleFrom, settleProgress, stepBlend;
   final CafeStepPair? transitionSteps;
+  final ({double shoulderYaw, double sway}) turn;
   late final CafeSkeleton skeleton = CafeSkeleton(this);
   bool get meditating => meditation > 0;
   late final double seated = CafeBody.seated(eye) * (1 - meditation);

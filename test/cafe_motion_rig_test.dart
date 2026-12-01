@@ -3,12 +3,35 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_avatar.dart';
 import 'package:writing_human/cafe/cafe_body.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
+import 'package:writing_human/cafe/cafe_recorded_motion.dart';
 import 'package:writing_human/cafe/cafe_view_controller.dart';
 import 'package:writing_human/cafe/cafe_world.dart';
 import 'package:writing_human/cafe/cafe_walk.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
 
 void main() {
+  test('Walking samples retain distinct wrists and measured corner motion', () {
+    final wrist = CafeRecordedMotion.wrist(.25, 1);
+    expect(wrist, isNot(closeTo(CafeRecordedMotion.wrist(.75, -1), .003)));
+    for (final direction in [-1, 1]) {
+      final c = CafeViewController()..bodyYaw = 0;
+      addTearDown(c.dispose);
+      for (var frame = 0; frame < 5; frame++) {
+        c.advanceCamera(
+          CafeCamera(
+            position: c.camera.position + CafePoint(.04 * direction, 0, 0),
+          ),
+          dt: .06,
+          walking: true,
+        );
+      }
+      final sampled = CafeRecordedMotion.turn(direction, 5 * .06 / .72);
+      expect(c.avatar.turn.shoulderYaw, closeTo(sampled.shoulderYaw, 1e-10));
+      expect(c.avatar.turn.sway, closeTo(sampled.sway, 1e-10));
+      expect(sampled.shoulderYaw.abs(), greaterThan(.01));
+    }
+  });
+
   test(
     'Walking palms swing opposite the forward foot at both heel strikes',
     () {

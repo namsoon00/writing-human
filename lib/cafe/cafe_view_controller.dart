@@ -6,6 +6,7 @@ import 'cafe_camera.dart';
 import 'cafe_avatar.dart';
 import 'cafe_body.dart';
 import 'cafe_chase_camera.dart';
+import 'cafe_recorded_motion.dart';
 import 'cafe_visit.dart';
 import 'cafe_world.dart';
 import 'cafe_yard.dart';
@@ -172,6 +173,8 @@ class CafeViewController extends ChangeNotifier {
     if (settleProgress >= 1) {
       settleFrom = 0;
       _transitionSteps = null;
+      _turnDirection = 0;
+      _turnPhase = 1;
     }
     notifyListeners();
   }
@@ -187,9 +190,15 @@ class CafeViewController extends ChangeNotifier {
     settleFrom = recover ? before : 0;
     settleProgress = recover ? 0 : 1;
     if (recover) settleRequest++;
+    if (!recover) {
+      _turnDirection = 0;
+      _turnPhase = 1;
+    }
   }
 
   double bodyYaw = 0, walkPhase = 0;
+  int _turnDirection = 0;
+  double _turnPhase = 1;
   CafeAvatar? _avatar;
   CafeCamera get actorCamera =>
       CafeCamera(position: camera.position, yaw: bodyYaw, pitch: camera.pitch);
@@ -255,6 +264,7 @@ class CafeViewController extends ChangeNotifier {
 
   CafeAvatar get avatar {
     final eye = actorCamera;
+    final turn = CafeRecordedMotion.turn(_turnDirection, _turnPhase);
     final previous = _avatar;
     final frame = useFrame;
     final atDesk = (seat ?? arrival?.seat ?? _departure?.seat) != null;
@@ -278,6 +288,7 @@ class CafeViewController extends ChangeNotifier {
         previous.settleProgress == settleProgress &&
         previous.transitionSteps == _transitionSteps &&
         previous.stepBlend == _stepBlend &&
+        previous.turn == turn &&
         previous.barefoot == barefoot &&
         previous.meditation == meditation &&
         previous.atDesk == atDesk &&
@@ -297,6 +308,7 @@ class CafeViewController extends ChangeNotifier {
       settleProgress: settleProgress,
       transitionSteps: _transitionSteps,
       stepBlend: _stepBlend,
+      turn: turn,
       use: frame,
       barefoot: barefoot,
       meditation: meditation,
@@ -341,6 +353,14 @@ class CafeViewController extends ChangeNotifier {
       final response = 1 - math.exp(-dt * (7 + 8 * atLowSpeed));
       final maximumTurn = dt * (4 + 4 * atLowSpeed);
       bodyYaw += (turn * response).clamp(-maximumTurn, maximumTurn);
+      // Play the appropriate recorded shoulder and weight shift over the
+      // navigation turn. It does not drive the character around a fixed arc.
+      if (_turnPhase >= 1) {
+        final direction = turn.abs() > .36 ? turn.sign.toInt() : 0;
+        if (direction != 0 && direction != _turnDirection) _turnPhase = 0;
+        _turnDirection = direction;
+      }
+      _turnPhase = math.min(1, _turnPhase + dt / .72);
       walkPhase += horizontal * 2 * math.pi / CafeBody.gaitLength;
     }
     if (!walking && delta.y <= 0 && (arrival != null || _departure != null)) {

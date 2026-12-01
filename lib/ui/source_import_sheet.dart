@@ -10,7 +10,7 @@ import '../source/ocr_photo_adjustment.dart';
 import '../source/photo_lines.dart';
 import '../source/source_intake.dart';
 import '../source/source_scan.dart';
-import '../source/wikisource_preview.dart';
+import '../source/source_recommendations.dart';
 import 'book_details.dart';
 import 'paper.dart';
 import 'photo_original_paper.dart';
@@ -55,6 +55,7 @@ class SourceImportSheet extends StatefulWidget {
     this.books = const {},
     this.bookId,
     this.allowUnbound = true,
+    this.recommendations = const [],
   });
 
   final SourceIntake intake;
@@ -70,6 +71,7 @@ class SourceImportSheet extends StatefulWidget {
   final List<double>? initialPhotoRegion;
   final bool shared, registration, allowUnbound;
   final Map<String, String> books;
+  final List<SourceRecommendation> recommendations;
   final String? bookId;
 
   @override
@@ -296,7 +298,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     }
   }
 
-  Future<void> _searchSources({WikisourceWork? work}) async {
+  Future<void> _searchSources({SourceRecommendation? work}) async {
     if (!_editable) return;
     FocusScope.of(context).unfocus();
     SourceImportResult? catalogResult;
@@ -345,7 +347,8 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       context,
       widget.style,
       widget.intake,
-      initialWork: work,
+      initialWork: work?.korean,
+      initialWorldWork: work?.world,
       onCatalogSave: browseWorks && saveOriginal != null
           ? (text, citation) => saveWork(text, citation, false, saveOriginal)
           : null,
@@ -1434,6 +1437,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
                       if (intakeHome)
                         SourceIntakeHome(
                           enabled: _editable,
+                          recommendations: widget.recommendations,
                           onBrowse: _searchSources,
                           onWork: (work) => _searchSources(work: work),
                           onCamera: widget.intake.canUseCamera

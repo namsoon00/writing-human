@@ -665,7 +665,14 @@ class _SourceReadingState extends State<SourceReading> {
           key: const ValueKey('source-paper'),
           color: panel,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(24, original == null ? 12 : 2, 24, 12),
+            padding: original == null
+                ? const EdgeInsets.fromLTRB(
+                    PaperLayout.pageGutter,
+                    12,
+                    PaperLayout.pageGutter,
+                    12,
+                  )
+                : const EdgeInsets.fromLTRB(24, 2, 24, 12),
             child: Column(
               children: [
                 PaperHeaderRow(
@@ -748,8 +755,7 @@ class _SourceReadingState extends State<SourceReading> {
                   ),
                 if (searching) ...[
                   const SizedBox(height: 10),
-                  const Divider(color: Color(0xffa58e70), height: 1),
-                  const Divider(color: Color(0xffd1bda1), height: 5),
+                  const Divider(color: line, height: 1),
                   const SizedBox(height: 7),
                   LayoutBuilder(
                     builder: (context, box) {
@@ -899,20 +905,15 @@ class _SourceReadingState extends State<SourceReading> {
                                       key: item.id == _readingId
                                           ? readingItem
                                           : ValueKey(item.id),
-                                      style: style,
                                       title: _originalPreview(item, pattern),
                                       subtitle:
                                           item.citation.isEmpty ||
                                               (!item.canTranscribe &&
                                                   item.photoId == null)
                                           ? null
-                                          : item.citation,
-                                      indexCard: true,
-                                      photoId: artwork == null
-                                          ? item.photoId
-                                          : null,
+                                          : _originalListCredit(item.citation),
+                                      photoId: item.photoId,
                                       illustration: artwork,
-                                      showDivider: index > 0,
                                       onTap: () =>
                                           _open(item.id, fromList: true),
                                     );
@@ -1013,6 +1014,15 @@ String _originalPreview(RegisteredOriginal item, RegExp? pattern) {
   return match == null
       ? searchExcerpt(text, 0, 50)
       : searchExcerpt(text, match.start, match.end);
+}
+
+String _originalListCredit(String citation) {
+  final fields = citation.split(' · ');
+  if (fields.length > 2 &&
+      fields.any((field) => field.startsWith('https://'))) {
+    return fields.take(2).join(' · ');
+  }
+  return citation;
 }
 
 class _OriginalTextState extends State<_OriginalText> {

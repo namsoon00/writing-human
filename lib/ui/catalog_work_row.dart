@@ -11,11 +11,13 @@ class CatalogWorkRow extends StatelessWidget {
     required this.onTap,
     this.subtitle,
     this.illustration,
+    this.thumbnail,
   });
 
   final String title;
   final String? subtitle, illustration;
   final VoidCallback? onTap;
+  final Widget? thumbnail;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -25,14 +27,27 @@ class CatalogWorkRow extends StatelessWidget {
         minVerticalPadding: 8,
         visualDensity: VisualDensity.standard,
         contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-        title: Text(title, style: Theme.of(context).textTheme.titleMedium),
+        title: Text(
+          title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
         subtitle: subtitle == null
             ? null
-            : Text(subtitle!, style: const TextStyle(color: muted)),
+            : Text(
+                subtitle!,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: muted),
+              ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (illustration case final asset?) ...[
+            if (thumbnail case final photo?) ...[
+              photo,
+              const SizedBox(width: 6),
+            ] else if (illustration case final asset?) ...[
               WorkIllustration(asset, width: 54, height: 45),
               const SizedBox(width: 6),
             ],

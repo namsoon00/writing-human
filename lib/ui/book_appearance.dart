@@ -37,7 +37,6 @@ enum _Section {
     BookDetailKind.pressedFlower,
   ]),
   page('쪽 장식', [
-    BookDetailKind.sourceSlip,
     BookDetailKind.pencil,
     BookDetailKind.ornament,
     BookDetailKind.recordDivider,

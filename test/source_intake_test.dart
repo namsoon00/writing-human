@@ -29,6 +29,7 @@ import 'package:writing_human/ui/original_list_item.dart';
 import 'package:writing_human/ui/original_photo.dart';
 import 'package:writing_human/ui/reading_details.dart';
 import 'package:writing_human/ui/source_import_sheet.dart';
+import 'package:writing_human/ui/source_intake_home.dart';
 import 'package:writing_human/ui/source_reading.dart';
 import 'package:writing_human/ui/writing_chrome.dart';
 import 'package:writing_human/ui/writing_pen.dart';
@@ -390,7 +391,7 @@ void main() {
       expect(find.text('붙여넣기').hitTestable(), findsOneWidget);
       expect(find.text('직접 쓰기').hitTestable(), findsOneWidget);
       expect(find.text('작품 둘러보기').hitTestable(), findsOneWidget);
-      expect(find.text('진달래꽃'), findsOneWidget);
+      expect(find.text('추천 작품'), findsOneWidget);
       expect(find.text('작품 제목이나 작가'), findsNothing);
       expect(find.byType(OriginalListItem), findsNothing);
       expect(sourceCitation, findsNothing);
@@ -419,7 +420,13 @@ void main() {
     final before = store.data.activePage!;
     final writes = store.writes;
     await openRegistration(tester);
-    final featured = find.byKey(const ValueKey('intake-work-1508'));
+    await openSourceSearch(tester);
+    await tester.enterText(
+      find.byKey(const ValueKey('source-catalog-query')),
+      '진달래꽃',
+    );
+    await tester.pumpAndSettle();
+    final featured = find.byKey(const ValueKey('wikisource-work-1508'));
     await tester.tap(featured);
     await tester.pumpAndSettle();
     final preview = find.byKey(const ValueKey('intake-work-reading'));
@@ -1408,8 +1415,18 @@ void main() {
       }
 
       expectCenteredTitle('원문 담기');
-      final recommendation = find.byKey(const ValueKey('intake-work-1866'));
-      expect(tester.widget<CatalogWorkRow>(recommendation).title, '별 헤는 밤');
+      final recommendation = find
+          .descendant(
+            of: find.byType(SourceIntakeHome),
+            matching: find.byType(CatalogWorkRow),
+          )
+          .first;
+      final recommendedRow = tester.widget<CatalogWorkRow>(recommendation);
+      final recommendationKey = (recommendedRow.key! as ValueKey<String>).value
+          .substring('intake-work-'.length);
+      final catalogueKey = int.tryParse(recommendationKey) == null
+          ? recommendationKey
+          : 'wikisource-work-$recommendationKey';
       final art = find.descendant(
         of: recommendation,
         matching: find.byType(WorkIllustration),
@@ -1432,9 +1449,9 @@ void main() {
         tester.getRect(filter).top,
         greaterThanOrEqualTo(tester.getRect(query).bottom),
       );
-      await tester.enterText(query, '별 헤는 밤');
+      await tester.enterText(query, recommendedRow.title);
       await tester.pumpAndSettle();
-      final work = find.byKey(const ValueKey('wikisource-work-1866'));
+      final work = find.byKey(ValueKey(catalogueKey));
       await tester.ensureVisible(work);
       expect(
         tester
@@ -2237,7 +2254,7 @@ void main() {
   );
 
   testWidgets(
-    'Originals use a fixed background and keep the book slip and divider',
+    'Saved originals share catalogue rows independent of book decoration',
     (tester) async {
       const slip = BookDetailChoice(variant: 2, tone: 2);
       const divider = BookDetailChoice(variant: 1, tone: 3);
@@ -2297,32 +2314,28 @@ void main() {
       expect(paper.grainOpacity, panelGrainOpacity);
       expect(paper.coverIndex, isNull);
       expect(paper.binding.enabled, isFalse);
-      final slips = find.descendant(
+      final rows = find.descendant(
         of: reading,
-        matching: find.byType(SourceSlip),
+        matching: find.byType(CatalogWorkRow),
+      );
+      expect(rows, findsNWidgets(2));
+      expect(find.text('책'), findsOneWidget);
+      expect(
+        find.descendant(of: reading, matching: find.byType(SourceSlip)),
+        findsNothing,
       );
       expect(
-        tester
-            .widgetList<SourceSlip>(slips)
-            .map((item) => item.choice.toJson()),
-        [slip.toJson(), slip.toJson()],
+        find.descendant(of: reading, matching: find.byType(RecordDivider)),
+        findsNothing,
       );
-      final sourceCard = tester.widget<SourceSlip>(slips.first);
-      expect(sourceCard.indexCard, isTrue);
-      expect(find.text('책'), findsOneWidget);
-      expect(sourceCard.panelColor, panel);
-      expect(sourceCard.stockColor, isNot(Colors.white));
-      expect(tester.widget<Text>(find.text(first)).style!.color, ink);
+      final firstRow = find.widgetWithText(CatalogWorkRow, first);
+      expect(tester.widget<CatalogWorkRow>(firstRow).subtitle, '12쪽');
+      expect(
+        find.descendant(of: firstRow, matching: find.byType(Divider)),
+        findsOneWidget,
+      );
       final filter = tester.widget<FilterChip>(find.byType(FilterChip));
       expect(filter.selectedColor, panelSelectedColor(panel));
-      final separators = find.descendant(
-        of: reading,
-        matching: find.byType(RecordDivider),
-      );
-      expect(
-        tester.widget<RecordDivider>(separators).choice.toJson(),
-        divider.toJson(),
-      );
       await tester.tap(find.text(first));
       await tester.pumpAndSettle();
       final span = tester.widget<Text>(readingText).textSpan! as TextSpan;
@@ -2351,7 +2364,7 @@ void main() {
             .backgroundColor,
         panel,
       );
-      expect(find.text('서시'), findsNothing);
+      expect(find.text('추천 작품'), findsOneWidget);
       final catalog = find.byKey(const ValueKey('source-search-direct'));
       await tester.ensureVisible(catalog);
       await tester.tap(catalog);

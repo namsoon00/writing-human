@@ -205,7 +205,6 @@ class WikisourceWork {
 }
 
 const featuredSourcePageId = 1508;
-const sourceIntakeWorkIds = [featuredSourcePageId, 1866, 2036];
 
 // First transcription of the reviewed Wikisource revision, available offline.
 const featuredSourceStanzas = [

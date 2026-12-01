@@ -1,11 +1,9 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-import '../source/wikisource_preview.dart';
-import '../source/work_illustrations.dart';
+import '../source/source_recommendations.dart';
 import 'catalog_work_row.dart';
 import 'paper.dart';
-import 'work_illustration.dart';
 
 class SourceIntakeHome extends StatelessWidget {
   const SourceIntakeHome({
@@ -13,6 +11,7 @@ class SourceIntakeHome extends StatelessWidget {
     required this.enabled,
     required this.onBrowse,
     required this.onWork,
+    required this.recommendations,
     this.onCamera,
     required this.onPhoto,
     required this.onPaste,
@@ -22,12 +21,12 @@ class SourceIntakeHome extends StatelessWidget {
   final bool enabled;
   final VoidCallback onBrowse, onPhoto, onPaste, onWrite;
   final VoidCallback? onCamera;
-  final ValueChanged<WikisourceWork> onWork;
+  final ValueChanged<SourceRecommendation> onWork;
+  final List<SourceRecommendation> recommendations;
 
   @override
   Widget build(BuildContext context) {
     final titleStyle = Theme.of(context).textTheme.titleMedium;
-    final featured = WikisourceWork.reviewed[featuredSourcePageId]!;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -124,101 +123,20 @@ class SourceIntakeHome extends StatelessWidget {
             );
           },
         ),
-        const SizedBox(height: 20),
-        Semantics(header: true, child: Text('추천 작품', style: titleStyle)),
-        const SizedBox(height: 8),
-        _FeaturedWork(
-          work: featured,
-          onPressed: enabled ? () => onWork(featured) : null,
-        ),
-        const SizedBox(height: 8),
-        for (final id in sourceIntakeWorkIds.skip(1))
-          if (WikisourceWork.reviewed[id] case final work?)
+        if (recommendations.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          Semantics(header: true, child: Text('추천 작품', style: titleStyle)),
+          const SizedBox(height: 8),
+          for (final work in recommendations)
             CatalogWorkRow(
-              key: ValueKey('intake-work-${work.pageId}'),
+              key: ValueKey('intake-work-${work.key}'),
               title: work.title,
               subtitle: work.author,
-              illustration: reviewedWorkIllustration(work),
+              illustration: work.illustration,
               onTap: enabled ? () => onWork(work) : null,
             ),
+        ],
       ],
-    );
-  }
-}
-
-class _FeaturedWork extends StatelessWidget {
-  const _FeaturedWork({required this.work, required this.onPressed});
-
-  final WikisourceWork work;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    const tone = Color(0xfff4ebdc);
-    const shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.all(Radius.circular(7)),
-      side: BorderSide(color: line),
-    );
-    return Material(
-      color: tone,
-      shape: shape,
-      elevation: 1,
-      shadowColor: brandInk.withValues(alpha: .18),
-      clipBehavior: Clip.antiAlias,
-      child: Ink(
-        decoration: BoxDecoration(image: paperGrain(tone, panelGrainOpacity)),
-        child: InkWell(
-          key: ValueKey('intake-work-${work.pageId}'),
-          onTap: onPressed,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            work.title,
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          Text(
-                            work.author,
-                            style: const TextStyle(color: muted),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (reviewedWorkIllustration(work) case final artwork?)
-                      WorkIllustration(artwork, width: 82, height: 54),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        featuredSourceStanzas.first,
-                        style: const TextStyle(color: ink, height: 1.5),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    const Icon(
-                      CupertinoIcons.chevron_right,
-                      size: 15,
-                      color: brandInk,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

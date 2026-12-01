@@ -43,7 +43,8 @@ class BookDetailTools extends StatelessWidget {
                 ),
               ),
               for (final kind in BookDetailKind.values)
-                if (kind != BookDetailKind.binding) ...[
+                if (kind != BookDetailKind.binding &&
+                    kind != BookDetailKind.sourceSlip) ...[
                   if (kind != BookDetailKind.ribbon) const Divider(height: 1),
                   _item(context, kind),
                 ],

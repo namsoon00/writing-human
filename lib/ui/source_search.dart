@@ -244,6 +244,7 @@ Future<SourceSearchChoice?> showSourceSearch(
   CatalogTranscription? onCatalogTranscription,
   CatalogTranscription? onCatalogSave,
   WikisourceWork? initialWork,
+  ShelfWorldWork? initialWorldWork,
   bool forDesk = false,
   bool showCafeRoom = false,
   bool cafeRecommendations = false,
@@ -254,6 +255,7 @@ Future<SourceSearchChoice?> showSourceSearch(
     onCatalogTranscription: onCatalogTranscription,
     onCatalogSave: onCatalogSave,
     initialWork: initialWork,
+    initialWorldWork: initialWorldWork,
     forDesk: forDesk,
     showCafeRoom: forDesk && showCafeRoom,
     cafeRecommendations: forDesk && cafeRecommendations,
@@ -273,6 +275,7 @@ class _SourceSearch extends StatefulWidget {
     this.onCatalogTranscription,
     this.onCatalogSave,
     this.initialWork,
+    this.initialWorldWork,
     required this.forDesk,
     required this.showCafeRoom,
     required this.cafeRecommendations,
@@ -282,6 +285,7 @@ class _SourceSearch extends StatefulWidget {
   final SourceIntake intake;
   final CatalogTranscription? onCatalogTranscription, onCatalogSave;
   final WikisourceWork? initialWork;
+  final ShelfWorldWork? initialWorldWork;
   final bool forDesk, showCafeRoom, cafeRecommendations;
 
   @override
@@ -339,6 +343,8 @@ class _SourceSearchState extends State<_SourceSearch> {
     _focus.addListener(_queueCompletions);
     if (widget.initialWork case final work?) {
       _openCatalogWork(work);
+    } else if (widget.initialWorldWork case final work?) {
+      _openWorldWork(work);
     }
   }
 
@@ -715,6 +721,13 @@ class _SourceSearchState extends State<_SourceSearch> {
       );
     },
   );
+
+  void _openWorldWork(ShelfWorldWork work) => _showNovel((
+    title: work.title,
+    author: work.author,
+    citation: work.citation,
+    load: () async => worldShelfPassages(work),
+  ));
 
   void _openCatalogWork(WikisourceWork work) {
     if (representativeKoreanPreview(work.pageId) != null) {
@@ -1205,14 +1218,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                     subtitle: entry.readingNote
                         ? '${entry.author} · 세계문학 · 감상 글'
                         : '${entry.author} · 세계문학',
-                    onTap: _importing
-                        ? null
-                        : () => _showNovel((
-                            title: entry.title,
-                            author: entry.author,
-                            citation: entry.citation,
-                            load: () async => worldShelfPassages(entry),
-                          )),
+                    onTap: _importing ? null : () => _openWorldWork(entry),
                   );
                 }
                 final work = entry as WikisourceWork;
@@ -1283,7 +1289,10 @@ class _SourceSearchState extends State<_SourceSearch> {
     final passagePage =
         !widget.forDesk &&
         (novel != null || (_readingCatalog && preview != null));
-    final hasResultsParent = atDetails && widget.initialWork == null;
+    final hasResultsParent =
+        atDetails &&
+        widget.initialWork == null &&
+        widget.initialWorldWork == null;
     final title = novel != null
         ? (widget.onCatalogSave == null ? '필사할 구절' : novel.title)
         : selected == null

@@ -70,8 +70,8 @@ class BookDetailDesign {
       [brandInk, burgundy, green, Color(0xff4c607a)],
     ),
     BookDetailKind.recordDivider => const BookDetailDesign(
-      '구분 표시',
-      '목차와 원문 목록에서 항목을 나누는 표시',
+      '목차 구분 표시',
+      '목차에서 글 사이에 두는 표시',
       ['세 점', '짧은 선', '작은 꽃'],
       ['브라운', '포도', '올리브', '회청'],
       [brandInk, burgundy, green, Color(0xff4c607a)],

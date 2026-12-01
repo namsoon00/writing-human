@@ -11,6 +11,7 @@ import '../data/library_search.dart';
 import '../data/model.dart';
 import '../data/original_photo_store.dart';
 import '../sync/coordinator.dart';
+import '../source/source_recommendations.dart';
 import '../source/source_intake.dart';
 import '../source/originals.dart';
 import '../source/source_platform.dart';
@@ -1582,6 +1583,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         ? await _intake.readSharedPhoto(shared!.id)
         : initialPhoto;
     if (!mounted) return null;
+    final recommendations =
+        shared == null && extractFrom == null && photo == null
+        ? recommendedOriginalWorks(c.library, today: DateTime.now())
+        : const <SourceRecommendation>[];
     final route = MaterialPageRoute<SourceImportResult>(
       fullscreenDialog: true,
       builder: (_) => Scaffold(
@@ -1606,6 +1611,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               books: books,
               bookId: bookId,
               allowUnbound: allowUnbound,
+              recommendations: recommendations,
             ),
           ),
         ),

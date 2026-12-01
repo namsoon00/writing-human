@@ -11,6 +11,8 @@ import 'package:writing_human/source/work_illustrations.dart';
 import 'package:writing_human/ui/original_photo.dart';
 import 'package:writing_human/ui/source_reading.dart';
 import 'package:writing_human/ui/work_illustration.dart';
+import 'package:writing_human/ui/source_intake_home.dart';
+import 'package:writing_human/ui/catalog_work_row.dart';
 
 import 'source_intake_test.dart'
     show FakeIntake, open, openRegistration, openSourceSearch;
@@ -237,10 +239,13 @@ void main() {
           find.descendant(of: tile, matching: find.byType(WorkIllustration)),
         )
         .asset;
+    final recommendations = find.descendant(
+      of: find.byType(SourceIntakeHome),
+      matching: find.byType(CatalogWorkRow),
+    );
+    expect(recommendations, findsNWidgets(3));
     expect(
-      sourceIntakeWorkIds
-          .map((id) => artwork(find.byKey(ValueKey('intake-work-$id'))))
-          .toSet(),
+      List.generate(3, (i) => artwork(recommendations.at(i))).toSet(),
       hasLength(3),
     );
     expect(find.text('사진 찍기').hitTestable(), findsOneWidget);

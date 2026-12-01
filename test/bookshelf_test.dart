@@ -159,6 +159,7 @@ void main() {
   testWidgets(
     'Opening covers preserves the last writing position of each book',
     (tester) async {
+      final semantics = tester.ensureSemantics();
       final store = MemoryStore()
         ..data = const Library(
           books: [
@@ -195,6 +196,10 @@ void main() {
       expect(find.byKey(const ValueKey('book-contents-a')), findsNothing);
       expect(store.data.activePageId, 'two');
       expect(store.writes, writes);
+      final title = tester.getSemantics(contentsEntry).getSemanticsData();
+      semantics.dispose();
+      expect(title.flagsCollection.isButton, isTrue);
+      expect(title.label, '첫 노트 목차');
 
       await shelf(tester);
       await tester.scrollUntilVisible(cover('b'), 200, scrollable: scroll);

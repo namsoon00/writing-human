@@ -33,23 +33,21 @@ class WritingHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = Semantics(
-      header: true,
-      child: InkMarkedLabel(
-        emphasized: editing,
-        child: Text(
-          bookTitle ?? (loosePage ? '낱장' : '쓰는 인간'),
-          key: const ValueKey('writing-title'),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontFamily: appFontFamily,
-            fontFamilyFallback: appFontFallback,
-            fontSize: 20,
-            color: brandInk,
-            height: 1.3,
-            letterSpacing: .4,
-          ),
+    final titleLabel = bookTitle ?? (loosePage ? '낱장' : '쓰는 인간');
+    final title = InkMarkedLabel(
+      emphasized: editing,
+      child: Text(
+        titleLabel,
+        key: const ValueKey('writing-title'),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          fontFamily: appFontFamily,
+          fontFamilyFallback: appFontFallback,
+          fontSize: 20,
+          color: brandInk,
+          height: 1.3,
+          letterSpacing: .4,
         ),
       ),
     );
@@ -69,9 +67,10 @@ class WritingHeader extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 88),
             child: onContents == null
-                ? title
+                ? Semantics(header: true, child: title)
                 : Tooltip(
                     message: '목차',
+                    excludeFromSemantics: true,
                     child: TextButton(
                       key: const ValueKey('open-book-contents'),
                       onPressed: onContents,
@@ -79,7 +78,11 @@ class WritingHeader extends StatelessWidget {
                         minimumSize: const Size(48, 48),
                         padding: EdgeInsets.zero,
                       ),
-                      child: title,
+                      child: Semantics(
+                        label: '$titleLabel 목차',
+                        excludeSemantics: true,
+                        child: title,
+                      ),
                     ),
                   ),
           ),

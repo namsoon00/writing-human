@@ -84,6 +84,7 @@ void main() {
     expect(find.text('목차'), findsNothing);
     await tester.tap(find.byKey(ValueKey('shelf-book-$initialBookId')));
     await tester.pumpAndSettle();
+    await saved();
     await tester.tap(find.byKey(const ValueKey('open-book-contents')));
     await tester.pumpAndSettle();
     final collection = find.byType(CollectionSheet);
@@ -121,8 +122,6 @@ void main() {
         matching: find.byKey(const ValueKey('paper-back')).hitTestable(),
       ),
     );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
     await tester.pumpAndSettle();
     final text = tester.widget<TextField>(field).controller!;
     expect(
@@ -166,6 +165,7 @@ void main() {
     expect(find.text('목차'), findsNothing);
     await tester.tap(find.byKey(ValueKey('shelf-book-$bookId')));
     await tester.pumpAndSettle();
+    await saved();
     await tester.tap(find.byKey(const ValueKey('open-book-contents')));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('책 더 보기'));

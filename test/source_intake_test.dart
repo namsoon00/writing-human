@@ -2587,7 +2587,13 @@ void main() {
     'Photo text cleanup can save corrected paragraphs without opening transcription',
     (tester) async {
       await preparePhotoStorage(tester);
-      final store = MemoryStore();
+      final store = MemoryStore()
+        ..data = const Library(
+          records: [WritingRecord(id: 'r', title: '기존 기록')],
+          pages: [WritingPage(id: 'p', recordId: 'r', number: 1)],
+          activePageId: 'p',
+          writing: true,
+        );
       final intake = FakeIntake();
       await open(tester, store, intake);
       final body = tester.widget<TextField>(bodyField).controller!;
@@ -2595,7 +2601,7 @@ void main() {
       await takePhoto(tester);
       expect(intake.photos, 1);
       expect(find.text('원문 확인'), findsOneWidget);
-      expect(store.data.records, isEmpty);
+      expect(store.data.records.single.originals, isEmpty);
       await correctPhoto(tester, '첫 문단입니다.\n\n“둘째 문단입니다.”');
       final cleanup = find.text('특수문자 정리');
       await tester.ensureVisible(cleanup);

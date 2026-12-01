@@ -72,6 +72,7 @@ void main() {
       expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
       expect(find.byKey(const ValueKey('transcription-guide')), findsOneWidget);
       expect(input.text, isEmpty);
+      expect(find.byTooltip('한 쪽 더'), findsNothing);
       expect(store.writes, 0);
 
       const typed = '마지막 빛이';

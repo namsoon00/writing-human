@@ -397,7 +397,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     bool paperTurn = true,
   }) => _navigatePage(() async {
     if (fresh) {
-      if (draftBookId == null && _guidedDraft == null) return;
+      if (draftBookId == null) return;
       // Explicitly adding a page is intent to keep blank pages as well.
       fresh = false;
       userFresh = false;
@@ -2878,8 +2878,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         ? session?.room
         : null;
     final focus = focusRoom != null;
+    final canAddPages = !fresh || bookId != null;
     final needsWritingBook =
-        !preview && !focus && fresh && bookId == null && example == null;
+        !preview && !focus && !canAddPages && example == null;
     final typing = keyboardInset > 0 || (mobileWeb && editorFocus.hasFocus);
     final status = c.saveError != null
         ? '저장 실패'
@@ -2947,9 +2948,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   onContents: book == null
                       ? null
                       : () => _collection(initialBookId: book.id),
-                  onAdd: needsWritingBook
-                      ? null
-                      : () => _appendPage(addAfterDraft: false),
+                  onAdd: canAddPages
+                      ? () => _appendPage(addAfterDraft: false)
+                      : null,
                 ),
               if (widget.sync != null &&
                   (widget.sync!.hasLegacy || widget.sync!.legacyError))
@@ -3153,14 +3154,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         failed: c.saveError != null,
                         pageLabel: '${index + 1}',
                         pageCount: count,
-                        onPages: navigationEnabled && !needsWritingBook
+                        onPages: navigationEnabled && canAddPages
                             ? _pages
                             : null,
                         onPrevious:
                             navigationEnabled && (book != null || index > 0)
                             ? () => _stepPage(-1)
                             : null,
-                        onNext: navigationEnabled && !needsWritingBook
+                        onNext: navigationEnabled && canAddPages
                             ? () => _stepPage(1)
                             : null,
                         onTurnStart: _pageTurn.start,

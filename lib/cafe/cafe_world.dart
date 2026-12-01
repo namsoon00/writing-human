@@ -198,19 +198,13 @@ class CafeWorld {
     _subdividePrints();
   }
 
+  CafePoint linkedPoint(CafePoint point) => courtyard
+      ? CafePoint(point.z - 7.4, point.y, -point.x)
+      : CafePoint(-point.z, point.y, point.x + 7.4);
+
   CafeCamera linkedCamera(CafeCamera camera) => CafeCamera(
     lens: camera.lens,
-    position: courtyard
-        ? CafePoint(
-            camera.position.z - 7.4,
-            camera.position.y,
-            -camera.position.x,
-          )
-        : CafePoint(
-            -camera.position.z,
-            camera.position.y,
-            camera.position.x + 7.4,
-          ),
+    position: linkedPoint(camera.position),
     yaw: camera.yaw + (courtyard ? -math.pi / 2 : math.pi / 2),
     pitch: camera.pitch,
   );
@@ -1244,19 +1238,18 @@ class CafeWorld {
     final center = CafePoint(x, .225, z);
     final random = math.Random(73);
     final (stems, height, outward, leafWidth, colors) = switch (kind) {
-      1 => (5, .92, .18, .026, const [Color(0xff7f9068), Color(0xff9ca889)]),
-      2 => (8, .79, .25, .023, const [Color(0xff668055), Color(0xff94aa72)]),
-      _ => (4, .85, .22, .064, const [Color(0xff536e4c), Color(0xff6f865d)]),
+      1 => (5, .69, .16, .026, const [Color(0xff7f9068), Color(0xff9ca889)]),
+      2 => (8, .59, .18, .023, const [Color(0xff668055), Color(0xff94aa72)]),
+      _ => (4, .64, .16, .054, const [Color(0xff536e4c), Color(0xff6f865d)]),
     };
     for (var i = 0; i < stems; i++) {
       final angle = -math.pi / 2 + i * 2.4 + random.nextDouble() * .38;
       final direction = CafePoint(math.cos(angle), 0, math.sin(angle));
-      // Keep the stem outside the tabletop until it clears the tea service.
-      final bend = CafePoint(x, .89, z) + direction * .035;
+      final bend = CafePoint(x, .54, z) + direction * .034;
       final top =
           center +
-          direction * (outward * .65) +
-          CafePoint(0, height * (.93 + .07 * random.nextDouble()), -.36);
+          direction * (outward * .70) +
+          CafePoint(0, height * (.93 + .07 * random.nextDouble()), 0);
       final radius = kind == 2 ? .0026 : .0043;
       const stem = Color(0xff736446);
       _rod(center, bend, radius, stem, sides: 5);
@@ -2068,7 +2061,14 @@ class CafeWorld {
     _target = null;
     // A few plants at the perimeter rather than obstacles in the aisles.
     _plant(3.77, -3.90, height: .9);
-    _plant(-3.94, 4.10, itemId: windowFloorPlant);
+    // Saved offsets are relative to the original base, so user placement
+    // continues to use that base. New rooms keep the pot beside the desk.
+    final savedPlant = space.poses.containsKey(windowFloorPlant);
+    _plant(
+      savedPlant ? -3.94 : -3.20,
+      savedPlant ? 4.10 : 4.38,
+      itemId: windowFloorPlant,
+    );
     _interiorDetails();
   }
 }

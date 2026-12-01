@@ -245,6 +245,43 @@ class CafeRenderer extends CustomPainter {
 
   /// Nearest physical surface wins: objects behind shelves or a table cannot
   /// be selected through them. The same geometry drives rendering and picking.
+  static final _bayFloors = Expando<List<CafeFace>>();
+
+  // In a crossing view the near edge of the frame is still over the previous
+  // room. Keep its actual floor materials under the camera in the Canvas pass.
+  List<CafeFace> _floorAcrossBay() => _bayFloors[world] ??= [
+    for (final face in world.linkedWorld.faces)
+      if (face.layer <= 0 &&
+          face.objectId == null &&
+          face.normal.y > .9 &&
+          face.points.every((p) => p.y >= -.015 && p.y <= .025) &&
+          face.points.any((p) => world.courtyard ? p.x < -1.5 : p.z > .8))
+        CafeFace(
+          face.points.map(world.linkedWorld.linkedPoint).toList(),
+          face.color,
+          layer: face.layer,
+          surface: face.surface,
+          materialTint: face.materialTint,
+          textureCoordinates:
+              face.textureCoordinates ??
+              face.points.map(face.materialUv).toList(),
+        ),
+  ];
+
+  /// At the open bay the chase camera can still be in the room just left.
+  /// The portal is then in front of the camera, and a view of the other room
+  /// must not cover this room's floor and walls.
+  static bool _crossedPortal(
+    CafeFace face,
+    CafeCamera observer,
+    CafeCamera? actor,
+  ) {
+    if (actor == null) return false;
+    final observerSide = (observer.position - face.center).dot(face.normal);
+    final actorSide = (actor.position - face.center).dot(face.normal);
+    return observerSide * actorSide < -1e-7;
+  }
+
   static CafeHit? pick(
     Offset point,
     CafeCamera camera,
@@ -275,11 +312,7 @@ class CafeRenderer extends CustomPainter {
       // The chase camera can be across the open bay while the person has
       // already arrived. That intervening portal is behind the person, not a
       // return action in front of them; let the ray reach their room's floor.
-      if (face.garden && useCamera != null) {
-        final observerSide = (camera.position - face.center).dot(face.normal);
-        final actorSide = (useCamera.position - face.center).dot(face.normal);
-        if (observerSide * actorSide < -1e-7) continue;
-      }
+      if (face.garden && _crossedPortal(face, camera, useCamera)) continue;
       for (var i = 1; i + 1 < face.points.length; i++) {
         final a = face.points[0], b = face.points[i], c = face.points[i + 1];
         final edge1 = b - a, edge2 = c - a;
@@ -788,6 +821,16 @@ class CafeRenderer extends CustomPainter {
         ...changing,
       ];
     }
+    final bay = world.courtyard ? CafeTarget.cafeReturn : CafeTarget.courtyard;
+    if (allowPortal &&
+        useCamera != null &&
+        world
+            .facesForTarget(bay)
+            .any(
+              (face) => face.garden && _crossedPortal(face, camera, useCamera),
+            )) {
+      geometry = _floorAcrossBay().followedBy(geometry);
+    }
     final attributes = <CafeFace, List<_Vertex>>{};
     for (final polygon in geometry) {
       final face = polygon is _SceneFace ? polygon.triangle.face : polygon;
@@ -805,7 +848,7 @@ class CafeRenderer extends CustomPainter {
         continue;
       }
       if (face.garden) {
-        if (allowPortal) {
+        if (allowPortal && !_crossedPortal(face, camera, useCamera)) {
           var vertices = face.points
               .map((p) => _Vertex(toView(p), 0, 0, Colors.white))
               .toList();

@@ -323,22 +323,30 @@ void main() {
     final plant = world.objects[vase]!;
     expect(plant.type, CafeItemType.vase);
     expect(world.objects[CafeWorld.windowFloorPlant]!.type, CafeItemType.plant);
-    final leftLeaves = world.faces
-        .where(
-          (f) => f.objectId == CafeWorld.windowFloorPlant && f.center.y > .7,
-        )
-        .map((f) => CafeRenderer.project(f.center, camera, size))
-        .whereType<Offset>()
-        .where(
-          (p) => (Offset.zero & size).contains(p) && p.dx < size.width / 4,
-        );
+    final floorPlant = world.objects[CafeWorld.windowFloorPlant]!;
+    final table = world.objects['desk.window.table']!.footprint!;
+    final tallLeaves = world
+        .facesForObject(floorPlant.id)
+        .expand((face) => face.points)
+        .where((point) => point.y >= .75);
+    expect(tallLeaves, isNotEmpty);
+    for (final point in tallLeaves) {
+      expect(table.contains(Offset(point.x, point.z)), isFalse);
+    }
+    expect(floorPlant.pivot.y, 0);
+    final observer = CafeCamera(
+      position: floorPlant.pivot + const CafePoint(1.08, .56, 0),
+      yaw: -math.pi / 2,
+      pitch: -.36,
+    );
+    final potPoint = CafeRenderer.project(
+      floorPlant.pivot + const CafePoint(0, .14, 0),
+      observer,
+      size,
+    )!;
     expect(
-      leftLeaves.any(
-        (p) =>
-            CafeRenderer.pick(p, camera, size, world)?.objectId ==
-            CafeWorld.windowFloorPlant,
-      ),
-      isTrue,
+      CafeRenderer.pick(potPoint, observer, size, world)?.objectId,
+      floorPlant.id,
     );
     final card = world.objects['ritual.window.today']!,
         stand = world.objects[lamp]!;

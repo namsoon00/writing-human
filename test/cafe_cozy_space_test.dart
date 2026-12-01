@@ -11,6 +11,64 @@ import 'package:writing_human/cafe/cafe_yard.dart';
 import 'package:writing_human/cafe/cafe_body.dart';
 
 void main() {
+  test('The night floor survives with the observer across the bay', () async {
+    final view = CafeViewController();
+    addTearDown(view.dispose);
+    const size = Size(390, 844);
+    Future<({int paints, int foreground})> paint(
+      CafeViewController controller, {
+      bool allowPortal = true,
+    }) async {
+      final recorder = PictureRecorder();
+      var paints = 0;
+      CafeRenderer(
+        world: controller.world,
+        camera: controller.viewCamera,
+        useCamera: controller.firstPerson ? null : controller.actorCamera,
+        localTime: DateTime(2026, 12, 1, 21, 40),
+        onTiming: (_) => paints++,
+        allowPortal: allowPortal,
+      ).paint(Canvas(recorder), size);
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(390, 844);
+      try {
+        final bytes = (await image.toByteData())!;
+        return (
+          paints: paints,
+          foreground: bytes.getUint32((794 * 390 + 162) * 4),
+        );
+      } finally {
+        image.dispose();
+        picture.dispose();
+      }
+    }
+
+    for (final target in [CafeTarget.courtyard, CafeTarget.cafeReturn]) {
+      expect(view.visit(target), isTrue);
+      view.updateCamera(view.destination!);
+      view.finishTravel();
+      final crossing = await paint(view);
+      final background = await paint(view, allowPortal: false);
+      expect(crossing.paints, 1, reason: 'crossing ${target.name}');
+      expect(
+        crossing.foreground,
+        isNot(background.foreground),
+        reason: 'floor ${target.name}',
+      );
+    }
+
+    final desk = CafeViewController(
+      seat: CafeSeat.window,
+      focusWindowDesk: true,
+    );
+    addTearDown(desk.dispose);
+    expect(
+      (await paint(desk)).paints,
+      2,
+      reason: 'the seated view still draws the yard',
+    );
+  });
+
   test('Both soles stay grounded and stay in place when flat', () {
     for (final barefoot in [false, true]) {
       for (final side in [-1, 1]) {

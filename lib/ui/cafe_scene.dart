@@ -93,7 +93,7 @@ class _CafeSceneState extends State<CafeScene>
   bool _scenePresented = false, _presentationQueued = false;
   bool _deskWelcomeShown = false, _welcoming = false;
   Object? _selectedEdge;
-  (CafeCamera, CafeWorld, Size, String?, bool, bool)? _edgeKey;
+  (CafeCamera, CafeWorld, Size, String?, bool, bool, bool)? _edgeKey;
   List<CafeItemEdge> _itemEdges = const [];
   Object? _avatarEdgeKey;
   CafeItemEdge? _avatarEdge;
@@ -832,6 +832,7 @@ class _CafeSceneState extends State<CafeScene>
       size,
       c.heldId,
       c.heldBookOpen,
+      c.atWindowDesk,
       widget.onItemActivated != null,
     );
     if (_edgeKey == key) return _itemEdges;
@@ -842,7 +843,8 @@ class _CafeSceneState extends State<CafeScene>
     final actions = <Object>[
       if (widget.onItemActivated != null)
         for (final object in world.objects.values)
-          if (object.canUseFrom(near, heldId: c.heldId) &&
+          if ((!c.atWindowDesk || object.id != CafeWorld.windowFloorPlant) &&
+              object.canUseFrom(near, heldId: c.heldId) &&
               (c.heldId == null
                   ? (object.pivot - near).length <= sightRange
                   : c.heldId == object.id))

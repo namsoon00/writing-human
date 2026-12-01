@@ -10,6 +10,13 @@ import 'paper.dart';
 
 const _deskControlsInk = ink;
 
+const _focusPlaylist = [
+  (title: '짐노페디 1번', asset: 'cafe-focus-satie.m4a', volume: .16),
+  (title: '짐노페디 3번', asset: 'cafe-focus-satie-3.m4a', volume: .16),
+  (title: '종이의 여백', asset: 'cafe-score-paper.m4a', volume: .28),
+  (title: '저녁의 쪽지', asset: 'cafe-score-dusk.m4a', volume: .29),
+];
+
 class CafeFocusHeader extends StatefulWidget {
   const CafeFocusHeader({
     super.key,
@@ -20,11 +27,13 @@ class CafeFocusHeader extends StatefulWidget {
     required this.typing,
     required this.onReview,
     this.onChooseNotebook,
+    this.createPlayer = AudioPlayer.new,
     this.inCafe = false,
     this.editing = false,
   });
 
   final CafeSpaceStore room;
+  final AudioPlayer Function() createPlayer;
   final String title;
   final bool typing, inCafe, editing;
   final VoidCallback? onBack, onCafe, onReview, onChooseNotebook;
@@ -37,6 +46,8 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
     with WidgetsBindingObserver {
   final _session = UserAudioSession();
   AudioPlayer? _player;
+  StreamSubscription<void>? _completion;
+  var _trackIndex = 0, _playbackGeneration = 0;
   Future<void> _operation = Future.value();
   bool _active = false, _playing = false, _enabled = false, _changing = true;
   bool _routeVisible = false;
@@ -90,21 +101,54 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
     unawaited(_applyMusic());
   }
 
-  Future<void> _applyMusic() => _operation = _operation.then((_) async {
+  bool get _canPlay => mounted && _active && _enabled;
+
+  Future<void> _cancelCompletion() async {
+    _playbackGeneration++;
+    await _completion?.cancel();
+    _completion = null;
+  }
+
+  Future<void> _applyMusic({
+    int? completedGeneration,
+  }) => _operation = _operation.then((_) async {
+    if (completedGeneration != null &&
+        (completedGeneration != _playbackGeneration || !_canPlay)) {
+      return;
+    }
     try {
-      if (!mounted || !_active || !_enabled) {
+      if (!_canPlay) {
+        await _cancelCompletion();
         await _player?.stop();
         _session.release();
         if (mounted && _playing) setState(() => _playing = false);
         return;
       }
-      if (_playing) return;
+      if (completedGeneration != null) {
+        _trackIndex = (_trackIndex + 1) % _focusPlaylist.length;
+      } else if (_playing) {
+        return;
+      }
+      await _cancelCompletion();
+      if (!_canPlay) return;
+
+      final track = _focusPlaylist[_trackIndex];
       _session.activate();
-      final player = _player ??= AudioPlayer();
-      await player.setReleaseMode(ReleaseMode.loop);
+      final player = _player ??= widget.createPlayer();
+      await player.setReleaseMode(ReleaseMode.stop);
+      if (!_canPlay) {
+        _session.release();
+        return;
+      }
+      final generation = _playbackGeneration;
+      _completion = player.onPlayerComplete.listen(
+        (_) => unawaited(_applyMusic(completedGeneration: generation)),
+        // The player reports these errors and a failed play is handled below.
+        onError: (Object _) {},
+      );
       await player.play(
-        AssetSource('audio/cafe-focus-satie.m4a'),
-        volume: .16,
+        AssetSource('audio/${track.asset}'),
+        volume: track.volume,
         ctx: AudioContext(
           android: const AudioContextAndroid(
             audioFocus: AndroidAudioFocus.none,
@@ -113,19 +157,20 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
           iOS: userAudioIOS(),
         ),
       );
-      if (!mounted || !_active || !_enabled) {
+      if (!_canPlay) {
+        await _cancelCompletion();
         await player.stop();
         _session.release();
         return;
       }
       setState(() => _playing = true);
     } catch (_) {
+      await _cancelCompletion();
       _session.release();
-      // Web autoplay may require another user gesture after reopening.
-      if (mounted && _active && _enabled) {
+      if (mounted) {
         setState(() {
           _playing = false;
-          _error = '음악 아이콘을 눌러 다시 재생해 주세요.';
+          if (_canPlay) _error = '음악 아이콘을 눌러 다시 재생해 주세요.';
         });
       }
     }
@@ -165,7 +210,12 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
     WidgetsBinding.instance.removeObserver(this);
     _active = false;
     _session.release();
-    unawaited(_operation.then((_) => _player?.dispose()));
+    unawaited(
+      _operation.then((_) async {
+        await _cancelCompletion();
+        await _player?.dispose();
+      }),
+    );
     super.dispose();
   }
 
@@ -243,7 +293,9 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
                 ),
               IconButton(
                 key: const ValueKey('cafe-focus-music'),
-                tooltip: _playing ? '음악 끄기 · 짐노페디 1번' : '음악 켜기 · 짐노페디 1번',
+                tooltip: _playing
+                    ? '음악 끄기 · ${_focusPlaylist[_trackIndex].title}'
+                    : '음악 켜기',
                 onPressed: _changing ? null : _toggle,
                 icon: Icon(
                   _playing ? Icons.music_note : Icons.music_off_outlined,

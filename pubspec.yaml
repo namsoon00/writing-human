@@ -132,6 +132,7 @@ flutter:
     - assets/audio/cafe-sip.wav
     - assets/audio/cafe-page.wav
     - assets/audio/cafe-focus-satie.m4a
+    - assets/audio/cafe-focus-satie-3.m4a
     - assets/audio/cafe-score-paper.m4a
     - assets/audio/cafe-score-dusk.m4a
     - assets/audio/cafe-season-rain.m4a

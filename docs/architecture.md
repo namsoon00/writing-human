@@ -1630,9 +1630,17 @@ CafeSpace v7에 선택 항목인 soundEnabled를 추가한다. 이전 방 데이
 변경하지 않는다.
 
 음악은 방 설정의 선택적 `focusMusicEnabled` 값이며 기존 누락값은 꺼짐으로 해석한다.
-실제로 표시 중인 Workspace 경로에서만 재생하며 앱 생명주기를 따른다. Teknopazzo가 CC0로
-공개한 [사티 연주](https://commons.wikimedia.org/wiki/File:Gymnopedie_No._1..ogg)를
-로컬 재생용 모노 24kHz AAC로 변환했다. 시작과 끝을 짧게 페이드하고 곡 전체를 보존했다.
+실제로 표시 중인 Workspace 경로에서만 재생하며 앱 생명주기를 따른다. 각 파일을 한 번
+재생하고 완료 이벤트에서 다음 곡을 시작한다. 마지막 곡 뒤에는 첫 곡으로 돌아간다.
+한 플레이어에서 곡 교체, 중지, 리소스 정리를 순서대로 처리한다. 화면을 떠나거나 음악을
+끄면 이전 곡의 완료 이벤트는 재생을 시작할 수 없다.
+
+- 에릭 사티 ‘짐노페디 1번’과 ‘짐노페디 3번’은 Teknopazzo가 직접 연주하고 CC0로 공개한
+  녹음을 모노 24kHz AAC로 변환했다. 시작과 끝을 짧게 페이드하고 곡 전체를 보존했다.
+  [1번 원본](https://commons.wikimedia.org/wiki/File:Gymnopedie_No._1..ogg) · [3번 원본](https://commons.wikimedia.org/wiki/File:Gymnop%C3%A9die_no.3.ogg) · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.ko)
+- ‘종이의 여백’과 ‘저녁의 쪽지’는 카페에서 쓰는 자체 합성 악기 선율이다. 필사 중
+  연달아 들어도 음량이 급하게 튀지 않도록 곡별 재생 음량을 조정한다.
+  [카페 음원 기록](../assets/audio/cafe-seasons-credits.json)
 
 ### 원근감 있는 책상과 실제 입력
 

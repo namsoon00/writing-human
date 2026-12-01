@@ -169,6 +169,7 @@ CafeFace _useFace(
   grain: f.grain,
   vertexNormals: f.vertexNormals?.map(normal).toList(),
   vertexColors: f.vertexColors,
+  litVertexColors: f.litVertexColors,
   materialTint: f.materialTint,
   objectId: id ?? f.objectId,
   artIndex: f.artIndex,

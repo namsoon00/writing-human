@@ -64,6 +64,7 @@ class CafeFace {
     this.grain = CafeGrain.y,
     this.vertexNormals,
     this.vertexColors,
+    this.litVertexColors = false,
     this.materialTint = const Color(0xffffffff),
   }) : surface =
            surface ??
@@ -77,6 +78,8 @@ class CafeFace {
   final CafeGrain grain;
   final List<CafePoint>? vertexNormals;
   final List<Color>? vertexColors;
+  final bool litVertexColors;
+  bool get hasUnlitVertexColors => vertexColors != null && !litVertexColors;
   final int signRow;
   final String? objectId;
   String? part;

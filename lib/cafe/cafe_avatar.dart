@@ -80,6 +80,7 @@ class _AvatarMesh {
     Color color,
     String part, {
     List<CafePoint>? normals,
+    List<Color>? shades,
   }) {
     final outward =
         normals ?? List.filled(points.length, const CafePoint(0, 0, -1));
@@ -87,6 +88,7 @@ class _AvatarMesh {
         0) {
       points = points.reversed.toList();
       normals = outward.reversed.toList();
+      shades = shades?.reversed.toList();
     } else {
       normals = outward;
     }
@@ -104,6 +106,8 @@ class _AvatarMesh {
             : CafeSurface.plain,
         materialTint: color,
         vertexNormals: normals.map((n) => normal(n).normalized).toList(),
+        vertexColors: shades,
+        litVertexColors: shades != null,
         textureCoordinates: points
             .map(
               (p) => part.startsWith('knit')

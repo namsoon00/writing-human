@@ -28,6 +28,11 @@ void main() {
             parts,
             containsAll([
               'face',
+              'iris',
+              'eye.glint',
+              'mouth',
+              'neck',
+              'shirt.neckline',
               'hair',
               'hair.sweep',
               'knit.collar',
@@ -53,6 +58,12 @@ void main() {
               isTrue,
             );
           }
+          final skin = a.faces.where((f) => f.part == 'face');
+          expect(skin.every((f) => f.litVertexColors), isTrue);
+          expect(
+            skin.expand((f) => f.vertexColors!).toSet().length,
+            greaterThan(3),
+          );
           final bottom = a.faces
               .expand((f) => f.points)
               .map((p) => p.y)

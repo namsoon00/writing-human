@@ -515,7 +515,7 @@ class CafeRenderer extends CustomPainter {
   }
 
   Color _light(CafeFace face, int i, bool textured, double specular) {
-    if (face.vertexColors != null) return face.vertexColors![i];
+    if (face.hasUnlitVertexColors) return face.vertexColors![i];
 
     if (face.plantImage && _lightFrame.night > 0) {
       final tint = _lightFrame.outdoor;
@@ -563,16 +563,17 @@ class CafeRenderer extends CustomPainter {
       lit(cached.ambient.z, tint.z, cached.lamp.z, .43),
     );
     final base =
-        textured &&
-            face.surface != CafeSurface.limestone &&
-            face.surface != CafeSurface.plaster &&
-            face.surface != CafeSurface.fieldstone &&
-            face.surface != CafeSurface.water &&
-            face.surface != CafeSurface.plain &&
-            face.surface != CafeSurface.paper &&
-            face.surface != CafeSurface.brass
-        ? face.materialTint
-        : face.color;
+        face.vertexColors?[i] ??
+        (textured &&
+                face.surface != CafeSurface.limestone &&
+                face.surface != CafeSurface.plaster &&
+                face.surface != CafeSurface.fieldstone &&
+                face.surface != CafeSurface.water &&
+                face.surface != CafeSurface.plain &&
+                face.surface != CafeSurface.paper &&
+                face.surface != CafeSurface.brass
+            ? face.materialTint
+            : face.color);
     // Apply the watercolor leaf wash after limiting the light range, so a
     // bright desk lamp cannot clip the entire shadow back to uniform white.
     int channel(double value, double factor) =>

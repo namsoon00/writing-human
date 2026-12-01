@@ -33,6 +33,28 @@ void main() {
     );
     expect(body(painter()).first.data, isNot(same(before.first.data)));
   });
+  test('Face pigments keep their color and receive scene lighting', () {
+    final c = CafeViewController();
+    addTearDown(c.dispose);
+    final g = CafeGpuGeometry(
+      CafeRenderer(world: c.world, camera: c.viewCamera),
+    );
+    final face = c.avatar.faces.firstWhere(
+      (f) => f.part == 'face' && f.vertexColors!.toSet().length > 1,
+    );
+    final pigment = face.vertexColors!.first;
+    final values = g.batches([face], 0).single.values;
+    expect(values[8], closeTo(pigment.r, 1e-6));
+    expect(values[9], closeTo(pigment.g, 1e-6));
+    expect(values[10], closeTo(pigment.b, 1e-6));
+    expect(values[12], 0);
+    final prelit = CafeFace(
+      face.points,
+      face.color,
+      vertexColors: face.vertexColors,
+    );
+    expect(g.batches([prelit], 0).single.values[12], 1);
+  });
   test('GPU batches retain shared world coordinates, IDs and saved values', () {
     final c = CafeViewController();
     addTearDown(c.dispose);

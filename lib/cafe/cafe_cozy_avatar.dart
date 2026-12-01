@@ -52,12 +52,12 @@ extension _CozyAvatar on CafeAvatar {
       mesh.tube(
         _roundedLimb(hip, knee, ankle),
         [
-          .061,
-          .060 - .006 * fold,
-          .052 - .012 * fold,
-          .048 - .010 * fold,
-          .046 - .012 * fold,
-          .043 - .011 * fold,
+          .060,
+          .057 - .005 * fold,
+          .050 - .010 * fold,
+          .045 - .008 * fold,
+          .043 - .010 * fold,
+          .039 - .008 * fold,
           .034 - .004 * fold,
         ],
         _pants,
@@ -265,17 +265,19 @@ extension _CozyAvatar on CafeAvatar {
         .045 + .05 * skeleton.moving,
       ),
     );
+    final sleeveStart =
+        shoulder + skeleton.torsoNormal(CafePoint(-s * .009, -.023, 0));
     mesh.ellipsoid(
-      shoulder + CafePoint(-s * .006, 0, 0),
-      const CafePoint(.059, .059, .059),
+      sleeveStart - CafePoint(s * .010, .004, 0),
+      const CafePoint(.046, .024, .045),
       _knit,
       'knit.shoulder',
-      slices: 10,
-      rings: 5,
+      slices: 8,
+      rings: 4,
     );
     mesh.tube(
-      _roundedLimb(shoulder, elbow, wrist),
-      [.053, .058, .054, .051, .048, .042, .036],
+      _roundedLimb(sleeveStart, elbow, wrist),
+      [.046, .050, .049, .046, .043, .038, .030],
       _knit,
       'knit.sleeve',
       sides: 12,
@@ -283,7 +285,7 @@ extension _CozyAvatar on CafeAvatar {
     final towardElbow = (elbow - wrist).normalized;
     mesh.tube(
       [wrist, wrist + towardElbow * .035],
-      [.040, .042],
+      [.033, .037],
       const Color(0xffcdb894),
       'knit.cuff',
       sides: 12,
@@ -440,114 +442,204 @@ void _footShadow(_AvatarMesh mesh, CafePoint ankle) {
 
 void _copyTemplate(_AvatarMesh into, List<CafeFace> source) {
   for (final f in source) {
-    into.patch(f.points, f.color, f.part!, normals: f.vertexNormals);
+    into.patch(
+      f.points,
+      f.color,
+      f.part!,
+      normals: f.vertexNormals,
+      shades: f.vertexColors,
+    );
   }
 }
 
 List<CafeFace> _makeCozyCoat() {
-  final m = _AvatarMesh((p) => p, (n) => n);
-  const rows = 8, columns = 20;
-  CafePoint at(int j, int i) {
-    final t = j / rows, y = .45 + t * .43;
-    final rx = .163 + .025 * math.sin(t * math.pi) - .014 * math.pow(t, 5),
-        rz = .112 + .017 * math.sin(t * math.pi),
-        gap = .045 + math.max(0, t - .52) * 1.85;
-    final a = gap + (2 * math.pi - gap * 2) * i / columns;
-    return _p(math.sin(a) * rx, y, math.cos(a) * rz);
+  final mesh = _AvatarMesh((p) => p, (n) => n);
+  const rows = 8, columns = 24;
+  const low = .452, height = .428;
+  const widths = [.149, .153, .151, .150, .154, .162, .166, .136, .066];
+  const depths = [.099, .103, .106, .107, .111, .114, .112, .094, .057];
+  CafePoint at(int row, int column) {
+    final t = row / rows;
+    final opening = .029 + math.max(0, t - .54) * 1.85;
+    final angle = opening + (2 * math.pi - 2 * opening) * column / columns;
+    final c = math.cos(angle), s = math.sin(angle);
+    final facing = math.max(0.0, c);
+    final y = switch (row) {
+      6 => .778 - facing * .008,
+      7 => .826 - facing * .015 - s.abs() * .008,
+      8 => .857 - facing * .027 + math.max(0.0, -c) * .003,
+      _ => low + t * height,
+    };
+    return _p(s * widths[row], y, c * depths[row]);
   }
 
-  for (var j = 0; j < rows; j++) {
-    for (var i = 0; i < columns; i++) {
-      final ps = [at(j, i), at(j + 1, i), at(j + 1, i + 1), at(j, i + 1)];
-      m.patch(
-        ps,
+  for (var row = 0; row < rows; row++) {
+    for (var col = 0; col < columns; col++) {
+      final points = [
+        at(row, col),
+        at(row + 1, col),
+        at(row + 1, col + 1),
+        at(row, col + 1),
+      ];
+      mesh.patch(
+        points,
         _knit,
         'knit.body',
-        normals: ps.map((p) => CafePoint(p.x, 0, p.z).normalized).toList(),
+        normals: points
+            .map(
+              (p) => CafePoint(
+                p.x,
+                .19 * ((p.y - .752) / .11).clamp(0.0, 1.0),
+                p.z * 1.42,
+              ).normalized,
+            )
+            .toList(),
       );
     }
   }
-  m.ellipsoid(
-    _p(0, .79, .005),
-    const CafePoint(.113, .104, .101),
+
+  mesh.ellipsoid(
+    _p(0, .739, .012),
+    const CafePoint(.107, .097, .100),
     _cream,
     'shirt',
     slices: 14,
     rings: 6,
   );
-  m.ellipsoid(
-    _p(0, .455, -.006),
-    const CafePoint(.168, .025, .116),
+  final neckline = [
+    for (var i = 0; i <= 20; i++) _shirtCollarPoint(i * math.pi / 10),
+  ];
+  mesh.tube(
+    neckline,
+    List.filled(neckline.length, .006),
+    const Color(0xfff0e6d2),
+    'shirt.neckline',
+    sides: 5,
+    caps: false,
+  );
+  const neck = [
+    (.813, .057, .043),
+    (.837, .052, .040),
+    (.865, .046, .042),
+    (.895, .048, .047),
+    (.925, .054, .050),
+  ];
+  CafePoint neckPoint(int row, int col) {
+    final (y, w, d) = neck[row];
+    final a = col * math.pi / 7;
+    return _p(w * math.sin(a), y - .008 * math.cos(a), d * math.cos(a) - .005);
+  }
+
+  for (var row = 0; row + 1 < neck.length; row++) {
+    for (var col = 0; col < 14; col++) {
+      final points = [
+        neckPoint(row, col),
+        neckPoint(row + 1, col),
+        neckPoint(row + 1, col + 1),
+        neckPoint(row, col + 1),
+      ];
+      mesh.patch(
+        points,
+        _skin,
+        'neck',
+        normals: points
+            .map((p) => CafePoint(p.x, .006, p.z - .005).normalized)
+            .toList(),
+      );
+    }
+  }
+  mesh.ellipsoid(
+    _p(0, .453, 0),
+    const CafePoint(.150, .017, .101),
     _knit,
     'knit.hem',
     slices: 20,
     rings: 4,
   );
-  m.ellipsoid(
-    _p(0, .888, 0),
-    const CafePoint(.062, .068, .061),
-    _skin,
-    'neck',
-    slices: 12,
-    rings: 5,
-  );
-  for (final s in [-1.0, 1.0]) {
-    m.tube(
+
+  // Pockets, stitching and buttons sit on the shaped front of the knit.
+  CafePoint surface(double x, double y, double offset) {
+    final row = ((y - low) * rows / height).clamp(0.0, rows.toDouble());
+    final i = math.min(row.floor(), rows - 1);
+    final t = row - i;
+    final width = widths[i] + t * (widths[i + 1] - widths[i]);
+    final depth = depths[i] + t * (depths[i + 1] - depths[i]);
+    return _p(
+      x,
+      y,
+      depth * math.sqrt(math.max(0, 1 - x * x / (width * width))) + offset,
+    );
+  }
+
+  for (final side in [-1.0, 1.0]) {
+    mesh.tube(
       [
-        _p(s * .107, .875, .068),
-        _p(s * .09, .827, .105),
-        _p(s * .047, .737, .126),
-        _p(s * .012, .686, .132),
-        _p(s * .012, .473, .119),
+        for (var j = 0; j <= rows; j++)
+          at(j, side > 0 ? 0 : columns) + const CafePoint(0, 0, -.001),
       ],
-      [.016, .016, .015, .014, .014],
+      [.0065, .007, .007, .007, .0075, .009, .010, .0105, .010],
       _knit,
       'knit.collar',
       sides: 7,
     );
-    m.ellipsoid(
-      _p(s * .089, .535, .113),
-      const CafePoint(.048, .054, .014),
-      const Color(0xffd3bd9b),
-      'knit.pocket',
-      slices: 12,
-      rings: 5,
-    );
-    m.tube(
-      [
-        _p(s * .133, .577, .114),
-        _p(s * .09, .582, .135),
-        _p(s * .046, .577, .124),
-      ],
-      [.004, .004, .004],
-      _cream,
+    final pocket = [
+      for (var y = 0; y < 4; y++)
+        [
+          for (var x = 0; x < 4; x++)
+            surface(
+              side * (.041 + x * .027 + (y == 0 ? (1.5 - x) * .004 : 0)),
+              .502 + y * .023 + (x == 0 || x == 3 ? .002 : 0),
+              .0026,
+            ),
+        ],
+    ];
+    final pocketNormal = CafePoint(side * .26, 0, -1).normalized;
+    for (var y = 0; y < 3; y++) {
+      for (var x = 0; x < 3; x++) {
+        mesh.patch(
+          [
+            pocket[y][x],
+            pocket[y + 1][x],
+            pocket[y + 1][x + 1],
+            pocket[y][x + 1],
+          ],
+          const Color(0xffd0b895),
+          'knit.pocket',
+          normals: List.filled(4, pocketNormal),
+        );
+      }
+    }
+    mesh.tube(
+      pocket.last,
+      List.filled(4, .0025),
+      const Color(0xffdcc8a5),
       'knit.pocket.edge',
       sides: 5,
     );
     for (var i = 0; i < 6; i++) {
-      final x = s * (.025 + i * .017);
-      m.tube(
-        [_p(x, .438, .106), _p(x, .470, .112)],
-        [.0015, .0015],
+      final x = side * (.024 + i * .016);
+      mesh.tube(
+        [surface(x, .451, .0021), surface(x, .469, .002)],
+        [.0011, .0011],
         const Color(0xffe1d0b2),
         'knit.rib',
         sides: 4,
       );
     }
   }
-  for (final y in [.665, .578, .491]) {
-    m.ellipsoid(
-      _p(.018, y, .146),
-      const CafePoint(.013, .013, .0055),
+  for (final y in [.665, .583, .501]) {
+    mesh.ellipsoid(
+      surface(.014, y, .010),
+      const CafePoint(.0095, .0095, .0041),
       const Color(0xff755038),
       'knit.button',
       slices: 10,
       rings: 4,
     );
-    for (final x in [-.004, .004]) {
-      m.ellipsoid(
-        _p(.018 + x, y, .1515),
-        const CafePoint(.0016, .002, .001),
+    for (final x in [.011, .017]) {
+      mesh.ellipsoid(
+        surface(x, y, .014),
+        const CafePoint(.0011, .0015, .001),
         const Color(0xff493222),
         'button.hole',
         slices: 5,
@@ -555,259 +647,213 @@ List<CafeFace> _makeCozyCoat() {
       );
     }
   }
-  return m.faces;
+  return mesh.faces;
+}
+
+CafePoint _shirtCollarPoint(double angle) {
+  final c = math.cos(angle);
+  return _p(.054 * math.sin(angle), .818 + .014 * (1 - c), .003 + .046 * c);
 }
 
 List<CafeFace> _makeCozyHead() {
-  final m = _AvatarMesh((p) => p, (n) => n);
-  m.ellipsoid(
-    _zero,
-    const CafePoint(.205, .213, .183),
-    _skin,
-    'face',
-    slices: 24,
-    rings: 14,
-  );
-  for (final s in [-1.0, 1.0]) {
-    m.ellipsoid(
-      _p(s * .20, -.015, 0),
-      const CafePoint(.043, .056, .030),
+  final mesh = _AvatarMesh((p) => p, (n) => n);
+  const rx = .194, ry = .207, rz = .178;
+  const cheek = Color(0xffe59878);
+  double jaw(double y) {
+    final t = y / ry;
+    final cheekVolume = .065 * math.exp(-math.pow((t + .25) / .36, 2));
+    final chinTaper = .12 * math.pow(((-t - .43) / .57).clamp(0.0, 1.0), 1.1);
+    return 1 + cheekVolume - chinTaper;
+  }
+
+  CafePoint surface(double x, double y, double offset) {
+    final z =
+        rz *
+        math.sqrt(
+          math.max(
+            0.0,
+            1 - math.pow(x / (rx * jaw(y)), 2) - math.pow(y / ry, 2),
+          ),
+        );
+    return _p(x, y, z + offset);
+  }
+
+  CafePoint normal(CafePoint p) =>
+      CafePoint(p.x / (rx * rx), p.y / (ry * ry), p.z / (rz * rz)).normalized;
+
+  const rings = 18, slices = 28;
+  CafePoint shape(int ring, int slice) {
+    final v = math.pi * (ring + .001) / (rings + .002);
+    final a = 2 * math.pi * slice / slices;
+    final y = ry * math.cos(v);
+    return _p(
+      rx * math.sin(v) * math.sin(a) * jaw(y),
+      y,
+      rz * math.sin(v) * math.cos(a),
+    );
+  }
+
+  for (var j = 0; j < rings; j++) {
+    for (var i = 0; i < slices; i++) {
+      final points = [
+        shape(j, i),
+        shape(j + 1, i),
+        shape(j + 1, i + 1),
+        shape(j, i + 1),
+      ];
+      mesh.patch(
+        points,
+        _skin,
+        'face',
+        normals: points.map(normal).toList(),
+        shades: points.map((p) {
+          final frontal = ((-p.z - .085) / .03).clamp(0.0, 1.0);
+          final warmth =
+              frontal *
+              .42 *
+              math.exp(
+                -math.pow((p.x.abs() - .118) / .035, 2) -
+                    math.pow((p.y + .047) / .035, 2),
+              );
+          return Color.lerp(_skin, cheek, warmth)!;
+        }).toList(),
+      );
+    }
+  }
+
+  for (final side in [-1.0, 1.0]) {
+    mesh.ellipsoid(
+      _p(side * .185, -.020, .004),
+      const CafePoint(.034, .044, .027),
       _skin,
       'ear',
-      slices: 10,
-      rings: 6,
-    );
-    m.ellipsoid(
-      _p(s * .219, -.014, .018),
-      const CafePoint(.018, .031, .012),
-      const Color(0xffe4a67d),
-      'ear.fold',
       slices: 8,
       rings: 5,
     );
-    m.ellipsoid(
-      _p(s * .066, .021, .174),
-      const CafePoint(.0115, .016, .007),
-      const Color(0xff33261f),
-      'iris',
-      slices: 10,
-      rings: 6,
-    );
-    m.ellipsoid(
-      _p(s * .066 - .003, .026, .180),
-      const CafePoint(.0025, .003, .0015),
-      _cream,
-      'eye.glint',
+    mesh.ellipsoid(
+      _p(side * .203, -.021, .024),
+      const CafePoint(.013, .021, .007),
+      const Color(0xffdfa57e),
+      'ear.fold',
       slices: 6,
       rings: 4,
     );
-    m.tube(
+    final x = side * .071;
+    mesh.ellipsoid(
+      surface(x, .013, .0028),
+      const CafePoint(.0155, .018, .0053),
+      const Color(0xff39271f),
+      'iris',
+      slices: 10,
+      rings: 5,
+    );
+    mesh.ellipsoid(
+      surface(x - .004, .020, .0090),
+      const CafePoint(.0031, .0034, .0014),
+      const Color(0xfff4e7ce),
+      'eye.glint',
+      slices: 6,
+      rings: 3,
+    );
+    mesh.tube(
       [
-        _p(s * .041, .073, .162),
-        _p(s * .065, .086, .160),
-        _p(s * .091, .075, .149),
+        surface(side * .048, .061, .002),
+        surface(side * .073, .070, .0021),
+        surface(side * .099, .060, .0017),
       ],
-      [.003, .005, .002],
-      _hair,
+      [.0024, .0036, .0016],
+      const Color(0xff624330),
       'brow',
       sides: 6,
     );
   }
-  m.ellipsoid(
-    _p(0, -.008, .185),
-    const CafePoint(.021, .018, .023),
+  mesh.ellipsoid(
+    surface(0, -.015, .0025),
+    const CafePoint(.016, .011, .012),
     _skin,
     'nose',
-    slices: 12,
-    rings: 7,
+    slices: 10,
+    rings: 6,
   );
-  // Follow the cheek curve with a narrow mark on the skin. A separate lip
-  // tube extended beyond the face in profile.
+
+  // Keep the smile on the curved face when viewed in profile.
   CafePoint smile(int i, double side) {
-    final t = i / 24 * 2 - 1;
-    final x = .041 * t;
-    final y =
-        -.071 +
-        .013 * t * t +
-        .0015 * t +
-        side * (.0006 + .00125 * (1 - t * t));
-    final z =
-        .183 * math.sqrt(1 - math.pow(x / .205, 2) - math.pow(y / .213, 2));
-    return _p(x, y, z + .00035);
+    final t = i / 20 * 2 - 1;
+    return surface(
+      .036 * t,
+      -.069 + .010 * t * t + .0015 * t + side * (.00075 + .00130 * (1 - t * t)),
+      .0009,
+    );
   }
 
-  for (var i = 0; i < 24; i++) {
+  for (var i = 0; i < 20; i++) {
     final points = [
       smile(i, -1),
       smile(i + 1, -1),
       smile(i + 1, 1),
       smile(i, 1),
     ];
-    m.patch(
+    mesh.patch(
       points,
-      const Color(0xff875134),
+      const Color(0xff89513c),
       'mouth',
-      normals: points
-          .map(
-            (p) => CafePoint(
-              p.x / (.205 * .205),
-              p.y / (.213 * .213),
-              p.z / (.183 * .183),
-            ).normalized,
-          )
-          .toList(),
+      normals: points.map(normal).toList(),
     );
   }
-  _cozyHair(m);
-  return m.faces;
+  _cozyHair(mesh);
+  return mesh.faces;
 }
 
-void _cozyHair(_AvatarMesh m) {
-  const slices = 28, rings = 9;
-  CafePoint cap(int j, int i) {
-    final p = i / slices * math.pi * 2,
-        a = math.atan2(math.sin(p), math.cos(p));
-    final limit =
-        1.01 +
-        .59 * (1 - math.cos(p)) +
-        .075 * math.exp(-math.pow((a + .8) / .4, 2)) -
-        .05 * math.exp(-math.pow((a - .25) / .18, 2)) +
-        .007 * math.sin(p * 7 + 1);
-    final t = (j + .001) / (rings + .001) * limit;
+void _cozyHair(_AvatarMesh mesh) {
+  const rx = .203, ry = .211, rz = .185;
+  const slices = 36, rings = 9;
+  CafePoint cap(int row, int column) {
+    final radians = column / slices * math.pi * 2;
+    final angle = math.atan2(math.sin(radians), math.cos(radians));
+    final fringe =
+        1.10 +
+        .54 * (1 - math.cos(angle)) +
+        .075 * math.exp(-math.pow((angle + .8) / .4, 2)) -
+        .05 * math.exp(-math.pow((angle - .25) / .18, 2));
+    final t = (row + .001) / (rings + .001) * fringe;
     return _p(
-      .211 * math.sin(t) * math.sin(p),
-      .005 + .225 * math.cos(t),
-      .191 * math.sin(t) * math.cos(p),
+      rx * math.sin(t) * math.sin(angle),
+      .005 + ry * math.cos(t),
+      rz * math.sin(t) * math.cos(angle),
     );
   }
 
-  CafePoint normal(CafePoint q) => CafePoint(
-    q.x / (.211 * .211),
-    (q.y - .005) / (.225 * .225),
-    q.z / (.191 * .191),
+  CafePoint normal(CafePoint point) => CafePoint(
+    point.x / (rx * rx),
+    (point.y - .005) / (ry * ry),
+    point.z / (rz * rz),
   ).normalized;
-  for (var j = 0; j < rings; j++) {
-    for (var i = 0; i < slices; i++) {
-      final ps = [cap(j, i), cap(j + 1, i), cap(j + 1, i + 1), cap(j, i + 1)];
-      m.patch(ps, _hair, 'hair', normals: ps.map(normal).toList());
+
+  // Tone follows the side part across the cap without separate pieces
+  // crossing the silhouette or floating over the forehead.
+  Color shade(CafePoint point) {
+    final x = point.x / rx, y = (point.y - .005) / ry, z = -point.z / rz;
+    final bend = x + .18 * z + .13 * (1 - y);
+    final sweep = math.pow(.5 + .5 * math.cos(18 * bend), 3);
+    final strength = (.028 + .086 * sweep) * (.65 + .35 * y);
+    return Color.lerp(_hair, const Color(0xff987252), strength)!;
+  }
+
+  for (var row = 0; row < rings; row++) {
+    for (var col = 0; col < slices; col++) {
+      final points = [
+        cap(row, col),
+        cap(row + 1, col),
+        cap(row + 1, col + 1),
+        cap(row, col + 1),
+      ];
+      mesh.patch(
+        points,
+        _hair,
+        col < slices ~/ 4 || col >= 3 * slices ~/ 4 ? 'hair.sweep' : 'hair',
+        normals: points.map(normal).toList(),
+        shades: points.map(shade).toList(),
+      );
     }
   }
-  CafePoint surface(CafePoint q, double lift) {
-    final u = CafePoint(q.x / .211, (q.y - .005) / .225, q.z / .191).normalized;
-    final point = CafePoint(u.x * .211, .005 + u.y * .225, u.z * .191);
-    return point + normal(point) * lift;
-  }
-
-  void sweep(List<CafePoint> curve, double width, double height) {
-    CafePoint center(double t) => _catmull(curve, t);
-    CafePoint at(double t, double u) {
-      final q = center(t), n = normal(surface(q, 0));
-      final tangent =
-          (center(math.min(1, t + .005)) - center(math.max(0, t - .005)))
-              .normalized;
-      final side = tangent.cross(n).normalized;
-      final w =
-          .002 + width * math.pow(math.sin(math.pi * t), .65) * (1 - .25 * t);
-      final rise =
-          .001 +
-          height *
-              (.15 + .85 * math.sqrt(math.sin(math.pi * t))) *
-              math.pow(math.cos(u * math.pi / 2), 2);
-      return surface(q + side * (u * w), rise);
-    }
-
-    for (var i = 0; i < 10; i++) {
-      for (var j = 0; j < 5; j++) {
-        final ps = [
-          at(i / 10, j / 2.5 - 1),
-          at((i + 1) / 10, j / 2.5 - 1),
-          at((i + 1) / 10, (j + 1) / 2.5 - 1),
-          at(i / 10, (j + 1) / 2.5 - 1),
-        ];
-        m.patch(
-          ps,
-          Color.lerp(_hair, const Color(0xff6c4a32), .24)!,
-          'hair.sweep',
-          normals: ps.map(normal).toList(),
-        );
-      }
-    }
-  }
-
-  final paths = <List<CafePoint>>[
-    [
-      _p(.052, .214, .055),
-      _p(-.005, .232, .09),
-      _p(-.10, .150, .17),
-      _p(-.175, .056, .124),
-    ],
-    [
-      _p(.055, .222, .002),
-      _p(-.04, .229, .037),
-      _p(-.17, .13, .09),
-      _p(-.205, .006, .017),
-    ],
-    [
-      _p(.046, .216, -.072),
-      _p(-.07, .215, -.07),
-      _p(-.18, .08, -.10),
-      _p(-.18, -.07, -.10),
-    ],
-    [
-      _p(.036, .208, -.110),
-      _p(.005, .19, -.135),
-      _p(-.08, .04, -.18),
-      _p(-.08, -.11, -.16),
-    ],
-    [
-      _p(.077, .211, .054),
-      _p(.12, .183, .087),
-      _p(.177, .12, .102),
-      _p(.201, .020, .057),
-    ],
-    [
-      _p(.081, .217, -.006),
-      _p(.17, .16, -.025),
-      _p(.21, .05, -.05),
-      _p(.195, -.06, -.06),
-    ],
-    [
-      _p(.066, .213, -.072),
-      _p(.15, .15, -.105),
-      _p(.18, .03, -.12),
-      _p(.14, -.105, -.126),
-    ],
-    [
-      _p(.048, .210, .075),
-      _p(-.005, .184, .135),
-      _p(-.07, .136, .171),
-      _p(-.125, .078, .150),
-    ],
-    [
-      _p(.06, .205, .09),
-      _p(.015, .186, .138),
-      _p(-.025, .152, .174),
-      _p(-.068, .111, .171),
-    ],
-  ];
-  for (var i = 0; i < paths.length; i++) {
-    sweep(
-      paths[i],
-      [.043, .041, .040, .035, .035, .035, .034, .033, .028][i],
-      [.012, .010, .008, .007, .009, .008, .007, .014, .010][i],
-    );
-  }
-}
-
-CafePoint _catmull(List<CafePoint> points, double t) {
-  final u = t * (points.length - 1),
-      i = u.floor().clamp(0, points.length - 2),
-      f = u - i;
-  CafePoint at(int j) => points[j.clamp(0, points.length - 1)];
-  final a = at(i - 1), b = at(i), c = at(i + 1), d = at(i + 2);
-  return (b * 2 +
-          (c - a) * f +
-          (a * 2 - b * 5 + c * 4 - d) * (f * f) +
-          (b * 3 - a - c * 3 + d) * (f * f * f)) *
-      .5;
 }

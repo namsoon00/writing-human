@@ -121,7 +121,7 @@ class CafeGpuGeometry {
         'yard.lantern.glass' => 5.0,
         'city.lamp.glass' => 6.0,
         _ when f.plantImage => 3.0,
-        _ when f.unlit || f.vertexColors != null => 1.0,
+        _ when f.unlit || f.hasUnlitVertexColors => 1.0,
         _ when f.surface == CafeSurface.paper => -1.0,
         _ => 0.0,
       };

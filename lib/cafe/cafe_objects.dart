@@ -116,6 +116,7 @@ extension CafePersonalObjects on CafeWorld {
         grain: f.grain,
         vertexNormals: f.vertexNormals?.map(normal).toList(),
         vertexColors: f.vertexColors,
+        litVertexColors: f.litVertexColors,
         materialTint: f.materialTint,
         objectId: f.objectId ?? id,
         part: f.part,

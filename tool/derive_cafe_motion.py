@@ -141,7 +141,9 @@ def walk_samples(points):
         (-left_arm * .0033).clip(-.066, .066),
         (-right_arm * .0033).clip(-.066, .066),
         (lift * .004).clip(0, .038),
-        (pitch * .44).clip(-.27, .18),
+        # The stylized shoe has a longer sole relative to the ankle. Limit
+        # the rotation so its center stays above the planted footprint.
+        (pitch * .31).clip(-.21, .13),
     ]).T
 
 

@@ -6,6 +6,7 @@ BVH를 카페 아바타에 맞게 변형했다. [ACCAD Open Motion Project](http
 
 - B3 Walk의 여러 걸음을 발 접촉 기준으로 맞춰 평균냈다. 발목 높이·각도,
   손목의 앞뒤 움직임, 골반의 높이·회전·좌우 움직임을 아바타 비율로 줄였다.
+  발목이 돌아갈 때 신발 밑창이 앞뒤로 밀리지 않도록 회전 범위를 좁혔다.
 - B1 StandToWalk와 B2 WalkToStand의 골반 전진 속도로 출발·정지
   곡선을 만들었다. 기존 경로의 이동 거리와 최고 속도에 맞게 정규화했다.
 - B9 WalkToTurnLeft90과 B12 WalkTurnRight90의 회전 구간에서 어깨가

@@ -999,6 +999,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                 child: TranscriptionReference(
                   key: const ValueKey('transcription-reference'),
                   original: source,
+                  onDesk: widget.cafeFocus,
                   onOpen: _composing
                       ? null
                       : widget.cafeFocus
@@ -1023,6 +1024,24 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             referenceHeight +
             (showScene ? sceneBudget : 0) +
             (showProgress ? progressHeight : 0);
+        double? cafeWritingHeight;
+        if (widget.cafeFocus && reference != null) {
+          final available = math.max(0.0, paperHeight - reservedSourceHeight);
+          final lines = math.max(1, (available / lineHeight).ceil());
+          final painter = TextPainter(
+            text: TextSpan(text: text.text, style: bodyStyle),
+            textDirection: Directionality.of(context),
+            textScaler: scaler,
+            maxLines: lines,
+          )..layout(maxWidth: math.max(1.0, sourceWidth - 2));
+          // Leave a line to write into and keep the source close on short pages.
+          cafeWritingHeight =
+              (painter.height + lineHeight + visiblePadding.vertical).clamp(
+                math.min(available, minimumWritingHeight + lineHeight),
+                available,
+              );
+          painter.dispose();
+        }
         final canWriteOwn =
             widget.cafeFocus &&
             widget.onCafeFreePage != null &&
@@ -1113,10 +1132,12 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
+              Flexible(
+                fit: cafeWritingHeight == null ? FlexFit.tight : FlexFit.loose,
                 child: widget.cafeFocus
-                    ? KeyedSubtree(
+                    ? SizedBox(
                         key: const ValueKey('cafe-desk-notebook'),
+                        height: cafeWritingHeight,
                         child: editable,
                       )
                     : editable,

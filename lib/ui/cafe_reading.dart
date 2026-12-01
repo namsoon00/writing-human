@@ -117,6 +117,7 @@ Future<bool> showCafeOriginal(
   required bool showRoom,
   String backLabel = '책상',
   bool canWrite = false,
+  String writeLabel = '필사하기',
   bool fromNotebook = false,
 }) async {
   final text = original.text;
@@ -180,7 +181,7 @@ Future<bool> showCafeOriginal(
                 child: FilledButton(
                   key: const ValueKey('cafe-reading-write'),
                   onPressed: () => Navigator.of(routeContext).pop(true),
-                  child: const Text('필사하기'),
+                  child: Text(writeLabel),
                 ),
               ),
             ),

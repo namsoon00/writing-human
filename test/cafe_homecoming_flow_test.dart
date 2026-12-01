@@ -393,7 +393,11 @@ void main() {
       expect(notebook, findsOneWidget);
       expect(
         tester.getTopLeft(reference).dy,
-        greaterThan(tester.getTopLeft(editor).dy),
+        greaterThanOrEqualTo(tester.getBottomLeft(editor).dy),
+      );
+      expect(
+        tester.getTopLeft(reference).dy - tester.getTopLeft(editor).dy,
+        lessThan(120),
       );
       final field = tester.widget<TextField>(editor);
       expect(field.focusNode!.hasFocus, isFalse);
@@ -491,7 +495,32 @@ void main() {
         ),
         isTrue,
       );
-      await _begin(tester);
+      expect(
+        find.descendant(
+          of: find.byKey(_beginKey),
+          matching: find.text('이어서 쓰기'),
+        ),
+        findsOneWidget,
+      );
+      final openOriginal = find.byKey(
+        const ValueKey('cafe-read-desk-original'),
+      );
+      expect(openOriginal.hitTestable(), findsOneWidget);
+      expect(tester.getSize(openOriginal).height, greaterThanOrEqualTo(48));
+      await tester.tap(openOriginal);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('cafe-reading-original')),
+        findsOneWidget,
+      );
+      final readingWrite = find.byKey(const ValueKey('cafe-reading-write'));
+      expect(
+        find.descendant(of: readingWrite, matching: find.text('이어서 쓰기')),
+        findsOneWidget,
+      );
+      await tester.tap(readingWrite);
+      await tester.pumpAndSettle();
+      expect(find.byKey(_deskKey), findsOneWidget);
       final reopened = await store.load();
       expect(reopened.activePageId, saved.id);
       expect(reopened.activePage!.text, saved.text);
@@ -649,6 +678,10 @@ void main() {
       await tester.tap(choose);
       await tester.pumpAndSettle();
       final source = tester.widget<CafeScene>(cafe).deskSource!;
+      expect(
+        find.descendant(of: find.byKey(_beginKey), matching: find.text('필사하기')),
+        findsOneWidget,
+      );
       expect(source.citation, contains('앨리스'));
       expect((await store.load()).records.length, before.records.length);
 

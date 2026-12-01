@@ -44,6 +44,7 @@ class CafeScene extends StatefulWidget {
     this.deskSource,
     this.deskWriting = '',
     this.deskAction,
+    this.deskReadAction,
     this.showWritingMarker = true,
     this.onRenderTiming,
     this.cacheGeometry = true,
@@ -58,7 +59,7 @@ class CafeScene extends StatefulWidget {
   final DateTime Function() clock;
   final ({String title, String text, String citation})? deskSource;
   final String deskWriting;
-  final Widget? deskAction;
+  final Widget? deskAction, deskReadAction;
   final bool showWritingMarker;
   final CafeViewController controller;
   final bool interactive;
@@ -1038,6 +1039,38 @@ class _CafeSceneState extends State<CafeScene>
     );
   }
 
+  Widget _deskSourceButton(Size size, CafeCamera camera, Widget child) {
+    final safe = MediaQuery.paddingOf(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    final width = math.min(
+      scaler.scale(72).clamp(106.0, 176.0),
+      math.max(1.0, size.width - safe.horizontal - 24),
+    );
+    final card = widget.controller.world.objects['ritual.window.today'];
+    final point = card == null
+        ? null
+        : CafeRenderer.project(
+            card.pivot + const CafePoint(-.025, .125, 0),
+            camera,
+            size,
+          );
+    final anchor = point != null && (Offset.zero & size).contains(point)
+        ? point
+        : Offset(size.width / 2, size.height * .42);
+    final minLeft = safe.left + 12;
+    final maxLeft = math.max(minLeft, size.width - safe.right - width - 12);
+    final maxTop = math.max(safe.top, size.height - safe.bottom - 120);
+    return Positioned(
+      left: (anchor.dx - width / 2).clamp(minLeft, maxLeft),
+      top: (anchor.dy - math.max(52, scaler.scale(31) + 24)).clamp(
+        math.min(safe.top + 112, maxTop),
+        maxTop,
+      ),
+      width: width,
+      child: child,
+    );
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -1462,6 +1495,8 @@ class _CafeSceneState extends State<CafeScene>
             ...markers,
             if (widget.deskAction case final action?)
               _deskButton(size, camera, action),
+            if (widget.deskReadAction case final read?)
+              _deskSourceButton(size, camera, read),
           ],
         );
       },

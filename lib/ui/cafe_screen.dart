@@ -46,6 +46,7 @@ class CafeScreen extends StatefulWidget {
     this.showWritingReturn = true,
     this.coverIndexFor,
     this.onNotebookChanged,
+    this.canResumeWriting,
   });
   final CafeSpaceStore? spaceStore;
   final DateTime? moment;
@@ -61,6 +62,8 @@ class CafeScreen extends StatefulWidget {
   final List<Book> books;
   final int Function(Book?)? coverIndexFor;
   final ValueChanged<String?>? onNotebookChanged;
+  final bool Function(String? bookId, CafeSentence? source, bool allowLegacy)?
+  canResumeWriting;
   final String currentWritingLabel;
   final CafeSeat? initialSeat;
   final bool saveFailed, hasDailyWriting;
@@ -654,11 +657,25 @@ class _CafeScreenState extends State<CafeScreen> {
       view.heldId == null &&
       view.contextId == null;
 
+  CafeSentence? get _sentenceToWrite =>
+      _dailySeat != null && _dailySeat == view.seat ? _daily : _deskSentence;
+
+  String get _deskWriteLabel =>
+      widget.canResumeWriting?.call(
+            bookId,
+            _sentenceToWrite,
+            !view.space.hasNotebookChoice,
+          ) ==
+          true
+      ? '이어서 쓰기'
+      : '필사하기';
+
+  bool get _deskReady =>
+      !roomLoading && !roomLoadFailed && !roomSaving && !widget.saveFailed;
+
   Widget _preparedWrite({bool atDesk = false}) => FilledButton(
     key: const ValueKey('cafe-begin-transcription'),
-    onPressed: roomLoading || roomLoadFailed || roomSaving || widget.saveFailed
-        ? null
-        : _write,
+    onPressed: _deskReady ? _write : null,
     style: atDesk
         ? FilledButton.styleFrom(
             backgroundColor: const Color(0xff583824),
@@ -668,7 +685,7 @@ class _CafeScreenState extends State<CafeScreen> {
             shape: const StadiumBorder(),
           )
         : null,
-    child: const Text('필사하기'),
+    child: Text(_deskWriteLabel),
   );
 
   Widget _arrivalNote() {
@@ -781,11 +798,8 @@ class _CafeScreenState extends State<CafeScreen> {
           citation: source.citation,
         ),
         showRoom: true,
-        canWrite:
-            !roomLoading &&
-            !roomLoadFailed &&
-            !roomSaving &&
-            !widget.saveFailed,
+        canWrite: _deskReady,
+        writeLabel: _deskWriteLabel,
       );
     } finally {
       if (mounted) {
@@ -2023,11 +2037,7 @@ class _CafeScreenState extends State<CafeScreen> {
     if (!await _putDown() || !mounted) return;
     final seat = view.seat;
     if (opening || widget.saveFailed || seat == null) return;
-    if (_dailySeat == seat) {
-      await _startSentence(_daily);
-      return;
-    }
-    if (_deskSentence case final chosen?) {
+    if (_sentenceToWrite case final chosen?) {
       await _startSentence(chosen);
       return;
     }
@@ -2294,6 +2304,20 @@ class _CafeScreenState extends State<CafeScreen> {
                 deskWriting: widget.deskWriting,
                 deskAction: compactDesk && _showArrival
                     ? _preparedWrite(atDesk: true)
+                    : null,
+                deskReadAction:
+                    compactDesk && _showArrival && _preparedOriginal != null
+                    ? TextButton(
+                        key: const ValueKey('cafe-read-desk-original'),
+                        onPressed: _deskReady ? _readDeskSource : null,
+                        style: TextButton.styleFrom(
+                          foregroundColor: brandInk,
+                          backgroundColor: const Color(0xfffaf1e2),
+                          minimumSize: const Size(48, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        child: const Text('원문 읽기'),
+                      )
                     : null,
                 showWritingMarker: widget.preparedOriginal == null,
                 interactive:

@@ -895,6 +895,27 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       );
       String? deskPageId;
       CafeSentence? deskPageSource;
+
+      bool isOpenDeskPage(String? bookId, CafeSentence? chosen) =>
+          deskPageId == page.id &&
+          book?.id == bookId &&
+          (chosen == null || identical(deskPageSource, chosen));
+
+      WritingPage? resumeDeskPage(
+        String? bookId,
+        CafeSentence? chosen,
+        bool allowLegacyPractice,
+      ) {
+        if (isOpenDeskPage(bookId, chosen)) return page;
+        if (chosen != null && chosen.id != sentence.id) return null;
+        return _cafeNotebookPage(
+          owner,
+          bookId,
+          dailyId: chosen?.id,
+          allowLegacyPractice: allowLegacyPractice,
+        );
+      }
+
       late final PageRoute<void> route;
       bool roomCurrent() => sameOwner() && route.isCurrent;
       Future<bool> startWriting(
@@ -909,25 +930,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         if (!roomCurrent()) return false;
         final selected = chosen ?? sentence;
         final allowLegacyPractice = !space.hasNotebookChoice;
-        final currentDeskPage =
-            deskPageId == page.id &&
-            book?.id == bookId &&
-            (chosen == null || identical(deskPageSource, chosen));
-        if (!currentDeskPage) {
-          final resume = chosen == null
-              ? _cafeNotebookPage(
-                  owner,
-                  bookId,
-                  allowLegacyPractice: allowLegacyPractice,
-                )
-              : selected.id == sentence.id
-              ? _cafeNotebookPage(
-                  owner,
-                  bookId,
-                  dailyId: sentence.id,
-                  allowLegacyPractice: allowLegacyPractice,
-                )
-              : null;
+        if (!isOpenDeskPage(bookId, chosen)) {
+          final resume = resumeDeskPage(bookId, chosen, allowLegacyPractice);
           final target = await _prepareCafeWriting(
             owner,
             room,
@@ -988,6 +992,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             onRetry: _retrySave,
             onLeave: () => route.navigator?.pop(),
             onWrite: startWriting,
+            canResumeWriting: (bookId, chosen, allowLegacyPractice) =>
+                savedDeskWriting(
+                  resumeDeskPage(bookId, chosen, allowLegacyPractice),
+                ).isNotEmpty,
             onTranscribe: (seat, bookId, chosen) =>
                 startWriting(seat, bookId, chosen),
             onTools: (bookId) => _openCafeTools(owner, bookId),

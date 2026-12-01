@@ -1560,7 +1560,7 @@ void main() {
       expect(find.text('인제 설렁탕을 사줄 수도 있다.'), findsNothing);
       await tester.tap(find.text('작품 전체 보기'));
       await tester.pumpAndSettle();
-      expect(find.text('인제 설렁탕을 사줄 수도 있다.'), findsOneWidget);
+      expect(find.textContaining('인제 설렁탕을 사줄 수도 있다.'), findsOneWidget);
       expect(find.text('필사하기'), findsNothing);
       expect(requests, hasLength(1));
       expect(store.data.records, isEmpty);

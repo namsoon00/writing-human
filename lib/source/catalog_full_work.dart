@@ -3,12 +3,19 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 
 import 'wikisource_preview.dart';
+import 'work_illustrations.dart';
 
 class FullWorkChapter {
-  const FullWorkChapter(this.title, this.paragraphs);
+  const FullWorkChapter(
+    this.title,
+    this.paragraphs, {
+    this.illustrations = const {},
+  });
 
   final String title;
   final List<String> paragraphs;
+  // Zero-based paragraph indices. The illustration follows the text.
+  final Map<int, String> illustrations;
 }
 
 class CatalogFullWork {
@@ -26,9 +33,19 @@ class CatalogFullWork {
     if (!_koreanEditions.contains(work.pageId)) return null;
     return CatalogFullWork(work.citation, work.url, () async {
       final paragraphs = await loadParagraphs();
-      return paragraphs == null
-          ? const []
-          : [FullWorkChapter(work.title, paragraphs)];
+      if (paragraphs == null) return const [];
+      final scene = _koreanScenes[work.pageId];
+      final art = reviewedWorkIllustration(work);
+      final index = scene == null
+          ? -1
+          : paragraphs.indexWhere((paragraph) => paragraph.contains(scene));
+      return [
+        FullWorkChapter(
+          work.title,
+          paragraphs,
+          illustrations: {if (art != null && index >= 0) index: art},
+        ),
+      ];
     });
   }
 
@@ -55,12 +72,18 @@ class CatalogFullWork {
 
   static Future<List<FullWorkChapter>> _loadEdition(String asset) async {
     final json = await rootBundle.loadString('assets/full_works/$asset.json');
-    return (jsonDecode(json) as List<dynamic>)
-        .map((item) {
+    return (jsonDecode(json) as List<dynamic>).indexed
+        .map((entry) {
+          final (index, item) = entry;
           final chapter = item as Map<String, dynamic>;
           return FullWorkChapter(
             chapter['title'] as String,
             List<String>.from(chapter['paragraphs'] as List<dynamic>),
+            illustrations: {
+              for (final (chapter, paragraph, art)
+                  in _worldScenes[asset] ?? const <(int, int, String)>[])
+                if (chapter == index) paragraph: 'assets/images/$art.webp',
+            },
           );
         })
         .toList(growable: false);
@@ -79,4 +102,54 @@ const _worldEditions = {
   'shorts-novel-pride-and-prejudice': 23101,
   'world-treasure-island': 23053,
   'world-jane-eyre': 23113,
+};
+
+// These phrases are from the pinned Korean Wikisource editions.
+const _koreanScenes = {
+  1923: '나는 고개도 돌리지 않고',
+  2036: '배가 좀 아파서유',
+  2370: '취중에도 설렁탕을',
+  2369: '소리나는 방은 어렵지 않게 찾을 수 있었다',
+  2584: '짐승 같은 달의 숨소리',
+  1884: '이 세상의 모든 비극과 활극',
+  17174: '화염! 화염!',
+  1889: '주인을업어다가',
+  1370: '한 번만 더 날아 보자꾸나.',
+};
+
+// The chapter and paragraph coordinates refer to the bundled editions above.
+const _worldScenes = {
+  '23000': [
+    (1, 2, 'catalog-novel-23000-0'),
+    (1, 14, 'catalog-novel-23000-1'),
+    (6, 50, 'catalog-novel-23000-2'),
+    (7, 0, 'catalog-novel-23000-3'),
+    (8, 40, 'catalog-novel-23000-4'),
+  ],
+  '23178': [
+    (1, 13, 'catalog-novel-23178-0'),
+    (4, 5, 'catalog-novel-23178-1'),
+    (5, 48, 'catalog-novel-23178-2'),
+    (15, 81, 'catalog-novel-23178-3'),
+    (23, 24, 'catalog-novel-23178-4'),
+  ],
+  '23022': [
+    (0, 1, 'catalog-novel-23022-0'),
+    (0, 14, 'catalog-novel-23022-1'),
+    (1, 28, 'catalog-novel-23022-2'),
+    (6, 0, 'catalog-novel-23022-3'),
+    (7, 194, 'catalog-novel-23022-4'),
+  ],
+  '22996': [
+    (0, 0, 'catalog-novel-22996-0'),
+    (0, 14, 'catalog-novel-22996-1'),
+    (2, 5, 'catalog-novel-22996-2'),
+    (4, 1, 'catalog-novel-22996-3'),
+    (4, 67, 'catalog-novel-22996-4'),
+  ],
+  '23115': [(44, 5, 'shorts-scene-little-women')],
+  '23101': [(57, 22, 'shorts-scene-pride-and-prejudice')],
+  '23053': [(5, 17, 'world-shelf-treasure-island')],
+  '23113': [(24, 66, 'world-shelf-jane-eyre')],
+  'last-leaf': [(0, 39, 'world-shelf-last-leaf')],
 };

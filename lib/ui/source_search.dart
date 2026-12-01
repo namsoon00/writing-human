@@ -567,20 +567,39 @@ class _SourceSearchState extends State<_SourceSearch> {
     }
   }
 
+  Future<void> _openFullWork(_CatalogNovel novel, CatalogFullWork work) async {
+    final save = widget.onCatalogSave;
+    final route = paperPanelRoute<SourceSearchChoice>(
+      (readerContext) => CatalogFullWorkPage(
+        title: novel.title,
+        author: novel.author,
+        work: work,
+        onCollect:
+            save ??
+            (text, citation) async {
+              Navigator.of(
+                readerContext,
+              ).pop(SourceSearchChoice(text: text, citation: citation));
+              return true;
+            },
+        collectLabel: save != null
+            ? '원문만 담기'
+            : widget.forDesk
+            ? '책상에 펼치기'
+            : '구절 가져오기',
+      ),
+      color: originalPanelColor,
+    );
+    final choice = await Navigator.of(context).push(route);
+    await route.completed;
+    if (choice != null && mounted && ModalRoute.isCurrentOf(context) == true) {
+      Navigator.pop(context, choice);
+    }
+  }
+
   Widget _fullWorkButton(_CatalogNovel novel, CatalogFullWork work) =>
       TextButton(
-        onPressed: _importing
-            ? null
-            : () => Navigator.of(context).push(
-                paperPanelRoute<void>(
-                  (_) => CatalogFullWorkPage(
-                    title: novel.title,
-                    author: novel.author,
-                    work: work,
-                  ),
-                  color: originalPanelColor,
-                ),
-              ),
+        onPressed: _importing ? null : () => _openFullWork(novel, work),
         child: const Text('작품 전체 보기'),
       );
 

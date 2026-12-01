@@ -1,8 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:writing_human/source/catalog_bookmark.dart';
 import 'package:writing_human/source/catalog_full_work.dart';
 import 'package:writing_human/source/representative_shelf.dart';
 import 'package:writing_human/ui/catalog_full_work_page.dart';
+import 'package:writing_human/ui/work_illustration.dart';
+
+class _Bookmarks extends CatalogBookmarkStore {
+  final data = <Uri, CatalogBookmark>{};
+
+  @override
+  Future<CatalogBookmark?> load(Uri edition) async => data[edition];
+
+  @override
+  Future<void> save(Uri edition, CatalogBookmark bookmark) async {
+    data[edition] = bookmark;
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -29,6 +44,17 @@ void main() {
       expect(text, hasLength(entry.value));
       expect(text.every((chapter) => chapter.title.isNotEmpty), true);
       expect(text.every((chapter) => chapter.paragraphs.isNotEmpty), true);
+      final illustrations = text.expand((chapter) {
+        expect(
+          chapter.illustrations.keys,
+          everyElement(inInclusiveRange(0, chapter.paragraphs.length - 1)),
+        );
+        return chapter.illustrations.values;
+      }).toList();
+      expect(illustrations, isNotEmpty, reason: entry.key);
+      for (final asset in illustrations) {
+        expect((await rootBundle.load(asset)).lengthInBytes, greaterThan(0));
+      }
       if (entry.key != 'world-last-leaf') {
         expect(work.license, isNotNull);
         expect(work.citation, contains('Dao Consulting'));
@@ -54,7 +80,12 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: CatalogFullWorkPage(title: '작품 제목', author: '작가', work: work),
+          body: CatalogFullWorkPage(
+            title: '작품 제목',
+            author: '작가',
+            work: work,
+            bookmarks: _Bookmarks(),
+          ),
         ),
       ),
     );
@@ -70,4 +101,162 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('라이선스 보기'), findsOneWidget);
   });
+
+  testWidgets(
+    'Pages, chapter swipes, pinch and reopening use the same bookmark',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final store = _Bookmarks();
+      final paragraphs = List.generate(
+        42,
+        (i) => '${i + 1}번째 문단입니다. 책장을 넘기며 깊은 숲과 멀리 보이는 들판을 읽어요.',
+      );
+      final work = CatalogFullWork(
+        '직접 번역',
+        Uri.https('example.org', '/edition'),
+        () async => [
+          FullWorkChapter('첫 장', paragraphs),
+          FullWorkChapter('둘째 장', ['둘째 장의 첫 문장.']),
+        ],
+      );
+      Widget reader() => MaterialApp(
+        home: Scaffold(
+          body: CatalogFullWorkPage(
+            title: '작품',
+            author: '작가',
+            work: work,
+            bookmarks: store,
+          ),
+        ),
+      );
+      final page = find.byKey(const ValueKey('full-work-page'));
+      final number = find.byKey(const ValueKey('full-work-page-number'));
+      final text = find.byWidgetPredicate(
+        (w) => w is SelectableText && (w.key as ValueKey?)?.value is Record,
+      );
+      await tester.pumpWidget(reader());
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(number).data, startsWith('1 /'));
+
+      await tester.drag(page, const Offset(-112, 0));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(number).data, startsWith('2 /'));
+      final bookmark = store.data[work.source]!;
+      expect(bookmark.offset, greaterThan(0));
+
+      await tester.drag(page, const Offset(112, 0));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(number).data, startsWith('1 /'));
+
+      await tester.drag(page, const Offset(0, -105));
+      await tester.pumpAndSettle();
+      expect(find.text('둘째 장의 첫 문장.'), findsOneWidget);
+      expect(store.data[work.source]!.chapter, 1);
+
+      await tester.drag(page, const Offset(0, 105));
+      await tester.pumpAndSettle();
+      expect(store.data[work.source]!.chapter, 0);
+      await tester.tap(find.byTooltip('다음 쪽'));
+      await tester.pumpAndSettle();
+      final anchor = store.data[work.source]!.offset;
+
+      final origin = tester.getCenter(page);
+      final left = await tester.startGesture(
+        origin - const Offset(35, 0),
+        pointer: 2,
+      );
+      final right = await tester.startGesture(
+        origin + const Offset(35, 0),
+        pointer: 3,
+      );
+      await left.moveBy(const Offset(-29, 0));
+      await right.moveBy(const Offset(29, 0));
+      await left.up();
+      await right.up();
+      await tester.pumpAndSettle();
+      expect(store.data[work.source]!.offset, anchor);
+      expect(
+        tester.widget<SelectableText>(text).style!.fontSize,
+        greaterThan(18),
+      );
+      final active = (await store.load(work.source))!;
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(reader());
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<SelectableText>(text).style!.fontSize,
+        active.fontSize,
+      );
+      expect(store.data[work.source], active);
+    },
+  );
+
+  testWidgets(
+    'A selection saves the excerpt and source beside its illustration',
+    (tester) async {
+      final store = _Bookmarks();
+      final work = CatalogFullWork(
+        '한국어판 · CC BY 4.0',
+        Uri.https('example.org', '/edition'),
+        () async => const [
+          FullWorkChapter(
+            '첫 장',
+            ['준비한 구절과 다음 문장입니다.', '다음 문단은 그대로 남아요.'],
+            illustrations: {0: 'assets/images/world-shelf-last-leaf.webp'},
+          ),
+        ],
+        license: Uri.https('creativecommons.org', '/licenses/by/4.0/'),
+      );
+      final collected = <(String, String)>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CatalogFullWorkPage(
+              title: '작품',
+              author: '작가',
+              work: work,
+              bookmarks: store,
+              onCollect: (text, credit) async {
+                collected.add((text, credit));
+                return collected.length == 2;
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkIllustration), findsOneWidget);
+      expect(find.text('다음 문단은 그대로 남아요.'), findsNothing);
+      final editable = tester.state<EditableTextState>(
+        find.byType(EditableText),
+      );
+      editable.userUpdateTextEditingValue(
+        TextEditingValue(
+          text: editable.textEditingValue.text,
+          selection: const TextSelection(baseOffset: 0, extentOffset: 6),
+        ),
+        SelectionChangedCause.longPress,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, '원문만 담기').first);
+      await tester.pumpAndSettle();
+      expect(find.text('원문을 담지 못했어요.'), findsOneWidget);
+      await tester.tap(find.text('다시 담기'));
+      await tester.pumpAndSettle();
+      expect(collected.length, 2);
+      expect(collected.first, collected.last);
+      expect(collected.last.$1, '준비한 구절');
+      expect(collected.last.$2, contains('작품 · 작가 · 첫 장 · 발췌'));
+      expect(
+        collected.last.$2,
+        contains('https://creativecommons.org/licenses/by/4.0/'),
+      );
+      expect(find.text('원문을 담았어요.'), findsOneWidget);
+    },
+  );
 }

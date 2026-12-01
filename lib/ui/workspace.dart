@@ -2897,7 +2897,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final canAddPages = !fresh || bookId != null;
     final needsWritingBook =
         !preview && !focus && !canAddPages && example == null;
-    final typing = keyboardInset > 0 || (mobileWeb && editorFocus.hasFocus);
+    // Some mobile browsers shrink the viewport without reporting an inset.
+    // Restore the desk when the viewport grows back, even if focus is retained.
+    final cafeCloseUp =
+        focus &&
+        (keyboardInset > 0 ||
+            editorFocus.hasFocus && MediaQuery.sizeOf(context).height < 570);
+    final typing =
+        cafeCloseUp || keyboardInset > 0 || (mobileWeb && editorFocus.hasFocus);
     final status = c.saveError != null
         ? '저장 실패'
         : record == null
@@ -2908,6 +2915,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     Widget backdrop(Widget child, {bool atDesk = false}) => PaperBackdrop(
       key: atDesk ? const ValueKey('cafe-desk-scene') : null,
       atDesk: atDesk,
+      deskCloseUp: atDesk && cafeCloseUp,
       binding: book == null
           ? const BookDetailChoice(enabled: false)
           : style.bookDetails.binding,
@@ -3078,6 +3086,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         style: style,
                         focusNode: editorFocus,
                         cafeFocus: focus,
+                        cafeCloseUp: cafeCloseUp,
                         deskPen: deskPen,
                         onCafeFreePage: focus && navigationEnabled
                             ? () => _startCafeFreePage(currentPage.id)

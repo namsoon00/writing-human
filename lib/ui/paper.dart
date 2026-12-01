@@ -53,6 +53,7 @@ class PaperBackdrop extends StatelessWidget {
     this.grainOpacity = .24,
     this.outsideColor = appPaper,
     this.atDesk = false,
+    this.deskCloseUp = false,
   });
   final Widget child;
   final Color color, outsideColor;
@@ -60,21 +61,35 @@ class PaperBackdrop extends StatelessWidget {
   final int? coverIndex;
   final int pagesBefore, pagesAfter;
   final double grainOpacity;
-  final bool atDesk;
+  final bool atDesk, deskCloseUp;
 
   @override
   Widget build(BuildContext context) {
     if (atDesk) {
+      final material = _DeskPaper(
+        color: color,
+        grainOpacity: grainOpacity,
+        coverIndex: coverIndex,
+      );
       return Stack(
         fit: StackFit.expand,
         children: [
           IgnorePointer(
             child: RepaintBoundary(
-              child: _DeskPaper(
-                color: color,
-                grainOpacity: grainOpacity,
-                coverIndex: coverIndex,
-              ),
+              child: deskCloseUp
+                  ? LayoutBuilder(
+                      builder: (context, constraints) {
+                        final height = constraints.maxHeight + _deskCrop * 2;
+                        return ClipRect(
+                          child: OverflowBox(
+                            minHeight: height,
+                            maxHeight: height,
+                            child: material,
+                          ),
+                        );
+                      },
+                    )
+                  : material,
             ),
           ),
           child,
@@ -285,8 +300,17 @@ ColorFilter _materialTone(Color color, double reference) {
   ]);
 }
 
-EdgeInsets cafePageWritingPadding(Size size) =>
-    _DeskPhotoLayout(Size(size.width + 24, size.height)).writingMargins;
+// Crop the desk above and below the paper instead of scaling the page into the
+// space left by the keyboard. The two side edges stay at their writing scale.
+const _deskCrop = 84.0;
+
+EdgeInsets cafePageWritingPadding(Size size, {required bool closeUp}) {
+  final height = size.height + (closeUp ? _deskCrop * 2 : 0);
+  final margins = _DeskPhotoLayout(
+    Size(size.width + 24, height),
+  ).writingMargins;
+  return closeUp ? margins.copyWith(top: 14, bottom: 12) : margins;
+}
 
 class _DeskPhotoLayout {
   _DeskPhotoLayout(this.size)

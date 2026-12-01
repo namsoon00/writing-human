@@ -45,6 +45,7 @@ class PageEditor extends StatefulWidget {
     this.keyboardOverlap = 0,
     this.keyboardActive = false,
     this.cafeFocus = false,
+    this.cafeCloseUp = false,
     this.deskPen = CafeDeskPen.fountain,
     this.onCafeFreePage,
     this.onFindOriginal,
@@ -54,7 +55,7 @@ class PageEditor extends StatefulWidget {
     this.startAtTopRequest,
   });
   final FocusNode? focusNode;
-  final bool showFirstWritingHint, cafeFocus;
+  final bool showFirstWritingHint, cafeFocus, cafeCloseUp;
   final CafeDeskPen deskPen;
   final VoidCallback? onFindOriginal, onCafeFreePage;
   final ValueChanged<double>? onFontSizeChanged;
@@ -616,7 +617,10 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
     return LayoutBuilder(
       builder: (context, constraints) {
         final deskPadding = widget.cafeFocus
-            ? cafePageWritingPadding(constraints.biggest)
+            ? cafePageWritingPadding(
+                constraints.biggest,
+                closeUp: widget.cafeCloseUp,
+              )
             : null;
         final deskFoot = deskPadding == null ? 0.0 : deskPadding.bottom - 12;
         final overlap = widget.keyboardOverlap + deskFoot;

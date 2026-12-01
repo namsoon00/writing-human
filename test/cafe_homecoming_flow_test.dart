@@ -746,48 +746,61 @@ void main() {
       final notebookTop = tester.getTopLeft(notebook);
       expect(tester.getTopLeft(sourceBook).dy, greaterThan(writingTop.dy));
 
-      void expectAnchored() {
-        expect(tester.getTopLeft(editor), writingTop);
-        expect(tester.getTopLeft(notebook), notebookTop);
-        expect(tester.getTopLeft(sourceBook).dy, greaterThan(writingTop.dy));
+      void expectPaper({required bool closeUp, required double visibleBottom}) {
         expect(
-          tester.widget<TextField>(editor).controller,
-          same(field.controller),
+          tester.widget<PaperBackdrop>(find.byKey(_deskKey)).deskCloseUp,
+          closeUp,
         );
+        final currentTop = tester.getTopLeft(editor);
+        final currentField = tester.widget<TextField>(editor);
+        expect(currentTop.dx, closeTo(writingTop.dx, .01));
+        expect(
+          currentTop.dy,
+          closeUp ? lessThan(writingTop.dy - 40) : writingTop.dy,
+        );
+        expect(tester.getTopLeft(notebook), notebookTop);
+        expect(tester.getTopLeft(sourceBook).dy, greaterThan(currentTop.dy));
+        expect(tester.getBottomRight(sourceBook).dy, lessThan(visibleBottom));
+        expect(currentField.style!.fontSize, field.style!.fontSize);
+        expect(currentField.style!.height, field.style!.height);
+        expect(currentField.controller, same(field.controller));
       }
 
-      // Exercise both native-style keyboard overlap and mobile viewport resize.
-      tester.view.viewInsets = const FakeViewPadding(bottom: 315);
+      // Native insets and browser viewport resizing show the same cropped paper.
+      await tester.showKeyboard(editor);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 410);
       await tester.pumpAndSettle();
-      expectAnchored();
-      expect(tester.getBottomRight(editor).dy, lessThan(844 - 315));
+      expectPaper(closeUp: true, visibleBottom: 434);
       tester.view.resetViewInsets();
-      tester.view.physicalSize = const Size(390, 529);
+      tester.view.physicalSize = const Size(390, 434);
       await tester.pumpAndSettle();
-      expectAnchored();
-      expect(tester.getBottomRight(editor).dy, lessThan(529));
+      expectPaper(closeUp: true, visibleBottom: 434);
 
       const composing = TextEditingValue(
         text: '차',
         selection: TextSelection.collapsed(offset: 1),
         composing: TextRange(start: 0, end: 1),
       );
-      await tester.showKeyboard(editor);
       tester.testTextInput.updateEditingValue(composing);
       await tester.pump();
-      expectAnchored();
+      expectPaper(closeUp: true, visibleBottom: 434);
       expect(field.controller!.value, composing);
       tester.view.physicalSize = const Size(390, 844);
       await tester.pumpAndSettle();
-      expectAnchored();
+      expectPaper(closeUp: false, visibleBottom: 844);
       expect(field.controller!.value, composing);
 
       expect(find.byKey(const ValueKey('cafe-desk-citation')), findsNothing);
       expect(find.byType(TranscriptionSceneNote), findsNothing);
       expect(find.byType(TranscriptionReference), findsOneWidget);
       await tester.enterText(editor, '창가에서 고른 문장을 쓴다.');
+      field.focusNode!.unfocus();
       await tester.pumpAndSettle();
-      expectAnchored();
+      expectPaper(closeUp: false, visibleBottom: 844);
+      expect(
+        field.controller!.selection.extentOffset,
+        '창가에서 고른 문장을 쓴다.'.length,
+      );
       final library = await store.load();
       expect(library.records.length, before.records.length + 1);
       final saved = library.activePage!;

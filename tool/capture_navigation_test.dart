@@ -62,9 +62,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
     await tester.pumpAndSettle();
     await capture('02-bookshelf');
-    await tester.tap(find.widgetWithText(TextButton, '내 글'));
-    await capture('03-my-writing');
-    await tester.tap(find.widgetWithText(TextButton, '책장'));
+    await tester.tap(find.byTooltip('책장 검색'));
+    await capture('03-shelf-search');
+    await tester.tap(find.byTooltip('책장 검색 닫기'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('shelf-book-b')));
     await tester.pumpAndSettle();

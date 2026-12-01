@@ -124,7 +124,7 @@ void main() {
 
     await tester.tap(cover('face'));
     await tester.pump();
-    await tester.tap(find.byTooltip('책 검색'));
+    await tester.tap(find.byTooltip('책장 검색'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('shelf-title-search')), findsOneWidget);
     expect(find.byKey(const ValueKey('book-contents-face')), findsNothing);
@@ -534,7 +534,7 @@ void main() {
     expect(tester.getSize(cover('b2')).width, greaterThanOrEqualTo(48));
     await tester.scrollUntilVisible(cover('b16'), 235, scrollable: scroll);
     expect(cover('b16'), findsOneWidget);
-    await tester.tap(find.byTooltip('책 검색'));
+    await tester.tap(find.byTooltip('책장 검색'));
     await tester.pumpAndSettle();
     final search = find.byKey(const ValueKey('shelf-title-search'));
     expect(find.bySemanticsIdentifier('writing-page-body'), findsNothing);
@@ -565,12 +565,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(cover('b1'), findsNothing);
     expect(cover('b16'), findsOneWidget);
-    await tester.tap(find.byTooltip('책 검색 닫기'));
+    await tester.tap(find.byTooltip('책장 검색 닫기'));
     await tester.pumpAndSettle();
     expect(cover('b16'), findsOneWidget);
     expect(find.text('검색 결과'), findsNothing);
     expect(store.writes, 0);
-    await tester.tap(find.byTooltip('책 검색'));
+    await tester.tap(find.byTooltip('책장 검색'));
     await tester.pumpAndSettle();
     await tester.enterText(search, '노트 1');
     await tester.pumpAndSettle();

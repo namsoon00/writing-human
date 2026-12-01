@@ -112,9 +112,10 @@ void main() {
         ),
         findsNothing,
       );
-      await tester.tap(find.widgetWithText(TextButton, '내 글'));
+      await tester.tap(find.byTooltip('책장 검색'));
       await tester.pumpAndSettle();
-      expect(tester.getCenter(title('내 글')).dx, closeTo(width / 2, .5));
+      expect(tester.getCenter(title('책장')).dx, closeTo(width / 2, .5));
+      expect(find.text('내 글'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
       await tester.pumpAndSettle();
       final before = store.data.activePage!.toJson();

@@ -395,21 +395,6 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('내 글'));
-      await tester.pumpAndSettle();
-      final recordSheet = find.byWidgetPredicate(
-        (widget) =>
-            widget.key is ValueKey<String> &&
-            (widget.key! as ValueKey<String>).value.startsWith(
-              'writing-sheet-',
-            ),
-      );
-      expect(
-        find.descendant(of: recordSheet, matching: find.byType(DateStamp)),
-        findsOneWidget,
-      );
-      await tester.tap(find.widgetWithText(TextButton, '책장').last);
-      await tester.pumpAndSettle();
       expect(find.text('목차'), findsNothing);
       await tester.tap(
         find.byKey(ValueKey('shelf-book-${store.data.books.single.id}')),

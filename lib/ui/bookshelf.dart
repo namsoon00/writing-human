@@ -65,6 +65,7 @@ class Bookshelf extends StatefulWidget {
     required this.onOpen,
     required this.query,
     this.scrollController,
+    this.writingMatches,
     this.selectedBookId,
     this.organizing = false,
     this.animateOpening = true,
@@ -74,6 +75,7 @@ class Bookshelf extends StatefulWidget {
   final ValueChanged<Book> onOpen;
   final String query;
   final ScrollController? scrollController;
+  final ({int count, IndexedWidgetBuilder builder})? writingMatches;
   final String? selectedBookId;
   final bool organizing, animateOpening;
 
@@ -236,8 +238,9 @@ class _BookshelfState extends State<Bookshelf>
             final order = a.order.compareTo(b.order);
             return order == 0 ? left.compareTo(right) : order;
           });
-    if (ids.isEmpty) {
-      return Center(child: Text(term.isEmpty ? '아직 책이 없어요.' : '일치하는 책이 없어요.'));
+    final writingMatches = widget.writingMatches;
+    if (ids.isEmpty && writingMatches == null) {
+      return Center(child: Text(term.isEmpty ? '아직 책이 없어요.' : '검색 결과가 없어요.'));
     }
     final groups = <int, List<String>>{};
     for (final id in ids) {
@@ -395,8 +398,17 @@ class _BookshelfState extends State<Bookshelf>
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.only(top: 11, bottom: 24),
-                itemCount: rows.length,
+                itemCount: rows.length + (writingMatches?.count ?? 0),
                 itemBuilder: (context, index) {
+                  if (index >= rows.length) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: writingMatches!.builder(
+                        context,
+                        index - rows.length,
+                      ),
+                    );
+                  }
                   final row = rows[index];
                   return Center(
                     child: SizedBox(

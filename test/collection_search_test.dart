@@ -7,40 +7,33 @@ import 'package:writing_human/ui/workspace.dart';
 import 'widget_test.dart' show MemoryStore;
 
 void main() {
-  testWidgets('New book stays at the end of both empty-library action bars', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(320, 844);
-    tester.view.devicePixelRatio = 1;
-    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    final store = MemoryStore();
-    final controller = LibraryController(store, store.data);
-    addTearDown(controller.dispose);
-    await tester.pumpWidget(
-      MaterialApp(home: Workspace(controller: controller)),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'The empty bookshelf offers a new book without a separate writing list',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 844);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final store = MemoryStore();
+      final controller = LibraryController(store, store.data);
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(home: Workspace(controller: controller)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
+      await tester.pumpAndSettle();
 
-    final newBook = find.widgetWithText(TextButton, '새 책');
-    final writing = find.widgetWithText(TextButton, '내 글');
-    expect(tester.getRect(newBook).right, closeTo(300, .5));
-    expect(
-      tester.getRect(newBook).top,
-      greaterThanOrEqualTo(tester.getRect(writing).bottom),
-    );
-    await tester.tap(writing);
-    await tester.pumpAndSettle();
-
-    expect(find.text('새 글'), findsNothing);
-    expect(tester.getRect(newBook).right, closeTo(300, .5));
-    expect(tester.getSize(newBook).height, greaterThanOrEqualTo(48));
-    expect(tester.takeException(), isNull);
-  });
+      final newBook = find.widgetWithText(TextButton, '새 책');
+      expect(find.text('내 글'), findsNothing);
+      expect(find.text('새 글'), findsNothing);
+      expect(tester.getRect(newBook).right, closeTo(300, .5));
+      expect(tester.getSize(newBook).height, greaterThanOrEqualTo(48));
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'Search opens a later page and reveals the match without moving the caret',
@@ -81,11 +74,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('내 글'));
-      await tester.pumpAndSettle();
-      expect(find.text('다시 만난 문장'), findsNothing);
-      expect(find.byKey(const ValueKey('writing-sheet-r')), findsOneWidget);
-      await tester.tap(find.byTooltip('내 글 검색'));
+      expect(find.text('내 글'), findsNothing);
+      await tester.tap(find.byTooltip('책장 검색'));
       await tester.pumpAndSettle();
       final search = find.widgetWithText(TextField, '문장, 책, 날짜 찾기');
       await tester.showKeyboard(search);
@@ -130,7 +120,7 @@ void main() {
     },
   );
   testWidgets(
-    'Bookshelf and writing sheets restore their own scroll positions',
+    'Clearing search restores the shelf and a loose page can still be found',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -169,7 +159,6 @@ void main() {
       await tester.pumpAndSettle();
 
       final shelf = find.byKey(const ValueKey('bookshelf-scroll'));
-      final sheets = find.byKey(const PageStorageKey('writing'));
       double position(Finder view) => tester
           .state<ScrollableState>(
             find.descendant(of: view, matching: find.byType(Scrollable)),
@@ -181,28 +170,23 @@ void main() {
       await tester.pumpAndSettle();
       final shelfOffset = position(shelf);
       expect(shelfOffset, greaterThan(0));
-      await tester.tap(find.text('내 글'));
+      final search = find.byKey(const ValueKey('shelf-title-search'));
+      await tester.tap(find.byTooltip('책장 검색'));
       await tester.pumpAndSettle();
-      expect(find.text('첫 문장 14\n둘째 문장 14'), findsOneWidget);
-
-      await tester.drag(sheets, const Offset(0, -340));
+      await tester.enterText(search, '둘째 문장 13');
       await tester.pumpAndSettle();
-      final sheetOffset = position(sheets);
-      expect(sheetOffset, greaterThan(0));
-
-      await tester.tap(find.widgetWithText(TextButton, '책장').last);
+      expect(find.textContaining('둘째 문장 13').last, findsOneWidget);
+      expect(find.byKey(const ValueKey('shelf-practice-book')), findsNothing);
+      await tester.tap(find.byTooltip('책장 검색 닫기'));
       await tester.pumpAndSettle();
       expect(position(shelf), closeTo(shelfOffset, .01));
-      await tester.tap(find.text('내 글'));
-      await tester.pumpAndSettle();
-      expect(position(sheets), closeTo(sheetOffset, .01));
       expect(store.writes, 0);
 
-      final looseSheet = find.byKey(const ValueKey('writing-sheet-r13'));
-      await tester.fling(sheets, const Offset(0, 500), 800);
+      await tester.tap(find.byTooltip('책장 검색'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(looseSheet);
-      await tester.tap(looseSheet);
+      await tester.enterText(search, '둘째 문장 13');
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('둘째 문장 13').last);
       await tester.pumpAndSettle();
       expect(store.data.activePageId, 'p13');
       expect(store.data.activeRecord?.bookId, isNull);

@@ -49,7 +49,6 @@ class CollectionSheet extends StatefulWidget {
 }
 
 class _CollectionSheetState extends State<CollectionSheet> {
-  late bool books = widget.initialBookId == null;
   bool showSearch = false;
   bool openingCafe = false;
 
@@ -64,13 +63,12 @@ class _CollectionSheetState extends State<CollectionSheet> {
   }
 
   bool returnToShelfOnBack = false;
-  ({bool books, bool search, String query})? _shelfState;
+  ({bool search, String query})? _shelfState;
   late String? bookId = widget.initialBookId;
   String query = '';
   final searchField = TextEditingController();
   final searchFocus = FocusNode(debugLabel: 'collection search');
   final shelfScroll = ScrollController();
-  final writingScroll = ScrollController();
   final scrollStorage = PageStorageBucket();
   LibraryController get c => widget.controller;
 
@@ -86,7 +84,6 @@ class _CollectionSheetState extends State<CollectionSheet> {
     searchFocus.dispose();
     searchField.dispose();
     shelfScroll.dispose();
-    writingScroll.dispose();
     super.dispose();
   }
 
@@ -512,13 +509,6 @@ class _CollectionSheetState extends State<CollectionSheet> {
     );
   }
 
-  void _switchView() {
-    setState(() {
-      books = !books;
-      _clearSearch();
-    });
-  }
-
   void _toggleSearch() {
     setState(() {
       if (showSearch) {
@@ -545,7 +535,6 @@ class _CollectionSheetState extends State<CollectionSheet> {
   void _showShelf() {
     setState(() {
       bookId = null;
-      books = _shelfState?.books ?? true;
       returnToShelfOnBack = false;
       searchFocus.unfocus();
       showSearch = _shelfState?.search ?? false;
@@ -556,10 +545,9 @@ class _CollectionSheetState extends State<CollectionSheet> {
 
   void _openBook(Book book) {
     if (bookId == null) {
-      _shelfState = (books: books, search: showSearch, query: query);
+      _shelfState = (search: showSearch, query: query);
     }
     setState(() {
-      books = false;
       bookId = book.id;
       returnToShelfOnBack = true;
       _clearSearch();
@@ -576,22 +564,24 @@ class _CollectionSheetState extends State<CollectionSheet> {
       final topLevel = bookId == null;
       PaperNavigationScope.maybeOf(
         context,
-      )?.name(context, topLevel ? (books ? '책장' : '내 글') : '목차');
+      )?.name(context, topLevel ? '책장' : '목차');
       final showingPractice =
           book?.id == LibraryController.defaultPracticeBook.id;
       final records =
-          (topLevel || showingPractice
-                  ? c.library.records.reversed
-                  : c.library.records)
-              .where((r) => topLevel || r.bookId == bookId)
+          (showingPractice ? c.library.records.reversed : c.library.records)
+              .where((r) => r.bookId == bookId)
               .toList();
-      final passages = !books && widget.onPassage != null
+      final canSearch =
+          topLevel || (records.isNotEmpty && widget.onPassage != null);
+      const searchLabel = '책장 검색';
+      final passages = showSearch && widget.onPassage != null
           ? LibraryPassages(c.library)
           : null;
-      final shelf = books && topLevel;
-      final searching = passages != null && query.trim().isNotEmpty;
-      final canSearch = shelf || (records.isNotEmpty && passages != null);
-      final searchLabel = shelf ? '책 검색' : '내 글 검색';
+      final searching = showSearch && query.trim().isNotEmpty;
+      final results = searching
+          ? passages?.search(query, bookId: bookId).toList() ??
+                const <Passage>[]
+          : const <Passage>[];
       final volume = book == null
           ? const <WritingPage>[]
           : c.library.volumePages(bookId: book.id);
@@ -603,13 +593,11 @@ class _CollectionSheetState extends State<CollectionSheet> {
             child: PaperHeaderRow(
               children: [
                 PaperBackButton(
-                  label: returnToShelfOnBack
-                      ? (_shelfState?.books == false ? '내 글' : '책장')
-                      : null,
+                  label: returnToShelfOnBack ? '책장' : null,
                   onPressed: returnToShelfOnBack ? _showShelf : null,
                 ),
                 if (topLevel) ...[
-                  if (shelf && !showSearch)
+                  if (!showSearch)
                     IconButton(
                       tooltip: '책장 정리',
                       onPressed: () => showShelfOrganizer(context, c),
@@ -618,8 +606,8 @@ class _CollectionSheetState extends State<CollectionSheet> {
                         size: 19,
                       ),
                     ),
-                  Expanded(child: PaperPanelTitle(shelf ? '책장' : '내 글')),
-                  if (shelf && !showSearch && widget.onSettings != null)
+                  const Expanded(child: PaperPanelTitle('책장')),
+                  if (!showSearch && widget.onSettings != null)
                     IconButton(
                       tooltip: '설정',
                       onPressed: widget.onSettings,
@@ -687,28 +675,12 @@ class _CollectionSheetState extends State<CollectionSheet> {
                 horizontal: PaperLayout.pageGutter,
               ),
               child: PaperActionBar(
-                primary: shelf || !c.hasWritingBooks
-                    ? TextButton.icon(
-                        onPressed: widget.onNewBook,
-                        icon: const Icon(CupertinoIcons.plus, size: 15),
-                        label: const Text('새 책'),
-                      )
-                    : null,
+                primary: TextButton.icon(
+                  onPressed: widget.onNewBook,
+                  icon: const Icon(CupertinoIcons.plus, size: 15),
+                  label: const Text('새 책'),
+                ),
                 children: [
-                  TextButton(
-                    onPressed: _switchView,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          shelf ? CupertinoIcons.doc_text : CupertinoIcons.book,
-                          size: 16,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(shelf ? '내 글' : '책장'),
-                      ],
-                    ),
-                  ),
                   if (widget.onCafe != null)
                     TextButton.icon(
                       key: const ValueKey('open-cafe'),
@@ -730,14 +702,16 @@ class _CollectionSheetState extends State<CollectionSheet> {
           if (showingPractice && !showSearch) _bookActions(book!),
           if (canSearch && showSearch)
             Padding(
-              key: shelf ? null : const ValueKey('collection-search'),
+              key: topLevel ? null : const ValueKey('collection-search'),
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
               child: PaperSearchField(
-                fieldKey: shelf ? const ValueKey('shelf-title-search') : null,
+                fieldKey: topLevel
+                    ? const ValueKey('shelf-title-search')
+                    : null,
                 controller: searchField,
                 focusNode: searchFocus,
                 autofocus: true,
-                hint: shelf ? '책 이름 찾기' : '문장, 책, 날짜 찾기',
+                hint: '문장, 책, 날짜 찾기',
                 onSubmitted: (_) => searchFocus.unfocus(),
                 onChanged: (value) => setState(() => query = value),
               ),
@@ -747,18 +721,21 @@ class _CollectionSheetState extends State<CollectionSheet> {
               child: SearchCompletions(
                 controller: searchField,
                 focusNode: searchFocus,
-                options: (query) => shelf
-                    ? searchCompletions(query, [
-                        for (final book in c.library.books) book.title,
-                        if (c.hasPracticeHistory) c.practiceBook.title,
-                      ])
-                    : passages!.completions(query, bookId: bookId),
+                options: (query) => {
+                  if (topLevel)
+                    ...searchCompletions(query, [
+                      for (final book in c.library.books)
+                        if (book.id != c.practiceBook.id) book.title,
+                      if (c.hasPracticeHistory) c.practiceBook.title,
+                    ]),
+                  ...?passages?.completions(query, bookId: bookId),
+                },
                 onSelected: (value) => setState(() => query = value),
               ),
             ),
           Expanded(
             key: const ValueKey('collection-results'),
-            child: shelf
+            child: topLevel
                 ? Bookshelf(
                     key: query.trim().isEmpty
                         ? const PageStorageKey('books')
@@ -767,6 +744,12 @@ class _CollectionSheetState extends State<CollectionSheet> {
                     scrollController: query.trim().isEmpty ? shelfScroll : null,
                     query: query,
                     animateOpening: !showSearch,
+                    writingMatches: results.isEmpty
+                        ? null
+                        : (
+                            count: results.length,
+                            builder: (_, i) => _passageTile(results[i]),
+                          ),
                     onOpen: (book) {
                       if (book.id == c.practiceBook.id) {
                         _openPractice();
@@ -775,15 +758,10 @@ class _CollectionSheetState extends State<CollectionSheet> {
                       }
                     },
                   )
-                : topLevel || showingPractice
-                ? _writingSheets(
-                    records,
-                    results: searching
-                        ? passages.search(query, bookId: bookId).toList()
-                        : null,
-                  )
                 : searching
-                ? _results(passages.search(query, bookId: bookId).toList())
+                ? _results(results)
+                : showingPractice
+                ? _practiceSheets(records, book!)
                 : book == null
                 ? const SizedBox.shrink()
                 : _contents(records, volume, book, summary),
@@ -809,11 +787,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
           child: PageStorage(
             bucket: scrollStorage,
             child: PaperPanel(
-              color: book == null
-                  ? shelf
-                        ? const Color(0xfff7f2e8)
-                        : const Color(0xffe8dbca)
-                  : bookPaper,
+              color: book == null ? const Color(0xfff7f2e8) : bookPaper,
               grainOpacity: book == null
                   ? panelGrainOpacity
                   : paperGrainOpacity[paperIndex],
@@ -833,63 +807,33 @@ class _CollectionSheetState extends State<CollectionSheet> {
     },
   );
 
-  Widget _writingSheets(List<WritingRecord> records, {List<Passage>? results}) {
-    final count = results?.length ?? records.length;
-    if (count == 0) {
-      return Center(
-        child: Text(
-          results == null ? '아직 쓴 글이 없어요.' : '일치하는 글이 없어요.',
-          style: const TextStyle(color: muted),
-        ),
+  Widget _practiceSheets(List<WritingRecord> records, Book book) {
+    if (records.isEmpty) {
+      return const Center(
+        child: Text('아직 쓴 글이 없어요.', style: TextStyle(color: muted)),
       );
     }
-
-    final library = c.library;
-    final books = {for (final book in library.books) book.id: book};
-    final recordBooks = {
-      for (final record in records) record.id: record.bookId,
-    };
     final pages = <String, List<WritingPage>>{};
-    if (results == null) {
-      for (final page in library.pages) {
-        (pages[page.recordId] ??= []).add(page);
-      }
-      for (final recordPages in pages.values) {
-        recordPages.sort((a, b) => a.number.compareTo(b.number));
-      }
+    for (final page in c.library.pages) {
+      (pages[page.recordId] ??= []).add(page);
     }
-
-    Widget passageSheet(Passage passage) {
-      final book = books[recordBooks[passage.page.recordId]];
-      return WritingSheetPreview(
-        excerpt: passage.excerpt,
-        bookTitle: bookId == null ? book?.title : null,
-        date: passage.page.writtenOn,
-        style: c.styleFor(book),
-        onOpen: () => widget.onPassage!(passage),
-      );
+    for (final recordPages in pages.values) {
+      recordPages.sort((a, b) => a.number.compareTo(b.number));
     }
-
+    final style = c.styleFor(book);
     return ListView.separated(
-      key: results == null
-          ? PageStorageKey(bookId == null ? 'writing' : 'practice-writing')
-          : ValueKey(query.trim()),
-      controller: results == null && bookId == null ? writingScroll : null,
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      key: const PageStorageKey('practice-writing'),
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
-      itemCount: count,
+      itemCount: records.length,
       separatorBuilder: (_, _) => const SizedBox(height: 18),
-      itemBuilder: (context, index) {
-        if (results != null) return passageSheet(results[index]);
+      itemBuilder: (_, index) {
         final record = records[index];
-        final book = books[record.bookId];
         final recordPages = pages[record.id] ?? const [];
         return WritingSheetPreview(
           key: ValueKey('writing-sheet-${record.id}'),
           excerpt: _firstWriting(recordPages),
-          bookTitle: bookId == null ? book?.title : null,
           date: recordPages.firstOrNull?.writtenOn,
-          style: c.styleFor(book),
+          style: style,
           onOpen: () => widget.onRecord(record),
         );
       },

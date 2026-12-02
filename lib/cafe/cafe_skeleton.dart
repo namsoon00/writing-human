@@ -34,7 +34,7 @@ class CafeSkeleton {
   late final drop =
       .0245 * (seated - desk) +
       (.391 - CafeBody.chairSeatHeight) * desk +
-      .252 * fold +
+      CafeBody.meditationDrop * fold +
       (avatar.barefoot ? .016 * (1 - fold) * (1 - desk) : 0);
   late final hipHeight =
       .517 - drop - .020 * (fold + seated * (1 - fold)) - .068 * desk;
@@ -220,15 +220,17 @@ class CafeSkeleton {
       ankle,
       CafePoint(
         // Each ankle crosses the centre; the shins clear one another in depth.
-        side < 0 ? .077 : -.082,
-        footSupport(true, 0, roll) + .046 + .014 * math.sin(math.pi * t),
-        side < 0 ? -.240 : -.105,
+        side < 0 ? .077 : -.067,
+        footSupport(true, 0, roll) +
+            CafeBody.meditationMatTop +
+            .014 * math.sin(math.pi * t),
+        side < 0 ? -.250 : -.105,
       ),
       t,
     );
     final pole = CafePoint.lerp(
       const CafePoint(0, 0, -1),
-      CafePoint(side, -.29, -.46),
+      CafePoint(side, side < 0 ? -.24 : -.06, side < 0 ? -.46 : -.55),
       fold,
     );
     final reach = ankle - hip;

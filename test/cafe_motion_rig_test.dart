@@ -4,6 +4,7 @@ import 'package:writing_human/cafe/cafe_avatar.dart';
 import 'package:writing_human/cafe/cafe_body.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
 import 'package:writing_human/cafe/cafe_recorded_motion.dart';
+import 'package:writing_human/cafe/cafe_space.dart';
 import 'package:writing_human/cafe/cafe_view_controller.dart';
 import 'package:writing_human/cafe/cafe_world.dart';
 import 'package:writing_human/cafe/cafe_walk.dart';
@@ -290,7 +291,32 @@ void main() {
       for (final foot in [first, second]) {
         expect(
           foot.map((p) => p.y).reduce(math.min),
-          inInclusiveRange(.045, .060),
+          closeTo(CafeBody.meditationMatTop, .006),
+        );
+      }
+      final yard = CafeWorld(courtyard: true);
+      final cushion = yard.faces.where(
+        (f) => f.target == CafeTarget.meditation,
+      );
+      expect(cushion, isNotEmpty);
+      expect(cushion.every((face) => face.surface == CafeSurface.cord), isTrue);
+      expect(
+        cushion.expand((f) => f.points).map((p) => p.y).reduce(math.max),
+        closeTo(CafeBody.meditationMatTop, 1e-8),
+      );
+      for (final character in CafeCharacter.values) {
+        final avatar = CafeAvatar(
+          character: character,
+          eye: CafeCamera.meditation,
+          yaw: CafeCamera.meditation.yaw,
+          meditation: 1,
+        );
+        final legs = avatar.faces
+            .where((f) => f.part == 'trousers')
+            .expand((f) => f.points);
+        expect(
+          legs.map((p) => p.y).reduce(math.min),
+          closeTo(CafeBody.meditationMatTop, .013),
         );
       }
       // Check the rendered soles, not just their joint targets. The front foot

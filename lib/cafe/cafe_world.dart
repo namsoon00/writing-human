@@ -439,7 +439,11 @@ class CafeWorld {
     CafeTarget.tea => const CafePoint(3.22, .84, .93),
     CafeTarget.gardenDesk => desk(CafeSeat.garden),
     CafeTarget.cafeReturn => const CafePoint(0, 1.3, 3.16),
-    CafeTarget.meditation => const CafePoint(2.8, .14, -8.5),
+    CafeTarget.meditation => CafePoint(
+      CafeYard.meditation.x,
+      CafeBody.meditationMatTop,
+      CafeYard.meditation.z,
+    ),
     CafeTarget.barefoot => const CafePoint(-3, .5, -13.6),
     CafeTarget.trail => const CafePoint(-5.65, .57, -14.5),
     CafeTarget.trailRest => const CafePoint(-11.5, .6, -8.55),

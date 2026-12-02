@@ -8,6 +8,7 @@ abstract final class CafeBody {
   static const gaitLength = .55;
   static const walkSpeed = .55, strollSpeed = .49;
   static const chairSeatHeight = .385;
+  static const meditationMatTop = .052, meditationDrop = .34;
   static double ease(double t) {
     final x = t.clamp(0.0, 1.0);
     return x * x * x * (10 + x * (-15 + x * 6));
@@ -18,5 +19,6 @@ abstract final class CafeBody {
   static double meditation(CafeCamera rig) =>
       ((1.18 - rig.position.y) / .40).clamp(0.0, 1.0);
   static double headDrop(CafeCamera rig) =>
-      .0245 * seated(rig) * (1 - meditation(rig)) + .252 * meditation(rig);
+      .0245 * seated(rig) * (1 - meditation(rig)) +
+      meditationDrop * meditation(rig);
 }

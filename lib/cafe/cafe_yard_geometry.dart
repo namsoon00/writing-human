@@ -739,7 +739,7 @@ extension _FrontYardGeometry on CafeWorld {
     ]) {
       _yardTree(p.x, p.z, 3.4, 135, blossom: true);
     }
-    // Shade platform: a rug and one central cushion, outside the through path.
+    // The round cushion sits on the deck beyond the through path.
     for (var i = 0; i < 14; i++) {
       _roundedSlab(
         2.8,
@@ -785,17 +785,20 @@ extension _FrontYardGeometry on CafeWorld {
         surface: CafeSurface.oak,
       );
     }
-    _target = CafeTarget.meditation;
-    cylinder(2.8, .033, -8.5, .70, .026, const Color(0xffb9ad8f), sides: 40);
-    _turned(
-      2.8,
-      -8.5,
-      [(.046, .10), (.08, .11), (.13, .10), (.145, .085)],
-      const Color(0xffd4c4a5),
-      sides: 32,
+    const cushionHeight = .017;
+    _oval(
+      CafePoint(
+        CafeYard.meditation.x,
+        CafeBody.meditationMatTop - cushionHeight,
+        CafeYard.meditation.z,
+      ),
+      const CafePoint(.70, cushionHeight, .70),
+      const Color(0xffc5b79a),
+      segments: 36,
+      rings: 6,
+      target: CafeTarget.meditation,
+      surface: CafeSurface.cord,
     );
-    cylinder(2.8, .14, -8.5, .085, .01, const Color(0xffd4c4a5), sides: 32);
-    _target = null;
     // Shoe bench and closed-tap rinse station sit off the earthen loop.
     _yardSeat(-3.0, -13.6, target: CafeTarget.barefoot, width: 1.55);
     _target = CafeTarget.barefoot;

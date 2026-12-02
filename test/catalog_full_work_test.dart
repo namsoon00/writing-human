@@ -166,6 +166,41 @@ void main() {
     );
   });
 
+  test(
+    'Pages preserve every character and the illustration in a long chapter',
+    () {
+      final paragraphs = List.generate(
+        160,
+        (index) => '第$index段。空を見上げる。📖 A new line follows the heading.',
+      );
+      final chapter = FullWorkChapter(
+        'Chapter',
+        paragraphs,
+        illustrations: const {92: 'illustration'},
+      );
+      final layout = CatalogReadingLayout(
+        chapter,
+        width: 320,
+        height: 430,
+        style: const TextStyle(fontSize: 18, height: 1.75),
+        scaler: TextScaler.noScaling,
+        direction: TextDirection.ltr,
+      );
+      expect(layout.pages, hasLength(greaterThan(20)));
+      expect(
+        layout.pages
+            .map((page) => layout.text.substring(page.start, page.end))
+            .join(),
+        paragraphs.join('\n\n'),
+      );
+      final lastSceneLetter = paragraphs.take(93).join('\n\n').length - 1;
+      expect(
+        layout.pages[layout.pageAt(lastSceneLetter)].illustration,
+        'illustration',
+      );
+    },
+  );
+
   testWidgets('The whole work reader switches chapters and shows its license', (
     tester,
   ) async {

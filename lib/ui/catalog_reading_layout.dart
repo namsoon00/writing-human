@@ -80,52 +80,61 @@ class CatalogReadingLayout {
       textScaler: scaler,
       textWidthBasis: TextWidthBasis.parent,
     )..layout(maxWidth: math.max(1, width));
-    final starts = <int>[0];
-    final tops = <double>[0];
     try {
-      for (final line in painter.computeLineMetrics().skip(1)) {
-        final top = line.baseline - line.ascent;
-        final position = painter.getPositionForOffset(
-          Offset(line.left + line.width / 2, top + line.height / 2),
-        );
-        final offset = painter.getLineBoundary(position).start;
-        if (offset <= starts.last || offset >= block.length) continue;
-        starts.add(offset);
-        tops.add(top);
+      final lines = painter.computeLineMetrics();
+      final tops = [
+        0.0,
+        for (final line in lines.skip(1)) line.baseline - line.ascent,
+        painter.height,
+      ];
+      final hasArt = illustration != null && artHeight >= 36;
+      final last = lines.length;
+      var first = 0;
+      var startOffset = start;
+      while (first < last) {
+        var next = first + 1;
+        while (next < last && tops[next + 1] - tops[first] <= height) {
+          next++;
+        }
+        if (hasArt && next > first + 1) {
+          final textHeight = height - artHeight - artGap;
+          if (next < last || tops[last] - tops[first] > textHeight) {
+            // Keep the end of the scene with its art.
+            final earliest = math.max(first + 1, last - 6);
+            var artStart = last - 1;
+            while (artStart > earliest &&
+                tops[last] - tops[artStart - 1] <= textHeight) {
+              artStart--;
+            }
+            next = math.min(next, artStart);
+          }
+        }
+
+        // TextPainter's hit testing can traverse an entire shaped text block.
+        // Look up an offset only when a line is chosen to start a new page.
+        var endOffset = end;
+        while (next < last) {
+          final line = lines[next];
+          final position = painter.getPositionForOffset(
+            Offset(line.left + line.width / 2, tops[next] + line.height / 2),
+          );
+          final candidate = start + painter.getLineBoundary(position).start;
+          if (candidate > startOffset && candidate < end) {
+            endOffset = candidate;
+            break;
+          }
+          next++;
+        }
+        pages.add((
+          start: startOffset,
+          end: endOffset,
+          illustration: hasArt && next == last ? illustration : null,
+        ));
+        first = next;
+        startOffset = endOffset;
       }
-      tops.add(painter.height);
     } finally {
       painter.dispose();
-    }
-    starts.add(end - start);
-
-    final hasArt = illustration != null && artHeight >= 36;
-    final last = starts.length - 1;
-    for (var first = 0; first < last;) {
-      var next = first + 1;
-      while (next < last && tops[next + 1] - tops[first] <= height) {
-        next++;
-      }
-      if (hasArt && next > first + 1) {
-        final textHeight = height - artHeight - artGap;
-        if (next < last || tops[last] - tops[first] > textHeight) {
-          // Keep the end of the scene with its art, even when the paragraph
-          // was about to break after only one remaining line.
-          final earliest = math.max(first + 1, last - 6);
-          var artStart = last - 1;
-          while (artStart > earliest &&
-              tops[last] - tops[artStart - 1] <= textHeight) {
-            artStart--;
-          }
-          next = math.min(next, artStart);
-        }
-      }
-      pages.add((
-        start: start + starts[first],
-        end: start + starts[next],
-        illustration: hasArt && next == last ? illustration : null,
-      ));
-      first = next;
     }
   }
 }

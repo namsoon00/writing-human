@@ -43,73 +43,84 @@ class DailyTranscriptionSlip extends StatelessWidget {
   final bool onShelf;
 
   @override
-  Widget build(BuildContext context) => SourceSlip(
-    key: ValueKey(
-      onShelf ? 'daily-transcription-shelf' : 'daily-transcription-note',
-    ),
-    compact: true,
-    showCaption: false,
-    panelColor: const Color(0xffeee0c8),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (onFold == null)
-          const Text('오늘의 필사', style: TextStyle(color: brandInk, fontSize: 12))
-        else
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  '오늘의 필사',
-                  style: TextStyle(color: brandInk, fontSize: 14),
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    explicitChildNodes: true,
+    child: SourceSlip(
+      key: ValueKey(
+        onShelf ? 'daily-transcription-shelf' : 'daily-transcription-note',
+      ),
+      compact: true,
+      showCaption: false,
+      panelColor: const Color(0xffeee0c8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (onFold == null)
+            const Text(
+              '오늘의 필사',
+              style: TextStyle(color: brandInk, fontSize: 12),
+            )
+          else
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    '오늘의 필사',
+                    style: TextStyle(color: brandInk, fontSize: 14),
+                  ),
                 ),
-              ),
-              IconButton(
-                onPressed: onFold,
-                tooltip: '오늘의 필사 접기',
-                icon: const Icon(CupertinoIcons.chevron_up, size: 15),
+                IconButton(
+                  onPressed: onFold,
+                  tooltip: '오늘의 필사 접기',
+                  icon: const Icon(CupertinoIcons.chevron_up, size: 15),
+                ),
+              ],
+            ),
+          SizedBox(height: onShelf ? 8 : 2),
+          Text(
+            entry.original.text,
+            key: ValueKey(
+              onShelf ? 'daily-shelf-passage' : 'daily-note-passage',
+            ),
+            style: TextStyle(
+              color: ink,
+              height: 1.48,
+              fontSize: onShelf ? 13 : 17,
+            ),
+          ),
+          if (!onShelf) ...[
+            const SizedBox(height: 5),
+            const Text('쓰는 인간', style: TextStyle(color: muted, fontSize: 12)),
+          ],
+          const SizedBox(height: 3),
+          Wrap(
+            alignment: onAnother == null
+                ? WrapAlignment.end
+                : WrapAlignment.spaceBetween,
+            children: [
+              if (onAnother != null)
+                TextButton(onPressed: onAnother, child: const Text('다른 구절')),
+              TextButton.icon(
+                key: const ValueKey('daily-transcription-write'),
+                iconAlignment: IconAlignment.end,
+                icon: const Icon(CupertinoIcons.arrow_right, size: 13),
+                onPressed: onWrite,
+                style: TextButton.styleFrom(
+                  foregroundColor: brandInk,
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  minimumSize: const Size(48, 48),
+                ),
+                label: Text(
+                  entry.pageId == null ? '필사하기' : '이어서 쓰기',
+                  style: TextStyle(fontSize: onShelf ? 13 : 14),
+                ),
               ),
             ],
           ),
-        SizedBox(height: onShelf ? 8 : 2),
-        Text(
-          entry.original.text,
-          key: ValueKey(onShelf ? 'daily-shelf-passage' : 'daily-note-passage'),
-          style: TextStyle(
-            color: ink,
-            height: 1.48,
-            fontSize: onShelf ? 13 : 17,
-          ),
-        ),
-        if (!onShelf) ...[
-          const SizedBox(height: 5),
-          const Text('쓰는 인간', style: TextStyle(color: muted, fontSize: 12)),
         ],
-        const SizedBox(height: 3),
-        Wrap(
-          alignment: onAnother == null
-              ? WrapAlignment.end
-              : WrapAlignment.spaceBetween,
-          children: [
-            if (onAnother != null)
-              TextButton(onPressed: onAnother, child: const Text('다른 구절')),
-            TextButton(
-              key: const ValueKey('daily-transcription-write'),
-              onPressed: onWrite,
-              style: TextButton.styleFrom(
-                foregroundColor: brandInk,
-                padding: const EdgeInsets.symmetric(horizontal: 3),
-                minimumSize: const Size(48, 48),
-              ),
-              child: Text(
-                entry.pageId == null ? '필사하기' : '이어서 쓰기',
-                style: TextStyle(fontSize: onShelf ? 13 : 14),
-              ),
-            ),
-          ],
-        ),
-      ],
+      ),
     ),
   );
 }

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../cafe/cafe_home.dart';
 import '../source/cafe_recommended_books.dart';
-import 'cafe_desk.dart';
 import 'catalog_full_work_page.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
@@ -49,6 +48,19 @@ Future<CafeSentence?> showCafeRecommendationShelf(BuildContext context) async {
 class _CafeRecommendationShelf extends StatelessWidget {
   const _CafeRecommendationShelf();
 
+  Future<void> _openBook(BuildContext context, CafeRecommendedBook book) async {
+    final choice = await openCafeRecommendedBook(
+      context,
+      book,
+      backLabel: '추천 서가',
+    );
+    if (choice != null &&
+        context.mounted &&
+        ModalRoute.isCurrentOf(context) == true) {
+      Navigator.of(context).pop(choice);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => PaperPanel(
     header: const PaperPanelHeader(
@@ -56,7 +68,15 @@ class _CafeRecommendationShelf extends StatelessWidget {
       backLabel: '카페로 돌아가기',
       allowWritingReturn: false,
     ),
-    child: CafeDesk(
+    child: DecoratedBox(
+      decoration: const BoxDecoration(
+        color: Color(0xff402b20),
+        image: DecorationImage(
+          image: AssetImage('assets/images/cafe-walnut-longgrain.jpg'),
+          fit: BoxFit.cover,
+          opacity: .5,
+        ),
+      ),
       child: LayoutBuilder(
         builder: (context, bounds) {
           final columns = bounds.maxWidth < 345
@@ -76,55 +96,51 @@ class _CafeRecommendationShelf extends StatelessWidget {
             itemCount: cafeRecommendedBooks.length,
             itemBuilder: (_, index) {
               final book = cafeRecommendedBooks[index];
-              return Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  key: ValueKey('cafe-recommended-${book.key}'),
-                  borderRadius: BorderRadius.circular(4),
-                  onTap: () async {
-                    final choice = await openCafeRecommendedBook(
-                      context,
-                      book,
-                      backLabel: '추천 서가',
-                    );
-                    if (choice != null &&
-                        context.mounted &&
-                        ModalRoute.isCurrentOf(context) == true) {
-                      Navigator.of(context).pop(choice);
-                    }
-                  },
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.all(4),
-                          child: FittedBox(
-                            fit: BoxFit.contain,
-                            child: BookCover(
-                              title: book.title,
-                              variant: book.cover,
-                              pageCount:
-                                  book.key == 'seo-si' || book.key == 'azaleas'
-                                  ? 6
-                                  : 160,
+              return Semantics(
+                button: true,
+                label: '${book.title} · ${book.editionLabel}',
+                excludeSemantics: true,
+                onTap: () => _openBook(context, book),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    key: ValueKey('cafe-recommended-${book.key}'),
+                    borderRadius: BorderRadius.circular(4),
+                    onTap: () => _openBook(context, book),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: FittedBox(
+                              fit: BoxFit.contain,
+                              child: BookCover(
+                                title: book.title,
+                                variant: book.cover,
+                                pageCount:
+                                    book.key == 'seo-si' ||
+                                        book.key == 'azaleas'
+                                    ? 6
+                                    : 160,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 5, bottom: 7),
-                        child: Text(
-                          book.editionLabel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xfffbefd9),
-                            fontSize: 12,
+                        Padding(
+                          padding: const EdgeInsets.only(top: 5, bottom: 7),
+                          child: Text(
+                            book.editionLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Color(0xfffbefd9),
+                              fontSize: 12,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               );

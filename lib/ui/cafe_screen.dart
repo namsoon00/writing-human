@@ -2209,17 +2209,21 @@ class _CafeScreenState extends State<CafeScreen> {
   }
 
   Future<void> _recommendations({CafeRecommendedBook? book}) async {
+    final roomContext = context;
     if (dialogOpen || !await _putDown()) return;
-    if (!mounted || dialogOpen) return;
+    if (!roomContext.mounted) return;
+    if (dialogOpen) return;
     view.inspect(null);
     setState(() {
       dialogOpen = true;
       _readingAtCafe = true;
     });
     try {
-      final chosen = book == null
-          ? await showCafeRecommendationShelf(context)
-          : await openCafeRecommendedBook(context, book, backLabel: '카페로 돌아가기');
+      if (!roomContext.mounted) return;
+      final reading = book == null
+          ? showCafeRecommendationShelf(roomContext)
+          : openCafeRecommendedBook(roomContext, book, backLabel: '카페로 돌아가기');
+      final chosen = await reading;
       if (chosen == null || !mounted) return;
       setState(() {
         _deskSentence = chosen;

@@ -165,12 +165,24 @@ void main() {
     expect(scene().controller.inCourtyard, isTrue);
     scene().controller.updateCamera(camera);
     await tester.pumpAndSettle();
-    for (var i = 1; i <= CafeSpace.stoneStackLimit; i++) {
+    expect(scene().onItemActivated!(CafeWorld.stonePagodaId), isTrue);
+    await tester.pumpAndSettle();
+    expect(store.value.stackedStones, 0);
+    final add = find.byKey(const ValueKey('cafe-use-add-stone'));
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(store.value.stackedStones, 1);
+    final world = scene().controller.world;
+    final stand = world.stoneStackApproach(
+      world.objects[CafeWorld.stoneStackId]!,
+    );
+    expect((scene().controller.camera.position - stand).length, lessThan(.01));
+    for (var i = 2; i <= CafeSpace.stoneStackLimit; i++) {
       expect(scene().onItemActivated!(CafeWorld.stoneStackId), isTrue);
       await tester.pumpAndSettle();
       expect(store.value.stackedStones, i);
     }
-    expect(scene().controller.camera, same(camera));
+    expect((scene().controller.camera.position - stand).length, lessThan(.01));
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
     await tester.pumpWidget(yard());

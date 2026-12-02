@@ -168,6 +168,7 @@ class CafePlant {
 class CafeWorld {
   static const stoneLanternId = 'lamp.yard.stone';
   static const stoneStackId = 'garden.stoneStack';
+  static const stonePagodaId = 'garden.pagoda';
   CafeWorld({
     this.courtyard = false,
     this.space = const CafeSpace(),

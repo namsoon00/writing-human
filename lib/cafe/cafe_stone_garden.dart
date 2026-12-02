@@ -1,6 +1,6 @@
 part of 'cafe_world.dart';
 
-extension _StoneGarden on CafeWorld {
+extension CafeStoneGarden on CafeWorld {
   static const _stackTable = CafePoint(1.23, .49, -6.60);
   static const _stoneRadii = [
     CafePoint(.115, .048, .086),
@@ -13,7 +13,7 @@ extension _StoneGarden on CafeWorld {
     const stone = Color(0xffaca594), cap = Color(0xff8b8978);
     const tower = CafePoint(.39, 0, -7.87);
     const towerBase = .74;
-    _object('garden.pagoda', '작은 석탑', CafeObjectKind.garden, tower, () {
+    _object(CafeWorld.stonePagodaId, '작은 석탑', CafeObjectKind.garden, tower, () {
       _stoneTier(tower, 0, .11, towerBase, .66, stone);
       _stoneTier(tower, .11, .23, .60, .52, stone);
       for (var i = 0; i < 3; i++) {
@@ -85,7 +85,7 @@ extension _StoneGarden on CafeWorld {
     final stack = space.stackedStones;
     _object(
       CafeWorld.stoneStackId,
-      stack < CafeSpace.stoneStackLimit ? '돌탑 쌓기' : '완성한 돌탑',
+      '돌탑 쌓기',
       CafeObjectKind.garden,
       _stackTable,
       () {
@@ -112,7 +112,7 @@ extension _StoneGarden on CafeWorld {
         cylinder(
           _stackTable.x - .24,
           .49,
-          _stackTable.z,
+          _stackTable.z + .095,
           .154,
           .024,
           stone,
@@ -158,9 +158,9 @@ extension _StoneGarden on CafeWorld {
   CafePoint _looseStone(int index) =>
       _stackTable +
       CafePoint(
-        index.isEven ? .045 : .303,
+        index.isEven ? .035 : .275,
         _stoneRadii[index].y,
-        index < 2 ? -.132 : .126,
+        index < 2 ? .004 : .195,
       );
 
   CafePoint _placedStone(int index) {
@@ -171,18 +171,39 @@ extension _StoneGarden on CafeWorld {
     return CafePoint(
       _stackTable.x - .24 + (index.isEven ? -.013 : .011) * index / 3,
       y + _stoneRadii[index].y,
-      _stackTable.z + (index.isEven ? .007 : -.011) * index / 3,
+      _stackTable.z + .095 + (index.isEven ? .007 : -.011) * index / 3,
     );
   }
 
-  Iterable<CafeFace> _presentStoneStack(CafeUseFrame use, double yaw) sync* {
-    final count = space.stackedStones;
-    final t = cafeContactProgress(use);
-    final offset = count == CafeSpace.stoneStackLimit
+  CafePoint stoneStackApproach(CafeObject tray) =>
+      tray.pivot + _useRotate(const CafePoint(.065, 1.13, .55), tray.yaw, 0);
+
+  CafePoint _stoneTravel(int index, double progress) {
+    final t = CafeBody.ease((progress - .24) / .52);
+    return (_placedStone(index) - _looseStone(index)) * t +
+        CafePoint(0, .13 * math.sin(t * math.pi), 0);
+  }
+
+  CafePoint? stoneInHand(CafeUseFrame use, CafeObject tray) {
+    final index = space.stackedStones;
+    if (use.kind != CafeUseKind.stackStone ||
+        index >= CafeSpace.stoneStackLimit) {
+      return null;
+    }
+    final local = _looseStone(index) - _stackTable;
+    return tray.pivot +
+        _useRotate(local + _stoneTravel(index, use.progress), tray.yaw, 0);
+  }
+
+  Iterable<CafeFace> _presentStoneStack(
+    CafeUseFrame use,
+    CafeObject tray,
+  ) sync* {
+    final index = space.stackedStones;
+    final offset = index == CafeSpace.stoneStackLimit
         ? const CafePoint(0, 0, 0)
-        : _useRotate(_placedStone(count) - _looseStone(count), yaw, 0) * t +
-              CafePoint(0, .15 * math.sin(t * math.pi), 0);
-    for (final face in facesForObject(CafeWorld.stoneStackId)) {
+        : _useRotate(_stoneTravel(index, use.progress), tray.yaw, 0);
+    for (final face in facesForObject(tray.id)) {
       yield face.part == 'stone.next'
           ? _useFace(face, (point) => point + offset, (normal) => normal)
           : face;

@@ -758,7 +758,7 @@ class _CafeSceneState extends State<CafeScene>
             CafeUseKind.pickUp => cup ? 1550 : 1300,
             CafeUseKind.open || CafeUseKind.close => 1250,
             CafeUseKind.write => 650,
-            CafeUseKind.touch when frame?.id == CafeWorld.stoneStackId => 1800,
+            CafeUseKind.stackStone => 2300,
             _ => 1150,
           },
         );

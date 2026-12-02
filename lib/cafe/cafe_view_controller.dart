@@ -48,6 +48,7 @@ class CafeViewController extends ChangeNotifier {
   CafeUseFrame? _use;
   Completer<bool>? _useDone;
   CafeCamera? _dropFrom, _dropToward;
+  double? _stoneTurnFrom, _stoneTurnTo;
   int useRequest = 0;
   bool get using => _useDone != null;
   CafeUseFrame? get useFrame =>
@@ -83,6 +84,25 @@ class CafeViewController extends ChangeNotifier {
             .clamp(-.72, .65),
       );
     }
+    if (kind == CafeUseKind.stackStone) {
+      if (id != CafeWorld.stoneStackId ||
+          space.stackedStones == CafeSpace.stoneStackLimit ||
+          resting ||
+          seat != null) {
+        return Future.value(false);
+      }
+      final tray = world.objects[id]!;
+      final direction = tray.pivot - camera.position;
+      final yaw = math.atan2(direction.x, -direction.z);
+      _stoneTurnFrom = bodyYaw;
+      _stoneTurnTo = yaw;
+      _dropFrom = camera;
+      _dropToward = CafeCamera(
+        position: camera.position,
+        yaw: yaw - .63,
+        pitch: -.38,
+      );
+    }
     final done = _useDone = Completer<bool>();
     _use = CafeUseFrame(id, kind, held: heldId == id, open: heldBookOpen);
     contextId = id;
@@ -95,12 +115,17 @@ class CafeViewController extends ChangeNotifier {
     final frame = _use;
     if (frame == null || !progress.isFinite) return;
     if (_dropFrom != null && _dropToward != null) {
-      camera = CafeCamera.interpolate(
-        _dropFrom!,
-        _dropToward!,
-        progress.clamp(0, 1),
-      );
-      bodyYaw = camera.yaw;
+      final start = _stoneTurnFrom, end = _stoneTurnTo;
+      final t = start == null
+          ? progress.clamp(0.0, 1.0)
+          : CafeBody.ease(progress / .24);
+      camera = CafeCamera.interpolate(_dropFrom!, _dropToward!, t);
+      if (start != null && end != null) {
+        final turn = (end - start + math.pi) % (2 * math.pi) - math.pi;
+        bodyYaw = start + turn * t;
+      } else {
+        bodyYaw = camera.yaw;
+      }
     }
     _use = CafeUseFrame(
       frame.id,
@@ -129,6 +154,7 @@ class CafeViewController extends ChangeNotifier {
     _use = null;
     _dropFrom = null;
     _dropToward = null;
+    _stoneTurnFrom = _stoneTurnTo = null;
     _useDone = null;
     done.complete(true);
     notifyListeners();
@@ -139,6 +165,7 @@ class CafeViewController extends ChangeNotifier {
     _useDone = null;
     _dropFrom = null;
     _dropToward = null;
+    _stoneTurnFrom = _stoneTurnTo = null;
     _use = null;
     heldId = null;
     heldBookOpen = false;
@@ -310,6 +337,7 @@ class CafeViewController extends ChangeNotifier {
         previous.use?.open == frame?.open) {
       return previous;
     }
+    final object = world.objects[frame?.id];
     return _avatar = CafeAvatar(
       character: space.character,
       eye: eye,
@@ -325,7 +353,10 @@ class CafeViewController extends ChangeNotifier {
       barefoot: barefoot,
       meditation: meditation,
       atDesk: atDesk,
-      object: world.objects[frame?.id],
+      object: object,
+      stoneInHand: frame != null && object?.type == CafeItemType.stoneStack
+          ? world.stoneInHand(frame, object!)
+          : null,
     );
   }
 

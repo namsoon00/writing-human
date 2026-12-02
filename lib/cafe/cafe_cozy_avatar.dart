@@ -183,11 +183,19 @@ extension _CozyAvatar on CafeAvatar {
         -.012 + swing,
       ),
     );
-    final frame = use, obj = object;
+    final frame = use, obj = object, stone = stoneInHand;
     var reach = 0.0, grip = false;
     var gripAmount = 0.0;
     CafePoint? cupDirection, cupNormal;
-    if (frame != null && obj != null) {
+    if (stone != null && s > 0) {
+      reach = cafeHandReach(frame!);
+      gripAmount = cafeGrip(frame);
+      wrist = CafePoint.lerp(
+        wrist,
+        _local(stone) + const CafePoint(0, .055, .025),
+        reach,
+      );
+    } else if (frame != null && obj != null && stone == null) {
       final progress = frame.progress.clamp(0.0, 1.0);
       final lift = cafePropLift(frame);
       final volume = obj.type == CafeItemType.volume;
@@ -348,6 +356,18 @@ extension _CozyAvatar on CafeAvatar {
         ).normalized;
         across = direction.cross(normal).normalized;
       }
+    }
+    if (stone != null && s > 0) {
+      const down = CafePoint(0, -1, 0);
+      direction = CafePoint.lerp(
+        direction,
+        const CafePoint(0, -.88, -.48).normalized,
+        .78 * reach,
+      ).normalized;
+      final palm = (down - direction * down.dot(direction)).normalized;
+      normal = CafePoint.lerp(normal, palm, .78 * reach).normalized;
+      across = direction.cross(normal).normalized;
+      normal = across.cross(direction).normalized;
     }
     if (!grip && (skeleton.fold > .01 || (frame == null && seated > .01))) {
       final folding = skeleton.fold > .01;
@@ -930,11 +950,15 @@ List<CafeFace> _makeCozyHead({bool woman = false}) {
       normals: points.map(normal).toList(),
     );
   }
-  _cozyHair(mesh, waved: woman);
+  _cozyHair(mesh, waved: woman, skullWidth: (y) => rx * jaw(y));
   return mesh.faces;
 }
 
-void _cozyHair(_AvatarMesh mesh, {required bool waved}) {
+void _cozyHair(
+  _AvatarMesh mesh, {
+  required bool waved,
+  required double Function(double) skullWidth,
+}) {
   final rx = waved ? .214 : .203;
   final ry = waved ? .215 : .211;
   final rz = waved ? .196 : .185;
@@ -954,11 +978,25 @@ void _cozyHair(_AvatarMesh mesh, {required bool waved}) {
               .21 * tuck +
               .11 * math.exp(-math.pow((angle - .48) / .52, 2))
         : 1.10 +
-              .54 * (1 - math.cos(angle)) +
+              .385 * (1 - math.cos(angle)) +
+              .10 * CafeBody.ease((-math.cos(angle) - .05) / .72) -
+              .105 * math.exp(-math.pow((angle.abs() - 1.59) / .29, 2)) +
               .075 * math.exp(-math.pow((angle + .8) / .4, 2)) -
               .05 * math.exp(-math.pow((angle - .25) / .18, 2));
     final t = (row + .001) / (rings + .001) * fringe;
     final end = CafeBody.ease(((row / rings - .50) / .50).clamp(0.0, 1.0));
+    if (!waved) {
+      // Taper around the same skull used for the skin mesh. In particular,
+      // the fuller cheek must not poke through the narrow rear hairline.
+      final thickness = .0055 + .0065 * (1 - end);
+      final y = .207 * math.cos(t);
+      final radial = math.sin(t);
+      return _p(
+        (skullWidth(y) + thickness) * radial * math.sin(angle),
+        y + thickness * math.cos(t),
+        (.178 + thickness) * radial * math.cos(angle),
+      );
+    }
     final drop = fall * end * (1 - .56 * tuck);
     final wave =
         drop *
@@ -969,7 +1007,6 @@ void _cozyHair(_AvatarMesh mesh, {required bool waved}) {
         .005 + ry * math.cos(t) - drop * (.109 + .005 * math.cos(angle * 5));
     final x = (rx * math.sin(t) + wave - turnUnder) * math.sin(angle);
     final z = (rz * math.sin(t) + wave - turnUnder) * math.cos(angle);
-    if (!waved) return _p(x, y, z);
 
     // Keep the tapered ends outside the cheeks as they curve toward the neck.
     const cheekWidth = .204, skullHeight = .207, skullDepth = .178;
@@ -993,7 +1030,7 @@ void _cozyHair(_AvatarMesh mesh, {required bool waved}) {
 
   CafePoint surfaceNormal(double row, double col) {
     final outward = normal(cap(row, col));
-    if (!waved || row == 0) return outward;
+    if (row == 0) return outward;
     final along = cap(row, col + .12) - cap(row, col - .12);
     final down =
         cap(math.min(rings.toDouble(), row + .12), col) - cap(row - .12, col);

@@ -25,7 +25,7 @@ class CafeObject {
     if (id.startsWith('ritual.')) return 2;
     return switch (type) {
       CafeItemType.chair => double.infinity,
-      CafeItemType.lamp || CafeItemType.frame => 3.5,
+      CafeItemType.lamp || CafeItemType.frame || CafeItemType.stoneStack => 3.5,
       CafeItemType.cup ||
       CafeItemType.volume ||
       CafeItemType.pencil ||
@@ -33,7 +33,6 @@ class CafeObject {
       CafeItemType.plant ||
       CafeItemType.vase ||
       CafeItemType.stack ||
-      CafeItemType.stoneStack ||
       CafeItemType.cloth ||
       CafeItemType.fixture => 2,
       _ => 0,
@@ -44,9 +43,13 @@ class CafeObject {
       interactionReach > 0 &&
       (heldId == id || (pivot - eye).length <= interactionReach);
 
-  String useLabel(CafeSpace space) => id == CafeWorld.stoneLanternId
-      ? '$label ${space.state(id) ? '끄기' : '켜기'}'
-      : label;
+  String useLabel(CafeSpace space) => switch (id) {
+    CafeWorld.stoneLanternId => '$label ${space.state(id) ? '끄기' : '켜기'}',
+    CafeWorld.stoneStackId
+        when space.stackedStones == CafeSpace.stoneStackLimit =>
+      '완성한 돌탑',
+    _ => label,
+  };
 
   CafePoint get wateringPoint =>
       pivot +

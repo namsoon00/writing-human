@@ -121,7 +121,7 @@ void main() {
     expect(lamp.canUseFrom(visit), isTrue);
   });
 
-  test('A stone lifts from the tray and lands on the saved stack', () {
+  test('The hand carries one stone while the others stay put', () {
     CafeWorld yard(int count) =>
         CafeWorld(space: CafeSpace(stackedStones: count)).linkedWorld;
     final before = yard(1), after = yard(2);
@@ -133,7 +133,7 @@ void main() {
     List<CafeFace> shown(double t) => before
         .presentedObjectFaces(
           eye,
-          CafeUseFrame(id, CafeUseKind.touch, progress: t),
+          CafeUseFrame(id, CafeUseKind.stackStone, progress: t),
         )
         .toList();
     final middle = shown(.50), end = shown(1);
@@ -165,6 +165,31 @@ void main() {
     expect(CafeSpace.decode(after.space.encode()).stackedStones, 2);
     expect(CafeSpace.decode(const CafeSpace().encode()).stackedStones, 0);
     expect(before.canStand(const CafePoint(2.8, 1.62, -6.65)), isTrue);
+    final tray = before.objects[id]!;
+    expect(before.canStand(before.stoneStackApproach(tray)), isTrue);
+    final view = CafeViewController(seat: CafeSeat.garden, space: before.space)
+      ..seat = null;
+    addTearDown(view.dispose);
+    view.updateCamera(CafeCamera(position: before.stoneStackApproach(tray)));
+    final use = view.performUse(id, CafeUseKind.stackStone);
+    for (final step in [.24, .50, .76]) {
+      view.advanceUse(step);
+      final fingers = view.avatar.faces
+          .where((face) => face.part == 'finger' || face.part == 'thumb')
+          .expand((face) => face.points)
+          .toSet();
+      final stone = shown(step)
+          .where((face) => face.part == 'stone.next')
+          .expand((face) => face.points)
+          .toSet();
+      final closest = fingers
+          .expand((finger) => stone.map((point) => (point - finger).length))
+          .reduce(math.min);
+      expect(closest, lessThan(.018), reason: 'progress $step');
+    }
+    view.finishUse();
+    expect(view.space.stackedStones, 1);
+    return use.then((completed) => expect(completed, isTrue));
   });
 
   test('The night floor survives with the observer across the bay', () async {

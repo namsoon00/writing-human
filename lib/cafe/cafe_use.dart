@@ -10,6 +10,7 @@ enum CafeUseKind {
   open,
   close,
   touch,
+  stackStone,
   write,
   water,
   pull,
@@ -41,6 +42,9 @@ double cafeContactProgress(CafeUseFrame use) =>
     CafeBody.ease((use.progress - .22) / .56);
 
 double cafeHandReach(CafeUseFrame use) => switch (use.kind) {
+  CafeUseKind.stackStone =>
+    CafeBody.ease(use.progress / .24) *
+        (1 - CafeBody.ease((use.progress - .76) / .24)),
   CafeUseKind.push || CafeUseKind.pull || CafeUseKind.touch =>
     CafeBody.ease(use.progress / .22) *
         (1 - CafeBody.ease((use.progress - .78) / .22)),
@@ -50,6 +54,10 @@ double cafeHandReach(CafeUseFrame use) => switch (use.kind) {
   _ => use.held ? 1.0 : math.sin(use.progress.clamp(0.0, 1.0) * math.pi),
 };
 double cafeGrip(CafeUseFrame use) => switch (use.kind) {
+  CafeUseKind.stackStone =>
+    .72 *
+        CafeBody.ease((use.progress - .17) / .07) *
+        (1 - CafeBody.ease((use.progress - .76) / .08)),
   CafeUseKind.pull => cafeHandReach(use) * .65,
   CafeUseKind.pickUp => CafeBody.ease((use.progress - .14) / .16),
   CafeUseKind.putDown =>
@@ -199,7 +207,7 @@ extension CafeUseGeometry on CafeWorld {
     final obj = objects[use.id];
     if (obj == null) return;
     if (obj.type == CafeItemType.stoneStack) {
-      yield* _presentStoneStack(use, obj.yaw);
+      yield* _presentStoneStack(use, obj);
       return;
     }
     final p = use.progress.clamp(0.0, 1.0);

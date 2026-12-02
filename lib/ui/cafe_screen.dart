@@ -949,7 +949,12 @@ class _CafeScreenState extends State<CafeScreen> {
       unawaited(_useItem(id));
       return true;
     }
-    if (!object.canUseFrom(view.camera.position, heldId: view.heldId)) {
+    if (id == CafeWorld.stonePagodaId) {
+      view.inspect(CafeWorld.stoneStackId);
+      return true;
+    }
+    if (object.type != CafeItemType.stoneStack &&
+        !object.canUseFrom(view.camera.position, heldId: view.heldId)) {
       return false;
     }
     if (id == 'desk.window.vase') {
@@ -1053,18 +1058,7 @@ class _CafeScreenState extends State<CafeScreen> {
       case CafeItemType.lamp:
         await _storeUse(view.space.withState(id, !view.space.state(id)));
       case CafeItemType.stoneStack:
-        if (roomSaveFailed) return;
-        final count = view.space.stackedStones;
-        if (count == CafeSpace.stoneStackLimit) {
-          view.inspect(view.contextId == id ? null : id);
-        } else if (await _gesture(id, CafeUseKind.touch)) {
-          final saved = await _storeUse(
-            view.space.copy(stackedStones: count + 1),
-          );
-          if (saved && mounted && count + 1 < CafeSpace.stoneStackLimit) {
-            view.inspect(null);
-          }
-        }
+        await _stackStone(obj);
       case CafeItemType.plant:
         _waterFeedbackTimer?.cancel();
         _wateredPlant = null;
@@ -1084,6 +1078,27 @@ class _CafeScreenState extends State<CafeScreen> {
       default:
         await _gesture(id, CafeUseKind.touch);
         setState(() => calmHint = '길게 누르면 내 취향으로 꾸밀 수 있어요.');
+    }
+  }
+
+  Future<void> _stackStone(CafeObject tray) async {
+    if (roomSaveFailed || !view.inCourtyard || view.travelling) return;
+    if (view.space.stackedStones == CafeSpace.stoneStackLimit) {
+      view.inspect(tray.id);
+      return;
+    }
+    final stand = view.world.stoneStackApproach(tray);
+    if (view.resting || (view.camera.position - stand).length > .10) {
+      if (!view.walkTo(stand)) {
+        view.inspect(tray.id);
+        setState(() => calmHint = '돌 받침 앞의 길로 다가가 주세요.');
+        return;
+      }
+      if (!await view.travelFinished || !mounted) return;
+    }
+    final count = view.space.stackedStones;
+    if (await _gesture(tray.id, CafeUseKind.stackStone)) {
+      await _storeUse(view.space.copy(stackedStones: count + 1));
     }
   }
 
@@ -1339,17 +1354,35 @@ class _CafeScreenState extends State<CafeScreen> {
           child: Text(label),
         );
     if (obj.type == CafeItemType.stoneStack) {
-      final complete = view.space.stackedStones == CafeSpace.stoneStackLimit;
-      if (!complete || view.using || roomSaveFailed) {
-        return const SizedBox.shrink();
-      }
-      return Card(
-        color: const Color(0xf5faf5eb),
-        child: action('돌탑 다시 쌓기', () async {
-          if (await _storeUse(view.space.copy(stackedStones: 0)) && mounted) {
-            view.inspect(null);
-          }
-        }, 'reset-stones'),
+      final count = view.space.stackedStones;
+      final complete = count == CafeSpace.stoneStackLimit;
+      return Semantics(
+        liveRegion: true,
+        value: '$count개 쌓음',
+        child: TextButton(
+          key: ValueKey(
+            complete ? 'cafe-use-reset-stones' : 'cafe-use-add-stone',
+          ),
+          style: TextButton.styleFrom(
+            foregroundColor: brandInk,
+            backgroundColor: const Color(0xf5faf5eb),
+            disabledBackgroundColor: const Color(0xf5faf5eb),
+            minimumSize: const Size(0, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+          ),
+          onPressed: busy || roomSaveFailed
+              ? null
+              : complete
+              ? () async => _storeUse(view.space.copy(stackedStones: 0))
+              : () => _useItem(obj.id),
+          child: Text(
+            complete
+                ? '돌탑 다시 쌓기'
+                : view.using
+                ? '돌을 올리는 중'
+                : '돌 하나 올리기 · $count/${CafeSpace.stoneStackLimit}',
+          ),
+        ),
       );
     }
     final cup = obj.type == CafeItemType.cup;
@@ -2278,6 +2311,19 @@ class _CafeScreenState extends State<CafeScreen> {
             onPressed: () => Navigator.pop(context, 'desk-notebook'),
             child: const Text('노트 고르기'),
           ),
+          if (view.inCourtyard)
+            SimpleDialogOption(
+              key: const ValueKey('cafe-guide-stone-stack'),
+              onPressed: () => Navigator.pop(context, CafeWorld.stoneStackId),
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: const Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: SizedBox(
+                  height: kMinInteractiveDimension,
+                  child: Center(widthFactor: 1, child: Text('돌탑 쌓기')),
+                ),
+              ),
+            ),
           for (final obj in view.world.objects.values.where(
             (o) =>
                 const {
@@ -2289,7 +2335,6 @@ class _CafeScreenState extends State<CafeScreen> {
                   CafeItemType.plant,
                   CafeItemType.vase,
                   CafeItemType.frame,
-                  CafeItemType.stoneStack,
                 }.contains(o.type) &&
                 o.canUseFrom(view.camera.position),
           ))
@@ -2303,8 +2348,7 @@ class _CafeScreenState extends State<CafeScreen> {
                 alignment: AlignmentDirectional.centerStart,
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(switch (obj.id) {
-                  CafeWorld.stoneLanternId ||
-                  CafeWorld.stoneStackId => obj.useLabel(view.space),
+                  CafeWorld.stoneLanternId => obj.useLabel(view.space),
                   _ => '${obj.label} · 사용하기',
                 }),
               ),

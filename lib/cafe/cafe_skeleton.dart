@@ -32,10 +32,14 @@ class CafeSkeleton {
   late final moving = avatar.stride * (1 - fold) * (1 - seated);
   late final _cycle = avatar.phase / (2 * math.pi);
   late final desk = avatar.atDesk ? seated : 0.0;
+  late final _stoneReach = avatar.stoneInHand == null
+      ? 0.0
+      : cafeHandReach(avatar.use!);
   late final drop =
       .0245 * (seated - desk) +
       (.391 - CafeBody.chairSeatHeight) * desk +
       CafeBody.meditationDrop * fold +
+      .082 * _stoneReach +
       (avatar.barefoot ? .016 * (1 - fold) * (1 - desk) : 0);
   late final hipHeight =
       .517 - drop - .020 * (fold + seated * (1 - fold)) - .068 * desk;
@@ -85,11 +89,13 @@ class CafeSkeleton {
   late final _pelvicYaw = CafeRecordedMotion.pelvis(_cycle) * moving;
   // Bring the pelvis between the feet as the swing foot passes the stance foot.
   late final lean =
-      -.019 * desk +
+      -.019 * desk -
+      .103 * _stoneReach +
       .02 * math.sin(math.pi * fold) +
       .20 * (steps.left.z + steps.right.z) * (1 - fold) * (1 - seated);
   late final bend =
       -.19 * desk -
+      .58 * _stoneReach -
       .12 * math.sin(math.pi * fold) -
       (.030 + .008 * math.sin(2 * avatar.phase)) * moving;
   late final _bendCos = math.cos(bend), _bendSin = math.sin(bend);

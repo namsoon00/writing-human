@@ -173,6 +173,40 @@ class _CafeSceneState extends State<CafeScene>
     _syncCalm();
   }
 
+  int? _lookFrame;
+  double _lookDx = 0, _lookDy = 0;
+
+  void _queueLook(Offset delta) {
+    _lookDx += delta.dx * .004;
+    _lookDy += delta.dy * .003;
+    _lookFrame ??= SchedulerBinding.instance.scheduleFrameCallback((_) {
+      _lookFrame = null;
+      if (mounted && appActive) _flushLook();
+    });
+  }
+
+  void _flushLook() {
+    final dx = _lookDx, dy = _lookDy;
+    _lookDx = 0;
+    _lookDy = 0;
+    widget.controller.lookAround(dx, dy);
+  }
+
+  void _finishLook() {
+    if (_lookFrame case final frame?) {
+      SchedulerBinding.instance.cancelFrameCallbackWithId(frame);
+      _lookFrame = null;
+    }
+    _flushLook();
+    _looking(false);
+  }
+
+  void _updateLocalTime() {
+    final now = widget.moment ?? widget.clock();
+    if (mounted) setState(() => localTime = now);
+    widget.controller.updateSeason(CafeSeason.at(now));
+  }
+
   bool calmReady = true;
   Timer? calmResume;
   @override
@@ -184,9 +218,10 @@ class _CafeSceneState extends State<CafeScene>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     appActive = state == AppLifecycleState.resumed;
-    if (appActive && mounted) setState(() => localTime = widget.clock());
+    if (appActive && mounted) _updateLocalTime();
     _syncCalm();
     if (!appActive) {
+      _finishLook();
       _stopKeys();
       travel.stop();
       useAnimation.stop();
@@ -206,7 +241,7 @@ class _CafeSceneState extends State<CafeScene>
     if (observeClock && wallClock == null) {
       localTime = widget.clock();
       wallClock = Timer.periodic(const Duration(minutes: 1), (_) {
-        if (mounted) setState(() => localTime = widget.clock());
+        if (mounted) _updateLocalTime();
       });
     } else if (!observeClock) {
       wallClock?.cancel();
@@ -661,6 +696,11 @@ class _CafeSceneState extends State<CafeScene>
   void didUpdateWidget(CafeScene oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
+      if (_lookFrame case final frame?) {
+        SchedulerBinding.instance.cancelFrameCallbackWithId(frame);
+      }
+      _lookFrame = null;
+      _lookDx = _lookDy = 0;
       oldWidget.controller.removeListener(_changed);
       travel.stop();
       useAnimation.stop();
@@ -1065,6 +1105,9 @@ class _CafeSceneState extends State<CafeScene>
     WidgetsBinding.instance.removeObserver(this);
     calmResume?.cancel();
     calm.dispose();
+    if (_lookFrame case final frame?) {
+      SchedulerBinding.instance.cancelFrameCallbackWithId(frame);
+    }
     wallClock?.cancel();
     keyboard.dispose();
     focus.removeListener(_focusChanged);
@@ -1131,8 +1174,8 @@ class _CafeSceneState extends State<CafeScene>
               return;
             }
             if (event is! KeyDownEvent && event is! KeyRepeatEvent) return;
-            if (key == LogicalKeyboardKey.arrowLeft) c.look(.10, 0);
-            if (key == LogicalKeyboardKey.arrowRight) c.look(-.10, 0);
+            if (key == LogicalKeyboardKey.arrowLeft) c.lookAround(.10, 0);
+            if (key == LogicalKeyboardKey.arrowRight) c.lookAround(-.10, 0);
             if (key == LogicalKeyboardKey.escape && c.heldId != null) {
               widget.onPutDown?.call();
               return;
@@ -1151,7 +1194,8 @@ class _CafeSceneState extends State<CafeScene>
             : c.viewCamera;
         final firstPerson = c.firstPerson;
         final useCamera = firstPerson ? null : c.actorCamera;
-        final still = !c.travelling && !keyboard.isActive && !c.settling;
+        final still =
+            !looking && !c.travelling && !keyboard.isActive && !c.settling;
         final visibleEdges = _showItemEdges && still && !c.using
             ? _visibleItemEdges(camera, size)
             : const <CafeItemEdge>[];
@@ -1406,19 +1450,11 @@ class _CafeSceneState extends State<CafeScene>
                         }
                       }
                     : null,
-                onPanStart: widget.interactive
-                    ? (_) {
-                        _looking(true);
-                        if (c.travelling) c.look(0, 0);
-                      }
-                    : null,
-                onPanEnd: widget.interactive ? (_) => _looking(false) : null,
-                onPanCancel: widget.interactive ? () => _looking(false) : null,
+                onPanStart: widget.interactive ? (_) => _looking(true) : null,
+                onPanEnd: widget.interactive ? (_) => _finishLook() : null,
+                onPanCancel: widget.interactive ? _finishLook : null,
                 onPanUpdate: widget.interactive
-                    ? (details) => c.look(
-                        details.delta.dx * .004,
-                        details.delta.dy * .003,
-                      )
+                    ? (details) => _queueLook(details.delta)
                     : null,
                 child: RepaintBoundary(
                   child:

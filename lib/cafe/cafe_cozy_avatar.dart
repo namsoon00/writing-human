@@ -254,7 +254,7 @@ extension _CozyAvatar on CafeAvatar {
         final target = frame.kind == CafeUseKind.refill
             ? cafeHeldPoint(eye, obj.type, frame, thirdPerson: true) +
                   const CafePoint(0, .10, 0)
-            : obj.pivot + const CafePoint(0, .32, 0);
+            : obj.wateringPoint;
         final handle =
             cafePourPoint(eye, target, progress) -
             eye.right * .08 +
@@ -941,7 +941,7 @@ void _cozyHair(_AvatarMesh mesh, {required bool waved}) {
   final rz = waved ? .196 : .185;
   final hair = waved ? const Color(0xff58392b) : _hair;
   const slices = 36, rings = 9;
-  CafePoint cap(int row, int column) {
+  CafePoint cap(double row, double column) {
     final radians = column / slices * math.pi * 2;
     final angle = math.atan2(math.sin(radians), math.cos(radians));
     final fall = waved
@@ -952,8 +952,8 @@ void _cozyHair(_AvatarMesh mesh, {required bool waved}) {
         ? 1.04 +
               .26 * (1 - math.cos(angle)) +
               .64 * fall -
-              .23 * tuck +
-              .14 * math.exp(-math.pow((angle - .46) / .39, 2))
+              .21 * tuck +
+              .11 * math.exp(-math.pow((angle - .48) / .52, 2))
         : 1.10 +
               .54 * (1 - math.cos(angle)) +
               .075 * math.exp(-math.pow((angle + .8) / .4, 2)) -
@@ -961,11 +961,15 @@ void _cozyHair(_AvatarMesh mesh, {required bool waved}) {
     final t = (row + .001) / (rings + .001) * fringe;
     final end = CafeBody.ease(((row / rings - .50) / .50).clamp(0.0, 1.0));
     final drop = fall * end * (1 - .56 * tuck);
-    final wave = drop * (.008 + .009 * math.sin(7 * angle + row * .68));
+    final wave =
+        drop *
+        (.007 * math.sin(5 * angle + row * .51) +
+            .006 * math.sin(3 * angle - row * .40));
+    final turnUnder = drop * .012 * end;
     return _p(
-      (rx * math.sin(t) + wave) * math.sin(angle),
-      .005 + ry * math.cos(t) - drop * (.113 + .011 * math.cos(angle * 6)),
-      (rz * math.sin(t) + wave) * math.cos(angle),
+      (rx * math.sin(t) + wave - turnUnder) * math.sin(angle),
+      .005 + ry * math.cos(t) - drop * (.116 + .005 * math.cos(angle * 5)),
+      (rz * math.sin(t) + wave - turnUnder) * math.cos(angle),
     );
   }
 
@@ -974,6 +978,16 @@ void _cozyHair(_AvatarMesh mesh, {required bool waved}) {
     (point.y - .005) / (ry * ry),
     point.z / (rz * rz),
   ).normalized;
+
+  CafePoint surfaceNormal(double row, double col) {
+    final outward = normal(cap(row, col));
+    if (!waved || row == 0) return outward;
+    final along = cap(row, col + .12) - cap(row, col - .12);
+    final down =
+        cap(math.min(rings.toDouble(), row + .12), col) - cap(row - .12, col);
+    final cross = down.cross(along).normalized;
+    return cross.dot(outward) >= 0 ? cross : cross * -1;
+  }
 
   // Tone follows the side part across the cap without separate pieces
   // crossing the silhouette or floating over the forehead.
@@ -991,16 +1005,21 @@ void _cozyHair(_AvatarMesh mesh, {required bool waved}) {
   for (var row = 0; row < rings; row++) {
     for (var col = 0; col < slices; col++) {
       final points = [
-        cap(row, col),
-        cap(row + 1, col),
-        cap(row + 1, col + 1),
-        cap(row, col + 1),
+        cap(row.toDouble(), col.toDouble()),
+        cap(row + 1.0, col.toDouble()),
+        cap(row + 1.0, col + 1.0),
+        cap(row.toDouble(), col + 1.0),
       ];
       mesh.patch(
         points,
         hair,
         col < slices ~/ 4 || col >= 3 * slices ~/ 4 ? 'hair.sweep' : 'hair',
-        normals: points.map(normal).toList(),
+        normals: [
+          surfaceNormal(row.toDouble(), col.toDouble()),
+          surfaceNormal(row + 1.0, col.toDouble()),
+          surfaceNormal(row + 1.0, col + 1.0),
+          surfaceNormal(row.toDouble(), col + 1.0),
+        ],
         shades: points.map(shade).toList(),
       );
     }

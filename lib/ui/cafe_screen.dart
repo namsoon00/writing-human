@@ -129,6 +129,7 @@ class _CafeScreenState extends State<CafeScreen> {
       deskBookmark: widget.deskBookmark,
       deskInk: widget.deskInk,
       reducedDetail: cafeReducedDetail,
+      season: CafeSeason.at(moment),
       space: space,
     );
     lastCourtyard = controller.inCourtyard;
@@ -432,7 +433,9 @@ class _CafeScreenState extends State<CafeScreen> {
               ),
             ),
             for (final obj in view.world.objects.values.where(
-              (o) => category == '전체' || o.type.category == category,
+              (o) =>
+                  o.kind != CafeObjectKind.architecture &&
+                  (category == '전체' || o.type.category == category),
             ))
               SimpleDialogOption(
                 key: ValueKey('room-object-${obj.id}'),
@@ -1248,7 +1251,12 @@ class _CafeScreenState extends State<CafeScreen> {
 
   Future<void> _water(String id) async {
     if (!await _gesture(id, CafeUseKind.water) || !mounted) return;
-    if (!await _storeUse(view.space.withUse(id, true)) || !mounted) return;
+    if (view.inCourtyard) {
+      view.markGardenWatered(id);
+      if (!await _saveRoom() || !mounted) return;
+    } else if (!await _storeUse(view.space.withUse(id, true)) || !mounted) {
+      return;
+    }
     setState(() => _wateredPlant = id);
     _waterFeedbackTimer?.cancel();
     _waterFeedbackTimer = Timer(const Duration(seconds: 2), () {
@@ -2452,7 +2460,12 @@ class _CafeScreenState extends State<CafeScreen> {
                 onObjectSelected: (id) async {
                   if (view.using) return;
                   if (!editing) await _editRoom();
-                  if (mounted && editing) setState(() => selectedObject = id);
+                  if (mounted &&
+                      editing &&
+                      view.world.objects[id]?.kind !=
+                          CafeObjectKind.architecture) {
+                    setState(() => selectedObject = id);
+                  }
                 },
                 onWalk: _walk,
                 onPutDown: () {

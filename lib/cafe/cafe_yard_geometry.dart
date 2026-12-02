@@ -91,36 +91,99 @@ extension _FrontYardGeometry on CafeWorld {
     }
   }
 
-  void _yardTree(double x, double z, double h, int seed) {
+  void _yardTree(
+    double x,
+    double z,
+    double h,
+    int seed, {
+    bool blossom = false,
+  }) {
     final p = CafePoint(x, 0, z);
-    obstacles.add(
-      Rect.fromCenter(center: Offset(x, z), width: .42, height: .42),
-    );
-    _rod(
-      p,
-      p + CafePoint(.04, h * .58, .01),
-      .065,
-      const Color(0xff7c6852),
-      sides: 10,
-      surface: CafeSurface.walnut,
-    );
-    for (var i = 0; i < 5; i++) {
-      final a = seed + i * 2.4;
+    final id = 'garden.canopy.${(x * 100).round()}.${(z * 100).round()}';
+    _object(id, blossom ? '뜰의 꽃나무' : '뜰의 나무', CafeObjectKind.garden, p, () {
+      obstacles.add(
+        Rect.fromCenter(center: Offset(x, z), width: .42, height: .42),
+      );
       _rod(
-        p + CafePoint(0, h * .38, 0),
-        p +
-            CafePoint(
-              math.cos(a) * .45,
-              h * (.55 + i * .04),
-              math.sin(a) * .42,
-            ),
-        .018,
+        p,
+        p + CafePoint(.04, h * .58, .01),
+        .065,
         const Color(0xff7c6852),
-        sides: 6,
+        sides: 10,
+        surface: CafeSurface.walnut,
+      );
+      for (var i = 0; i < 5; i++) {
+        final a = seed + i * 2.4;
+        _rod(
+          p + CafePoint(0, h * .38, 0),
+          p +
+              CafePoint(
+                math.cos(a) * .45,
+                h * (.55 + i * .04),
+                math.sin(a) * .42,
+              ),
+          .018,
+          const Color(0xff7c6852),
+          sides: 6,
+        );
+      }
+      shadow(x + .3, z - .1, h * .38, h * .3, strength: .10, y: .018);
+    }, type: CafeItemType.plant);
+    final anchor = objects[id]!.pivot;
+    plants.add(
+      CafePlant(
+        anchor,
+        h * .75,
+        h,
+        CafeSurface.tree,
+        flip: seed.isEven,
+        objectId: id,
+      ),
+    );
+    if (blossom && season != CafeSeason.winter) {
+      plants.add(
+        CafePlant(
+          anchor + const CafePoint(0, .6, 0),
+          3.1,
+          2.9,
+          CafeSurface.blossom,
+          objectId: id,
+        ),
       );
     }
-    plants.add(CafePlant(p, h * .75, h, CafeSurface.tree, flip: seed.isEven));
-    shadow(x + .3, z - .1, h * .38, h * .3, strength: .10, y: .018);
+  }
+
+  void _yardFlowerBed(CafePoint p, int index, double width, double height) {
+    final id = 'garden.bed.$index';
+    _object(id, '뜰의 꽃', CafeObjectKind.garden, p, () {
+      // A small physical sprig anchors the painted bed for ray picking.
+      _rod(p, p + const CafePoint(.02, .23, 0), .008, CafeWorld.sage, sides: 4);
+      for (final x in [-.08, .08]) {
+        for (final z in [-.07, .07]) {
+          final tip = p + CafePoint(x, .18, z);
+          quad(
+            tip + const CafePoint(-.050, 0, 0),
+            tip + const CafePoint(0, -.012, .042),
+            tip + const CafePoint(.050, 0, 0),
+            tip + const CafePoint(0, .013, -.042),
+            season == CafeSeason.winter
+                ? const Color(0xffe7e2dd)
+                : const Color(0xffe9dfb7),
+            doubleSided: true,
+          );
+        }
+      }
+    }, type: CafeItemType.plant);
+    plants.add(
+      CafePlant(
+        objects[id]!.pivot,
+        width,
+        height,
+        CafeSurface.flowers,
+        flip: index.isEven,
+        objectId: id,
+      ),
+    );
   }
 
   void _yardSeat(double x, double z, {CafeTarget? target, double width = 1.8}) {
@@ -185,51 +248,59 @@ extension _FrontYardGeometry on CafeWorld {
     ];
     for (var index = 0; index < buildings.length; index++) {
       final (x, z, width, depth, height, color) = buildings[index];
-      final start = faces.length;
-      box(x, height / 2 - .7, z, width, height, depth, color, layer: 0);
-      if (z > -51 && height > 19) {
-        box(
-          x,
-          height - .43,
-          z - .3,
-          width * .55,
-          .62,
-          depth * .58,
-          Color.lerp(color, stone, .26)!,
-          layer: 0,
-        );
-      }
-      for (final face in faces.skip(start)) {
-        face.part = 'city.building';
-      }
-      final front = z + depth / 2 + .012;
-      final bandSpacing = z < -39 ? 2.9 : 2.04;
-      final floors = (height / bandSpacing).floor();
-      final bays = reducedDetail || z < -39 ? 2 : 3;
-      for (var floor = 1; floor <= floors; floor++) {
-        final sill = floor * bandSpacing - 1.18;
-        for (var bay = 0; bay < bays; bay++) {
-          final left = x - width * .40 + width * .80 * bay / bays;
-          final right = left + width * .58 / bays;
-          faces.add(
-            CafeFace(
-              [
-                CafePoint(left, sill, front),
-                CafePoint(right, sill, front),
-                CafePoint(right, sill + .73, front),
-                CafePoint(left, sill + .73, front),
-              ],
-              window,
+      _object(
+        'city.building.$index',
+        '담장 밖 건물',
+        CafeObjectKind.architecture,
+        CafePoint(x, 0, z),
+        () {
+          final start = faces.length;
+          box(x, height / 2 - .7, z, width, height, depth, color, layer: 0);
+          if (z > -51 && height > 19) {
+            box(
+              x,
+              height - .43,
+              z - .3,
+              width * .55,
+              .62,
+              depth * .58,
+              Color.lerp(color, stone, .26)!,
               layer: 0,
-              part: (floor * 17 + bay * 7 + index * 11) % 9 < 4
-                  ? (height > 14 && (floor + bay) % 3 == 0
-                        ? 'city.window.cool'
-                        : 'city.window')
-                  : 'city.glass',
-            ),
-          );
-        }
-      }
+            );
+          }
+          for (final face in faces.skip(start)) {
+            face.part = 'city.building';
+          }
+          final front = z + depth / 2 + .012;
+          final bandSpacing = z < -39 ? 2.9 : 2.04;
+          final floors = (height / bandSpacing).floor();
+          final bays = reducedDetail || z < -39 ? 2 : 3;
+          for (var floor = 1; floor <= floors; floor++) {
+            final sill = floor * bandSpacing - 1.18;
+            for (var bay = 0; bay < bays; bay++) {
+              final left = x - width * .40 + width * .80 * bay / bays;
+              final right = left + width * .58 / bays;
+              faces.add(
+                CafeFace(
+                  [
+                    CafePoint(left, sill, front),
+                    CafePoint(right, sill, front),
+                    CafePoint(right, sill + .73, front),
+                    CafePoint(left, sill + .73, front),
+                  ],
+                  window,
+                  layer: 0,
+                  part: (floor * 17 + bay * 7 + index * 11) % 9 < 4
+                      ? (height > 14 && (floor + bay) % 3 == 0
+                            ? 'city.window.cool'
+                            : 'city.window')
+                      : 'city.glass',
+                ),
+              );
+            }
+          }
+        },
+      );
     }
     for (var i = -6; i <= 3; i++) {
       final left = i * 3.2;
@@ -511,6 +582,33 @@ extension _FrontYardGeometry on CafeWorld {
     }
   }
 
+  void _winterBanks() {
+    const frost = Color(0xffdedfd5);
+    final random = math.Random(232);
+    for (final side in [-21.45, 7.35]) {
+      for (var i = 0; i < 16; i++) {
+        final z = -20 + i * 1.31;
+        final width = .14 + .34 * random.nextDouble();
+        final length = .40 + .65 * random.nextDouble();
+        faces.add(
+          CafeFace(
+            [
+              CafePoint(side - width, .004, z + length * .42),
+              CafePoint(side - width * .47, .004, z + length),
+              CafePoint(side + width * .83, .004, z + length * .78),
+              CafePoint(side + width, .004, z + length * .15),
+              CafePoint(side + width * .28, .004, z),
+            ],
+            frost,
+            doubleSided: true,
+            part: 'yard.frost',
+            layer: 0,
+          ),
+        );
+      }
+    }
+  }
+
   void _buildFrontYard() {
     final random = math.Random(2534);
     for (
@@ -533,6 +631,7 @@ extension _FrontYardGeometry on CafeWorld {
               random.nextDouble() * .20,
             )!,
             surface: CafeSurface.lawn,
+            materialTint: season.lawn,
             layer: 0,
             part: 'yard.lawn',
           ),
@@ -556,6 +655,7 @@ extension _FrontYardGeometry on CafeWorld {
       surface: CafeSurface.limestone,
     );
     _yardNaturalDetails();
+    if (season == CafeSeason.winter) _winterBanks();
     _yardBoundary();
     // The two nearby lanterns take precedence over distant city lights.
     _yardLantern(-1.52, -.37, item: (id: 'lamp.yard.pond', label: '연못 황동등'));
@@ -615,14 +715,11 @@ extension _FrontYardGeometry on CafeWorld {
           (p.x > -13 && p.x < -9.8 && p.z > -10 && p.z < -7.2)) {
         continue;
       }
-      plants.add(
-        CafePlant(
-          p,
-          .95 + random.nextDouble() * .35,
-          .36 + random.nextDouble() * .20,
-          CafeSurface.flowers,
-          flip: i.isEven,
-        ),
+      _yardFlowerBed(
+        p,
+        i,
+        .95 + random.nextDouble() * .35,
+        .36 + random.nextDouble() * .20,
       );
       if (i % 9 == 0) {
         _oval(
@@ -639,10 +736,7 @@ extension _FrontYardGeometry on CafeWorld {
       const CafePoint(-6.7, 0, -1.1),
       const CafePoint(-11.8, 0, -.5),
     ]) {
-      _yardTree(p.x, p.z, 3.4, 135);
-      plants.add(
-        CafePlant(p + const CafePoint(0, .6, 0), 3.1, 2.9, CafeSurface.blossom),
-      );
+      _yardTree(p.x, p.z, 3.4, 135, blossom: true);
     }
     // Shade platform: a rug and one central cushion, outside the through path.
     for (var i = 0; i < 14; i++) {

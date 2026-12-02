@@ -26,8 +26,6 @@ class CafeGpuGeometry {
   List<CafeFace>? _avatarFaces;
   int? _avatarRoom;
   List<CafeGpuBatch> _avatarBatches = [];
-  final _plantYaw = <int, double>{};
-  final _plantBatches = <int, List<CafeGpuBatch>>{};
   int id(String? value) => value == null
       ? 0
       : objectIds.putIfAbsent(value, () => objectIds.length + 1);
@@ -166,8 +164,23 @@ class CafeGpuGeometry {
   }
 
   List<CafeGpuBatch> staticBatches() => [
-    ...batches(painter.world.faces, 0),
-    ...batches(painter.world.linkedWorld.faces, 1),
+    for (final (room, world) in [
+      (0, painter.world),
+      (1, painter.world.linkedWorld),
+    ]) ...[
+      ...batches(world.faces, room),
+      ...batches(
+        world.plantFaces(
+          painter.camera,
+          perspectiveTexture: true,
+          fixedPlanes: true,
+        ),
+        room,
+        // Keep the painted canopies visible during a trunk/flower watering action.
+        moving: true,
+        namespace: 'plants',
+      ),
+    ],
   ];
   CafeCamera cameraFor(CafeRenderer p) => identical(p.world, painter.world)
       ? p.camera
@@ -191,16 +204,6 @@ class CafeGpuGeometry {
       final camera = identical(p.world, world)
           ? p.camera
           : p.world.linkedCamera(p.camera);
-      if (_plantYaw[room] != camera.yaw) {
-        _plantYaw[room] = camera.yaw;
-        _plantBatches[room] = batches(
-          world.plantFaces(camera, perspectiveTexture: true),
-          room,
-          moving: true,
-          namespace: 'plants',
-        );
-      }
-      result.addAll(_plantBatches[room]!);
       final faces = <CafeFace>[
         ...world.lightFaces(camera),
         ...world.pondLightFaces(camera, p._lightFrame.night, p.time),

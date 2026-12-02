@@ -1,7 +1,7 @@
 part of 'cafe_world.dart';
 
 extension _StoneGarden on CafeWorld {
-  static const _stackTable = CafePoint(1.57, .49, -6.35);
+  static const _stackTable = CafePoint(1.23, .49, -6.60);
   static const _stoneRadii = [
     CafePoint(.115, .048, .086),
     CafePoint(.095, .042, .072),
@@ -11,7 +11,7 @@ extension _StoneGarden on CafeWorld {
 
   void _stoneGarden() {
     const stone = Color(0xffaca594), cap = Color(0xff8b8978);
-    const tower = CafePoint(.63, 0, -7.80);
+    const tower = CafePoint(.55, 0, -7.59);
     _object('garden.pagoda', '작은 석탑', CafeObjectKind.garden, tower, () {
       _stoneTier(tower, 0, .06, .44, .40, stone);
       _stoneTier(tower, .06, .12, .35, .31, stone);
@@ -30,7 +30,7 @@ extension _StoneGarden on CafeWorld {
         ),
       );
     });
-    const lantern = CafePoint(.76, 0, -6.88);
+    const lantern = CafePoint(.48, 0, -6.98);
     _object(
       'lamp.yard.stone',
       '석등',

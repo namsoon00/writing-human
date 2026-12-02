@@ -13,6 +13,7 @@ import 'cafe_atmosphere.dart';
 part 'cafe_depth_order.dart';
 part 'cafe_scene_mesh.dart';
 part 'cafe_gpu_geometry.dart';
+part 'cafe_pick_index.dart';
 
 // Lightweight, camera-facing foliage while CPU watercolor images are loading.
 // This is display LOD only; picking and GPU rendering keep the original solids.
@@ -301,11 +302,25 @@ class CafeRenderer extends CustomPainter {
     var closest = double.infinity;
     var foreground = false;
     CafeHit? result;
-    for (final face in world.presentedFaces(
-      useCamera ?? camera,
-      use,
-      thirdPerson: useCamera != null,
-    )) {
+    var index = _pickIndexes[world];
+    if (index == null || index.length != world.faces.length) {
+      index = _CafePickIndex(world.faces);
+      _pickIndexes[world] = index;
+    }
+    final active = use != null && world.objects.containsKey(use.id);
+    final staticFaces = index.along(camera.position, direction);
+    final pickFaces = active
+        ? staticFaces
+              .where((face) => face.objectId != use.id)
+              .followedBy(
+                world.presentedObjectFaces(
+                  useCamera ?? camera,
+                  use,
+                  thirdPerson: useCamera != null,
+                ),
+              )
+        : staticFaces;
+    for (final face in pickFaces) {
       // Fine grass is decoration; floor clicks still reach the walking ground.
       if (face.part == 'yard.grass.blade') continue;
       // Floor light/shadow decals do not obstruct the physical surface.

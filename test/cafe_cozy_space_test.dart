@@ -10,8 +10,83 @@ import 'package:writing_human/cafe/cafe_world.dart';
 import 'package:writing_human/cafe/cafe_yard.dart';
 import 'package:writing_human/cafe/cafe_space.dart';
 import 'package:writing_human/cafe/cafe_body.dart';
+import 'package:writing_human/cafe/cafe_atmosphere.dart';
 
 void main() {
+  test('Looking around keeps the walking route through the open bay', () {
+    final c = CafeViewController();
+    addTearDown(c.dispose);
+    final source = c.world;
+    expect(c.visit(CafeTarget.courtyard), isTrue);
+    final request = c.request;
+    const before = CafeCamera(
+      position: CafePoint(-4.20, 1.62, 0),
+      yaw: -math.pi / 2,
+    );
+    c.advanceCamera(before, dt: .12, walking: true);
+    final phase = c.walkPhase;
+    c.lookAround(.26, .11);
+    expect(c.request, request);
+    expect(c.travelling, isTrue);
+    expect(c.bodyYaw, isNot(c.camera.yaw));
+    const across = CafeCamera(
+      position: CafePoint(-4.26, 1.62, 0),
+      yaw: -math.pi / 2,
+    );
+    c.advanceCamera(across, dt: .12, walking: true);
+    expect(c.world, same(source.linkedWorld));
+    expect(
+      (c.camera.position - source.linkedPoint(before.position)).length,
+      closeTo(.06, 1e-8),
+    );
+    expect(
+      c.walkPhase - phase,
+      closeTo(.06 * math.pi * 2 / CafeBody.gaitLength, 1e-8),
+    );
+    expect(c.camera.yaw, closeTo(-.26, 1e-8));
+    c.advanceCamera(c.journey.last, dt: .12, walking: true);
+    final last = c.camera;
+    c.finishTravel();
+    expect((c.camera.position - last.position).length, lessThan(1e-8));
+    expect(c.camera.yaw, closeTo(last.yaw, 1e-8));
+    expect(c.travelling, isFalse);
+  });
+
+  test('Seasonal scenery and waterable plants keep independent identities', () {
+    final c = CafeViewController(season: CafeSeason.at(DateTime(2026, 12, 2)));
+    addTearDown(c.dispose);
+    c.inCourtyard = true;
+    final winter = c.world;
+    expect(winter.season, CafeSeason.winter);
+    expect(winter.linkedWorld.season, CafeSeason.winter);
+    expect(winter.weather, CafeWeather.clear);
+    expect(winter.faces.any((face) => face.part == 'yard.frost'), isTrue);
+    final flower = winter.objects.values.firstWhere(
+      (o) => o.id.startsWith('garden.bed.'),
+    );
+    final tree = winter.objects.values.firstWhere(
+      (o) => o.id.startsWith('garden.canopy.'),
+    );
+    final facade = winter.objects['city.building.0']!;
+    expect(facade.kind, CafeObjectKind.architecture);
+    expect(winter.facesForObject(facade.id).length, greaterThan(6));
+    for (final plant in [flower, tree]) {
+      expect(plant.type, CafeItemType.plant);
+      expect(winter.facesForObject(plant.id), isNotEmpty);
+      expect(winter.plants.any((p) => p.objectId == plant.id), isTrue);
+      expect(plant.wateringPoint.y, closeTo(.07, 1e-8));
+    }
+    c.markGardenWatered(flower.id);
+    expect(c.world, same(winter));
+    expect(CafeSpace.decode(c.space.encode()).uses[flower.id], isTrue);
+    expect(c.space.uses[tree.id], isNull);
+    c.updateSeason(CafeSeason.spring);
+    expect(c.world.objects.containsKey(flower.id), isTrue);
+    expect(c.space.uses[flower.id], isTrue);
+    expect(c.world.faces.any((face) => face.part == 'yard.frost'), isFalse);
+    expect(c.world.season, CafeSeason.spring);
+  });
+
   test('A stone lifts from the tray and lands on the saved stack', () {
     CafeWorld yard(int count) =>
         CafeWorld(space: CafeSpace(stackedStones: count)).linkedWorld;

@@ -11,6 +11,7 @@ import 'cafe_visit.dart';
 import 'cafe_world.dart';
 import 'cafe_yard.dart';
 import 'cafe_space.dart';
+import 'cafe_atmosphere.dart';
 
 bool get cafeReducedDetail =>
     defaultTargetPlatform == TargetPlatform.android ||
@@ -24,6 +25,7 @@ class CafeViewController extends ChangeNotifier {
     this.reducedDetail = false,
     int deskInk = 0,
     CafeSpace space = const CafeSpace(),
+    CafeSeason season = CafeSeason.summer,
   }) : camera = seat == null ? CafeCamera.entrance : CafeCamera.seated(seat),
        inCourtyard = seat == CafeSeat.garden,
        _space = space,
@@ -32,6 +34,7 @@ class CafeViewController extends ChangeNotifier {
          deskBookmark: deskBookmark,
          deskInk: deskInk,
          reducedDetail: reducedDetail,
+         season: season,
        ) {
     bodyYaw = camera.yaw;
     teaFilled = space.gardenTea;
@@ -207,6 +210,7 @@ class CafeViewController extends ChangeNotifier {
   CafeCamera get actorCamera =>
       CafeCamera(position: camera.position, yaw: bodyYaw, pitch: camera.pitch);
   CafeCamera? _viewSource, _view;
+  double _travelLookYaw = 0, _travelLookPitch = 0;
   CafeWorld? _viewWorld;
   double _viewHands = -1;
   final bool focusWindowDesk, reducedDetail;
@@ -346,8 +350,26 @@ class CafeViewController extends ChangeNotifier {
       _stepBlendTime = math.min(_stepBlendSeconds, _stepBlendTime + dt);
       if (_stepBlendTime == _stepBlendSeconds) _transitionSteps = null;
     }
-    final delta = value.position - camera.position;
-    camera = value;
+    final fromYard = arrival == CafeTarget.cafeReturn;
+    final crosses = fromYard || arrival == CafeTarget.courtyard;
+    var sample = value;
+    if (crosses) {
+      final source = fromYard ? _cafe.linkedWorld : _cafe;
+      final passesBay = fromYard
+          ? value.position.z > 3.17
+          : value.position.x < -4.23;
+      if (inCourtyard == fromYard && passesBay) {
+        camera = source.linkedCamera(camera);
+        bodyYaw += fromYard ? -math.pi / 2 : math.pi / 2;
+        inCourtyard = !fromYard;
+        if (fromYard) barefoot = false;
+      }
+      if (inCourtyard != fromYard) sample = source.linkedCamera(value);
+    }
+    final delta = sample.position - camera.position;
+    camera = travelling
+        ? sample.look(_travelLookYaw, _travelLookPitch)
+        : sample;
     final horizontalDelta = CafePoint(delta.x, 0, delta.z);
     final horizontal = horizontalDelta.length;
     walkSpeed = walking ? horizontal / dt : 0;
@@ -374,7 +396,7 @@ class CafeViewController extends ChangeNotifier {
       walkPhase += horizontal * 2 * math.pi / CafeBody.gaitLength;
     }
     if (!walking && delta.y <= 0 && (arrival != null || _departure != null)) {
-      final turn = (value.yaw - bodyYaw + math.pi) % (2 * math.pi) - math.pi;
+      final turn = (sample.yaw - bodyYaw + math.pi) % (2 * math.pi) - math.pi;
       bodyYaw += turn * (dt * 6).clamp(0, 1);
     }
     if (walking) _gait += (target - _gait) * (1 - math.exp(-dt * 10));
@@ -435,17 +457,40 @@ class CafeViewController extends ChangeNotifier {
     _applySpace(space, deskInk: index, validate: false, preserveCamera: true);
   }
 
+  void updateSeason(CafeSeason season) {
+    if (_cafe.season == season || travelling || using) return;
+    _applySpace(
+      space,
+      deskInk: world.deskInk,
+      validate: false,
+      preserveCamera: true,
+      season: season,
+    );
+  }
+
+  void markGardenWatered(String id) {
+    if (!inCourtyard ||
+        world.objects[id]?.type != CafeItemType.plant ||
+        space.uses[id] == true) {
+      return;
+    }
+    _space = space.withUse(id, true);
+    notifyListeners();
+  }
+
   String? _applySpace(
     CafeSpace next, {
     required int deskInk,
     required bool validate,
     bool preserveCamera = false,
+    CafeSeason? season,
   }) {
     final cafe = CafeWorld(
       space: next,
       deskBookmark: deskBookmark,
       deskInk: deskInk,
       reducedDetail: reducedDetail,
+      season: season ?? _cafe.season,
     );
     final error = validate
         ? cafe.validateLayout() ?? cafe.linkedWorld.validateLayout()
@@ -617,6 +662,10 @@ class CafeViewController extends ChangeNotifier {
       if (target == CafeTarget.meditation) CafeCamera.meditation,
       if (target == CafeTarget.trailRest) CafeCamera.trailRest,
       if (target == CafeTarget.pond) _facing(approach, gaze, pitch: -.55),
+      if (target == CafeTarget.courtyard)
+        world.linkedWorld.linkedCamera(CafeCamera.courtyardEntrance),
+      if (target == CafeTarget.cafeReturn)
+        world.linkedWorld.linkedCamera(_cafeEntry),
     ];
     _pendingSeat = next;
     _pendingChairId = chair;
@@ -735,6 +784,8 @@ class CafeViewController extends ChangeNotifier {
   }
 
   void _begin() {
+    _travelLookYaw = 0;
+    _travelLookPitch = 0;
     _travelDone?.complete(false);
     _travelDone = Completer<bool>();
     destination = journey.last;
@@ -743,7 +794,16 @@ class CafeViewController extends ChangeNotifier {
     notifyListeners();
   }
 
+  CafeCamera get _cafeEntry => CafeCamera(
+    position: _cafe.targetApproach(CafeTarget.courtyard),
+    yaw: math.pi / 2,
+    pitch: -.1,
+  );
+
   void finishTravel() {
+    final dx = _travelLookYaw, dy = _travelLookPitch;
+    _travelLookYaw = 0;
+    _travelLookPitch = 0;
     final done = _travelDone;
     _travelDone = null;
     seat = _pendingSeat;
@@ -753,25 +813,25 @@ class CafeViewController extends ChangeNotifier {
     _haltMotion(smooth: true);
     if (arrival == CafeTarget.courtyard) {
       inCourtyard = true;
-      camera = CafeCamera.courtyardEntrance;
+      camera = CafeCamera.courtyardEntrance.look(dx, dy);
       seat = null;
     } else if (arrival == CafeTarget.cafeReturn) {
       inCourtyard = false;
       barefoot = false;
-      camera = CafeCamera(
-        position: _cafe.targetApproach(CafeTarget.courtyard),
-        yaw: math.pi / 2,
-        pitch: -.1,
-      );
+      camera = _cafeEntry.look(dx, dy);
       seat = null;
     }
-    if (seat != null ||
-        arrival == CafeTarget.courtyard ||
-        arrival == CafeTarget.cafeReturn ||
-        arrival == CafeTarget.bench ||
+    if (seat != null) {
+      camera = world.seatedCamera(seat!, chairId: activeChairId);
+      bodyYaw = camera.yaw;
+    } else if (arrival == CafeTarget.courtyard) {
+      bodyYaw = CafeCamera.courtyardEntrance.yaw;
+    } else if (arrival == CafeTarget.cafeReturn) {
+      bodyYaw = _cafeEntry.yaw;
+    } else if (arrival == CafeTarget.bench ||
         arrival == CafeTarget.meditation ||
         arrival == CafeTarget.trailRest) {
-      bodyYaw = camera.yaw;
+      bodyYaw = camera.yaw + dx;
     }
     _departure = null;
     _chairRecovery = null;
@@ -790,8 +850,22 @@ class CafeViewController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void lookAround(double dx, double dy) {
+    if (using || !dx.isFinite || !dy.isFinite || (dx == 0 && dy == 0)) return;
+    final next = camera.look(dx, dy);
+    if (travelling) {
+      _travelLookYaw =
+          (_travelLookYaw + dx + math.pi) % (math.pi * 2) - math.pi;
+      _travelLookPitch += next.pitch - camera.pitch;
+    }
+    camera = next;
+    notifyListeners();
+  }
+
   void look(double dx, double dy) {
     if (using || !dx.isFinite || !dy.isFinite) return;
+    _travelLookYaw = 0;
+    _travelLookPitch = 0;
     _travelDone?.complete(false);
     _travelDone = null;
     if (travelling &&

@@ -1,6 +1,6 @@
 part of 'cafe_world.dart';
 
-enum CafeObjectKind { group, floor, prop, frame, light, garden }
+enum CafeObjectKind { group, floor, prop, frame, light, garden, architecture }
 
 class CafeObject {
   CafeObject(
@@ -43,6 +43,18 @@ class CafeObject {
   bool canUseFrom(CafePoint eye, {String? heldId}) =>
       interactionReach > 0 &&
       (heldId == id || (pivot - eye).length <= interactionReach);
+
+  CafePoint get wateringPoint =>
+      pivot +
+      CafePoint(
+        0,
+        kind == CafeObjectKind.garden
+            ? .07
+            : id == CafeWorld.windowFloorPlant
+            ? .23
+            : .32,
+        0,
+      );
 
   final CafeSeat? seat;
   double yaw;

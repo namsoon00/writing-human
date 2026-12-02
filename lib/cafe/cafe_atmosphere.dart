@@ -7,6 +7,40 @@ enum CafeSound { rain, water, leaves, music }
 
 enum CafeWeather { clear, rain, autumn, snow }
 
+enum CafeSeason {
+  spring,
+  summer,
+  autumn,
+  winter;
+
+  static CafeSeason at(DateTime date) => switch (date.month) {
+    3 || 4 || 5 => spring,
+    6 || 7 || 8 => summer,
+    9 || 10 || 11 => autumn,
+    _ => winter,
+  };
+
+  Color get trees => switch (this) {
+    spring => const Color(0xffecffdb),
+    summer => const Color(0xffffffff),
+    autumn => const Color(0xffffbd87),
+    winter => const Color(0xffc0cfbd),
+  };
+
+  Color get flowers => switch (this) {
+    spring || summer => const Color(0xffffffff),
+    autumn => const Color(0xfff2d1a8),
+    winter => const Color(0xffdbe1e3),
+  };
+
+  Color get lawn => switch (this) {
+    spring => const Color(0xffefffe4),
+    summer => const Color(0xffffffff),
+    autumn => const Color(0xfff5dfab),
+    winter => const Color(0xffccd6cb),
+  };
+}
+
 enum CafeMelody { none, paper, dusk }
 
 /// Preferences only. Playing/muted state and animation progress are not saved.

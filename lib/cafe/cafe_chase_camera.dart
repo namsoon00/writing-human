@@ -21,34 +21,84 @@ bool cafeCameraWithinRoom(CafeWorld world, CafePoint p) {
       : p.z.abs() < 1.9 && p.x < -4.15 && p.x > -6.7;
 }
 
-List<_CameraBlock> _blocks(CafeWorld world) => _cameraBlocks[world] ??= [
-  for (final rect in world.obstacles) _block(world, rect),
-];
-_CameraBlock _block(CafeWorld world, Rect rect) {
-  final owners =
-      world.objects.values
-          .where((o) => o.ownedObstacles.contains(rect))
-          .toList()
-        ..sort(
-          (a, b) => a.ownedObstacles.length.compareTo(b.ownedObstacles.length),
-        );
-  final owner = owners.isEmpty ? null : owners.first;
-  var height = 0.0;
-  for (final face in world.faces) {
-    if (owner != null
-        ? face.objectId != owner.id
-        : face.layer != 2 ||
-              face.center.y > 2.5 ||
-              !rect
-                  .inflate(.08)
-                  .contains(Offset(face.center.x, face.center.z))) {
-      continue;
-    }
-    for (final p in face.points) {
-      height = math.max(height, p.y);
+List<_CameraBlock> _blocks(CafeWorld world) => _cameraBlocks[world] ??= () {
+  final owners = <Rect, CafeObject>{};
+  for (final object in world.objects.values) {
+    for (final rect in object.ownedObstacles) {
+      final other = owners[rect];
+      if (other == null ||
+          other.ownedObstacles.length > object.ownedObstacles.length) {
+        owners[rect] = object;
+      }
     }
   }
-  return _CameraBlock(rect.inflate(.09), height > 0 ? height : 3.1);
+  final heights = <String, double>{};
+  final byCell = <(int, int), List<CafeFace>>{};
+  for (final face in world.faces) {
+    if (face.layer != 2 || face.center.y > 2.5) continue;
+    final center = face.center;
+    (byCell[(center.x.floor(), center.z.floor())] ??= []).add(face);
+  }
+
+  double height(Iterable<CafeFace> faces) {
+    var top = 0.0;
+    for (final face in faces) {
+      for (final p in face.points) {
+        top = math.max(top, p.y);
+      }
+    }
+    return top;
+  }
+
+  return [
+    for (final rect in world.obstacles)
+      if (owners[rect] case final owner?)
+        _CameraBlock(
+          rect.inflate(.09),
+          heights.putIfAbsent(owner.id, () {
+            final top = height(world.facesForObject(owner.id));
+            return top > 0 ? top : 3.1;
+          }),
+        )
+      else
+        _CameraBlock(rect.inflate(.09), () {
+          final area = rect.inflate(.08);
+          final top = height([
+            for (var x = area.left.floor(); x <= area.right.floor(); x++)
+              for (var z = area.top.floor(); z <= area.bottom.floor(); z++)
+                for (final face in byCell[(x, z)] ?? const <CafeFace>[])
+                  if (area.contains(Offset(face.center.x, face.center.z))) face,
+          ]);
+          return top > 0 ? top : 3.1;
+        }()),
+  ];
+}();
+
+// Exact contact with the camera blocker avoids jumping through 5 cm intervals
+// as the camera passes a desk, a tree trunk or the lip of a wall.
+double _limitBoom(
+  CafePoint start,
+  CafePoint delta,
+  _CameraBlock block,
+  double end, {
+  double from = 0,
+}) {
+  var near = from, far = end;
+  bool clip(double origin, double speed, double low, double high) {
+    if (speed.abs() < 1e-9) return origin >= low && origin <= high;
+    final a = (low - origin) / speed, b = (high - origin) / speed;
+    near = math.max(near, math.min(a, b));
+    far = math.min(far, math.max(a, b));
+    return near <= far;
+  }
+
+  final r = block.bounds;
+  if (!clip(start.x, delta.x, r.left, r.right) ||
+      !clip(start.z, delta.z, r.top, r.bottom) ||
+      !clip(start.y, delta.y, double.negativeInfinity, block.height + .08)) {
+    return end;
+  }
+  return math.max(0, near - .018);
 }
 
 /// Observer only: path finding and reach continue to use the actor's eye.
@@ -92,35 +142,32 @@ CafeCamera cafeChaseCamera(
   final start = Offset(focus.x, focus.z);
   // A seated focus can be inside its chair/table bounds. Permit exiting that
   // support, then respect all other obstacles along the camera boom.
-  final obstacles = _blocks(
-    world,
-  ).where((b) => !b.bounds.contains(start)).toList();
+  final obstacles = _blocks(world)
+      .where(
+        (b) =>
+            b.bounds.inflate(2.25).contains(start) && !b.bounds.contains(start),
+      )
+      .toList();
   double boom(CafePoint axis) {
-    var distance = 0.0;
-    for (var d = .05; d <= 2.25; d += .05) {
-      final p = focus - axis * d;
-      final point = Offset(p.x, p.z);
-      if (!cafeCameraWithinRoom(world, p) ||
-          obstacles.any(
-            (b) => b.bounds.contains(point) && p.y < b.height + .08,
-          )) {
-        break;
-      }
-      if (!bounds.contains(point)) {
-        final linked = world.courtyard
-            ? CafePoint(p.z - 7.4, p.y, -p.x)
-            : CafePoint(-p.z, p.y, p.x + 7.4);
-        if (_blocks(world.linkedWorld).any(
-          (b) =>
-              b.bounds.contains(Offset(linked.x, linked.z)) &&
-              linked.y < b.height + .08,
-        )) {
-          break;
+    final delta = axis * -1;
+    var limit = 2.25;
+    for (final block in obstacles) {
+      limit = _limitBoom(focus, delta, block, limit);
+    }
+    var crossed = false;
+    for (var d = .05; d <= limit; d += .05) {
+      final p = focus + delta * d;
+      if (!cafeCameraWithinRoom(world, p)) return d - .05;
+      if (!crossed && !bounds.contains(Offset(p.x, p.z))) {
+        crossed = true;
+        final linked = world.linkedPoint(focus);
+        final linkedDelta = world.linkedPoint(focus + delta) - linked;
+        for (final block in _blocks(world.linkedWorld)) {
+          limit = _limitBoom(linked, linkedDelta, block, limit, from: d);
         }
       }
-      distance = d;
     }
-    return distance;
+    return limit;
   }
 
   var distance = boom(direction);

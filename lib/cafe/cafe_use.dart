@@ -332,12 +332,7 @@ extension CafeUseGeometry on CafeWorld {
     if (use.kind == CafeUseKind.refill || use.kind == CafeUseKind.water) {
       final destination = use.kind == CafeUseKind.refill
           ? (use.held ? held : obj.pivot) + const CafePoint(0, .10, 0)
-          : obj.pivot +
-                CafePoint(
-                  0,
-                  use.id == CafeWorld.windowFloorPlant ? .23 : .32,
-                  0,
-                );
+          : obj.wateringPoint;
       if (deskPour) {
         final volumeHeight =
             .099 - (1 - fill) * (amount == 0 ? .065 : .061 * (1 - amount / 3));

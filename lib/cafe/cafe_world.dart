@@ -173,6 +173,7 @@ class CafeWorld {
     this.deskBookmark = false,
     this.deskInk = 0,
     this.reducedDetail = false,
+    this.season = CafeSeason.summer,
   }) {
     _buildRoom();
     linkedWorld = CafeWorld._room(
@@ -181,6 +182,7 @@ class CafeWorld {
       deskBookmark,
       deskInk,
       reducedDetail,
+      season,
     );
     linkedWorld.linkedWorld = this;
   }
@@ -190,6 +192,7 @@ class CafeWorld {
     this.deskBookmark,
     this.deskInk,
     this.reducedDetail,
+    this.season,
   ) {
     _buildRoom();
   }
@@ -214,6 +217,7 @@ class CafeWorld {
     pitch: camera.pitch,
   );
   final CafeSpace space;
+  final CafeSeason season;
   final bool deskBookmark, reducedDetail;
   static const letterRows = 4;
   static const windowFloorPlant = 'plant.-3.9_3.75';
@@ -352,6 +356,7 @@ class CafeWorld {
     Iterable<CafePlant>? source,
     bool reducedDetail = false,
     bool perspectiveTexture = false,
+    bool fixedPlanes = false,
   }) sync* {
     final across = CafePoint(camera.right.x, 0, camera.right.z).normalized;
     for (final plant in source ?? plants) {
@@ -364,23 +369,37 @@ class CafeWorld {
       // subdivisions to keep tall plants from warping during a turn.
       final nx = perspectiveTexture || !tall ? 1 : (nearPlant ? 4 : 2);
       final ny = perspectiveTexture ? 1 : (tall ? (nearPlant ? 6 : 3) : 2);
-      CafePoint point(double u, double v) =>
-          plant.base +
-          across * ((u - .5) * plant.width) +
-          CafePoint(0, (1 - v) * plant.height, 0);
-      Offset uv(double u, double v) => Offset(plant.flip ? 1 - u : u, v);
-      for (var x = 0; x < nx; x++) {
-        for (var y = 0; y < ny; y++) {
-          final u = x / nx, v = y / ny, uu = (x + 1) / nx, vv = (y + 1) / ny;
-          yield CafeFace(
-            [point(u, vv), point(uu, vv), point(uu, v), point(u, v)],
-            plant.tint,
-            objectId: plant.objectId,
-            surface: plant.surface,
-            unlit: true,
-            doubleSided: true,
-            textureCoordinates: [uv(u, vv), uv(uu, vv), uv(uu, v), uv(u, v)],
-          );
+      final tint = plant.surface == CafeSurface.flowers
+          ? season.flowers
+          : season.trees;
+      final color = Color.from(
+        alpha: plant.tint.a,
+        red: plant.tint.r * tint.r,
+        green: plant.tint.g * tint.g,
+        blue: plant.tint.b * tint.b,
+      );
+      for (final plane
+          in fixedPlanes
+              ? const [CafePoint(.866, 0, .5), CafePoint(-.5, 0, .866)]
+              : [across]) {
+        CafePoint point(double u, double v) =>
+            plant.base +
+            plane * ((u - .5) * plant.width) +
+            CafePoint(0, (1 - v) * plant.height, 0);
+        Offset uv(double u, double v) => Offset(plant.flip ? 1 - u : u, v);
+        for (var x = 0; x < nx; x++) {
+          for (var y = 0; y < ny; y++) {
+            final u = x / nx, v = y / ny, uu = (x + 1) / nx, vv = (y + 1) / ny;
+            yield CafeFace(
+              [point(u, vv), point(uu, vv), point(uu, v), point(u, v)],
+              color,
+              objectId: plant.objectId,
+              surface: plant.surface,
+              unlit: true,
+              doubleSided: true,
+              textureCoordinates: [uv(u, vv), uv(uu, vv), uv(uu, v), uv(u, v)],
+            );
+          }
         }
       }
     }

@@ -99,6 +99,50 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('Trees and flower beds can be watered separately', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final store = MemoryCafeSpaceStore();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CafeScreen(
+          books: const [],
+          initialSeat: CafeSeat.garden,
+          spaceStore: store,
+          onWrite: (_, _) async => true,
+          onLeave: () {},
+          onRetry: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final scene = tester.widget<CafeScene>(find.byType(CafeScene));
+    final view = scene.controller, world = view.world;
+    final bed = world.objects.values.firstWhere(
+      (o) => o.id.startsWith('garden.bed.'),
+    );
+    final tree = world.objects.values.firstWhere(
+      (o) => o.id.startsWith('garden.canopy.'),
+    );
+    for (final plant in [bed, tree]) {
+      view.updateCamera(
+        CafeCamera(position: plant.pivot + const CafePoint(.80, 1.62, 0)),
+      );
+      await tester.pumpAndSettle();
+      expect(scene.onItemActivated!(plant.id), isTrue);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('cafe-use-water')));
+      await tester.pumpAndSettle();
+      expect((await store.load()).uses[plant.id], isTrue);
+      expect(view.world, same(world));
+    }
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('Build and reset a stone stack in the yard', (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);

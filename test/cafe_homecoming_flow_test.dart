@@ -1171,7 +1171,7 @@ void main() {
       await tester.enterText(query, '김소월');
       await tester.pumpAndSettle();
       expect(
-        find.byKey(const ValueKey('cafe-recommended-azaleas')),
+        find.byKey(const ValueKey('wikisource-work-1508')),
         findsOneWidget,
       );
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());

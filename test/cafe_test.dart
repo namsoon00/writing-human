@@ -62,11 +62,9 @@ Future<void> _enterDesk(
   expect(ready, findsOneWidget);
   await tester.tap(_beginButton);
   await tester.pumpAndSettle();
-  final create = find.text('새 책 만들기').hitTestable();
+  final create = find.byType(TextFormField);
   if (create.evaluate().isNotEmpty) {
-    await tester.tap(create);
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).first, '카페 노트');
+    await tester.enterText(create.first, '카페 노트');
     await tester.tap(find.text('책 만들고 쓰기'));
     await tester.pumpAndSettle();
   }

@@ -13,7 +13,8 @@ const serif = 'NanumMyeongjo';
 const developmentSerif = 'WritingHumanDevelopment';
 const developmentFontLabel = '쓰는 인간체';
 const appFontFamily = developmentSerif;
-const appFontFallback = [serif, 'NanumGothic'];
+const hanjaFallback = 'WritingHumanHanja';
+const appFontFallback = [serif, 'NanumGothic', hanjaFallback];
 const paperColors = [
   paper,
   Color(0xfff3e7d2),

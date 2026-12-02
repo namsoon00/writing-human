@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../cafe/cafe_home.dart';
 import '../cafe/cafe_space.dart';
 import '../data/model.dart';
+import '../source/original_readings.dart';
 import '../source/original_scene.dart';
 import '../source/transcription_comparison.dart';
 import '../source/page_originals.dart';
@@ -128,6 +129,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
     final key = (
       passage?.id,
       source?.text,
+      source?.citation,
       source?.writingRange,
       sourceOffset,
       passage?.referenceOnly,
@@ -153,6 +155,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
     final key = (
       passage.id,
       source!.text,
+      source.citation,
       source.writingRange,
       passage.sourceOffset,
     );
@@ -682,12 +685,17 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         final lineHeight = scaler.scale(style.fontSize) * 1.8;
         const minimumReferenceHeight = kMinInteractiveDimension;
         final sourceWidth = constraints.maxWidth - writingMargins.horizontal;
-        final quote = source?.text
-            .substring(
-              source.writingRange?.start ?? 0,
-              source.writingRange?.end,
-            )
-            .trimLeft();
+        final quote = source == null
+            ? null
+            : originalHangulReading(
+                source.text
+                    .substring(
+                      source.writingRange?.start ?? 0,
+                      source.writingRange?.end,
+                    )
+                    .trimLeft(),
+                source.citation,
+              );
         final referenceLines = keyboardVisible ? 3 : 4;
         double referenceFor(double height, int lines) =>
             TranscriptionReference.heightForText(
@@ -1058,6 +1066,12 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             active?.id == passages.lastOrNull?.id &&
             end == text.text.length &&
             paperHeight >= minimumWritingHeight + reservedSourceHeight + 57;
+        final canReviewOriginal =
+            widget.cafeFocus &&
+            source != null &&
+            complete &&
+            !keyboardVisible &&
+            spaceBelowWriting >= kMinInteractiveDimension;
         final Widget? sourceBook;
         if (reference != null || showProgress || showCompletion || showScene) {
           sourceBook = Padding(
@@ -1153,7 +1167,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                     : editable,
               ),
               ?sourceBook,
-              if (canWriteOwn)
+              if (canWriteOwn || canReviewOriginal)
                 ValueListenableBuilder(
                   valueListenable: text,
                   builder: (context, written, _) {
@@ -1162,26 +1176,37 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                         !written.composing.isCollapsed;
                     final limit = written.text.length;
                     final startAt = start.clamp(0, limit);
-                    if (composing ||
+                    if (composing) return const SizedBox.shrink();
+                    final showOwn =
+                        canWriteOwn &&
                         _comparison?.isComplete(
                               written.text.substring(startAt, limit),
-                            ) !=
-                            true) {
-                      return const SizedBox.shrink();
-                    }
-                    return Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        key: const ValueKey('cafe-write-own-page'),
-                        style: TextButton.styleFrom(
-                          backgroundColor: const Color(0xfff6ecd9),
-                          foregroundColor: brandInk,
-                          minimumSize: const Size(48, 48),
-                        ),
-                        onPressed: widget.onCafeFreePage,
-                        icon: const Icon(Icons.add, size: 18),
-                        label: const Text('내 글 쓰기'),
-                      ),
+                            ) ==
+                            true;
+                    return Wrap(
+                      alignment: canReviewOriginal
+                          ? WrapAlignment.spaceBetween
+                          : WrapAlignment.end,
+                      children: [
+                        if (canReviewOriginal)
+                          TextButton(
+                            key: const ValueKey('cafe-review-original'),
+                            onPressed: () => _readCafeReference(source),
+                            child: const Text('이 원문 보기'),
+                          ),
+                        if (showOwn)
+                          TextButton.icon(
+                            key: const ValueKey('cafe-write-own-page'),
+                            style: TextButton.styleFrom(
+                              backgroundColor: const Color(0xfff6ecd9),
+                              foregroundColor: brandInk,
+                              minimumSize: const Size(48, 48),
+                            ),
+                            onPressed: widget.onCafeFreePage,
+                            icon: const Icon(Icons.add, size: 18),
+                            label: const Text('내 글 쓰기'),
+                          ),
+                      ],
                     );
                   },
                 ),

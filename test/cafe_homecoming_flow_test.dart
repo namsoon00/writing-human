@@ -58,30 +58,25 @@ Future<void> _begin(WidgetTester tester) async {
   await tester.tap(find.byKey(_beginKey));
   await tester.pumpAndSettle();
   final confirm = find.byKey(const ValueKey('cafe-confirm-notebook'));
-  if (confirm.evaluate().isNotEmpty) {
+  final fields = find.byType(TextFormField);
+  if (fields.evaluate().isNotEmpty) {
+    await tester.enterText(fields.first, '카페 노트');
+    await tester.tap(find.text('책 만들고 쓰기'));
+    await tester.pumpAndSettle();
+  } else if (confirm.evaluate().isNotEmpty) {
     expect(find.text('제본 없는 노트'), findsNothing);
-    final create = find.text('새 책 만들기').hitTestable();
-    if (create.evaluate().isNotEmpty) {
-      await tester.tap(create);
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextFormField).first, '카페 노트');
-      await tester.tap(find.text('책 만들고 쓰기'));
-    } else {
-      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
-      final cover = find
-          .byWidgetPredicate(
-            (widget) =>
-                widget is InkWell &&
-                widget.key is ValueKey<String> &&
-                (widget.key! as ValueKey<String>).value.startsWith(
-                  'shelf-book-',
-                ),
-          )
-          .hitTestable();
-      await tester.tap(cover.first);
-      await tester.pumpAndSettle();
-      await tester.tap(confirm);
-    }
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    final cover = find
+        .byWidgetPredicate(
+          (widget) =>
+              widget is InkWell &&
+              widget.key is ValueKey<String> &&
+              (widget.key! as ValueKey<String>).value.startsWith('shelf-book-'),
+        )
+        .hitTestable();
+    await tester.tap(cover.first);
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
     await tester.pumpAndSettle();
   }
   expect(find.byType(CafeScreen), findsNothing);
@@ -334,9 +329,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(CafeScene), findsOneWidget);
     expect(find.byKey(_beginKey), findsOneWidget);
-    await tester.tap(find.byKey(_beginKey));
+    await tester.tap(find.byKey(const ValueKey('cafe-read-desk-original')));
     await tester.pumpAndSettle();
-    expect(find.text('필사를 담을 책을 만들어 주세요.'), findsOneWidget);
+    final firstWrite = find.byKey(const ValueKey('cafe-reading-write'));
+    expect(
+      find.descendant(of: firstWrite, matching: find.text('책 만들고 필사하기')),
+      findsOneWidget,
+    );
+    await tester.tap(firstWrite);
+    await tester.pumpAndSettle();
+    expect(find.byType(TextFormField), findsNWidgets(2));
+    expect(find.text('필사를 담을 책을 만들어 주세요.'), findsNothing);
     expect(find.text('제본 없는 노트'), findsNothing);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -886,8 +889,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(own, findsNothing);
       await tester.enterText(editor, original.text);
+      tester.widget<TextField>(editor).focusNode!.unfocus();
       await tester.pumpAndSettle();
       final written = (await store.load()).activePage!;
+      final review = find.byKey(const ValueKey('cafe-review-original'));
+      expect(review, findsOneWidget);
+      await tester.tap(review);
+      await tester.pumpAndSettle();
+      expect(find.text(original.citation), findsOneWidget);
+      expect(find.byKey(const ValueKey('cafe-desk-source')), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect((await store.load()).activePageId, written.id);
+      expect(tester.widget<TextField>(editor).controller!.text, original.text);
       expect(own, findsOneWidget);
       await tester.tap(own);
       await tester.pumpAndSettle();

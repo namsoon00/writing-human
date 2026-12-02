@@ -235,7 +235,8 @@ class _CafeScreenState extends State<CafeScreen> {
       if (!mounted) return false;
       savedRoom = value;
       if (character != null) view.chooseCharacter(character);
-      bookId = widget.books.any((b) => b.id == value.selectedBookId)
+      final books = widget.notebookLibrary?.library.books ?? widget.books;
+      bookId = books.any((b) => b.id == value.selectedBookId)
           ? value.selectedBookId
           : null;
       return true;
@@ -687,6 +688,8 @@ class _CafeScreenState extends State<CafeScreen> {
   String get _deskWriteLabel =>
       widget.canResumeWriting?.call(bookId, _sentenceToWrite) == true
       ? '이어서 쓰기'
+      : widget.notebookLibrary != null && widget.books.isEmpty
+      ? '책 만들고 필사하기'
       : '필사하기';
 
   bool get _deskReady =>
@@ -2126,9 +2129,12 @@ class _CafeScreenState extends State<CafeScreen> {
   Future<bool> _ensureWritingBook() async =>
       widget.notebookLibrary == null ||
       widget.books.any((book) => book.id == bookId) ||
-      await _chooseBook();
+      await _chooseBook(skipEmptySelection: true);
 
-  Future<bool> _chooseBook({bool openNotebook = false}) async {
+  Future<bool> _chooseBook({
+    bool openNotebook = false,
+    bool skipEmptySelection = false,
+  }) async {
     if (dialogOpen ||
         opening ||
         roomLoading ||
@@ -2146,6 +2152,7 @@ class _CafeScreenState extends State<CafeScreen> {
         books: widget.books,
         selectedId: bookId,
         library: widget.notebookLibrary,
+        skipEmptySelection: skipEmptySelection,
         coverIndexFor:
             widget.coverIndexFor ??
             (book) =>
@@ -2154,7 +2161,9 @@ class _CafeScreenState extends State<CafeScreen> {
       );
       if (!mounted ||
           selected == null ||
-          !widget.books.any((book) => book.id == selected)) {
+          !(widget.notebookLibrary?.library.books ?? widget.books).any(
+            (book) => book.id == selected,
+          )) {
         return false;
       }
       if (selected != bookId || !view.space.hasNotebookChoice) {

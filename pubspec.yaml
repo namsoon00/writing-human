@@ -146,6 +146,7 @@ flutter:
     - assets/fonts/WritingHumanDevelopment-info.json
     - assets/fonts/cafe-ink-paths.json
     - assets/fonts/NanumPenScript-OFL.txt
+    - assets/fonts/NotoSerifCJK-Hanja-OFL.txt
 
   fonts:
     - family: WritingHumanDevelopment
@@ -162,6 +163,9 @@ flutter:
     - family: NanumPenScript
       fonts:
         - asset: assets/fonts/NanumPenScript-Regular.ttf
+    - family: WritingHumanHanja
+      fonts:
+        - asset: assets/fonts/WritingHumanHanja-Regular.otf
 
 # FFI is used only by disk-persistence tests. Use the OS SQLite instead of
 # downloading test-only native binaries into mobile application builds.

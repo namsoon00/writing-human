@@ -28,8 +28,8 @@ TextStyle writingTextStyle(
       ? 'NanumGothic'
       : serif,
   fontFamilyFallback: useDevelopmentTypeface
-      ? const [serif, 'NanumGothic']
-      : null,
+      ? appFontFallback
+      : const [hanjaFallback],
   fontWeight: !useDevelopmentTypeface && font == 1
       ? FontWeight.w700
       : FontWeight.w400,

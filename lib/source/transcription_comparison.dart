@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart' show StringCharacters;
 
 import '../data/model.dart';
+import 'original_readings.dart';
 
 typedef _ComparedCharacter = ({String value, int start, int end});
 typedef _Anchor = (String, String, String);
@@ -16,14 +17,19 @@ typedef TranscriptionProgress = ({
 /// Offsets always refer to the original UTF-16 text.
 class TranscriptionComparison {
   TranscriptionComparison(RegisteredOriginal original, {int sourceOffset = 0})
-    : _fullText = original.text
-          .substring(
-            original.writingRange?.start ?? 0,
-            original.writingRange?.end,
-          )
-          .trimLeft(),
+    : _citation = original.citation,
+      _fullText = originalHangulReading(
+        original.text
+            .substring(
+              original.writingRange?.start ?? 0,
+              original.writingRange?.end,
+            )
+            .trimLeft(),
+        original.citation,
+      ),
       _startingOffset = sourceOffset;
 
+  final String _citation;
   final String _fullText;
   final int _startingOffset;
   late final _original = _fullText.substring(
@@ -55,7 +61,9 @@ class TranscriptionComparison {
       return _original.trim() == written.trim() && written.trim().isNotEmpty;
     }
     if (written.length < _source.length) return false;
-    final typed = _comparedCharacters(written);
+    final typed = _comparedCharacters(
+      originalHangulReading(written, _citation),
+    );
     if (typed.length < _source.length) return false;
     for (var i = 0; i < _source.length; i++) {
       if (typed[i].value != _source[i].value) return false;
@@ -189,7 +197,9 @@ class TranscriptionComparison {
     if (_lastWritten == written) return;
     _lastWritten = written;
     if (_source.isEmpty) return;
-    final typed = _comparedCharacters(written);
+    final typed = _comparedCharacters(
+      originalHangulReading(written, _citation),
+    );
     var source = 0;
     var lastMatch = -1;
     var matched = 0;

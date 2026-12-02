@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/model.dart';
 import '../source/original_scene.dart';
+import '../source/original_readings.dart';
 import 'cafe_desk.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
@@ -110,6 +111,41 @@ const cafeReadingText = TextStyle(
   color: Color(0xff3d2c21),
 );
 
+class CafeEditionText extends StatefulWidget {
+  const CafeEditionText(this.text, this.citation, {super.key, this.textKey});
+
+  final String text, citation;
+  final Key? textKey;
+
+  @override
+  State<CafeEditionText> createState() => _CafeEditionTextState();
+}
+
+class _CafeEditionTextState extends State<CafeEditionText> {
+  bool _showReading = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reading = originalHangulReading(widget.text, widget.citation);
+    final hasReading = reading != widget.text;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (hasReading)
+          TextButton(
+            onPressed: () => setState(() => _showReading = !_showReading),
+            child: Text(_showReading ? '원래 표기' : '한글 독음'),
+          ),
+        Text(
+          hasReading && _showReading ? reading : widget.text,
+          key: widget.textKey,
+          style: cafeReadingText,
+        ),
+      ],
+    );
+  }
+}
+
 Future<bool> showCafeOriginal(
   BuildContext context, {
   required String title,
@@ -144,10 +180,10 @@ Future<bool> showCafeOriginal(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(28, 28, 25, 24),
                 children: [
-                  Text(
+                  CafeEditionText(
                     text,
-                    key: const ValueKey('cafe-desk-source'),
-                    style: cafeReadingText,
+                    citation,
+                    textKey: const ValueKey('cafe-desk-source'),
                   ),
                   if (citation.trim().isNotEmpty) ...[
                     const SizedBox(height: 18),

@@ -68,7 +68,18 @@ Future<String?> chooseCafeNotebook(
   required String? selectedId,
   required int Function(Book?) coverIndexFor,
   LibraryController? library,
+  bool skipEmptySelection = false,
 }) async {
+  if (skipEmptySelection && library != null && library.library.books.isEmpty) {
+    final book = await _askForCafeBook(context, library);
+    if (book == null) return null;
+    await library.settled;
+    if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) {
+      return null;
+    }
+    if (library.saveError == null) return book.id;
+    selectedId = book.id;
+  }
   final route = cafeDeskRoute<String>(
     (_) => _CafeNotebookChoice(
       books: books,
@@ -80,6 +91,25 @@ Future<String?> chooseCafeNotebook(
   final choice = await Navigator.of(context).push(route);
   await route.completed;
   return choice;
+}
+
+Future<Book?> _askForCafeBook(
+  BuildContext context,
+  LibraryController library,
+) async {
+  if (library.saving || library.saveError != null) return null;
+  final parent = ModalRoute.of(context);
+  final entry = await showDialog<(String, String)>(
+    context: context,
+    builder: (_) => const NewBookDialog(),
+  );
+  if (entry == null ||
+      !context.mounted ||
+      parent?.isCurrent != true ||
+      library.saveError != null) {
+    return null;
+  }
+  return library.addBook(entry.$1, entry.$2);
 }
 
 class _CafeNotebookChoice extends StatefulWidget {
@@ -107,12 +137,8 @@ class _CafeNotebookChoiceState extends State<_CafeNotebookChoice> {
     if (_creating || library.saving || library.saveError != null) return;
     setState(() => _creating = true);
     try {
-      final entry = await showDialog<(String, String)>(
-        context: context,
-        builder: (_) => const NewBookDialog(),
-      );
-      if (entry == null || !mounted || library.saveError != null) return;
-      final book = library.addBook(entry.$1, entry.$2);
+      final book = await _askForCafeBook(context, library);
+      if (book == null || !mounted) return;
       setState(() => _selectedId = book.id);
       await library.settled;
       if (mounted &&

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 
 import '../data/model.dart';
+import '../source/original_readings.dart';
 import '../source/transcription_comparison.dart';
 import 'paper.dart';
 
@@ -106,9 +107,12 @@ class _TranscriptionReferenceState extends State<TranscriptionReference> {
   @override
   Widget build(BuildContext context) {
     final source = widget.original;
-    final passage = source.text
-        .substring(source.writingRange?.start ?? 0, source.writingRange?.end)
-        .trimLeft();
+    final passage = originalHangulReading(
+      source.text
+          .substring(source.writingRange?.start ?? 0, source.writingRange?.end)
+          .trimLeft(),
+      source.citation,
+    );
     if (passage.isEmpty) return const SizedBox.shrink();
     final scaler = MediaQuery.textScalerOf(context);
     final reference = DecoratedBox(

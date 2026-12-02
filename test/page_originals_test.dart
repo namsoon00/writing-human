@@ -113,6 +113,32 @@ void attachArchivedSource(
 }
 
 void main() {
+  test(
+    'the reviewed edition accepts the Korean reading and exact Han text',
+    () {
+      const original = RegisteredOriginal(
+        'starry-night',
+        '季節이 지나가는 하늘에는\n來日 밤이 남은 까닭이오',
+        citation:
+            '별 헤는 밤 · 윤동주 · 위키문헌 · '
+            'https://ko.wikisource.org/w/index.php?oldid=387769',
+      );
+      final comparison = TranscriptionComparison(original);
+      expect(comparison.sourceOffsetFor('계절이'), '季節이'.length);
+      expect(comparison.remainderFor('계절이'), startsWith(' 지나가는'));
+      expect(
+        comparison.progressFor('계절이 지나가는 하늘에는\n내일 밤이 남은 까닭이오').complete,
+        isTrue,
+      );
+      expect(comparison.isComplete(original.text), isTrue);
+      expect(original.text, startsWith('季節'));
+      final unrelated = TranscriptionComparison(
+        const RegisteredOriginal('other', '季節이 지나가는 하늘에는'),
+      );
+      expect(unrelated.isComplete('계절이 지나가는 하늘에는'), isFalse);
+    },
+  );
+
   sqfliteFfiInit();
   test(
     'New pages use the whole original and old guides keep their range',

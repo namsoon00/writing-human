@@ -1001,10 +1001,10 @@ class _SourceSearchState extends State<_SourceSearch> {
                 Text('${_workDetails(work)} · 위키문헌'),
                 const SizedBox(height: 8),
                 if (artwork != null) _readingArtwork(artwork),
-                Text(
-                  stanzas.join('\n\n'),
-                  style: widget.forDesk ? cafeReadingText : null,
-                ),
+                if (widget.forDesk)
+                  CafeEditionText(stanzas.join('\n\n'), work.citation)
+                else
+                  Text(stanzas.join('\n\n')),
                 if (!widget.forDesk)
                   Align(
                     alignment: Alignment.centerLeft,

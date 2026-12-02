@@ -1775,6 +1775,13 @@ iOS·Android에서 장식 잎과 꽃잎의 면 수를 줄이고, 휴대폰용 We
 공유하며 카페 서가 안에서 선택한다. 일반 원문 찾기에는 기존 웹 검색이
 그대로 있다. 노트 아래 원문을 읽는 경로는 선택한 원문이나 본문을 바꾸지 않는다.
 
+한자 대체 글꼴 `WritingHumanHanja-Regular.otf`는
+[Noto Serif CJK KR Regular](https://github.com/notofonts/noto-cjk/tree/main/Serif/OTF/Korean)
+에서 KS X 1001의 한자와 내장 원문 색인의 추가 한자를 추려 만들었다.
+원본은 © 2017–2024 Adobe이며 [SIL OFL 1.1](../assets/fonts/NotoSerifCJK-Hanja-OFL.txt)을 따른다.
+〈별 헤는 밤〉의 위키문헌 개정판 387769는 검토한 독음을 글자별로 대응시킨다.
+저장한 원문과 출처를 보존하면서 필사 안내와 비교에 같은 UTF-16 위치의 독음을 사용한다.
+
 ## 창가 노트에 남는 잉크와 다음 쪽
 
 창가 3D 노트의 인쇄면은 저장된 페이지 본문의 앞부분을 로컬 카드

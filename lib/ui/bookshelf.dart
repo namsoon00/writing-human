@@ -484,8 +484,6 @@ class _BookshelfState extends State<Bookshelf>
                         child: Row(
                           mainAxisAlignment: row.featured
                               ? MainAxisAlignment.center
-                              : showSlip
-                              ? MainAxisAlignment.spaceBetween
                               : MainAxisAlignment.start,
                           crossAxisAlignment: CrossAxisAlignment.end,
                           spacing: gap,

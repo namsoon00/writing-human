@@ -2998,6 +2998,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             ? _dailyView!.expanded
             : daily.pageId == null &&
                   example == null &&
+                  !userFresh &&
                   _canUseBlankPage(currentPage));
     void showDaily(bool expanded) => setState(
       () => _dailyView = (pageId: currentPage.id, expanded: expanded),

@@ -90,6 +90,10 @@ void main() {
     await addWritingFromContents(tester);
     expect(tester.widget<TextField>(field).controller!.text, isEmpty);
     expect(example, findsNothing);
+    expect(
+      find.byKey(const ValueKey('daily-transcription-tab')),
+      findsOneWidget,
+    );
     expect(store.data.pages.single.text, '하');
   });
 

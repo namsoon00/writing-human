@@ -12,7 +12,6 @@ import '../source/work_illustrations.dart';
 import '../source/originals.dart';
 import '../source/photo_lines.dart';
 import 'paper.dart';
-import 'paper_tool.dart';
 import 'paper_panel.dart';
 import 'original_edit.dart';
 import 'original_list_item.dart';
@@ -774,7 +773,6 @@ class _SourceReadingState extends State<SourceReading> {
                   const SizedBox(height: 7),
                   LayoutBuilder(
                     builder: (context, box) {
-                      final scale = MediaQuery.textScalerOf(context).scale(14);
                       final search = Row(
                         children: [
                           Expanded(
@@ -799,55 +797,20 @@ class _SourceReadingState extends State<SourceReading> {
                             ),
                         ],
                       );
-                      void toggleMarks() =>
-                          setState(() => markedOnly = !markedOnly);
-                      const label = '밑칠만 보기';
-                      final showLabel =
-                          markedOnly && box.maxWidth >= 260 && scale <= 20;
-                      final tint = markedOnly
-                          ? panelSelectedColor(panel)
-                          : Colors.transparent;
-                      final marks = Semantics(
-                        key: const ValueKey('saved-original-marks'),
-                        selected: markedOnly,
-                        child: showLabel
-                            ? TextButton.icon(
-                                onPressed: toggleMarks,
-                                iconAlignment: IconAlignment.end,
-                                icon: const Icon(
-                                  CupertinoIcons.check_mark,
-                                  size: 15,
-                                ),
-                                style: TextButton.styleFrom(
-                                  backgroundColor: tint,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                  ),
-                                ),
-                                label: const Text(label),
-                              )
-                            : IconButton(
-                                tooltip: label,
-                                onPressed: toggleMarks,
-                                isSelected: markedOnly,
-                                icon: Icon(
-                                  PaperTool.highlighter.icon,
-                                  size: 19,
-                                ),
-                                selectedIcon: const Icon(
-                                  CupertinoIcons.check_mark,
-                                  size: 19,
-                                ),
-                                style: IconButton.styleFrom(
-                                  backgroundColor: tint,
-                                ),
-                              ),
-                      );
                       return Row(
                         children: [
                           Expanded(child: search),
                           const SizedBox(width: 10),
-                          marks,
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: box.maxWidth * .46,
+                            ),
+                            child: _SavedOriginalMarksFilter(
+                              checked: markedOnly,
+                              onToggle: () =>
+                                  setState(() => markedOnly = !markedOnly),
+                            ),
+                          ),
                         ],
                       );
                     },
@@ -1015,6 +978,78 @@ class _SourceReadingState extends State<SourceReading> {
 }
 
 enum _OriginalAction { position, edit, delete }
+
+class _SavedOriginalMarksFilter extends StatelessWidget {
+  const _SavedOriginalMarksFilter({
+    required this.checked,
+    required this.onToggle,
+  });
+
+  final bool checked;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    key: const ValueKey('saved-original-marks'),
+    child: Semantics(
+      checked: checked,
+      child: TextButton(
+        isSemanticButton: false,
+        onPressed: onToggle,
+        style: TextButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ExcludeSemantics(
+              child: Container(
+                width: 15,
+                height: 15,
+                decoration: BoxDecoration(
+                  color: checked ? brandInk : Colors.transparent,
+                  border: Border.all(color: checked ? brandInk : muted),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+                child: checked
+                    ? const Icon(
+                        CupertinoIcons.check_mark,
+                        color: panelSwitchThumb,
+                        size: 11,
+                      )
+                    : null,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Stack(
+                children: [
+                  if (checked)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 1,
+                      height: 8,
+                      child: Transform.rotate(
+                        angle: -.025,
+                        child: const DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Color(0x70d9ae5b),
+                            borderRadius: BorderRadius.all(Radius.circular(3)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  const Text('밑칠만 보기'),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
 
 class _OriginalText extends StatefulWidget {
   const _OriginalText({

@@ -10,12 +10,13 @@ class CatalogWorkRow extends StatelessWidget {
     required this.title,
     required this.onTap,
     this.subtitle,
+    this.statusLabel,
     this.illustration,
     this.thumbnail,
   });
 
   final String title;
-  final String? subtitle, illustration;
+  final String? subtitle, statusLabel, illustration;
   final VoidCallback? onTap;
   final Widget? thumbnail;
 
@@ -33,14 +34,7 @@ class CatalogWorkRow extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.titleMedium,
         ),
-        subtitle: subtitle == null
-            ? null
-            : Text(
-                subtitle!,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: muted),
-              ),
+        subtitle: _metadata(context),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -59,4 +53,40 @@ class CatalogWorkRow extends StatelessWidget {
       const Divider(height: 1, color: line),
     ],
   );
+
+  Widget? _metadata(BuildContext context) {
+    final credit = subtitle;
+    final creditText = credit == null
+        ? null
+        : Text(
+            credit,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: muted),
+          );
+    final status = statusLabel;
+    if (status == null) return creditText;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 2,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const InkMark(size: 7, color: brandInk),
+            const SizedBox(width: 4),
+            Text(
+              status,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: brandInk,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+        ?creditText,
+      ],
+    );
+  }
 }

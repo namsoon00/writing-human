@@ -2083,6 +2083,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 ? selectedPage.originalCitations
                 : const [],
             revealOriginalId: revealOriginalId,
+            writingOriginalId: guideMatch?.original.id,
             match: match,
             style: _paperStyle(selectedBook),
             onRegister: owner.saveError != null

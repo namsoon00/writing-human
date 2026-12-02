@@ -2273,6 +2273,79 @@ void main() {
   );
 
   testWidgets(
+    'The current source is marked in the list and keeps its label on return',
+    (tester) async {
+      const current = RegisteredOriginal(
+        'current',
+        '아침에 책을 펼쳤습니다. 다음 장을 천천히 읽었습니다.',
+        citation: '아침에 읽은 글의 첫 대목에 붙인 긴 출처 이름',
+        registeredAt: 1,
+      );
+      const another = RegisteredOriginal(
+        'another',
+        '저녁 강가에서 불빛이 보였습니다.',
+        registeredAt: 2,
+      );
+      const written = '아침에 책을 펼쳤습니다.';
+      final store = MemoryStore()
+        ..data = Library(
+          books: const [
+            Book(id: 'b', title: '책', originals: [current, another]),
+          ],
+          records: const [WritingRecord(id: 'r', bookId: 'b', title: '필사')],
+          pages: [
+            WritingPage(
+              id: 'p',
+              recordId: 'r',
+              number: 1,
+              text: written,
+              base: written.length,
+              extent: written.length,
+              guidedOriginalId: current.id,
+            ),
+          ],
+          activePageId: 'p',
+          writing: true,
+        );
+      await open(tester, store, FakeIntake());
+      tester.view.physicalSize = const Size(320, 700);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      final before = store.data.activePage!.toJson();
+
+      await tester.tap(place);
+      await tester.pumpAndSettle();
+      final linkedRow = find.widgetWithText(OriginalListItem, current.text);
+      final otherRow = find.widgetWithText(OriginalListItem, another.text);
+      final label = find.text('쓰는 중');
+      expect(label, findsOneWidget);
+      expect(find.descendant(of: linkedRow, matching: label), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('쓰는 중')), findsOneWidget);
+      expect(
+        tester.getTopLeft(otherRow).dy,
+        lessThan(tester.getTopLeft(linkedRow).dy),
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(otherRow);
+      await tester.pumpAndSettle();
+      expect(find.text('필사하기'), findsOneWidget);
+      await tester.tap(find.byTooltip('원문 목록'));
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: linkedRow, matching: label), findsOneWidget);
+      expect(store.data.activePage!.toJson(), before);
+
+      await tester.tap(linkedRow);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('이어서 쓰기'));
+      await tester.pumpAndSettle();
+      expect(store.data.activePage!.toJson(), before);
+      expect(store.data.pages, hasLength(1));
+    },
+  );
+
+  testWidgets(
     'Saved originals share catalogue rows independent of book decoration',
     (tester) async {
       const slip = BookDetailChoice(variant: 2, tone: 2);
@@ -2338,6 +2411,7 @@ void main() {
         matching: find.byType(CatalogWorkRow),
       );
       expect(rows, findsNWidgets(2));
+      expect(find.text('쓰는 중'), findsNothing);
       expect(find.text('책'), findsOneWidget);
       expect(
         find.descendant(of: reading, matching: find.byType(SourceSlip)),

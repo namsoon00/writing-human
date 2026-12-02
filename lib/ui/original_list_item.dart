@@ -9,18 +9,20 @@ class OriginalListItem extends StatelessWidget {
     required this.title,
     required this.onTap,
     this.subtitle,
+    this.statusLabel,
     this.photoId,
     this.illustration,
   });
 
   final String title;
-  final String? subtitle, photoId, illustration;
+  final String? subtitle, statusLabel, photoId, illustration;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => CatalogWorkRow(
     title: title,
     subtitle: subtitle,
+    statusLabel: statusLabel,
     illustration: illustration,
     thumbnail: switch (photoId) {
       final id? => SizedBox(

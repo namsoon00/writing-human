@@ -33,6 +33,7 @@ class SourceReading extends StatefulWidget {
     this.match,
     this.initialOriginalId,
     this.revealOriginalId,
+    this.writingOriginalId,
     this.bookTitle,
     this.previousCitations = const [],
     this.style = const WritingStyle(),
@@ -51,7 +52,10 @@ class SourceReading extends StatefulWidget {
   final List<RegisteredOriginal> originals;
   final String transcribeLabel;
   final OriginalMatch? match;
-  final String? initialOriginalId, revealOriginalId, bookTitle;
+  final String? initialOriginalId,
+      revealOriginalId,
+      writingOriginalId,
+      bookTitle;
   final List<String> previousCitations;
   final WritingStyle style;
   final Future<RegisteredOriginal?> Function()? onRegister;
@@ -923,6 +927,10 @@ class _SourceReadingState extends State<SourceReading> {
                                                   item.photoId == null)
                                           ? null
                                           : _originalListCredit(item.citation),
+                                      statusLabel:
+                                          item.id == widget.writingOriginalId
+                                          ? '쓰는 중'
+                                          : null,
                                       photoId: item.photoId,
                                       illustration: artwork,
                                       onTap: () =>

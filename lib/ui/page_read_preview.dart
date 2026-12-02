@@ -10,10 +10,11 @@ class PageReadPreview extends StatefulWidget {
     required this.page,
     required this.style,
     this.fromTop = false,
+    this.cafe = false,
   });
   final WritingPage page;
   final WritingStyle style;
-  final bool fromTop;
+  final bool fromTop, cafe;
   @override
   State<PageReadPreview> createState() => _PageReadPreviewState();
 }
@@ -30,7 +31,9 @@ class _PageReadPreviewState extends State<PageReadPreview> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final padding = writingPagePadding(constraints.biggest);
+      final padding = widget.cafe
+          ? cafePageWritingPadding(constraints.biggest, closeUp: false)
+          : writingPagePadding(constraints.biggest);
       final style = widget.style;
       return ClipRect(
         child: Stack(

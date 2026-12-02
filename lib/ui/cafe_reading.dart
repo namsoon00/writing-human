@@ -46,14 +46,24 @@ class CafeReadingTable extends StatelessWidget {
   Widget build(BuildContext context) {
     if (fromNotebook) {
       return PaperPanel(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            header,
-            if (MediaQuery.sizeOf(context).height >= 460)
-              const CafeDeskWindow(),
-            Expanded(child: child),
-          ],
+        header: header,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final shortView = constraints.maxHeight < 400;
+            final margins = cafePageWritingPadding(
+              Size(constraints.maxWidth - 24, constraints.maxHeight),
+              closeUp: shortView,
+            );
+            return PaperBackdrop(
+              key: const ValueKey('cafe-original-book'),
+              atDesk: true,
+              deskCloseUp: shortView,
+              coverIndex: 1,
+              color: const Color(0xffede1c9),
+              grainOpacity: .24,
+              child: Padding(padding: margins, child: child),
+            );
+          },
         ),
       );
     }
@@ -178,7 +188,9 @@ Future<bool> showCafeOriginal(
           Expanded(
             child: SelectionArea(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(28, 28, 25, 24),
+                padding: fromNotebook
+                    ? const EdgeInsets.fromLTRB(5, 12, 5, 14)
+                    : const EdgeInsets.fromLTRB(28, 28, 25, 24),
                 children: [
                   CafeEditionText(
                     text,

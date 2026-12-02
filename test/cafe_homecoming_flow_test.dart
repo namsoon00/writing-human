@@ -98,6 +98,104 @@ void main() {
     addTearDown(dispatcher.clearAccessibilityFeaturesTestValue);
   });
 
+  testWidgets(
+    'Turn the cafe notebook in book order and add a sheet at the end',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final store = _CafeStore();
+      await store.room.save(const CafeSpace().withNotebook('notebook'));
+      await store.save(
+        const Library(
+          books: [Book(id: 'notebook', title: '창가 노트')],
+          records: [
+            WritingRecord(id: 'first', bookId: 'notebook', title: '먼저 쓴 글'),
+            WritingRecord(id: 'second', bookId: 'notebook', title: '이어서 쓴 글'),
+          ],
+          pages: [
+            WritingPage(
+              id: 'first-page',
+              recordId: 'first',
+              number: 1,
+              text: '첫 쪽',
+            ),
+            WritingPage(
+              id: 'second-page',
+              recordId: 'second',
+              number: 1,
+              text: '둘째 쪽',
+              base: 2,
+              extent: 2,
+              passages: [
+                PagePassage(
+                  id: 'before-turn',
+                  start: 0,
+                  attached: true,
+                  source: '둘째 쪽\n이어지는 원문',
+                  citation: '시장의 기록',
+                ),
+              ],
+            ),
+          ],
+          activePageId: 'second-page',
+        ),
+      );
+      await tester.pumpWidget(WritingHumanApp(store: store));
+      await tester.pumpAndSettle();
+      await _desk(tester);
+      TextEditingController editor() =>
+          tester.widget<TextField>(find.byKey(_editorKey)).controller!;
+      expect(editor().text, '둘째 쪽');
+
+      Future<void> swipe(double dx) async {
+        await tester.dragFrom(const Offset(196, 300), Offset(dx, 0));
+        await tester.pumpAndSettle();
+        expect(find.byKey(_deskKey), findsOneWidget);
+      }
+
+      await swipe(168);
+      expect(editor().text, '첫 쪽');
+      expect((await store.load()).activePageId, 'first-page');
+      await swipe(-168);
+      expect(editor().text, '둘째 쪽');
+      expect(editor().selection.baseOffset, 2);
+      await tester.showKeyboard(find.byKey(_editorKey));
+      final originalValue = editor().value;
+      final composing = originalValue.copyWith(
+        composing: const TextRange(start: 0, end: 1),
+      );
+      tester.testTextInput.updateEditingValue(composing);
+      await tester.pump();
+      await swipe(-168);
+      expect(editor().value, composing);
+      expect((await store.load()).pages, hasLength(2));
+      tester.testTextInput.updateEditingValue(originalValue);
+      tester.widget<TextField>(find.byKey(_editorKey)).focusNode!.unfocus();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('한 쪽 더'));
+      await tester.pumpAndSettle();
+      expect(editor().text, isEmpty);
+      final added = (await store.load());
+      expect(added.activePage!.recordId, 'second');
+      expect(added.activePage!.number, 2);
+      expect(added.activePage!.passages.single.sourceOffset, '둘째 쪽'.length);
+      expect(find.byType(TranscriptionReference), findsOneWidget);
+      expect(added.records, hasLength(2));
+      expect(added.pages, hasLength(3));
+      await tester.enterText(find.byKey(_editorKey), '새 쪽에 쓴 글');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('이전 쪽'));
+      await tester.pumpAndSettle();
+      expect(editor().text, '둘째 쪽');
+      await tester.tap(find.byTooltip('다음 쪽'));
+      await tester.pumpAndSettle();
+      expect(editor().text, '새 쪽에 쓴 글');
+      expect((await store.load()).pages, hasLength(3));
+    },
+  );
+
   testWidgets('choose a notebook, read context, and keep writing in the cafe', (
     tester,
   ) async {
@@ -235,6 +333,13 @@ void main() {
     await tester.tap(find.byType(TranscriptionReference));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('cafe-reading-original')), findsOneWidget);
+    final reader = tester.widget<PaperBackdrop>(
+      find.byKey(const ValueKey('cafe-original-book')),
+    );
+    expect(reader.atDesk, isTrue);
+    expect(reader.coverIndex, isNotNull);
+    expect(find.byKey(const ValueKey('cafe-notebook-window')), findsNothing);
+    expect(find.text(quote.citation), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../cafe/cafe_atmosphere.dart';
 import '../cafe/cafe_space.dart';
 import '../data/library_controller.dart';
 import '../data/model.dart';
@@ -29,38 +28,6 @@ PageRoute<T> cafeDeskRoute<T>(WidgetBuilder builder) => PageRouteBuilder<T>(
     );
   },
 );
-
-/// The narrow view keeps the writing at the same window as the seated desk.
-class CafeDeskWindow extends StatelessWidget {
-  const CafeDeskWindow({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final light = CafeLightFrame(
-      seconds: 0,
-      flow: false,
-      mood: 0,
-      localTime: DateTime.now(),
-    );
-    return DecoratedBox(
-      key: const ValueKey('cafe-notebook-window'),
-      decoration: BoxDecoration(
-        color: light.skyHorizon,
-        image: DecorationImage(
-          image: const AssetImage('assets/images/cafe-focus-desk.webp'),
-          fit: BoxFit.fitWidth,
-          alignment: const Alignment(0, -.65),
-          filterQuality: FilterQuality.low,
-          colorFilter: ColorFilter.mode(
-            Color.lerp(Colors.white, const Color(0xff545d81), light.night)!,
-            BlendMode.modulate,
-          ),
-        ),
-      ),
-      child: const SizedBox(height: 64, width: double.infinity),
-    );
-  }
-}
 
 Future<String?> chooseCafeNotebook(
   BuildContext context, {

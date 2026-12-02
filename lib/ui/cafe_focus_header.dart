@@ -327,12 +327,17 @@ class CafeFocusFooter extends StatelessWidget {
     this.onFindOriginal,
     this.onTools,
     this.onPages,
+    this.onPrevious,
+    this.onNext,
+    this.showPageTurns = false,
+    this.nextAddsPage = false,
     this.onDismissKeyboard,
   });
 
   final String status, pageLabel;
-  final bool typing;
+  final bool typing, showPageTurns, nextAddsPage;
   final VoidCallback? onFindOriginal, onTools, onPages, onDismissKeyboard;
+  final VoidCallback? onPrevious, onNext;
 
   @override
   Widget build(BuildContext context) {
@@ -378,20 +383,39 @@ class CafeFocusFooter extends StatelessWidget {
                     ),
                   ),
           ),
-          Expanded(
+          if (!typing && showPageTurns)
+            IconButton(
+              tooltip: '이전 쪽',
+              onPressed: onPrevious,
+              icon: const Icon(Icons.chevron_left, size: 21),
+              color: _deskControlsInk,
+            ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: kMinInteractiveDimension,
+            ),
             child: Center(
               child: typing || onPages == null
                   ? label
                   : TextButton(
                       onPressed: onPages,
                       style: TextButton.styleFrom(
-                        minimumSize: const Size(48, 48),
+                        minimumSize: const Size.square(
+                          kMinInteractiveDimension,
+                        ),
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                       ),
                       child: Tooltip(message: '쪽 목록', child: label),
                     ),
             ),
           ),
+          if (!typing && showPageTurns)
+            IconButton(
+              tooltip: nextAddsPage ? '한 쪽 더' : '다음 쪽',
+              onPressed: onNext,
+              icon: const Icon(Icons.chevron_right, size: 21),
+              color: _deskControlsInk,
+            ),
           Expanded(
             child: Align(
               alignment: Alignment.centerRight,

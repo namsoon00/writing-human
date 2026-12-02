@@ -8,6 +8,7 @@ import 'writing_title.dart';
 import '../source/originals.dart';
 import '../source/photo_lines.dart';
 import '../source/page_originals.dart';
+import '../source/transcription_comparison.dart';
 
 class LibraryController extends ChangeNotifier {
   static const legacyNotebookId = '43f5a710-9efc-4a38-bb13-cec175a96266';
@@ -1129,8 +1130,40 @@ class LibraryController extends ChangeNotifier {
     );
   }
 
+  PagePassage? _continuePageOriginal(WritingPage previous) {
+    final end = previous.text.length;
+    final active = passageAt(
+      pageOriginals(previous, _originalsForPage(previous)),
+      end,
+    );
+    if (active == null || active.referenceOnly) return null;
+    final original = passageOriginal(active);
+    if (original == null || !original.canTranscribe) return null;
+    final start = active.comparisonStartAt(end);
+    final comparison = TranscriptionComparison(
+      original,
+      sourceOffset: start.source,
+    );
+    final written = previous.text.substring(start.writing, end);
+    if (comparison.progressFor(written).complete ||
+        comparison.remainderFor(written).trim().isEmpty) {
+      return null;
+    }
+    return PagePassage(
+      id: _linkId(),
+      start: 0,
+      source: original.text,
+      citation: original.citation,
+      sourceOffset: start.source + comparison.sourceOffsetFor(written),
+      continued: true,
+      attached: true,
+      original: RegisteredOriginal.validList([original]) ? original : null,
+    );
+  }
+
   void addPage({
     String? recordId,
+    bool continueOriginal = false,
     String? guidedOriginalId,
     String? originalCitation,
   }) {
@@ -1158,10 +1191,15 @@ class LibraryController extends ChangeNotifier {
                 ? snapshot
                 : null,
           );
+    final link =
+        selectedLink ??
+        (continueOriginal && previous?.recordId == record.id
+            ? _continuePageOriginal(previous!)
+            : null);
     final page = WritingPage(
       id: _id(),
       recordId: record.id,
-      passages: selectedLink == null ? const [] : [selectedLink],
+      passages: link == null ? const [] : [link],
       guidedOriginalId: guidedOriginalId,
       writtenOn: _today(),
       number:

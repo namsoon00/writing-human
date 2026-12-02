@@ -75,6 +75,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   LibraryController get c => widget.controller;
   final editorFocus = FocusNode();
   final _pageTurn = PageTurnController();
+  final _cafePageTurn = PageTurnController();
   PaperSound? _pageAudio;
   ({String bookId, String anchor, _BookLeaf leaf})? _bookLeaf;
   Book? get _leafBook {
@@ -257,8 +258,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     String id, {
     bool paperTurn = true,
     bool startAtTop = false,
+    bool inCafe = false,
   }) => _navigatePage(() async {
-    if (!c.library.pages.any((p) => p.id == id)) return;
+    final target = c.library.pages.where((p) => p.id == id).firstOrNull;
+    if (target == null) return;
+    if (inCafe && _cafeNotebookRoute?.isCurrent != true) return;
     final samePage = page.id == id;
     if (samePage &&
         _visibleLeaf == null &&
@@ -274,6 +278,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           ? (pageId: id, request: ++_firstPageRequest)
           : null;
       if (startAtTop) _reveal = null;
+      if (_cafeFocus case (
+        room: final room,
+        seat: final seat,
+        :final recordId,
+      ) when inCafe && target.recordId != recordId) {
+        _cafeFocus = (recordId: target.recordId, room: room, seat: seat);
+      }
     });
     if (!samePage) c.openPage(id);
   }, paperTurn: paperTurn);
@@ -397,20 +408,36 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   Future<void> _appendPage({
     bool addAfterDraft = true,
     bool paperTurn = true,
+    bool inCafe = false,
   }) => _navigatePage(() async {
+    if (inCafe && _cafeNotebookRoute?.isCurrent != true) return;
+    final desk =
+        _cafeNotebookRoute != null && _cafeFocus?.recordId == page.recordId;
     if (fresh) {
       if (draftBookId == null) return;
       // Explicitly adding a page is intent to keep blank pages as well.
       fresh = false;
       userFresh = false;
       _bookLeaf = null;
-      c.saveDraft(draft, bookId: draftBookId, keepBlank: true);
+      final prepared = desk && _guidedDraft?.page.id == draft.id
+          ? _guidedDraft
+          : null;
+      if (prepared != null) _guidedDraft = null;
+      c.saveDraft(
+        prepared?.page ?? draft,
+        bookId: draftBookId,
+        keepBlank: true,
+        title: prepared == null
+            ? null
+            : originalWritingTitle(prepared.original),
+        originals: prepared == null ? const [] : [prepared.original],
+      );
       if (!addAfterDraft) return;
       await c.settled;
       if (!mounted || c.saveError != null) return;
     }
     _bookLeaf = null;
-    c.addPage();
+    c.addPage(continueOriginal: desk);
   }, paperTurn: paperTurn);
   WritingPage _blank() => WritingPage(
     id: const Uuid().v4(),
@@ -1143,6 +1170,21 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     }
   }
 
+  Future<bool> _turnCafePage(PageRoute<void> route, bool forward) async {
+    if (route.isCurrent != true || _cafeFocus == null) return false;
+    final owner = c, origin = page.id;
+    final pages = _volumePages;
+    final index = pages.indexWhere((item) => item.id == origin);
+    final target = index + (forward ? 1 : -1);
+    if (index < 0 || target < 0) return false;
+    if (target < pages.length) {
+      await _openPage(pages[target].id, inCafe: true);
+    } else {
+      await _appendPage(inCafe: true);
+    }
+    return mounted && c == owner && page.id != origin;
+  }
+
   Future<void> _showCafeNotebook(
     LibraryController owner,
     NavigatorState navigator,
@@ -1183,28 +1225,99 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         animation: Listenable.merge([owner, _cafeNotebookUpdates]),
         builder: (context, _) {
           PaperNavigationScope.maybeOf(context)?.name(context, '필사 노트');
-          final pages = _volumePages;
+          final current = page, pages = _volumePages;
+          final index = math.max(
+            0,
+            pages.indexWhere((item) => item.id == current.id),
+          );
           final blocked =
               _editorComposing ||
               owner.composing ||
               owner.saveError != null ||
-              _pageNavigationBusy;
+              _pageNavigationBusy ||
+              _accountLocked;
+          final previous = index > 0 ? pages[index - 1] : null;
+          final atEnd = index == pages.length - 1;
+          final next = atEnd
+              ? WritingPage(
+                  id: 'preview-next:${current.id}',
+                  recordId: current.recordId,
+                  number: current.number + 1,
+                )
+              : pages[index + 1];
+          final style = _paperStyle(book);
+          final canSwipe =
+              !blocked &&
+              !editorFocus.hasFocus &&
+              _toolFor(style) == PaperTool.writing;
+          final compact = MediaQuery.sizeOf(context).height < 520;
+          void turn(bool forward) => unawaited(_turnCafePage(route, forward));
+          bool needsLivePage(WritingPage target) =>
+              target.scroll > 0 ||
+              target.guidedOriginalId != null ||
+              target.passages.isNotEmpty;
+          Widget neighbour(WritingPage target, int position) => _paperSurface(
+            target,
+            position,
+            pages.length + (position >= pages.length ? 1 : 0),
+            compact,
+            preview: true,
+            cafePreview: true,
+            navigationEnabled: false,
+            surfaceContext: context,
+          );
           return PopScope<void>(
             canPop: !blocked && !owner.saving,
             onPopInvokedWithResult: (didPop, _) {
               if (!didPop) unawaited(close());
             },
-            child: _paperSurface(
-              page,
-              math.max(0, pages.indexWhere((item) => item.id == page.id)),
-              pages.length,
-              MediaQuery.sizeOf(context).height < 520,
-              preview: false,
-              navigationEnabled: !blocked,
-              surfaceContext: context,
-              cafeBack: close,
-              onChooseCafeNotebook: () => _chooseWritingNotebook(owner, route),
-              deskPen: pen,
+            child: PageTurnView(
+              key: ValueKey((owner, owner.editorEpoch)),
+              controller: _cafePageTurn,
+              directPageChange: _directPageChange,
+              page: current,
+              style: style,
+              scopeId: book?.id ?? current.recordId,
+              position: index,
+              editing: owner.editorFocused,
+              composing: _editorComposing || owner.composing,
+              onTurn: (forward) => _turnCafePage(route, forward),
+              previous: previous == null
+                  ? null
+                  : neighbour(previous, index - 1),
+              next: neighbour(next, index + 1),
+              previousDirect: previous != null && needsLivePage(previous),
+              nextDirect: needsLivePage(next),
+              directIncoming: needsLivePage(current),
+              child: PaperSwipe(
+                key: const ValueKey('cafe-paper-swipe'),
+                touchOnly: true,
+                onPrevious: canSwipe && previous != null
+                    ? () => turn(false)
+                    : null,
+                onNext: canSwipe ? () => turn(true) : null,
+                onTurnOrigin: (origin) => _cafePageTurn.start(origin: origin),
+                onTurnUpdate: _cafePageTurn.update,
+                onTurnEnd: _cafePageTurn.end,
+                onTurnCancel: _cafePageTurn.cancel,
+                child: _paperSurface(
+                  current,
+                  index,
+                  pages.length,
+                  compact,
+                  preview: false,
+                  navigationEnabled: !blocked,
+                  surfaceContext: context,
+                  cafeBack: close,
+                  onChooseCafeNotebook: () =>
+                      _chooseWritingNotebook(owner, route),
+                  onCafePrevious: !blocked && previous != null
+                      ? () => turn(false)
+                      : null,
+                  onCafeNext: !blocked ? () => turn(true) : null,
+                  deskPen: pen,
+                ),
+              ),
             ),
           );
         },
@@ -2921,9 +3034,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     required bool navigationEnabled,
     Book? previewBook,
     bool previewFromTop = false,
+    bool cafePreview = false,
     BuildContext? surfaceContext,
     VoidCallback? cafeBack,
     VoidCallback? onChooseCafeNotebook,
+    VoidCallback? onCafePrevious,
+    VoidCallback? onCafeNext,
     CafeDeskPen deskPen = CafeDeskPen.fountain,
   }) {
     final context = surfaceContext ?? this.context;
@@ -2934,7 +3050,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final book =
         previewBook ?? c.library.books.where((b) => b.id == bookId).firstOrNull;
     final baseStyle = _paperStyle(book);
-    final style = !preview && _cafeFocus?.recordId == currentPage.recordId
+    final style =
+        cafePreview || !preview && _cafeFocus?.recordId == currentPage.recordId
         ? baseStyle.copy(useDevelopmentTypeface: true)
         : baseStyle;
     final safePadding = MediaQuery.paddingOf(context);
@@ -2970,7 +3087,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final focusRoom = !preview && session?.recordId == currentPage.recordId
         ? session?.room
         : null;
-    final focus = focusRoom != null;
+    final focus = cafePreview || focusRoom != null;
     final canAddPages = !fresh || bookId != null;
     final needsWritingBook =
         !preview && !focus && !canAddPages && example == null;
@@ -2981,7 +3098,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         (keyboardInset > 0 ||
             editorFocus.hasFocus && MediaQuery.sizeOf(context).height < 570);
     final typing =
-        cafeCloseUp || keyboardInset > 0 || (mobileWeb && editorFocus.hasFocus);
+        !preview &&
+        (cafeCloseUp ||
+            keyboardInset > 0 ||
+            (mobileWeb && editorFocus.hasFocus));
     final allowsDaily = !preview && !focus && _visibleLeaf == null;
     final daily =
         allowsDaily &&
@@ -3053,9 +3173,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (focus)
+              if (cafePreview)
+                SizedBox(
+                  height: kMinInteractiveDimension,
+                  child: Center(child: Text(book?.title ?? '필사 책상')),
+                )
+              else if (focus)
                 CafeFocusHeader(
-                  room: focusRoom,
+                  room: focusRoom!,
                   title: book?.title ?? '필사 책상',
                   onChooseNotebook: navigationEnabled
                       ? onChooseCafeNotebook
@@ -3196,6 +3321,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         key: ValueKey((currentPage.id, previewFromTop)),
                         page: currentPage,
                         fromTop: previewFromTop,
+                        cafe: cafePreview,
                         style: style,
                       )
                     else if (needsWritingBook)
@@ -3310,6 +3436,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         status: status,
                         pageLabel: '${index + 1}',
                         typing: typing,
+                        showPageTurns: cafeBack != null || cafePreview,
+                        nextAddsPage: index + 1 >= count,
+                        onPrevious: onCafePrevious,
+                        onNext: onCafeNext,
                         onFindOriginal: navigationEnabled
                             ? _findDeskOriginal
                             : null,

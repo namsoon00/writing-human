@@ -80,7 +80,7 @@ void main() {
         'world-eighty-days': (37, 'le Tour du Monde?'),
         'world-metamorphosis': (3, 'ihren jungen Körper dehnte'),
         'world-gift-of-the-magi': (1, 'They are the magi.'),
-        'world-daddy-long-legs': (2, 'know how?'),
+        'world-daddy-long-legs': (89, 'know how?'),
         'world-heidi': (23, 'was er an uns getan hat'),
         'world-snow-queen': (7, 'velsignede Sommer'),
         'world-night-on-the-galactic-railroad': (9, '街の方へ走りました'),
@@ -105,6 +105,19 @@ void main() {
         expect(chapters, hasLength(chapterCount), reason: key);
         final end = chapters.last.paragraphs.reversed.take(2).join(' ');
         expect(end, contains(lastLine), reason: key);
+        if (key == 'world-daddy-long-legs') {
+          expect(
+            chapters.expand((chapter) => chapter.paragraphs),
+            hasLength(1004),
+          );
+          expect(chapters[1].title, contains('24th September'));
+          expect(
+            chapters
+                .skip(1)
+                .map((chapter) => chapter.paragraphs.join('\n\n').length),
+            everyElement(lessThan(7000)),
+          );
+        }
         var workIllustrations = 0;
         for (final chapter in chapters) {
           expect(chapter.paragraphs, isNotEmpty, reason: key);

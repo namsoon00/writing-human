@@ -351,7 +351,8 @@ ID로 출처 링크를 만든다. 미리보기는 공개 저작물 표시를 확
 〈치숙〉의 전문은 배포 지역 검토가 남아 있어 [공유마당](https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=9001399&menuNo=200150)의
 공개 판본으로 연결한다. 세계문학은 한국어 전문 9편과 원어 전문 15편의 책별 JSON을
 `assets/full_works/`에 두고 사용자가 작품을 열 때 불러온다. 장 순서와 문단,
-시·편지의 줄바꿈을 보존한다. 아래 여덟 판본의 `Dao Consulting (lib.txid.uk) 한국어판`은
+시·편지의 줄바꿈을 보존한다. 〈키다리 아저씨〉는 서장과 편지의 날짜·인사말을 기준으로
+나누어 편지 부분의 본문을 한 장에 한꺼번에 조판하지 않는다. 아래 여덟 판본의 `Dao Consulting (lib.txid.uk) 한국어판`은
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ko)이며 EPUB 본문을
 앱 읽기 형식으로 옮겼다. 삽화는 EPUB에서 가져오지 않았다.
 
@@ -401,7 +402,7 @@ Alphonse de Neuville·Léon Benett의 해당 판본 삽화를 함께 넣었다.
 | 80일간의 세계 일주 | [Project Gutenberg 46541](https://www.gutenberg.org/ebooks/46541) | 37 |
 | 변신 | [Project Gutenberg 22367](https://www.gutenberg.org/ebooks/22367) | 3 |
 | 동방박사의 선물 | [Project Gutenberg 7256](https://www.gutenberg.org/ebooks/7256) | 1 |
-| 키다리 아저씨 | [Project Gutenberg 157](https://www.gutenberg.org/ebooks/157) | 2 |
+| 키다리 아저씨 | [Project Gutenberg 157](https://www.gutenberg.org/ebooks/157) | 89 |
 | 하이디 | [1부](https://www.gutenberg.org/ebooks/7511), [2부](https://www.gutenberg.org/ebooks/7512) | 23 |
 | 눈의 여왕 | [덴마크어 위키문헌](https://da.wikisource.org/wiki/Sneedronningen) | 7 |
 | 은하철도의 밤 | [아오조라 문고 456](https://www.aozora.gr.jp/cards/000081/files/456_15050.html) | 9 |

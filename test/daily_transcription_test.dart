@@ -164,7 +164,9 @@ void main() {
       expect(find.text('웹 검색'), findsNothing);
       await tester.enterText(query, '진달래꽃');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('진달래꽃'));
+      await tester.tap(
+        find.byKey(const ValueKey('wikisource-work-$featuredSourcePageId')),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('이 구절 고르기'));
       await tester.pumpAndSettle();

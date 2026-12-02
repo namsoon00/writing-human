@@ -2447,20 +2447,24 @@ void main() {
         findsOneWidget,
       );
       final filter = find.byKey(const ValueKey('saved-original-marks'));
-      await tester.tap(filter);
-      await tester.pumpAndSettle();
-      final active = tester.widget<TextButton>(
-        find.descendant(
-          of: filter,
-          matching: find.byWidgetPredicate((widget) => widget is TextButton),
+      final wash = find.descendant(
+        of: filter,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is DecoratedBox &&
+              widget.decoration is BoxDecoration &&
+              (widget.decoration as BoxDecoration).color ==
+                  const Color(0x70d9ae5b),
         ),
       );
-      expect(
-        active.style!.backgroundColor!.resolve({}),
-        panelSelectedColor(panel),
-      );
+      expect(wash, findsNothing);
       await tester.tap(filter);
       await tester.pumpAndSettle();
+      expect(wash, findsOneWidget);
+      expect(rows, findsOneWidget);
+      await tester.tap(filter);
+      await tester.pumpAndSettle();
+      expect(wash, findsNothing);
       await tester.tap(find.text(first));
       await tester.pumpAndSettle();
       final span = tester.widget<Text>(readingText).textSpan! as TextSpan;

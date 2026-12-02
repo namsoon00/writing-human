@@ -107,7 +107,7 @@ class CafeGpuGeometry {
               d = f.points[i] - a;
           return Offset(
             d.dot(u) / u.dot(u),
-            (f.signRow + 1 - d.dot(v) / v.dot(v)) / 5,
+            (f.signRow + 1 - d.dot(v) / v.dot(v)) / CafeSignAtlas.rows,
           );
         }
         return f.materialUv(f.points[i]);

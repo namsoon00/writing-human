@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import '../source/cafe_recommended_books.dart';
+import 'cafe_sign_atlas.dart';
+
 import 'cafe_camera.dart';
 import 'cafe_space.dart';
 import 'cafe_visit.dart';
@@ -1974,25 +1977,23 @@ class CafeWorld {
         box(3.97, y, z, .51, .055, 2.20, oak, wood: true);
         box(3.72, y + .06, z, .025, .025, 2.05, const Color(0xffffd69b));
         for (var i = 0; i < (row < 3 ? 4 : 5); i++) {
-          final featured =
-              section.$2 == CafeTarget.recommendations &&
-              row == 1 &&
-              i > 0 &&
-              i < 4;
           final bookId = 'shelf.${section.$2.name}.$row.$i';
+          final recommended = cafeRecommendedBookForObject(bookId);
+          final featured = recommended != null;
           final coverZ = z - .86 + i * .41;
           _object(
             bookId,
-            '${section.$2 == CafeTarget.recommendations ? '추천' : '책장'} ${row + 1}단 ${i + 1}번째 책',
+            recommended?.title ?? '책장 ${row + 1}단 ${i + 1}번째 책',
             CafeObjectKind.prop,
             CafePoint(3.88, y + .03, coverZ),
             () {
               final faceOut = space.state(bookId, fallback: featured);
-              final color = [
-                sage,
-                const Color(0xffa78167),
-                const Color(0xff929d89),
-              ][space.finish(bookId, fallback: (row + i) % 3)];
+              final color =
+                  [sage, const Color(0xffa78167), const Color(0xff929d89)][space
+                      .finish(
+                        bookId,
+                        fallback: recommended?.cover ?? (row + i) % 3,
+                      )];
               final x = faceOut ? 3.83 : 3.91;
               box(
                 x,
@@ -2022,8 +2023,40 @@ class CafeWorld {
                 faceOut ? .315 : .225,
                 cream,
               );
+              if (recommended != null) {
+                final label = CafeSignAtlas.bookLabel(
+                  cafeRecommendedBookIndex(row, i),
+                ).deflate(2);
+                final halfWidth = faceOut ? .137 : .101;
+                final labelX = x - (faceOut ? .0435 : .033);
+                faces.add(
+                  CafeFace(
+                    [
+                      CafePoint(labelX, y + .229, coverZ - halfWidth),
+                      CafePoint(labelX, y + .229, coverZ + halfWidth),
+                      CafePoint(labelX, y + .350, coverZ + halfWidth),
+                      CafePoint(labelX, y + .350, coverZ - halfWidth),
+                    ],
+                    cream,
+                    sign: true,
+                    target: section.$2,
+                    part: 'recommended-book-title',
+                    textureCoordinates: [
+                      for (final p in [
+                        label.bottomLeft,
+                        label.bottomRight,
+                        label.topRight,
+                        label.topLeft,
+                      ])
+                        Offset(
+                          p.dx / CafeSignAtlas.width,
+                          p.dy / CafeSignAtlas.height,
+                        ),
+                    ],
+                  ),
+                );
+              }
               if (faceOut) {
-                box(3.781, y + .31, coverZ, .006, .09, .17, cream);
                 box(3.777, y + .02, coverZ + .10, .008, .08, .018, sage);
               }
             },
@@ -2035,7 +2068,7 @@ class CafeWorld {
             ),
             type: CafeItemType.volume,
             defaultState: featured,
-            defaultFinish: (row + i) % 3,
+            defaultFinish: recommended?.cover ?? (row + i) % 3,
           );
         }
       }

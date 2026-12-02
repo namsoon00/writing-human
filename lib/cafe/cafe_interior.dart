@@ -17,10 +17,10 @@ extension _CafeInterior on CafeWorld {
       final uv =
           face.textureCoordinates ??
           [
-            Offset(0, (face.signRow + 1) / 5),
-            Offset(1, (face.signRow + 1) / 5),
-            Offset(1, face.signRow / 5),
-            Offset(0, face.signRow / 5),
+            Offset(0, (face.signRow + 1) / CafeSignAtlas.rows),
+            Offset(1, (face.signRow + 1) / CafeSignAtlas.rows),
+            Offset(1, face.signRow / CafeSignAtlas.rows),
+            Offset(0, face.signRow / CafeSignAtlas.rows),
           ];
       final patch = face.normal.y.abs() > .8 ? .025 : .10;
       final nx = ((p[1] - p[0]).length / patch).ceil();

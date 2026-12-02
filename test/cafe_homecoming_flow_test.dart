@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
 import 'package:writing_human/cafe/cafe_home.dart';
@@ -89,6 +90,18 @@ Future<void> _desk(WidgetTester tester) async {
   await _begin(tester);
 }
 
+Future<void> _waitForRecommendedBook(WidgetTester tester) async {
+  final page = find.byKey(const ValueKey('full-work-page'));
+  for (var attempt = 0; attempt < 40 && page.evaluate().isEmpty; attempt++) {
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 25)),
+    );
+  }
+  expect(page, findsOneWidget);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUp(() {
     final dispatcher =
@@ -97,6 +110,42 @@ void main() {
       disableAnimations: true,
     );
     addTearDown(dispatcher.clearAccessibilityFeaturesTestValue);
+  });
+
+  testWidgets('Bring a marked passage from a recommended book to the desk', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 680);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final store = _CafeStore();
+    final before = await store.load();
+    await tester.pumpWidget(WritingHumanApp(store: store));
+    await tester.pumpAndSettle();
+    await _room(tester);
+
+    final cafe = find.byType(CafeScene);
+    final scene = tester.widget<CafeScene>(cafe).controller;
+    await tester.tap(find.byKey(const ValueKey('cafe-stand')));
+    await tester.pumpAndSettle();
+    tester.widget<CafeScene>(cafe).onItemActivated!(
+      'shelf.recommendations.0.0',
+    );
+    await _waitForRecommendedBook(tester);
+
+    await tester.tap(find.text('구절 긋기'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('책상에 펼치기'));
+    await tester.pumpAndSettle();
+
+    expect(scene.atWindowDesk, isTrue);
+    expect(find.byKey(_beginKey), findsOneWidget);
+    expect(find.byKey(const ValueKey('full-work-page')), findsNothing);
+    expect((await store.load()).records.length, before.records.length);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(
@@ -580,16 +629,36 @@ void main() {
       await goTo('cafe-guide-recommendations');
       expect(find.text('추천 서가'), findsOneWidget);
       expect(
-        find.byKey(const ValueKey('wikisource-work-1515')),
+        find.byKey(const ValueKey('cafe-recommended-seo-si')),
         findsOneWidget,
       );
       expect(
-        find.byKey(const ValueKey('wikisource-work-1508')),
+        find.byKey(const ValueKey('cafe-recommended-azaleas')),
         findsOneWidget,
       );
       expect(find.text('웹 검색'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('cafe-recommended-seo-si')));
+      await _waitForRecommendedBook(tester);
+      expect(find.textContaining('오늘 밤에도 별이'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
       await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('cafe-recommended-seo-si')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
+      await tester.pumpAndSettle();
+
+      final shelfCamera = scene.viewCamera;
+      tester.widget<CafeScene>(cafe).onItemActivated!(
+        'shelf.recommendations.0.1',
+      );
+      await _waitForRecommendedBook(tester);
+      expect(find.textContaining('나 보기가 역겨워'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
+      await tester.pumpAndSettle();
+      expect(scene.viewCamera, same(shelfCamera));
+      expect((await store.load()).records.length, earlier.records.length);
 
       await goTo('cafe-guide-courtyard');
       expect(scene.inCourtyard, isTrue);
@@ -1102,7 +1171,7 @@ void main() {
       await tester.enterText(query, '김소월');
       await tester.pumpAndSettle();
       expect(
-        find.byKey(const ValueKey('wikisource-work-1508')),
+        find.byKey(const ValueKey('cafe-recommended-azaleas')),
         findsOneWidget,
       );
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());

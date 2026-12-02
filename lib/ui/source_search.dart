@@ -249,7 +249,6 @@ Future<SourceSearchChoice?> showSourceSearch(
   ShelfWorldWork? initialWorldWork,
   bool forDesk = false,
   bool showCafeRoom = false,
-  bool cafeRecommendations = false,
   String? catalogSelectionLabel,
 }) async {
   Widget screen(BuildContext context) => _SourceSearch(
@@ -261,7 +260,6 @@ Future<SourceSearchChoice?> showSourceSearch(
     initialWorldWork: initialWorldWork,
     forDesk: forDesk,
     showCafeRoom: forDesk && showCafeRoom,
-    cafeRecommendations: forDesk && cafeRecommendations,
     catalogSelectionLabel: catalogSelectionLabel,
   );
   final route = forDesk
@@ -282,7 +280,6 @@ class _SourceSearch extends StatefulWidget {
     this.initialWorldWork,
     required this.forDesk,
     required this.showCafeRoom,
-    required this.cafeRecommendations,
     this.catalogSelectionLabel,
   });
 
@@ -291,7 +288,7 @@ class _SourceSearch extends StatefulWidget {
   final CatalogTranscription? onCatalogTranscription, onCatalogSave;
   final WikisourceWork? initialWork;
   final ShelfWorldWork? initialWorldWork;
-  final bool forDesk, showCafeRoom, cafeRecommendations;
+  final bool forDesk, showCafeRoom;
   final String? catalogSelectionLabel;
 
   @override
@@ -1207,7 +1204,7 @@ class _SourceSearchState extends State<_SourceSearch> {
     if (_catalogScroll.hasClients) _catalogScroll.jumpTo(0);
   }
 
-  String get _shelfTitle => widget.cafeRecommendations ? '추천 서가' : '카페 서가';
+  static const _shelfTitle = '카페 서가';
 
   Widget _catalog() {
     final query = _compact(_catalogQuery.text);
@@ -1216,19 +1213,12 @@ class _SourceSearchState extends State<_SourceSearch> {
         _compact(title).contains(query) || _compact(author).contains(query);
     final entries = <Object>[
       if (genre != _ShelfGenre.world)
-        for (final work
-            in widget.cafeRecommendations
-                ? [
-                    WikisourceWork.reviewed[1515]!,
-                    WikisourceWork.reviewed[1508]!,
-                  ]
-                : representativeKoreanWorks)
+        for (final work in representativeKoreanWorks)
           if (matches(work.title, work.author) &&
               (genre == null ||
                   (genre == _ShelfGenre.poem ? !work.prose : work.prose)))
             work,
-      if (!widget.cafeRecommendations &&
-          (genre == null || genre == _ShelfGenre.world))
+      if (genre == null || genre == _ShelfGenre.world)
         for (final work in representativeWorldWorks)
           if (matches(work.title, work.author)) work,
     ];
@@ -1237,60 +1227,57 @@ class _SourceSearchState extends State<_SourceSearch> {
       key: const PageStorageKey('source-catalog-list'),
       controller: _catalogScroll,
       slivers: [
-        if (!widget.cafeRecommendations)
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
-            sliver: SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  PaperSearchField(
-                    fieldKey: const ValueKey('source-catalog-query'),
-                    enabled: !_importing,
-                    controller: _catalogQuery,
-                    focusNode: _catalogFocus,
-                    hint: '작품 제목이나 작가',
-                    maxLength: 160,
-                    onChanged: (_) {
-                      _resetCatalogScroll();
-                      setState(() {});
-                    },
-                    onSubmitted: (_) => _catalogFocus.unfocus(),
-                  ),
-                  const SizedBox(height: 6),
-                  PaperActionBar(
-                    children: [
-                      for (final filter in [null, ..._ShelfGenre.values])
-                        ChoiceChip(
-                          label: Text(filter?.label ?? '전체'),
-                          selected: genre == filter,
-                          showCheckmark: false,
-                          selectedColor: brandInk,
-                          backgroundColor: Colors.transparent,
-                          side: BorderSide(
-                            color: genre == filter ? brandInk : line,
-                          ),
-                          labelPadding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                          ),
-                          labelStyle: TextStyle(
-                            color: genre == filter ? Colors.white : brandInk,
-                          ),
-                          materialTapTargetSize: MaterialTapTargetSize.padded,
-                          onSelected: _importing
-                              ? null
-                              : (_) {
-                                  _catalogFocus.unfocus();
-                                  _resetCatalogScroll();
-                                  setState(() => _catalogGenre = filter);
-                                },
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                PaperSearchField(
+                  fieldKey: const ValueKey('source-catalog-query'),
+                  enabled: !_importing,
+                  controller: _catalogQuery,
+                  focusNode: _catalogFocus,
+                  hint: '작품 제목이나 작가',
+                  maxLength: 160,
+                  onChanged: (_) {
+                    _resetCatalogScroll();
+                    setState(() {});
+                  },
+                  onSubmitted: (_) => _catalogFocus.unfocus(),
+                ),
+                const SizedBox(height: 6),
+                PaperActionBar(
+                  children: [
+                    for (final filter in [null, ..._ShelfGenre.values])
+                      ChoiceChip(
+                        label: Text(filter?.label ?? '전체'),
+                        selected: genre == filter,
+                        showCheckmark: false,
+                        selectedColor: brandInk,
+                        backgroundColor: Colors.transparent,
+                        side: BorderSide(
+                          color: genre == filter ? brandInk : line,
                         ),
-                    ],
-                  ),
-                ],
-              ),
+                        labelPadding: const EdgeInsets.symmetric(horizontal: 5),
+                        labelStyle: TextStyle(
+                          color: genre == filter ? Colors.white : brandInk,
+                        ),
+                        materialTapTargetSize: MaterialTapTargetSize.padded,
+                        onSelected: _importing
+                            ? null
+                            : (_) {
+                                _catalogFocus.unfocus();
+                                _resetCatalogScroll();
+                                setState(() => _catalogGenre = filter);
+                              },
+                      ),
+                  ],
+                ),
+              ],
             ),
           ),
+        ),
         if (_catalogRetry case final retry?)
           SliverToBoxAdapter(
             child: ListTile(
@@ -1314,12 +1301,7 @@ class _SourceSearchState extends State<_SourceSearch> {
           )
         else
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              16,
-              widget.cafeRecommendations ? 14 : 0,
-              16,
-              12,
-            ),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             sliver: SliverList.builder(
               itemCount: entries.length,
               itemBuilder: (_, index) {

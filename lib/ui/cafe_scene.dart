@@ -10,6 +10,8 @@ import '../cafe/cafe_camera.dart';
 import '../cafe/cafe_home.dart';
 import '../cafe/cafe_atmosphere.dart';
 import '../cafe/cafe_materials.dart';
+import '../cafe/cafe_sign_atlas.dart';
+import '../source/cafe_recommended_books.dart';
 import '../cafe/cafe_watercolor.dart';
 import '../cafe/cafe_renderer.dart';
 import '../cafe/cafe_gpu_stub.dart'
@@ -616,7 +618,10 @@ class _CafeSceneState extends State<CafeScene>
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      title.paint(canvas, Offset((768 - title.width) / 2, row * 336 + 65));
+      title.paint(
+        canvas,
+        Offset((768 - title.width) / 2, row * CafeSignAtlas.rowHeight + 65),
+      );
       final caption = TextPainter(
         text: TextSpan(
           text: captions[row],
@@ -630,12 +635,50 @@ class _CafeSceneState extends State<CafeScene>
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      caption.paint(canvas, Offset((768 - caption.width) / 2, row * 336 + 218));
+      caption.paint(
+        canvas,
+        Offset((768 - caption.width) / 2, row * CafeSignAtlas.rowHeight + 218),
+      );
       title.dispose();
       caption.dispose();
     }
+    for (final (index, book) in cafeRecommendedBooks.indexed) {
+      final label = CafeSignAtlas.bookLabel(index);
+      canvas.drawRect(label, Paint()..color = const Color(0xfff0e3c6));
+      canvas.drawRect(
+        label.deflate(5),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..color = const Color(0xffaf9469),
+      );
+      final title = TextPainter(
+        text: TextSpan(
+          text: book.title,
+          style: const TextStyle(
+            fontFamily: appFontFamily,
+            fontFamilyFallback: appFontFallback,
+            fontSize: 23,
+            height: 1.12,
+            color: Color(0xff382619),
+          ),
+        ),
+        textAlign: TextAlign.center,
+        maxLines: 2,
+        ellipsis: '…',
+        textDirection: TextDirection.ltr,
+      )..layout(minWidth: label.width - 20, maxWidth: label.width - 20);
+      title.paint(
+        canvas,
+        Offset(label.left + 10, label.center.dy - title.height / 2),
+      );
+      title.dispose();
+    }
     final picture = recorder.endRecording();
-    final image = await picture.toImage(768, 1680);
+    final image = await picture.toImage(
+      CafeSignAtlas.width,
+      CafeSignAtlas.height,
+    );
     picture.dispose();
     return image;
   }

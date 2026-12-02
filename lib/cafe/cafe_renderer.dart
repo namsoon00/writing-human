@@ -8,6 +8,7 @@ import 'cafe_avatar.dart';
 import 'cafe_camera.dart';
 import 'cafe_world.dart';
 import 'cafe_visit.dart';
+import 'cafe_sign_atlas.dart';
 import 'cafe_atmosphere.dart';
 
 part 'cafe_depth_order.dart';
@@ -627,7 +628,10 @@ class CafeRenderer extends CustomPainter {
         u = delta.dot(edgeU) / edgeU.dot(edgeU) * (image.width - 1);
         v = (1 - delta.dot(edgeV) / edgeV.dot(edgeV)) * (image.height - 1);
         if (face.sign) {
-          v = (face.signRow + v / (image.height - 1)) * image.height / 5;
+          v =
+              (face.signRow + v / (image.height - 1)) *
+              image.height /
+              CafeSignAtlas.rows;
         }
       }
       vertices.add(_Vertex(p, u, v, _light(face, i, image != null, specular)));

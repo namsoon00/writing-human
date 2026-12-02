@@ -18,6 +18,8 @@ import 'cafe_scene.dart';
 import 'cafe_character_picker.dart';
 import 'cafe_desk.dart';
 import 'cafe_reading.dart';
+import 'cafe_recommendation_shelf.dart';
+import '../source/cafe_recommended_books.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
 
@@ -75,11 +77,7 @@ class CafeScreen extends StatefulWidget {
   final bool deskBookmark;
   final String deskWriting;
   final int deskInk;
-  final Future<CafeSentence?> Function(
-    BuildContext, {
-    required bool recommendations,
-  })?
-  onChooseDeskBook;
+  final Future<CafeSentence?> Function(BuildContext)? onChooseDeskBook;
   final Future<CafeDeskPen?> Function(BuildContext, CafeDeskPen)?
   onChooseDeskPen;
   final bool showWritingReturn;
@@ -102,7 +100,7 @@ class _CafeScreenState extends State<CafeScreen> {
     final chosen = _deskSentence;
     return chosen == null
         ? widget.preparedOriginal
-        : (title: '원문', text: chosen.text, citation: chosen.citation);
+        : (title: chosen.topic, text: chosen.text, citation: chosen.citation);
   }
 
   late final moment = widget.moment ?? DateTime.now();
@@ -842,11 +840,9 @@ class _CafeScreenState extends State<CafeScreen> {
     view.stand();
   }
 
-  Future<void> _chooseDeskItem({
-    required bool book,
-    bool recommendations = false,
-  }) async {
-    if (dialogOpen || !await _putDown() || !mounted || dialogOpen) return;
+  Future<void> _chooseDeskItem({required bool book}) async {
+    if (dialogOpen || !await _putDown()) return;
+    if (!mounted || dialogOpen) return;
     view.inspect(null);
     setState(() {
       dialogOpen = true;
@@ -854,10 +850,7 @@ class _CafeScreenState extends State<CafeScreen> {
     });
     try {
       if (book) {
-        final chosen = await widget.onChooseDeskBook?.call(
-          context,
-          recommendations: recommendations,
-        );
+        final chosen = await widget.onChooseDeskBook?.call(context);
         if (mounted && chosen != null) {
           setState(() {
             _deskSentence = chosen;
@@ -912,6 +905,10 @@ class _CafeScreenState extends State<CafeScreen> {
         unawaited(_chooseDeskItem(book: true));
         return true;
       }
+    }
+    if (cafeRecommendedBookForObject(id) case final recommended?) {
+      unawaited(_recommendations(book: recommended));
+      return true;
     }
     if (id == 'sound.musicbox') {
       if ((object.pivot - view.camera.position).length > 2.5) {
@@ -1177,11 +1174,7 @@ class _CafeScreenState extends State<CafeScreen> {
     if (id == null || view.using) return;
     if (!view.heldBookOpen && !await _gesture(id, CafeUseKind.open)) return;
     if (!mounted) return;
-    if (id.startsWith('shelf.recommendations')) {
-      await _recommendations();
-    } else {
-      await _chooseBook();
-    }
+    await _chooseBook();
   }
 
   Future<bool> _moveChair(String id, {required bool push}) async {
@@ -2215,8 +2208,36 @@ class _CafeScreenState extends State<CafeScreen> {
     }
   }
 
-  Future<void> _recommendations() =>
-      _chooseDeskItem(book: true, recommendations: true);
+  Future<void> _recommendations({CafeRecommendedBook? book}) async {
+    if (dialogOpen || !await _putDown()) return;
+    if (!mounted || dialogOpen) return;
+    view.inspect(null);
+    setState(() {
+      dialogOpen = true;
+      _readingAtCafe = true;
+    });
+    try {
+      final chosen = book == null
+          ? await showCafeRecommendationShelf(context)
+          : await openCafeRecommendedBook(context, book, backLabel: '카페로 돌아가기');
+      if (chosen == null || !mounted) return;
+      setState(() {
+        _deskSentence = chosen;
+        _dailySeat = null;
+        calmHint = null;
+      });
+      if (view.seat == null && !view.visit(CafeTarget.window)) {
+        setState(() => calmHint = '창가 자리에 앉으면 고른 구절을 펼쳐요.');
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          dialogOpen = false;
+          _readingAtCafe = false;
+        });
+      }
+    }
+  }
 
   bool get _canChooseCharacter =>
       !roomLoading &&

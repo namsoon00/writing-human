@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../source/catalog_bookmark.dart';
 import '../source/catalog_full_work.dart';
+import 'cafe_reading.dart';
 import 'catalog_reading_layout.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
@@ -25,9 +26,12 @@ class CatalogFullWorkPage extends StatefulWidget {
     this.bookmarks = const CatalogBookmarkStore(),
     this.onCollect,
     this.collectLabel = '원문만 담기',
+    this.backLabel = '읽던 대목으로 돌아가기',
+    this.cafeCover,
   });
 
-  final String title, author, collectLabel;
+  final String title, author, collectLabel, backLabel;
+  final int? cafeCover;
   final CatalogFullWork work;
   final CatalogBookmarkStore bookmarks;
   final Future<bool?> Function(String text, String citation)? onCollect;
@@ -700,7 +704,9 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
         .merge(theme.bodyLarge)
         .copyWith(color: ink, fontSize: _fontSize, height: 1.75);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: PaperLayout.pageGutter),
+      padding: EdgeInsets.symmetric(
+        horizontal: widget.cafeCover == null ? PaperLayout.pageGutter : 0,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -835,39 +841,49 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !_saving,
-    child: PaperPanel(
-      header: PaperPanelHeader(
-        widget.title,
-        backLabel: '읽던 대목으로 돌아가기',
-        allowWritingReturn: false,
-        canClose: !_saving,
-      ),
-      child: FutureBuilder<List<FullWorkChapter>>(
-        future: _edition,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          final chapters = snapshot.data;
-          if (chapters == null || chapters.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('작품 전체를 불러오지 못했어요.'),
-                  TextButton(
-                    onPressed: () => setState(() => _edition = _loadEdition()),
-                    child: const Text('다시 불러오기'),
-                  ),
-                ],
-              ),
-            );
-          }
-          return _reader(chapters);
-        },
-      ),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final header = PaperPanelHeader(
+      widget.title,
+      backLabel: widget.backLabel,
+      allowWritingReturn: false,
+      canClose: !_saving,
+    );
+    final reader = FutureBuilder<List<FullWorkChapter>>(
+      future: _edition,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final chapters = snapshot.data;
+        if (chapters == null || chapters.isEmpty) {
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('작품 전체를 불러오지 못했어요.'),
+                TextButton(
+                  onPressed: () => setState(() => _edition = _loadEdition()),
+                  child: const Text('다시 불러오기'),
+                ),
+              ],
+            ),
+          );
+        }
+        return _reader(chapters);
+      },
+    );
+    final cover = widget.cafeCover;
+    return PopScope(
+      canPop: !_saving,
+      child: cover == null
+          ? PaperPanel(header: header, child: reader)
+          : CafeReadingTable(
+              showRoom: false,
+              fromNotebook: true,
+              deskCoverIndex: cover,
+              header: header,
+              child: reader,
+            ),
+    );
+  }
 }

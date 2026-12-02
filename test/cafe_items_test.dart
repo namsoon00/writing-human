@@ -5,13 +5,54 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
 import 'package:writing_human/cafe/cafe_renderer.dart';
+import 'package:writing_human/cafe/cafe_sign_atlas.dart';
 import 'package:writing_human/cafe/cafe_space.dart';
 import 'package:writing_human/cafe/cafe_view_controller.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/cafe/cafe_world.dart';
+import 'package:writing_human/source/cafe_recommended_books.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'Each recommended shelf volume links to a complete bundled edition',
+    () async {
+      final world = CafeWorld();
+      final volumes = world.objects.keys.where(
+        (id) => cafeRecommendedBookForObject(id) != null,
+      );
+      expect(volumes, hasLength(17));
+      final keys = <String>{};
+      for (final id in volumes) {
+        final book = cafeRecommendedBookForObject(id)!;
+        expect(keys.add(book.key), isTrue);
+        final coverTitle = world
+            .facesForObject(id)
+            .where((face) => face.part == 'recommended-book-title');
+        expect(coverTitle, isNotEmpty);
+        expect(
+          coverTitle
+              .expand((face) => face.textureCoordinates!)
+              .every(
+                (point) =>
+                    point.dy >= (CafeSignAtlas.rows - 1) / CafeSignAtlas.rows,
+              ),
+          isTrue,
+        );
+        final chapters = await book.edition.load();
+        expect(chapters, isNotEmpty, reason: book.title);
+        expect(
+          chapters.every((chapter) => chapter.paragraphs.isNotEmpty),
+          isTrue,
+          reason: book.title,
+        );
+        expect(book.editionLabel, matches(r'^(한국어|영어|독일어) (원문|번역)$'));
+      }
+      final novel = cafeRecommendedBookForObject('shelf.recommendations.1.0')!;
+      expect(await novel.edition.load(), hasLength(greaterThan(1)));
+    },
+  );
 
   test('Quiet room props and garden lanterns have independent states', () {
     const pond = 'lamp.yard.pond';

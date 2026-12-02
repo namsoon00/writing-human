@@ -17,7 +17,7 @@ enum CafeTarget {
   shared('큰 책상', '앉기'),
   quiet('안쪽 자리', '앉기'),
   bookshelf('나의 책장', '펼칠 책 고르기'),
-  recommendations('추천 서가', '문장 살펴보기'),
+  recommendations('추천 서가', '책 펼쳐 읽기'),
   stationery('펜과 노트', '쓰기 도구 살펴보기'),
   windowMiddle('가운데 창가', '앉기'),
   windowRear('안쪽 창가', '앉기'),

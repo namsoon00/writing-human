@@ -35,12 +35,14 @@ class CafeReadingTable extends StatelessWidget {
     required this.child,
     this.shelf = false,
     this.fromNotebook = false,
+    this.deskCoverIndex = 1,
     this.maxHeight,
   });
 
   final bool showRoom, shelf, fromNotebook;
   final Widget header, child;
   final double? maxHeight;
+  final int deskCoverIndex;
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +60,7 @@ class CafeReadingTable extends StatelessWidget {
               key: const ValueKey('cafe-original-book'),
               atDesk: true,
               deskCloseUp: shortView,
-              coverIndex: 1,
+              coverIndex: deskCoverIndex,
               color: const Color(0xffede1c9),
               grainOpacity: .24,
               child: Padding(padding: margins, child: child),

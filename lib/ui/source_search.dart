@@ -300,7 +300,25 @@ typedef _CatalogNovel = ({
   String citation,
   Future<List<NovelPassage>> Function() load,
   CatalogFullWork? fullWork,
+  Uri? outsideFullText,
+  bool opensExternalEdition,
 });
+
+final _littlePrinceEdition = Uri.https(
+  'books.google.com',
+  '/books/about/Le_Petit_Prince.html',
+  {'id': 'OYNOgPTtXF4C'},
+);
+final _chisukEdition = Uri.https(
+  'gongu.copyright.or.kr',
+  '/gongu/wrt/wrt/view.do',
+  {'wrtSn': '9001399', 'menuNo': '200150'},
+);
+final _littlePrinceManuscript = Uri.https(
+  'www.themorgan.org',
+  '/collection/little-prince',
+  {'page': '1'},
+);
 
 enum _ShelfGenre {
   poem('시'),
@@ -516,7 +534,7 @@ class _SourceSearchState extends State<_SourceSearch> {
     _catalogFocus.unfocus();
     setState(() {
       _novel = novel;
-      _passages = novel.load();
+      _passages = novel.opensExternalEdition ? null : novel.load();
       _passageIndex = 0;
       _passageSaveFailed = false;
       _workSaveError = null;
@@ -600,8 +618,16 @@ class _SourceSearchState extends State<_SourceSearch> {
   Widget _fullWorkButton(_CatalogNovel novel, CatalogFullWork work) =>
       TextButton(
         onPressed: _importing ? null : () => _openFullWork(novel, work),
-        child: const Text('작품 전체 보기'),
+        child: Text(switch (work.language) {
+          final language? => '$language 원문 전체 보기',
+          null => '작품 전체 보기',
+        }),
       );
+
+  Widget _outsideFullTextButton(Uri url) => TextButton(
+    onPressed: _importing ? null : () => _openEditionLink(url),
+    child: const Text('공유마당에서 전문 보기'),
+  );
 
   Widget _novelReading(
     _CatalogNovel novel,
@@ -622,7 +648,10 @@ class _SourceSearchState extends State<_SourceSearch> {
                 onPressed: () => _showNovel(novel),
                 child: const Text('다시 불러오기'),
               ),
-              if (novel.fullWork case final work?) _fullWorkButton(novel, work),
+              if (novel.fullWork case final work?)
+                _fullWorkButton(novel, work)
+              else if (novel.outsideFullText case final url?)
+                _outsideFullTextButton(url),
             ],
           ),
         );
@@ -728,7 +757,9 @@ class _SourceSearchState extends State<_SourceSearch> {
                   alignment: WrapAlignment.end,
                   children: [
                     if (novel.fullWork case final work?)
-                      _fullWorkButton(novel, work),
+                      _fullWorkButton(novel, work)
+                    else if (novel.outsideFullText case final url?)
+                      _outsideFullTextButton(url),
                     if (widget.onCatalogSave != null)
                       TextButton(
                         onPressed: _importing
@@ -770,7 +801,27 @@ class _SourceSearchState extends State<_SourceSearch> {
     citation: work.citation,
     load: () async => worldShelfPassages(work),
     fullWork: CatalogFullWork.world(work.key),
+    outsideFullText: null,
+    opensExternalEdition: work.readingNote,
   ));
+
+  Widget _littlePrinceReading(_CatalogNovel novel) => ListView(
+    padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+    children: [
+      Text(novel.author, style: const TextStyle(color: muted)),
+      const SizedBox(height: 16),
+      CatalogWorkRow(
+        title: '프랑스어 원문 미리 읽기',
+        subtitle: '갈리마르 전자책 · Google Books',
+        onTap: () => _openEditionLink(_littlePrinceEdition),
+      ),
+      CatalogWorkRow(
+        title: '프랑스어 원고와 삽화',
+        subtitle: '모건 도서관 · 작가가 남긴 초고와 그림',
+        onTap: () => _openEditionLink(_littlePrinceManuscript),
+      ),
+    ],
+  );
 
   void _openCatalogWork(WikisourceWork work) {
     if (representativeKoreanPreview(work.pageId) != null) {
@@ -785,6 +836,8 @@ class _SourceSearchState extends State<_SourceSearch> {
         author: work.author,
         citation: '${work.citation} · 발췌',
         fullWork: CatalogFullWork.korean(work, loadParagraphs),
+        outsideFullText: work.pageId == 17185 ? _chisukEdition : null,
+        opensExternalEdition: false,
         load: () async {
           final paragraphs = await loadParagraphs();
           return paragraphs == null
@@ -893,10 +946,12 @@ class _SourceSearchState extends State<_SourceSearch> {
   String _saveError({required bool startWriting}) =>
       startWriting ? '필사 쪽을 저장하지 못했어요. 다시 눌러 주세요.' : '원문을 담지 못했어요. 다시 눌러 주세요.';
 
-  Future<void> _openEdition(WikisourceWork work) async {
+  Future<void> _openEdition(WikisourceWork work) => _openEditionLink(work.url);
+
+  Future<void> _openEditionLink(Uri url) async {
     var opened = false;
     try {
-      opened = await launchUrl(work.url, mode: LaunchMode.externalApplication);
+      opened = await launchUrl(url, mode: LaunchMode.externalApplication);
     } on Exception {
       // Leave the current work open when the system cannot launch its source.
     }
@@ -1257,17 +1312,18 @@ class _SourceSearchState extends State<_SourceSearch> {
               itemBuilder: (_, index) {
                 final entry = entries[index];
                 if (entry is ShelfWorldWork) {
+                  final language = CatalogFullWork.originalLanguage(entry.key);
                   return _workTile(
                     key: ValueKey(entry.key),
                     title: entry.title,
-                    excerpt: entry.passage.text,
+                    excerpt: entry.readingNote ? null : entry.passage.text,
                     illustration: passageIllustration(
                       entry.passage.text,
                       entry.passageCitation,
                     ),
                     subtitle: entry.readingNote
-                        ? '${entry.author} · 세계문학 · 감상 글'
-                        : '${entry.author} · 세계문학',
+                        ? '${entry.author} · 프랑스어 판본'
+                        : '${entry.author} · ${language == null ? '세계문학' : '$language 원문'}',
                     onTap: _importing ? null : () => _openWorldWork(entry),
                   );
                 }
@@ -1336,15 +1392,19 @@ class _SourceSearchState extends State<_SourceSearch> {
     final preview = _preview;
     final hasHits = _results.any((entry) => entry.$2?.isNotEmpty ?? false);
     final atDetails = selected != null || novel != null;
+    final externalEdition = novel?.opensExternalEdition ?? false;
     final passagePage =
         !widget.forDesk &&
-        (novel != null || (_readingCatalog && preview != null));
+        ((novel != null && !externalEdition) ||
+            (_readingCatalog && preview != null));
     final hasResultsParent =
         atDetails &&
         widget.initialWork == null &&
         widget.initialWorldWork == null;
     final title = novel != null
-        ? (widget.onCatalogSave == null ? '필사할 구절' : novel.title)
+        ? (externalEdition || widget.onCatalogSave != null
+              ? novel.title
+              : '필사할 구절')
         : selected == null
         ? (widget.forDesk ? _shelfTitle : '원문 찾기')
         : widget.forDesk || _readingCatalog
@@ -1408,7 +1468,11 @@ class _SourceSearchState extends State<_SourceSearch> {
             children: [
               if (!widget.forDesk) header,
               if (novel != null)
-                Expanded(child: _novelReading(novel))
+                Expanded(
+                  child: externalEdition
+                      ? _littlePrinceReading(novel)
+                      : _novelReading(novel),
+                )
               else if (selected != null)
                 Expanded(
                   child: preview == null

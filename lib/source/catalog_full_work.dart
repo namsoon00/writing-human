@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'wikisource_preview.dart';
 import 'work_illustrations.dart';
 
+part 'catalog_original_editions.dart';
+
 class FullWorkChapter {
   const FullWorkChapter(
     this.title,
@@ -19,12 +21,24 @@ class FullWorkChapter {
 }
 
 class CatalogFullWork {
-  const CatalogFullWork(this.citation, this.source, this.load, {this.license});
+  const CatalogFullWork(
+    this.citation,
+    this.source,
+    this.load, {
+    this.license,
+    this.language,
+    this.otherVolumes = const [],
+  });
 
   final String citation;
   final Uri source;
   final Future<List<FullWorkChapter>> Function() load;
   final Uri? license;
+  final String? language;
+  final List<(String, Uri)> otherVolumes;
+
+  static String? originalLanguage(String key) =>
+      _originalEditions[key]?.language;
 
   static CatalogFullWork? korean(
     WikisourceWork work,
@@ -60,6 +74,18 @@ class CatalogFullWork {
         () => _loadEdition('last-leaf'),
       );
     }
+    if (_originalEditions[key] case final original?) {
+      return CatalogFullWork(
+        '${original.language} 원문 · ${original.credit}',
+        Uri.parse(original.link),
+        () => _loadEdition('original-${original.asset}'),
+        language: original.language,
+        otherVolumes: [
+          if (key == 'world-heidi')
+            ('2부 판본 열기', Uri.https('www.gutenberg.org', '/ebooks/7512')),
+        ],
+      );
+    }
     final id = _worldEditions[key];
     if (id == null) return null;
     return CatalogFullWork(
@@ -76,6 +102,8 @@ class CatalogFullWork {
         .map((entry) {
           final (index, item) = entry;
           final chapter = item as Map<String, dynamic>;
+          final artByParagraph =
+              chapter['illustrations'] as Map<String, dynamic>?;
           return FullWorkChapter(
             chapter['title'] as String,
             List<String>.from(chapter['paragraphs'] as List<dynamic>),
@@ -83,6 +111,9 @@ class CatalogFullWork {
               for (final (chapter, paragraph, art)
                   in _worldScenes[asset] ?? const <(int, int, String)>[])
                 if (chapter == index) paragraph: 'assets/images/$art.webp',
+              if (artByParagraph != null)
+                for (final MapEntry(:key, :value) in artByParagraph.entries)
+                  int.parse(key): 'assets/images/$value',
             },
           );
         })

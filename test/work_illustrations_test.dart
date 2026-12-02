@@ -303,6 +303,26 @@ void main() {
       expect(artwork(tile), endsWith(file));
     }
 
+    await tester.tap(find.byKey(const ValueKey('shorts-novel-secret-garden')));
+    await tester.pumpAndSettle();
+    final englishEdition = find.text('영어 원문 전체 보기');
+    expect(englishEdition.hitTestable(), findsOneWidget);
+    final reader = find.byKey(const ValueKey('full-work-page'));
+    await tester.runAsync(() async {
+      await tester.tap(englishEdition);
+      await tester.pump();
+      for (var frame = 0; frame < 100 && reader.evaluate().isEmpty; frame++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await tester.pump(const Duration(milliseconds: 30));
+      }
+    });
+    await tester.pumpAndSettle();
+    expect(find.textContaining('When Mary Lennox'), findsOneWidget);
+    await tester.tap(find.byTooltip('읽던 대목으로 돌아가기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('작품 목록'));
+    await tester.pumpAndSettle();
+
     await tester.enterText(query, '이상한 나라의 앨리스');
     await tester.pumpAndSettle();
     final alice = find.byKey(const ValueKey('translated-novel-23000'));
@@ -337,26 +357,17 @@ void main() {
     final prince = find.byKey(const ValueKey('world-the-little-prince'));
     expect(prince, findsOneWidget);
     expect(artwork(prince), endsWith('world-shelf-the-little-prince.webp'));
-    expect(find.textContaining('세계문학 · 감상 글'), findsOneWidget);
+    expect(find.textContaining('프랑스어 판본'), findsOneWidget);
     await tester.tap(prince);
     await tester.pumpAndSettle();
-    expect(find.text('기다리며 가까워지는 일'), findsOneWidget);
-    final attribution = find.text('판본과 출처');
-    await tester.scrollUntilVisible(
-      attribution,
-      180,
-      scrollable: find.descendant(
-        of: find.byKey(const ValueKey('catalog-novel-passages')),
-        matching: find.byType(Scrollable),
-      ),
-    );
-    await tester.tap(attribution);
+    expect(find.text('프랑스어 원문 미리 읽기'), findsOneWidget);
+    expect(find.text('프랑스어 원고와 삽화'), findsOneWidget);
+    expect(find.text('기다리며 가까워지는 일'), findsNothing);
+    expect(find.text('필사하기'), findsNothing);
+    await tester.tap(find.byTooltip('작품 목록'));
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<SelectableText>(find.byType(SelectableText)).data,
-      contains('생텍쥐페리 · 쓰는 인간 감상 글'),
-    );
-    expect(find.text('필사하기').hitTestable(), findsOneWidget);
+    expect(prince, findsOneWidget);
+    expect(tester.widget<TextField>(query).controller?.text, '생텍쥐페리');
     expect(store.writes, 0);
   });
 }

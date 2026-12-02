@@ -68,6 +68,67 @@ void main() {
     expect(CatalogFullWork.world('world-the-little-prince'), isNull);
   });
 
+  test(
+    'Every original-language shelf edition reaches its last chapter',
+    () async {
+      const endings = {
+        'shorts-novel-secret-garden': (27, 'Master Colin!'),
+        'world-happy-prince': (1, 'shall praise me'),
+        'world-anne-of-green-gables': (38, 'whispered Anne softly'),
+        'world-i-am-a-cat': (11, 'ありがたいありがたい'),
+        'world-what-men-live-by': (12, 'кроме семейных, не было'),
+        'world-eighty-days': (37, 'le Tour du Monde?'),
+        'world-metamorphosis': (3, 'ihren jungen Körper dehnte'),
+        'world-gift-of-the-magi': (1, 'They are the magi.'),
+        'world-daddy-long-legs': (2, 'know how?'),
+        'world-heidi': (23, 'was er an uns getan hat'),
+        'world-snow-queen': (7, 'velsignede Sommer'),
+        'world-night-on-the-galactic-railroad': (9, '街の方へ走りました'),
+        'world-hometown-lu-xun': (1, '也便成了路'),
+        'world-pinocchio': (36, 'un ragazzino perbene'),
+        'world-the-last-lesson': (1, 'allez-vous-en.'),
+      };
+      expect(
+        representativeWorldWorks
+            .where((work) => CatalogFullWork.originalLanguage(work.key) != null)
+            .map((work) => work.key),
+        unorderedEquals(endings.keys),
+      );
+      var illustrations = 0;
+      final sources = <Uri>{};
+      for (final MapEntry(key: key, value: (chapterCount, lastLine))
+          in endings.entries) {
+        final work = CatalogFullWork.world(key)!;
+        expect(work.citation, startsWith('${work.language} 원문'));
+        expect(sources.add(work.source), isTrue, reason: key);
+        final chapters = await work.load();
+        expect(chapters, hasLength(chapterCount), reason: key);
+        final end = chapters.last.paragraphs.reversed.take(2).join(' ');
+        expect(end, contains(lastLine), reason: key);
+        var workIllustrations = 0;
+        for (final chapter in chapters) {
+          expect(chapter.paragraphs, isNotEmpty, reason: key);
+          for (final MapEntry(key: index, value: asset)
+              in chapter.illustrations.entries) {
+            expect(index, inInclusiveRange(0, chapter.paragraphs.length - 1));
+            expect(
+              (await rootBundle.load(asset)).lengthInBytes,
+              greaterThan(0),
+            );
+            workIllustrations++;
+          }
+        }
+        expect(workIllustrations, greaterThan(0), reason: key);
+        illustrations += workIllustrations;
+      }
+      expect(illustrations, greaterThanOrEqualTo(25));
+      expect(
+        CatalogFullWork.world('world-heidi')!.otherVolumes.single.$2.path,
+        '/ebooks/7512',
+      );
+    },
+  );
+
   test('The illustration keeps the end of its scene on the same page', () {
     final text = List.generate(17, (i) => '장면의 ${i + 1}번째 줄').join('\n');
     final chapter = FullWorkChapter(

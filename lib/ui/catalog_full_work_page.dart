@@ -674,6 +674,11 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                     onPressed: () => _openSource(widget.work.source),
                     child: const Text('출처 열기'),
                   ),
+                  for (final (label, source) in widget.work.otherVolumes)
+                    TextButton(
+                      onPressed: () => _openSource(source),
+                      child: Text(label),
+                    ),
                   if (widget.work.license case final license?)
                     TextButton(
                       onPressed: () => _openSource(license),

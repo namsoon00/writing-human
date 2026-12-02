@@ -21,6 +21,7 @@ class CafeSkeleton {
   CafeSkeleton(this.avatar);
   final CafeAvatar avatar;
   static const thigh = .203, shin = .203;
+  static const _standingFootOffset = .073;
   static const _bareFootRadii = CafePoint(.036, .026, .073);
   late final fold = CafeBody.ease(avatar.meditation);
   late final seated = CafeBody.ease(avatar.seated);
@@ -48,7 +49,7 @@ class CafeSkeleton {
     for (final side in [-1.0, 1.0]) {
       final (:z, :lift, :pitch) = side < 0 ? steps.left : steps.right;
       final hip = _hipOffset(side);
-      final dx = side * .081 - hip.x, dz = z - hip.z;
+      final dx = side * _standingFootOffset - hip.x, dz = z - hip.z;
       const reach = thigh + shin - .002;
       final limit =
           footSupport(bareFeet, pitch, 0) +
@@ -206,7 +207,7 @@ class CafeSkeleton {
     final roll = -side * .86 * t;
     final footHeight = footSupport(bareFeet, pitch, roll);
     final hip = _hipOffset(side) + CafePoint(0, hipHeight + bob, 0);
-    var ankle = CafePoint(side * .081, footHeight + lift, z);
+    var ankle = CafePoint(side * _standingFootOffset, footHeight + lift, z);
     ankle = CafePoint.lerp(
       ankle,
       CafePoint(

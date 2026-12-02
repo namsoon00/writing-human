@@ -169,19 +169,18 @@ extension _CozyAvatar on CafeAvatar {
   }
 
   void _cozyArm(_AvatarMesh mesh, double s) {
-    // At heel strike, the shoulder and wrist on that side trail the foot.
-    // The hand follows the shoulder with a small lag as the weight transfers.
-    final wristSwing =
-        CafeRecordedMotion.wrist(skeleton._cycle, s) * skeleton.moving;
-    final swing = wristSwing / .054;
+    // Keep the recorded counter-swing, scaled to the shorter step.
+    final moving = skeleton.moving;
+    final wristSwing = CafeRecordedMotion.wrist(skeleton._cycle, s) * .64;
+    final swing = wristSwing * moving;
     final shoulder =
-        skeleton.torsoPoint(CafePoint(s * .163, .815, wristSwing * .18)) -
+        skeleton.torsoPoint(CafePoint(s * .163, .815, swing * .18)) -
         CafePoint(0, .02 * skeleton.fold, 0);
     var wrist = skeleton.torsoPoint(
       CafePoint(
-        s * (.188 - .006 * skeleton.moving),
-        .484 - .010 * skeleton.moving + .009 * swing * swing,
-        -.012 + wristSwing,
+        s * (.188 - .012 * moving),
+        .484 + (-.016 + 1.6 * wristSwing * wristSwing) * moving,
+        -.012 + swing,
       ),
     );
     final frame = use, obj = object;
@@ -289,9 +288,9 @@ extension _CozyAvatar on CafeAvatar {
       .19,
       .165,
       CafePoint(
-        s * (.12 - .03 * skeleton.moving + .38 * skeleton.desk * (1 - reach)),
+        s * (.12 - .075 * moving + .38 * skeleton.desk * (1 - reach)),
         -.35,
-        .045 + .05 * skeleton.moving,
+        .045 + .10 * moving,
       ),
     );
     final sleeveStart =

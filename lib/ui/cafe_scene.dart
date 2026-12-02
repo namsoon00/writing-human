@@ -128,7 +128,7 @@ class _CafeSceneState extends State<CafeScene>
     final now = elapsed.inMicroseconds / 1000000,
         dt = (now - keyElapsed).clamp(.001, .04);
     keyElapsed = now;
-    keySpeed = math.min(CafeBody.walkSpeed, keySpeed + dt * .95);
+    keySpeed = math.min(CafeBody.walkSpeed, keySpeed + dt * 1.15);
     bool held(LogicalKeyboardKey a, [LogicalKeyboardKey? b]) =>
         heldKeys.contains(a) || (b != null && heldKeys.contains(b));
     final side =
@@ -784,7 +784,7 @@ class _CafeSceneState extends State<CafeScene>
           );
           final motion = CafeWalkJourney(
             route,
-            speed: c.strolling ? CafeBody.strollSpeed : CafeBody.walkSpeed,
+            speed: c.targetWalkSpeed,
             velocity: velocity,
           );
           travelMotion = motion;

@@ -164,6 +164,8 @@ class CafeViewController extends ChangeNotifier {
   double walkSpeed = 0, _gait = 0;
   CafePoint _walkVelocity = const CafePoint(0, 0, 0);
   CafePoint get walkVelocity => _walkVelocity;
+  double get targetWalkSpeed =>
+      strolling ? CafeBody.strollSpeed : CafeBody.walkSpeed;
   double settleFrom = 0, settleProgress = 1;
   int settleRequest = 0;
   static const _stepBlendSeconds = .22;
@@ -376,7 +378,7 @@ class CafeViewController extends ChangeNotifier {
     _walkVelocity = walking
         ? horizontalDelta * (1 / dt)
         : const CafePoint(0, 0, 0);
-    final target = (walkSpeed / CafeBody.walkSpeed).clamp(0.0, 1.0);
+    final target = (walkSpeed / targetWalkSpeed).clamp(0.0, 1.0);
     if (walking && horizontal > .00001) {
       final targetYaw = math.atan2(delta.x, -delta.z);
       final turn = (targetYaw - bodyYaw + math.pi) % (2 * math.pi) - math.pi;

@@ -10,12 +10,12 @@ class CafeWalkTiming {
     double distance, {
     double speed = CafeBody.walkSpeed,
     double initialSpeed = 0,
+    double rampSeconds = .46,
   }) {
     if (distance <= 0) return const CafeWalkTiming._(0, 0, 0, 0, 0, 0);
-    const ramp = .65;
     final from = initialSpeed.clamp(0.0, speed);
-    final duration = distance / speed + ramp;
-    final restRamp = math.min(ramp, duration / 2);
+    final duration = distance / speed + rampSeconds;
+    final restRamp = math.min(rampSeconds, duration / 2);
     final peak = math.max(from, distance / (duration - restRamp));
     final start = restRamp * (1 - from / peak);
     final rampDistance = ((from + peak) * start + peak * restRamp) / 2;
@@ -96,7 +96,8 @@ class CafeWalkJourney {
       }
       final timing = CafeWalkTiming(
         distance,
-        speed: speed,
+        speed: walking ? speed : .55,
+        rampSeconds: walking ? .46 : .65,
         initialSpeed: first == 0 && walking ? initialSpeed : 0,
       );
       _stages.add((

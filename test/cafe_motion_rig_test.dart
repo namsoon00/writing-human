@@ -54,7 +54,10 @@ void main() {
 
         final frontSide = phase == 0 ? 1.0 : -1.0;
         expect(actor.skeleton.legs[frontSide > 0 ? 1 : 0].ankle.z, lessThan(0));
-        expect(palmZ(frontSide) - palmZ(-frontSide), greaterThan(.07));
+        expect(
+          palmZ(frontSide) - palmZ(-frontSide),
+          inInclusiveRange(.04, .09),
+        );
       }
     },
   );
@@ -140,7 +143,10 @@ void main() {
           stride: 1,
           barefoot: barefoot,
         );
-        for (final leg in avatar.skeleton.legs) {
+        final [left, right] = avatar.skeleton.legs;
+        expect(right.ankle.x - left.ankle.x, closeTo(.146, .002));
+        expect((right.ankle.z - left.ankle.z).abs(), lessThan(.25));
+        for (final leg in [left, right]) {
           final thigh = (leg.knee - leg.hip).normalized;
           final shin = (leg.ankle - leg.knee).normalized;
           final angle = math.acos(thigh.dot(shin).clamp(-1.0, 1.0));
@@ -222,11 +228,15 @@ void main() {
     expect(c.bodyYaw, yaw);
   });
   test(
-    'Slow cadence has fixed bones throughout folding and every footfall',
+    'Compact steps still keep fixed bones throughout folding and every footfall',
     () {
       expect(
         CafeBody.walkSpeed / CafeBody.gaitLength * 120,
-        inInclusiveRange(95, 120),
+        inInclusiveRange(130, 150),
+      );
+      expect(
+        CafeBody.strollSpeed / CafeBody.gaitLength * 120,
+        inInclusiveRange(115, 138),
       );
       for (var i = 0; i <= 30; i++) {
         final fold = i / 30;

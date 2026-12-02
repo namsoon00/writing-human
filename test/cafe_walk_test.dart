@@ -56,6 +56,11 @@ void main() {
   test(
     'Speed ramps from rest, stays bounded, and reaches the exact destination',
     () {
+      expect(CafeWalkTiming(5).seconds, lessThan(8.4));
+      expect(
+        CafeWalkTiming(5, speed: CafeBody.strollSpeed).seconds,
+        lessThan(9.2),
+      );
       for (final distance in [.02, .3, 1.0, 8.0, 15.0]) {
         final timing = CafeWalkTiming(distance);
         double last = 0, peak = 0;

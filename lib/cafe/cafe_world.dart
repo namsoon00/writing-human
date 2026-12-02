@@ -166,6 +166,7 @@ class CafePlant {
 
 /// All geometry is in metres. The viewer stands inside the same room they visit.
 class CafeWorld {
+  static const stoneLanternId = 'lamp.yard.stone';
   static const stoneStackId = 'garden.stoneStack';
   CafeWorld({
     this.courtyard = false,

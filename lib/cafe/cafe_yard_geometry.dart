@@ -333,8 +333,9 @@ extension _FrontYardGeometry on CafeWorld {
     double bottom,
     double top,
     double half,
-    String part,
-  ) {
+    String part, {
+    Color color = const Color(0xff9b8469),
+  }) {
     final corners = [
       Offset(x - half, z - half),
       Offset(x + half, z - half),
@@ -351,7 +352,7 @@ extension _FrontYardGeometry on CafeWorld {
             CafePoint(b.dx, top, b.dy),
             CafePoint(a.dx, top, a.dy),
           ],
-          const Color(0xff9b8469),
+          color,
           doubleSided: true,
           part: part,
         ),

@@ -90,7 +90,7 @@ void main() {
   test('Larger stone ornaments leave room to walk and use the tray', () {
     final yard = CafeWorld().linkedWorld;
     final tower = yard.objects['garden.pagoda']!;
-    final lamp = yard.objects['lamp.yard.stone']!;
+    final lamp = yard.objects[CafeWorld.stoneLanternId]!;
     final tray = yard.objects[CafeWorld.stoneStackId]!;
     double height(String id) => yard
         .facesForObject(id)
@@ -98,9 +98,9 @@ void main() {
         .map((point) => point.y)
         .reduce(math.max);
 
-    expect(height(tower.id), closeTo(.845, 1e-8));
+    expect(height(tower.id), closeTo(1.10, 1e-8));
     expect(height(lamp.id), closeTo(.90, 1e-8));
-    expect(tower.footprint!.width, closeTo(.68, 1e-8));
+    expect(tower.footprint!.width, closeTo(.74, 1e-8));
     expect(lamp.footprint!.width, closeTo(.44, 1e-8));
     expect(lamp.footprint!.overlaps(tower.footprint!), isFalse);
     expect(lamp.footprint!.overlaps(tray.footprint!), isFalse);
@@ -128,7 +128,7 @@ void main() {
     const id = CafeWorld.stoneStackId;
     const eye = CafeCamera.courtyardEntrance;
     expect(before.objects.containsKey('garden.pagoda'), isTrue);
-    expect(before.objects['lamp.yard.stone']?.type, CafeItemType.lamp);
+    expect(before.objects[CafeWorld.stoneLanternId]?.type, CafeItemType.lamp);
     final all = before.facesForObject(id).toList();
     List<CafeFace> shown(double t) => before
         .presentedObjectFaces(

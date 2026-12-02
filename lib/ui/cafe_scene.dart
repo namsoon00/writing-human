@@ -986,7 +986,9 @@ class _CafeSceneState extends State<CafeScene>
           child: Semantics(
             key: ValueKey('cafe-item-action-$id'),
             button: true,
-            label: widget.controller.world.objects[id]!.label,
+            label: widget.controller.world.objects[id]!.useLabel(
+              widget.controller.space,
+            ),
             onTap: () => _activateItem(id),
             child: const SizedBox.expand(),
           ),

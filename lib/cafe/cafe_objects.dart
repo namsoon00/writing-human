@@ -44,6 +44,10 @@ class CafeObject {
       interactionReach > 0 &&
       (heldId == id || (pivot - eye).length <= interactionReach);
 
+  String useLabel(CafeSpace space) => id == CafeWorld.stoneLanternId
+      ? '$label ${space.state(id) ? '끄기' : '켜기'}'
+      : label;
+
   CafePoint get wateringPoint =>
       pivot +
       CafePoint(

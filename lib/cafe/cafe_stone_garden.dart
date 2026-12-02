@@ -12,17 +12,17 @@ extension _StoneGarden on CafeWorld {
   void _stoneGarden() {
     const stone = Color(0xffaca594), cap = Color(0xff8b8978);
     const tower = CafePoint(.39, 0, -7.87);
-    const towerBase = .68;
+    const towerBase = .74;
     _object('garden.pagoda', '작은 석탑', CafeObjectKind.garden, tower, () {
-      _stoneTier(tower, 0, .09, towerBase, .61, stone);
-      _stoneTier(tower, .09, .19, .54, .48, stone);
+      _stoneTier(tower, 0, .11, towerBase, .66, stone);
+      _stoneTier(tower, .11, .23, .60, .52, stone);
       for (var i = 0; i < 3; i++) {
-        final base = .19 + i * .192;
-        final width = .38 - i * .062;
-        _stoneTier(tower, base, base + .122, width * .70, width * .64, stone);
-        _stoneTier(tower, base + .122, base + .192, width, width * .68, cap);
+        final base = .23 + i * .255;
+        final width = .43 - i * .070;
+        _stoneTier(tower, base, base + .161, width * .70, width * .64, stone);
+        _stoneTier(tower, base + .161, base + .255, width, width * .68, cap);
       }
-      cylinder(tower.x, .805, tower.z, .052, .08, stone, sides: 8);
+      cylinder(tower.x, 1.0475, tower.z, .057, .105, stone, sides: 8);
       obstacles.add(
         Rect.fromCenter(
           center: Offset(tower.x, tower.z),
@@ -35,7 +35,7 @@ extension _StoneGarden on CafeWorld {
     const lanternBase = .44, glassBottom = .46, glassTop = .695;
     const lightHeight = (glassBottom + glassTop) / 2;
     _object(
-      'lamp.yard.stone',
+      CafeWorld.stoneLanternId,
       '석등',
       CafeObjectKind.light,
       lantern + const CafePoint(0, lightHeight, 0),
@@ -43,14 +43,16 @@ extension _StoneGarden on CafeWorld {
         _stoneTier(lantern, 0, .095, lanternBase, .37, stone);
         _stoneTier(lantern, .095, .39, .19, .15, stone);
         _stoneTier(lantern, .39, glassBottom, .34, .32, cap);
-        final gain = 1.65 * space.light('lamp.yard.stone');
+        final gain = 1.65 * space.light(CafeWorld.stoneLanternId);
+        final lit = gain > 0;
         _lanternGlass(
           lantern.x,
           lantern.z,
           glassBottom,
           glassTop,
           .098,
-          gain > 0 ? 'yard.lantern.glass' : 'yard.lantern.off',
+          lit ? 'yard.lantern.glass' : 'yard.lantern.off',
+          color: lit ? const Color(0xffd7b280) : const Color(0xff8d8275),
         );
         for (final dx in [-.111, .111]) {
           for (final dz in [-.111, .111]) {

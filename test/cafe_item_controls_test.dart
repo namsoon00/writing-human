@@ -184,9 +184,34 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('cafe-use-reset-stones')));
     await tester.pumpAndSettle();
     expect(store.value.stackedStones, 0);
-    expect(scene().onItemActivated!('lamp.yard.stone'), isTrue);
+    const lanternId = CafeWorld.stoneLanternId;
+    const eye = CafePoint(.30, 1.30, -6.15);
+    final toLantern = view.world.objects[lanternId]!.pivot - eye;
+    view.updateCamera(
+      CafeCamera(
+        position: eye,
+        yaw: math.atan2(toLantern.x, -toLantern.z),
+        pitch: math.atan2(
+          toLantern.y,
+          math.sqrt(toLantern.x * toLantern.x + toLantern.z * toLantern.z),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
-    expect(store.value.state('lamp.yard.stone'), isFalse);
+    final viewport = find.byKey(const ValueKey('cafe-third-person-view'));
+    await tester.tapAt(tester.getCenter(viewport));
+    await tester.pumpAndSettle();
+    expect(store.value.state(lanternId), isFalse);
+
+    for (final (label, enabled) in [('석등 켜기', true), ('석등 끄기', false)]) {
+      await tester.tap(find.byTooltip('공간 안내'));
+      await tester.pumpAndSettle();
+      final action = find.text(label);
+      await tester.ensureVisible(action);
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      expect(store.value.state(lanternId), enabled);
+    }
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
   });

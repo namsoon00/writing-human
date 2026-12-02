@@ -2293,11 +2293,11 @@ class _CafeScreenState extends State<CafeScreen> {
                 ),
                 alignment: AlignmentDirectional.centerStart,
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(
-                  obj.type == CafeItemType.stoneStack
-                      ? obj.label
-                      : '${obj.label} · 사용하기',
-                ),
+                child: Text(switch (obj.id) {
+                  CafeWorld.stoneLanternId ||
+                  CafeWorld.stoneStackId => obj.useLabel(view.space),
+                  _ => '${obj.label} · 사용하기',
+                }),
               ),
             ),
           for (final target in view.world.targets)

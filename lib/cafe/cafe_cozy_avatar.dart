@@ -45,8 +45,8 @@ extension _CozyAvatar on CafeAvatar {
     mesh.ellipsoid(
       CafePoint(rig.sway, (_woman ? .471 : .454) + bob - drop, rig.lean),
       _woman
-          ? const CafePoint(.137, .071, .105)
-          : const CafePoint(.132, .063, .103),
+          ? const CafePoint(.145, .073, .115)
+          : const CafePoint(.143, .068, .113),
       trousers,
       'trousers',
       slices: 14,
@@ -62,17 +62,21 @@ extension _CozyAvatar on CafeAvatar {
       final hip = leg.hip, knee = leg.knee, ankle = leg.ankle;
       final fold = rig.fold;
       final shin = (knee - ankle).normalized;
-      final wide = _woman ? 1 - fold : 0.0;
+      // The fabric hangs away from the shin, then gathers when the legs
+      // cross so the two hems and feet still have room.
+      final drape = 1 - fold;
+      final extra = _woman ? .004 * drape : 0.0;
+      final hem = ankle + shin * (.022 * fold + (_woman ? .016 : .007) * drape);
       mesh.tube(
-        _roundedLimb(hip, knee, ankle + shin * (.036 * wide)),
+        _roundedLimb(hip, knee, hem),
         [
-          .060,
-          .057 - .005 * fold,
-          .050 - .010 * fold + .003 * wide,
-          .045 - .008 * fold + .007 * wide,
-          .043 - .010 * fold + .010 * wide,
-          .039 - .008 * fold + .016 * wide,
-          .034 - .004 * fold + .023 * wide,
+          .060 + .013 * drape + extra,
+          .052 + .020 * drape + extra,
+          .040 + .026 * drape + extra,
+          .037 + .025 * drape + extra,
+          .033 + .031 * drape + extra,
+          .031 + .030 * drape + extra,
+          .030 + .028 * drape + extra,
         ],
         trousers,
         'trousers',
@@ -305,7 +309,7 @@ extension _CozyAvatar on CafeAvatar {
         shoulder + skeleton.torsoNormal(CafePoint(-s * .009, -.023, 0));
     mesh.ellipsoid(
       sleeveStart - CafePoint(s * .010, .004, 0),
-      const CafePoint(.046, .024, .045),
+      const CafePoint(.056, .030, .054),
       _coatColor,
       'knit.shoulder',
       slices: 8,
@@ -314,8 +318,8 @@ extension _CozyAvatar on CafeAvatar {
     mesh.tube(
       _roundedLimb(sleeveStart, elbow, wrist),
       _woman
-          ? [.046, .049, .050, .047, .044, .035, .026]
-          : [.046, .050, .049, .046, .043, .038, .030],
+          ? [.055, .060, .061, .057, .056, .047, .033]
+          : [.056, .062, .062, .058, .056, .049, .035],
       _coatColor,
       'knit.sleeve',
       sides: 12,
@@ -323,7 +327,7 @@ extension _CozyAvatar on CafeAvatar {
     final towardElbow = (elbow - wrist).normalized;
     mesh.tube(
       [wrist, wrist + towardElbow * .035],
-      _woman ? [.029, .036] : [.033, .037],
+      _woman ? [.035, .044] : [.037, .046],
       _woman ? const Color(0xffac6d72) : const Color(0xffcdb894),
       'knit.cuff',
       sides: 12,
@@ -590,12 +594,12 @@ List<CafeFace> _makeCozyCoat({bool woman = false}) {
   final mesh = _AvatarMesh((p) => p, (n) => n);
   final knit = woman ? _roseKnit : _knit;
   const rows = 8, columns = 24;
-  final low = woman ? .505 : .452;
-  final height = woman ? .375 : .428;
+  final low = woman ? .480 : .448;
+  final height = woman ? .400 : .432;
   final widths = woman
-      ? const [.140, .137, .135, .139, .148, .160, .165, .134, .066]
-      : const [.149, .153, .151, .150, .154, .162, .166, .136, .066];
-  const depths = [.099, .103, .106, .107, .111, .114, .112, .094, .057];
+      ? const [.167, .173, .174, .174, .178, .181, .180, .141, .066]
+      : const [.169, .180, .179, .178, .181, .185, .182, .143, .066];
+  const depths = [.116, .126, .126, .128, .130, .132, .122, .100, .057];
   CafePoint at(int row, int column) {
     final t = row / rows;
     final opening = woman
@@ -640,7 +644,7 @@ List<CafeFace> _makeCozyCoat({bool woman = false}) {
 
   mesh.ellipsoid(
     _p(0, .739, .012),
-    const CafePoint(.107, .097, .100),
+    const CafePoint(.116, .097, .109),
     _cream,
     'shirt',
     slices: 14,
@@ -689,8 +693,8 @@ List<CafeFace> _makeCozyCoat({bool woman = false}) {
     }
   }
   mesh.ellipsoid(
-    _p(0, woman ? low + .002 : .453, 0),
-    CafePoint(woman ? widths.first : .150, .017, .101),
+    _p(0, low + .002, 0),
+    CafePoint(widths.first + .001, .016, depths.first + .002),
     knit,
     'knit.hem',
     slices: 20,
@@ -761,10 +765,7 @@ List<CafeFace> _makeCozyCoat({bool woman = false}) {
     for (var i = 0; i < 6; i++) {
       final x = side * (.024 + i * .016);
       mesh.tube(
-        [
-          surface(x, woman ? low - .001 : .451, .0021),
-          surface(x, woman ? low + .017 : .469, .002),
-        ],
+        [surface(x, low - .001, .0021), surface(x, low + .017, .002)],
         [.0011, .0011],
         woman ? const Color(0xffdba8a1) : const Color(0xffe1d0b2),
         'knit.rib',

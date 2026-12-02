@@ -85,6 +85,31 @@ void main() {
       }
     },
   );
+  test('Both outfits leave room through the waist and down to the hems', () {
+    for (final character in CafeCharacter.values) {
+      final avatar = CafeAvatar(
+        character: character,
+        eye: const CafeCamera(position: CafePoint(0, 1.62, 0)),
+        yaw: 0,
+      );
+      Iterable<double> across(String part, double low, double high) => avatar
+          .faces
+          .where((face) => face.part == part)
+          .expand((face) => face.points)
+          .where((p) => p.y >= low && p.y <= high)
+          .map((p) => p.x);
+      double width(Iterable<double> xs) =>
+          xs.reduce(math.max) - xs.reduce(math.min);
+
+      expect(width(across('knit.body', .54, .71)), greaterThan(.34));
+      final sleeve = across('knit.sleeve', .63, .73).where((x) => x > 0);
+      expect(width(sleeve), greaterThan(.10));
+      final hem = across('trousers', .106, .17);
+      final rightSide = hem.where((x) => x > 0);
+      expect(width(rightSide), greaterThan(.104));
+      expect(rightSide.reduce(math.min), greaterThan(.006));
+    }
+  });
   test('The saved character changes appearance without moving the camera', () {
     final original = const CafeSpace(
       poses: {'shared.cup': CafePose(x: -.2)},

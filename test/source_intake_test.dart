@@ -2434,8 +2434,21 @@ void main() {
         find.descendant(of: firstRow, matching: find.byType(Divider)),
         findsOneWidget,
       );
-      final filter = tester.widget<FilterChip>(find.byType(FilterChip));
-      expect(filter.selectedColor, panelSelectedColor(panel));
+      final filter = find.byKey(const ValueKey('saved-original-marks'));
+      await tester.tap(filter);
+      await tester.pumpAndSettle();
+      final active = tester.widget<TextButton>(
+        find.descendant(
+          of: filter,
+          matching: find.byWidgetPredicate((widget) => widget is TextButton),
+        ),
+      );
+      expect(
+        active.style!.backgroundColor!.resolve({}),
+        panelSelectedColor(panel),
+      );
+      await tester.tap(filter);
+      await tester.pumpAndSettle();
       await tester.tap(find.text(first));
       await tester.pumpAndSettle();
       final span = tester.widget<Text>(readingText).textSpan! as TextSpan;

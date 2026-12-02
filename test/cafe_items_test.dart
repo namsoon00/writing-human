@@ -16,8 +16,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
-    'Each recommended shelf volume links to a complete bundled edition',
-    () async {
+    'Recommended shelf meshes identify the bundled editions on their covers',
+    () {
       final world = CafeWorld();
       final volumes = world.objects.keys.where(
         (id) => cafeRecommendedBookForObject(id) != null,
@@ -40,17 +40,8 @@ void main() {
               ),
           isTrue,
         );
-        final chapters = await book.edition.load();
-        expect(chapters, isNotEmpty, reason: book.title);
-        expect(
-          chapters.every((chapter) => chapter.paragraphs.isNotEmpty),
-          isTrue,
-          reason: book.title,
-        );
         expect(book.editionLabel, matches(r'^(한국어|영어|독일어) (원문|번역)$'));
       }
-      final novel = cafeRecommendedBookForObject('shelf.recommendations.1.0')!;
-      expect(await novel.edition.load(), hasLength(greaterThan(1)));
     },
   );
 

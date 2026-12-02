@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:writing_human/source/cafe_recommended_books.dart';
 import 'package:writing_human/source/catalog_bookmark.dart';
 import 'package:writing_human/source/catalog_full_work.dart';
 import 'package:writing_human/source/representative_shelf.dart';
@@ -24,6 +25,24 @@ class _Bookmarks extends CatalogBookmarkStore {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'All recommended café editions include their full bundled text',
+    () async {
+      expect(cafeRecommendedBooks, hasLength(17));
+      for (final book in cafeRecommendedBooks) {
+        final chapters = await book.edition.load();
+        expect(chapters, isNotEmpty, reason: book.title);
+        expect(
+          chapters.every((chapter) => chapter.paragraphs.isNotEmpty),
+          isTrue,
+          reason: book.title,
+        );
+      }
+      final novel = cafeRecommendedBookForObject('shelf.recommendations.1.0')!;
+      expect(await novel.edition.load(), hasLength(greaterThan(1)));
+    },
+  );
 
   test('Reviewed shelf editions load in full reading order', () async {
     final counts = {

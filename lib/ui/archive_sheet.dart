@@ -135,10 +135,12 @@ class _ArchiveSheetState extends State<ArchiveSheet> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: const Text('백업에서 가져오기'),
         content: Text(
           '$date\n${library.books.length}권 · ${library.records.length}편 · ${library.pages.length}쪽'
-          '${backup.photos.isEmpty ? '' : ' · 사진 ${backup.photos.length}장'}\n\n'
+          '${backup.photos.isEmpty ? '' : ' · 사진 ${backup.photos.length}장'}'
+          '${library.trashedPages.isEmpty ? '' : '\n휴지통 ${library.trashedPages.length}쪽'}\n\n'
           '지금 기록에 합칩니다. 내용이 다른 기록은 따로 보관합니다.',
         ),
         actions: [

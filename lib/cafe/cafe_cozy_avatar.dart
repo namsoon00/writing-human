@@ -966,11 +966,24 @@ void _cozyHair(_AvatarMesh mesh, {required bool waved}) {
         (.007 * math.sin(5 * angle + row * .51) +
             .006 * math.sin(3 * angle - row * .40));
     final turnUnder = drop * .012 * end;
-    return _p(
-      (rx * math.sin(t) + wave - turnUnder) * math.sin(angle),
-      .005 + ry * math.cos(t) - drop * (.116 + .005 * math.cos(angle * 5)),
-      (rz * math.sin(t) + wave - turnUnder) * math.cos(angle),
+    final y =
+        .005 + ry * math.cos(t) - drop * (.109 + .005 * math.cos(angle * 5));
+    final x = (rx * math.sin(t) + wave - turnUnder) * math.sin(angle);
+    final z = (rz * math.sin(t) + wave - turnUnder) * math.cos(angle);
+    if (!waved) return _p(x, y, z);
+
+    // Keep the tapered ends outside the cheeks as they curve toward the neck.
+    const cheekWidth = .204, skullHeight = .207, skullDepth = .178;
+    final radial = math.sqrt(
+      math.pow(x / cheekWidth, 2) + math.pow(z / skullDepth, 2),
     );
+    final headAtHeight = math.sqrt(
+      math.max(0.0, 1 - math.pow(y / skullHeight, 2)),
+    );
+    final clearance = radial < .001
+        ? 1.0
+        : math.max(1.0, (headAtHeight + .020) / radial);
+    return _p(x * clearance, y, z * clearance);
   }
 
   CafePoint normal(CafePoint point) => CafePoint(
@@ -998,7 +1011,8 @@ void _cozyHair(_AvatarMesh mesh, {required bool waved}) {
         ? 19 * bend + .8 * math.sin(y * 6 + z * 1.3)
         : 18 * bend;
     final sweep = math.pow(.5 + .5 * math.cos(strands), 3);
-    final strength = (.028 + .086 * sweep) * (.65 + .35 * y);
+    final strength =
+        (waved ? .046 + .144 * sweep : .028 + .086 * sweep) * (.65 + .35 * y);
     return Color.lerp(hair, const Color(0xff987252), strength)!;
   }
 

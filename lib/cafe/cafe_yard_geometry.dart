@@ -583,13 +583,13 @@ extension _FrontYardGeometry on CafeWorld {
   }
 
   void _winterBanks() {
-    const frost = Color(0xffdedfd5);
+    const frost = Color(0xffb6bba7);
     final random = math.Random(232);
     for (final side in [-21.45, 7.35]) {
       for (var i = 0; i < 16; i++) {
         final z = -20 + i * 1.31;
-        final width = .14 + .34 * random.nextDouble();
-        final length = .40 + .65 * random.nextDouble();
+        final width = .11 + .26 * random.nextDouble();
+        final length = .30 + .56 * random.nextDouble();
         faces.add(
           CafeFace(
             [

@@ -69,7 +69,10 @@ void main() {
     final heading = find.byKey(const ValueKey('writing-title'));
     final field = find.byKey(const ValueKey('page-text'));
     expect(tester.widget<Text>(heading).data, '쓰는 인간');
-    expect(find.byKey(const ValueKey('first-writing-example')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('daily-transcription-note')),
+      findsOneWidget,
+    );
     expect(field, findsNothing);
     await tester.tap(find.text('책장'));
     await tester.pumpAndSettle();

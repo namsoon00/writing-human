@@ -50,7 +50,7 @@ void main() {
     await tester.pumpWidget(WritingHumanApp(store: store));
     await tester.pumpAndSettle();
     final field = find.byKey(const ValueKey('page-text'));
-    final example = find.byKey(const ValueKey('first-writing-example'));
+    final example = find.byKey(const ValueKey('daily-transcription-note'));
     expect(example, findsOneWidget);
     final importSource = find.text('원문 목록');
     expect(importSource.hitTestable(), findsOneWidget);
@@ -880,7 +880,7 @@ void main() {
       await tester.pumpAndSettle();
       final editor = find.byKey(const ValueKey('page-text'));
       expect(editor, findsNothing);
-      await tester.tap(find.widgetWithText(FilledButton, '예시로 필사해 보기'));
+      await tester.tap(find.byKey(const ValueKey('daily-transcription-write')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).first, '나의 필사');
       await tester.tap(find.text('책 만들고 쓰기'));

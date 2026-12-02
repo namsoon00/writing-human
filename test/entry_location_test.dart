@@ -48,7 +48,7 @@ void main() {
   );
 
   testWidgets(
-    'The first paper shows a copyable example and only saves typed text',
+    'The first paper offers a daily passage and only saves typed text',
     (tester) async {
       tester.view.physicalSize = const Size(320, 640);
       tester.view.devicePixelRatio = 1;
@@ -58,15 +58,15 @@ void main() {
       await tester.pumpWidget(WritingHumanApp(store: store));
       await tester.pumpAndSettle();
 
-      const example = '창가에 앉아 저녁빛을 바라보았다.';
-      const next = '마지막 빛이 종이 위에 천천히 내려앉았다.';
-      expect(find.text(example).hitTestable(), findsOneWidget);
-      expect(find.text(next).hitTestable(), findsOneWidget);
+      final passage = find.byKey(const ValueKey('daily-note-passage'));
+      expect(passage.hitTestable(), findsOneWidget);
+      final next = tester.widget<Text>(passage).data!;
+      expect(next, isNotEmpty);
       expect(store.writes, 0);
 
       final field = find.byKey(const ValueKey('page-text'));
       expect(field, findsNothing);
-      await tester.tap(find.byKey(const ValueKey('try-first-transcription')));
+      await tester.tap(find.byKey(const ValueKey('daily-transcription-write')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).first, '첫 필사 노트');
       await tester.tap(find.text('책 만들고 쓰기'));
@@ -79,7 +79,7 @@ void main() {
       expect(store.data.books.single.title, '첫 필사 노트');
       expect(store.data.records, isEmpty);
 
-      const typed = '마지막 빛이';
+      const typed = '한 줄';
       await tester.enterText(field, typed);
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(field).controller, same(input));
@@ -89,7 +89,10 @@ void main() {
         store.data.activePage!.guidedOriginalId,
         store.data.activeRecord!.originals.single.id,
       );
-      expect(find.byKey(const ValueKey('first-writing-example')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('daily-transcription-note')),
+        findsNothing,
+      );
     },
   );
 

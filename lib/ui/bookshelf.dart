@@ -60,6 +60,7 @@ class Bookshelf extends StatefulWidget {
     required this.query,
     this.scrollController,
     this.writingMatches,
+    this.dailySlip,
     this.selectedBookId,
     this.organizing = false,
     this.animateOpening = true,
@@ -78,6 +79,7 @@ class Bookshelf extends StatefulWidget {
        query = '',
        scrollController = null,
        writingMatches = null,
+       dailySlip = null,
        organizing = false,
        animateOpening = false;
 
@@ -88,6 +90,7 @@ class Bookshelf extends StatefulWidget {
   final String query;
   final ScrollController? scrollController;
   final ({int count, IndexedWidgetBuilder builder})? writingMatches;
+  final Widget? dailySlip;
   final String? selectedBookId;
   final bool organizing, selecting, animateOpening;
 
@@ -246,7 +249,8 @@ class _BookshelfState extends State<Bookshelf>
             return order == 0 ? left.compareTo(right) : order;
           });
     final writingMatches = widget.writingMatches;
-    if (ids.isEmpty && writingMatches == null) {
+    final dailySlip = term.isEmpty ? widget.dailySlip : null;
+    if (ids.isEmpty && writingMatches == null && dailySlip == null) {
       return Center(child: Text(term.isEmpty ? '아직 책이 없어요.' : '검색 결과가 없어요.'));
     }
     final groups = <int, List<String>>{};
@@ -268,6 +272,8 @@ class _BookshelfState extends State<Bookshelf>
         final width = math.min(490.0, constraints.maxWidth - 28);
         final inside = math.max(1.0, width - 40);
         final gap = inside < 340 ? 6.0 : 9.0;
+        final slipWidth = math.min(inside, (inside * .44).clamp(126.0, 184.0));
+        final slipBesideCover = dailySlip != null && inside >= 222;
         final coverWidth = math.max(
           48.0,
           math.min(110.0, (inside - 2 * gap) / 3),
@@ -297,7 +303,9 @@ class _BookshelfState extends State<Bookshelf>
               width: math.min(inside, switch (display) {
                 ShelfDisplay.cover when featured => math.min(
                   158.0,
-                  inside * .54,
+                  slipBesideCover
+                      ? math.min(inside * .54, inside - slipWidth - gap)
+                      : inside * .54,
                 ),
                 ShelfDisplay.cover => coverWidth,
                 ShelfDisplay.spine => 48.0,
@@ -319,6 +327,20 @@ class _BookshelfState extends State<Bookshelf>
           }
           rows.add((items: row, featured: featured));
         }
+
+        final first = rows.firstOrNull;
+        final firstWidth = first == null
+            ? 0.0
+            : first.items.fold(0.0, (used, item) => used + item.width + gap);
+        final shareShelf =
+            dailySlip != null &&
+            first != null &&
+            firstWidth + slipWidth <= inside + .01;
+        final slipShelfCount = dailySlip != null && !shareShelf ? 1 : 0;
+        final emptyRowCount = dailySlip != null && rows.isEmpty ? 1 : 0;
+        final shelfCount = slipShelfCount + rows.length + emptyRowCount;
+
+        Widget note() => SizedBox(width: slipWidth, child: dailySlip);
 
         Widget bookTile(String id, _ShelfItem item) {
           final book = books[id]!;
@@ -418,18 +440,41 @@ class _BookshelfState extends State<Bookshelf>
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.only(top: 11, bottom: 24),
-                itemCount: rows.length + (writingMatches?.count ?? 0),
+                itemCount: shelfCount + (writingMatches?.count ?? 0),
                 itemBuilder: (context, index) {
-                  if (index >= rows.length) {
+                  if (index == 0 && slipShelfCount == 1) {
+                    return Center(
+                      child: SizedBox(
+                        width: width,
+                        child: _WalnutShelf(
+                          minimumHeight: 0,
+                          inCabinet: false,
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: note(),
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+                  final rowIndex = index - slipShelfCount;
+                  if (emptyRowCount == 1 && rowIndex == 0) {
+                    return const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Center(child: Text('아직 책이 없어요.')),
+                    );
+                  }
+                  if (index >= shelfCount) {
                     return Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 24),
                       child: writingMatches!.builder(
                         context,
-                        index - rows.length,
+                        index - shelfCount,
                       ),
                     );
                   }
-                  final row = rows[index];
+                  final row = rows[rowIndex];
+                  final showSlip = rowIndex == 0 && shareShelf;
                   return Center(
                     child: SizedBox(
                       width: width,
@@ -439,6 +484,8 @@ class _BookshelfState extends State<Bookshelf>
                         child: Row(
                           mainAxisAlignment: row.featured
                               ? MainAxisAlignment.center
+                              : showSlip
+                              ? MainAxisAlignment.spaceBetween
                               : MainAxisAlignment.start,
                           crossAxisAlignment: CrossAxisAlignment.end,
                           spacing: gap,
@@ -454,6 +501,7 @@ class _BookshelfState extends State<Bookshelf>
                                 )
                               else
                                 bookTile(item.ids.single, item),
+                            if (showSlip) note(),
                           ],
                         ),
                       ),

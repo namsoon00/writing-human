@@ -12,6 +12,7 @@ import '../data/model.dart';
 import '../data/original_photo_store.dart';
 import '../sync/coordinator.dart';
 import '../source/source_recommendations.dart';
+import '../source/daily_transcription.dart';
 import '../source/source_intake.dart';
 import '../source/originals.dart';
 import '../source/source_platform.dart';
@@ -21,6 +22,7 @@ import 'source_search.dart';
 import '../source/page_originals.dart';
 import 'collection_sheet.dart';
 import 'editor.dart';
+import 'daily_transcription_slip.dart';
 import 'writing_sound.dart';
 import 'new_book_dialog.dart';
 import 'paper.dart';
@@ -44,8 +46,6 @@ import 'cafe_desk.dart';
 import 'cafe_focus_header.dart';
 import 'cafe_stroke_review.dart';
 
-const _firstWritingExampleLine = '창가에 앉아 저녁빛을 바라보았다.';
-const _firstWritingExampleSource = '마지막 빛이 종이 위에 천천히 내려앉았다.';
 const _deskRecordPrefix = 'cafe-desk-';
 
 typedef _SavedOriginal = ({
@@ -90,6 +90,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   late bool fresh = c.library.pages.isEmpty;
   bool userFresh = false;
   ({WritingPage page, RegisteredOriginal original})? _guidedDraft;
+  final _dailyChoice = ValueNotifier((date: _localDay(), choice: 0));
+  ({String pageId, bool expanded})? _dailyView;
+  bool _startingDaily = false;
 
   String? draftBookId;
   bool _pageNavigationBusy = false;
@@ -462,6 +465,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       userFresh = false;
       draft = _blank();
       _guidedDraft = null;
+      _dailyView = null;
+      _dailyChoice.value = (date: _localDay(), choice: 0);
       draftBookId = null;
       _closePageSound();
       _updatePageSound();
@@ -502,6 +507,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     c.removeListener(_changed);
     widget.sync?.removeListener(_changed);
     _cafeNotebookUpdates.dispose();
+    _dailyChoice.dispose();
     editorFocus.dispose();
     _closePageSound();
     super.dispose();
@@ -516,99 +522,164 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     c.setEditorState(focused: false, isComposing: _editorComposing);
   }
 
-  bool get _canShowFirstWritingExample =>
-      fresh &&
-      !userFresh &&
-      c.library.pages.isEmpty &&
-      c.library.trashedPages.isEmpty &&
-      c.library.records.isEmpty &&
-      c.library.books.isEmpty;
-
-  Future<void> _startFirstWritingExample() async {
-    if (!_canShowFirstWritingExample ||
-        !_canLeaveInput() ||
-        c.saveError != null) {
-      return;
-    }
-    final owner = c;
-    final values = await showDialog<(String, String)>(
-      context: context,
-      builder: (_) => const NewBookDialog(),
-    );
-    if (values == null ||
-        !mounted ||
-        c != owner ||
-        !_canShowFirstWritingExample) {
-      return;
-    }
-    final book = owner.addBook(values.$1, values.$2);
-    await owner.settled;
-    if (!mounted || c != owner || _accountLocked || owner.saveError != null) {
-      return;
-    }
-    final original = RegisteredOriginal(
-      const Uuid().v4(),
-      _firstWritingExampleSource,
-      citation: '쓰는 인간 · 필사 예시',
-    );
-    setState(() {
-      draftBookId = book.id;
-      _guidedDraft = (
-        page: c.attachedPage(draft, original),
-        original: original,
-      );
-    });
-    editorFocus.requestFocus();
+  static DateTime _localDay() {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day);
   }
 
-  Widget _firstWritingExamplePreview(WritingStyle style) {
-    final handwriting = writingTextStyle(
-      style.fontIndex,
-      size: 18,
-      useDevelopmentTypeface: style.useDevelopmentTypeface,
-      color: penColors[style.penIndex],
-    ).copyWith(height: 1.65);
-    return ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * .38,
-      ),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(22, 6, 22, 6),
-        child: Column(
-          key: const ValueKey('first-writing-example'),
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('필사 예시', style: TextStyle(color: muted, fontSize: 13)),
-            const SizedBox(height: 8),
-            Text(_firstWritingExampleLine, style: handwriting),
-            Text(
-              _firstWritingExampleSource,
-              style: handwriting.copyWith(color: muted),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                FilledButton(
-                  key: const ValueKey('try-first-transcription'),
-                  onPressed: _startFirstWritingExample,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                  ),
-                  child: const Text('예시로 필사해 보기'),
-                ),
-                TextButton(
-                  onPressed: _chooseWritingBook,
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  child: Text(c.library.books.isNotEmpty ? '책 고르기' : '새 책 만들기'),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
+  void _refreshDaily() {
+    final date = _localDay();
+    if (date != _dailyChoice.value.date) {
+      setState(() => _dailyView = null);
+      _dailyChoice.value = (date: date, choice: 0);
+    }
+  }
+
+  DailyTranscription get _todayTranscription {
+    final date = _localDay();
+    final selection = _dailyChoice.value;
+    final pending = _guidedDraft;
+    if (fresh &&
+        pending != null &&
+        pending.original.id == DailyTranscription.idFor(date)) {
+      return DailyTranscription(pending.original, pageId: pending.page.id);
+    }
+    return DailyTranscription.forDay(
+      c.library,
+      date,
+      selection.date == date ? selection.choice : 0,
     );
+  }
+
+  void _anotherDaily() {
+    _refreshDaily();
+    final selection = _dailyChoice.value;
+    setState(() {
+      _dailyChoice.value = (date: selection.date, choice: selection.choice + 1);
+    });
+  }
+
+  bool _canUseBlankPage(WritingPage target) =>
+      target.text.isEmpty &&
+      target.guidedOriginalId == null &&
+      target.originalSlip == null &&
+      !target.passages.any((passage) => passageOriginal(passage) != null);
+
+  Widget _dailyShelfSlip(LibraryController owner) => ListenableBuilder(
+    listenable: Listenable.merge([owner, _dailyChoice]),
+    builder: (context, _) {
+      if (c != owner || _accountLocked) return const SizedBox.shrink();
+      return DailyTranscriptionSlip(
+        entry: _todayTranscription,
+        onShelf: true,
+        onWrite: owner.saving || owner.saveError != null
+            ? null
+            : () => unawaited(_startDailyTranscription(fromShelf: true)),
+      );
+    },
+  );
+
+  Future<void> _startDailyTranscription({bool fromShelf = false}) async {
+    if (_startingDaily || _accountLocked || !_canLeaveInput()) return;
+    _refreshDaily();
+    final owner = c;
+    final route = fromShelf ? _activePanel : null;
+    final origin = page;
+    bool canStart() =>
+        mounted &&
+        c == owner &&
+        !_accountLocked &&
+        owner.saveError == null &&
+        (fromShelf
+            ? route?.isCurrent == true
+            : ModalRoute.isCurrentOf(context) != false);
+    if (!canStart()) return;
+    _startingDaily = true;
+    try {
+      final entry = _todayTranscription;
+      final canReuse =
+          _visibleLeaf == null &&
+          _guidedDraft == null &&
+          _canUseBlankPage(origin);
+      final selectedBook =
+          book ?? owner.library.activeBook ?? owner.library.books.lastOrNull;
+      (String, String)? newBook;
+      if (entry.pageId == null &&
+          selectedBook == null &&
+          !owner.library.records.any(
+            (record) => record.id == origin.recordId,
+          )) {
+        newBook = await showDialog<(String, String)>(
+          context: route?.subtreeContext ?? context,
+          builder: (_) => const NewBookDialog(),
+        );
+        if (newBook == null || !canStart()) return;
+      }
+      String? opened;
+      await _navigatePage(() async {
+        if (!canStart()) return;
+        final currentEntry = _todayTranscription;
+        if (!sameOriginalCopy(currentEntry.original, entry.original)) return;
+        final existing = currentEntry.pageId;
+        if (existing != null) {
+          if (page.id != existing) {
+            if (!owner.library.pages.any((page) => page.id == existing)) return;
+            fresh = false;
+            userFresh = false;
+            _guidedDraft = null;
+            owner.openPage(existing);
+          }
+          opened = existing;
+        } else if (newBook != null) {
+          final made = owner.addBook(newBook.$1, newBook.$2);
+          await owner.settled;
+          if (!canStart()) return;
+          draftBookId = made.id;
+          _guidedDraft = (
+            page: owner.attachedPage(draft, entry.original),
+            original: entry.original,
+          );
+          opened = draft.id;
+        } else if (canReuse && !fresh) {
+          if (owner.attachOriginal(origin.id, entry.original)) {
+            opened = origin.id;
+          }
+        } else {
+          final next = canReuse && fresh ? draft : _blank();
+          fresh = false;
+          userFresh = false;
+          _guidedDraft = null;
+          owner.saveDraft(
+            owner.attachedPage(next, entry.original),
+            bookId: selectedBook?.id,
+            title: originalWritingTitle(entry.original),
+            originals: [entry.original],
+            keepBlank: true,
+          );
+          opened = next.id;
+        }
+        if (opened != null) {
+          setState(() {
+            _bookLeaf = null;
+            _cafeFocus = null;
+            _firstPageView = null;
+            _dailyView = (pageId: opened!, expanded: false);
+          });
+        }
+      }, paperTurn: false);
+      final target = opened;
+      if (target == null || !canStart() || page.id != target) return;
+      if (route != null) {
+        route.navigator!.pop();
+        await route.completed;
+        if (!mounted || c != owner || _accountLocked || page.id != target) {
+          return;
+        }
+      }
+      _focusTranscription(owner, target);
+    } finally {
+      _startingDaily = false;
+    }
   }
 
   void _edit(String id, String text, int base, int extent, double scroll) {
@@ -628,7 +699,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       c.saveDraft(
         next,
         bookId: draftBookId,
-        title: example != null && _cafeFocus?.recordId == next.recordId
+        title:
+            example != null &&
+                (_cafeFocus?.recordId == next.recordId ||
+                    DailyTranscription.isOriginalId(example.original.id))
             ? originalWritingTitle(example.original)
             : null,
         originals: example == null ? const [] : [example.original],
@@ -728,7 +802,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   void _collection({String? initialBookId}) {
     if (!_canLeaveInput()) return;
     _blur();
-    if (initialBookId == null) c.convertLegacyNotebook();
+    if (initialBookId == null) {
+      _refreshDaily();
+      c.convertLegacyNotebook();
+    }
     _openPanel(
       CollectionSheet(
         initialBookId: initialBookId,
@@ -759,6 +836,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             _afterSheet(() => _archive(selectedBook: book)),
         onSettings: _settings,
         onCafe: _openCafeDesk,
+        dailySlip: _dailyShelfSlip(c),
       ),
     );
   }
@@ -1467,7 +1545,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _pollSources();
+    if (state == AppLifecycleState.resumed) {
+      _refreshDaily();
+      _pollSources();
+    }
   }
 
   String _sharedRecordId(IncomingSource share) => 'shared-source-${share.id}';
@@ -2876,14 +2957,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final example = !preview && fresh && _guidedDraft?.page.id == currentPage.id
         ? _guidedDraft
         : null;
-    final showExample =
-        !preview &&
-        _canShowFirstWritingExample &&
-        example == null &&
-        !editorFocus.hasFocus &&
-        keyboardInset == 0 &&
-        navigationEnabled &&
-        tool == PaperTool.writing;
     final originals = preview
         ? const <RegisteredOriginal>[]
         : example != null
@@ -2909,6 +2982,27 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             editorFocus.hasFocus && MediaQuery.sizeOf(context).height < 570);
     final typing =
         cafeCloseUp || keyboardInset > 0 || (mobileWeb && editorFocus.hasFocus);
+    final allowsDaily = !preview && !focus && _visibleLeaf == null;
+    final daily =
+        allowsDaily &&
+            navigationEnabled &&
+            tool == PaperTool.writing &&
+            !typing &&
+            !editorFocus.hasFocus &&
+            c.saveError == null
+        ? _todayTranscription
+        : null;
+    final dailyExpanded =
+        daily != null &&
+        (_dailyView?.pageId == currentPage.id
+            ? _dailyView!.expanded
+            : daily.pageId == null &&
+                  example == null &&
+                  _canUseBlankPage(currentPage));
+    void showDaily(bool expanded) => setState(
+      () => _dailyView = (pageId: currentPage.id, expanded: expanded),
+    );
+    final dailyTab = DailyTranscriptionTab(onOpen: () => showDaily(true));
     final status = c.saveError != null
         ? '저장 실패'
         : record == null
@@ -3052,7 +3146,38 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                     ),
                   ],
                 ),
-              if (showExample) _firstWritingExamplePreview(style),
+              if (dailyExpanded)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(context).height * .33,
+                    ),
+                    child: SingleChildScrollView(
+                      child: DailyTranscriptionSlip(
+                        entry: daily,
+                        onWrite: c.saving
+                            ? null
+                            : () => unawaited(_startDailyTranscription()),
+                        onAnother: daily.hasAnother ? _anotherDaily : null,
+                        onFold: () => showDaily(false),
+                      ),
+                    ),
+                  ),
+                )
+              else if (allowsDaily && compact)
+                SizedBox(
+                  height: 48,
+                  child: daily != null
+                      ? Padding(
+                          padding: const EdgeInsets.only(right: 18),
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: dailyTab,
+                          ),
+                        )
+                      : null,
+                ),
               Expanded(
                 key: const ValueKey('writing-surface'),
                 child: Stack(
@@ -3074,16 +3199,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                       )
                     else if (needsWritingBook)
                       Center(
-                        child: showExample
-                            ? null
-                            : FilledButton(
-                                onPressed: _chooseWritingBook,
-                                child: Text(
-                                  c.library.books.isNotEmpty
-                                      ? '책 고르기'
-                                      : '새 책 만들기',
-                                ),
-                              ),
+                        child: FilledButton(
+                          onPressed: _chooseWritingBook,
+                          child: Text(
+                            c.library.books.isNotEmpty ? '책 고르기' : '새 책 만들기',
+                          ),
+                        ),
                       )
                     else
                       PageEditor(
@@ -3101,7 +3222,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                             ? _findDeskOriginal
                             : null,
                         showFirstWritingHint:
-                            !showExample &&
+                            !dailyExpanded &&
                             fresh &&
                             c.library.pages.isEmpty &&
                             c.library.trashedPages.isEmpty &&
@@ -3137,6 +3258,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         onHighlight: c.addPencilMark,
                         paperTool: tool,
                         onEditingState: (focused, composing) {
+                          if (focused && dailyExpanded) {
+                            _dailyView = (
+                              pageId: currentPage.id,
+                              expanded: false,
+                            );
+                          }
                           _editorComposing = composing;
                           if (!composing) _showToolsInputNotice = false;
                           c.setEditorState(
@@ -3145,6 +3272,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                           );
                         },
                       ),
+                    if (daily != null && !dailyExpanded && !compact)
+                      Positioned(top: 0, right: 18, child: dailyTab),
                     if (!preview && _showToolsInputNotice && _editorComposing)
                       Positioned(
                         left: 8,

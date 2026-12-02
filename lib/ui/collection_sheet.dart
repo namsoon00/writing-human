@@ -31,6 +31,7 @@ class CollectionSheet extends StatefulWidget {
     this.onBookOriginals,
     this.onSettings,
     this.onCafe,
+    this.dailySlip,
   });
   final LibraryController controller;
   final String? initialBookId;
@@ -40,6 +41,7 @@ class CollectionSheet extends StatefulWidget {
   final VoidCallback onNewBook;
   final VoidCallback? onSettings;
   final Future<void> Function()? onCafe;
+  final Widget? dailySlip;
   final ValueChanged<Passage>? onPassage;
   final ValueChanged<WritingPage>? onContentsPage;
   final ValueChanged<Book>? onArchiveBook, onBookOriginals;
@@ -679,6 +681,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
                     scrollController: query.trim().isEmpty ? shelfScroll : null,
                     query: query,
                     animateOpening: !showSearch,
+                    dailySlip: showSearch ? null : widget.dailySlip,
                     writingMatches: results.isEmpty
                         ? null
                         : (

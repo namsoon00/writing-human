@@ -16,6 +16,7 @@ import 'package:writing_human/ui/cafe_screen.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
 import 'package:writing_human/ui/pages_sheet.dart';
 import 'package:writing_human/ui/paper.dart';
+import 'package:writing_human/ui/paper_swipe.dart';
 import 'package:writing_human/ui/writing_pen.dart';
 import 'package:writing_human/ui/work_illustration.dart';
 import 'package:writing_human/ui/transcription_reference.dart';
@@ -161,19 +162,6 @@ void main() {
       await swipe(-168);
       expect(editor().text, '둘째 쪽');
       expect(editor().selection.baseOffset, 2);
-      await tester.showKeyboard(find.byKey(_editorKey));
-      final originalValue = editor().value;
-      final composing = originalValue.copyWith(
-        composing: const TextRange(start: 0, end: 1),
-      );
-      tester.testTextInput.updateEditingValue(composing);
-      await tester.pump();
-      await swipe(-168);
-      expect(editor().value, composing);
-      expect((await store.load()).pages, hasLength(2));
-      tester.testTextInput.updateEditingValue(originalValue);
-      tester.widget<TextField>(find.byKey(_editorKey)).focusNode!.unfocus();
-      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('한 쪽 더'));
       await tester.pumpAndSettle();
       expect(editor().text, isEmpty);
@@ -186,6 +174,11 @@ void main() {
       expect(added.pages, hasLength(3));
       await tester.enterText(find.byKey(_editorKey), '새 쪽에 쓴 글');
       await tester.pumpAndSettle();
+      final dismiss = find.byTooltip('키보드 내리기');
+      if (dismiss.evaluate().isNotEmpty) {
+        await tester.tap(dismiss);
+        await tester.pumpAndSettle();
+      }
       await tester.tap(find.byTooltip('이전 쪽'));
       await tester.pumpAndSettle();
       expect(editor().text, '둘째 쪽');
@@ -193,6 +186,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(editor().text, '새 쪽에 쓴 글');
       expect((await store.load()).pages, hasLength(3));
+
+      await tester.showKeyboard(find.byKey(_editorKey));
+      final composing = editor().value.copyWith(
+        selection: const TextSelection.collapsed(offset: 1),
+        composing: const TextRange(start: 0, end: 1),
+      );
+      tester.testTextInput.updateEditingValue(composing);
+      await tester.pump();
+      expect(editor().value.composing, composing.composing);
+      final swipeRegion = find.byKey(const ValueKey('cafe-paper-swipe'));
+      expect(tester.widget<PaperSwipe>(swipeRegion).onNext, isNull);
+      await swipe(-168);
+      expect((await store.load()).activePageId, added.activePage!.id);
+      expect((await store.load()).pages, hasLength(3));
+      // A pointer on the paper can finish composition through the web text
+      // engine. The notebook must keep the page and its text in either case.
+      expect(editor().text, composing.text);
     },
   );
 

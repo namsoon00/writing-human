@@ -25,7 +25,7 @@ class DailyTranscription {
     final parts = original.citation.split(' · ');
     return parts.first == '오늘의 필사'
         ? parts.skip(1).firstOrNull ?? ''
-        : parts.take(1).join(' · ');
+        : parts.take(2).join(' · ');
   }
 
   static DailyTranscription forDay(

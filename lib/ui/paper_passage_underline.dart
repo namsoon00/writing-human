@@ -1,0 +1,98 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+
+import 'paper_palette.dart';
+
+TextRange? passageCharacterAt(
+  RenderParagraph paragraph,
+  String text,
+  Offset globalPoint,
+) {
+  final local = paragraph.globalToLocal(globalPoint);
+  final boundary = CharacterBoundary(text);
+  // Try the touch point and the writing line just above it. The latter lets a
+  // stroke begin below the descenders without treating the page margin as text.
+  for (final y in [local.dy, local.dy - 6]) {
+    final offset = paragraph.getPositionForOffset(Offset(local.dx, y)).offset;
+    for (final index in [offset, offset - 1]) {
+      if (index < 0 || index >= text.length) continue;
+      final range = boundary.getTextBoundaryAt(index);
+      if (text.substring(range.start, range.end).trim().isEmpty) continue;
+      final boxes = paragraph.getBoxesForSelection(
+        TextSelection(baseOffset: range.start, extentOffset: range.end),
+      );
+      if (boxes.any((box) {
+        final rect = box.toRect();
+        return rect.width > 0 &&
+            Rect.fromLTRB(
+              rect.left,
+              rect.top - 2,
+              rect.right,
+              rect.bottom + 6,
+            ).contains(local);
+      })) {
+        return range;
+      }
+    }
+  }
+  return null;
+}
+
+class PaperPassageUnderline extends CustomPainter {
+  PaperPassageUnderline({
+    required this.paragraphKey,
+    required this.selection,
+    required this.trace,
+  }) : super(repaint: trace);
+
+  final GlobalKey paragraphKey;
+  final TextRange? selection;
+  final ValueNotifier<TextRange?> trace;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final range = trace.value ?? selection;
+    final paragraph = paragraphKey.currentContext?.findRenderObject();
+    if (range == null || paragraph is! RenderParagraph || !paragraph.hasSize) {
+      return;
+    }
+    final boxes = paragraph.getBoxesForSelection(
+      TextSelection(baseOffset: range.start, extentOffset: range.end),
+    );
+    final pencil = Paint()
+      ..color = brandInk.withValues(alpha: .62)
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    final grain = Paint()
+      ..color = brandInk.withValues(alpha: .18)
+      ..strokeWidth = .7
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    for (final box in boxes) {
+      final width = box.right - box.left;
+      if (width <= 0) continue;
+      final y = box.bottom + 1.4;
+      final bend = math.min(1.1, width / 24);
+      final line = Path()
+        ..moveTo(box.left, y + .3)
+        ..quadraticBezierTo(box.left + width * .5, y - bend, box.right, y);
+      canvas.drawPath(line, pencil);
+      canvas.drawLine(
+        Offset(box.left + width * .08, y + .85),
+        Offset(box.right - width * .035, y + .3),
+        grain,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(PaperPassageUnderline oldDelegate) =>
+      oldDelegate.selection != selection ||
+      oldDelegate.trace != trace ||
+      oldDelegate.paragraphKey != paragraphKey;
+}

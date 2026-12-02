@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/source/catalog_bookmark.dart';
@@ -6,6 +7,7 @@ import 'package:writing_human/source/catalog_full_work.dart';
 import 'package:writing_human/source/representative_shelf.dart';
 import 'package:writing_human/ui/catalog_full_work_page.dart';
 import 'package:writing_human/ui/catalog_reading_layout.dart';
+import 'package:writing_human/ui/paper_passage_underline.dart';
 import 'package:writing_human/ui/work_illustration.dart';
 
 class _Bookmarks extends CatalogBookmarkStore {
@@ -217,8 +219,14 @@ void main() {
   );
 
   testWidgets(
-    'A selection saves the excerpt and source beside its illustration',
+    'A paper stroke copies and saves only the underlined excerpt and source',
     (tester) async {
+      tester.view.physicalSize = const Size(390, 740);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      const passage = '준비한 구절과 다음 문장입니다. 천천히 읽으며 고른 구절만 담아 둡니다.';
+      const excerpt = '구절과 다음 문장입니다. 천천히 읽으며';
       final store = _Bookmarks();
       final work = CatalogFullWork(
         '한국어판 · CC BY 4.0',
@@ -226,7 +234,7 @@ void main() {
         () async => const [
           FullWorkChapter(
             '첫 장',
-            ['준비한 구절과 다음 문장입니다.', '다음 문단은 그대로 남아요.'],
+            [passage, '다음 문단은 그대로 남아요.'],
             illustrations: {0: 'assets/images/world-shelf-last-leaf.webp'},
           ),
         ],
@@ -252,24 +260,111 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(WorkIllustration), findsOneWidget);
       expect(find.text('다음 문단은 그대로 남아요.'), findsNothing);
-      tester
-          .state<SelectableRegionState>(find.byType(SelectableRegion))
-          .selectAll();
+      final body = find.text(passage);
+      final paper = find.byWidgetPredicate(
+        (widget) =>
+            widget is CustomPaint &&
+            widget.foregroundPainter is PaperPassageUnderline,
+      );
+      PaperPassageUnderline ink() =>
+          tester.widget<CustomPaint>(paper).foregroundPainter!
+              as PaperPassageUnderline;
+      Offset justBelow(int index) {
+        final paragraph = tester.renderObject<RenderParagraph>(body);
+        final box = paragraph
+            .getBoxesForSelection(
+              TextSelection(baseOffset: index, extentOffset: index + 1),
+            )
+            .single
+            .toRect();
+        return paragraph.localToGlobal(Offset(box.center.dx, box.bottom + 2));
+      }
+
+      final start = passage.indexOf(excerpt);
+      final end = start + excerpt.length;
+      final from = justBelow(start);
+      final to = justBelow(end - 1);
+      expect(to.dy, greaterThan(from.dy));
+      final page = find.byKey(const ValueKey('full-work-page'));
+      final number = find.byKey(const ValueKey('full-work-page-number'));
+      await tester.longPressAt(from);
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, '원문만 담기').first);
+      expect(find.byType(SelectableRegion), findsNothing);
+      expect(find.text('원문만 담기'), findsNothing);
+      await tester.drag(page, const Offset(-102, 0));
+      await tester.pumpAndSettle();
+      expect(body, findsNothing);
+      expect(tester.widget<Text>(number).data, startsWith('2 /'));
+      await tester.tap(find.byTooltip('이전 쪽'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('구절 긋기'));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(
+        passage.substring(ink().selection!.start, ink().selection!.end),
+        '준비한 구절과 다음 문장입니다.',
+      );
+      await tester.tapAt(justBelow(start));
+      await tester.pumpAndSettle();
+      expect(ink().selection, isNull);
+
+      final stroke = await tester.startGesture(justBelow(end - 1));
+      await stroke.moveTo(justBelow(start));
+      await tester.pump();
+      final expected = TextRange(start: start, end: end);
+      expect(ink().trace.value, expected);
+      expect(ink().selection, isNull);
+      await stroke.up();
+      await tester.pumpAndSettle();
+      expect(ink().selection, expected);
+      expect(find.byType(SelectableRegion), findsNothing);
+
+      final cancelled = await tester.startGesture(justBelow(0));
+      await cancelled.moveTo(justBelow(5));
+      await cancelled.cancel();
+      await tester.pumpAndSettle();
+      expect(ink().trace.value, isNull);
+      expect(ink().selection, expected);
+
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await tester.tap(find.text('복사'));
+      await tester.pumpAndSettle();
+      expect(copied, excerpt);
+      expect(find.text('구절을 복사했어요.'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, '원문만 담기'));
       await tester.pumpAndSettle();
       expect(find.text('원문을 담지 못했어요.'), findsOneWidget);
       await tester.tap(find.text('다시 담기'));
       await tester.pumpAndSettle();
       expect(collected.length, 2);
       expect(collected.first, collected.last);
-      expect(collected.last.$1, '준비한 구절과 다음 문장입니다.');
+      expect(collected.last.$1, excerpt);
       expect(collected.last.$2, contains('작품 · 작가 · 첫 장 · 발췌'));
       expect(
         collected.last.$2,
         contains('https://creativecommons.org/licenses/by/4.0/'),
       );
       expect(find.text('원문을 담았어요.'), findsOneWidget);
+      expect(ink().selection, isNull);
+      expect(find.text('구절 긋기'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     },
   );
 }

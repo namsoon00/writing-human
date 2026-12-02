@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../source/catalog_bookmark.dart';
@@ -9,6 +12,7 @@ import '../source/catalog_full_work.dart';
 import 'catalog_reading_layout.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
+import 'paper_passage_underline.dart';
 import 'paper_selection_menu.dart';
 import 'work_illustration.dart';
 
@@ -38,7 +42,14 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
   var _chapter = 0, _offset = 0;
   var _fontSize = 18.0;
   var _saving = false, _bookmarkReadFailed = false, _pinching = false;
-  String? _selected;
+  var _underlining = false, _nativeSelection = false;
+  TextRange? _selection;
+  String? _copyStatus;
+  final _paragraphKey = GlobalKey();
+  final _paragraphFocus = FocusNode();
+  final _trace = ValueNotifier<TextRange?>(null);
+  ({int pointer, TextRange anchor, Offset point})? _stroke;
+  static final _sentences = RegExp(r'[^\s][^.!?。！？\n]*(?:[.!?。！？]+|(?=\n|$))');
   CatalogReadingLayout? _layout;
   Object? _layoutKey;
   final _touches = <int, Offset>{};
@@ -101,10 +112,14 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     if (_saving || (_chapter == chapter && _offset == offset)) return;
     ContextMenuController.removeAny();
     FocusScope.of(context).unfocus();
+    _cancelStroke();
+    _nativeSelection = false;
     setState(() {
       _chapter = chapter;
       _offset = offset;
-      _selected = null;
+      _selection = null;
+      _copyStatus = null;
+      _underlining = false;
     });
     unawaited(_remember());
   }
@@ -135,34 +150,123 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     if (_saving || size == _fontSize) return;
     ContextMenuController.removeAny();
     FocusScope.of(context).unfocus();
+    _cancelStroke();
+    _nativeSelection = false;
     setState(() {
       _fontSize = size;
-      _selected = null;
+      _selection = null;
+      _copyStatus = null;
     });
     if (remember) unawaited(_remember());
   }
 
-  void _touchDown(PointerDownEvent event) {
-    if (event.kind != PointerDeviceKind.touch || _saving) return;
-    if (_touches.isEmpty) {
-      _touchOrigin = event.localPosition;
-      _touchStart = event.timeStamp;
-      _swipeStarted = false;
-      // Leave the app-wide back gesture in control of the left edge.
-      _canSwipe = event.localPosition.dx >= 22 && _selected == null;
-    }
-    _touches[event.pointer] = event.localPosition;
-    if (_touches.length == 2) {
-      _canSwipe = false;
-      _pinching = true;
-      _pinchFont = _fontSize;
-      _pinchDistance = (_touches.values.first - _touches.values.last).distance;
+  void _toggleUnderline() {
+    _cancelStroke();
+    setState(() {
+      _underlining = !_underlining;
+      _selection = null;
+      _copyStatus = null;
+    });
+    if (_underlining) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _underlining) _paragraphFocus.requestFocus();
+      });
+    } else {
+      _paragraphFocus.unfocus();
     }
   }
 
-  void _touchMove(PointerMoveEvent event) {
-    if (!_touches.containsKey(event.pointer)) return;
-    _touches[event.pointer] = event.localPosition;
+  void _cancelStroke() {
+    _stroke = null;
+    _trace.value = null;
+  }
+
+  TextRange? _characterAt(PointerEvent event, String text) {
+    final paragraph = _paragraphKey.currentContext?.findRenderObject();
+    if (paragraph is! RenderParagraph || !paragraph.hasSize) return null;
+    return passageCharacterAt(paragraph, text, event.position);
+  }
+
+  void _chooseSentence(
+    String text, {
+    bool backward = false,
+    bool extend = false,
+  }) {
+    if (_saving) return;
+    final matches = _sentences.allMatches(text);
+    final selection = _selection;
+    final candidates = backward
+        ? matches
+              .where((match) => match.start < (selection?.start ?? text.length))
+              .toList()
+              .reversed
+        : matches.where((match) => match.end > (selection?.end ?? 0));
+    final sentence = candidates.firstOrNull;
+    if (sentence == null) return;
+    setState(() {
+      _copyStatus = null;
+      _selection = TextRange(
+        start: extend ? selection?.start ?? sentence.start : sentence.start,
+        end: sentence.end,
+      );
+    });
+  }
+
+  void _touchDown(PointerDownEvent event, String text) {
+    if (_saving || event.buttons != kPrimaryButton) return;
+    if (event.kind == PointerDeviceKind.touch) {
+      if (_touches.isEmpty) {
+        _touchOrigin = event.localPosition;
+        _touchStart = event.timeStamp;
+        _swipeStarted = false;
+        // Leave the app-wide back gesture in control of the left edge.
+        _canSwipe =
+            event.position.dx >= 22 && !_underlining && !_nativeSelection;
+      }
+      _touches[event.pointer] = event.localPosition;
+      if (_touches.length > 1) {
+        _cancelStroke();
+        _canSwipe = false;
+        if (_touches.length == 2) {
+          _pinching = true;
+          _pinchFont = _fontSize;
+          _pinchDistance =
+              (_touches.values.first - _touches.values.last).distance;
+        }
+        return;
+      }
+    }
+    if (!_underlining ||
+        _pinching ||
+        _stroke != null ||
+        event.position.dx < 22) {
+      return;
+    }
+    final anchor = _characterAt(event, text);
+    if (anchor != null) {
+      _stroke = (pointer: event.pointer, anchor: anchor, point: event.position);
+    }
+  }
+
+  void _touchMove(PointerMoveEvent event, String text) {
+    final touch = _touches.containsKey(event.pointer);
+    if (touch) _touches[event.pointer] = event.localPosition;
+    final stroke = _stroke;
+    if (stroke != null && stroke.pointer == event.pointer) {
+      if ((event.position - stroke.point).distance < 4 &&
+          _trace.value == null) {
+        return;
+      }
+      final tip = _characterAt(event, text);
+      if (tip != null) {
+        _trace.value = TextRange(
+          start: math.min(stroke.anchor.start, tip.start),
+          end: math.max(stroke.anchor.end, tip.end),
+        );
+      }
+      return;
+    }
+    if (!touch) return;
     if (_canSwipe &&
         !_swipeStarted &&
         (event.localPosition - _touchOrigin).distance >= 12) {
@@ -180,6 +284,26 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     List<FullWorkChapter> chapters,
     CatalogReadingLayout layout,
   ) {
+    final stroke = _stroke;
+    if (stroke != null && stroke.pointer == event.pointer) {
+      final range = _trace.value;
+      _cancelStroke();
+      if (event is PointerUpEvent) {
+        if (range != null) {
+          setState(() {
+            _selection = range;
+            _copyStatus = null;
+          });
+        } else if (_selection case final selection?
+            when stroke.anchor.start >= selection.start &&
+                stroke.anchor.end <= selection.end) {
+          setState(() {
+            _selection = null;
+            _copyStatus = null;
+          });
+        }
+      }
+    }
     if (_touches.remove(event.pointer) == null || _touches.isNotEmpty) return;
     if (_pinching) {
       _pinching = false;
@@ -200,6 +324,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
   Future<void> _collect(FullWorkChapter chapter, String text) async {
     final save = widget.onCollect;
     if (_saving || save == null || text.trim().isEmpty) return;
+    _cancelStroke();
     setState(() => _saving = true);
     var saved = false;
     try {
@@ -222,7 +347,11 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
       if (mounted) {
         setState(() {
           _saving = false;
-          if (saved) _selected = null;
+          if (saved) {
+            _selection = null;
+            _copyStatus = null;
+            _underlining = false;
+          }
         });
       }
     }
@@ -250,45 +379,222 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     _notify('링크를 열지 못했어요. 다시 눌러 주세요.');
   }
 
-  Widget _text(
-    String text,
-    TextStyle style,
-    FullWorkChapter chapter,
-    Key key,
-  ) => SelectionArea(
-    key: key,
-    onSelectionChanged: (content) {
-      // Some web engines also select text during a quick touch drag.
-      if (_canSwipe && _swipeStarted && _touches.isNotEmpty) return;
-      final selected = content?.plainText;
-      if (_selected != selected && mounted) {
-        setState(() => _selected = selected);
-      }
-    },
-    contextMenuBuilder: (context, region) {
-      final selected = _selected;
-      return PaperSelectionMenu(
-        anchors: region.contextMenuAnchors,
-        editActions: region.contextMenuButtonItems
-            .where((item) => item.type == ContextMenuButtonType.copy)
-            .toList(),
-        writingActions: [
-          if (widget.onCollect != null && selected != null)
-            ContextMenuButtonItem(
-              label: widget.collectLabel,
-              onPressed: _saving
-                  ? null
-                  : () {
-                      region.hideToolbar();
-                      unawaited(_collect(chapter, selected));
-                    },
-            ),
-        ],
-        otherActions: const [],
+  Future<void> _copy(String selected) async {
+    final selection = _selection;
+    var message = '구절을 복사했어요.';
+    try {
+      await Clipboard.setData(ClipboardData(text: selected));
+    } on Object {
+      message = '구절을 복사하지 못했어요.';
+    }
+    if (mounted && _selection == selection) {
+      setState(() => _copyStatus = message);
+    }
+  }
+
+  Widget _text(String text, TextStyle style, Key key) {
+    if (widget.onCollect == null) {
+      return SelectionArea(
+        key: key,
+        onSelectionChanged: (content) {
+          if (!_canSwipe || !_swipeStarted || _touches.isEmpty) {
+            _nativeSelection = content?.plainText.isNotEmpty ?? false;
+          }
+        },
+        contextMenuBuilder: (context, region) => PaperSelectionMenu(
+          anchors: region.contextMenuAnchors,
+          editActions: region.contextMenuButtonItems
+              .where((item) => item.type == ContextMenuButtonType.copy)
+              .toList(),
+          writingActions: const [],
+          otherActions: const [],
+        ),
+        child: Text(text, style: style),
       );
-    },
-    child: Text(text, style: style),
+    }
+    final painter = PaperPassageUnderline(
+      paragraphKey: _paragraphKey,
+      selection: _selection,
+      trace: _trace,
+    );
+    return CallbackShortcuts(
+      bindings: _underlining
+          ? {
+              const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                  _chooseSentence(text),
+              const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                  _chooseSentence(text, backward: true),
+              const SingleActivator(
+                LogicalKeyboardKey.arrowDown,
+                shift: true,
+              ): () =>
+                  _chooseSentence(text, extend: true),
+              const SingleActivator(LogicalKeyboardKey.escape):
+                  _toggleUnderline,
+            }
+          : const {},
+      child: Focus(
+        focusNode: _paragraphFocus,
+        canRequestFocus: _underlining,
+        child: Semantics(
+          customSemanticsActions: _underlining
+              ? {
+                  const CustomSemanticsAction(label: '다음 문장 고르기'): () =>
+                      _chooseSentence(text),
+                  const CustomSemanticsAction(label: '이전 문장 고르기'): () =>
+                      _chooseSentence(text, backward: true),
+                  const CustomSemanticsAction(label: '다음 문장까지 고르기'): () =>
+                      _chooseSentence(text, extend: true),
+                  const CustomSemanticsAction(label: '긋기 끝내기'):
+                      _toggleUnderline,
+                }
+              : null,
+          child: CustomPaint(
+            key: key,
+            foregroundPainter: painter,
+            child: Text(text, key: _paragraphKey, style: style),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _pageNumber(int index, int total) => Semantics(
+    label: '책갈피 · ${index + 1}쪽, 모두 $total쪽',
+    excludeSemantics: true,
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const Icon(Icons.bookmark_outline, size: 15, color: muted),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            '${index + 1} / $total',
+            key: const ValueKey('full-work-page-number'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    ),
   );
+
+  Widget _readingFooter(
+    List<FullWorkChapter> chapters,
+    CatalogReadingLayout layout,
+    int index,
+    FullWorkChapter chapter,
+    String? selected,
+    double statusHeight,
+  ) {
+    final total = layout.pages.length;
+    final collectable = widget.onCollect != null;
+    return PaperActionFooter(
+      child: Column(
+        children: [
+          if (collectable)
+            SizedBox(
+              height: statusHeight,
+              child: Center(
+                child: _underlining
+                    ? Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          _copyStatus ??
+                              (selected == null
+                                  ? '문장 아래를 그어 보세요.'
+                                  : '다시 그어 바꾸거나 밑줄을 눌러 지워요.'),
+                          style: const TextStyle(fontSize: 12, color: muted),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      )
+                    : _pageNumber(index, total),
+              ),
+            ),
+          SizedBox(
+            height: PaperLayout.minTarget,
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: '이전 쪽',
+                  onPressed: _saving || (_chapter == 0 && index == 0)
+                      ? null
+                      : () => _movePage(chapters, layout, -1),
+                  icon: const Icon(Icons.chevron_left),
+                ),
+                Expanded(
+                  child: !collectable
+                      ? _pageNumber(index, total)
+                      : selected == null
+                      ? Center(
+                          child: TextButton.icon(
+                            onPressed: _saving ? null : _toggleUnderline,
+                            icon: Icon(
+                              _underlining ? Icons.close : Icons.edit_outlined,
+                            ),
+                            label: Text(
+                              _underlining ? '긋기 끝내기' : '구절 긋기',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                      : Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            TextButton(
+                              onPressed: _saving
+                                  ? null
+                                  : () => unawaited(_copy(selected)),
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                ),
+                              ),
+                              child: const Text('복사', maxLines: 1),
+                            ),
+                            Flexible(
+                              child: TextButton(
+                                onPressed: _saving
+                                    ? null
+                                    : () => unawaited(
+                                        _collect(chapter, selected),
+                                      ),
+                                style: TextButton.styleFrom(
+                                  backgroundColor: panelSelectedColor(paper),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
+                                ),
+                                child: Text(
+                                  widget.collectLabel,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+                IconButton(
+                  tooltip: '다음 쪽',
+                  onPressed:
+                      _saving ||
+                          (_chapter == chapters.length - 1 &&
+                              index == total - 1)
+                      ? null
+                      : () => _movePage(chapters, layout, 1),
+                  icon: const Icon(Icons.chevron_right),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _controls(List<FullWorkChapter> chapters) => LayoutBuilder(
     builder: (context, box) => PaperActionBar(
@@ -399,10 +705,13 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
             child: LayoutBuilder(
               builder: (context, box) {
                 const pagePadding = EdgeInsets.symmetric(vertical: 12);
-                const footer = PaperLayout.minTarget + 22;
+                final scaler = MediaQuery.textScalerOf(context);
+                final statusHeight = widget.onCollect == null
+                    ? 0.0
+                    : math.max(22.0, scaler.scale(12) * 1.35 + 1);
+                final footer = PaperLayout.minTarget + 22 + statusHeight;
                 final height = (box.maxHeight - footer - pagePadding.vertical)
                     .clamp(1.0, double.infinity);
-                final scaler = MediaQuery.textScalerOf(context);
                 final direction = Directionality.of(context);
                 final layoutKey = (
                   chapter,
@@ -413,6 +722,9 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                   direction,
                 );
                 if (_layoutKey != layoutKey) {
+                  _cancelStroke();
+                  _selection = null;
+                  _copyStatus = null;
                   _layout = CatalogReadingLayout(
                     chapter,
                     width: box.maxWidth,
@@ -425,9 +737,12 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                 }
                 final layout = _layout!;
                 final index = layout.pageAt(_offset);
-                final total = layout.pages.length;
                 final page = layout.pages[index];
-                final selected = _selected;
+                final text = layout.pageText(page);
+                final range = _selection;
+                final selected = range != null && range.end <= text.length
+                    ? text.substring(range.start, range.end).trim()
+                    : null;
                 return Column(
                   children: [
                     Expanded(
@@ -437,8 +752,8 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                           Listener(
                             key: const ValueKey('full-work-page'),
                             behavior: HitTestBehavior.opaque,
-                            onPointerDown: _touchDown,
-                            onPointerMove: _touchMove,
+                            onPointerDown: (event) => _touchDown(event, text),
+                            onPointerMove: (event) => _touchMove(event, text),
                             onPointerUp: (event) =>
                                 _touchEnd(event, chapters, layout),
                             onPointerCancel: (event) =>
@@ -446,13 +761,15 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                             child: SingleChildScrollView(
                               key: ValueKey((_chapter, page.start, page.end)),
                               padding: pagePadding,
+                              physics: _underlining
+                                  ? const NeverScrollableScrollPhysics()
+                                  : null,
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   _text(
-                                    layout.pageText(page),
+                                    text,
                                     style,
-                                    chapter,
                                     ValueKey((
                                       'full-work-text',
                                       _chapter,
@@ -487,82 +804,13 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                         ],
                       ),
                     ),
-                    PaperActionFooter(
-                      child: SizedBox(
-                        height: PaperLayout.minTarget,
-                        child: Row(
-                          children: [
-                            IconButton(
-                              tooltip: '이전 쪽',
-                              onPressed:
-                                  _saving || (_chapter == 0 && index == 0)
-                                  ? null
-                                  : () => _movePage(chapters, layout, -1),
-                              icon: const Icon(Icons.chevron_left),
-                            ),
-                            Expanded(
-                              child:
-                                  selected != null && widget.onCollect != null
-                                  ? Center(
-                                      child: TextButton(
-                                        onPressed: _saving
-                                            ? null
-                                            : () {
-                                                ContextMenuController.removeAny();
-                                                unawaited(
-                                                  _collect(chapter, selected),
-                                                );
-                                              },
-                                        child: Text(
-                                          widget.collectLabel,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    )
-                                  : Semantics(
-                                      label: '책갈피 · ${index + 1}쪽, 모두 $total쪽',
-                                      excludeSemantics: true,
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          const Icon(
-                                            Icons.bookmark_outline,
-                                            size: 15,
-                                            color: muted,
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Flexible(
-                                            child: Text(
-                                              '${index + 1} / $total',
-                                              key: const ValueKey(
-                                                'full-work-page-number',
-                                              ),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                color: muted,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                            ),
-                            IconButton(
-                              tooltip: '다음 쪽',
-                              onPressed:
-                                  _saving ||
-                                      (_chapter == chapters.length - 1 &&
-                                          index == total - 1)
-                                  ? null
-                                  : () => _movePage(chapters, layout, 1),
-                              icon: const Icon(Icons.chevron_right),
-                            ),
-                          ],
-                        ),
-                      ),
+                    _readingFooter(
+                      chapters,
+                      layout,
+                      index,
+                      chapter,
+                      selected,
+                      statusHeight,
                     ),
                   ],
                 );
@@ -572,6 +820,13 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
         ],
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    _paragraphFocus.dispose();
+    _trace.dispose();
+    super.dispose();
   }
 
   @override

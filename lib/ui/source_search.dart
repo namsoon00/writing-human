@@ -250,6 +250,7 @@ Future<SourceSearchChoice?> showSourceSearch(
   bool forDesk = false,
   bool showCafeRoom = false,
   bool cafeRecommendations = false,
+  String? catalogSelectionLabel,
 }) async {
   Widget screen(BuildContext context) => _SourceSearch(
     style: style,
@@ -261,6 +262,7 @@ Future<SourceSearchChoice?> showSourceSearch(
     forDesk: forDesk,
     showCafeRoom: forDesk && showCafeRoom,
     cafeRecommendations: forDesk && cafeRecommendations,
+    catalogSelectionLabel: catalogSelectionLabel,
   );
   final route = forDesk
       ? cafeReadingRoute<SourceSearchChoice>(screen, showRoom: showCafeRoom)
@@ -281,6 +283,7 @@ class _SourceSearch extends StatefulWidget {
     required this.forDesk,
     required this.showCafeRoom,
     required this.cafeRecommendations,
+    this.catalogSelectionLabel,
   });
 
   final WritingStyle style;
@@ -289,6 +292,7 @@ class _SourceSearch extends StatefulWidget {
   final WikisourceWork? initialWork;
   final ShelfWorldWork? initialWorldWork;
   final bool forDesk, showCafeRoom, cafeRecommendations;
+  final String? catalogSelectionLabel;
 
   @override
   State<_SourceSearch> createState() => _SourceSearchState();
@@ -339,7 +343,9 @@ class _SourceSearchState extends State<_SourceSearch> {
   String? _searched, _linkError;
   bool _loading = false, _importing = false;
   bool _webSearch = false;
-  bool get _readingCatalog => widget.onCatalogSave != null && !_webSearch;
+  bool get _choosingCatalog => widget.catalogSelectionLabel != null;
+  bool get _readingCatalog =>
+      (_choosingCatalog || widget.onCatalogSave != null) && !_webSearch;
   ({WikisourceWork work, String? text, String error})? _catalogRetry;
   _ShelfGenre? _catalogGenre;
   _SearchMode _mode = _SearchMode.title;
@@ -604,7 +610,7 @@ class _SourceSearchState extends State<_SourceSearch> {
             ? '원문만 담기'
             : widget.forDesk
             ? '책상에 펼치기'
-            : '구절 가져오기',
+            : widget.catalogSelectionLabel ?? '구절 가져오기',
       ),
       color: originalPanelColor,
     );
@@ -781,7 +787,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                             : widget.forDesk
                             ? '책상에 펼치기'
                             : widget.onCatalogTranscription == null
-                            ? '구절 가져오기'
+                            ? widget.catalogSelectionLabel ?? '구절 가져오기'
                             : '필사하기',
                       ),
                     ),
@@ -852,8 +858,7 @@ class _SourceSearchState extends State<_SourceSearch> {
 
   Future<void> _selectCatalogWork(WikisourceWork work, {String? text}) async {
     if (_importing) return;
-    if (representativeKoreanPreview(work.pageId) != null ||
-        widget.onCatalogSave != null) {
+    if (representativeKoreanPreview(work.pageId) != null || _readingCatalog) {
       _openCatalogWork(work);
       return;
     }
@@ -918,7 +923,15 @@ class _SourceSearchState extends State<_SourceSearch> {
     final save = startWriting
         ? widget.onCatalogTranscription
         : widget.onCatalogSave;
-    if (save == null) return;
+    if (save == null) {
+      if (_choosingCatalog) {
+        Navigator.pop(
+          context,
+          SourceSearchChoice(text: text, citation: work.citation),
+        );
+      }
+      return;
+    }
     setState(() {
       _importing = true;
       _workSaveError = null;
@@ -1029,7 +1042,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                     onPressed: _importing
                         ? null
                         : () => _savePreview(work, text, startWriting: false),
-                    child: const Text('원문만 담기'),
+                    child: Text(widget.catalogSelectionLabel ?? '원문만 담기'),
                   ),
                 ],
               ),
@@ -1402,11 +1415,13 @@ class _SourceSearchState extends State<_SourceSearch> {
         widget.initialWork == null &&
         widget.initialWorldWork == null;
     final title = novel != null
-        ? (externalEdition || widget.onCatalogSave != null
-              ? novel.title
-              : '필사할 구절')
+        ? (externalEdition || _readingCatalog ? novel.title : '필사할 구절')
         : selected == null
-        ? (widget.forDesk ? _shelfTitle : '원문 찾기')
+        ? (widget.forDesk
+              ? _shelfTitle
+              : _choosingCatalog
+              ? '작품 둘러보기'
+              : '원문 찾기')
         : widget.forDesk || _readingCatalog
         ? selected.title
         : preview != null
@@ -1446,7 +1461,9 @@ class _SourceSearchState extends State<_SourceSearch> {
                     fontSize: widget.forDesk ? 19 : PaperLayout.screenTitleSize,
                   ),
           ),
-          if (!widget.forDesk && widget.onCatalogSave == null)
+          if (!widget.forDesk &&
+              !_choosingCatalog &&
+              widget.onCatalogSave == null)
             PaperWritingReturn(enabled: !_importing, force: atDetails),
         ],
       ),
@@ -1480,7 +1497,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                       : _previewBody(selected, selected.work!, preview),
                 )
               else ...[
-                if (!widget.forDesk)
+                if (!widget.forDesk && !_choosingCatalog)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: PaperActionBar(

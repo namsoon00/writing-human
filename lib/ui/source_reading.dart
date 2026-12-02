@@ -12,6 +12,7 @@ import '../source/work_illustrations.dart';
 import '../source/originals.dart';
 import '../source/photo_lines.dart';
 import 'paper.dart';
+import 'paper_tool.dart';
 import 'paper_panel.dart';
 import 'original_edit.dart';
 import 'original_list_item.dart';
@@ -798,29 +799,50 @@ class _SourceReadingState extends State<SourceReading> {
                             ),
                         ],
                       );
-                      final marks = FilterChip(
-                        label: const Text('밑칠만 보기'),
-                        avatar: markedOnly
-                            ? null
-                            : const Icon(CupertinoIcons.pencil, size: 16),
-                        padding: const EdgeInsets.symmetric(horizontal: 5),
-                        side: BorderSide(
-                          color: markedOnly
-                              ? brandInk
-                              : const Color(0xffcab89f),
-                        ),
-                        backgroundColor: Colors.transparent,
-                        selectedColor: panelSelectedColor(panel),
+                      void toggleMarks() =>
+                          setState(() => markedOnly = !markedOnly);
+                      const label = '밑칠만 보기';
+                      final showLabel =
+                          markedOnly && box.maxWidth >= 260 && scale <= 20;
+                      final tint = markedOnly
+                          ? panelSelectedColor(panel)
+                          : Colors.transparent;
+                      final marks = Semantics(
+                        key: const ValueKey('saved-original-marks'),
                         selected: markedOnly,
-                        onSelected: (value) =>
-                            setState(() => markedOnly = value),
+                        child: showLabel
+                            ? TextButton.icon(
+                                onPressed: toggleMarks,
+                                iconAlignment: IconAlignment.end,
+                                icon: const Icon(
+                                  CupertinoIcons.check_mark,
+                                  size: 15,
+                                ),
+                                style: TextButton.styleFrom(
+                                  backgroundColor: tint,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
+                                ),
+                                label: const Text(label),
+                              )
+                            : IconButton(
+                                tooltip: label,
+                                onPressed: toggleMarks,
+                                isSelected: markedOnly,
+                                icon: Icon(
+                                  PaperTool.highlighter.icon,
+                                  size: 19,
+                                ),
+                                selectedIcon: const Icon(
+                                  CupertinoIcons.check_mark,
+                                  size: 19,
+                                ),
+                                style: IconButton.styleFrom(
+                                  backgroundColor: tint,
+                                ),
+                              ),
                       );
-                      if (box.maxWidth < 242 || scale > 20) {
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [search, marks],
-                        );
-                      }
                       return Row(
                         children: [
                           Expanded(child: search),

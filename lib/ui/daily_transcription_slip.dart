@@ -34,12 +34,13 @@ class DailyTranscriptionSlip extends StatelessWidget {
     required this.entry,
     required this.onWrite,
     this.onAnother,
+    this.onBrowse,
     this.onFold,
     this.onShelf = false,
   });
 
   final DailyTranscription entry;
-  final VoidCallback? onWrite, onAnother, onFold;
+  final VoidCallback? onWrite, onAnother, onBrowse, onFold;
   final bool onShelf;
 
   @override
@@ -84,24 +85,33 @@ class DailyTranscriptionSlip extends StatelessWidget {
             key: ValueKey(
               onShelf ? 'daily-shelf-passage' : 'daily-note-passage',
             ),
+            maxLines: onShelf ? 3 : 4,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: ink,
               height: 1.48,
               fontSize: onShelf ? 13 : 17,
             ),
           ),
-          if (!onShelf) ...[
+          if (entry.attribution.isNotEmpty) ...[
             const SizedBox(height: 5),
-            const Text('쓰는 인간', style: TextStyle(color: muted, fontSize: 12)),
+            Text(
+              entry.attribution,
+              maxLines: onShelf ? 1 : 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: muted, fontSize: onShelf ? 11 : 12),
+            ),
           ],
           const SizedBox(height: 3),
           Wrap(
-            alignment: onAnother == null
+            alignment: onAnother == null && onBrowse == null
                 ? WrapAlignment.end
                 : WrapAlignment.spaceBetween,
             children: [
               if (onAnother != null)
                 TextButton(onPressed: onAnother, child: const Text('다른 구절')),
+              if (onBrowse != null)
+                TextButton(onPressed: onBrowse, child: const Text('작품 둘러보기')),
               TextButton.icon(
                 key: const ValueKey('daily-transcription-write'),
                 iconAlignment: IconAlignment.end,

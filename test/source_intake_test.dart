@@ -867,7 +867,10 @@ void main() {
       tester.getTopLeft(search).dy,
       greaterThan(tester.getBottomLeft(register).dy),
     );
-    final filter = find.widgetWithText(FilterChip, '밑칠만 보기');
+    final filter = find.byKey(const ValueKey('saved-original-marks'));
+    expect(find.byTooltip('밑칠만 보기'), findsOneWidget);
+    expect(find.text('밑칠만 보기'), findsNothing);
+    expect(tester.widget<Semantics>(filter).properties.selected, isFalse);
     expect(
       tester.getCenter(filter).dy,
       closeTo(tester.getCenter(search).dy, 1),
@@ -962,7 +965,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(search.hitTestable(), findsOneWidget);
     expect(register.hitTestable(), findsOneWidget);
-    expect(find.text('밑칠만 보기').hitTestable(), findsOneWidget);
+    expect(filter.hitTestable(), findsOneWidget);
+    expect(
+      tester.getCenter(filter).dy,
+      closeTo(tester.getCenter(search).dy, 1),
+    );
     await tester.tap(register);
     await tester.pumpAndSettle();
     expect(find.byType(SourceImportSheet), findsOneWidget);
@@ -4247,9 +4254,17 @@ void main() {
     await open(tester, store, FakeIntake());
     await tester.tap(place);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('밑칠만 보기'));
+    final filter = find.byKey(const ValueKey('saved-original-marks'));
+    await tester.tap(filter);
     await tester.pumpAndSettle();
+    expect(tester.widget<Semantics>(filter).properties.selected, isTrue);
+    expect(find.text('밑칠만 보기'), findsOneWidget);
     expect(find.text('정오의 종소리가 들렸다.'), findsNothing);
+    await tester.tap(filter);
+    await tester.pumpAndSettle();
+    expect(find.text('정오의 종소리가 들렸다.'), findsOneWidget);
+    await tester.tap(filter);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('책장에 천천히 내려앉았다.'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('이어서 쓰기'));

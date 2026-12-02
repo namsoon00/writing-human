@@ -91,7 +91,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   late bool fresh = c.library.pages.isEmpty;
   bool userFresh = false;
   ({WritingPage page, RegisteredOriginal original})? _guidedDraft;
-  final _dailyChoice = ValueNotifier((date: _localDay(), choice: 0));
+  final _dailyChoice =
+      ValueNotifier<({DateTime date, int choice, RegisteredOriginal? picked})>((
+        date: _localDay(),
+        choice: 0,
+        picked: null,
+      ));
   ({String pageId, bool expanded})? _dailyView;
   bool _startingDaily = false;
 
@@ -493,7 +498,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       draft = _blank();
       _guidedDraft = null;
       _dailyView = null;
-      _dailyChoice.value = (date: _localDay(), choice: 0);
+      _dailyChoice.value = (date: _localDay(), choice: 0, picked: null);
       draftBookId = null;
       _closePageSound();
       _updatePageSound();
@@ -558,7 +563,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final date = _localDay();
     if (date != _dailyChoice.value.date) {
       setState(() => _dailyView = null);
-      _dailyChoice.value = (date: date, choice: 0);
+      _dailyChoice.value = (date: date, choice: 0, picked: null);
     }
   }
 
@@ -575,6 +580,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       c.library,
       date,
       selection.date == date ? selection.choice : 0,
+      picked: selection.picked,
     );
   }
 
@@ -582,8 +588,73 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     _refreshDaily();
     final selection = _dailyChoice.value;
     setState(() {
-      _dailyChoice.value = (date: selection.date, choice: selection.choice + 1);
+      _dailyChoice.value = (
+        date: selection.date,
+        choice: selection.choice + 1,
+        picked: null,
+      );
     });
+  }
+
+  Future<void> _browseDailyCatalog() async {
+    if (_readingSource ||
+        _sourceBusy ||
+        _accountLocked ||
+        _startingDaily ||
+        _todayTranscription.pageId != null ||
+        !_canLeaveInput()) {
+      return;
+    }
+    final owner = c;
+    final origin = page.id;
+    final date = _localDay();
+    bool current() =>
+        mounted &&
+        c == owner &&
+        !_accountLocked &&
+        page.id == origin &&
+        _localDay() == date &&
+        owner.saveError == null &&
+        ModalRoute.isCurrentOf(context) != false;
+
+    _readingSource = true;
+    _blur();
+    try {
+      await owner.settled;
+      if (!mounted || !current()) return;
+      final choice = await showSourceSearch(
+        context,
+        _paperStyle(book),
+        _intake,
+        catalogSelectionLabel: '이 구절 고르기',
+      );
+      if (!current() || choice == null || _todayTranscription.pageId != null) {
+        return;
+      }
+      final text = choice.text?.trim();
+      final citation = choice.citation?.trim();
+      if (text == null ||
+          text.isEmpty ||
+          citation == null ||
+          citation.isEmpty) {
+        return;
+      }
+      final picked = RegisteredOriginal(
+        DailyTranscription.idFor(date),
+        text,
+        citation: citation,
+      );
+      if (!RegisteredOriginal.validList([picked])) return;
+      setState(() {
+        _dailyChoice.value = (
+          date: date,
+          choice: _dailyChoice.value.choice,
+          picked: picked,
+        );
+      });
+    } finally {
+      _readingSource = false;
+    }
   }
 
   bool _canUseBlankPage(WritingPage target) =>
@@ -3277,7 +3348,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   padding: const EdgeInsets.symmetric(horizontal: 18),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
-                      maxHeight: MediaQuery.sizeOf(context).height * .33,
+                      maxHeight: MediaQuery.sizeOf(context).height * .4,
                     ),
                     child: SingleChildScrollView(
                       child: DailyTranscriptionSlip(
@@ -3286,6 +3357,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                             ? null
                             : () => unawaited(_startDailyTranscription()),
                         onAnother: daily.hasAnother ? _anotherDaily : null,
+                        onBrowse: daily.pageId == null
+                            ? _browseDailyCatalog
+                            : null,
                         onFold: () => showDaily(false),
                       ),
                     ),

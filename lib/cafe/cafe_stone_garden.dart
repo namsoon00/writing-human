@@ -11,68 +11,71 @@ extension _StoneGarden on CafeWorld {
 
   void _stoneGarden() {
     const stone = Color(0xffaca594), cap = Color(0xff8b8978);
-    const tower = CafePoint(.55, 0, -7.59);
+    const tower = CafePoint(.39, 0, -7.87);
+    const towerBase = .68;
     _object('garden.pagoda', '작은 석탑', CafeObjectKind.garden, tower, () {
-      _stoneTier(tower, 0, .06, .44, .40, stone);
-      _stoneTier(tower, .06, .12, .35, .31, stone);
+      _stoneTier(tower, 0, .09, towerBase, .61, stone);
+      _stoneTier(tower, .09, .19, .54, .48, stone);
       for (var i = 0; i < 3; i++) {
-        final base = .12 + i * .125;
-        final width = .248 - i * .040;
-        _stoneTier(tower, base, base + .079, width * .70, width * .64, stone);
-        _stoneTier(tower, base + .079, base + .124, width, width * .68, cap);
+        final base = .19 + i * .192;
+        final width = .38 - i * .062;
+        _stoneTier(tower, base, base + .122, width * .70, width * .64, stone);
+        _stoneTier(tower, base + .122, base + .192, width, width * .68, cap);
       }
-      cylinder(tower.x, .494, tower.z, .034, .052, stone, sides: 8);
+      cylinder(tower.x, .805, tower.z, .052, .08, stone, sides: 8);
       obstacles.add(
         Rect.fromCenter(
           center: Offset(tower.x, tower.z),
-          width: .44,
-          height: .44,
+          width: towerBase,
+          height: towerBase,
         ),
       );
     });
-    const lantern = CafePoint(.48, 0, -6.98);
+    const lantern = CafePoint(.36, 0, -6.99);
+    const lanternBase = .44, glassBottom = .46, glassTop = .695;
+    const lightHeight = (glassBottom + glassTop) / 2;
     _object(
       'lamp.yard.stone',
       '석등',
       CafeObjectKind.light,
-      lantern + const CafePoint(0, .41, 0),
+      lantern + const CafePoint(0, lightHeight, 0),
       () {
-        _stoneTier(lantern, 0, .07, .33, .28, stone);
-        _stoneTier(lantern, .07, .30, .14, .11, stone);
-        _stoneTier(lantern, .30, .35, .25, .24, cap);
+        _stoneTier(lantern, 0, .095, lanternBase, .37, stone);
+        _stoneTier(lantern, .095, .39, .19, .15, stone);
+        _stoneTier(lantern, .39, glassBottom, .34, .32, cap);
         final gain = 1.65 * space.light('lamp.yard.stone');
         _lanternGlass(
           lantern.x,
           lantern.z,
-          .35,
-          .52,
-          .073,
+          glassBottom,
+          glassTop,
+          .098,
           gain > 0 ? 'yard.lantern.glass' : 'yard.lantern.off',
         );
-        for (final dx in [-.083, .083]) {
-          for (final dz in [-.083, .083]) {
+        for (final dx in [-.111, .111]) {
+          for (final dz in [-.111, .111]) {
             box(
               lantern.x + dx,
-              .437,
+              lightHeight,
               lantern.z + dz,
-              .037,
-              .174,
-              .037,
+              .050,
+              glassTop - glassBottom,
+              .050,
               stone,
               surface: CafeSurface.fieldstone,
             );
           }
         }
-        _stoneTier(lantern, .524, .56, .33, .30, cap);
-        _stoneTier(lantern, .56, .64, .30, .09, stone);
-        cylinder(lantern.x, .64, lantern.z, .035, .035, cap, sides: 8);
-        wallLights.add(lantern + const CafePoint(0, .43, 0));
+        _stoneTier(lantern, glassTop, .75, lanternBase, .40, cap);
+        _stoneTier(lantern, .75, .855, .40, .12, stone);
+        cylinder(lantern.x, .8775, lantern.z, .047, .045, cap, sides: 8);
+        wallLights.add(lantern + const CafePoint(0, lightHeight, 0));
         wallGains.add(gain);
         obstacles.add(
           Rect.fromCenter(
             center: Offset(lantern.x, lantern.z),
-            width: .33,
-            height: .33,
+            width: lanternBase,
+            height: lanternBase,
           ),
         );
       },

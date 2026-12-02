@@ -87,6 +87,40 @@ void main() {
     expect(c.world.season, CafeSeason.spring);
   });
 
+  test('Larger stone ornaments leave room to walk and use the tray', () {
+    final yard = CafeWorld().linkedWorld;
+    final tower = yard.objects['garden.pagoda']!;
+    final lamp = yard.objects['lamp.yard.stone']!;
+    final tray = yard.objects[CafeWorld.stoneStackId]!;
+    double height(String id) => yard
+        .facesForObject(id)
+        .expand((face) => face.points)
+        .map((point) => point.y)
+        .reduce(math.max);
+
+    expect(height(tower.id), closeTo(.845, 1e-8));
+    expect(height(lamp.id), closeTo(.90, 1e-8));
+    expect(tower.footprint!.width, closeTo(.68, 1e-8));
+    expect(lamp.footprint!.width, closeTo(.44, 1e-8));
+    expect(lamp.footprint!.overlaps(tower.footprint!), isFalse);
+    expect(lamp.footprint!.overlaps(tray.footprint!), isFalse);
+    expect(
+      yard.wallLights.any((point) => (point - lamp.pivot).length < 1e-8),
+      isTrue,
+    );
+    expect(
+      yard.clearSegment(
+        const CafePoint(-.48, 1.62, -8.65),
+        const CafePoint(-.48, 1.62, -6.35),
+      ),
+      isTrue,
+    );
+    const visit = CafePoint(.30, 1.62, -6.15);
+    expect(yard.path(CafeYard.meditationApproach, visit), isNotEmpty);
+    expect(tray.canUseFrom(visit), isTrue);
+    expect(lamp.canUseFrom(visit), isTrue);
+  });
+
   test('A stone lifts from the tray and lands on the saved stack', () {
     CafeWorld yard(int count) =>
         CafeWorld(space: CafeSpace(stackedStones: count)).linkedWorld;

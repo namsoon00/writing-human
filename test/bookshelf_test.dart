@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/data/library_controller.dart';
 import 'package:writing_human/data/model.dart';
@@ -130,7 +131,17 @@ void main() {
       find.byKey(const ValueKey('world-happy-prince')),
       '도시 높은 곳',
     );
-    expect(find.text('구절 긋기'), findsOneWidget);
+    await tester.tap(find.text('구절 긋기'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('원문 담기'));
+    await tester.pumpAndSettle();
+    final original = store.data.books.single.originals.single;
+    expect(original.text, startsWith('도시 높은 곳'));
+    expect(original.citation, contains('행복한 왕자'));
+    expect(find.text('원문을 담았어요.'), findsOneWidget);
+    expect(find.textContaining('도시 높은 곳'), findsOneWidget);
     await openEdition(
       tester,
       find.widgetWithText(ChoiceChip, '영어 원문'),
@@ -159,7 +170,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(cover('my-book'), findsOneWidget);
     expect(store.data.activePageId, 'p');
-    expect(store.writes, writes);
+    expect(store.writes, writes + 1);
   });
 
   testWidgets('The narrow original shelf opens poems in the resizable reader', (

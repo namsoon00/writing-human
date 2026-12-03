@@ -13,32 +13,40 @@ TextRange? passageCharacterAt(
 ) {
   final local = paragraph.globalToLocal(globalPoint);
   final boundary = CharacterBoundary(text);
-  // Try the touch point and the writing line just above it. The latter lets a
-  // stroke begin below the descenders without treating the page margin as text.
-  for (final y in [local.dy, local.dy - 6]) {
+  // Let a finger follow the underside of a line or start just outside it.
+  TextRange? closest;
+  var bestDistance = double.infinity;
+  final examined = <TextRange>{};
+  for (final y in [local.dy, local.dy - 6, local.dy - 12]) {
     final offset = paragraph.getPositionForOffset(Offset(local.dx, y)).offset;
-    for (final index in [offset, offset - 1]) {
+    for (final index in [offset, offset - 1, offset + 1]) {
       if (index < 0 || index >= text.length) continue;
       final range = boundary.getTextBoundaryAt(index);
-      if (text.substring(range.start, range.end).trim().isEmpty) continue;
+      if (!examined.add(range) ||
+          text.substring(range.start, range.end).trim().isEmpty) {
+        continue;
+      }
       final boxes = paragraph.getBoxesForSelection(
         TextSelection(baseOffset: range.start, extentOffset: range.end),
       );
-      if (boxes.any((box) {
+      for (final box in boxes) {
         final rect = box.toRect();
-        return rect.width > 0 &&
-            Rect.fromLTRB(
-              rect.left,
-              rect.top - 2,
-              rect.right,
-              rect.bottom + 6,
-            ).contains(local);
-      })) {
-        return range;
+        if (rect.width <= 0) continue;
+        final dx = math.max(
+          0.0,
+          math.max(rect.left - local.dx, local.dx - rect.right),
+        );
+        final dy = math.max(0.0, local.dy - rect.bottom);
+        if (dx > 8 || dy > 12 || local.dy < rect.top - 2) continue;
+        final distance = dx * dx + dy * dy;
+        if (distance < bestDistance) {
+          closest = range;
+          bestDistance = distance;
+        }
       }
     }
   }
-  return null;
+  return closest;
 }
 
 class PaperPassageUnderline extends CustomPainter {

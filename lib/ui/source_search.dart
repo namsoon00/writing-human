@@ -281,12 +281,14 @@ class WorksShelf extends StatelessWidget {
     required this.intake,
     required this.query,
     required this.searchFocus,
+    this.onSavePassage,
   });
 
   final WritingStyle style;
   final SourceIntake intake;
   final TextEditingController query;
   final FocusNode searchFocus;
+  final CatalogTranscription? onSavePassage;
 
   @override
   Widget build(BuildContext context) => _SourceSearch(
@@ -295,6 +297,7 @@ class WorksShelf extends StatelessWidget {
     forDesk: false,
     showCafeRoom: false,
     readOnlyShelf: true,
+    onShelfPassage: onSavePassage,
     shelfSearch: (query: query, focus: searchFocus),
   );
 }
@@ -305,6 +308,7 @@ class _SourceSearch extends StatefulWidget {
     required this.intake,
     this.onCatalogTranscription,
     this.onCatalogSave,
+    this.onShelfPassage,
     this.initialWork,
     this.initialWorldWork,
     required this.forDesk,
@@ -316,7 +320,9 @@ class _SourceSearch extends StatefulWidget {
 
   final WritingStyle style;
   final SourceIntake intake;
-  final CatalogTranscription? onCatalogTranscription, onCatalogSave;
+  final CatalogTranscription? onCatalogTranscription,
+      onCatalogSave,
+      onShelfPassage;
   final WikisourceWork? initialWork;
   final ShelfWorldWork? initialWorldWork;
   final bool forDesk, showCafeRoom, readOnlyShelf;
@@ -650,7 +656,7 @@ class _SourceSearchState extends State<_SourceSearch> {
         cafeCover: widget.forDesk ? 1 : null,
         backLabel: widget.readOnlyShelf ? '작품' : '읽던 대목으로 돌아가기',
         onCollect: widget.readOnlyShelf
-            ? null
+            ? widget.onShelfPassage
             : save ??
                   (text, citation) async {
                     if (!readerContext.mounted ||
@@ -662,7 +668,9 @@ class _SourceSearchState extends State<_SourceSearch> {
                     ).pop(SourceSearchChoice(text: text, citation: citation));
                     return true;
                   },
-        collectLabel: save != null
+        collectLabel: widget.onShelfPassage != null
+            ? '원문 담기'
+            : save != null
             ? '원문만 담기'
             : widget.forDesk
             ? '책상에 펼치기'

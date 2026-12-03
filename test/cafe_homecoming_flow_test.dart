@@ -150,6 +150,22 @@ void main() {
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
+    await tester.tap(find.text('원문 담기'));
+    await tester.pumpAndSettle();
+    final saved = await store.load();
+    final original = saved.activeBook!.originals.single;
+    expect(original.text, startsWith('죽는 날까지'));
+    expect(original.citation, contains('윤동주'));
+    expect(saved.activePageId, before.activePageId);
+    expect(saved.pages.length, before.pages.length);
+    expect(find.byKey(const ValueKey('full-work-page')), findsOneWidget);
+
+    await tester.tap(find.text('구절 긋기'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('구절 더 보기'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('책상에 펼치기'));
     await tester.pumpAndSettle();
 

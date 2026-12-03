@@ -917,6 +917,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   void _collection({String? initialBookId}) {
     if (!_canLeaveInput()) return;
     _blur();
+    final owner = c;
     if (initialBookId == null) {
       _refreshDaily();
       c.convertLegacyNotebook();
@@ -957,6 +958,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 intake: _intake,
                 query: query,
                 searchFocus: focus,
+                onSavePassage: (text, citation) =>
+                    _saveShelfPassage(owner, book?.id, text, citation),
               )
             : null,
         dailySlip: _dailyShelfSlip(c),
@@ -1211,6 +1214,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 savedDeskWriting(resumeDeskPage(bookId, chosen)).isNotEmpty,
             onTranscribe: (seat, bookId, chosen) =>
                 startWriting(seat, bookId, chosen),
+            onSavePassage: (bookId, text, citation) =>
+                _saveShelfPassage(owner, bookId, text, citation),
             onTools: (bookId) => _openCafeTools(owner, bookId),
             deskInk: owner.library.style.penIndex,
             onChooseDeskPen: (deskContext, pen) async {
@@ -1934,6 +1939,50 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final result = await Navigator.of(context).push(route);
     await route.completed;
     return result;
+  }
+
+  Future<bool?> _saveShelfPassage(
+    LibraryController owner,
+    String? preferredBookId,
+    String text,
+    String citation,
+  ) async {
+    bool canSave() =>
+        mounted &&
+        c == owner &&
+        !_accountLocked &&
+        !owner.composing &&
+        !owner.editorFocused;
+    await owner.settled;
+    if (!canSave()) return false;
+    final library = owner.library;
+    final book =
+        library.books.where((book) => book.id == preferredBookId).firstOrNull ??
+        library.activeBook ??
+        library.books.firstOrNull;
+    final page = library.activePage;
+    (String, String)? newBook;
+    if (book == null && library.activeRecord == null) {
+      if (!mounted) return false;
+      newBook = await showDialog<(String, String)>(
+        context: context,
+        builder: (_) => const NewBookDialog(),
+      );
+      if (newBook == null) return null;
+      if (!canSave()) return false;
+    }
+    final saved = await owner.saveNewOriginal(
+      bookId: book?.id,
+      page: book == null && newBook == null ? page : null,
+      newBook: newBook,
+      original: RegisteredOriginal(
+        const Uuid().v4(),
+        text,
+        citation: citation,
+        registeredAt: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
+    return saved != null;
   }
 
   Future<_SavedOriginal?> _registerOriginal({

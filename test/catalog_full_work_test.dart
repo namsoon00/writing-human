@@ -361,7 +361,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('둘째 장의 본문'), findsOneWidget);
     expect(find.text('첫 장의 본문'), findsNothing);
-    await tester.tap(find.text('판본과 출처'));
+    await tester.tap(find.byTooltip('판본과 출처'));
     await tester.pumpAndSettle();
     expect(find.text('라이선스 보기'), findsOneWidget);
   });
@@ -470,6 +470,58 @@ void main() {
     },
   );
 
+  testWidgets('A mobile cafe book gives its height to the reading lines', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 668);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final lines = List.generate(30, (index) => '이것은 ${index + 1}번째 줄입니다.');
+    final work = CatalogFullWork(
+      '판본 설명',
+      Uri.https('example.org', '/novel'),
+      () async => [
+        FullWorkChapter('작품', [lines.join('\n')]),
+      ],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CatalogFullWorkPage(
+            title: '작품',
+            author: '작가',
+            work: work,
+            cafeCover: 2,
+            showCafeRoom: true,
+            editionControls: (_) => const SizedBox(height: 48),
+            allowUnderline: true,
+            bookmarks: _Bookmarks(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final body = find.textContaining(lines.first);
+    final text = tester.widget<Text>(body).data!;
+    final paragraph = tester.renderObject<RenderParagraph>(body);
+    final boxes = paragraph.getBoxesForSelection(
+      TextSelection(baseOffset: 0, extentOffset: text.length),
+    );
+    expect(boxes.map((box) => box.top).toSet().length, greaterThanOrEqualTo(9));
+    final page = find.byKey(const ValueKey('full-work-page'));
+    expect(tester.getRect(body).bottom, lessThan(tester.getRect(page).bottom));
+    expect(find.text('판본 설명'), findsNothing);
+    await tester.tap(find.byTooltip('판본과 출처'));
+    await tester.pumpAndSettle();
+    expect(find.text('판본 설명'), findsOneWidget);
+    await tester.tap(find.byTooltip('판본과 출처'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(body).data, text);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'A paper stroke copies and saves only the underlined excerpt and source',
     (tester) async {
@@ -521,7 +573,7 @@ void main() {
       PaperPassageUnderline ink() =>
           tester.widget<CustomPaint>(paper).foregroundPainter!
               as PaperPassageUnderline;
-      Offset justBelow(int index) {
+      Offset justBelow(int index, {double gap = 2}) {
         final paragraph = tester.renderObject<RenderParagraph>(body);
         final box = paragraph
             .getBoxesForSelection(
@@ -529,7 +581,7 @@ void main() {
             )
             .single
             .toRect();
-        return paragraph.localToGlobal(Offset(box.center.dx, box.bottom + 2));
+        return paragraph.localToGlobal(Offset(box.center.dx, box.bottom + gap));
       }
 
       final start = passage.indexOf(excerpt);
@@ -562,8 +614,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(ink().selection, isNull);
 
-      final stroke = await tester.startGesture(justBelow(end - 1));
-      await stroke.moveTo(justBelow(start));
+      final stroke = await tester.startGesture(justBelow(end - 1, gap: 10));
+      await stroke.moveTo(justBelow(start, gap: 10));
       await tester.pump();
       final expected = TextRange(start: start, end: end);
       expect(ink().trace.value, expected);

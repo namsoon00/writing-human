@@ -1847,8 +1847,10 @@ iOS·Android에서 장식 잎과 꽃잎의 면 수를 줄이고, 휴대폰용 We
 추천 서가의 기존 물체 ID 17개는 `cafe_recommended_books.dart`에서 출처가 확인된
 앱 번들 판본으로 연결한다. 물체의 제목은 간판 아틀라스의 표지 영역을 사용하며
 카페의 표지 목록과 동일한 판본을 가리킨다. 카페 책상 배경의 전문 뷰어는
-`CatalogFullWorkPage`의 장·쪽·책갈피와 구절 선택을 재사용한다. 책상에는
-선택된 구절과 판본 출처만 전달하고 저장은 실제 쓰기 흐름에서 처리한다.
+`CatalogFullWorkPage`의 장·쪽·책갈피와 구절 선택을 재사용한다. 작품 탭과 추천 서가는
+선택한 구절과 판본 출처를 `saveNewOriginal`로 저장한다. 책이 필요하면 새 책과 원문을
+같은 스냅샷으로 저장하며, 읽던 위치와 쓰던 기록은 보존한다. ‘책상에 펼치기’는
+선택된 구절과 판본 출처를 책상에 전달하고, 필사 기록은 실제 쓰기 흐름에서 저장한다.
 
 한자 대체 글꼴 `WritingHumanHanja-Regular.otf`는
 [Noto Serif CJK KR Regular](https://github.com/notofonts/noto-cjk/tree/main/Serif/OTF/Korean)

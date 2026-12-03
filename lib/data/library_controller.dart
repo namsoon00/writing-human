@@ -345,6 +345,7 @@ class LibraryController extends ChangeNotifier {
     required String? bookId,
     required WritingPage? page,
     required RegisteredOriginal original,
+    (String title, String author)? newBook,
   }) async {
     await settled;
     if (_disposed ||
@@ -356,7 +357,16 @@ class LibraryController extends ChangeNotifier {
     }
     final Library next;
     var activeChanged = false;
-    if (bookId != null) {
+    if (newBook case (final title, final author)) {
+      if (bookId != null || page != null || title.trim().isEmpty) return null;
+      final book = Book(
+        id: _id(),
+        title: title.trim(),
+        author: author.trim(),
+        originals: [original],
+      );
+      next = library.copy(books: [...library.books, book]);
+    } else if (bookId != null) {
       final book = library.books.where((b) => b.id == bookId).firstOrNull;
       if (book == null || book.originals.any((o) => o.id == original.id)) {
         return null;

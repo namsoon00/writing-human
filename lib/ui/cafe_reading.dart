@@ -35,11 +35,12 @@ class CafeReadingTable extends StatelessWidget {
     required this.child,
     this.shelf = false,
     this.fromNotebook = false,
+    this.compactReader = false,
     this.deskCoverIndex,
     this.maxHeight,
   });
 
-  final bool showRoom, shelf, fromNotebook;
+  final bool showRoom, shelf, fromNotebook, compactReader;
   final Widget header, child;
   final double? maxHeight;
   final int? deskCoverIndex;
@@ -74,7 +75,11 @@ class CafeReadingTable extends StatelessWidget {
       builder: (context, bounds) => SafeArea(
         minimum: EdgeInsets.fromLTRB(
           14,
-          showRoom && bounds.maxHeight >= 560 ? 66 : 10,
+          showRoom &&
+                  bounds.maxHeight >= 560 &&
+                  (!compactReader || bounds.maxHeight >= 760)
+              ? 66
+              : 10,
           14,
           14,
         ),

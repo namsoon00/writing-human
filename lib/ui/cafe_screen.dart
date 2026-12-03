@@ -41,6 +41,7 @@ class CafeScreen extends StatefulWidget {
     this.pastWriting,
     this.onOpenPastWriting,
     this.onTranscribe,
+    this.onSavePassage,
     this.hasDailyWriting = false,
     this.preparedOriginal,
     this.deskBookmark = false,
@@ -65,6 +66,8 @@ class CafeScreen extends StatefulWidget {
     CafeSentence sentence,
   )?
   onTranscribe;
+  final Future<bool?> Function(String? bookId, String text, String citation)?
+  onSavePassage;
   final List<Book> books;
   final int Function(Book?)? coverIndexFor;
   final LibraryController? notebookLibrary;
@@ -2232,13 +2235,21 @@ class _CafeScreenState extends State<CafeScreen> {
     });
     try {
       if (!roomContext.mounted) return;
+      final save = widget.onSavePassage;
+      final onSavePassage = save == null
+          ? null
+          : (String text, String citation) => save(bookId, text, citation);
       final reading = book == null
-          ? showCafeRecommendationShelf(roomContext)
+          ? showCafeRecommendationShelf(
+              roomContext,
+              onSavePassage: onSavePassage,
+            )
           : openCafeRecommendedBook(
               roomContext,
               book,
               backLabel: '카페로 돌아가기',
               showRoom: true,
+              onSavePassage: onSavePassage,
             );
       final chosen = await reading;
       if (chosen == null || !mounted || roomRoute?.isCurrent != true) return;

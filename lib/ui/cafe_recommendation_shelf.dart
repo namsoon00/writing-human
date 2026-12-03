@@ -7,16 +7,29 @@ import 'cafe_reading.dart';
 import 'catalog_full_work_page.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
+import 'source_search.dart' show CatalogTranscription;
 
 Future<CafeSentence?> openCafeRecommendedBook(
   BuildContext context,
   CafeRecommendedBook book, {
   required String backLabel,
   bool showRoom = false,
+  CatalogTranscription? onSavePassage,
 }) async {
   final initial = book.edition;
   final original = CatalogFullWork.original(book.key);
   final route = cafeReadingRoute<CafeSentence>((readerContext) {
+    Future<bool?> openAtDesk(String text, String citation) async {
+      if (!readerContext.mounted ||
+          ModalRoute.isCurrentOf(readerContext) != true) {
+        return null;
+      }
+      Navigator.of(
+        readerContext,
+      ).pop(CafeSentence(book.key, book.title, text, sourceCitation: citation));
+      return true;
+    }
+
     Widget reader(CatalogFullWork work, [Widget Function(bool)? controls]) =>
         CatalogFullWorkPage(
           title: book.title,
@@ -26,22 +39,9 @@ Future<CafeSentence?> openCafeRecommendedBook(
           cafeCover: book.cover,
           showCafeRoom: showRoom,
           backLabel: backLabel,
-          collectLabel: '책상에 펼치기',
-          onCollect: (text, citation) async {
-            if (!readerContext.mounted ||
-                ModalRoute.isCurrentOf(readerContext) != true) {
-              return null;
-            }
-            Navigator.of(readerContext).pop(
-              CafeSentence(
-                book.key,
-                book.title,
-                text,
-                sourceCitation: citation,
-              ),
-            );
-            return true;
-          },
+          collectLabel: onSavePassage == null ? '책상에 펼치기' : '원문 담기',
+          onCollect: onSavePassage ?? openAtDesk,
+          onOpenAtDesk: onSavePassage == null ? null : openAtDesk,
         );
     if (original == null || original.bookmarkKey == initial.bookmarkKey) {
       return reader(initial);
@@ -57,9 +57,12 @@ Future<CafeSentence?> openCafeRecommendedBook(
   return chosen;
 }
 
-Future<CafeSentence?> showCafeRecommendationShelf(BuildContext context) async {
+Future<CafeSentence?> showCafeRecommendationShelf(
+  BuildContext context, {
+  CatalogTranscription? onSavePassage,
+}) async {
   final route = paperPanelRoute<CafeSentence>(
-    (_) => const _CafeRecommendationShelf(),
+    (_) => _CafeRecommendationShelf(onSavePassage: onSavePassage),
   );
   final chosen = await Navigator.of(context).push(route);
   await route.completed;
@@ -67,13 +70,16 @@ Future<CafeSentence?> showCafeRecommendationShelf(BuildContext context) async {
 }
 
 class _CafeRecommendationShelf extends StatelessWidget {
-  const _CafeRecommendationShelf();
+  const _CafeRecommendationShelf({this.onSavePassage});
+
+  final CatalogTranscription? onSavePassage;
 
   Future<void> _openBook(BuildContext context, CafeRecommendedBook book) async {
     final choice = await openCafeRecommendedBook(
       context,
       book,
       backLabel: '추천 서가',
+      onSavePassage: onSavePassage,
     );
     if (choice != null &&
         context.mounted &&

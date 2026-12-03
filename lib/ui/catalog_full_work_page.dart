@@ -728,6 +728,37 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     ),
   );
 
+  static final _numberedChapter = RegExp(
+    r'^(?:chapter\s+([0-9]+|[IVXLCDM]+)(?=[\s.:–—-]|$)|([0-9]+|[IVXLCDM]+)\.?$)',
+    caseSensitive: false,
+  );
+
+  String _chapterLabel(String title) {
+    final match = _numberedChapter.firstMatch(title.trim());
+    final number = match?.group(1) ?? match?.group(2);
+    if (number == null) return title.characters.length <= 2 ? title : '목차';
+    final decimal = int.tryParse(number);
+    if (decimal != null) return '$decimal장';
+
+    const digits = {
+      'I': 1,
+      'V': 5,
+      'X': 10,
+      'L': 50,
+      'C': 100,
+      'D': 500,
+      'M': 1000,
+    };
+    var value = 0;
+    var previous = 0;
+    for (final letter in number.toUpperCase().split('').reversed) {
+      final digit = digits[letter]!;
+      value += digit < previous ? -digit : digit;
+      previous = digit;
+    }
+    return '$value장';
+  }
+
   Widget _chapterControl(List<FullWorkChapter> chapters) => chapters.length == 1
       ? Text(
           widget.author,
@@ -746,6 +777,17 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
             style: DefaultTextStyle.of(
               context,
             ).style.copyWith(color: brandInk, fontSize: 14),
+            selectedItemBuilder: (context) => [
+              for (final chapter in chapters)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    _chapterLabel(chapter.title),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
             items: [
               for (final (index, chapter) in chapters.indexed)
                 DropdownMenuItem(

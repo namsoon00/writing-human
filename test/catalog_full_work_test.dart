@@ -283,8 +283,8 @@ void main() {
         '영어 원문',
         source,
         () async => const [
-          FullWorkChapter('One', ['Earlier English text.']),
-          FullWorkChapter('Two', ['Saved English chapter.']),
+          FullWorkChapter('CHAPTER I.', ['Earlier English text.']),
+          FullWorkChapter('Chapter II.', ['Saved English chapter.']),
         ],
         language: '영어',
       );
@@ -292,7 +292,7 @@ void main() {
         '한국어 번역',
         source,
         () async => const [
-          FullWorkChapter('첫 장', ['한국어에서 읽던 본문.']),
+          FullWorkChapter('I', ['한국어에서 읽던 본문.']),
           FullWorkChapter('다음 장', ['다른 한국어 본문.']),
         ],
         bookmarkId: source.replace(fragment: 'korean'),
@@ -323,11 +323,19 @@ void main() {
       expect(find.text('한국어에서 읽던 본문.'), findsOneWidget);
       expect(find.text('한국어 번역'), findsOneWidget);
       expect(find.text('영어 원문'), findsNothing);
+      expect(find.text('1장'), findsOneWidget);
       expect(tester.widget<Text>(displayedSize).data, '20');
       await tester.tap(edition);
       await tester.pumpAndSettle();
       expect(find.text('Saved English chapter.'), findsOneWidget);
       expect(find.text('영어 원문'), findsOneWidget);
+      expect(find.text('2장'), findsOneWidget);
+      expect(find.text('Chapter II.'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('full-work-chapters')));
+      await tester.pumpAndSettle();
+      expect(find.text('Chapter II.'), findsOneWidget);
+      await tester.tap(find.text('Chapter II.'));
+      await tester.pumpAndSettle();
       expect(tester.widget<Text>(displayedSize).data, '18');
       await tester.tap(edition);
       await tester.pumpAndSettle();

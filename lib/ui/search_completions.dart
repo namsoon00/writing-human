@@ -22,13 +22,13 @@ class SearchCompletions extends StatelessWidget {
     required this.controller,
     required this.focusNode,
     required this.options,
-    required this.onSelected,
+    this.onSelected,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
   final Iterable<String> Function(String query) options;
-  final ValueChanged<String> onSelected;
+  final ValueChanged<String>? onSelected;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -84,7 +84,7 @@ class SearchCompletions extends StatelessWidget {
                         ),
                       );
                       focusNode.unfocus();
-                      onSelected(text);
+                      onSelected?.call(text);
                     },
                   );
                 },

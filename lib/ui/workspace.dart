@@ -952,7 +952,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         onSettings: _settings,
         onCafe: _openCafeDesk,
         worksShelf: initialBookId == null
-            ? WorksShelf(style: _paperStyle(book), intake: _intake)
+            ? (query, focus) => WorksShelf(
+                style: _paperStyle(book),
+                intake: _intake,
+                query: query,
+                searchFocus: focus,
+              )
             : null,
         dailySlip: _dailyShelfSlip(c),
       ),

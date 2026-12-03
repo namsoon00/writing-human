@@ -73,6 +73,17 @@ void main() {
     await tester.tap(worksTab);
     await tester.pumpAndSettle();
 
+    final query = find.byKey(const ValueKey('source-catalog-query'));
+    final searchRect = tester.getRect(query);
+    final tabRect = tester.getRect(worksTab);
+    expect(searchRect.center.dy, closeTo(tabRect.center.dy, 1));
+    expect(searchRect.left, greaterThan(tabRect.right));
+    expect(tester.getRect(notesTab).left, closeTo(16, 1));
+    expect(searchRect.right, closeTo(374, 1));
+    expect(searchRect.height, greaterThanOrEqualTo(48));
+    for (final tab in [notesTab, worksTab]) {
+      expect(tester.getSize(tab).shortestSide, greaterThanOrEqualTo(48));
+    }
     final firstShelf = find.byKey(const ValueKey('catalog-shelf-row-0'));
     expect(tester.widget(firstShelf), isA<WalnutShelf>());
     expect(
@@ -97,6 +108,7 @@ void main() {
     final catalog = find.byKey(const PageStorageKey('source-catalog-list'));
     await tester.drag(catalog, const Offset(0, -240));
     await tester.pumpAndSettle();
+    expect(tester.getRect(query), searchRect);
     final position = tester.widget<CustomScrollView>(catalog).controller!;
     final priorScroll = position.offset;
     expect(priorScroll, greaterThan(0));
@@ -111,7 +123,6 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, '세계문학'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('wikisource-work-1515')), findsNothing);
-    final query = find.byKey(const ValueKey('source-catalog-query'));
     await tester.enterText(query, '행복한 왕자');
     await tester.pumpAndSettle();
     await openEdition(
@@ -165,15 +176,18 @@ void main() {
     await shelf(tester);
     await tester.tap(worksTab);
     await tester.pumpAndSettle();
+    final query = find.byKey(const ValueKey('source-catalog-query'));
+    expect(
+      tester.getRect(query).top,
+      greaterThanOrEqualTo(tester.getRect(worksTab).bottom),
+    );
+    expect(tester.getSize(query).height, greaterThanOrEqualTo(48));
     final firstShelf = find.byKey(const ValueKey('catalog-shelf-row-0'));
     expect(
       find.descendant(of: firstShelf, matching: find.byType(ShelfBookSpine)),
       findsNWidgets(3),
     );
-    await tester.enterText(
-      find.byKey(const ValueKey('source-catalog-query')),
-      '진달래꽃',
-    );
+    await tester.enterText(query, '진달래꽃');
     await tester.pumpAndSettle();
     await openEdition(
       tester,

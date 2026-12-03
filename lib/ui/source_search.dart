@@ -273,12 +273,20 @@ Future<SourceSearchChoice?> showSourceSearch(
   return result;
 }
 
-/// The browsing tab in the bookshelf. Its query and scroll live with the tab.
+/// The browsing tab uses the bookshelf's search field and owns its scroll.
 class WorksShelf extends StatelessWidget {
-  const WorksShelf({super.key, required this.style, required this.intake});
+  const WorksShelf({
+    super.key,
+    required this.style,
+    required this.intake,
+    required this.query,
+    required this.searchFocus,
+  });
 
   final WritingStyle style;
   final SourceIntake intake;
+  final TextEditingController query;
+  final FocusNode searchFocus;
 
   @override
   Widget build(BuildContext context) => _SourceSearch(
@@ -287,7 +295,7 @@ class WorksShelf extends StatelessWidget {
     forDesk: false,
     showCafeRoom: false,
     readOnlyShelf: true,
-    embeddedShelf: true,
+    shelfSearch: (query: query, focus: searchFocus),
   );
 }
 
@@ -302,7 +310,7 @@ class _SourceSearch extends StatefulWidget {
     required this.forDesk,
     required this.showCafeRoom,
     required this.readOnlyShelf,
-    this.embeddedShelf = false,
+    this.shelfSearch,
     this.catalogSelectionLabel,
   });
 
@@ -311,7 +319,9 @@ class _SourceSearch extends StatefulWidget {
   final CatalogTranscription? onCatalogTranscription, onCatalogSave;
   final WikisourceWork? initialWork;
   final ShelfWorldWork? initialWorldWork;
-  final bool forDesk, showCafeRoom, readOnlyShelf, embeddedShelf;
+  final bool forDesk, showCafeRoom, readOnlyShelf;
+  final ({TextEditingController query, FocusNode focus})? shelfSearch;
+  bool get embeddedShelf => shelfSearch != null;
   final String? catalogSelectionLabel;
 
   @override
@@ -363,8 +373,10 @@ class _SourceSearchState extends State<_SourceSearch> {
   final _query = TextEditingController();
   final _client = http.Client();
   final _focus = FocusNode();
-  final _catalogQuery = TextEditingController();
-  final _catalogFocus = FocusNode();
+  late final _catalogQuery =
+      widget.shelfSearch?.query ?? TextEditingController();
+  late final _catalogFocus = widget.shelfSearch?.focus ?? FocusNode();
+  late String _catalogText;
   final _catalogScroll = ScrollController();
   String? _searched, _linkError;
   bool _loading = false, _importing = false;
@@ -397,6 +409,8 @@ class _SourceSearchState extends State<_SourceSearch> {
     super.initState();
     _query.addListener(_queueCompletions);
     _focus.addListener(_queueCompletions);
+    _catalogText = _catalogQuery.text;
+    _catalogQuery.addListener(_catalogChanged);
     if (widget.initialWork case final work?) {
       _openCatalogWork(work);
     } else if (widget.initialWorldWork case final work?) {
@@ -1296,18 +1310,20 @@ class _SourceSearchState extends State<_SourceSearch> {
     if (_catalogScroll.hasClients) _catalogScroll.jumpTo(0);
   }
 
+  void _catalogChanged() {
+    final text = _catalogQuery.text;
+    if (text == _catalogText) return;
+    _resetCatalogScroll();
+    setState(() => _catalogText = text);
+  }
+
   static const _shelfTitle = '카페 서가';
 
   Widget _catalog() {
-    final query = _compact(_catalogQuery.text);
+    final query = _compact(_catalogText);
     final genre = _catalogGenre;
     bool matches(String title, String author) =>
         _compact(title).contains(query) || _compact(author).contains(query);
-    void updateQuery(String _) {
-      _resetCatalogScroll();
-      setState(() {});
-    }
-
     final koreanWorks = <WikisourceWork>[
       if (genre != _ShelfGenre.world)
         for (final work in representativeKoreanWorks)
@@ -1337,16 +1353,16 @@ class _SourceSearchState extends State<_SourceSearch> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                PaperSearchField(
-                  fieldKey: const ValueKey('source-catalog-query'),
-                  enabled: !_importing,
-                  controller: _catalogQuery,
-                  focusNode: _catalogFocus,
-                  hint: '작품 제목이나 작가',
-                  maxLength: 160,
-                  onChanged: updateQuery,
-                  onSubmitted: (_) => _catalogFocus.unfocus(),
-                ),
+                if (!widget.embeddedShelf)
+                  PaperSearchField(
+                    fieldKey: const ValueKey('source-catalog-query'),
+                    enabled: !_importing,
+                    controller: _catalogQuery,
+                    focusNode: _catalogFocus,
+                    hint: '작품 제목이나 작가',
+                    maxLength: 160,
+                    onSubmitted: (_) => _catalogFocus.unfocus(),
+                  ),
                 SearchCompletions(
                   controller: _catalogQuery,
                   focusNode: _catalogFocus,
@@ -1357,7 +1373,6 @@ class _SourceSearchState extends State<_SourceSearch> {
                     ],
                     for (final work in worldWorks) ...[work.title, work.author],
                   ]),
-                  onSelected: updateQuery,
                 ),
                 const SizedBox(height: 6),
                 TextFieldTapRegion(
@@ -1581,8 +1596,11 @@ class _SourceSearchState extends State<_SourceSearch> {
     _client.close();
     _query.dispose();
     _focus.dispose();
-    _catalogQuery.dispose();
-    _catalogFocus.dispose();
+    _catalogQuery.removeListener(_catalogChanged);
+    if (!widget.embeddedShelf) {
+      _catalogQuery.dispose();
+      _catalogFocus.dispose();
+    }
     _catalogScroll.dispose();
     super.dispose();
   }

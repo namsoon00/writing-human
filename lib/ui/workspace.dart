@@ -1966,7 +1966,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       if (!mounted) return false;
       newBook = await showDialog<(String, String)>(
         context: context,
-        builder: (_) => const NewBookDialog(),
+        builder: (_) => const NewBookDialog(submitLabel: '책 만들고 담기'),
       );
       if (newBook == null) return null;
       if (!canSave()) return false;

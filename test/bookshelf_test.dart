@@ -196,7 +196,7 @@ void main() {
     expect(store.writes, writes + 1);
   });
 
-  testWidgets('The narrow original shelf opens poems in the resizable reader', (
+  testWidgets('The narrow works shelf reads poems and saves to a first book', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -205,7 +205,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await tester.pumpWidget(WritingHumanApp(store: MemoryStore()));
+    final store = MemoryStore();
+    await tester.pumpWidget(WritingHumanApp(store: store));
     await tester.pumpAndSettle();
     await shelf(tester);
     await tester.tap(worksTab);
@@ -252,6 +253,30 @@ void main() {
     await tester.tap(bigger);
     await tester.pumpAndSettle();
     expect(tester.widget<Text>(size).data, '${before + 2}');
+    expect(find.textContaining('나 보기가 역겨워'), findsOneWidget);
+    await tester.tap(find.text('구절 긋기'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    final save = find.widgetWithText(TextButton, '원문 담기');
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    expect(save, findsOneWidget);
+    expect(store.data.books, isEmpty);
+
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, '모은 구절');
+    await tester.tap(find.text('책 만들고 담기'));
+    await tester.pumpAndSettle();
+    expect(store.data.books.single.title, '모은 구절');
+    expect(
+      store.data.books.single.originals.single.text,
+      startsWith('나 보기가 역겨워'),
+    );
+    expect(store.data.records, isEmpty);
     expect(find.textContaining('나 보기가 역겨워'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

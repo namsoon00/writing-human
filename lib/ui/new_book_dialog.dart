@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'paper.dart';
 
 class NewBookDialog extends StatefulWidget {
-  const NewBookDialog({super.key});
+  const NewBookDialog({super.key, this.submitLabel = '책 만들고 쓰기'});
+
+  final String submitLabel;
   @override
   State<NewBookDialog> createState() => NewBookDialogState();
 }
@@ -69,7 +71,7 @@ class NewBookDialogState extends State<NewBookDialog> {
         onPressed: () => Navigator.pop(context),
         child: const Text('취소'),
       ),
-      FilledButton(onPressed: submit, child: const Text('책 만들고 쓰기')),
+      FilledButton(onPressed: submit, child: Text(widget.submitLabel)),
     ],
   );
 }

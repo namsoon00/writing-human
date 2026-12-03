@@ -110,7 +110,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('공간 안내'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('cafe-seat-shared')));
+      final choice = find.byKey(const ValueKey('cafe-seat-shared'));
+      await tester.ensureVisible(choice);
+      await tester.pumpAndSettle();
+      await tester.tap(choice);
       await tester.pumpAndSettle();
       await capture('shared-wide');
       tester.view.physicalSize = const Size(390, 844);

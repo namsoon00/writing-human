@@ -364,7 +364,10 @@ void main() {
       await _enter(tester);
       await tester.tap(find.byTooltip('공간 안내'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('cafe-seat-quiet')));
+      final choice = find.byKey(const ValueKey('cafe-seat-quiet'));
+      await tester.ensureVisible(choice);
+      await tester.pumpAndSettle();
+      await tester.tap(choice);
       await tester.pumpAndSettle();
       final c = tester.widget<CafeScene>(find.byType(CafeScene)).controller;
       expect(c.camera.position.y, closeTo(1.18, 1e-9));

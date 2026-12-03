@@ -1211,16 +1211,25 @@ class _SourceSearchState extends State<_SourceSearch> {
     final genre = _catalogGenre;
     bool matches(String title, String author) =>
         _compact(title).contains(query) || _compact(author).contains(query);
-    final entries = <Object>[
+    void updateQuery(String _) {
+      _resetCatalogScroll();
+      setState(() {});
+    }
+
+    final koreanWorks = <WikisourceWork>[
       if (genre != _ShelfGenre.world)
         for (final work in representativeKoreanWorks)
-          if (matches(work.title, work.author) &&
-              (genre == null ||
-                  (genre == _ShelfGenre.poem ? !work.prose : work.prose)))
+          if (genre == null ||
+              (genre == _ShelfGenre.poem ? !work.prose : work.prose))
             work,
+    ];
+    final worldWorks = <ShelfWorldWork>[
       if (genre == null || genre == _ShelfGenre.world)
-        for (final work in representativeWorldWorks)
-          if (matches(work.title, work.author)) work,
+        ...representativeWorldWorks,
+    ];
+    final entries = <Object>[
+      ...koreanWorks.where((work) => matches(work.title, work.author)),
+      ...worldWorks.where((work) => matches(work.title, work.author)),
     ];
 
     return CustomScrollView(
@@ -1240,11 +1249,20 @@ class _SourceSearchState extends State<_SourceSearch> {
                   focusNode: _catalogFocus,
                   hint: '작품 제목이나 작가',
                   maxLength: 160,
-                  onChanged: (_) {
-                    _resetCatalogScroll();
-                    setState(() {});
-                  },
+                  onChanged: updateQuery,
                   onSubmitted: (_) => _catalogFocus.unfocus(),
+                ),
+                SearchCompletions(
+                  controller: _catalogQuery,
+                  focusNode: _catalogFocus,
+                  options: (query) => searchCompletions(query, [
+                    for (final work in koreanWorks) ...[
+                      work.title,
+                      work.author,
+                    ],
+                    for (final work in worldWorks) ...[work.title, work.author],
+                  ]),
+                  onSelected: updateQuery,
                 ),
                 const SizedBox(height: 6),
                 PaperActionBar(

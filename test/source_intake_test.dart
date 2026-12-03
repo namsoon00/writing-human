@@ -2636,7 +2636,7 @@ void main() {
     await tester.pump();
     expect(controller.selection, selection);
     expect(controller.value.composing, composing);
-    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    expect(tester.widget<TextButton>(confirm).onPressed, isNull);
 
     tester.testTextInput.updateEditingValue(
       TextEditingValue(text: edited, selection: selection),

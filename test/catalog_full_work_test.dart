@@ -427,6 +427,21 @@ void main() {
       await tester.tap(find.byTooltip('다음 쪽'));
       await tester.pumpAndSettle();
       final anchor = store.data[work.source]!.offset;
+      final displayedSize = find.byKey(const ValueKey('full-work-font-size'));
+      expect(tester.widget<Text>(displayedSize).data, '18');
+      await tester.tap(find.byTooltip('글자 크게'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(displayedSize).data, '20');
+      expect(tester.widget<Text>(text).style!.fontSize, 20);
+      expect(store.data[work.source], (
+        chapter: 0,
+        offset: anchor,
+        fontSize: 20,
+      ));
+      await tester.tap(find.byTooltip('글자 작게'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(displayedSize).data, '18');
+      expect(store.data[work.source]!.offset, anchor);
 
       final origin = tester.getCenter(page);
       final left = await tester.startGesture(

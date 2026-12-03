@@ -654,65 +654,103 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     );
   }
 
-  Widget _controls(List<FullWorkChapter> chapters) => LayoutBuilder(
-    builder: (context, box) => PaperActionBar(
-      children: [
-        SizedBox(
-          width:
-              (box.maxWidth -
-                      2 * PaperLayout.minTarget -
-                      2 * PaperLayout.actionGap)
-                  .clamp(0, box.maxWidth),
-          child: chapters.length == 1
-              ? Text(
-                  widget.author,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: muted),
-                )
-              : Semantics(
-                  label: '목차',
-                  child: DropdownButton<int>(
-                    key: const ValueKey('full-work-chapters'),
-                    value: _chapter,
-                    isExpanded: true,
-                    menuMaxHeight: 320,
-                    items: [
-                      for (final (index, chapter) in chapters.indexed)
-                        DropdownMenuItem(
-                          value: index,
-                          child: Text(
-                            chapter.title,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                    ],
-                    onChanged: _saving
-                        ? null
-                        : (chapter) {
-                            if (chapter != null && chapter != _chapter) {
-                              _jump(chapter, 0);
-                            }
-                          },
-                  ),
+  Widget _chapterControl(List<FullWorkChapter> chapters) => chapters.length == 1
+      ? Text(
+          widget.author,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: muted),
+        )
+      : Semantics(
+          label: '목차',
+          child: DropdownButton<int>(
+            key: const ValueKey('full-work-chapters'),
+            value: _chapter,
+            isExpanded: true,
+            menuMaxHeight: 320,
+            items: [
+              for (final (index, chapter) in chapters.indexed)
+                DropdownMenuItem(
+                  value: index,
+                  child: Text(chapter.title, overflow: TextOverflow.ellipsis),
                 ),
-        ),
-        IconButton(
+            ],
+            onChanged: _saving
+                ? null
+                : (chapter) {
+                    if (chapter != null && chapter != _chapter) {
+                      _jump(chapter, 0);
+                    }
+                  },
+          ),
+        );
+
+  Widget _fontSizeControls() => Row(
+    children: [
+      SizedBox.square(
+        dimension: PaperLayout.minTarget,
+        child: IconButton(
           tooltip: '글자 작게',
           onPressed: _saving || _fontSize <= _minSize
               ? null
               : () => _resize(_fontSize - 2),
-          icon: const Icon(Icons.text_decrease),
+          icon: const Icon(Icons.remove),
         ),
-        IconButton(
+      ),
+      Expanded(
+        child: Semantics(
+          label: '글자 크기',
+          value: '${_fontSize.round()}',
+          excludeSemantics: true,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                '글자 크기',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: muted, fontSize: 12),
+              ),
+              Text(
+                '${_fontSize.round()}',
+                key: const ValueKey('full-work-font-size'),
+                style: const TextStyle(color: brandInk, fontSize: 14),
+              ),
+            ],
+          ),
+        ),
+      ),
+      SizedBox.square(
+        dimension: PaperLayout.minTarget,
+        child: IconButton(
           tooltip: '글자 크게',
           onPressed: _saving || _fontSize >= _maxSize
               ? null
               : () => _resize(_fontSize + 2),
-          icon: const Icon(Icons.text_increase),
+          icon: const Icon(Icons.add),
         ),
-      ],
-    ),
+      ),
+    ],
+  );
+
+  Widget _controls(List<FullWorkChapter> chapters) => LayoutBuilder(
+    builder: (context, box) {
+      final sizeWidth = math.min(
+        box.maxWidth,
+        2 * PaperLayout.minTarget + MediaQuery.textScalerOf(context).scale(72),
+      );
+      final chapterWidth = box.maxWidth - sizeWidth - PaperLayout.actionGap;
+      final shareRow = chapterWidth >= 96;
+
+      return PaperActionBar(
+        children: [
+          SizedBox(
+            width: shareRow ? chapterWidth : box.maxWidth,
+            child: _chapterControl(chapters),
+          ),
+          SizedBox(width: sizeWidth, child: _fontSizeControls()),
+        ],
+      );
+    },
   );
 
   Widget _source() => ExpansionTile(

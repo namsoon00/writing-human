@@ -446,7 +446,7 @@ class _BookshelfState extends State<Bookshelf>
                     return Center(
                       child: SizedBox(
                         width: width,
-                        child: _WalnutShelf(
+                        child: WalnutShelf(
                           minimumHeight: 0,
                           inCabinet: false,
                           child: Align(
@@ -478,7 +478,7 @@ class _BookshelfState extends State<Bookshelf>
                   return Center(
                     child: SizedBox(
                       width: width,
-                      child: _WalnutShelf(
+                      child: WalnutShelf(
                         minimumHeight: row.featured ? 0 : bookHeight + 17,
                         inCabinet: widget.selecting,
                         child: Row(
@@ -702,8 +702,9 @@ class _WalnutBoard extends StatelessWidget {
   );
 }
 
-class _WalnutShelf extends StatelessWidget {
-  const _WalnutShelf({
+class WalnutShelf extends StatelessWidget {
+  const WalnutShelf({
+    super.key,
     required this.minimumHeight,
     required this.child,
     required this.inCabinet,

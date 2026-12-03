@@ -6,6 +6,7 @@ import 'package:writing_human/data/library_controller.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/main.dart';
 import 'package:writing_human/ui/book_details.dart';
+import 'package:writing_human/ui/bookshelf.dart' show WalnutShelf;
 import 'package:writing_human/ui/paper.dart' show BookCover;
 
 import 'widget_test.dart' show MemoryStore;
@@ -23,6 +24,27 @@ void main() {
   Future<void> shelf(WidgetTester tester) async {
     await tester.tap(collection);
     await tester.pumpAndSettle();
+  }
+
+  Future<void> openEdition(
+    WidgetTester tester,
+    Finder button,
+    String firstLine,
+  ) async {
+    final paragraph = find.textContaining(firstLine);
+    await tester.runAsync(() async {
+      await tester.tap(button);
+      for (
+        var frame = 0;
+        frame < 150 && paragraph.evaluate().isEmpty;
+        frame++
+      ) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await tester.pump(const Duration(milliseconds: 30));
+      }
+    });
+    await tester.pumpAndSettle();
+    expect(paragraph, findsOneWidget);
   }
 
   testWidgets(
@@ -47,32 +69,26 @@ void main() {
       await tester.tap(find.widgetWithText(TextButton, '원문 책장'));
       await tester.pumpAndSettle();
 
+      final firstShelf = find.byKey(const ValueKey('catalog-shelf-row-0'));
+      expect(tester.widget(firstShelf), isA<WalnutShelf>());
+      expect(
+        find.descendant(of: firstShelf, matching: find.byType(BookCover)),
+        findsNWidgets(3),
+      );
+      await tester.tap(find.widgetWithText(ChoiceChip, '세계문학'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('wikisource-work-1515')), findsNothing);
       final query = find.byKey(const ValueKey('source-catalog-query'));
       await tester.enterText(query, '행복한 왕자');
       await tester.pumpAndSettle();
-      Future<void> openEdition(Finder button, String firstLine) async {
-        final paragraph = find.textContaining(firstLine);
-        await tester.runAsync(() async {
-          await tester.tap(button);
-          for (
-            var frame = 0;
-            frame < 150 && paragraph.evaluate().isEmpty;
-            frame++
-          ) {
-            await Future<void>.delayed(const Duration(milliseconds: 10));
-            await tester.pump(const Duration(milliseconds: 30));
-          }
-        });
-        await tester.pumpAndSettle();
-        expect(paragraph, findsOneWidget);
-      }
-
       await openEdition(
+        tester,
         find.byKey(const ValueKey('world-happy-prince')),
         '도시 높은 곳',
       );
       expect(find.text('구절 긋기'), findsOneWidget);
       await openEdition(
+        tester,
         find.widgetWithText(ChoiceChip, '영어 원문'),
         'High above the city',
       );
@@ -80,6 +96,12 @@ void main() {
       await tester.tap(find.byTooltip('원문 책장'));
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(query).controller?.text, '행복한 왕자');
+      expect(
+        tester
+            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '세계문학'))
+            .selected,
+        isTrue,
+      );
       await tester.tap(find.byTooltip('책장'));
       await tester.pumpAndSettle();
       expect(cover('my-book'), findsOneWidget);
@@ -87,6 +109,47 @@ void main() {
       expect(store.writes, writes);
     },
   );
+
+  testWidgets('The narrow original shelf opens poems in the resizable reader', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(WritingHumanApp(store: MemoryStore()));
+    await tester.pumpAndSettle();
+    await shelf(tester);
+    await tester.tap(find.widgetWithText(TextButton, '원문 책장'));
+    await tester.pumpAndSettle();
+    final firstShelf = find.byKey(const ValueKey('catalog-shelf-row-0'));
+    expect(
+      find.descendant(of: firstShelf, matching: find.byType(BookCover)),
+      findsNWidgets(2),
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('source-catalog-query')),
+      '진달래꽃',
+    );
+    await tester.pumpAndSettle();
+    await openEdition(
+      tester,
+      find.byKey(const ValueKey('wikisource-work-1508')),
+      '나 보기가 역겨워',
+    );
+    expect(find.text('글자 크기'), findsOneWidget);
+    final size = find.byKey(const ValueKey('full-work-font-size'));
+    final before = int.parse(tester.widget<Text>(size).data!);
+    final bigger = find.byTooltip('글자 크게');
+    expect(tester.getSize(bigger), const Size(48, 48));
+    await tester.tap(bigger);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(size).data, '${before + 2}');
+    expect(find.textContaining('나 보기가 역겨워'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('A book leaves its shelf before returning to its paper', (
     tester,

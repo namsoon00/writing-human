@@ -56,15 +56,20 @@ class CatalogFullWork {
     WikisourceWork work,
     Future<List<String>?> Function() loadParagraphs,
   ) {
-    if (!_koreanEditions.contains(work.pageId)) return null;
+    final reviewed = work.prose
+        ? _koreanEditions.contains(work.pageId)
+        : WikisourceWork.reviewed.containsKey(work.pageId);
+    if (!reviewed) return null;
     return CatalogFullWork(work.citation, work.url, () async {
       final paragraphs = await loadParagraphs();
       if (paragraphs == null) return const [];
       final scene = _koreanScenes[work.pageId];
       final art = reviewedWorkIllustration(work);
-      final index = scene == null
-          ? -1
-          : paragraphs.indexWhere((paragraph) => paragraph.contains(scene));
+      final index = switch (scene) {
+        final phrase? => paragraphs.indexWhere((line) => line.contains(phrase)),
+        null when !work.prose => paragraphs.length - 1,
+        null => -1,
+      };
       return [
         FullWorkChapter(
           work.title,

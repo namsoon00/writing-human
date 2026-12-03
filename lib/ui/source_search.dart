@@ -18,6 +18,7 @@ import '../source/representative_shelf.dart';
 import '../source/wikisource_preview.dart';
 import '../source/work_illustrations.dart';
 import 'cafe_reading.dart';
+import 'catalog_bookshelf.dart';
 import 'catalog_full_work_page.dart';
 import 'catalog_passage_page.dart';
 import 'catalog_work_row.dart';
@@ -869,7 +870,8 @@ class _SourceSearchState extends State<_SourceSearch> {
   );
 
   void _openCatalogWork(WikisourceWork work) {
-    if (representativeKoreanPreview(work.pageId) != null) {
+    if (representativeKoreanPreview(work.pageId) != null ||
+        (widget.originalShelf && !work.prose)) {
       Future<List<String>?>? pending;
       Future<List<String>?> loadParagraphs() =>
           pending ??= _loadPreview(work).then((result) {
@@ -1284,6 +1286,9 @@ class _SourceSearchState extends State<_SourceSearch> {
       ...koreanWorks.where((work) => matches(work.title, work.author)),
       ...worldWorks.where((work) => matches(work.title, work.author)),
     ];
+    final shelfEntries = widget.originalShelf && genre == null && query.isEmpty
+        ? _bookshelfOrder(entries)
+        : entries;
 
     return CustomScrollView(
       key: const PageStorageKey('source-catalog-list'),
@@ -1370,6 +1375,31 @@ class _SourceSearchState extends State<_SourceSearch> {
               ),
             ),
           )
+        else if (widget.originalShelf)
+          CatalogBookshelf(
+            books: [
+              for (final entry in shelfEntries)
+                switch (entry) {
+                  final ShelfWorldWork work => (
+                    key: ValueKey(work.key),
+                    title: work.title,
+                    author: work.author,
+                    editions: _worldShelfEditions(work),
+                    coverIndex: representativeWorldWorks.indexOf(work),
+                    onTap: _importing ? null : () => _openWorldWork(work),
+                  ),
+                  final WikisourceWork work => (
+                    key: ValueKey('wikisource-work-${work.pageId}'),
+                    title: work.title,
+                    author: work.author,
+                    editions: '한국어 원문',
+                    coverIndex: representativeKoreanWorks.indexOf(work),
+                    onTap: _importing ? null : () => _selectCatalogWork(work),
+                  ),
+                  _ => throw StateError('Unknown catalog work'),
+                },
+            ],
+          )
         else
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -1416,6 +1446,29 @@ class _SourceSearchState extends State<_SourceSearch> {
           ),
       ],
     );
+  }
+
+  List<Object> _bookshelfOrder(List<Object> entries) {
+    final korean = entries.whereType<WikisourceWork>();
+    final groups = [
+      korean.where((work) => !work.prose),
+      korean.where((work) => work.prose),
+      entries.whereType<ShelfWorldWork>(),
+    ];
+    return [
+      for (final group in groups) ...group.take(3),
+      for (final group in groups) ...group.skip(3),
+    ];
+  }
+
+  String _worldShelfEditions(ShelfWorldWork work) {
+    if (work.readingNote) return '프랑스어 판본 안내';
+    final language = CatalogFullWork.originalLanguage(work.key);
+    return [
+      if (language != null) '$language 원문',
+      if (CatalogFullWork.translation(work.key) case final translation?)
+        translation.editionLabel,
+    ].join(' · ');
   }
 
   Widget _workTile({

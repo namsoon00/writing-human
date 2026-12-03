@@ -54,6 +54,7 @@ class PageEditor extends StatefulWidget {
     this.guidedOriginal,
     this.reveal,
     this.startAtTopRequest,
+    this.thoughtMargin,
   });
   final FocusNode? focusNode;
   final bool showFirstWritingHint, cafeFocus, cafeCloseUp;
@@ -72,6 +73,7 @@ class PageEditor extends StatefulWidget {
   final bool keyboardActive;
   final ({int offset, int request})? reveal;
   final int? startAtTopRequest;
+  final Widget? thoughtMargin;
   @override
   State<PageEditor> createState() => _PageEditorState();
 }
@@ -173,20 +175,6 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
       );
     }
     return _progress;
-  }
-
-  void _startPersonalWriting() {
-    if (_composing || widget.paperTool != PaperTool.writing) return;
-    final existing = text.text;
-    final after = existing.substring(existing.trimRight().length);
-    final newlines = '\n'.allMatches(after).length;
-    final next = existing + '\n' * math.max(0, 2 - newlines);
-    // This is an explicit action on the paper. IME listeners only observe.
-    text.value = TextEditingValue(
-      text: next,
-      selection: TextSelection.collapsed(offset: next.length),
-    );
-    focus.requestFocus();
   }
 
   Future<void> _showPageOriginals() async {
@@ -627,7 +615,12 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             : null;
         final deskFoot = deskPadding == null ? 0.0 : deskPadding.bottom - 12;
         final overlap = widget.keyboardOverlap + deskFoot;
-        final paperHeight = math.max(0.0, constraints.maxHeight - overlap);
+        final visibleHeight = math.max(0.0, constraints.maxHeight - overlap);
+        final thoughtMargin = widget.thoughtMargin;
+        final thoughtHeight = thoughtMargin == null
+            ? 0.0
+            : math.min(144.0, visibleHeight * .48);
+        final paperHeight = visibleHeight - thoughtHeight;
         final padding =
             deskPadding?.copyWith(bottom: 12) ??
             writingPagePadding(constraints.biggest);
@@ -651,16 +644,8 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             : passageEnd(passages, active, text.text.length);
         final progress = _notebookProgress(active, source, end);
         final complete = progress?.complete == true;
-        final writingEnd = complete
-            ? (active!.start + progress!.writingEnd).clamp(0, end)
-            : end;
         final atLastPassage =
             active?.id == passages.lastOrNull?.id && end == text.text.length;
-        final canWriteThought =
-            complete &&
-            atLastPassage &&
-            (writingEnd >= end ||
-                text.text.substring(writingEnd, end).trim().isEmpty);
         final hasChosenGuide = source?.canTranscribe == true;
         final scaler = MediaQuery.textScalerOf(context);
         final keyboardVisible =
@@ -711,7 +696,10 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             );
 
         final typingWithReference =
-            keyboardVisible && hasChosenGuide && !complete;
+            thoughtMargin == null &&
+            keyboardVisible &&
+            hasChosenGuide &&
+            !complete;
         final typingReferenceHeight = typingWithReference
             ? referenceFor(paperHeight - lineHeight, 3)
             : 0.0;
@@ -748,16 +736,10 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         );
         const progressHeight = 8.0;
         final completionLabelHeight = scaler.scale(13) * 1.2 + 4;
-        final showThoughtAction =
-            !widget.cafeFocus && canWriteThought && spaceBelowWriting >= 48;
-        final showCompleteLabel =
+        final showCompletion =
             !widget.cafeFocus &&
             complete &&
-            spaceBelowWriting >=
-                (showThoughtAction
-                    ? 48 + completionLabelHeight
-                    : completionLabelHeight);
-        final showCompletion = showThoughtAction || showCompleteLabel;
+            spaceBelowWriting >= completionLabelHeight;
         final referenceBudget = math.min(
           math.max(minimumReferenceHeight, paperHeight * .34),
           spaceBelowWriting,
@@ -1073,7 +1055,11 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             !keyboardVisible &&
             spaceBelowWriting >= kMinInteractiveDimension;
         final Widget? sourceBook;
-        if (reference != null || showProgress || showCompletion || showScene) {
+        if (thoughtMargin == null &&
+            (reference != null ||
+                showProgress ||
+                showCompletion ||
+                showScene)) {
           sourceBook = Padding(
             key: widget.cafeFocus ? const ValueKey('cafe-desk-original') : null,
             padding: writingMargins,
@@ -1115,31 +1101,12 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                       ),
                     ),
                   if (showCompletion)
-                    TextFieldTapRegion(
-                      child: Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          if (showCompleteLabel)
-                            const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 4),
-                              child: Text(
-                                '원문을 다 썼어요',
-                                key: ValueKey('transcription-complete'),
-                                style: TextStyle(
-                                  color: _notebookAccent,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ),
-                          if (showThoughtAction)
-                            TextButton(
-                              onPressed: marking || _composing
-                                  ? null
-                                  : _startPersonalWriting,
-                              child: const Text('내 생각 쓰기'),
-                            ),
-                        ],
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 4),
+                      child: Text(
+                        '원문을 다 썼어요',
+                        key: ValueKey('transcription-complete'),
+                        style: TextStyle(color: _notebookAccent, fontSize: 13),
                       ),
                     ),
                 ],
@@ -1167,6 +1134,11 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                     : editable,
               ),
               ?sourceBook,
+              if (thoughtMargin != null)
+                SizedBox(
+                  height: thoughtHeight,
+                  child: Padding(padding: writingMargins, child: thoughtMargin),
+                ),
               if (canWriteOwn || canReviewOriginal)
                 ValueListenableBuilder(
                   valueListenable: text,

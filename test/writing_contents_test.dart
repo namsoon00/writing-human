@@ -222,7 +222,7 @@ void main() {
   );
 
   test(
-    'Version 13 file upgrades and preserves renamed titles after a real disk reopen',
+    'Version 13 file upgrades and preserves title and thought on disk',
     () async {
       sqfliteFfiInit();
       final dir = await Directory.systemTemp.createTemp('writing-contents-');
@@ -236,6 +236,7 @@ void main() {
         await first.close();
         final old = await databaseFactoryFfi.openDatabase(file);
         await old.execute('ALTER TABLE records DROP COLUMN title_is_manual');
+        await old.execute('ALTER TABLE records DROP COLUMN thought');
         await old.execute('ALTER TABLE books DROP COLUMN shelf_placement');
         await old.execute('PRAGMA user_version = 13');
         await old.close();
@@ -244,9 +245,11 @@ void main() {
           factory: databaseFactoryFfi,
         );
         final before = await upgraded.load();
+        expect(before.records.single.thought, isEmpty);
         expect(before.pages.single.toJson(), bookFixture.pages.single.toJson());
         final c = LibraryController(upgraded, before);
         c.setRecordTitle('old', '필사 8');
+        c.editThought('old', '한 글에 남긴 생각\n다음 줄');
         await c.settled;
         expect(c.saveError, isNull);
         c.dispose();
@@ -257,6 +260,7 @@ void main() {
         );
         final saved = await reopened.load();
         expect(saved.records.single.titleIsManual, isTrue);
+        expect(saved.records.single.thought, '한 글에 남긴 생각\n다음 줄');
         expect(writingTitle(saved.records.single, saved.pages), '필사 8');
         expect(saved.pages.single.toJson(), before.pages.single.toJson());
         await reopened.close();
@@ -265,4 +269,31 @@ void main() {
       }
     },
   );
+
+  test('Record thoughts round-trip and sync without dropping either edit', () {
+    final base = bookFixture;
+    final record = base.records.single;
+    final left = base.copy(records: [record.copy(thought: '내가 남긴 생각')]);
+    final right = base.copy(
+      records: [record.copy(title: '새 제목', titleIsManual: true)],
+    );
+    final decoded = Library.decode(left.encode());
+    final merged = mergeLibraries(base, decoded, right).library;
+    expect(merged.records.single.title, '새 제목');
+    expect(merged.records.single.thought, '내가 남긴 생각');
+    final conflict = mergeLibraries(
+      base,
+      decoded,
+      base.copy(records: [record.copy(thought: '다른 기기에서 쓴 생각')]),
+    ).library;
+    expect(
+      conflict.records.map((item) => item.thought),
+      unorderedEquals(['내가 남긴 생각', '다른 기기에서 쓴 생각']),
+    );
+    final removed = left.copy(records: [record.copy(thought: '')]);
+    expect(
+      mergeLibraries(left, removed, left).library.records.single.thought,
+      isEmpty,
+    );
+  });
 }

@@ -27,6 +27,7 @@ import 'writing_sound.dart';
 import 'new_book_dialog.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
+import 'paper_thought_margin.dart';
 import 'paper_tool.dart';
 import 'read_aloud_screen.dart';
 import 'tools_screen.dart';
@@ -74,6 +75,9 @@ class Workspace extends StatefulWidget {
 class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   LibraryController get c => widget.controller;
   final editorFocus = FocusNode();
+  final _thoughtFocus = FocusNode();
+  bool _thoughtComposing = false;
+  String? _openThoughtRecordId;
   final _pageTurn = PageTurnController();
   final _cafePageTurn = PageTurnController();
   PaperSound? _pageAudio;
@@ -185,11 +189,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     return pages.any((p) => p.id == current.id) ? pages : [current];
   }
 
-  bool _canLeaveInput() {
+  bool _canLeaveInput({String message = '입력을 마친 뒤 쪽을 넘겨 주세요.'}) {
     if (!_editorComposing && !c.composing) return true;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('입력을 마친 뒤 쪽을 넘겨 주세요.')));
+    ).showSnackBar(SnackBar(content: Text(message)));
     return false;
   }
 
@@ -487,6 +491,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       c.addListener(_changed);
       widget.sync?.addListener(_changed);
       editorFocus.unfocus();
+      _thoughtFocus.unfocus();
+      _thoughtComposing = false;
+      _openThoughtRecordId = null;
       _paperTool = PaperTool.writing;
 
       _cafeFocus = null;
@@ -541,6 +548,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     _cafeNotebookUpdates.dispose();
     _dailyChoice.dispose();
     editorFocus.dispose();
+    _thoughtFocus.dispose();
     _closePageSound();
     super.dispose();
   }
@@ -551,7 +559,23 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   void _blur() {
     editorFocus.unfocus();
-    c.setEditorState(focused: false, isComposing: _editorComposing);
+    _thoughtFocus.unfocus();
+    c.setEditorState(
+      focused: false,
+      isComposing: _editorComposing || _thoughtComposing,
+    );
+  }
+
+  void _toggleThought(String recordId) {
+    if (_accountLocked ||
+        _pageNavigationBusy ||
+        !_canLeaveInput(message: '입력을 마친 뒤 내 생각을 눌러 주세요.')) {
+      return;
+    }
+    _blur();
+    setState(() {
+      _openThoughtRecordId = _openThoughtRecordId == recordId ? null : recordId;
+    });
   }
 
   static DateTime _localDay() {
@@ -2821,6 +2845,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final canSwipe =
         navigationEnabled &&
         !editorFocus.hasFocus &&
+        !_thoughtFocus.hasFocus &&
         (showingLeaf || _toolFor(_paperStyle(book)) == PaperTool.writing);
     final compact = MediaQuery.sizeOf(context).height < 520;
     Widget paper(WritingPage target, int index, {bool preview = true}) =>
@@ -3140,7 +3165,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final showKeyboardDismiss =
         !preview &&
         tool == PaperTool.writing &&
-        (keyboardInset > 0 || (mobileWeb && editorFocus.hasFocus));
+        (keyboardInset > 0 ||
+            mobileWeb && (editorFocus.hasFocus || _thoughtFocus.hasFocus));
     final example = !preview && fresh && _guidedDraft?.page.id == currentPage.id
         ? _guidedDraft
         : null;
@@ -3158,6 +3184,22 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         ? session?.room
         : null;
     final focus = cafePreview || focusRoom != null;
+    final owner = c;
+    final canOpenThought =
+        !preview &&
+        !focus &&
+        record != null &&
+        (record.source.trim().isNotEmpty ||
+            owner.library.pages.any(
+              (page) =>
+                  page.recordId == record.id &&
+                  pageOriginals(page, originals).any(
+                    (passage) =>
+                        !passage.referenceOnly &&
+                        passageOriginal(passage)?.canTranscribe == true,
+                  ),
+            ));
+    final thoughtOpen = canOpenThought && _openThoughtRecordId == record.id;
     final canAddPages = !fresh || bookId != null;
     final needsWritingBook =
         !preview && !focus && !canAddPages && example == null;
@@ -3171,7 +3213,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         !preview &&
         (cafeCloseUp ||
             keyboardInset > 0 ||
-            (mobileWeb && editorFocus.hasFocus));
+            mobileWeb && (editorFocus.hasFocus || _thoughtFocus.hasFocus));
     final allowsDaily = !preview && !focus && _visibleLeaf == null;
     final daily =
         allowsDaily &&
@@ -3438,6 +3480,27 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                             .firstOrNull,
                         keyboardOverlap: focus ? 0 : keyboardOverlap,
                         keyboardActive: typing,
+                        thoughtMargin: thoughtOpen
+                            ? PaperThoughtMargin(
+                                key: ValueKey(record.id),
+                                value: record.thought,
+                                style: style,
+                                focusNode: _thoughtFocus,
+                                onChanged: (text) {
+                                  if (c == owner && !_accountLocked) {
+                                    owner.editThought(record.id, text);
+                                  }
+                                },
+                                onEditingState: (focused, composing) {
+                                  if (c != owner) return;
+                                  _thoughtComposing = composing;
+                                  c.setEditorState(
+                                    focused: editorFocus.hasFocus || focused,
+                                    isComposing: _editorComposing || composing,
+                                  );
+                                },
+                              )
+                            : null,
                         startAtTopRequest:
                             _firstPageView?.pageId == currentPage.id
                             ? _firstPageView?.request
@@ -3467,8 +3530,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                           _editorComposing = composing;
                           if (!composing) _showToolsInputNotice = false;
                           c.setEditorState(
-                            focused: focused,
-                            isComposing: composing,
+                            focused: focused || _thoughtFocus.hasFocus,
+                            isComposing: composing || _thoughtComposing,
                           );
                         },
                       ),
@@ -3535,6 +3598,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         onSource: navigationEnabled
                             ? () => _showOriginals()
                             : null,
+                        onThought: canOpenThought
+                            ? () => _toggleThought(record.id)
+                            : null,
+                        thoughtOpen: thoughtOpen,
                         failed: c.saveError != null,
                         pageLabel: '${index + 1}',
                         pageCount: count,
@@ -3565,7 +3632,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       behavior: HitTestBehavior.translucent,
       excludeFromSemantics: true,
       onTap: () {
-        if (editorFocus.hasFocus) _dismissWritingKeyboard();
+        if (editorFocus.hasFocus || _thoughtFocus.hasFocus) {
+          _dismissWritingKeyboard();
+        }
       },
       child: surface,
     );

@@ -82,6 +82,19 @@ class LibraryController extends ChangeNotifier {
   String _today() => DateTime.now().toIso8601String().substring(0, 10);
   Future<void> get settled => _tail;
 
+  void editThought(String recordId, String text) {
+    final record = library.records.where((r) => r.id == recordId).firstOrNull;
+    if (record == null || record.thought == text) return;
+    _publish(
+      library.copy(
+        records: [
+          for (final r in library.records)
+            if (r.id == recordId) r.copy(thought: text) else r,
+        ],
+      ),
+    );
+  }
+
   void _publish(
     Library next, {
     bool fromSync = false,

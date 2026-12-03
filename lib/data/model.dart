@@ -501,8 +501,9 @@ class WritingRecord {
     this.titleIsManual = false,
     this.sourceParagraph = 0,
     this.originals = const [],
+    this.thought = '',
   });
-  final String id, title, source;
+  final String id, title, source, thought;
   final String? bookId;
   final int sourceParagraph;
   final bool titleIsManual;
@@ -515,6 +516,7 @@ class WritingRecord {
     String? source,
     int? sourceParagraph,
     List<RegisteredOriginal>? originals,
+    String? thought,
   }) => WritingRecord(
     id: id,
     bookId: bookId ?? this.bookId,
@@ -523,6 +525,7 @@ class WritingRecord {
     source: source ?? this.source,
     sourceParagraph: sourceParagraph ?? this.sourceParagraph,
     originals: originals ?? this.originals,
+    thought: thought ?? this.thought,
   );
   Json toJson() => {
     'id': id,
@@ -531,6 +534,7 @@ class WritingRecord {
     if (titleIsManual) 'titleIsManual': true,
     'source': source,
     if (sourceParagraph != 0) 'sourceParagraph': sourceParagraph,
+    if (thought.isNotEmpty) 'thought': thought,
     if (originals.isNotEmpty)
       'originals': originals.map((o) => o.toJson()).toList(),
   };
@@ -542,6 +546,7 @@ class WritingRecord {
     source: j['source'] as String? ?? '',
     sourceParagraph: j['sourceParagraph'] as int? ?? 0,
     originals: RegisteredOriginal.read(j['originals']),
+    thought: j['thought'] as String? ?? '',
   );
 }
 

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/ui/ink_mark.dart';
 import 'package:writing_human/ui/paper_palette.dart';
 import 'package:writing_human/ui/source_import_sheet.dart';
+import 'package:writing_human/ui/workspace.dart';
 import 'package:writing_human/data/model.dart';
 
 import 'source_intake_test.dart'
@@ -33,6 +34,7 @@ void main() {
       ..data = const Library(
         records: [
           WritingRecord(id: 'record', title: '연습장', originals: [original]),
+          WritingRecord(id: 'free', title: '내 글', originals: [original]),
         ],
         pages: [
           WritingPage(
@@ -41,6 +43,8 @@ void main() {
             number: 1,
             guidedOriginalId: 'original',
           ),
+          WritingPage(id: 'later', recordId: 'record', number: 2),
+          WritingPage(id: 'free-page', recordId: 'free', number: 1),
         ],
         activePageId: 'page',
         writing: true,
@@ -80,10 +84,64 @@ void main() {
     await tester.pumpAndSettle();
     expect(bar, findsNothing);
     expect(done, findsOneWidget);
-    await tester.tap(find.text('내 생각 쓰기'));
+    tester.view.viewInsets = const FakeViewPadding();
+    await tester.pumpAndSettle();
+    final top = tester.getTopLeft(bodyField);
+    final thoughtButton = find.byKey(const ValueKey('writing-thought'));
+    final thought = find.byKey(const ValueKey('record-thought-text'));
+    await tester.tap(thoughtButton);
+    await tester.pumpAndSettle();
+    expect(thought.hitTestable(), findsOneWidget);
+    expect(tester.getTopLeft(bodyField), top);
+    const note = '나도 오래 기억하고 싶다.';
+    await tester.enterText(thought, note);
     await tester.pumpAndSettle();
     expect(store.data.activePageId, 'page');
-    expect(store.data.activePage!.text, '$full\n\n');
+    expect(store.data.activePage!.text, full);
+    expect(store.data.activeRecord!.thought, note);
+
+    final controller = tester
+        .widget<Workspace>(find.byType(Workspace))
+        .controller;
+    controller.openPage('later');
+    await tester.pumpAndSettle();
+    expect(thoughtButton.hitTestable(), findsOneWidget);
+    expect(tester.widget<TextField>(thought).controller!.text, note);
+    expect(tester.widget<TextField>(bodyField).controller!.text, isEmpty);
+
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 255);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    await tester.showKeyboard(thought);
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: '한글',
+        selection: TextSelection.collapsed(offset: 2),
+        composing: TextRange(start: 1, end: 2),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(store.data.activeRecord!.thought, note);
+    await tester.tap(thoughtButton);
+    await tester.pumpAndSettle();
+    expect(thought.hitTestable(), findsOneWidget);
+    expect(
+      tester.widget<TextField>(thought).controller!.value.composing.isCollapsed,
+      isFalse,
+    );
+    await tester.enterText(thought, '한글');
+    await tester.pumpAndSettle();
+    await tester.tap(thoughtButton);
+    await tester.pumpAndSettle();
+    expect(thought, findsNothing);
+    expect(store.data.activeRecord!.thought, '한글');
+    controller.openPage('free-page');
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    expect(thoughtButton, findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(
@@ -91,6 +149,7 @@ void main() {
     (tester) async {
       final store = MemoryStore();
       await open(tester, store, FakeIntake());
+      expect(find.byKey(const ValueKey('writing-thought')), findsNothing);
       await tester.tap(place);
       await tester.pumpAndSettle();
       expect(reading, findsOneWidget);

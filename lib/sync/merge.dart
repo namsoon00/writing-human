@@ -10,7 +10,8 @@ T _field<T>(T? base, T local, T remote) =>
     sameData(local, base) ? remote : local;
 Json? _recordContent(WritingRecord? record) => record?.toJson()
   ?..remove('sourceParagraph')
-  ..remove('originals');
+  ..remove('originals')
+  ..remove('thought');
 
 // Renumbering or moving the caret does not conflict with an explicit delete.
 Json _pageEdit(WritingPage page) => page.toJson()
@@ -280,6 +281,7 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
   ) {
     final signature = _hash([
       _recordContent(r),
+      if (r.thought.isNotEmpty) r.thought,
       sourcePages
           .map(
             (p) => {
@@ -312,6 +314,7 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
       source: r.source,
       sourceParagraph: r.sourceParagraph,
       originals: r.originals,
+      thought: r.thought,
     );
     for (var i = 0; i < sourcePages.length; i++) {
       final p = sourcePages[i];
@@ -343,9 +346,16 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
       continue;
     }
     final localChanged = !sameData(_recordContent(l), _recordContent(b));
-    if (!sameData(_recordContent(l), _recordContent(r)) &&
+    final recordConflict =
+        !sameData(_recordContent(l), _recordContent(r)) &&
         localChanged &&
-        !sameData(_recordContent(r), _recordContent(b))) {
+        !sameData(_recordContent(r), _recordContent(b));
+    final previousThought = b?.thought ?? '';
+    final thoughtConflict =
+        l.thought != r.thought &&
+        l.thought != previousThought &&
+        r.thought != previousThought;
+    if (recordConflict || thoughtConflict) {
       keepRemote(r, remote.pages.where((p) => p.recordId == r.id).toList(), '');
     }
     final winner = localChanged ? l : r;
@@ -355,6 +365,7 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
       title: winner.title,
       titleIsManual: winner.titleIsManual,
       source: winner.source,
+      thought: _field(previousThought, l.thought, r.thought),
       originals: _mergeOriginals(
         b?.originals ?? const [],
         l.originals,

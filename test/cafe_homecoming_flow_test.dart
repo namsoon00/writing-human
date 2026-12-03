@@ -1002,9 +1002,13 @@ void main() {
       await tester.pumpAndSettle();
       final fullWork = find.text('작품 전체 보기');
       await tester.ensureVisible(fullWork);
+      await tester.pump();
+      expect(fullWork.hitTestable(), findsOneWidget);
       await tester.tap(fullWork);
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 220));
       final reader = find.byType(CatalogFullWorkPage);
+      expect(reader, findsOneWidget);
       expect(
         tester.widget<CatalogFullWorkPage>(reader).backLabel,
         '읽던 대목으로 돌아가기',

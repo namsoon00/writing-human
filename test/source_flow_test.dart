@@ -293,7 +293,8 @@ void main() {
       await openDirectSourceEntry(tester);
       await tester.enterText(sourceField, '지금 옮겨 쓰고 싶은 문장');
       await tester.pumpAndSettle();
-      final start = find.byKey(const ValueKey('source-save-and-write'));
+      final start = find.widgetWithText(FilledButton, '필사하기');
+      expect(start.hitTestable(), findsOneWidget);
       store.fail = true;
       await tester.tap(start);
       await settleSourceSheets(tester);

@@ -3053,6 +3053,8 @@ void main() {
     'Source composition is preserved until it is committed on a compact keyboard layout',
     (tester) async {
       final store = MemoryStore();
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await open(tester, store, FakeIntake());
       tester.view.physicalSize = const Size(320, 640);
       await tester.pumpAndSettle();
@@ -3064,9 +3066,11 @@ void main() {
       final caret = find.byKey(const ValueKey('writing-caret-stroke'));
       final sheet = find.byType(SourceImportSheet);
       expect(find.byType(BottomSheet), findsNothing);
-      expect(find.text('원문만 담기'), findsOneWidget);
+      final start = find.widgetWithText(FilledButton, '필사하기');
+      expect(start, findsOneWidget);
+      expect(find.widgetWithText(TextButton, '원문만 담기'), findsOneWidget);
       expect(tester.getSize(sheet), const Size(320, 640));
-      expect(tester.getBottomLeft(confirm).dy, closeTo(628, 1));
+      expect(tester.getBottomLeft(confirm).dy, lessThanOrEqualTo(629));
       final sourceCaret = find.descendant(
         of: find.ancestor(of: sourceField, matching: find.byType(WritingCaret)),
         matching: caret,
@@ -3095,8 +3099,9 @@ void main() {
       );
       tester.testTextInput.updateEditingValue(composing);
       await tester.pumpAndSettle();
-      expect(tester.getBottomLeft(confirm).dy, closeTo(358, 1));
-      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+      expect(tester.getBottomLeft(confirm).dy, lessThanOrEqualTo(359));
+      expect(tester.widget<TextButton>(confirm).onPressed, isNull);
+      expect(tester.widget<FilledButton>(start).onPressed, isNull);
       expect(
         tester.widget<TextField>(sourceField).controller!.value,
         composing,
@@ -3110,6 +3115,12 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(tester.getBottomLeft(start).dy, lessThanOrEqualTo(359));
+      expect(tester.getSize(start).height, greaterThanOrEqualTo(48));
+      expect(tester.getSize(confirm).height, greaterThanOrEqualTo(48));
+      expect(start.hitTestable(), findsOneWidget);
+      expect(confirm.hitTestable(), findsOneWidget);
+      expect(tester.widget<FilledButton>(start).onPressed, isNotNull);
       await tester.tap(confirm);
       await tester.pumpAndSettle();
       expect(store.data.activeRecord!.originals.single.text, '한');

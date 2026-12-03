@@ -1283,9 +1283,36 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
   );
 
+  static final _secondaryActionStyle = TextButton.styleFrom(
+    minimumSize: const Size(0, 48),
+  );
+
+  Widget _actionButton({
+    required Key key,
+    required String label,
+    required VoidCallback? onPressed,
+    required bool primary,
+  }) {
+    final text = Text(label, textAlign: TextAlign.center);
+    return primary
+        ? FilledButton(
+            key: key,
+            style: _confirmStyle,
+            onPressed: onPressed,
+            child: text,
+          )
+        : TextButton(
+            key: key,
+            style: _secondaryActionStyle,
+            onPressed: onPressed,
+            child: text,
+          );
+  }
+
   Widget _completionActions(
     Widget confirm, {
     required bool showWriting,
+    required bool writingPrimary,
     required bool canWrite,
   }) {
     if (!showWriting) return confirm;
@@ -1295,11 +1322,11 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
         Expanded(child: confirm),
         const SizedBox(width: 8),
         Expanded(
-          child: TextButton(
+          child: _actionButton(
             key: const ValueKey('source-save-and-write'),
-            style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+            label: '필사하기',
             onPressed: canWrite ? () => _submit(startWriting: true) : null,
-            child: const Text('필사하기', textAlign: TextAlign.center),
+            primary: writingPrimary,
           ),
         ),
       ],
@@ -1310,9 +1337,10 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
   Widget build(BuildContext context) {
     final intakeHome = _showIntakeHome;
     final text = _confirmedText;
+    final hasContent = _hasContent(text);
     final canSubmit =
         _editable &&
-        _hasContent(text) &&
+        hasContent &&
         text.length <= sourceLengthLimit &&
         _citation.text.trim().length <= 500;
     final photoWriting =
@@ -1320,24 +1348,23 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
         !_offerExtraction &&
         !_extractionOnly &&
         text.isNotEmpty;
-    final confirm = FilledButton(
+    final showWriting = !photoWriting && !_offerExtraction && !_extractionOnly;
+    final writingPrimary = showWriting && (text.isNotEmpty || !hasContent);
+    final confirm = _actionButton(
       key: const ValueKey('source-confirm'),
-      style: _confirmStyle,
+      label: _offerExtraction
+          ? '사진에서 글자 읽기'
+          : photoWriting
+          ? '필사하기'
+          : _extractionOnly
+          ? '원문에 글 추가'
+          : '원문만 담기',
       onPressed: _offerExtraction
           ? (_editable ? _extractPhoto : null)
           : canSubmit
           ? () => _submit(startWriting: photoWriting)
           : null,
-      child: Text(
-        _offerExtraction
-            ? '사진에서 글자 읽기'
-            : photoWriting
-            ? '필사하기'
-            : _extractionOnly
-            ? '원문에 글 추가'
-            : '원문만 담기',
-        textAlign: TextAlign.center,
-      ),
+      primary: !writingPrimary,
     );
     PaperNavigationScope.maybeOf(
       context,
@@ -1562,10 +1589,8 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
                               else
                                 _completionActions(
                                   confirm,
-                                  showWriting:
-                                      !photoWriting &&
-                                      !_offerExtraction &&
-                                      !_extractionOnly,
+                                  showWriting: showWriting,
+                                  writingPrimary: writingPrimary,
                                   canWrite: canSubmit && text.isNotEmpty,
                                 ),
                               if (photoWriting)

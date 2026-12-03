@@ -918,6 +918,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (!_canLeaveInput()) return;
     _blur();
     final owner = c;
+    final worksPosition = WorksShelfPosition();
     if (initialBookId == null) {
       _refreshDaily();
       c.convertLegacyNotebook();
@@ -952,15 +953,24 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             _afterSheet(() => _archive(selectedBook: book)),
         onSettings: _settings,
         onCafe: _openCafeDesk,
-        worksShelf: initialBookId == null
-            ? (query, focus) => WorksShelf(
-                style: _paperStyle(book),
-                intake: _intake,
-                query: query,
-                searchFocus: focus,
-                onSavePassage: (text, citation) =>
-                    _saveShelfPassage(owner, book?.id, text, citation),
-              )
+        onOpenWorks: initialBookId == null
+            ? (context) {
+                final sourceBook = book;
+                unawaited(
+                  showSourceSearch(
+                    context,
+                    _paperStyle(sourceBook),
+                    _intake,
+                    worksPosition: worksPosition,
+                    onShelfPassage: (text, citation) => _saveShelfPassage(
+                      owner,
+                      sourceBook?.id,
+                      text,
+                      citation,
+                    ),
+                  ),
+                );
+              }
             : null,
         dailySlip: _dailyShelfSlip(c),
       ),

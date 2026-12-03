@@ -31,7 +31,7 @@ class CollectionSheet extends StatefulWidget {
     this.onBookOriginals,
     this.onSettings,
     this.onCafe,
-    this.worksShelf,
+    this.onOpenWorks,
     this.dailySlip,
   });
   final LibraryController controller;
@@ -41,8 +41,7 @@ class CollectionSheet extends StatefulWidget {
   final ValueChanged<String> onNewWriting;
   final VoidCallback onNewBook;
   final VoidCallback? onSettings;
-  final Widget Function(TextEditingController query, FocusNode focus)?
-  worksShelf;
+  final void Function(BuildContext context)? onOpenWorks;
   final Future<void> Function()? onCafe;
   final Widget? dailySlip;
   final ValueChanged<Passage>? onPassage;
@@ -54,7 +53,6 @@ class CollectionSheet extends StatefulWidget {
 
 class _CollectionSheetState extends State<CollectionSheet> {
   bool showSearch = false;
-  bool showWorks = false;
   bool openingCafe = false;
 
   Future<void> _openCafe() async {
@@ -71,8 +69,6 @@ class _CollectionSheetState extends State<CollectionSheet> {
   String query = '';
   final searchField = TextEditingController();
   final searchFocus = FocusNode(debugLabel: 'collection search');
-  final worksQuery = TextEditingController();
-  final worksFocus = FocusNode(debugLabel: 'works shelf search');
   final shelfScroll = ScrollController();
   final scrollStorage = PageStorageBucket();
   LibraryController get c => widget.controller;
@@ -88,8 +84,6 @@ class _CollectionSheetState extends State<CollectionSheet> {
   void dispose() {
     searchFocus.dispose();
     searchField.dispose();
-    worksFocus.dispose();
-    worksQuery.dispose();
     shelfScroll.dispose();
     super.dispose();
   }
@@ -534,10 +528,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
       final paperIndex = book?.paperIndex ?? c.library.style.paperIndex;
       final bookPaper = paperColors[paperIndex];
       final topLevel = bookId == null;
-      final worksShelf = topLevel
-          ? widget.worksShelf?.call(worksQuery, worksFocus)
-          : null;
-      final worksSelected = worksShelf != null && showWorks;
+      final openWorks = topLevel ? widget.onOpenWorks : null;
       PaperNavigationScope.maybeOf(
         context,
       )?.name(context, topLevel ? '책장' : '목차');
@@ -640,9 +631,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
                             count: results.length,
                             builder: (_, i) => _passageTile(results[i]),
                           ),
-                    onOpen: (book) {
-                      if (!showWorks) widget.onResumeBook(book);
-                    },
+                    onOpen: widget.onResumeBook,
                   )
                 : searching
                 ? _results(results)
@@ -660,7 +649,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
               children: [
                 const PaperBackButton(),
                 if (topLevel) ...[
-                  if (!showSearch && !worksSelected)
+                  if (!showSearch)
                     IconButton(
                       tooltip: '책장 정리',
                       onPressed: () => showShelfOrganizer(context, c),
@@ -670,9 +659,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
                       ),
                     ),
                   const Expanded(child: PaperPanelTitle('책장')),
-                  if (!showSearch &&
-                      !worksSelected &&
-                      widget.onSettings != null)
+                  if (!showSearch && widget.onSettings != null)
                     IconButton(
                       tooltip: '설정',
                       onPressed: widget.onSettings,
@@ -696,7 +683,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
                     _bookMenu(book, summary, canSearch),
                   ],
                 ],
-                if (topLevel && canSearch && !worksSelected)
+                if (topLevel && canSearch)
                   IconButton(
                     tooltip: showSearch ? '$searchLabel 닫기' : searchLabel,
                     onPressed: _toggleSearch,
@@ -712,62 +699,40 @@ class _CollectionSheetState extends State<CollectionSheet> {
               ],
             ),
           ),
-          if (worksShelf == null)
+          if (openWorks == null)
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 24),
               child: Divider(height: 1),
-            )
-          else
-            _BookshelfTabs(
-              worksSelected: worksSelected,
-              search: worksSelected
-                  ? Semantics(
-                      label: '작품 제목이나 작가',
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minHeight: PaperLayout.minTarget,
-                        ),
-                        child: PaperSearchField(
-                          fieldKey: const ValueKey('source-catalog-query'),
-                          controller: worksQuery,
-                          focusNode: worksFocus,
-                          hint: '작품 검색',
-                          maxLength: 160,
-                          onSubmitted: (_) => worksFocus.unfocus(),
-                        ),
-                      ),
-                    )
-                  : null,
-              onSelect: (works) {
-                if (showWorks == works) return;
-                FocusScope.of(context).unfocus();
-                setState(() => showWorks = works);
-              },
             ),
-          Expanded(
-            child: worksShelf == null
-                ? personalShelf
-                : IndexedStack(
-                    index: worksSelected ? 1 : 0,
-                    sizing: StackFit.expand,
-                    children: [
-                      ExcludeFocus(
-                        excluding: worksSelected,
-                        child: personalShelf,
-                      ),
-                      ExcludeFocus(
-                        excluding: !worksSelected,
-                        child: worksShelf,
-                      ),
-                    ],
-                  ),
-          ),
+          Expanded(child: personalShelf),
           if (c.saveError != null)
             TextButton(
               onPressed: c.retrySave,
               child: const Text(
                 '저장 실패 · 다시 시도',
                 style: TextStyle(color: burgundy),
+              ),
+            ),
+          if (openWorks != null)
+            PaperActionFooter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: PaperLayout.pageGutter,
+                ),
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton.icon(
+                    key: const ValueKey('bookshelf-open-works'),
+                    onPressed: () {
+                      if (ModalRoute.isCurrentOf(context) != true) return;
+                      FocusScope.of(context).unfocus();
+                      openWorks(context);
+                    },
+                    iconAlignment: IconAlignment.end,
+                    icon: const Icon(CupertinoIcons.arrow_right),
+                    label: const Text('작품 보기'),
+                  ),
+                ),
               ),
             ),
         ],
@@ -843,79 +808,4 @@ class _LeaderDots extends CustomPainter {
 
   @override
   bool shouldRepaint(_LeaderDots oldDelegate) => false;
-}
-
-class _BookshelfTabs extends StatelessWidget {
-  const _BookshelfTabs({
-    required this.worksSelected,
-    required this.onSelect,
-    required this.search,
-  });
-
-  final bool worksSelected;
-  final ValueChanged<bool> onSelect;
-  final Widget? search;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16),
-    child: LayoutBuilder(
-      builder: (context, box) {
-        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-        final inlineSearchWidth = 34 + 112 * scale;
-        final tabWidth = 32 + 96 * scale;
-        final searchFits =
-            box.maxWidth >=
-            tabWidth + PaperLayout.actionGap + inlineSearchWidth;
-        return SizedBox(
-          width: box.maxWidth,
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: PaperLayout.actionGap,
-            children: [
-              Wrap(
-                spacing: PaperLayout.actionGap,
-                children: [
-                  _tab('내 책', false, const ValueKey('bookshelf-notes-tab')),
-                  _tab('작품', true, const ValueKey('bookshelf-works-tab')),
-                ],
-              ),
-              if (search case final field?)
-                SizedBox(
-                  width: searchFits ? inlineSearchWidth : box.maxWidth,
-                  child: field,
-                ),
-            ],
-          ),
-        );
-      },
-    ),
-  );
-
-  Widget _tab(String label, bool works, Key key) {
-    final selected = worksSelected == works;
-    return Semantics(
-      selected: selected,
-      child: TextButton(
-        key: key,
-        onPressed: () => onSelect(works),
-        style: TextButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          foregroundColor: selected ? brandInk : muted,
-        ),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: selected
-                ? const Border(bottom: BorderSide(color: brandInk, width: 1.25))
-                : null,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 3),
-            child: Text(label, style: const TextStyle(fontSize: 14)),
-          ),
-        ),
-      ),
-    );
-  }
 }

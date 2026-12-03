@@ -18,8 +18,7 @@ void main() {
   final collection = find.byKey(const ValueKey('open-bookshelf'));
   final editor = find.byKey(const ValueKey('page-text'));
   final contentsEntry = find.byKey(const ValueKey('open-book-contents'));
-  final worksTab = find.byKey(const ValueKey('bookshelf-works-tab'));
-  final notesTab = find.byKey(const ValueKey('bookshelf-notes-tab'));
+  final openWorks = find.byKey(const ValueKey('bookshelf-open-works'));
   final artwork = find.byWidgetPredicate(
     (widget) => widget is Image && widget.excludeFromSemantics,
   );
@@ -55,7 +54,7 @@ void main() {
     expect(paragraph, findsOneWidget);
   }
 
-  testWidgets('The works tab preserves its shelf, search and both editions', (
+  testWidgets('Works opens from the footer and restores both shelves', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -63,10 +62,22 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
     final store = MemoryStore()
-      ..data = const Library(
-        books: [Book(id: 'my-book', title: '내 기록')],
-        records: [WritingRecord(id: 'r', bookId: 'my-book', title: '쓰던 글')],
-        pages: [WritingPage(id: 'p', recordId: 'r', number: 1, text: '쓰던 글')],
+      ..data = Library(
+        books: [
+          const Book(id: 'my-book', title: '내 기록'),
+          for (var row = 1; row <= 12; row++)
+            Book(
+              id: 'book-$row',
+              title: '기록 $row',
+              shelfPlacement: (row: row, order: 0, display: ShelfDisplay.spine),
+            ),
+        ],
+        records: const [
+          WritingRecord(id: 'r', bookId: 'my-book', title: '쓰던 글'),
+        ],
+        pages: const [
+          WritingPage(id: 'p', recordId: 'r', number: 1, text: '쓰던 글'),
+        ],
         activePageId: 'p',
         writing: true,
       );
@@ -74,21 +85,28 @@ void main() {
     await tester.pumpAndSettle();
     await shelf(tester);
     final writes = store.writes;
-    final route = ModalRoute.of(tester.element(worksTab));
-    await tester.tap(worksTab);
+    final route = ModalRoute.of(tester.element(openWorks));
+    final footer = tester.getRect(openWorks);
+    expect(footer.right, closeTo(370, 1));
+    expect(footer.bottom, closeTo(832, 1));
+    expect(footer.height, greaterThanOrEqualTo(48));
+    expect(footer.top, greaterThanOrEqualTo(tester.getRect(scroll).bottom));
+    await tester.drag(scroll, const Offset(0, -500));
+    await tester.pumpAndSettle();
+    final personalScroll = tester.state<ScrollableState>(scroll).position;
+    final personalOffset = personalScroll.pixels;
+    expect(personalOffset, greaterThan(0));
+    expect(tester.getRect(openWorks), footer);
+    await tester.tap(openWorks);
     await tester.pumpAndSettle();
 
     final query = find.byKey(const ValueKey('source-catalog-query'));
     final searchRect = tester.getRect(query);
-    final tabRect = tester.getRect(worksTab);
-    expect(searchRect.center.dy, closeTo(tabRect.center.dy, 1));
-    expect(searchRect.left, greaterThan(tabRect.right));
-    expect(tester.getRect(notesTab).left, closeTo(16, 1));
+    expect(searchRect.left, closeTo(16, 1));
     expect(searchRect.right, closeTo(374, 1));
     expect(searchRect.height, greaterThanOrEqualTo(48));
-    for (final tab in [notesTab, worksTab]) {
-      expect(tester.getSize(tab).shortestSide, greaterThanOrEqualTo(48));
-    }
+    expect(find.byTooltip('책장'), findsOneWidget);
+    expect(ModalRoute.of(tester.element(query)), isNot(same(route)));
     final firstShelf = find.byKey(const ValueKey('catalog-shelf-row-0'));
     expect(tester.widget(firstShelf), isA<WalnutShelf>());
     expect(
@@ -114,7 +132,6 @@ void main() {
       ),
       findsNWidgets(6),
     );
-    expect(ModalRoute.of(tester.element(worksTab)), same(route));
     expect(find.byTooltip('책장 정리'), findsNothing);
     expect(
       find.descendant(
@@ -136,13 +153,18 @@ void main() {
     final position = tester.widget<CustomScrollView>(catalog).controller!;
     final priorScroll = position.offset;
     expect(priorScroll, greaterThan(0));
-    await tester.tap(notesTab);
+    await tester.tap(find.byTooltip('책장'));
     await tester.pumpAndSettle();
-    expect(cover('my-book'), findsOneWidget);
-    await tester.tap(worksTab);
+    expect(ModalRoute.of(tester.element(openWorks)), same(route));
+    expect(personalScroll.pixels, personalOffset);
+    expect(tester.getRect(openWorks), footer);
+    await tester.tap(openWorks);
     await tester.pumpAndSettle();
-    expect(position.offset, priorScroll);
-    position.jumpTo(0);
+    final restoredPosition = tester
+        .widget<CustomScrollView>(catalog)
+        .controller!;
+    expect(restoredPosition.offset, priorScroll);
+    restoredPosition.jumpTo(0);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ChoiceChip, '세계문학'));
     await tester.pumpAndSettle();
@@ -160,7 +182,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('원문 담기'));
     await tester.pumpAndSettle();
-    final original = store.data.books.single.originals.single;
+    final original = store.data.activeBook!.originals.single;
     expect(original.text, startsWith('도시 높은 곳'));
     expect(original.citation, contains('행복한 왕자'));
     expect(find.text('원문을 담았어요.'), findsOneWidget);
@@ -185,13 +207,25 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('world-the-little-prince')));
     await tester.pumpAndSettle();
     expect(find.text('한국어판 소장 정보'), findsOneWidget);
-    expect(worksTab, findsNothing);
+    expect(openWorks, findsNothing);
     await tester.tap(find.byTooltip('작품'));
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(query).controller!.text, '어린 왕자');
-    await tester.tap(notesTab);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(cover('my-book'), findsOneWidget);
+    expect(personalScroll.pixels, personalOffset);
+    expect(openWorks, findsOneWidget);
+    await tester.tap(openWorks);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(query).controller!.text, '어린 왕자');
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '세계문학'))
+          .selected,
+      isTrue,
+    );
+    await tester.tap(find.byTooltip('책장'));
+    await tester.pumpAndSettle();
     expect(store.data.activePageId, 'p');
     expect(store.writes, writes + 1);
   });
@@ -209,13 +243,12 @@ void main() {
     await tester.pumpWidget(WritingHumanApp(store: store));
     await tester.pumpAndSettle();
     await shelf(tester);
-    await tester.tap(worksTab);
+    expect(tester.getSize(openWorks).shortestSide, greaterThanOrEqualTo(48));
+    await tester.tap(openWorks);
     await tester.pumpAndSettle();
     final query = find.byKey(const ValueKey('source-catalog-query'));
-    expect(
-      tester.getRect(query).top,
-      greaterThanOrEqualTo(tester.getRect(worksTab).bottom),
-    );
+    expect(find.byTooltip('책장'), findsOneWidget);
+    expect(tester.getSize(query).width, closeTo(288, 1));
     expect(tester.getSize(query).height, greaterThanOrEqualTo(48));
     final firstShelf = find.byKey(const ValueKey('catalog-shelf-row-0'));
     expect(

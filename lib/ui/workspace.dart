@@ -1618,12 +1618,23 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _findDeskOriginal() async {
+  Future<void> _findDeskOriginal(BuildContext deskContext) async {
     final session = _cafeFocus;
     final owner = c;
     final origin = page.id;
     final notebookId = book?.id;
+    final notebookRoute = _cafeNotebookRoute;
+    bool notebookCurrent() =>
+        mounted &&
+        deskContext.mounted &&
+        c == owner &&
+        !_accountLocked &&
+        page.id == origin &&
+        notebookRoute != null &&
+        identical(notebookRoute, _cafeNotebookRoute) &&
+        notebookRoute.isCurrent;
     if (session == null ||
+        !notebookCurrent() ||
         _readingSource ||
         _sourceBusy ||
         _pageNavigationBusy ||
@@ -1634,28 +1645,24 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     _blur();
     try {
       await owner.settled;
-      if (!mounted || c != owner || _accountLocked || page.id != origin) return;
+      if (!deskContext.mounted || !notebookCurrent()) return;
       if (owner.saveError != null) {
         _sourceNotice('글을 저장하지 못했어요. ‘다시 저장’을 눌러 주세요.');
         return;
       }
       final source = await showSourceSearch(
-        context,
+        deskContext,
         _paperStyle(book),
         _intake,
         forDesk: true,
-        showCafeRoom: _cafeNotebookRoute?.isCurrent == true,
+        showCafeRoom: true,
       );
       final text = source?.text?.trim();
-      if (text == null ||
-          text.isEmpty ||
-          !mounted ||
-          c != owner ||
-          _accountLocked ||
-          page.id != origin) {
+      if (text == null || text.isEmpty || !notebookCurrent()) {
         return;
       }
       await _navigatePage(() async {
+        if (!notebookCurrent()) return;
         final id = '$_deskRecordPrefix${const Uuid().v4()}';
         final next = WritingPage(id: '$id-page', recordId: id, number: 1);
         final original = RegisteredOriginal(
@@ -3405,7 +3412,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                             ? () => _startCafeFreePage(currentPage.id)
                             : null,
                         onFindOriginal: focus && navigationEnabled
-                            ? _findDeskOriginal
+                            ? () => _findDeskOriginal(context)
                             : null,
                         showFirstWritingHint:
                             fresh &&
@@ -3512,7 +3519,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         onPrevious: onCafePrevious,
                         onNext: onCafeNext,
                         onFindOriginal: navigationEnabled
-                            ? _findDeskOriginal
+                            ? () => _findDeskOriginal(context)
                             : null,
                         onTools: navigationEnabled ? _menu : null,
                         onPages: navigationEnabled && !fresh ? _pages : null,

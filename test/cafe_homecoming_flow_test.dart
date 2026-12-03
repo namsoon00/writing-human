@@ -133,6 +133,17 @@ void main() {
       'shelf.recommendations.0.0',
     );
     await _waitForRecommendedBook(tester);
+    final readingPosition = scene.viewCamera;
+    expect(tester.widget<CafeScene>(cafe).controller, same(scene));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(scene.viewCamera, same(readingPosition));
+    expect(find.byKey(_editorKey), findsNothing);
+    expect((await store.load()).activePageId, before.activePageId);
+    tester.widget<CafeScene>(cafe).onItemActivated!(
+      'shelf.recommendations.0.0',
+    );
+    await _waitForRecommendedBook(tester);
 
     await tester.tap(find.text('구절 긋기'));
     await tester.pumpAndSettle();
@@ -971,6 +982,23 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('translated-novel-23000')));
       await tester.pumpAndSettle();
+      final fullWork = find.text('작품 전체 보기');
+      await tester.ensureVisible(fullWork);
+      await tester.tap(fullWork);
+      await _waitForRecommendedBook(tester);
+      expect(find.byKey(const ValueKey('cafe-original-book')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('return-to-writing')).hitTestable(),
+        findsNothing,
+      );
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('cafe-reading-preview')),
+        findsOneWidget,
+      );
+      expect(tester.widget<CafeScene>(cafe).controller, same(desk));
+      expect((await store.load()).activePageId, before.activePageId);
       final choose = find.descendant(
         of: find.byKey(const ValueKey('catalog-passage-1')),
         matching: find.text('책상에 펼치기'),

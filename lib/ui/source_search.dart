@@ -635,8 +635,9 @@ class _SourceSearchState extends State<_SourceSearch> {
   }
 
   Future<void> _openFullWork(_CatalogNovel novel, CatalogFullWork work) async {
+    if (ModalRoute.isCurrentOf(context) != true) return;
     final save = widget.onCatalogSave;
-    final route = paperPanelRoute<SourceSearchChoice>((readerContext) {
+    Widget buildReader(BuildContext readerContext) {
       Widget reader(
         CatalogFullWork edition, [
         Widget Function(bool)? controls,
@@ -646,11 +647,16 @@ class _SourceSearchState extends State<_SourceSearch> {
         work: edition,
         editionControls: controls,
         allowUnderline: widget.readOnlyShelf,
+        cafeCover: widget.forDesk ? 1 : null,
         backLabel: widget.readOnlyShelf ? '작품' : '읽던 대목으로 돌아가기',
         onCollect: widget.readOnlyShelf
             ? null
             : save ??
                   (text, citation) async {
+                    if (!readerContext.mounted ||
+                        ModalRoute.isCurrentOf(readerContext) != true) {
+                      return null;
+                    }
                     Navigator.of(
                       readerContext,
                     ).pop(SourceSearchChoice(text: text, citation: citation));
@@ -669,7 +675,14 @@ class _SourceSearchState extends State<_SourceSearch> {
         alternate: alternate,
         reader: reader,
       );
-    }, color: originalPanelColor);
+    }
+
+    final route = widget.forDesk
+        ? cafeReadingRoute<SourceSearchChoice>(buildReader, showRoom: false)
+        : paperPanelRoute<SourceSearchChoice>(
+            buildReader,
+            color: originalPanelColor,
+          );
     final choice = await Navigator.of(context).push(route);
     await route.completed;
     if (choice != null && mounted && ModalRoute.isCurrentOf(context) == true) {

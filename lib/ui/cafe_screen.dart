@@ -796,10 +796,13 @@ class _CafeScreenState extends State<CafeScreen> {
 
   Future<void> _readDeskSource() async {
     final source = _preparedOriginal;
+    final roomRoute = ModalRoute.of(context);
     if (source == null ||
+        roomRoute?.isCurrent != true ||
         !_showArrival ||
         !await _putDown() ||
         !mounted ||
+        roomRoute?.isCurrent != true ||
         !_showArrival) {
       return;
     }
@@ -829,7 +832,7 @@ class _CafeScreenState extends State<CafeScreen> {
         });
       }
     }
-    if (write && mounted && ModalRoute.isCurrentOf(context) == true) {
+    if (write && mounted && roomRoute?.isCurrent == true) {
       await _write();
     }
   }
@@ -2114,7 +2117,13 @@ class _CafeScreenState extends State<CafeScreen> {
   }
 
   Future<void> _write() async {
-    if (!await _putDown() || !mounted) return;
+    final roomRoute = ModalRoute.of(context);
+    if (roomRoute?.isCurrent != true ||
+        !await _putDown() ||
+        !mounted ||
+        roomRoute?.isCurrent != true) {
+      return;
+    }
     final seat = view.seat;
     if (opening || widget.saveFailed || seat == null) return;
     final needsBook =
@@ -2210,9 +2219,12 @@ class _CafeScreenState extends State<CafeScreen> {
 
   Future<void> _recommendations({CafeRecommendedBook? book}) async {
     final roomContext = context;
-    if (dialogOpen || !await _putDown()) return;
+    final roomRoute = ModalRoute.of(roomContext);
+    if (dialogOpen || roomRoute?.isCurrent != true || !await _putDown()) {
+      return;
+    }
     if (!roomContext.mounted) return;
-    if (dialogOpen) return;
+    if (dialogOpen || roomRoute?.isCurrent != true) return;
     view.inspect(null);
     setState(() {
       dialogOpen = true;
@@ -2222,9 +2234,14 @@ class _CafeScreenState extends State<CafeScreen> {
       if (!roomContext.mounted) return;
       final reading = book == null
           ? showCafeRecommendationShelf(roomContext)
-          : openCafeRecommendedBook(roomContext, book, backLabel: '카페로 돌아가기');
+          : openCafeRecommendedBook(
+              roomContext,
+              book,
+              backLabel: '카페로 돌아가기',
+              showRoom: true,
+            );
       final chosen = await reading;
-      if (chosen == null || !mounted) return;
+      if (chosen == null || !mounted || roomRoute?.isCurrent != true) return;
       setState(() {
         _deskSentence = chosen;
         _dailySeat = null;

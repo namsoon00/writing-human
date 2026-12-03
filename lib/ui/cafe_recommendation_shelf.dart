@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../cafe/cafe_home.dart';
 import '../source/cafe_recommended_books.dart';
 import '../source/catalog_full_work.dart';
+import 'cafe_reading.dart';
 import 'catalog_full_work_page.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
@@ -11,10 +12,11 @@ Future<CafeSentence?> openCafeRecommendedBook(
   BuildContext context,
   CafeRecommendedBook book, {
   required String backLabel,
+  bool showRoom = false,
 }) async {
   final initial = book.edition;
   final original = CatalogFullWork.original(book.key);
-  final route = paperPanelRoute<CafeSentence>((readerContext) {
+  final route = cafeReadingRoute<CafeSentence>((readerContext) {
     Widget reader(CatalogFullWork work, [Widget Function(bool)? controls]) =>
         CatalogFullWorkPage(
           title: book.title,
@@ -22,6 +24,7 @@ Future<CafeSentence?> openCafeRecommendedBook(
           work: work,
           editionControls: controls,
           cafeCover: book.cover,
+          showCafeRoom: showRoom,
           backLabel: backLabel,
           collectLabel: '책상에 펼치기',
           onCollect: (text, citation) async {
@@ -48,7 +51,7 @@ Future<CafeSentence?> openCafeRecommendedBook(
       alternate: original,
       reader: reader,
     );
-  });
+  }, showRoom: showRoom);
   final chosen = await Navigator.of(context).push(route);
   await route.completed;
   return chosen;

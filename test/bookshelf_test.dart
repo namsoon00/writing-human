@@ -260,14 +260,16 @@ void main() {
     await tester.pumpAndSettle();
     final save = find.widgetWithText(TextButton, '원문 담기');
     await tester.tap(save);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
     await tester.tap(find.text('취소'));
     await tester.pumpAndSettle();
     expect(save, findsOneWidget);
     expect(store.data.books, isEmpty);
 
     await tester.tap(save);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
     await tester.enterText(find.byType(TextFormField).first, '모은 구절');
     await tester.tap(find.text('책 만들고 담기'));
     await tester.pumpAndSettle();

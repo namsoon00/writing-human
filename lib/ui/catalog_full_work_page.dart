@@ -145,7 +145,14 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     if (!mounted) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
     messenger?.hideCurrentSnackBar();
-    messenger?.showSnackBar(SnackBar(content: Text(message), action: action));
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text(message),
+        action: action,
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+      ),
+    );
   }
 
   Future<void> _remember() async {

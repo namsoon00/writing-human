@@ -16,6 +16,7 @@ import 'package:writing_human/source/wikisource_preview.dart';
 import 'package:writing_human/ui/cafe_desk.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
+import 'package:writing_human/ui/catalog_full_work_page.dart';
 import 'package:writing_human/ui/pages_sheet.dart';
 import 'package:writing_human/ui/paper.dart';
 import 'package:writing_human/ui/paper_swipe.dart';
@@ -1002,7 +1003,12 @@ void main() {
       final fullWork = find.text('작품 전체 보기');
       await tester.ensureVisible(fullWork);
       await tester.tap(fullWork);
-      await _waitForRecommendedBook(tester);
+      await tester.pump();
+      final reader = find.byType(CatalogFullWorkPage);
+      expect(
+        tester.widget<CatalogFullWorkPage>(reader).backLabel,
+        '읽던 대목으로 돌아가기',
+      );
       final readerBook = find.byKey(const ValueKey('cafe-original-book'));
       expect(tester.widget<CafeDeskBook>(readerBook).original, isTrue);
       expect(

@@ -48,7 +48,7 @@ void main() {
   );
 
   testWidgets(
-    'The first paper offers a daily passage and only saves typed text',
+    'The first shelf offers a daily passage and only saves typed text',
     (tester) async {
       tester.view.physicalSize = const Size(320, 640);
       tester.view.devicePixelRatio = 1;
@@ -58,7 +58,10 @@ void main() {
       await tester.pumpWidget(WritingHumanApp(store: store));
       await tester.pumpAndSettle();
 
-      final passage = find.byKey(const ValueKey('daily-note-passage'));
+      expect(find.text('오늘의 필사'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
+      await tester.pumpAndSettle();
+      final passage = find.byKey(const ValueKey('daily-shelf-passage'));
       expect(passage.hitTestable(), findsOneWidget);
       final next = tester.widget<Text>(passage).data!;
       expect(next, isNotEmpty);

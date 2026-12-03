@@ -51,7 +51,7 @@ void main() {
     await tester.pumpAndSettle();
     final field = find.byKey(const ValueKey('page-text'));
     final example = find.byKey(const ValueKey('daily-transcription-note'));
-    expect(example, findsOneWidget);
+    expect(example, findsNothing);
     final importSource = find.text('원문 목록');
     expect(importSource.hitTestable(), findsOneWidget);
     expect(tester.widget<Text>(importSource).style!.fontSize, 16);
@@ -90,10 +90,7 @@ void main() {
     await addWritingFromContents(tester);
     expect(tester.widget<TextField>(field).controller!.text, isEmpty);
     expect(example, findsNothing);
-    expect(
-      find.byKey(const ValueKey('daily-transcription-tab')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('daily-transcription-tab')), findsNothing);
     expect(store.data.pages.single.text, '하');
   });
 
@@ -884,6 +881,9 @@ void main() {
       await tester.pumpAndSettle();
       final editor = find.byKey(const ValueKey('page-text'));
       expect(editor, findsNothing);
+      expect(find.text('오늘의 필사'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('daily-transcription-write')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).first, '나의 필사');

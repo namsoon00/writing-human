@@ -71,11 +71,15 @@ void main() {
     expect(tester.widget<Text>(heading).data, '쓰는 인간');
     expect(
       find.byKey(const ValueKey('daily-transcription-note')),
-      findsOneWidget,
+      findsNothing,
     );
     expect(field, findsNothing);
     await tester.tap(find.text('책장'));
     await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('daily-transcription-shelf')),
+      findsOneWidget,
+    );
     await tester.tap(find.text('새 책'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, '실제 파일 검수');

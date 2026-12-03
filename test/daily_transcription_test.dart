@@ -12,7 +12,9 @@ import 'widget_test.dart' show MemoryStore, blankBookLibrary;
 const note = ValueKey('daily-transcription-note');
 const tab = ValueKey('daily-transcription-tab');
 const write = ValueKey('daily-transcription-write');
-const notePassage = ValueKey('daily-note-passage');
+const options = ValueKey('daily-transcription-options');
+const shelfCard = ValueKey('daily-transcription-shelf');
+const openShelf = ValueKey('open-bookshelf');
 const shelfPassage = ValueKey('daily-shelf-passage');
 const body = ValueKey('page-text');
 
@@ -87,62 +89,64 @@ void main() {
     );
   });
 
-  testWidgets('The note and shelf share new choices and resume the same page', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final store = MemoryStore()..data = blankBookLibrary;
-    final app = WritingHumanApp(store: store);
-    await tester.pumpWidget(app);
-    await tester.pumpAndSettle();
+  testWidgets(
+    'Only the shelf shows today’s passage and resumes the same page',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final store = MemoryStore()..data = blankBookLibrary;
+      final app = WritingHumanApp(store: store);
+      await tester.pumpWidget(app);
+      await tester.pumpAndSettle();
 
-    expect(find.byKey(note), findsOneWidget);
-    final first = tester.widget<Text>(find.byKey(notePassage)).data;
-    await tester.tap(find.text('다른 구절'));
-    await tester.pumpAndSettle();
-    final another = tester.widget<Text>(find.byKey(notePassage)).data;
-    expect(another, isNot(first));
-    expect(store.writes, 0);
+      expect(find.text('오늘의 필사'), findsNothing);
+      expect(find.byKey(note), findsNothing);
+      expect(find.byKey(tab), findsNothing);
+      await tester.tap(find.byKey(openShelf));
+      await tester.pumpAndSettle();
+      expect(find.byKey(shelfCard), findsOneWidget);
+      final first = tester.widget<Text>(find.byKey(shelfPassage)).data;
+      await tester.tap(find.byKey(options));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('다른 구절'));
+      await tester.pumpAndSettle();
+      final another = tester.widget<Text>(find.byKey(shelfPassage)).data;
+      expect(another, isNot(first));
+      expect(store.writes, 0);
+      await tester.tap(find.byKey(write).hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.byKey(shelfPassage), findsNothing);
+      expect(
+        tester.widget<TextField>(find.byKey(body)).controller!.text,
+        isEmpty,
+      );
+      expect(store.data.activePageId, 'p');
+      expect(
+        passageOriginal(store.data.activePage!.passages.single)!.text,
+        another,
+      );
+      await tester.enterText(find.byKey(body), '오늘 적은 글');
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
-    await tester.pumpAndSettle();
-    expect(tester.widget<Text>(find.byKey(shelfPassage)).data, another);
-    await tester.tap(find.byKey(write).hitTestable());
-    await tester.pumpAndSettle();
-    expect(find.byKey(shelfPassage), findsNothing);
-    expect(
-      tester.widget<TextField>(find.byKey(body)).controller!.text,
-      isEmpty,
-    );
-    expect(store.data.activePageId, 'p');
-    expect(
-      passageOriginal(store.data.activePage!.passages.single)!.text,
-      another,
-    );
-    await tester.enterText(find.byKey(body), '오늘 적은 글');
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(WritingHumanApp(store: store));
+      await tester.pumpAndSettle();
+      expect(find.text('오늘의 필사'), findsNothing);
+      await tester.tap(find.byKey(openShelf));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(find.byKey(shelfPassage)).data, another);
+      expect(find.text('이어서 쓰기').hitTestable(), findsOneWidget);
+      await tester.tap(find.byKey(write).hitTestable());
+      await tester.pumpAndSettle();
 
-    await tester.pumpWidget(const SizedBox());
-    await tester.pumpAndSettle();
-    await tester.pumpWidget(WritingHumanApp(store: store));
-    await tester.pumpAndSettle();
-    expect(find.byKey(tab), findsOneWidget);
-    await tester.tap(find.byKey(tab));
-    await tester.pumpAndSettle();
-    expect(tester.widget<Text>(find.byKey(notePassage)).data, another);
-    await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
-    await tester.pumpAndSettle();
-    expect(find.text('이어서 쓰기').hitTestable(), findsOneWidget);
-    await tester.tap(find.byKey(write).hitTestable());
-    await tester.pumpAndSettle();
-
-    expect(store.data.pages, hasLength(1));
-    expect(store.data.activePage!.text, '오늘 적은 글');
-    expect(store.data.activePageId, 'p');
-  });
+      expect(store.data.pages, hasLength(1));
+      expect(store.data.activePage!.text, '오늘 적은 글');
+      expect(store.data.activePageId, 'p');
+    },
+  );
 
   testWidgets(
     'Choosing a catalog passage changes the slip before starting a page',
@@ -155,6 +159,10 @@ void main() {
       await tester.pumpWidget(WritingHumanApp(store: store));
       await tester.pumpAndSettle();
 
+      await tester.tap(find.byKey(openShelf));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(options));
+      await tester.pumpAndSettle();
       final browse = find.text('작품 둘러보기');
       await tester.ensureVisible(browse);
       await tester.tap(browse);
@@ -172,12 +180,10 @@ void main() {
       await tester.pumpAndSettle();
 
       final stanzas = featuredSourceStanzas.join('\n\n');
-      expect(tester.widget<Text>(find.byKey(notePassage)).data, stanzas);
+      expect(find.byKey(shelfCard), findsOneWidget);
+      expect(tester.widget<Text>(find.byKey(shelfPassage)).data, stanzas);
       expect(find.text('진달래꽃 · 김소월'), findsOneWidget);
       expect(store.writes, 0);
-      await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
-      await tester.pumpAndSettle();
-      expect(tester.widget<Text>(find.byKey(shelfPassage)).data, stanzas);
       await tester.tap(find.byKey(write).hitTestable());
       await tester.pumpAndSettle();
 
@@ -204,10 +210,10 @@ void main() {
       ..data = blankBookLibrary.copy(pages: [originalPage]);
     await tester.pumpWidget(WritingHumanApp(store: store));
     await tester.pumpAndSettle();
-    expect(find.byKey(note), findsNothing);
-    await tester.tap(find.byKey(tab));
+    expect(find.text('오늘의 필사'), findsNothing);
+    await tester.tap(find.byKey(openShelf));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(write));
+    await tester.tap(find.byKey(write).hitTestable());
     await tester.pumpAndSettle();
 
     expect(store.data.pages, hasLength(2));

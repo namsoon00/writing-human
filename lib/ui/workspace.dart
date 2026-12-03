@@ -101,7 +101,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         choice: 0,
         picked: null,
       ));
-  ({String pageId, bool expanded})? _dailyView;
   bool _startingDaily = false;
 
   String? draftBookId;
@@ -504,7 +503,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       userFresh = false;
       draft = _blank();
       _guidedDraft = null;
-      _dailyView = null;
       _dailyChoice.value = (date: _localDay(), choice: 0, picked: null);
       draftBookId = null;
       _closePageSound();
@@ -586,7 +584,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   void _refreshDaily() {
     final date = _localDay();
     if (date != _dailyChoice.value.date) {
-      setState(() => _dailyView = null);
       _dailyChoice.value = (date: date, choice: 0, picked: null);
     }
   }
@@ -604,24 +601,24 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       c.library,
       date,
       selection.date == date ? selection.choice : 0,
-      picked: selection.picked,
+      picked: selection.date == date ? selection.picked : null,
     );
   }
 
   void _anotherDaily() {
     _refreshDaily();
     final selection = _dailyChoice.value;
-    setState(() {
-      _dailyChoice.value = (
-        date: selection.date,
-        choice: selection.choice + 1,
-        picked: null,
-      );
-    });
+    _dailyChoice.value = (
+      date: selection.date,
+      choice: selection.choice + 1,
+      picked: null,
+    );
   }
 
-  Future<void> _browseDailyCatalog() async {
-    if (_readingSource ||
+  Future<void> _browseDailyCatalog(BuildContext shelfContext) async {
+    final route = ModalRoute.of(shelfContext);
+    if (route?.isCurrent != true ||
+        _readingSource ||
         _sourceBusy ||
         _accountLocked ||
         _startingDaily ||
@@ -639,7 +636,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         page.id == origin &&
         _localDay() == date &&
         owner.saveError == null &&
-        ModalRoute.isCurrentOf(context) != false;
+        shelfContext.mounted &&
+        route?.isCurrent == true;
 
     _readingSource = true;
     _blur();
@@ -647,7 +645,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       await owner.settled;
       if (!mounted || !current()) return;
       final choice = await showSourceSearch(
-        context,
+        shelfContext,
         _paperStyle(book),
         _intake,
         catalogSelectionLabel: '이 구절 고르기',
@@ -669,13 +667,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         citation: citation,
       );
       if (!RegisteredOriginal.validList([picked])) return;
-      setState(() {
-        _dailyChoice.value = (
-          date: date,
-          choice: _dailyChoice.value.choice,
-          picked: picked,
-        );
-      });
+      _dailyChoice.value = (
+        date: date,
+        choice: _dailyChoice.value.choice,
+        picked: picked,
+      );
     } finally {
       _readingSource = false;
     }
@@ -691,30 +687,32 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     listenable: Listenable.merge([owner, _dailyChoice]),
     builder: (context, _) {
       if (c != owner || _accountLocked) return const SizedBox.shrink();
+      final entry = _todayTranscription;
+      final enabled = !owner.saving && owner.saveError == null;
       return DailyTranscriptionSlip(
-        entry: _todayTranscription,
-        onShelf: true,
-        onWrite: owner.saving || owner.saveError != null
-            ? null
-            : () => unawaited(_startDailyTranscription(fromShelf: true)),
+        entry: entry,
+        onWrite: enabled ? () => unawaited(_startDailyTranscription()) : null,
+        onAnother: enabled && entry.hasAnother ? _anotherDaily : null,
+        onBrowse: enabled && entry.pageId == null
+            ? () => unawaited(_browseDailyCatalog(context))
+            : null,
       );
     },
   );
 
-  Future<void> _startDailyTranscription({bool fromShelf = false}) async {
+  Future<void> _startDailyTranscription() async {
     if (_startingDaily || _accountLocked || !_canLeaveInput()) return;
     _refreshDaily();
     final owner = c;
-    final route = fromShelf ? _activePanel : null;
+    final route = _activePanel;
+    if (route == null) return;
     final origin = page;
     bool canStart() =>
         mounted &&
         c == owner &&
         !_accountLocked &&
         owner.saveError == null &&
-        (fromShelf
-            ? route?.isCurrent == true
-            : ModalRoute.isCurrentOf(context) != false);
+        route.isCurrent;
     if (!canStart()) return;
     _startingDaily = true;
     try {
@@ -732,7 +730,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             (record) => record.id == origin.recordId,
           )) {
         newBook = await showDialog<(String, String)>(
-          context: route?.subtreeContext ?? context,
+          context: route.subtreeContext ?? context,
           builder: (_) => const NewBookDialog(),
         );
         if (newBook == null || !canStart()) return;
@@ -785,19 +783,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             _bookLeaf = null;
             _cafeFocus = null;
             _firstPageView = null;
-            _dailyView = (pageId: opened!, expanded: false);
           });
         }
       }, paperTurn: false);
       final target = opened;
       if (target == null || !canStart() || page.id != target) return;
-      if (route != null) {
-        route.navigator!.pop();
-        await route.completed;
-        if (!mounted || c != owner || _accountLocked || page.id != target) {
-          return;
-        }
-      }
+      route.navigator!.pop();
+      await route.completed;
+      if (!mounted || c != owner || _accountLocked || page.id != target) return;
       _focusTranscription(owner, target);
     } finally {
       _startingDaily = false;
@@ -3214,28 +3207,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         (cafeCloseUp ||
             keyboardInset > 0 ||
             mobileWeb && (editorFocus.hasFocus || _thoughtFocus.hasFocus));
-    final allowsDaily = !preview && !focus && _visibleLeaf == null;
-    final daily =
-        allowsDaily &&
-            navigationEnabled &&
-            tool == PaperTool.writing &&
-            !typing &&
-            !editorFocus.hasFocus &&
-            c.saveError == null
-        ? _todayTranscription
-        : null;
-    final dailyExpanded =
-        daily != null &&
-        (_dailyView?.pageId == currentPage.id
-            ? _dailyView!.expanded
-            : daily.pageId == null &&
-                  example == null &&
-                  !userFresh &&
-                  _canUseBlankPage(currentPage));
-    void showDaily(bool expanded) => setState(
-      () => _dailyView = (pageId: currentPage.id, expanded: expanded),
-    );
-    final dailyTab = DailyTranscriptionTab(onOpen: () => showDaily(true));
     final status = c.saveError != null
         ? '저장 실패'
         : record == null
@@ -3384,41 +3355,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                     ),
                   ],
                 ),
-              if (dailyExpanded)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: MediaQuery.sizeOf(context).height * .4,
-                    ),
-                    child: SingleChildScrollView(
-                      child: DailyTranscriptionSlip(
-                        entry: daily,
-                        onWrite: c.saving
-                            ? null
-                            : () => unawaited(_startDailyTranscription()),
-                        onAnother: daily.hasAnother ? _anotherDaily : null,
-                        onBrowse: daily.pageId == null
-                            ? _browseDailyCatalog
-                            : null,
-                        onFold: () => showDaily(false),
-                      ),
-                    ),
-                  ),
-                )
-              else if (allowsDaily && compact)
-                SizedBox(
-                  height: 48,
-                  child: daily != null
-                      ? Padding(
-                          padding: const EdgeInsets.only(right: 18),
-                          child: Align(
-                            alignment: Alignment.centerRight,
-                            child: dailyTab,
-                          ),
-                        )
-                      : null,
-                ),
               Expanded(
                 key: const ValueKey('writing-surface'),
                 child: Stack(
@@ -3464,7 +3400,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                             ? _findDeskOriginal
                             : null,
                         showFirstWritingHint:
-                            !dailyExpanded &&
                             fresh &&
                             c.library.pages.isEmpty &&
                             c.library.trashedPages.isEmpty &&
@@ -3521,12 +3456,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         onHighlight: c.addPencilMark,
                         paperTool: tool,
                         onEditingState: (focused, composing) {
-                          if (focused && dailyExpanded) {
-                            _dailyView = (
-                              pageId: currentPage.id,
-                              expanded: false,
-                            );
-                          }
                           _editorComposing = composing;
                           if (!composing) _showToolsInputNotice = false;
                           c.setEditorState(
@@ -3535,8 +3464,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                           );
                         },
                       ),
-                    if (daily != null && !dailyExpanded && !compact)
-                      Positioned(top: 0, right: 18, child: dailyTab),
                     if (!preview && _showToolsInputNotice && _editorComposing)
                       Positioned(
                         left: 8,

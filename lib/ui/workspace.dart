@@ -594,7 +594,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final pending = _guidedDraft;
     if (fresh &&
         pending != null &&
-        pending.original.id == DailyTranscription.idFor(date)) {
+        DailyTranscription.isForDay(pending.original.id, date)) {
       return DailyTranscription(pending.original, pageId: pending.page.id);
     }
     return DailyTranscription.forDay(
@@ -650,9 +650,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         _intake,
         catalogSelectionLabel: '이 구절 고르기',
       );
-      if (!current() || choice == null || _todayTranscription.pageId != null) {
-        return;
-      }
+      if (!current() || choice == null) return;
+      final entry = _todayTranscription;
+      if (entry.pageId != null) return;
       final text = choice.text?.trim();
       final citation = choice.citation?.trim();
       if (text == null ||
@@ -662,7 +662,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         return;
       }
       final picked = RegisteredOriginal(
-        DailyTranscription.idFor(date),
+        entry.original.id,
         text,
         citation: citation,
       );

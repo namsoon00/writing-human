@@ -1,6 +1,7 @@
 import '../data/model.dart';
 import 'page_originals.dart';
 import 'representative_shelf.dart';
+import 'transcription_comparison.dart';
 import 'wikisource_preview.dart';
 
 class DailyTranscription {
@@ -21,6 +22,11 @@ class DailyTranscription {
 
   static bool isOriginalId(String id) => id.startsWith(_idPrefix);
 
+  static bool isForDay(String id, DateTime day) {
+    final base = idFor(day);
+    return id == base || id.startsWith('$base-');
+  }
+
   String get attribution {
     final parts = original.citation.split(' · ');
     return parts.first == '오늘의 필사'
@@ -34,24 +40,51 @@ class DailyTranscription {
     int choice, {
     RegisteredOriginal? picked,
   }) {
-    final id = idFor(day);
+    final base = idFor(day);
+    final allocated = <String>{};
     final written = <String>{};
+    final completedToday = <String>{};
     for (final page in library.pages.reversed) {
       final passages = pageOriginals(page, const []);
       for (final passage in passages) {
         final source = passageOriginal(passage);
         if (source == null) continue;
-        if (source.id == id && !passage.referenceOnly) {
-          return DailyTranscription(source, pageId: page.id);
-        }
+        final today = isForDay(source.id, day);
+        if (today) allocated.add(source.id);
+        if (passage.referenceOnly || !source.canTranscribe) continue;
         final start = passage.start.clamp(0, page.text.length);
         final end = passageEnd(passages, passage, page.text.length);
-        if (!passage.referenceOnly &&
-            end > start &&
-            page.text.substring(start, end).trim().isNotEmpty) {
-          written.add(source.text);
+        final text = end > start ? page.text.substring(start, end) : '';
+        if (text.trim().isNotEmpty) written.add(source.text);
+        if (today) {
+          final progress = TranscriptionComparison(
+            source,
+            sourceOffset: passage.sourceOffset,
+          ).progressFor(text);
+          if (!progress.complete) {
+            return DailyTranscription(source, pageId: page.id);
+          }
+          completedToday.add(source.text);
         }
       }
+    }
+    // A saved original can outlive its page or be restored from the trash.
+    allocated.addAll([
+      for (final record in library.records)
+        for (final original in record.originals)
+          if (isForDay(original.id, day)) original.id,
+      for (final book in library.books)
+        for (final original in book.originals)
+          if (isForDay(original.id, day)) original.id,
+      for (final page in library.trashedPages)
+        for (final passage in pageOriginals(page, const []))
+          if (passageOriginal(passage) case final original?
+              when isForDay(original.id, day))
+            original.id,
+    ]);
+    var id = base;
+    for (var number = 2; allocated.contains(id); number++) {
+      id = '$base-$number';
     }
     if (picked?.id == id) {
       return DailyTranscription(picked!, hasAnother: _passages.length > 1);
@@ -66,7 +99,19 @@ class DailyTranscription {
     final unused = ordered
         .where((passage) => !written.contains(passage.text))
         .toList();
-    final pool = unused.isEmpty ? ordered : unused;
+    final other = ordered
+        .where((passage) => !completedToday.contains(passage.text))
+        .toList();
+    final repeat = ordered
+        .where((passage) => passage.text != completedToday.firstOrNull)
+        .toList();
+    final pool = unused.isNotEmpty
+        ? unused
+        : other.isNotEmpty
+        ? other
+        : repeat.isNotEmpty
+        ? repeat
+        : ordered;
     final passage = pool[choice % pool.length];
     return DailyTranscription(
       RegisteredOriginal(id, passage.text, citation: passage.citation),

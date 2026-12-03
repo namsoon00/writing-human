@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/main.dart';
 import 'package:writing_human/source/daily_transcription.dart';
+import 'package:writing_human/source/original_readings.dart';
 import 'package:writing_human/source/page_originals.dart';
 import 'package:writing_human/source/representative_shelf.dart';
 import 'package:writing_human/source/wikisource_preview.dart';
@@ -89,6 +90,50 @@ void main() {
     );
   });
 
+  test(
+    'A completed daily passage advances even when it was picked manually',
+    () {
+      final date = DateTime(2026, 12, 3);
+      final id = DailyTranscription.idFor(date);
+      final original = RegisteredOriginal(
+        id,
+        '지난 일은 떠올렸을 때 마음이 즐거워지는 것만 생각해요.',
+      );
+      final unfinished = WritingPage(
+        id: 'p',
+        recordId: 'r',
+        number: 1,
+        text: '지난 일은 떠올렸을 때 미음이',
+        passages: [
+          PagePassage(
+            id: 'original',
+            start: 0,
+            original: original,
+            attached: true,
+          ),
+        ],
+      );
+      final library = blankBookLibrary.copy(pages: [unfinished]);
+      expect(DailyTranscription.forDay(library, date, 0).pageId, 'p');
+      final completed = unfinished.edited(
+        text: original.text.replaceFirst('마음', '미음'),
+        base: 0,
+        extent: 0,
+        scroll: 0,
+      );
+      final saved = library.copy(pages: [completed]);
+      final next = DailyTranscription.forDay(saved, date, 0, picked: original);
+      expect(next.pageId, isNull);
+      expect(next.original.text, isNot(original.text));
+      expect(next.original.id, '$id-2');
+      expect(DailyTranscription.isForDay(next.original.id, date), isTrue);
+
+      final restored = Library.decode(saved.encode());
+      expect(DailyTranscription.forDay(restored, date, 0).original.id, '$id-2');
+      expect(restored.pages.single.text, completed.text);
+    },
+  );
+
   testWidgets(
     'Only the shelf shows today’s passage and resumes the same page',
     (tester) async {
@@ -145,6 +190,30 @@ void main() {
       expect(store.data.pages, hasLength(1));
       expect(store.data.activePage!.text, '오늘 적은 글');
       expect(store.data.activePageId, 'p');
+
+      final original = passageOriginal(store.data.activePage!.passages.single)!;
+      final full = originalHangulReading(original.text, original.citation);
+      await tester.enterText(find.byKey(body), full);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(openShelf));
+      await tester.pumpAndSettle();
+      final next = tester.widget<Text>(find.byKey(shelfPassage)).data;
+      expect(next, isNot(another));
+      expect(find.text('필사하기').hitTestable(), findsOneWidget);
+      expect(store.data.pages, hasLength(1));
+      expect(store.data.activePage!.text, full);
+      await tester.tap(find.byKey(write).hitTestable());
+      await tester.pumpAndSettle();
+
+      expect(store.data.pages, hasLength(2));
+      expect(store.data.pages.first.id, 'p');
+      expect(store.data.pages.first.text, full);
+      expect(store.data.activePage!.text, isEmpty);
+      final nextOriginal = passageOriginal(
+        store.data.activePage!.passages.single,
+      )!;
+      expect(nextOriginal.text, next);
+      expect(nextOriginal.id, isNot(original.id));
     },
   );
 

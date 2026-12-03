@@ -48,7 +48,7 @@ class SearchCompletions extends StatelessWidget {
       return LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxHeight < 48) return const SizedBox.shrink();
-          return Semantics(
+          final completions = Semantics(
             label: '검색어 자동완성',
             child: SizedBox(
               height: 48,
@@ -91,6 +91,7 @@ class SearchCompletions extends StatelessWidget {
               ),
             ),
           );
+          return TextFieldTapRegion(child: completions);
         },
       );
     },

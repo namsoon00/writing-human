@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -48,7 +50,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(suggestion.hitTestable(), findsOneWidget);
     expect(find.widgetWithText(TextButton, '작은 아씨들'), findsNothing);
-    await tester.tap(suggestion);
+    final selection = await tester.startGesture(
+      tester.getCenter(suggestion),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
+    expect(suggestion.hitTestable(), findsOneWidget);
+    await selection.up();
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(field).controller!.text, '작은 아씨들');
     expect(suggestion, findsNothing);

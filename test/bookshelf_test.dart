@@ -190,7 +190,7 @@ void main() {
     expect(find.textContaining('도시 높은 곳'), findsOneWidget);
     await openEdition(
       tester,
-      find.widgetWithText(ChoiceChip, '영어 원문'),
+      find.byKey(const ValueKey('full-work-edition')),
       'High above the city',
     );
 
@@ -284,7 +284,6 @@ void main() {
       find.byKey(const ValueKey('wikisource-work-1508')),
       '나 보기가 역겨워',
     );
-    expect(find.text('글자 크기'), findsOneWidget);
     final size = find.byKey(const ValueKey('full-work-font-size'));
     final before = int.parse(tester.widget<Text>(size).data!);
     final bigger = find.byTooltip('글자 크게');

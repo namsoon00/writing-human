@@ -93,14 +93,16 @@ class CafeReadingTable extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: const Color(0xfff6edde),
-                    borderRadius: BorderRadius.circular(5),
+                if (!compactReader) ...[
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: const Color(0xfff6edde),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: header,
                   ),
-                  child: header,
-                ),
-                const SizedBox(height: 10),
+                  const SizedBox(height: 10),
+                ],
                 Expanded(
                   child: CafeDeskBook(
                     key: const ValueKey('cafe-original-book'),
@@ -110,7 +112,15 @@ class CafeReadingTable extends StatelessWidget {
                     paper: shelf
                         ? const Color(0xfff4e7d4)
                         : const Color(0xfffbf3e4),
-                    child: child,
+                    child: compactReader
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              header,
+                              Expanded(child: child),
+                            ],
+                          )
+                        : child,
                   ),
                 ),
               ],

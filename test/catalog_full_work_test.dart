@@ -318,12 +318,35 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      final edition = find.byKey(const ValueKey('full-work-edition'));
+      final displayedSize = find.byKey(const ValueKey('full-work-font-size'));
       expect(find.text('한국어에서 읽던 본문.'), findsOneWidget);
-      await tester.tap(find.widgetWithText(ChoiceChip, '영어 원문'));
+      expect(find.text('한국어 번역'), findsOneWidget);
+      expect(find.text('영어 원문'), findsNothing);
+      expect(tester.widget<Text>(displayedSize).data, '20');
+      await tester.tap(edition);
       await tester.pumpAndSettle();
       expect(find.text('Saved English chapter.'), findsOneWidget);
-      await tester.tap(find.widgetWithText(ChoiceChip, '한국어 번역'));
+      expect(find.text('영어 원문'), findsOneWidget);
+      expect(tester.widget<Text>(displayedSize).data, '18');
+      await tester.tap(edition);
       await tester.pumpAndSettle();
+      expect(find.text('한국어에서 읽던 본문.'), findsOneWidget);
+      expect(tester.widget<Text>(displayedSize).data, '20');
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 640);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      final bigger = find.byTooltip('글자 크게');
+      expect(tester.getSize(edition).shortestSide, greaterThanOrEqualTo(48));
+      expect(tester.getSize(bigger), const Size(48, 48));
+      expect(
+        tester.getRect(edition).bottom,
+        lessThanOrEqualTo(tester.getRect(bigger).top),
+      );
       expect(find.text('한국어에서 읽던 본문.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
@@ -509,8 +532,18 @@ void main() {
     final boxes = paragraph.getBoxesForSelection(
       TextSelection(baseOffset: 0, extentOffset: text.length),
     );
-    expect(boxes.map((box) => box.top).toSet().length, greaterThanOrEqualTo(9));
+    expect(
+      boxes.map((box) => box.top).toSet().length,
+      greaterThanOrEqualTo(13),
+    );
     final page = find.byKey(const ValueKey('full-work-page'));
+    final footer = find.byTooltip('다음 쪽');
+    expect(
+      tester.getCenter(find.text('구절 긋기')).dy,
+      closeTo(tester.getCenter(footer).dy, 1),
+    );
+    expect(tester.widget<Text>(body).style?.fontSize, 18);
+    expect(tester.widget<Text>(body).style?.height, 1.75);
     expect(tester.getRect(body).bottom, lessThan(tester.getRect(page).bottom));
     expect(find.text('판본 설명'), findsNothing);
     await tester.tap(find.byTooltip('판본과 출처'));

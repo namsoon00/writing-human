@@ -317,14 +317,13 @@ void main() {
       }
     });
     await tester.pumpAndSettle();
+    final edition = find.byKey(const ValueKey('full-work-edition'));
     expect(
-      tester
-          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '한국어 자동 번역'))
-          .selected,
-      isTrue,
+      find.descendant(of: edition, matching: find.text('한국어 자동 번역')),
+      findsOneWidget,
     );
     await tester.runAsync(() async {
-      await tester.tap(find.widgetWithText(ChoiceChip, '영어 원문'));
+      await tester.tap(edition);
       final englishText = find.textContaining('When Mary Lennox');
       for (
         var frame = 0;

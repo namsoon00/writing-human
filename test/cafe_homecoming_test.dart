@@ -161,7 +161,13 @@ void main() {
   Future<void> guide(WidgetTester tester, String page) async {
     await tester.tap(find.byTooltip('공간 안내'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(ValueKey('cafe-ritual-$page')));
+    if (const {'arrival', 'mood', 'ambience'}.contains(page)) {
+      await tester.tap(find.byTooltip('공간 설정'));
+      await tester.pumpAndSettle();
+    }
+    final action = find.byKey(ValueKey('cafe-ritual-$page'));
+    await tester.ensureVisible(action);
+    await tester.tap(action);
     await tester.pumpAndSettle();
   }
 

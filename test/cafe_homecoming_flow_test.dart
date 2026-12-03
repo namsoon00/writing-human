@@ -913,7 +913,12 @@ void main() {
       expect((await store.room.load()).state(lamp), isTrue);
 
       const cup = 'desk.window.cup';
-      await touchObject(cup);
+      await tester.tap(find.byTooltip('공간 안내'));
+      await tester.pumpAndSettle();
+      final tea = find.byKey(const ValueKey('cafe-guide-window-tea'));
+      await tester.ensureVisible(tea);
+      await tester.tap(tea);
+      await tester.pumpAndSettle();
       expect((await store.room.load()).amount(cup, fallback: 0), 3);
       expect(find.byKey(const ValueKey('cafe-use-controls')), findsNothing);
       final beforeSip = tester.widget<CafeScene>(cafe).controller.viewCamera;

@@ -189,6 +189,8 @@ void main() {
       }
       await tester.tap(find.byTooltip('공간 안내'));
       await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('공간 설정'));
+      await tester.pumpAndSettle();
       final entry = find.byKey(const ValueKey('cafe-ritual-ambience'));
       await tester.ensureVisible(entry);
       await tester.tap(entry);

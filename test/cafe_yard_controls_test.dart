@@ -43,8 +43,17 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await guide('courtyard');
+      await tester.tap(find.byTooltip('공간 안내'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('cafe-guide-yard-tab')));
+      await tester.pumpAndSettle();
+      expect(c.inCourtyard, isFalse);
+      final meditation = find.byKey(const ValueKey('cafe-guide-meditation'));
+      await tester.ensureVisible(meditation);
+      await tester.tap(meditation);
+      await tester.pumpAndSettle();
       expect(c.inCourtyard, isTrue);
+      expect(c.meditating, isTrue);
       await guide('barefoot');
       expect(
         c.barefoot,

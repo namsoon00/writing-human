@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../cafe/cafe_atmosphere.dart';
 import 'cafe_atmosphere_sheet.dart';
 
@@ -17,6 +16,7 @@ import '../data/model.dart';
 import 'cafe_scene.dart';
 import 'cafe_character_picker.dart';
 import 'cafe_desk.dart';
+import 'cafe_guide.dart';
 import 'cafe_reading.dart';
 import 'cafe_recommendation_shelf.dart';
 import '../source/cafe_recommended_books.dart';
@@ -2268,193 +2268,194 @@ class _CafeScreenState extends State<CafeScreen> {
     }
   }
 
+  List<CafeGuideAction> _nearbyGuideActions() {
+    const windowLamp = 'lamp.desk.window';
+    const windowPen = 'desk.window.pen';
+    final eye = view.camera.position;
+    final held = view.heldId;
+    final reachable =
+        view.world.objects.values
+            .where(
+              (object) =>
+                  const {
+                    CafeItemType.cup,
+                    CafeItemType.volume,
+                    CafeItemType.pencil,
+                    CafeItemType.notebook,
+                    CafeItemType.lamp,
+                    CafeItemType.plant,
+                    CafeItemType.vase,
+                    CafeItemType.frame,
+                    CafeItemType.stoneStack,
+                  }.contains(object.type) &&
+                  object.canUseFrom(eye, heldId: held),
+            )
+            .toList()
+          ..sort(
+            (a, b) => (a.pivot - eye).length.compareTo((b.pivot - eye).length),
+          );
+    final ids = reachable.map((object) => object.id).toSet();
+    final primary = <CafeGuideAction>[
+      if (view.atWindowDesk) ...[
+        if (ids.contains(windowLamp))
+          CafeGuideAction(
+            windowLamp,
+            view.space.state(windowLamp) ? '스탠드 끄기' : '스탠드 켜기',
+            icon: Icons.lightbulb_outline,
+          ),
+        if (ids.contains(windowPen) && widget.onChooseDeskPen != null)
+          const CafeGuideAction(windowPen, '펜 고르기', icon: Icons.edit_outlined),
+        if (ids.contains('desk.window.book'))
+          const CafeGuideAction(
+            'desk-notebook',
+            '노트 고르기',
+            icon: Icons.book_outlined,
+          ),
+      ],
+      if (ids.contains(CafeWorld.stoneStackId))
+        CafeGuideAction(
+          CafeWorld.stoneStackId,
+          view.space.stackedStones == CafeSpace.stoneStackLimit
+              ? '완성한 돌탑'
+              : '돌탑 쌓기',
+          icon: Icons.layers_outlined,
+        ),
+      if (ids.contains(CafeWorld.stoneLanternId))
+        CafeGuideAction(
+          CafeWorld.stoneLanternId,
+          view.world.objects[CafeWorld.stoneLanternId]!.useLabel(view.space),
+          icon: Icons.lightbulb_outline,
+        ),
+    ];
+    final featured = primary.map((action) => action.id).toSet();
+    return [
+      ...primary,
+      for (final object in reachable)
+        if (!featured.contains(object.id) &&
+            (!view.atWindowDesk || object.id != 'desk.window.cup'))
+          CafeGuideAction(
+            object.id,
+            object.type == CafeItemType.lamp
+                ? '${object.label} ${view.space.state(object.id) ? '끄기' : '켜기'}'
+                : object.label,
+          ),
+    ];
+  }
+
+  Future<bool> _enterGuideSpace({required bool courtyard}) async {
+    if (courtyard == view.inCourtyard) return true;
+    final roomRoute = ModalRoute.of(context);
+    if (!await _putDown() || !mounted || roomRoute?.isCurrent != true) {
+      return false;
+    }
+    pending = null;
+    final crossing = courtyard ? CafeTarget.courtyard : CafeTarget.cafeReturn;
+    if (!view.visit(crossing)) {
+      setState(() => error = '그곳까지 걸어갈 수 없어요. 가까운 빈 바닥을 눌러 주세요.');
+      return false;
+    }
+    final arrived = await view.travelFinished;
+    return arrived && mounted && roomRoute?.isCurrent == true;
+  }
+
   Future<void> _guide() async {
+    if (dialogOpen ||
+        opening ||
+        widget.saveFailed ||
+        view.travelling ||
+        view.using) {
+      return;
+    }
     final navigation = PaperNavigationScope.maybeOf(context);
-    final target = await showDialog<Object>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        backgroundColor: const Color(0xfff3eadb),
-        title: const Text('공간 둘러보기'),
-        children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(24, 0, 24, 12),
-            child: Text(
-              '끌어 둘러보고, 빈 바닥을 눌러 걸어요.\n책상에 앉은 뒤 노트를 누르면 쓸 수 있어요.',
-              style: TextStyle(height: 1.6),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Wrap(
-              spacing: 4,
-              children: [
-                for (final entry in const {
-                  'arrival': '나의 자리',
-                  'mood': '공간의 시간',
-                  'ambience': '빛과 날씨',
-                  'today': '기분별 문장',
-                  'memory': '내가 남긴 문장',
-                  'letter': '쓰는 인간의 쪽지',
-                }.entries)
-                  TextButton(
-                    key: ValueKey('cafe-ritual-${entry.key}'),
-                    onPressed: () =>
-                        Navigator.pop(context, 'home:${entry.key}'),
-                    child: Text(entry.value),
-                  ),
-                if (view.atWindowDesk) ...[
-                  TextButton(
-                    key: const ValueKey('cafe-read-desk-source'),
-                    onPressed: () => Navigator.pop(context, 'desk-source'),
-                    child: const Text('원문 보기'),
-                  ),
-                  if (_preparedOriginal?.text != _daily.text)
-                    TextButton(
-                      onPressed: () => Navigator.pop(context, 'desk-today'),
-                      child: const Text('오늘의 문장 쓰기'),
-                    ),
-                  TextButton(
-                    onPressed: () => Navigator.pop(context, 'desk-edit'),
-                    child: const Text('공간 꾸미기'),
-                  ),
-                  if (widget.showWritingReturn && navigation != null)
-                    TextButton(
-                      onPressed: () => Navigator.pop(context, 'desk-resume'),
-                      child: const Text('쓰던 쪽'),
-                    ),
-                ],
-              ],
-            ),
-          ),
-          if (_canChooseCharacter)
-            SimpleDialogOption(
-              key: const ValueKey('cafe-pick-character'),
-              onPressed: () => Navigator.pop(context, 'character'),
-              child: const Text('캐릭터 고르기'),
-            ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context, 'desk-notebook'),
-            child: const Text('노트 고르기'),
-          ),
-          if (view.inCourtyard)
-            SimpleDialogOption(
-              key: const ValueKey('cafe-guide-stone-stack'),
-              onPressed: () => Navigator.pop(context, CafeWorld.stoneStackId),
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: const Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: SizedBox(
-                  height: kMinInteractiveDimension,
-                  child: Center(widthFactor: 1, child: Text('돌탑 쌓기')),
-                ),
-              ),
-            ),
-          for (final obj in view.world.objects.values.where(
-            (o) =>
-                const {
-                  CafeItemType.cup,
-                  CafeItemType.volume,
-                  CafeItemType.pencil,
-                  CafeItemType.notebook,
-                  CafeItemType.lamp,
-                  CafeItemType.plant,
-                  CafeItemType.vase,
-                  CafeItemType.frame,
-                }.contains(o.type) &&
-                o.canUseFrom(view.camera.position),
-          ))
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, obj.id),
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Container(
-                constraints: const BoxConstraints(
-                  minHeight: kMinInteractiveDimension,
-                ),
-                alignment: AlignmentDirectional.centerStart,
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(switch (obj.id) {
-                  CafeWorld.stoneLanternId => obj.useLabel(view.space),
-                  _ => '${obj.label} · 사용하기',
-                }),
-              ),
-            ),
-          for (final target in view.world.targets)
-            SimpleDialogOption(
-              key: target.seat == null
-                  ? ValueKey('cafe-guide-${target.name}')
-                  : ValueKey('cafe-seat-${target.seat!.name}'),
-              onPressed: () => Navigator.pop(context, target),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(
-                  target == CafeTarget.barefoot
-                      ? '${target.label} · ${view.barefoot ? '신발 신기' : '신발 벗기'}'
-                      : '${target.label} · ${target.action}',
-                ),
-              ),
-            ),
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('닫기'),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  '보행 데이터 · ACCAD / The Ohio State University\n'
-                  'Open Motion Project의 동작을 카페 아바타에 맞췄어요.',
-                  style: TextStyle(fontSize: 12, height: 1.5),
-                ),
-                Wrap(
-                  children: [
-                    for (final entry in const {
-                      '원본 자료':
-                          'https://accad.osu.edu/research/motion-lab/mocap-system-and-data',
-                      'CC BY 3.0':
-                          'https://creativecommons.org/licenses/by/3.0/',
-                    }.entries)
-                      TextButton(
-                        onPressed: () => launchUrl(
-                          Uri.parse(entry.value),
-                          mode: LaunchMode.externalApplication,
-                        ),
-                        child: Text(entry.key),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
+    final roomRoute = ModalRoute.of(context);
+    final settings = [
+      const CafeGuideAction('home:arrival', '나의 자리'),
+      const CafeGuideAction('home:mood', '공간의 시간'),
+      const CafeGuideAction('home:ambience', '빛과 날씨'),
+      if (view.atWindowDesk) const CafeGuideAction('desk-edit', '공간 꾸미기'),
+      if (_canChooseCharacter) const CafeGuideAction('character', '캐릭터 고르기'),
+    ];
+    final route = paperPanelRoute<Object>(
+      (_) => CafeGuide(
+        inCourtyard: view.inCourtyard,
+        barefoot: view.barefoot,
+        nearby: _nearbyGuideActions(),
+        settings: settings,
+        deskActions: [
+          const CafeGuideAction('desk-notebook', '노트 고르기'),
+          const CafeGuideAction('home:today', '기분별 문장'),
+          const CafeGuideAction('home:memory', '내가 남긴 문장'),
+          const CafeGuideAction('home:letter', '쓰는 인간의 쪽지'),
+          if (view.atWindowDesk) ...[
+            const CafeGuideAction('desk-source', '원문 보기'),
+            if (_preparedOriginal?.text != _daily.text)
+              const CafeGuideAction('desk-today', '오늘의 문장 쓰기'),
+            if (widget.showWritingReturn && navigation != null)
+              const CafeGuideAction('desk-resume', '쓰던 쪽'),
+          ],
         ],
       ),
     );
-    if (mounted) {
-      if (target is CafeTarget) {
-        _activate(target);
-      } else if (target is String) {
-        switch (target) {
-          case 'character':
-            await _chooseCharacter();
-          case 'desk-source':
-            await _readDeskSource();
-          case 'desk-notebook':
-            await _chooseBook(openNotebook: view.seat != null);
-          case 'desk-today':
-            await _openDailyCard();
-          case 'desk-edit':
-            await _editRoom();
-          case 'desk-resume':
-            await navigation?.returnToWriting();
-          default:
-            if (target.startsWith('home:')) {
-              await _openRitual(target.substring(5));
-            } else {
-              _activateItem(target);
-            }
-        }
+    setState(() {
+      dialogOpen = true;
+      _readingAtCafe = true;
+    });
+    Object? target;
+    try {
+      target = await Navigator.of(context).push(route);
+      await route.completed;
+    } finally {
+      if (mounted) {
+        setState(() {
+          dialogOpen = false;
+          _readingAtCafe = false;
+        });
       }
+    }
+    if (!mounted || roomRoute?.isCurrent != true) return;
+    if (target is CafeTarget) {
+      if (await _enterGuideSpace(courtyard: target.inCourtyard) && mounted) {
+        _activate(target);
+      }
+      return;
+    }
+    if (target is! String) return;
+    switch (target) {
+      case 'character':
+        await _chooseCharacter();
+      case 'desk-source':
+        await _readDeskSource();
+      case 'desk-notebook':
+        await _chooseBook(openNotebook: view.seat != null);
+      case 'desk-today':
+        await _openDailyCard();
+      case 'desk-edit':
+        await _editRoom();
+      case 'desk-resume':
+        await navigation?.returnToWriting();
+      case 'window-tea':
+        if (view.seat != CafeSeat.window && !await _goToSeat(CafeSeat.window)) {
+          return;
+        }
+        if (!mounted ||
+            roomRoute?.isCurrent != true ||
+            !await _putDown() ||
+            !mounted) {
+          return;
+        }
+        if (roomRoute?.isCurrent != true) return;
+        view.inspect(null);
+        await _useDeskCup('desk.window.cup');
+      case CafeWorld.stoneStackId:
+        if (await _enterGuideSpace(courtyard: true) && mounted) {
+          _activateItem(target);
+        }
+      default:
+        if (target.startsWith('home:')) {
+          await _openRitual(target.substring(5));
+        } else {
+          _activateItem(target);
+        }
     }
   }
 

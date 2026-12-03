@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
+import 'package:writing_human/ui/cafe_guide.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
 
@@ -75,6 +76,7 @@ void main() {
       );
       expect(find.byKey(const ValueKey('cafe-object-exit')), findsNothing);
       expect(labels.evaluate().length, lessThanOrEqualTo(1));
+      final savedCamera = c.viewCamera;
       await tester.tap(find.byTooltip('공간 안내'));
       await tester.pumpAndSettle();
       for (final target in c.world.targets) {
@@ -87,9 +89,22 @@ void main() {
           findsOneWidget,
         );
       }
-      await tester.ensureVisible(find.text('닫기').last);
-      await tester.tap(find.text('닫기').last);
+      final yardTab = find.byKey(const ValueKey('cafe-guide-yard-tab'));
+      await tester.tap(yardTab);
       await tester.pumpAndSettle();
+      expect(find.text('황토길 산책'), findsOneWidget);
+      expect(find.text('손이 닿는 곳'), findsNothing);
+      expect(c.inCourtyard, isFalse);
+      await tester.tap(find.byTooltip('공간 설정'));
+      await tester.pumpAndSettle();
+      expect(find.text('빛과 날씨'), findsOneWidget);
+      expect(find.text('황토길 산책'), findsNothing);
+      await tester.tap(find.byTooltip('공간 둘러보기'));
+      await tester.pumpAndSettle();
+      expect(find.text('황토길 산책'), findsOneWidget);
+      await tester.tap(find.byTooltip('카페로 돌아가기'));
+      await tester.pumpAndSettle();
+      expect(c.viewCamera, same(savedCamera));
       c.sit(CafeSeat.window);
       await tester.pumpAndSettle();
       expect(
@@ -98,18 +113,73 @@ void main() {
       );
       await tester.tap(find.byTooltip('공간 안내'));
       await tester.pumpAndSettle();
-      final lamp = find
-          .widgetWithText(SimpleDialogOption, '창가 스탠드 · 사용하기')
-          .first;
+      final more = find.byKey(const ValueKey('cafe-guide-more-nearby'));
+      final lamp = find.byKey(const ValueKey('cafe-guide-lamp.desk.window'));
+      if (lamp.evaluate().isEmpty) {
+        await tester.ensureVisible(more);
+        await tester.tap(more);
+        await tester.pumpAndSettle();
+      }
       await tester.ensureVisible(lamp);
       final lampBounds = tester.getRect(lamp);
+      final lampWasOn = c.space.state('lamp.desk.window');
       expect(lampBounds.height, greaterThanOrEqualTo(48));
-      await tester.tapAt(lampBounds.centerLeft + const Offset(2, 0));
+      await tester.tap(lamp);
       await tester.pumpAndSettle();
-      expect(find.byType(SimpleDialog), findsNothing);
+      expect(find.text('공간 둘러보기'), findsNothing);
+      expect(c.space.state('lamp.desk.window'), isNot(lampWasOn));
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
     },
   );
+
+  testWidgets('Explore cards stay usable at 320 pixels and 160% text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 680);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: const TextScaler.linear(1.6)),
+          child: child!,
+        ),
+        home: const Scaffold(
+          body: CafeGuide(
+            inCourtyard: false,
+            barefoot: false,
+            nearby: [
+              CafeGuideAction(
+                'lamp.desk.window',
+                '스탠드 끄기',
+                icon: Icons.lightbulb_outline,
+              ),
+            ],
+            deskActions: [],
+            settings: [],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final writing = find.byKey(const ValueKey('cafe-seat-window'));
+    final tea = find.byKey(const ValueKey('cafe-guide-window-tea'));
+    expect(
+      tester.getTopLeft(tea).dy,
+      greaterThan(tester.getBottomLeft(writing).dy),
+    );
+    await tester.ensureVisible(find.text('손이 닿는 곳'));
+    await tester.pumpAndSettle();
+    expect(find.text('스탠드 끄기'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('cafe-guide-yard-tab')));
+    await tester.pumpAndSettle();
+    expect(find.text('황토길 산책'), findsOneWidget);
+    expect(find.text('스탠드 끄기'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }

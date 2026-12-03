@@ -643,7 +643,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     _blur();
     try {
       await owner.settled;
-      if (!mounted || !current()) return;
+      if (!shelfContext.mounted || !current()) return;
       final choice = await showSourceSearch(
         shelfContext,
         _paperStyle(book),

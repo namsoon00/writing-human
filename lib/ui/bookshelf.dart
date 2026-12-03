@@ -557,7 +557,7 @@ class ShelfBookSpine extends StatelessWidget {
     );
     final artSize = math.min(26.0, width * .54);
     final linesWithArt = (height - artSize - 34) ~/ (15 * scale);
-    var wrapTitleWithArtwork = false;
+    int? wrappedTitleLines;
     if (artwork != null &&
         compactTitle &&
         vertical &&
@@ -570,9 +570,12 @@ class ShelfBookSpine extends StatelessWidget {
         textDirection: Directionality.of(context),
         textScaler: textScaler,
       )..layout(maxWidth: width - 6);
-      wrapTitleWithArtwork = painter.height <= height - artSize - 22;
+      if (painter.height <= height - artSize - 22) {
+        wrappedTitleLines = painter.computeLineMetrics().length;
+      }
       painter.dispose();
     }
+    final wrapTitleWithArtwork = wrappedTitleLines != null;
     final showArtwork =
         artwork != null &&
         (letters.length <= linesWithArt || wrapTitleWithArtwork);
@@ -646,11 +649,10 @@ class ShelfBookSpine extends StatelessWidget {
                   child: Text(
                     text,
                     textAlign: TextAlign.center,
-                    maxLines: wrapTitleWithArtwork
-                        ? null
-                        : vertical
-                        ? visibleLetters + 1
-                        : 1,
+                    softWrap: wrapTitleWithArtwork ? true : null,
+                    maxLines:
+                        wrappedTitleLines ??
+                        (vertical ? visibleLetters + 1 : 1),
                     overflow: TextOverflow.ellipsis,
                     style: style,
                   ),

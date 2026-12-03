@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -258,9 +259,14 @@ void main() {
     await tester.enterText(query, '빼앗긴 들에도 봄은 오는가');
     await tester.pumpAndSettle();
     final longerTitle = find.byKey(const ValueKey('wikisource-work-3044'));
+    final titleText = find.descendant(
+      of: longerTitle,
+      matching: find.text('빼앗긴 들에도 봄은 오는가'),
+    );
+    expect(titleText, findsOneWidget);
     expect(
-      find.descendant(of: longerTitle, matching: find.text('빼앗긴 들에도 봄은 오는가')),
-      findsOneWidget,
+      tester.renderObject<RenderParagraph>(titleText).didExceedMaxLines,
+      isFalse,
     );
     final longTitleArtwork = find.descendant(
       of: longerTitle,

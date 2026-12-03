@@ -547,11 +547,35 @@ class ShelfBookSpine extends StatelessWidget {
     final letters = title.characters.where(
       (letter) => letter.trim().isNotEmpty,
     );
-    final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
+    final textScaler = MediaQuery.textScalerOf(context);
+    final scale = textScaler.scale(13) / 13;
+    final style = TextStyle(
+      fontSize: 13,
+      height: 1.08,
+      fontWeight: FontWeight.w700,
+      color: variant % 3 == 1 ? ink : const Color(0xffffefcc),
+    );
     final artSize = math.min(26.0, width * .54);
+    final linesWithArt = (height - artSize - 34) ~/ (15 * scale);
+    var wrapTitleWithArtwork = false;
+    if (artwork != null &&
+        compactTitle &&
+        vertical &&
+        letters.length > linesWithArt) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: title,
+          style: DefaultTextStyle.of(context).style.merge(style),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: textScaler,
+      )..layout(maxWidth: width - 6);
+      wrapTitleWithArtwork = painter.height <= height - artSize - 22;
+      painter.dispose();
+    }
     final showArtwork =
         artwork != null &&
-        letters.length <= (height - artSize - 25) ~/ (15 * scale);
+        (letters.length <= linesWithArt || wrapTitleWithArtwork);
     final artInset = showArtwork ? artSize + 10 : 0.0;
     final visibleLetters = math.max(
       1,
@@ -569,7 +593,7 @@ class ShelfBookSpine extends StatelessWidget {
                 word.characters.skip(start).take(lettersPerLine).toString(),
           ]
         : letters;
-    final text = vertical
+    final text = vertical && !wrapTitleWithArtwork
         ? [
             ...lines.take(visibleLetters),
             if (lines.length > visibleLetters) '⋮',
@@ -622,14 +646,13 @@ class ShelfBookSpine extends StatelessWidget {
                   child: Text(
                     text,
                     textAlign: TextAlign.center,
-                    maxLines: vertical ? visibleLetters + 1 : 1,
+                    maxLines: wrapTitleWithArtwork
+                        ? null
+                        : vertical
+                        ? visibleLetters + 1
+                        : 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.08,
-                      fontWeight: FontWeight.w700,
-                      color: variant % 3 == 1 ? ink : const Color(0xffffefcc),
-                    ),
+                    style: style,
                   ),
                 ),
               ),

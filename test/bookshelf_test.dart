@@ -9,6 +9,7 @@ import 'package:writing_human/main.dart';
 import 'package:writing_human/ui/book_details.dart';
 import 'package:writing_human/ui/bookshelf.dart'
     show ShelfBookSpine, WalnutShelf;
+import 'package:writing_human/ui/catalog_bookshelf.dart';
 import 'package:writing_human/ui/paper.dart' show BookCover;
 
 import 'widget_test.dart' show MemoryStore;
@@ -19,6 +20,9 @@ void main() {
   final contentsEntry = find.byKey(const ValueKey('open-book-contents'));
   final worksTab = find.byKey(const ValueKey('bookshelf-works-tab'));
   final notesTab = find.byKey(const ValueKey('bookshelf-notes-tab'));
+  final artwork = find.byWidgetPredicate(
+    (widget) => widget is Image && widget.excludeFromSemantics,
+  );
   Finder cover(String id) => find.byKey(ValueKey('shelf-book-$id'));
   final scroll = find.descendant(
     of: find.byKey(const ValueKey('bookshelf-scroll')),
@@ -89,6 +93,25 @@ void main() {
     expect(tester.widget(firstShelf), isA<WalnutShelf>());
     expect(
       find.descendant(of: firstShelf, matching: find.byType(ShelfBookSpine)),
+      findsNWidgets(6),
+    );
+    final books = tester.widget<CatalogBookshelf>(
+      find.byType(CatalogBookshelf),
+    );
+    final assets = await tester.runAsync(
+      () => AssetManifest.loadFromAssetBundle(rootBundle),
+    );
+    for (final book in books.books) {
+      expect(assets!.listAssets(), contains(book.artwork), reason: book.title);
+    }
+    expect(
+      find.descendant(
+        of: find.descendant(
+          of: firstShelf,
+          matching: find.byType(ShelfBookSpine),
+        ),
+        matching: artwork,
+      ),
       findsNWidgets(6),
     );
     expect(ModalRoute.of(tester.element(worksTab)), same(route));
@@ -197,6 +220,22 @@ void main() {
     expect(
       find.descendant(of: firstShelf, matching: find.byType(ShelfBookSpine)),
       findsNWidgets(3),
+    );
+    await tester.enterText(query, '빼앗긴 들에도 봄은 오는가');
+    await tester.pumpAndSettle();
+    final longerTitle = find.byKey(const ValueKey('wikisource-work-3044'));
+    expect(
+      find.descendant(of: longerTitle, matching: find.text('빼앗긴 들에도 봄은 오는가')),
+      findsOneWidget,
+    );
+    final longTitleArtwork = find.descendant(
+      of: longerTitle,
+      matching: artwork,
+    );
+    expect(longTitleArtwork, findsOneWidget);
+    expect(
+      tester.widget<Image>(longTitleArtwork).image,
+      const AssetImage('assets/images/catalog-work-430592.webp'),
     );
     await tester.enterText(query, '진달래꽃');
     await tester.pumpAndSettle();

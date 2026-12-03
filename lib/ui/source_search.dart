@@ -1470,7 +1470,10 @@ class _SourceSearchState extends State<_SourceSearch> {
                       'world-last-leaf' => 'assets/images/spine-ivy-leaf.webp',
                       'world-treasure-island' =>
                         'assets/images/spine-sailboat.webp',
-                      _ => null,
+                      _ => passageIllustration(
+                        work.passage.text,
+                        work.passageCitation,
+                      ),
                     },
                     coverIndex: representativeWorldWorks.indexOf(work),
                     onTap: _importing ? null : () => _openWorldWork(work),
@@ -1484,7 +1487,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                       1866 => 'assets/images/spine-counting-stars.webp',
                       1508 => 'assets/images/spine-azalea.webp',
                       1923 => 'assets/images/spine-camellia.webp',
-                      _ => null,
+                      _ => reviewedWorkIllustration(work),
                     },
                     coverIndex: representativeKoreanWorks.indexOf(work),
                     onTap: _importing ? null : () => _selectCatalogWork(work),

@@ -7,6 +7,8 @@ import 'cafe_atmosphere_sheet.dart';
 import '../cafe/cafe_visit.dart';
 import '../cafe/cafe_world.dart';
 import '../cafe/cafe_camera.dart';
+import '../cafe/cafe_checkpoint.dart';
+import '../cafe/cafe_page_exit.dart';
 import '../cafe/cafe_space.dart';
 import '../cafe/cafe_home.dart';
 import 'cafe_ritual.dart';
@@ -54,6 +56,10 @@ class CafeScreen extends StatefulWidget {
     this.notebookLibrary,
     this.onNotebookChanged,
     this.canResumeWriting,
+    this.resumeVisit = true,
+    this.notebookUpdates,
+    this.currentNotebook,
+    this.onResumeNotebook,
   });
   final CafeSpaceStore? spaceStore;
   final DateTime? moment;
@@ -73,6 +79,11 @@ class CafeScreen extends StatefulWidget {
   final LibraryController? notebookLibrary;
   final ValueChanged<String?>? onNotebookChanged;
   final bool Function(String? bookId, CafeSentence? source)? canResumeWriting;
+  final bool resumeVisit;
+  final Listenable? notebookUpdates;
+  final CafeNotebookVisit? Function()? currentNotebook;
+  final Future<void> Function(CafeSeat seat, CafeNotebookVisit notebook)?
+  onResumeNotebook;
   final String? initialBookId;
   final CafeSeat? initialSeat;
   final bool saveFailed, hasDailyWriting;
@@ -91,7 +102,160 @@ class CafeScreen extends StatefulWidget {
   State<CafeScreen> createState() => _CafeScreenState();
 }
 
-class _CafeScreenState extends State<CafeScreen> {
+class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
+  CafeCheckpointStore? get _visitStore => switch (widget.spaceStore) {
+    final CafeCheckpointStore store => store,
+    _ => null,
+  };
+  Timer? _checkpointTimer;
+  VoidCallback? _removePageExit;
+  CafeCheckpoint? _queuedVisit;
+  String? _savedVisit;
+  bool _savingVisit = false, _backgrounded = false, _checkpointError = false;
+  bool _deskReaderOpen = false;
+  int? _pausedTrail;
+  CafeReadingVisit? _readingBook;
+  Object? _visitPose;
+  bool _notebookWasOpen = false;
+
+  void _notebookChanged() {
+    final isOpen = widget.currentNotebook?.call() != null;
+    if (!isOpen && !_notebookWasOpen) return;
+    _notebookWasOpen = isOpen;
+    _saveVisitNow();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_visitStore == null) return;
+    if (state == AppLifecycleState.resumed) {
+      _backgrounded = false;
+    } else if (!_backgrounded) {
+      _pauseVisit();
+    }
+  }
+
+  void _pauseVisit() {
+    if (_backgrounded || !mounted) return;
+    // The child scene then stops the walking ticker. Preserve the waypoint
+    // before that cancellation can turn an active walk into a standing pose.
+    _pausedTrail = _view?.nextStrollWaypoint ?? _pausedTrail;
+    _saveVisitNow();
+    _backgrounded = true;
+    if (_pausedTrail != null) setState(() {});
+  }
+
+  void _queueVisit() {
+    if (_visitStore == null ||
+        roomLoading ||
+        roomLoadFailed ||
+        editing ||
+        _backgrounded ||
+        _view == null) {
+      return;
+    }
+    _checkpointTimer ??= Timer(const Duration(milliseconds: 900), () {
+      _checkpointTimer = null;
+      _saveVisitNow();
+    });
+  }
+
+  void _saveVisitNow() {
+    _checkpointTimer?.cancel();
+    _checkpointTimer = null;
+    final store = _visitStore, controller = _view;
+    if (store == null ||
+        controller == null ||
+        roomLoading ||
+        roomLoadFailed ||
+        editing ||
+        _backgrounded ||
+        (controller.seat == null &&
+            !controller.resting &&
+            !controller.world.canStand(controller.camera.position))) {
+      return;
+    }
+    var source = _deskSentence;
+    final original = _preparedOriginal;
+    if (source == null && _deskReaderOpen && original != null) {
+      source = CafeSentence(
+        _daily.id,
+        original.title,
+        original.text,
+        sourceCitation: original.citation,
+      );
+    }
+    _queuedVisit = CafeCheckpoint(
+      camera: controller.camera,
+      bodyYaw: controller.bodyYaw,
+      courtyard: controller.inCourtyard,
+      seat: controller.seat,
+      chair: controller.activeChairId,
+      rest: controller.resting ? controller.restingTarget : null,
+      barefoot: controller.barefoot,
+      trail: controller.inCourtyard
+          ? controller.nextStrollWaypoint ?? _pausedTrail
+          : null,
+      source: source,
+      notebook: widget.currentNotebook?.call(),
+      reading: _readingBook,
+      deskReader: _deskReaderOpen,
+    );
+    if (!_savingVisit) unawaited(_drainVisits(store));
+  }
+
+  Future<void> _drainVisits(CafeCheckpointStore store) async {
+    _savingVisit = true;
+    try {
+      while (_queuedVisit != null) {
+        final next = _queuedVisit!;
+        _queuedVisit = null;
+        final encoded = next.encode();
+        if (_savedVisit == encoded) continue;
+        try {
+          await store.saveCheckpoint(next);
+          _savedVisit = encoded;
+          _checkpointError = false;
+        } on Object {
+          if (mounted && !_checkpointError) {
+            _checkpointError = true;
+            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+              const SnackBar(content: Text('카페에서 하던 일을 기억하지 못했어요.')),
+            );
+          }
+        }
+      }
+    } finally {
+      _savingVisit = false;
+    }
+  }
+
+  void _rememberReading(CafeReadingVisit? reading) {
+    if (!mounted) return;
+    _readingBook = reading;
+    _saveVisitNow();
+  }
+
+  Future<void> _resumeContent(CafeCheckpoint visit) async {
+    if (!mounted ||
+        ModalRoute.isCurrentOf(context) != true ||
+        widget.saveFailed) {
+      return;
+    }
+    if (visit.notebook case final notebook? when view.seat != null) {
+      await widget.onResumeNotebook?.call(view.seat!, notebook);
+    } else if (visit.reading case final reading?) {
+      final book = cafeRecommendedBooks
+          .where((book) => book.key == reading.key)
+          .firstOrNull;
+      if (book != null) {
+        await _recommendations(book: book, preferOriginal: reading.original);
+      }
+    } else if (visit.deskReader) {
+      await _readDeskSource();
+    }
+  }
+
   bool lastCourtyard = false;
   bool showIntro = true;
   bool ritualOpening = false;
@@ -112,6 +276,9 @@ class _CafeScreenState extends State<CafeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    widget.notebookUpdates?.addListener(_notebookChanged);
+    if (_visitStore != null) _removePageExit = listenCafePageExit(_pauseVisit);
     if (widget.spaceStore == null) {
       _installRoom(const CafeSpace());
     } else {
@@ -148,6 +315,11 @@ class _CafeScreenState extends State<CafeScreen> {
   String? error;
   @override
   void dispose() {
+    if (_checkpointTimer != null) _saveVisitNow();
+    WidgetsBinding.instance.removeObserver(this);
+    widget.notebookUpdates?.removeListener(_notebookChanged);
+    _removePageExit?.call();
+    _checkpointTimer?.cancel();
     _waterFeedbackTimer?.cancel();
     _view?.removeListener(_viewChanged);
     _view?.dispose();
@@ -172,6 +344,15 @@ class _CafeScreenState extends State<CafeScreen> {
     });
     try {
       final saved = await widget.spaceStore!.load();
+      CafeCheckpoint? visit;
+      if (_view == null && widget.resumeVisit) {
+        try {
+          visit = await _visitStore?.loadCheckpoint();
+        } on Object {
+          // A damaged visit does not prevent opening an otherwise valid room.
+          _checkpointError = true;
+        }
+      }
       if (!mounted) return;
       final initial = widget.initialBookId;
       final value =
@@ -202,6 +383,26 @@ class _CafeScreenState extends State<CafeScreen> {
           : null;
       if (bookId != null || value.hasNotebookChoice) {
         widget.onNotebookChanged?.call(bookId);
+      }
+      if (visit != null && view.restoreCheckpoint(visit)) {
+        final restored = visit;
+        lastCourtyard = view.inCourtyard;
+        showIntro = false;
+        _deskSentence = restored.source;
+        _pausedTrail = view.inCourtyard ? restored.trail : null;
+        _savedVisit = restored.encode();
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_resumeContent(restored));
+        });
+      }
+      if (_checkpointError) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+              const SnackBar(content: Text('지난 카페 자리와 하던 일을 불러오지 못했어요.')),
+            );
+          }
+        });
       }
       roomLoadFailed = false;
     } catch (_) {
@@ -362,6 +563,7 @@ class _CafeScreenState extends State<CafeScreen> {
       }
     }
     if (!mounted) return;
+    _saveVisitNow();
     if (leaving) {
       widget.onLeave();
     } else {
@@ -813,6 +1015,8 @@ class _CafeScreenState extends State<CafeScreen> {
       dialogOpen = true;
       _readingAtCafe = true;
     });
+    _deskReaderOpen = true;
+    _saveVisitNow();
     final bool write;
     try {
       write = await showCafeOriginal(
@@ -829,6 +1033,8 @@ class _CafeScreenState extends State<CafeScreen> {
       );
     } finally {
       if (mounted) {
+        _deskReaderOpen = false;
+        _saveVisitNow();
         setState(() {
           dialogOpen = false;
           _readingAtCafe = false;
@@ -863,6 +1069,7 @@ class _CafeScreenState extends State<CafeScreen> {
             _dailySeat = null;
             calmHint = null;
           });
+          _queueVisit();
         }
       } else {
         final chosen = await widget.onChooseDeskPen?.call(
@@ -1996,6 +2203,23 @@ class _CafeScreenState extends State<CafeScreen> {
       _shownRoomState = state;
       setState(() {});
     }
+    if (_visitStore != null && !view.using && !_backgrounded) {
+      final pose = (
+        view.camera,
+        view.bodyYaw,
+        view.inCourtyard,
+        view.seat,
+        view.activeChairId,
+        view.restingTarget,
+        view.barefoot,
+        view.strolling,
+      );
+      if (pose != _visitPose) {
+        _visitPose = pose;
+        if (!view.inCourtyard) _pausedTrail = null;
+        _queueVisit();
+      }
+    }
     if (!view.travelling && pending != null) {
       final target = pending!;
       pending = null;
@@ -2030,8 +2254,11 @@ class _CafeScreenState extends State<CafeScreen> {
     }
     if (target == CafeTarget.trail) {
       pending = null;
-      if (view.startStroll()) {
-        setState(() => calmHint = null);
+      if (view.startStroll(fromWaypoint: _pausedTrail)) {
+        setState(() {
+          _pausedTrail = null;
+          calmHint = null;
+        });
       } else {
         setState(() => calmHint = '빈 바닥을 눌러 길 가까이로 와 주세요.');
       }
@@ -2220,7 +2447,10 @@ class _CafeScreenState extends State<CafeScreen> {
     }
   }
 
-  Future<void> _recommendations({CafeRecommendedBook? book}) async {
+  Future<void> _recommendations({
+    CafeRecommendedBook? book,
+    bool preferOriginal = false,
+  }) async {
     final roomContext = context;
     final roomRoute = ModalRoute.of(roomContext);
     if (dialogOpen || roomRoute?.isCurrent != true || !await _putDown()) {
@@ -2243,13 +2473,16 @@ class _CafeScreenState extends State<CafeScreen> {
           ? showCafeRecommendationShelf(
               roomContext,
               onSavePassage: onSavePassage,
+              onReading: _rememberReading,
             )
           : openCafeRecommendedBook(
               roomContext,
               book,
               backLabel: '카페로 돌아가기',
               showRoom: true,
+              preferOriginal: preferOriginal,
               onSavePassage: onSavePassage,
+              onReading: _rememberReading,
             );
       final chosen = await reading;
       if (chosen == null || !mounted || roomRoute?.isCurrent != true) return;
@@ -2258,6 +2491,7 @@ class _CafeScreenState extends State<CafeScreen> {
         _dailySeat = null;
         calmHint = null;
       });
+      _queueVisit();
       if (view.seat == null && !view.visit(CafeTarget.window)) {
         setState(() => calmHint = '창가 자리에 앉으면 고른 구절을 펼쳐요.');
       }
@@ -2799,6 +3033,19 @@ class _CafeScreenState extends State<CafeScreen> {
                             child: const Text('노트 고르기'),
                           ),
                         _arrivalNote(),
+                        if (view.inCourtyard &&
+                            _pausedTrail != null &&
+                            !view.travelling &&
+                            !view.using)
+                          TextButton(
+                            key: const ValueKey('cafe-stroll-resume'),
+                            onPressed: () => _activate(CafeTarget.trail),
+                            style: TextButton.styleFrom(
+                              foregroundColor: brandInk,
+                              backgroundColor: const Color(0xeefaf5eb),
+                            ),
+                            child: const Text('산책 이어가기'),
+                          ),
                         if (view.strolling)
                           TextButton(
                             key: const ValueKey('cafe-stroll-stop'),

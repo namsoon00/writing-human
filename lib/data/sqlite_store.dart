@@ -4,6 +4,7 @@ import 'package:sqflite/sqflite.dart';
 import 'model.dart';
 import 'store.dart';
 import '../cafe/cafe_space.dart';
+import '../cafe/cafe_checkpoint.dart';
 
 Future<LibraryStore> openStore() async => SqliteLibraryStore.open(
   path.join(await getDatabasesPath(), 'writing-human-v1.db'),
@@ -134,6 +135,9 @@ class SqliteLibraryStore implements LibraryStore, CafeSpaceStoreProvider {
     );
     await db.execute(
       'CREATE TABLE IF NOT EXISTS cafe_space (scope TEXT PRIMARY KEY, payload TEXT NOT NULL)',
+    );
+    await db.execute(
+      'CREATE TABLE IF NOT EXISTS cafe_checkpoint (scope TEXT PRIMARY KEY, payload TEXT NOT NULL)',
     );
     return SqliteLibraryStore._(db);
   }
@@ -339,7 +343,7 @@ class SqliteLibraryStore implements LibraryStore, CafeSpaceStoreProvider {
   Future<void> close() => db.close();
 }
 
-class SqliteCafeSpaceStore implements CafeSpaceStore {
+class SqliteCafeSpaceStore implements CafeSpaceStore, CafeCheckpointStore {
   SqliteCafeSpaceStore(this.db, this.scope);
   final Database db;
   final String scope;
@@ -364,5 +368,25 @@ class SqliteCafeSpaceStore implements CafeSpaceStore {
         'payload': payload,
       }, conflictAlgorithm: ConflictAlgorithm.replace),
     );
+  }
+
+  @override
+  Future<CafeCheckpoint?> loadCheckpoint() async {
+    final rows = await db.query(
+      'cafe_checkpoint',
+      where: 'scope = ?',
+      whereArgs: [scope],
+    );
+    return rows.isEmpty
+        ? null
+        : CafeCheckpoint.decode(rows.single['payload'] as String);
+  }
+
+  @override
+  Future<void> saveCheckpoint(CafeCheckpoint checkpoint) async {
+    await db.insert('cafe_checkpoint', {
+      'scope': scope,
+      'payload': checkpoint.encode(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 }

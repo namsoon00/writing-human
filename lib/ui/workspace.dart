@@ -40,6 +40,7 @@ import 'book_details.dart';
 import 'page_read_preview.dart';
 import 'archive_sheet.dart';
 import '../cafe/cafe_home.dart';
+import '../cafe/cafe_checkpoint.dart';
 import '../cafe/cafe_visit.dart';
 import '../cafe/cafe_space.dart';
 import 'cafe_screen.dart';
@@ -1146,6 +1147,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         CafeSeat seat,
         String? bookId, [
         CafeSentence? chosen,
+        WritingPage? restoredPage,
+        bool resumeEmptyNotebook = false,
       ]) async {
         if (!roomCurrent() ||
             !_canLeaveInput() ||
@@ -1157,8 +1160,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         final space = await room.load();
         if (!roomCurrent()) return false;
         final selected = chosen ?? sentence;
-        if (!isOpenDeskPage(bookId, chosen)) {
-          final resume = resumeDeskPage(bookId, chosen);
+        if (resumeEmptyNotebook ||
+            restoredPage != null ||
+            !isOpenDeskPage(bookId, chosen)) {
+          final resume = resumeEmptyNotebook
+              ? null
+              : restoredPage ?? resumeDeskPage(bookId, chosen);
           final target = await _prepareCafeWriting(
             owner,
             room,
@@ -1188,9 +1195,58 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         return true;
       }
 
+      CafeNotebookVisit? currentNotebook() {
+        if (!sameOwner() ||
+            _cafeNotebookRoute == null ||
+            !identical(_cafeFocus?.room, room) ||
+            book == null) {
+          return null;
+        }
+        final current = page;
+        final isSaved = owner.library.pages.any(
+          (saved) => saved.id == current.id,
+        );
+        final original = isSaved ? null : deskOriginal(current);
+        return (
+          bookId: book!.id,
+          pageId: isSaved ? current.id : null,
+          source: original == null
+              ? null
+              : CafeSentence(
+                  current.recordId,
+                  '원문',
+                  original.text,
+                  sourceCitation: original.citation,
+                ),
+        );
+      }
+
+      Future<void> resumeNotebook(
+        CafeSeat seat,
+        CafeNotebookVisit visit,
+      ) async {
+        final id = visit.pageId;
+        if (id == null) {
+          await startWriting(seat, visit.bookId, visit.source, null, true);
+          return;
+        }
+        final target = owner.library.pages
+            .where((item) => item.id == id)
+            .firstOrNull;
+        if (target == null ||
+            !owner.library.records.any(
+              (record) =>
+                  record.id == target.recordId && record.bookId == visit.bookId,
+            )) {
+          return;
+        }
+        await startWriting(seat, visit.bookId, null, target);
+      }
+
+      final roomUpdates = Listenable.merge([owner, _cafeNotebookUpdates]);
       route = paperPanelRoute<void>(
         (_) => AnimatedBuilder(
-          animation: Listenable.merge([owner, _cafeNotebookUpdates]),
+          animation: roomUpdates,
           builder: (context, _) => CafeScreen(
             books: owner.library.books,
             notebookLibrary: owner,
@@ -1211,6 +1267,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             },
             initialBookId: restoredBook,
             spaceStore: room,
+            resumeVisit: !fromWriting,
+            notebookUpdates: roomUpdates,
+            currentNotebook: currentNotebook,
+            onResumeNotebook: resumeNotebook,
             initialSeat: initialSeat ?? CafeSeat.window,
             deskBookmark: writingText.isNotEmpty,
             deskWriting: writingText,
@@ -1434,6 +1494,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       ),
     );
     setState(() => _cafeNotebookRoute = route);
+    _cafeNotebookUpdates.value++;
     try {
       unawaited(navigator.push(route));
       await route.completed;
@@ -1441,6 +1502,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       if (mounted) {
         editorFocus.unfocus();
         setState(() => _cafeNotebookRoute = null);
+        _cafeNotebookUpdates.value++;
       }
     }
   }

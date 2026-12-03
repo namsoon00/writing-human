@@ -55,9 +55,11 @@ class CatalogEditionReader extends StatefulWidget {
     required this.initial,
     required this.alternate,
     required this.reader,
+    this.onEditionChanged,
   });
 
   final CatalogFullWork initial, alternate;
+  final ValueChanged<CatalogFullWork>? onEditionChanged;
   final Widget Function(CatalogFullWork, Widget Function(bool)) reader;
 
   @override
@@ -85,7 +87,9 @@ class _CatalogEditionReaderState extends State<CatalogEditionReader> {
                 selected: _current.bookmarkKey == work.bookmarkKey,
                 onSelected: enabled
                     ? (selected) {
-                        if (selected) setState(() => _current = work);
+                        if (!selected || identical(_current, work)) return;
+                        setState(() => _current = work);
+                        widget.onEditionChanged?.call(work);
                       }
                     : null,
               ),

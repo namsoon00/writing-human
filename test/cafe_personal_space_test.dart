@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
+import 'package:writing_human/cafe/cafe_checkpoint.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/cafe/cafe_space.dart';
 import 'package:writing_human/cafe/cafe_home.dart';
@@ -124,6 +125,13 @@ void main() {
           frames: const {'frame.2.44_4.84': 1},
           art: const {'frame.2.44_4.84': 2},
         );
+        const visit = CafeCheckpoint(
+          camera: CafeCamera.meditation,
+          bodyYaw: 0,
+          courtyard: true,
+          rest: CafeTarget.meditation,
+        );
+        await (a as CafeCheckpointStore).saveCheckpoint(visit);
         await a.save(config);
         expect(
           (await (await db.openSpaceStore('account-b')).load()).encode(),
@@ -145,6 +153,13 @@ void main() {
           (await (await db.openSpaceStore('account-a')).load()).encode(),
           config.encode(),
         );
+        final returned = await db.openSpaceStore('account-a');
+        expect(
+          (await (returned as CafeCheckpointStore).loadCheckpoint())?.rest,
+          CafeTarget.meditation,
+        );
+        final other = await db.openSpaceStore('account-b');
+        expect(await (other as CafeCheckpointStore).loadCheckpoint(), isNull);
         await db.db.update(
           'cafe_space',
           {'payload': 'broken'},

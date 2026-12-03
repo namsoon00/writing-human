@@ -4,6 +4,8 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:web/web.dart' as web;
 import 'package:writing_human/cafe/cafe_space.dart';
+import 'package:writing_human/cafe/cafe_camera.dart';
+import 'package:writing_human/cafe/cafe_checkpoint.dart';
 import 'package:writing_human/cafe/cafe_home.dart';
 import 'package:writing_human/cafe/cafe_atmosphere.dart';
 import 'package:writing_human/cafe/cafe_space_store_web.dart';
@@ -49,7 +51,19 @@ void main() {
           mats: {'frame.2.44_4.84': 2},
           art: {'frame.2.44_4.84': 2},
         );
+        const visit = CafeCheckpoint(
+          camera: CafeCamera.entrance,
+          bodyYaw: 0,
+          courtyard: false,
+          reading: (key: 'seo-si', original: true),
+        );
+        await a.saveCheckpoint(visit);
         await a.save(expected);
+        expect(
+          (await WebCafeSpaceStore(key).loadCheckpoint())?.reading,
+          visit.reading,
+        );
+        expect(await b.loadCheckpoint(), isNull);
         expect(
           (await WebCafeSpaceStore(key).load()).encode(),
           expected.encode(),
@@ -66,8 +80,10 @@ void main() {
         web.window.localStorage.setItem(key, 'broken');
         await expectLater(a.load(), throwsFormatException);
         expect(web.window.localStorage.getItem(key), 'broken');
+        expect((await a.loadCheckpoint())?.reading, visit.reading);
       } finally {
         web.window.localStorage.removeItem(key);
+        web.window.localStorage.removeItem('$key.visit');
         web.window.localStorage.removeItem('$key.other');
       }
     },

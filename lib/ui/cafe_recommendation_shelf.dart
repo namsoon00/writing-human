@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../cafe/cafe_home.dart';
+import '../cafe/cafe_checkpoint.dart';
 import '../source/cafe_recommended_books.dart';
 import '../source/catalog_full_work.dart';
 import 'cafe_reading.dart';
@@ -15,9 +16,17 @@ Future<CafeSentence?> openCafeRecommendedBook(
   required String backLabel,
   bool showRoom = false,
   CatalogTranscription? onSavePassage,
+  ValueChanged<CafeReadingVisit?>? onReading,
+  bool preferOriginal = false,
 }) async {
-  final initial = book.edition;
+  final standard = book.edition;
   final original = CatalogFullWork.original(book.key);
+  final initial = preferOriginal ? original ?? standard : standard;
+  final alternate = preferOriginal ? standard : original;
+  void remember(CatalogFullWork work) => onReading?.call((
+    key: book.key,
+    original: original != null && work.bookmarkKey == original.bookmarkKey,
+  ));
   final route = cafeReadingRoute<CafeSentence>((readerContext) {
     Future<bool?> openAtDesk(String text, String citation) async {
       if (!readerContext.mounted ||
@@ -43,26 +52,36 @@ Future<CafeSentence?> openCafeRecommendedBook(
           onCollect: onSavePassage ?? openAtDesk,
           onOpenAtDesk: onSavePassage == null ? null : openAtDesk,
         );
-    if (original == null || original.bookmarkKey == initial.bookmarkKey) {
+    if (alternate == null || alternate.bookmarkKey == initial.bookmarkKey) {
       return reader(initial);
     }
     return CatalogEditionReader(
       initial: initial,
-      alternate: original,
+      alternate: alternate,
       reader: reader,
+      onEditionChanged: remember,
     );
   }, showRoom: showRoom);
-  final chosen = await Navigator.of(context).push(route);
-  await route.completed;
-  return chosen;
+  remember(initial);
+  try {
+    final chosen = await Navigator.of(context).push(route);
+    await route.completed;
+    return chosen;
+  } finally {
+    onReading?.call(null);
+  }
 }
 
 Future<CafeSentence?> showCafeRecommendationShelf(
   BuildContext context, {
   CatalogTranscription? onSavePassage,
+  ValueChanged<CafeReadingVisit?>? onReading,
 }) async {
   final route = paperPanelRoute<CafeSentence>(
-    (_) => _CafeRecommendationShelf(onSavePassage: onSavePassage),
+    (_) => _CafeRecommendationShelf(
+      onSavePassage: onSavePassage,
+      onReading: onReading,
+    ),
   );
   final chosen = await Navigator.of(context).push(route);
   await route.completed;
@@ -70,9 +89,10 @@ Future<CafeSentence?> showCafeRecommendationShelf(
 }
 
 class _CafeRecommendationShelf extends StatelessWidget {
-  const _CafeRecommendationShelf({this.onSavePassage});
+  const _CafeRecommendationShelf({this.onSavePassage, this.onReading});
 
   final CatalogTranscription? onSavePassage;
+  final ValueChanged<CafeReadingVisit?>? onReading;
 
   Future<void> _openBook(BuildContext context, CafeRecommendedBook book) async {
     final choice = await openCafeRecommendedBook(
@@ -80,6 +100,7 @@ class _CafeRecommendationShelf extends StatelessWidget {
       book,
       backLabel: '추천 서가',
       onSavePassage: onSavePassage,
+      onReading: onReading,
     );
     if (choice != null &&
         context.mounted &&

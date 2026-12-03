@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import 'cafe_camera.dart';
+import 'cafe_checkpoint.dart';
 import 'cafe_avatar.dart';
 import 'cafe_body.dart';
 import 'cafe_chase_camera.dart';
@@ -775,20 +776,87 @@ class CafeViewController extends ChangeNotifier {
     return true;
   }
 
-  bool startStroll() {
-    if (!inCourtyard || using || heldId != null) return false;
-    final start = CafePoint(
-      CafeYard.trail.first.x,
-      1.62,
-      CafeYard.trail.first.z,
+  bool restoreCheckpoint(CafeCheckpoint checkpoint) {
+    final room = checkpoint.courtyard ? _courtyard : _cafe;
+    final selected = checkpoint.seat;
+    final rest = checkpoint.courtyard ? checkpoint.rest : null;
+    final chair = checkpoint.chair;
+    CafeCamera? placed;
+    if (selected != null) {
+      if (CafeTarget.forSeat(selected).inCourtyard != checkpoint.courtyard) {
+        return false;
+      }
+      final chairId = room.objects[chair]?.seat == selected
+          ? chair
+          : room.defaultChairId(selected);
+      placed = room.seatedCamera(selected, chairId: chairId);
+      activeChairId = chairId;
+    } else if (rest != null) {
+      placed = switch (rest) {
+        CafeTarget.meditation => CafeCamera.meditation,
+        CafeTarget.trailRest => CafeCamera.trailRest,
+        _ => CafeCamera.gardenRest,
+      };
+    } else if (!room.canStand(checkpoint.camera.position)) {
+      return false;
+    }
+    final saved = checkpoint.camera;
+    inCourtyard = checkpoint.courtyard;
+    seat = selected;
+    restingTarget = rest;
+    resting = rest != null;
+    barefoot = checkpoint.courtyard && checkpoint.barefoot;
+    bodyYaw = checkpoint.bodyYaw;
+    camera = CafeCamera(
+      position:
+          placed?.position ??
+          CafePoint(saved.position.x, 1.62, saved.position.z),
+      yaw: saved.yaw,
+      pitch: saved.pitch,
+      lens: saved.lens,
     );
-    final lead = world.path(_origin, start);
-    if (lead.isEmpty) return false;
+    return true;
+  }
+
+  /// The next waypoint is taken from the closest segment of the trail.
+  /// A visitor who paused before reaching the trail still starts at its head.
+  int? get nextStrollWaypoint {
+    if (!strolling) return null;
+    final position = camera.position;
+    var closest = .75 * .75;
+    var index = 0;
+    for (var i = 1; i < CafeYard.trail.length; i++) {
+      final a = CafeYard.trail[i - 1], b = CafeYard.trail[i];
+      final dx = b.x - a.x, dz = b.z - a.z;
+      final length = dx * dx + dz * dz;
+      if (length == 0) continue;
+      final offset =
+          (((position.x - a.x) * dx + (position.z - a.z) * dz) / length).clamp(
+            0.0,
+            1.0,
+          );
+      final x = position.x - a.x - dx * offset;
+      final z = position.z - a.z - dz * offset;
+      final distance = x * x + z * z;
+      if (distance < closest) {
+        closest = distance;
+        index = i;
+      }
+    }
+    return index;
+  }
+
+  bool startStroll({int? fromWaypoint}) {
+    if (!inCourtyard || using || heldId != null) return false;
     final loop = [for (final p in CafeYard.trail) CafePoint(p.x, 1.62, p.z)];
-    for (var i = 1; i < loop.length; i++) {
+    final first = (fromWaypoint ?? 0).clamp(0, loop.length - 1);
+    final lead = world.path(_origin, loop[first]);
+    if (lead.isEmpty) return false;
+    for (var i = first + 1; i < loop.length; i++) {
       if (!world.clearSegment(loop[i - 1], loop[i])) return false;
     }
-    final points = [...lead, ...loop.skip(1)];
+    final points = [...lead, ...loop.skip(first + 1)];
+    if (points.length < 2) return false;
     _departure = resting
         ? _restTarget
         : seat == null

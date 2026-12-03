@@ -366,9 +366,11 @@ class CafeDeskBook extends StatelessWidget {
     required this.child,
     this.original = false,
     this.clothCover = false,
+    this.coverColor,
   });
 
   final Color paper;
+  final Color? coverColor;
   final Widget child;
   final bool original, clothCover;
 
@@ -396,9 +398,9 @@ class CafeDeskBook extends StatelessWidget {
             Positioned.fill(
               child: Transform.translate(
                 offset: Offset(0, original ? 4 : 6),
-                child: const DecoratedBox(
+                child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: Color(0xff4f5946),
+                    color: coverColor ?? const Color(0xff4f5946),
                     borderRadius: _corner,
                   ),
                 ),

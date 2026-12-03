@@ -35,17 +35,18 @@ class CafeReadingTable extends StatelessWidget {
     required this.child,
     this.shelf = false,
     this.fromNotebook = false,
-    this.deskCoverIndex = 1,
+    this.deskCoverIndex,
     this.maxHeight,
   });
 
   final bool showRoom, shelf, fromNotebook;
   final Widget header, child;
   final double? maxHeight;
-  final int deskCoverIndex;
+  final int? deskCoverIndex;
 
   @override
   Widget build(BuildContext context) {
+    final cover = deskCoverIndex;
     if (fromNotebook) {
       return PaperPanel(
         header: header,
@@ -60,7 +61,7 @@ class CafeReadingTable extends StatelessWidget {
               key: const ValueKey('cafe-original-book'),
               atDesk: true,
               deskCloseUp: shortView,
-              coverIndex: deskCoverIndex,
+              coverIndex: cover ?? 1,
               color: const Color(0xffede1c9),
               grainOpacity: .24,
               child: Padding(padding: margins, child: child),
@@ -97,8 +98,10 @@ class CafeReadingTable extends StatelessWidget {
                 const SizedBox(height: 10),
                 Expanded(
                   child: CafeDeskBook(
+                    key: const ValueKey('cafe-original-book'),
                     original: true,
                     clothCover: true,
+                    coverColor: cover == null ? null : bookCoverColor(cover),
                     paper: shelf
                         ? const Color(0xfff4e7d4)
                         : const Color(0xfffbf3e4),

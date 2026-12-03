@@ -463,6 +463,8 @@ class WritingGuides extends CustomPainter {
 
 const coverNames = ['밤색 리넨', '아이보리 리넨', '푸른 리넨'];
 const _coverColors = [Color(0xff715344), Color(0xffa38b6f), Color(0xff454d64)];
+Color bookCoverColor(int index) =>
+    _coverColors[index.clamp(0, _coverColors.length - 1)];
 const _coverAssets = [
   'assets/images/linen-cover.webp',
   'assets/images/ivory-linen-cover.webp',

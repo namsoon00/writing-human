@@ -979,7 +979,6 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
           ? PaperPanel(header: header, child: reader)
           : CafeReadingTable(
               showRoom: widget.showCafeRoom,
-              fromNotebook: !widget.showCafeRoom,
               deskCoverIndex: cover,
               header: header,
               child: reader,

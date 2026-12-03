@@ -13,6 +13,7 @@ import 'package:writing_human/data/library_controller.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/main.dart';
 import 'package:writing_human/source/wikisource_preview.dart';
+import 'package:writing_human/ui/cafe_desk.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
 import 'package:writing_human/ui/pages_sheet.dart';
@@ -986,7 +987,12 @@ void main() {
       await tester.ensureVisible(fullWork);
       await tester.tap(fullWork);
       await _waitForRecommendedBook(tester);
-      expect(find.byKey(const ValueKey('cafe-original-book')), findsOneWidget);
+      final readerBook = find.byKey(const ValueKey('cafe-original-book'));
+      expect(tester.widget<CafeDeskBook>(readerBook).original, isTrue);
+      expect(
+        find.ancestor(of: readerBook, matching: find.byKey(_deskKey)),
+        findsOneWidget,
+      );
       expect(
         find.byKey(const ValueKey('return-to-writing')).hitTestable(),
         findsNothing,

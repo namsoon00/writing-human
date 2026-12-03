@@ -305,13 +305,32 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('shorts-novel-secret-garden')));
     await tester.pumpAndSettle();
-    final englishEdition = find.text('영어 원문 전체 보기');
-    expect(englishEdition.hitTestable(), findsOneWidget);
+    final entireWork = find.text('작품 전체 보기');
+    expect(entireWork.hitTestable(), findsOneWidget);
     final reader = find.byKey(const ValueKey('full-work-page'));
     await tester.runAsync(() async {
-      await tester.tap(englishEdition);
+      await tester.tap(entireWork);
       await tester.pump();
       for (var frame = 0; frame < 100 && reader.evaluate().isEmpty; frame++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await tester.pump(const Duration(milliseconds: 30));
+      }
+    });
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '한국어 자동 번역'))
+          .selected,
+      isTrue,
+    );
+    await tester.runAsync(() async {
+      await tester.tap(find.widgetWithText(ChoiceChip, '영어 원문'));
+      final englishText = find.textContaining('When Mary Lennox');
+      for (
+        var frame = 0;
+        frame < 150 && englishText.evaluate().isEmpty;
+        frame++
+      ) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
         await tester.pump(const Duration(milliseconds: 30));
       }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../cafe/cafe_home.dart';
 import '../source/cafe_recommended_books.dart';
+import '../source/catalog_full_work.dart';
 import 'catalog_full_work_page.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
@@ -11,26 +12,43 @@ Future<CafeSentence?> openCafeRecommendedBook(
   CafeRecommendedBook book, {
   required String backLabel,
 }) async {
-  final route = paperPanelRoute<CafeSentence>(
-    (readerContext) => CatalogFullWorkPage(
-      title: book.title,
-      author: book.author,
-      work: book.edition,
-      cafeCover: book.cover,
-      backLabel: backLabel,
-      collectLabel: '책상에 펼치기',
-      onCollect: (text, citation) async {
-        if (!readerContext.mounted ||
-            ModalRoute.isCurrentOf(readerContext) != true) {
-          return null;
-        }
-        Navigator.of(readerContext).pop(
-          CafeSentence(book.key, book.title, text, sourceCitation: citation),
+  final initial = book.edition;
+  final original = CatalogFullWork.original(book.key);
+  final route = paperPanelRoute<CafeSentence>((readerContext) {
+    Widget reader(CatalogFullWork work, [Widget Function(bool)? controls]) =>
+        CatalogFullWorkPage(
+          title: book.title,
+          author: book.author,
+          work: work,
+          editionControls: controls,
+          cafeCover: book.cover,
+          backLabel: backLabel,
+          collectLabel: '책상에 펼치기',
+          onCollect: (text, citation) async {
+            if (!readerContext.mounted ||
+                ModalRoute.isCurrentOf(readerContext) != true) {
+              return null;
+            }
+            Navigator.of(readerContext).pop(
+              CafeSentence(
+                book.key,
+                book.title,
+                text,
+                sourceCitation: citation,
+              ),
+            );
+            return true;
+          },
         );
-        return true;
-      },
-    ),
-  );
+    if (original == null || original.bookmarkKey == initial.bookmarkKey) {
+      return reader(initial);
+    }
+    return CatalogEditionReader(
+      initial: initial,
+      alternate: original,
+      reader: reader,
+    );
+  });
   final chosen = await Navigator.of(context).push(route);
   await route.completed;
   return chosen;

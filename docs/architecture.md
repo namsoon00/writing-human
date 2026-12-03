@@ -341,7 +341,8 @@ ID로 출처 링크를 만든다. 미리보기는 공개 저작물 표시를 확
 대목에 함께 둔다. 새로 추가한 세계문학 8편의 직접 번역 35개는
 `world_shelf_new_translations.dart`에 원어 판본 출처와 함께 둔다.
 〈어린 왕자〉 작품 카드는 [갈리마르 전자책 발췌](https://books.google.com/books/about/Le_Petit_Prince.html?id=OYNOgPTtXF4C)과
-[모건 도서관 초고·삽화](https://www.themorgan.org/collection/little-prince?page=1)로 연결한다.
+[모건 도서관 초고·삽화](https://www.themorgan.org/collection/little-prince?page=1),
+[국립중앙도서관 한국어판 소장 정보](https://www.nl.go.kr/NL/search/marc_view.do?viewKey=260500884&viewType=AH1)로 연결한다.
 1943년 미국에서 출간한 프랑스어판의 저작권 갱신(R495966)을 고려해 전문과 작가 삽화는
 앱에 배포하지 않는다. 과거에 담은 감상 글의 출처와 삽화 연결은 유지한다.
 작품 읽기의 ‘필사할 대목’ 선택은 같은 화면에서 본문과 상황·삽화·출처를 바꾼다.
@@ -351,10 +352,12 @@ ID로 출처 링크를 만든다. 미리보기는 공개 저작물 표시를 확
 작품의 전문 제공 여부와 판본은 `catalog_full_work.dart`에서 관리한다. 한국 소설 9편은
 대표 대목을 고를 때 가져온 위키문헌의 고정 판본 문단을 재사용한다. 현재 목록에서
 〈치숙〉의 전문은 배포 지역 검토가 남아 있어 [공유마당](https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=9001399&menuNo=200150)의
-공개 판본으로 연결한다. 세계문학은 한국어 전문 9편과 원어 전문 15편의 책별 JSON을
-`assets/full_works/`에 두고 사용자가 작품을 열 때 불러온다. 장 순서와 문단,
-시·편지의 줄바꿈을 보존한다. 〈키다리 아저씨〉는 서장과 편지의 날짜·인사말을 기준으로
-나누어 편지 부분의 본문을 한 장에 한꺼번에 조판하지 않는다. 아래 여덟 판본의 `Dao Consulting (lib.txid.uk) 한국어판`은
+공개 판본으로 연결한다. 세계문학 24편의 원어와 한국어 전문은 책별 판본 JSON을
+`assets/full_works/`에 두고 사용자가 작품을 열 때 불러온다. 장 순서와 문단, 시·편지의 줄바꿈을 보존한다.
+‘원문 책장’은 작품 둘러보기 목록과 검색을 공유하고 작품을 누르면 전문부터 펼친다.
+한국어판과 원어판이 모두 있으면 한국어판을 먼저 열고, `CatalogEditionReader`가
+같은 읽기 화면에서 판본을 전환한다. 원어가 한국어인 작품은 한국어로 읽는다. 〈키다리 아저씨〉는 서장과 편지의 날짜·인사말을 기준으로
+나누어 편지 부분의 본문을 한 장에 한꺼번에 조판하지 않는다. 아래 공개 판본의 `Dao Consulting (lib.txid.uk) 한국어판`은
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ko)이며 EPUB 본문을
 앱 읽기 형식으로 옮겼다. 삽화는 EPUB에서 가져오지 않았다.
 
@@ -366,7 +369,9 @@ ID로 출처 링크를 만든다. 미리보기는 공개 저작물 표시를 확
 아래·위 화살표는 다음·이전 문장, Shift와 아래 화살표는 다음 문장까지 고른다.
 전문 읽기는 장을 실제 본문 폭·높이, 글자 크기와 시스템 글자 배율로 나눈다.
 줄 높이로 쪽 경계를 정한 뒤 새 쪽이 시작하는 글자 위치만 조회한다. 책갈피는
-판본 URL을 키로 장 번호, 장 안의 문자 위치, 글자 크기를 기기에 저장한다. 화면이
+판본 키로 장 번호, 장 안의 문자 위치, 글자 크기를 기기에 저장한다.
+두 판본이 출처 URL을 공유하면 별도 책갈피 키를 부여한다. 〈마지막 잎새〉는 기존
+한국어판의 위치를 유지하고 추가한 영어 원문에 새 키를 부여한다. 화면이
 회전되거나 확대되어 쪽이 바뀌면 문자 위치가 들어 있는 쪽을 보여 준다. 웹은
 localStorage, 설치형은 지원 디렉터리의 원자적 JSON 파일 교체를 사용한다. 책·필사
 기록·백업 데이터와 별개다. 전문의 삽화는 국내의 고정 위키문헌 문단이나 번들 정본의
@@ -387,8 +392,14 @@ localStorage, 설치형은 지원 디렉터리의 원자적 JSON 파일 교체�
 | 오만과 편견 | [Dao Consulting 23101](https://lib.txid.uk/book/23101) |
 | 보물섬 | [Dao Consulting 23053](https://lib.txid.uk/book/23053) |
 | 제인 에어 | [Dao Consulting 23113](https://lib.txid.uk/book/23113) |
+| 빨간 머리 앤 | [Dao Consulting 23625](https://lib.txid.uk/book/23625) |
+| 80일간의 세계 일주 | [Dao Consulting 23054](https://lib.txid.uk/book/23054) |
+| 행복한 왕자 | [Dao Consulting 24259](https://lib.txid.uk/book/24259)의 동명 단편 |
 
-원어 판본은 `catalog_original_editions.dart`에서 언어와 출처를 연결한다. 전자책의
+원어 판본은 `catalog_original_editions.dart`와 `catalog_bilingual_editions.dart`에서
+언어와 출처를 연결한다. 앱에서 만든 자동 번역판은 `ko-작품.json`에 원어판의 장·문단
+순서와 삽화 위치를 그대로 보존한다. 화면 출처에 ‘한국어 자동 번역’을 표시한다.
+〈동방박사의 선물〉, 〈고향〉, 〈마지막 수업〉은 문단을 대조해 번역하고 같은 방식으로 삽화를 연결한다. 전자책의
 목차·페이지 번호·배포 안내와 조판용 표시를 걷어 내고 본문·편지·운문·본문 표를
 읽기 형식으로 옮겼다. 아오조라 문고의 일본어는 한자에 붙인 독음 대신 본문 표기를
 쓰며 외자 이미지는 대응 문자를 사용한다. 장면 삽화에 더해 〈비밀의 화원〉은
@@ -412,6 +423,15 @@ Alphonse de Neuville·Léon Benett의 해당 판본 삽화를 함께 넣었다.
 | 고향 | [중국어 위키문헌](https://zh.wikisource.org/wiki/故鄉) | 1 |
 | 피노키오의 모험 | [Project Gutenberg 52484](https://www.gutenberg.org/ebooks/52484) | 36 |
 | 마지막 수업 | [프랑스어 위키문헌](https://fr.wikisource.org/wiki/Les_Contes_du_lundi/La_Dernière_classe) | 1 |
+| 이상한 나라의 앨리스 | [Project Gutenberg 11](https://www.gutenberg.org/ebooks/11) | 12 |
+| 오즈의 마법사 | [Project Gutenberg 55](https://www.gutenberg.org/ebooks/55) | 25 |
+| 셜록 홈즈의 모험 | [Project Gutenberg 1661](https://www.gutenberg.org/ebooks/1661) | 12 |
+| 크리스마스 캐럴 | [Project Gutenberg 46](https://www.gutenberg.org/ebooks/46) | 6 |
+| 작은 아씨들 | [Project Gutenberg 514](https://www.gutenberg.org/ebooks/514) | 47 |
+| 오만과 편견 | [Project Gutenberg 1342](https://www.gutenberg.org/ebooks/1342) | 61 |
+| 보물섬 | [Project Gutenberg 120](https://www.gutenberg.org/ebooks/120) | 34 |
+| 제인 에어 | [Project Gutenberg 1260](https://www.gutenberg.org/ebooks/1260) | 40 |
+| 마지막 잎새 | [Standard Ebooks](https://standardebooks.org/ebooks/o-henry/short-fiction/text/the-last-leaf) | 1 |
 
 웹 검색의 ‘원문 가져오기’는 미리보기에서 전문과 출처를 등록 초안으로 전달한다.
 긴 초안의 읽기 화면은 보이는 텍스트 구간부터 그린다. ‘글 고치기’에는 전문을 가진

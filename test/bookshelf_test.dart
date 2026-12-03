@@ -25,6 +25,69 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets(
+    'The original bookshelf opens both editions and returns to my shelf',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final store = MemoryStore()
+        ..data = const Library(
+          books: [Book(id: 'my-book', title: '내 기록')],
+          records: [WritingRecord(id: 'r', bookId: 'my-book', title: '쓰던 글')],
+          pages: [WritingPage(id: 'p', recordId: 'r', number: 1, text: '쓰던 글')],
+          activePageId: 'p',
+          writing: true,
+        );
+      await tester.pumpWidget(WritingHumanApp(store: store));
+      await tester.pumpAndSettle();
+      await shelf(tester);
+      final writes = store.writes;
+      await tester.tap(find.widgetWithText(TextButton, '원문 책장'));
+      await tester.pumpAndSettle();
+
+      final query = find.byKey(const ValueKey('source-catalog-query'));
+      await tester.enterText(query, '행복한 왕자');
+      await tester.pumpAndSettle();
+      Future<void> openEdition(Finder button, String firstLine) async {
+        final paragraph = find.textContaining(firstLine);
+        await tester.runAsync(() async {
+          await tester.tap(button);
+          for (
+            var frame = 0;
+            frame < 150 && paragraph.evaluate().isEmpty;
+            frame++
+          ) {
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+            await tester.pump(const Duration(milliseconds: 30));
+          }
+        });
+        await tester.pumpAndSettle();
+        expect(paragraph, findsOneWidget);
+      }
+
+      await openEdition(
+        find.byKey(const ValueKey('world-happy-prince')),
+        '도시 높은 곳',
+      );
+      expect(find.text('구절 긋기'), findsOneWidget);
+      await openEdition(
+        find.widgetWithText(ChoiceChip, '영어 원문'),
+        'High above the city',
+      );
+
+      await tester.tap(find.byTooltip('원문 책장'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(query).controller?.text, '행복한 왕자');
+      await tester.tap(find.byTooltip('책장'));
+      await tester.pumpAndSettle();
+      expect(cover('my-book'), findsOneWidget);
+      expect(store.data.activePageId, 'p');
+      expect(store.writes, writes);
+    },
+  );
+
   testWidgets('A book leaves its shelf before returning to its paper', (
     tester,
   ) async {

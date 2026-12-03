@@ -13,15 +13,12 @@ class CafeRecommendedBook {
       WikisourceWork.reviewed[featuredSourcePageId]!,
       featuredSourceStanzas,
     ),
-    _ => CatalogFullWork.world(key)!,
+    _ => (CatalogFullWork.translation(key) ?? CatalogFullWork.original(key))!,
   };
 
   String get editionLabel => switch (key) {
     'seo-si' || 'azaleas' => '한국어 원문',
-    _ => switch (edition.language) {
-      final language? => '$language 원문',
-      null => '한국어 번역',
-    },
+    _ => edition.editionLabel,
   };
 }
 

@@ -31,6 +31,7 @@ class CollectionSheet extends StatefulWidget {
     this.onBookOriginals,
     this.onSettings,
     this.onCafe,
+    this.onOriginalShelf,
     this.dailySlip,
   });
   final LibraryController controller;
@@ -39,7 +40,7 @@ class CollectionSheet extends StatefulWidget {
   final ValueChanged<Book> onResumeBook;
   final ValueChanged<String> onNewWriting;
   final VoidCallback onNewBook;
-  final VoidCallback? onSettings;
+  final VoidCallback? onSettings, onOriginalShelf;
   final Future<void> Function()? onCafe;
   final Widget? dailySlip;
   final ValueChanged<Passage>? onPassage;
@@ -621,6 +622,11 @@ class _CollectionSheetState extends State<CollectionSheet> {
                   label: const Text('새 책'),
                 ),
                 children: [
+                  if (widget.onOriginalShelf case final openShelf?)
+                    TextButton(
+                      onPressed: openShelf,
+                      child: const Text('원문 책장'),
+                    ),
                   if (widget.onCafe != null)
                     TextButton.icon(
                       key: const ValueKey('open-cafe'),

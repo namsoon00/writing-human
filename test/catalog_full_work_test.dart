@@ -106,6 +106,15 @@ void main() {
         'world-hometown-lu-xun': (1, '也便成了路'),
         'world-pinocchio': (36, 'un ragazzino perbene'),
         'world-the-last-lesson': (1, 'allez-vous-en.'),
+        'translated-novel-23000': (12, 'happy summer days'),
+        'shorts-novel-wizard-of-oz': (25, 'home again'),
+        'translated-novel-23022': (12, 'private school at Walsall'),
+        'shorts-novel-christmas-carol': (6, 'God bless Us, Every One'),
+        'shorts-novel-little-women': (47, 'my girls'),
+        'shorts-novel-pride-and-prejudice': (61, 'means of uniting them'),
+        'world-treasure-island': (34, 'Pieces of eight'),
+        'world-jane-eyre': (40, 'Amen; even so come, Lord Jesus'),
+        'world-last-leaf': (1, 'the last leaf fell'),
       };
       expect(
         representativeWorldWorks
@@ -117,7 +126,7 @@ void main() {
       final sources = <Uri>{};
       for (final MapEntry(key: key, value: (chapterCount, lastLine))
           in endings.entries) {
-        final work = CatalogFullWork.world(key)!;
+        final work = CatalogFullWork.original(key)!;
         expect(work.citation, startsWith('${work.language} 원문'));
         expect(sources.add(work.source), isTrue, reason: key);
         final chapters = await work.load();
@@ -160,6 +169,52 @@ void main() {
       );
     },
   );
+
+  test('Every redistributable world work has both complete editions', () async {
+    final works = representativeWorldWorks.where((work) => !work.readingNote);
+    expect(works, hasLength(24));
+    final korean = RegExp(r'[가-힣]');
+    var automaticEditions = 0;
+    for (final work in works) {
+      final source = CatalogFullWork.original(work.key)!;
+      final koreanEdition = CatalogFullWork.translation(work.key)!;
+      expect(koreanEdition.bookmarkKey, isNot(source.bookmarkKey));
+      final original = await source.load();
+      final translated = await koreanEdition.load();
+      expect(translated, isNotEmpty, reason: work.title);
+      for (final chapter in translated) {
+        expect(chapter.paragraphs, isNotEmpty, reason: work.title);
+        expect(
+          chapter.paragraphs.any(korean.hasMatch),
+          isTrue,
+          reason: '${work.title} ${chapter.title}',
+        );
+        expect(
+          chapter.illustrations.keys,
+          everyElement(inInclusiveRange(0, chapter.paragraphs.length - 1)),
+          reason: work.title,
+        );
+      }
+      if (koreanEdition.isAutomaticTranslation) automaticEditions++;
+      if (koreanEdition.source != source.source) continue;
+      expect(translated, hasLength(original.length), reason: work.title);
+      for (var chapter = 0; chapter < original.length; chapter++) {
+        expect(
+          translated[chapter].paragraphs,
+          hasLength(original[chapter].paragraphs.length),
+          reason: '${work.title} ${chapter + 1}',
+        );
+        expect(
+          translated[chapter].illustrations,
+          original[chapter].illustrations,
+          reason: work.title,
+        );
+      }
+    }
+    expect(automaticEditions, 9);
+    expect(CatalogFullWork.original('world-the-little-prince'), isNull);
+    expect(CatalogFullWork.translation('world-the-little-prince'), isNull);
+  });
 
   test('The illustration keeps the end of its scene on the same page', () {
     final text = List.generate(17, (i) => '장면의 ${i + 1}번째 줄').join('\n');
@@ -217,6 +272,60 @@ void main() {
         layout.pages[layout.pageAt(lastSceneLetter)].illustration,
         'illustration',
       );
+    },
+  );
+
+  testWidgets(
+    'Switching editions restores the matching bookmark on one route',
+    (tester) async {
+      final source = Uri.parse('https://example.test/edition');
+      final original = CatalogFullWork(
+        '영어 원문',
+        source,
+        () async => const [
+          FullWorkChapter('One', ['Earlier English text.']),
+          FullWorkChapter('Two', ['Saved English chapter.']),
+        ],
+        language: '영어',
+      );
+      final korean = CatalogFullWork(
+        '한국어 번역',
+        source,
+        () async => const [
+          FullWorkChapter('첫 장', ['한국어에서 읽던 본문.']),
+          FullWorkChapter('다음 장', ['다른 한국어 본문.']),
+        ],
+        bookmarkId: source.replace(fragment: 'korean'),
+      );
+      final bookmarks = _Bookmarks()
+        ..data[original.bookmarkKey] = (chapter: 1, offset: 0, fontSize: 18)
+        ..data[korean.bookmarkKey] = (chapter: 0, offset: 0, fontSize: 20);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CatalogEditionReader(
+              initial: korean,
+              alternate: original,
+              reader: (work, controls) => CatalogFullWorkPage(
+                title: '작품',
+                author: '작가',
+                work: work,
+                editionControls: controls,
+                bookmarks: bookmarks,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('한국어에서 읽던 본문.'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ChoiceChip, '영어 원문'));
+      await tester.pumpAndSettle();
+      expect(find.text('Saved English chapter.'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ChoiceChip, '한국어 번역'));
+      await tester.pumpAndSettle();
+      expect(find.text('한국어에서 읽던 본문.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     },
   );
 

@@ -249,6 +249,7 @@ Future<SourceSearchChoice?> showSourceSearch(
   ShelfWorldWork? initialWorldWork,
   bool forDesk = false,
   bool showCafeRoom = false,
+  bool originalShelf = false,
   String? catalogSelectionLabel,
 }) async {
   Widget screen(BuildContext context) => _SourceSearch(
@@ -260,6 +261,7 @@ Future<SourceSearchChoice?> showSourceSearch(
     initialWorldWork: initialWorldWork,
     forDesk: forDesk,
     showCafeRoom: forDesk && showCafeRoom,
+    originalShelf: originalShelf,
     catalogSelectionLabel: catalogSelectionLabel,
   );
   final route = forDesk
@@ -280,6 +282,7 @@ class _SourceSearch extends StatefulWidget {
     this.initialWorldWork,
     required this.forDesk,
     required this.showCafeRoom,
+    required this.originalShelf,
     this.catalogSelectionLabel,
   });
 
@@ -288,7 +291,7 @@ class _SourceSearch extends StatefulWidget {
   final CatalogTranscription? onCatalogTranscription, onCatalogSave;
   final WikisourceWork? initialWork;
   final ShelfWorldWork? initialWorldWork;
-  final bool forDesk, showCafeRoom;
+  final bool forDesk, showCafeRoom, originalShelf;
   final String? catalogSelectionLabel;
 
   @override
@@ -301,6 +304,7 @@ typedef _CatalogNovel = ({
   String citation,
   Future<List<NovelPassage>> Function() load,
   CatalogFullWork? fullWork,
+  CatalogFullWork? alternate,
   Uri? outsideFullText,
   bool opensExternalEdition,
 });
@@ -314,6 +318,11 @@ final _chisukEdition = Uri.https(
   'gongu.copyright.or.kr',
   '/gongu/wrt/wrt/view.do',
   {'wrtSn': '9001399', 'menuNo': '200150'},
+);
+final _littlePrinceKoreanEdition = Uri.https(
+  'www.nl.go.kr',
+  '/NL/search/marc_view.do',
+  {'viewKey': '260500884', 'viewType': 'AH1'},
 );
 final _littlePrinceManuscript = Uri.https(
   'www.themorgan.org',
@@ -342,7 +351,10 @@ class _SourceSearchState extends State<_SourceSearch> {
   bool _webSearch = false;
   bool get _choosingCatalog => widget.catalogSelectionLabel != null;
   bool get _readingCatalog =>
-      (_choosingCatalog || widget.onCatalogSave != null) && !_webSearch;
+      (_choosingCatalog ||
+          widget.originalShelf ||
+          widget.onCatalogSave != null) &&
+      !_webSearch;
   ({WikisourceWork work, String? text, String error})? _catalogRetry;
   _ShelfGenre? _catalogGenre;
   _SearchMode _mode = _SearchMode.title;
@@ -590,27 +602,40 @@ class _SourceSearchState extends State<_SourceSearch> {
 
   Future<void> _openFullWork(_CatalogNovel novel, CatalogFullWork work) async {
     final save = widget.onCatalogSave;
-    final route = paperPanelRoute<SourceSearchChoice>(
-      (readerContext) => CatalogFullWorkPage(
+    final route = paperPanelRoute<SourceSearchChoice>((readerContext) {
+      Widget reader(
+        CatalogFullWork edition, [
+        Widget Function(bool)? controls,
+      ]) => CatalogFullWorkPage(
         title: novel.title,
         author: novel.author,
-        work: work,
-        onCollect:
-            save ??
-            (text, citation) async {
-              Navigator.of(
-                readerContext,
-              ).pop(SourceSearchChoice(text: text, citation: citation));
-              return true;
-            },
+        work: edition,
+        editionControls: controls,
+        allowUnderline: widget.originalShelf,
+        backLabel: widget.originalShelf ? '원문 책장' : '읽던 대목으로 돌아가기',
+        onCollect: widget.originalShelf
+            ? null
+            : save ??
+                  (text, citation) async {
+                    Navigator.of(
+                      readerContext,
+                    ).pop(SourceSearchChoice(text: text, citation: citation));
+                    return true;
+                  },
         collectLabel: save != null
             ? '원문만 담기'
             : widget.forDesk
             ? '책상에 펼치기'
             : widget.catalogSelectionLabel ?? '구절 가져오기',
-      ),
-      color: originalPanelColor,
-    );
+      );
+      final alternate = novel.alternate;
+      if (alternate == null) return reader(work);
+      return CatalogEditionReader(
+        initial: work,
+        alternate: alternate,
+        reader: reader,
+      );
+    }, color: originalPanelColor);
     final choice = await Navigator.of(context).push(route);
     await route.completed;
     if (choice != null && mounted && ModalRoute.isCurrentOf(context) == true) {
@@ -774,20 +799,21 @@ class _SourceSearchState extends State<_SourceSearch> {
                               ),
                         child: const Text('원문만 담기'),
                       ),
-                    TextButton(
-                      onPressed: _importing
-                          ? null
-                          : () => _selectPassage(novel, passage),
-                      child: Text(
-                        _passageSaveFailed && widget.onCatalogSave == null
-                            ? '다시 저장'
-                            : widget.forDesk
-                            ? '책상에 펼치기'
-                            : widget.onCatalogTranscription == null
-                            ? widget.catalogSelectionLabel ?? '구절 가져오기'
-                            : '필사하기',
+                    if (!widget.originalShelf)
+                      TextButton(
+                        onPressed: _importing
+                            ? null
+                            : () => _selectPassage(novel, passage),
+                        child: Text(
+                          _passageSaveFailed && widget.onCatalogSave == null
+                              ? '다시 저장'
+                              : widget.forDesk
+                              ? '책상에 펼치기'
+                              : widget.onCatalogTranscription == null
+                              ? widget.catalogSelectionLabel ?? '구절 가져오기'
+                              : '필사하기',
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ],
@@ -798,15 +824,26 @@ class _SourceSearchState extends State<_SourceSearch> {
     },
   );
 
-  void _openWorldWork(ShelfWorldWork work) => _showNovel((
-    title: work.title,
-    author: work.author,
-    citation: work.citation,
-    load: () async => worldShelfPassages(work),
-    fullWork: CatalogFullWork.world(work.key),
-    outsideFullText: null,
-    opensExternalEdition: work.readingNote,
-  ));
+  void _openWorldWork(ShelfWorldWork work) {
+    final translation = CatalogFullWork.translation(work.key);
+    final original = CatalogFullWork.original(work.key);
+    final _CatalogNovel novel = (
+      title: work.title,
+      author: work.author,
+      citation: work.citation,
+      load: () async => worldShelfPassages(work),
+      fullWork: translation ?? original,
+      alternate: translation == null ? null : original,
+      outsideFullText: null,
+      opensExternalEdition: work.readingNote,
+    );
+    if (novel.fullWork case final fullWork? when widget.originalShelf) {
+      _catalogFocus.unfocus();
+      _openFullWork(novel, fullWork);
+    } else {
+      _showNovel(novel);
+    }
+  }
 
   Widget _littlePrinceReading(_CatalogNovel novel) => ListView(
     padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
@@ -823,6 +860,11 @@ class _SourceSearchState extends State<_SourceSearch> {
         subtitle: '모건 도서관 · 작가가 남긴 초고와 그림',
         onTap: () => _openEditionLink(_littlePrinceManuscript),
       ),
+      CatalogWorkRow(
+        title: '한국어판 소장 정보',
+        subtitle: '국립중앙도서관 · 황현산 옮김',
+        onTap: () => _openEditionLink(_littlePrinceKoreanEdition),
+      ),
     ],
   );
 
@@ -834,11 +876,12 @@ class _SourceSearchState extends State<_SourceSearch> {
             if (result == null) pending = null;
             return result;
           });
-      _showNovel((
+      final _CatalogNovel novel = (
         title: work.title,
         author: work.author,
         citation: '${work.citation} · 발췌',
         fullWork: CatalogFullWork.korean(work, loadParagraphs),
+        alternate: null,
         outsideFullText: work.pageId == 17185 ? _chisukEdition : null,
         opensExternalEdition: false,
         load: () async {
@@ -847,7 +890,13 @@ class _SourceSearchState extends State<_SourceSearch> {
               ? const []
               : representativeKoreanPassages(work.pageId, paragraphs);
         },
-      ));
+      );
+      if (novel.fullWork case final fullWork? when widget.originalShelf) {
+        _catalogFocus.unfocus();
+        _openFullWork(novel, fullWork);
+      } else {
+        _showNovel(novel);
+      }
       return;
     }
     _showHit(_SourceHit(_Collection.works, work.title, work.pageId));
@@ -1019,31 +1068,35 @@ class _SourceSearchState extends State<_SourceSearch> {
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (_workSaveError case final error?)
-                    Semantics(liveRegion: true, child: Text(error)),
-                  if (_importing)
-                    const LinearProgressIndicator(semanticsLabel: '원문을 담고 있어요'),
-                  if (widget.onCatalogTranscription != null)
-                    FilledButton(
+            if (!widget.originalShelf)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_workSaveError case final error?)
+                      Semantics(liveRegion: true, child: Text(error)),
+                    if (_importing)
+                      const LinearProgressIndicator(
+                        semanticsLabel: '원문을 담고 있어요',
+                      ),
+                    if (widget.onCatalogTranscription != null)
+                      FilledButton(
+                        onPressed: _importing
+                            ? null
+                            : () =>
+                                  _savePreview(work, text, startWriting: true),
+                        child: const Text('필사하기'),
+                      ),
+                    TextButton(
                       onPressed: _importing
                           ? null
-                          : () => _savePreview(work, text, startWriting: true),
-                      child: const Text('필사하기'),
+                          : () => _savePreview(work, text, startWriting: false),
+                      child: Text(widget.catalogSelectionLabel ?? '원문만 담기'),
                     ),
-                  TextButton(
-                    onPressed: _importing
-                        ? null
-                        : () => _savePreview(work, text, startWriting: false),
-                    child: Text(widget.catalogSelectionLabel ?? '원문만 담기'),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
           ],
         );
       }
@@ -1326,6 +1379,8 @@ class _SourceSearchState extends State<_SourceSearch> {
                 final entry = entries[index];
                 if (entry is ShelfWorldWork) {
                   final language = CatalogFullWork.originalLanguage(entry.key);
+                  final hasTranslation =
+                      CatalogFullWork.translation(entry.key) != null;
                   return _workTile(
                     key: ValueKey(entry.key),
                     title: entry.title,
@@ -1336,7 +1391,11 @@ class _SourceSearchState extends State<_SourceSearch> {
                     ),
                     subtitle: entry.readingNote
                         ? '${entry.author} · 프랑스어 판본'
-                        : '${entry.author} · ${language == null ? '세계문학' : '$language 원문'}',
+                        : '${entry.author} · ${hasTranslation && language != null
+                              ? '원어 · 한국어 전문'
+                              : language == null
+                              ? '세계문학'
+                              : '$language 원문'}',
                     onTap: _importing ? null : () => _openWorldWork(entry),
                   );
                 }
@@ -1419,6 +1478,8 @@ class _SourceSearchState extends State<_SourceSearch> {
         : selected == null
         ? (widget.forDesk
               ? _shelfTitle
+              : widget.originalShelf
+              ? '원문 책장'
               : _choosingCatalog
               ? '작품 둘러보기'
               : '원문 찾기')
@@ -1448,7 +1509,11 @@ class _SourceSearchState extends State<_SourceSearch> {
                       ? '검색 결과'
                       : widget.forDesk
                       ? _shelfTitle
+                      : widget.originalShelf
+                      ? '원문 책장'
                       : '작품 목록')
+                : widget.originalShelf
+                ? '책장'
                 : null,
             enabled: !_importing,
             onPressed: hasResultsParent ? backToResults : null,
@@ -1463,6 +1528,7 @@ class _SourceSearchState extends State<_SourceSearch> {
           ),
           if (!widget.forDesk &&
               !_choosingCatalog &&
+              !widget.originalShelf &&
               widget.onCatalogSave == null)
             PaperWritingReturn(enabled: !_importing, force: atDetails),
         ],
@@ -1497,7 +1563,9 @@ class _SourceSearchState extends State<_SourceSearch> {
                       : _previewBody(selected, selected.work!, preview),
                 )
               else ...[
-                if (!widget.forDesk && !_choosingCatalog)
+                if (!widget.forDesk &&
+                    !_choosingCatalog &&
+                    !widget.originalShelf)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: PaperActionBar(

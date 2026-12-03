@@ -6,6 +6,7 @@ import 'wikisource_preview.dart';
 import 'work_illustrations.dart';
 
 part 'catalog_original_editions.dart';
+part 'catalog_bilingual_editions.dart';
 
 class FullWorkChapter {
   const FullWorkChapter(
@@ -28,17 +29,28 @@ class CatalogFullWork {
     this.license,
     this.language,
     this.otherVolumes = const [],
+    this.bookmarkId,
+    this.isAutomaticTranslation = false,
   });
 
   final String citation;
   final Uri source;
   final Future<List<FullWorkChapter>> Function() load;
-  final Uri? license;
+  final Uri? license, bookmarkId;
+  final bool isAutomaticTranslation;
+
+  Uri get bookmarkKey => bookmarkId ?? source;
   final String? language;
   final List<(String, Uri)> otherVolumes;
 
+  String get editionLabel => switch (language) {
+    final language? => '$language 원문',
+    null when isAutomaticTranslation => '한국어 자동 번역',
+    null => '한국어 번역',
+  };
+
   static String? originalLanguage(String key) =>
-      _originalEditions[key]?.language;
+      (_originalEditions[key] ?? _companionOriginals[key])?.language;
 
   static CatalogFullWork? korean(
     WikisourceWork work,
@@ -63,7 +75,30 @@ class CatalogFullWork {
     });
   }
 
-  static CatalogFullWork? world(String key) {
+  static CatalogFullWork? world(String key) =>
+      _worldEditions.containsKey(key) || key == 'world-last-leaf'
+      ? translation(key)
+      : original(key);
+
+  static CatalogFullWork? original(String key) {
+    final edition = _originalEditions[key] ?? _companionOriginals[key];
+    if (edition == null) return null;
+    return CatalogFullWork(
+      '${edition.language} 원문 · ${edition.credit}',
+      Uri.parse(edition.link),
+      () => _loadEdition('original-${edition.asset}'),
+      language: edition.language,
+      bookmarkId: key == 'world-last-leaf'
+          ? Uri.parse(edition.link).replace(fragment: 'original')
+          : null,
+      otherVolumes: [
+        if (key == 'world-heidi')
+          ('2부 판본 열기', Uri.https('www.gutenberg.org', '/ebooks/7512')),
+      ],
+    );
+  }
+
+  static CatalogFullWork? translation(String key) {
     if (key == 'world-last-leaf') {
       return CatalogFullWork(
         '쓰는 인간 한국어 번역 · Standard Ebooks 영문 판본',
@@ -74,27 +109,38 @@ class CatalogFullWork {
         () => _loadEdition('last-leaf'),
       );
     }
-    if (_originalEditions[key] case final original?) {
-      return CatalogFullWork(
-        '${original.language} 원문 · ${original.credit}',
-        Uri.parse(original.link),
-        () => _loadEdition('original-${original.asset}'),
-        language: original.language,
-        otherVolumes: [
-          if (key == 'world-heidi')
-            ('2부 판본 열기', Uri.https('www.gutenberg.org', '/ebooks/7512')),
-        ],
-      );
+    final original = _originalEditions[key];
+    final licensedId = _newKoreanEditions[key];
+    if (licensedId != null && original != null) {
+      return _licensedTranslation(licensedId, 'ko-${original.asset}');
     }
     final id = _worldEditions[key];
-    if (id == null) return null;
+    if (id != null) return _licensedTranslation(id, '$id');
+    final automatic = _automaticTranslations.contains(key);
+    if (original == null ||
+        (!automatic && !_directTranslations.contains(key))) {
+      return null;
+    }
+    final source = Uri.parse(original.link);
+    final method = automatic ? '자동 번역' : '번역';
     return CatalogFullWork(
-      'Dao Consulting (lib.txid.uk) 한국어판 · CC BY 4.0\nEPUB의 본문을 앱 읽기 형식으로 옮겼습니다.',
-      Uri.https('lib.txid.uk', '/book/$id'),
-      () => _loadEdition('$id'),
-      license: Uri.https('creativecommons.org', '/licenses/by/4.0/deed.ko'),
+      '쓰는 인간 한국어 $method · ${original.credit}',
+      source,
+      () => _loadEdition('ko-${original.asset}'),
+      bookmarkId: source.replace(fragment: 'korean-translation'),
+      isAutomaticTranslation: automatic,
     );
   }
+
+  static CatalogFullWork _licensedTranslation(
+    int id,
+    String asset,
+  ) => CatalogFullWork(
+    'Dao Consulting (lib.txid.uk) 한국어판 · CC BY 4.0\nEPUB의 본문을 앱 읽기 형식으로 옮겼습니다.',
+    Uri.https('lib.txid.uk', '/book/$id'),
+    () => _loadEdition(asset),
+    license: Uri.https('creativecommons.org', '/licenses/by/4.0/deed.ko'),
+  );
 
   static Future<List<FullWorkChapter>> _loadEdition(String asset) async {
     final json = await rootBundle.loadString('assets/full_works/$asset.json');

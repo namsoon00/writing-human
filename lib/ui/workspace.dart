@@ -951,6 +951,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             _afterSheet(() => _archive(selectedBook: book)),
         onSettings: _settings,
         onCafe: _openCafeDesk,
+        onOriginalShelf: () => showSourceSearch(
+          context,
+          _paperStyle(book),
+          _intake,
+          originalShelf: true,
+        ),
         dailySlip: _dailyShelfSlip(c),
       ),
     );

@@ -25,14 +25,18 @@ class CatalogFullWorkPage extends StatefulWidget {
     required this.work,
     this.bookmarks = const CatalogBookmarkStore(),
     this.onCollect,
+    this.allowUnderline = false,
     this.collectLabel = '원문만 담기',
     this.backLabel = '읽던 대목으로 돌아가기',
     this.cafeCover,
+    this.editionControls,
   });
 
   final String title, author, collectLabel, backLabel;
   final int? cafeCover;
+  final bool allowUnderline;
   final CatalogFullWork work;
+  final Widget Function(bool enabled)? editionControls;
   final CatalogBookmarkStore bookmarks;
   final Future<bool?> Function(String text, String citation)? onCollect;
 
@@ -40,8 +44,57 @@ class CatalogFullWorkPage extends StatefulWidget {
   State<CatalogFullWorkPage> createState() => _CatalogFullWorkPageState();
 }
 
+/// Lets each edition keep its own reader state and persisted bookmark.
+class CatalogEditionReader extends StatefulWidget {
+  const CatalogEditionReader({
+    super.key,
+    required this.initial,
+    required this.alternate,
+    required this.reader,
+  });
+
+  final CatalogFullWork initial, alternate;
+  final Widget Function(CatalogFullWork, Widget Function(bool)) reader;
+
+  @override
+  State<CatalogEditionReader> createState() => _CatalogEditionReaderState();
+}
+
+class _CatalogEditionReaderState extends State<CatalogEditionReader> {
+  late var _current = widget.initial;
+
+  @override
+  Widget build(BuildContext context) {
+    final options = [widget.initial, widget.alternate]
+      ..sort((a, b) => (a.language ?? '').compareTo(b.language ?? ''));
+    return KeyedSubtree(
+      key: ValueKey(_current.bookmarkKey),
+      child: widget.reader(
+        _current,
+        (enabled) => PaperActionBar(
+          alignment: WrapAlignment.center,
+          children: [
+            for (final work in options)
+              ChoiceChip(
+                label: Text(work.editionLabel),
+                showCheckmark: false,
+                selected: _current.bookmarkKey == work.bookmarkKey,
+                onSelected: enabled
+                    ? (selected) {
+                        if (selected) setState(() => _current = work);
+                      }
+                    : null,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
   static const _minSize = 14.0, _maxSize = 36.0;
+  bool get _canUnderline => widget.allowUnderline || widget.onCollect != null;
   late var _edition = _loadEdition();
   var _chapter = 0, _offset = 0;
   var _fontSize = 18.0;
@@ -67,7 +120,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     final chapters = await widget.work.load();
     if (chapters.isEmpty || !mounted) return chapters;
     try {
-      final saved = await widget.bookmarks.load(widget.work.source);
+      final saved = await widget.bookmarks.load(widget.work.bookmarkKey);
       if (mounted && saved != null) {
         _chapter = saved.chapter.clamp(0, chapters.length - 1);
         _offset = saved.offset.clamp(
@@ -97,7 +150,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     }
     final request = ++_bookmarkRequest;
     try {
-      await widget.bookmarks.save(widget.work.source, (
+      await widget.bookmarks.save(widget.work.bookmarkKey, (
         chapter: _chapter,
         offset: _offset,
         fontSize: _fontSize,
@@ -397,7 +450,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
   }
 
   Widget _text(String text, TextStyle style, Key key) {
-    if (widget.onCollect == null) {
+    if (!_canUnderline) {
       return SelectionArea(
         key: key,
         onSelectionChanged: (content) {
@@ -496,7 +549,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     return PaperActionFooter(
       child: Column(
         children: [
-          if (collectable)
+          if (_canUnderline)
             SizedBox(
               height: statusHeight,
               child: Center(
@@ -528,7 +581,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                   icon: const Icon(Icons.chevron_left),
                 ),
                 Expanded(
-                  child: !collectable
+                  child: !_canUnderline
                       ? _pageNumber(index, total)
                       : selected == null
                       ? Center(
@@ -558,27 +611,28 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                               ),
                               child: const Text('복사', maxLines: 1),
                             ),
-                            Flexible(
-                              child: TextButton(
-                                onPressed: _saving
-                                    ? null
-                                    : () => unawaited(
-                                        _collect(chapter, selected),
-                                      ),
-                                style: TextButton.styleFrom(
-                                  backgroundColor: panelSelectedColor(paper),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
+                            if (collectable)
+                              Flexible(
+                                child: TextButton(
+                                  onPressed: _saving
+                                      ? null
+                                      : () => unawaited(
+                                          _collect(chapter, selected),
+                                        ),
+                                  style: TextButton.styleFrom(
+                                    backgroundColor: panelSelectedColor(paper),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    widget.collectLabel,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
                                   ),
                                 ),
-                                child: Text(
-                                  widget.collectLabel,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  textAlign: TextAlign.center,
-                                ),
                               ),
-                            ),
                           ],
                         ),
                 ),
@@ -717,9 +771,9 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
               builder: (context, box) {
                 const pagePadding = EdgeInsets.symmetric(vertical: 12);
                 final scaler = MediaQuery.textScalerOf(context);
-                final statusHeight = widget.onCollect == null
-                    ? 0.0
-                    : math.max(22.0, scaler.scale(12) * 1.35 + 1);
+                final statusHeight = _canUnderline
+                    ? math.max(22.0, scaler.scale(12) * 1.35 + 1)
+                    : 0.0;
                 final footer = PaperLayout.minTarget + 22 + statusHeight;
                 final height = (box.maxHeight - footer - pagePadding.vertical)
                     .clamp(1.0, double.infinity);
@@ -842,12 +896,18 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
 
   @override
   Widget build(BuildContext context) {
-    final header = PaperPanelHeader(
+    final titleHeader = PaperPanelHeader(
       widget.title,
       backLabel: widget.backLabel,
       allowWritingReturn: false,
       canClose: !_saving,
     );
+    final header = widget.editionControls == null
+        ? titleHeader
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [titleHeader, widget.editionControls!(!_saving)],
+          );
     final reader = FutureBuilder<List<FullWorkChapter>>(
       future: _edition,
       builder: (context, snapshot) {

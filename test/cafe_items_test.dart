@@ -40,7 +40,7 @@ void main() {
               ),
           isTrue,
         );
-        expect(book.editionLabel, matches(r'^(한국어|영어|독일어) (원문|번역)$'));
+        expect(book.editionLabel, matches(r'^(한국어|영어|독일어) (원문|(?:자동 )?번역)$'));
       }
     },
   );

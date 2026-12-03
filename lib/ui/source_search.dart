@@ -250,7 +250,7 @@ Future<SourceSearchChoice?> showSourceSearch(
   ShelfWorldWork? initialWorldWork,
   bool forDesk = false,
   bool showCafeRoom = false,
-  bool originalShelf = false,
+  bool readOnlyShelf = false,
   String? catalogSelectionLabel,
 }) async {
   Widget screen(BuildContext context) => _SourceSearch(
@@ -262,7 +262,7 @@ Future<SourceSearchChoice?> showSourceSearch(
     initialWorldWork: initialWorldWork,
     forDesk: forDesk,
     showCafeRoom: forDesk && showCafeRoom,
-    originalShelf: originalShelf,
+    readOnlyShelf: readOnlyShelf,
     catalogSelectionLabel: catalogSelectionLabel,
   );
   final route = forDesk
@@ -271,6 +271,24 @@ Future<SourceSearchChoice?> showSourceSearch(
   final result = await Navigator.of(context).push(route);
   await route.completed;
   return result;
+}
+
+/// The browsing tab in the bookshelf. Its query and scroll live with the tab.
+class WorksShelf extends StatelessWidget {
+  const WorksShelf({super.key, required this.style, required this.intake});
+
+  final WritingStyle style;
+  final SourceIntake intake;
+
+  @override
+  Widget build(BuildContext context) => _SourceSearch(
+    style: style,
+    intake: intake,
+    forDesk: false,
+    showCafeRoom: false,
+    readOnlyShelf: true,
+    embeddedShelf: true,
+  );
 }
 
 class _SourceSearch extends StatefulWidget {
@@ -283,7 +301,8 @@ class _SourceSearch extends StatefulWidget {
     this.initialWorldWork,
     required this.forDesk,
     required this.showCafeRoom,
-    required this.originalShelf,
+    required this.readOnlyShelf,
+    this.embeddedShelf = false,
     this.catalogSelectionLabel,
   });
 
@@ -292,7 +311,7 @@ class _SourceSearch extends StatefulWidget {
   final CatalogTranscription? onCatalogTranscription, onCatalogSave;
   final WikisourceWork? initialWork;
   final ShelfWorldWork? initialWorldWork;
-  final bool forDesk, showCafeRoom, originalShelf;
+  final bool forDesk, showCafeRoom, readOnlyShelf, embeddedShelf;
   final String? catalogSelectionLabel;
 
   @override
@@ -353,7 +372,7 @@ class _SourceSearchState extends State<_SourceSearch> {
   bool get _choosingCatalog => widget.catalogSelectionLabel != null;
   bool get _readingCatalog =>
       (_choosingCatalog ||
-          widget.originalShelf ||
+          widget.readOnlyShelf ||
           widget.onCatalogSave != null) &&
       !_webSearch;
   ({WikisourceWork work, String? text, String error})? _catalogRetry;
@@ -612,9 +631,9 @@ class _SourceSearchState extends State<_SourceSearch> {
         author: novel.author,
         work: edition,
         editionControls: controls,
-        allowUnderline: widget.originalShelf,
-        backLabel: widget.originalShelf ? '원문 책장' : '읽던 대목으로 돌아가기',
-        onCollect: widget.originalShelf
+        allowUnderline: widget.readOnlyShelf,
+        backLabel: widget.readOnlyShelf ? '작품' : '읽던 대목으로 돌아가기',
+        onCollect: widget.readOnlyShelf
             ? null
             : save ??
                   (text, citation) async {
@@ -800,7 +819,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                               ),
                         child: const Text('원문만 담기'),
                       ),
-                    if (!widget.originalShelf)
+                    if (!widget.readOnlyShelf)
                       TextButton(
                         onPressed: _importing
                             ? null
@@ -838,13 +857,28 @@ class _SourceSearchState extends State<_SourceSearch> {
       outsideFullText: null,
       opensExternalEdition: work.readingNote,
     );
-    if (novel.fullWork case final fullWork? when widget.originalShelf) {
+    if (novel.fullWork case final fullWork? when widget.readOnlyShelf) {
       _catalogFocus.unfocus();
       _openFullWork(novel, fullWork);
+    } else if (widget.embeddedShelf) {
+      _catalogFocus.unfocus();
+      unawaited(_openShelfDetails(world: work));
     } else {
       _showNovel(novel);
     }
   }
+
+  Future<void> _openShelfDetails({
+    WikisourceWork? korean,
+    ShelfWorldWork? world,
+  }) => showSourceSearch(
+    context,
+    widget.style,
+    widget.intake,
+    initialWork: korean,
+    initialWorldWork: world,
+    readOnlyShelf: true,
+  );
 
   Widget _littlePrinceReading(_CatalogNovel novel) => ListView(
     padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
@@ -871,7 +905,7 @@ class _SourceSearchState extends State<_SourceSearch> {
 
   void _openCatalogWork(WikisourceWork work) {
     if (representativeKoreanPreview(work.pageId) != null ||
-        (widget.originalShelf && !work.prose)) {
+        (widget.readOnlyShelf && !work.prose)) {
       Future<List<String>?>? pending;
       Future<List<String>?> loadParagraphs() =>
           pending ??= _loadPreview(work).then((result) {
@@ -893,9 +927,12 @@ class _SourceSearchState extends State<_SourceSearch> {
               : representativeKoreanPassages(work.pageId, paragraphs);
         },
       );
-      if (novel.fullWork case final fullWork? when widget.originalShelf) {
+      if (novel.fullWork case final fullWork? when widget.readOnlyShelf) {
         _catalogFocus.unfocus();
         _openFullWork(novel, fullWork);
+      } else if (widget.embeddedShelf) {
+        _catalogFocus.unfocus();
+        unawaited(_openShelfDetails(korean: work));
       } else {
         _showNovel(novel);
       }
@@ -1070,7 +1107,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                 ),
               ),
             ),
-            if (!widget.originalShelf)
+            if (!widget.readOnlyShelf)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
                 child: Column(
@@ -1286,7 +1323,7 @@ class _SourceSearchState extends State<_SourceSearch> {
       ...koreanWorks.where((work) => matches(work.title, work.author)),
       ...worldWorks.where((work) => matches(work.title, work.author)),
     ];
-    final shelfEntries = widget.originalShelf && genre == null && query.isEmpty
+    final shelfEntries = widget.readOnlyShelf && genre == null && query.isEmpty
         ? _bookshelfOrder(entries)
         : entries;
 
@@ -1323,32 +1360,36 @@ class _SourceSearchState extends State<_SourceSearch> {
                   onSelected: updateQuery,
                 ),
                 const SizedBox(height: 6),
-                PaperActionBar(
-                  children: [
-                    for (final filter in [null, ..._ShelfGenre.values])
-                      ChoiceChip(
-                        label: Text(filter?.label ?? '전체'),
-                        selected: genre == filter,
-                        showCheckmark: false,
-                        selectedColor: brandInk,
-                        backgroundColor: Colors.transparent,
-                        side: BorderSide(
-                          color: genre == filter ? brandInk : line,
+                TextFieldTapRegion(
+                  child: PaperActionBar(
+                    children: [
+                      for (final filter in [null, ..._ShelfGenre.values])
+                        ChoiceChip(
+                          label: Text(filter?.label ?? '전체'),
+                          selected: genre == filter,
+                          showCheckmark: false,
+                          selectedColor: brandInk,
+                          backgroundColor: Colors.transparent,
+                          side: BorderSide(
+                            color: genre == filter ? brandInk : line,
+                          ),
+                          labelPadding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                          ),
+                          labelStyle: TextStyle(
+                            color: genre == filter ? Colors.white : brandInk,
+                          ),
+                          materialTapTargetSize: MaterialTapTargetSize.padded,
+                          onSelected: _importing
+                              ? null
+                              : (_) {
+                                  _catalogFocus.unfocus();
+                                  _resetCatalogScroll();
+                                  setState(() => _catalogGenre = filter);
+                                },
                         ),
-                        labelPadding: const EdgeInsets.symmetric(horizontal: 5),
-                        labelStyle: TextStyle(
-                          color: genre == filter ? Colors.white : brandInk,
-                        ),
-                        materialTapTargetSize: MaterialTapTargetSize.padded,
-                        onSelected: _importing
-                            ? null
-                            : (_) {
-                                _catalogFocus.unfocus();
-                                _resetCatalogScroll();
-                                setState(() => _catalogGenre = filter);
-                              },
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -1375,7 +1416,7 @@ class _SourceSearchState extends State<_SourceSearch> {
               ),
             ),
           )
-        else if (widget.originalShelf)
+        else if (widget.readOnlyShelf)
           CatalogBookshelf(
             books: [
               for (final entry in shelfEntries)
@@ -1385,6 +1426,16 @@ class _SourceSearchState extends State<_SourceSearch> {
                     title: work.title,
                     author: work.author,
                     editions: _worldShelfEditions(work),
+                    artwork: switch (work.key) {
+                      'world-happy-prince' =>
+                        'assets/images/spine-swallow.webp',
+                      'shorts-novel-secret-garden' =>
+                        'assets/images/spine-garden-door.webp',
+                      'world-last-leaf' => 'assets/images/spine-ivy-leaf.webp',
+                      'world-treasure-island' =>
+                        'assets/images/spine-sailboat.webp',
+                      _ => null,
+                    },
                     coverIndex: representativeWorldWorks.indexOf(work),
                     onTap: _importing ? null : () => _openWorldWork(work),
                   ),
@@ -1393,6 +1444,12 @@ class _SourceSearchState extends State<_SourceSearch> {
                     title: work.title,
                     author: work.author,
                     editions: '한국어 원문',
+                    artwork: switch (work.pageId) {
+                      1866 => 'assets/images/spine-counting-stars.webp',
+                      1508 => 'assets/images/spine-azalea.webp',
+                      1923 => 'assets/images/spine-camellia.webp',
+                      _ => null,
+                    },
                     coverIndex: representativeKoreanWorks.indexOf(work),
                     onTap: _importing ? null : () => _selectCatalogWork(work),
                   ),
@@ -1449,15 +1506,36 @@ class _SourceSearchState extends State<_SourceSearch> {
   }
 
   List<Object> _bookshelfOrder(List<Object> entries) {
-    final korean = entries.whereType<WikisourceWork>();
-    final groups = [
-      korean.where((work) => !work.prose),
-      korean.where((work) => work.prose),
-      entries.whereType<ShelfWorldWork>(),
+    const firstShelves = <Object>[
+      1515,
+      1866,
+      1861,
+      1508,
+      1879,
+      3669,
+      1923,
+      2036,
+      1370,
+      2370,
+      2369,
+      2584,
+      'world-happy-prince',
+      'shorts-novel-secret-garden',
+      'world-last-leaf',
+      'world-treasure-island',
+      'world-jane-eyre',
+      'world-the-little-prince',
     ];
+    final remaining = {
+      for (final entry in entries)
+        (entry is WikisourceWork
+                ? entry.pageId
+                : (entry as ShelfWorldWork).key):
+            entry,
+    };
     return [
-      for (final group in groups) ...group.take(3),
-      for (final group in groups) ...group.skip(3),
+      for (final key in firstShelves) ?remaining.remove(key),
+      ...remaining.values,
     ];
   }
 
@@ -1511,6 +1589,8 @@ class _SourceSearchState extends State<_SourceSearch> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.embeddedShelf) return _catalog();
+
     final searched = _searched;
     final selected = _selected;
     final novel = _novel;
@@ -1531,8 +1611,8 @@ class _SourceSearchState extends State<_SourceSearch> {
         : selected == null
         ? (widget.forDesk
               ? _shelfTitle
-              : widget.originalShelf
-              ? '원문 책장'
+              : widget.readOnlyShelf
+              ? '작품'
               : _choosingCatalog
               ? '작품 둘러보기'
               : '원문 찾기')
@@ -1562,11 +1642,11 @@ class _SourceSearchState extends State<_SourceSearch> {
                       ? '검색 결과'
                       : widget.forDesk
                       ? _shelfTitle
-                      : widget.originalShelf
-                      ? '원문 책장'
+                      : widget.readOnlyShelf
+                      ? '작품'
                       : '작품 목록')
-                : widget.originalShelf
-                ? '책장'
+                : widget.readOnlyShelf
+                ? '작품'
                 : null,
             enabled: !_importing,
             onPressed: hasResultsParent ? backToResults : null,
@@ -1581,7 +1661,7 @@ class _SourceSearchState extends State<_SourceSearch> {
           ),
           if (!widget.forDesk &&
               !_choosingCatalog &&
-              !widget.originalShelf &&
+              !widget.readOnlyShelf &&
               widget.onCatalogSave == null)
             PaperWritingReturn(enabled: !_importing, force: atDetails),
         ],
@@ -1618,7 +1698,7 @@ class _SourceSearchState extends State<_SourceSearch> {
               else ...[
                 if (!widget.forDesk &&
                     !_choosingCatalog &&
-                    !widget.originalShelf)
+                    !widget.readOnlyShelf)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: PaperActionBar(

@@ -2,14 +2,16 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../data/book_detail_style.dart';
 import 'bookshelf.dart';
-import 'paper.dart';
+import 'paper_layout.dart';
 
 typedef CatalogShelfBook = ({
   Key key,
   String title,
   String author,
   String editions,
+  String? artwork,
   int coverIndex,
   VoidCallback? onTap,
 });
@@ -26,15 +28,14 @@ class CatalogBookshelf extends StatelessWidget {
     builder: (context, constraints) {
       final available = constraints.crossAxisExtent;
       final shelfWidth = (available - 28).clamp(0.0, 490.0);
-      final largeText = MediaQuery.textScalerOf(context).scale(14) > 18;
-      final columns = available < 240
-          ? 1
-          : available < 320 || largeText
-          ? 2
-          : 3;
-      const gap = 8.0;
-      final coverWidth = ((shelfWidth - 40 - gap * (columns - 1)) / columns)
-          .clamp(0.0, 134.0);
+      final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+      const gap = 5.0;
+      const sidePadding = 12.0;
+      final inside = math.max(0.0, shelfWidth - 2 * sidePadding);
+      final minimumWidth = PaperLayout.minTarget * math.max(1.0, textScale);
+      final columns = ((inside + gap) ~/ (minimumWidth + gap)).clamp(1, 6);
+      final width = math.min(84.0, (inside - gap * (columns - 1)) / columns);
+      final height = 142 + 35 * (textScale - 1).clamp(0.0, 1.0);
       return SliverList.builder(
         itemCount: (books.length + columns - 1) ~/ columns,
         itemBuilder: (context, row) {
@@ -48,13 +49,18 @@ class CatalogBookshelf extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 14),
                 child: WalnutShelf(
                   key: ValueKey('catalog-shelf-row-$row'),
-                  minimumHeight: coverWidth * 1.36 + 15,
+                  minimumHeight: height + 15,
                   inCabinet: false,
+                  sidePadding: sidePadding,
                   child: Row(
                     children: [
                       for (var index = first; index < last; index++) ...[
                         if (index > first) const SizedBox(width: gap),
-                        _CatalogCover(book: books[index], width: coverWidth),
+                        _CatalogSpine(
+                          book: books[index],
+                          width: width,
+                          height: height,
+                        ),
                       ],
                     ],
                   ),
@@ -68,11 +74,15 @@ class CatalogBookshelf extends StatelessWidget {
   );
 }
 
-class _CatalogCover extends StatelessWidget {
-  const _CatalogCover({required this.book, required this.width});
+class _CatalogSpine extends StatelessWidget {
+  const _CatalogSpine({
+    required this.book,
+    required this.width,
+    required this.height,
+  });
 
   final CatalogShelfBook book;
-  final double width;
+  final double width, height;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -82,22 +92,27 @@ class _CatalogCover extends StatelessWidget {
     enabled: book.onTap != null,
     onTap: book.onTap,
     excludeSemantics: true,
-    child: Tooltip(
-      message: '${book.title} · ${book.author}\n${book.editions}',
-      excludeFromSemantics: true,
-      child: InkWell(
-        key: book.key,
-        onTap: book.onTap,
-        borderRadius: BorderRadius.circular(4),
-        child: Transform.translate(
-          offset: Offset(0, width * .035),
-          transformHitTests: false,
-          child: BookCover(
+    child: TextFieldTapRegion(
+      child: Tooltip(
+        message: '${book.title} · ${book.author}\n${book.editions}',
+        excludeFromSemantics: true,
+        child: InkWell(
+          key: book.key,
+          onTap: book.onTap,
+          borderRadius: BorderRadius.circular(4),
+          child: ShelfBookSpine(
             title: book.title,
             variant: book.coverIndex,
             width: width,
-            minimumTitleSize: 13,
-            materialPreview: true,
+            height: height,
+            compactTitle: true,
+            vertical: true,
+            active: false,
+            details: const BookDetailsStyle(),
+            artwork: switch (book.artwork) {
+              final path? => Image.asset(path, excludeFromSemantics: true),
+              null => null,
+            },
           ),
         ),
       ),

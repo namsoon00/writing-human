@@ -31,7 +31,7 @@ class CollectionSheet extends StatefulWidget {
     this.onBookOriginals,
     this.onSettings,
     this.onCafe,
-    this.onOriginalShelf,
+    this.worksShelf,
     this.dailySlip,
   });
   final LibraryController controller;
@@ -40,7 +40,8 @@ class CollectionSheet extends StatefulWidget {
   final ValueChanged<Book> onResumeBook;
   final ValueChanged<String> onNewWriting;
   final VoidCallback onNewBook;
-  final VoidCallback? onSettings, onOriginalShelf;
+  final VoidCallback? onSettings;
+  final Widget? worksShelf;
   final Future<void> Function()? onCafe;
   final Widget? dailySlip;
   final ValueChanged<Passage>? onPassage;
@@ -52,6 +53,7 @@ class CollectionSheet extends StatefulWidget {
 
 class _CollectionSheetState extends State<CollectionSheet> {
   bool showSearch = false;
+  bool showWorks = false;
   bool openingCafe = false;
 
   Future<void> _openCafe() async {
@@ -527,6 +529,8 @@ class _CollectionSheetState extends State<CollectionSheet> {
       final paperIndex = book?.paperIndex ?? c.library.style.paperIndex;
       final bookPaper = paperColors[paperIndex];
       final topLevel = bookId == null;
+      final worksShelf = topLevel ? widget.worksShelf : null;
+      final worksSelected = worksShelf != null && showWorks;
       PaperNavigationScope.maybeOf(
         context,
       )?.name(context, topLevel ? '책장' : '목차');
@@ -548,68 +552,8 @@ class _CollectionSheetState extends State<CollectionSheet> {
           ? const <WritingPage>[]
           : c.library.volumePages(bookId: book.id);
       final summary = '${records.length}편 · ${volume.length}쪽';
-      final sheet = Column(
+      final personalShelf = Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-            child: PaperHeaderRow(
-              children: [
-                const PaperBackButton(),
-                if (topLevel) ...[
-                  if (!showSearch)
-                    IconButton(
-                      tooltip: '책장 정리',
-                      onPressed: () => showShelfOrganizer(context, c),
-                      icon: const Icon(
-                        CupertinoIcons.slider_horizontal_3,
-                        size: 19,
-                      ),
-                    ),
-                  const Expanded(child: PaperPanelTitle('책장')),
-                  if (!showSearch && widget.onSettings != null)
-                    IconButton(
-                      tooltip: '설정',
-                      onPressed: widget.onSettings,
-                      icon: const Icon(CupertinoIcons.gear, size: 20),
-                    ),
-                ] else if (book != null) ...[
-                  const Spacer(),
-                  if (showSearch)
-                    IconButton(
-                      tooltip: '이 책에서 찾기 닫기',
-                      onPressed: _toggleSearch,
-                      icon: const Icon(CupertinoIcons.xmark_circle, size: 19),
-                    )
-                  else ...[
-                    if (widget.onBookOriginals != null)
-                      TextButton.icon(
-                        onPressed: () => widget.onBookOriginals!(book),
-                        icon: const Icon(CupertinoIcons.quote_bubble, size: 16),
-                        label: const Text('원문'),
-                      ),
-                    _bookMenu(book, summary, canSearch),
-                  ],
-                ],
-                if (topLevel && canSearch)
-                  IconButton(
-                    tooltip: showSearch ? '$searchLabel 닫기' : searchLabel,
-                    onPressed: _toggleSearch,
-                    icon: Icon(
-                      showSearch
-                          ? CupertinoIcons.xmark_circle
-                          : CupertinoIcons.search,
-                      size: 19,
-                    ),
-                  ),
-                if (!volume.any((p) => p.id == c.library.activePageId))
-                  const PaperWritingReturn(),
-              ],
-            ),
-          ),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 24),
-            child: Divider(height: 1),
-          ),
           if (topLevel && !showSearch)
             Padding(
               padding: const EdgeInsets.symmetric(
@@ -622,11 +566,6 @@ class _CollectionSheetState extends State<CollectionSheet> {
                   label: const Text('새 책'),
                 ),
                 children: [
-                  if (widget.onOriginalShelf case final openShelf?)
-                    TextButton(
-                      onPressed: openShelf,
-                      child: const Text('원문 책장'),
-                    ),
                   if (widget.onCafe != null)
                     TextButton.icon(
                       key: const ValueKey('open-cafe'),
@@ -694,13 +633,108 @@ class _CollectionSheetState extends State<CollectionSheet> {
                             count: results.length,
                             builder: (_, i) => _passageTile(results[i]),
                           ),
-                    onOpen: widget.onResumeBook,
+                    onOpen: (book) {
+                      if (!showWorks) widget.onResumeBook(book);
+                    },
                   )
                 : searching
                 ? _results(results)
                 : book == null
                 ? const SizedBox.shrink()
                 : _contents(records, volume, book, summary),
+          ),
+        ],
+      );
+      final sheet = Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+            child: PaperHeaderRow(
+              children: [
+                const PaperBackButton(),
+                if (topLevel) ...[
+                  if (!showSearch && !worksSelected)
+                    IconButton(
+                      tooltip: '책장 정리',
+                      onPressed: () => showShelfOrganizer(context, c),
+                      icon: const Icon(
+                        CupertinoIcons.slider_horizontal_3,
+                        size: 19,
+                      ),
+                    ),
+                  const Expanded(child: PaperPanelTitle('책장')),
+                  if (!showSearch &&
+                      !worksSelected &&
+                      widget.onSettings != null)
+                    IconButton(
+                      tooltip: '설정',
+                      onPressed: widget.onSettings,
+                      icon: const Icon(CupertinoIcons.gear, size: 20),
+                    ),
+                ] else if (book != null) ...[
+                  const Spacer(),
+                  if (showSearch)
+                    IconButton(
+                      tooltip: '이 책에서 찾기 닫기',
+                      onPressed: _toggleSearch,
+                      icon: const Icon(CupertinoIcons.xmark_circle, size: 19),
+                    )
+                  else ...[
+                    if (widget.onBookOriginals != null)
+                      TextButton.icon(
+                        onPressed: () => widget.onBookOriginals!(book),
+                        icon: const Icon(CupertinoIcons.quote_bubble, size: 16),
+                        label: const Text('원문'),
+                      ),
+                    _bookMenu(book, summary, canSearch),
+                  ],
+                ],
+                if (topLevel && canSearch && !worksSelected)
+                  IconButton(
+                    tooltip: showSearch ? '$searchLabel 닫기' : searchLabel,
+                    onPressed: _toggleSearch,
+                    icon: Icon(
+                      showSearch
+                          ? CupertinoIcons.xmark_circle
+                          : CupertinoIcons.search,
+                      size: 19,
+                    ),
+                  ),
+                if (!volume.any((p) => p.id == c.library.activePageId))
+                  const PaperWritingReturn(),
+              ],
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 24),
+            child: Divider(height: 1),
+          ),
+          if (worksShelf != null)
+            _BookshelfTabs(
+              worksSelected: worksSelected,
+              onSelect: (works) {
+                if (showWorks == works) return;
+                FocusScope.of(context).unfocus();
+                setState(() => showWorks = works);
+              },
+            ),
+          Expanded(
+            child: worksShelf == null
+                ? personalShelf
+                : IndexedStack(
+                    index: worksSelected ? 1 : 0,
+                    sizing: StackFit.expand,
+                    children: [
+                      ExcludeFocus(
+                        excluding: worksSelected,
+                        child: personalShelf,
+                      ),
+                      ExcludeFocus(
+                        excluding: !worksSelected,
+                        child: worksShelf,
+                      ),
+                    ],
+                  ),
           ),
           if (c.saveError != null)
             TextButton(
@@ -783,4 +817,58 @@ class _LeaderDots extends CustomPainter {
 
   @override
   bool shouldRepaint(_LeaderDots oldDelegate) => false;
+}
+
+class _BookshelfTabs extends StatelessWidget {
+  const _BookshelfTabs({required this.worksSelected, required this.onSelect});
+
+  final bool worksSelected;
+  final ValueChanged<bool> onSelect;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.all(color: line),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Row(
+        children: [
+          for (final (label, works) in [('내 책', false), ('작품', true)])
+            Expanded(
+              child: Semantics(
+                selected: worksSelected == works,
+                child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(
+                    border: worksSelected == works
+                        ? const Border(
+                            bottom: BorderSide(color: brandInk, width: 2),
+                          )
+                        : null,
+                  ),
+                  child: TextButton(
+                    key: ValueKey(
+                      works ? 'bookshelf-works-tab' : 'bookshelf-notes-tab',
+                    ),
+                    onPressed: () => onSelect(works),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, PaperLayout.minTarget),
+                      backgroundColor: worksSelected == works
+                          ? brandInk.withValues(alpha: .10)
+                          : Colors.transparent,
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(4)),
+                      ),
+                    ),
+                    child: Text(label),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
 }

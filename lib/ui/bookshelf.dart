@@ -374,7 +374,7 @@ class _BookshelfState extends State<Bookshelf>
               transformHitTests: false,
               child: cover(item.width),
             ),
-            ShelfDisplay.spine || ShelfDisplay.stack => _ShelfSpine(
+            ShelfDisplay.spine || ShelfDisplay.stack => ShelfBookSpine(
               title: book.title,
               width: item.width,
               height: item.display == ShelfDisplay.spine
@@ -520,8 +520,9 @@ typedef _BookPull = ({String id, Rect source, Rect destination, Widget tile});
 
 typedef _ShelfItem = ({List<String> ids, ShelfDisplay display, double width});
 
-class _ShelfSpine extends StatelessWidget {
-  const _ShelfSpine({
+class ShelfBookSpine extends StatelessWidget {
+  const ShelfBookSpine({
+    super.key,
     required this.title,
     required this.width,
     required this.height,
@@ -529,6 +530,8 @@ class _ShelfSpine extends StatelessWidget {
     required this.variant,
     required this.details,
     required this.active,
+    this.artwork,
+    this.compactTitle = false,
   });
 
   final String title;
@@ -536,6 +539,8 @@ class _ShelfSpine extends StatelessWidget {
   final bool vertical, active;
   final int variant;
   final BookDetailsStyle details;
+  final Widget? artwork;
+  final bool compactTitle;
 
   @override
   Widget build(BuildContext context) {
@@ -543,11 +548,31 @@ class _ShelfSpine extends StatelessWidget {
       (letter) => letter.trim().isNotEmpty,
     );
     final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
-    final visibleLetters = math.max(1, (height - 24) ~/ (15 * scale));
+    final artSize = math.min(26.0, width * .54);
+    final showArtwork =
+        artwork != null &&
+        letters.length <= (height - artSize - 25) ~/ (15 * scale);
+    final artInset = showArtwork ? artSize + 10 : 0.0;
+    final visibleLetters = math.max(
+      1,
+      (height - 24 - artInset) ~/ (15 * scale),
+    );
+    final lettersPerLine = math.max(1, (width - 10) ~/ (13 * scale));
+    final lines = compactTitle && letters.length > visibleLetters
+        ? [
+            for (final word in title.trim().split(RegExp(r'\s+')))
+              for (
+                var start = 0;
+                start < word.characters.length;
+                start += lettersPerLine
+              )
+                word.characters.skip(start).take(lettersPerLine).toString(),
+          ]
+        : letters;
     final text = vertical
         ? [
-            ...letters.take(visibleLetters),
-            if (letters.length > visibleLetters) '⋮',
+            ...lines.take(visibleLetters),
+            if (lines.length > visibleLetters) '⋮',
           ].join('\n')
         : title;
     return SizedBox(
@@ -588,7 +613,12 @@ class _ShelfSpine extends StatelessWidget {
               ),
               Center(
                 child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: vertical ? 3 : 10),
+                  padding: EdgeInsets.fromLTRB(
+                    vertical ? 3 : 10,
+                    0,
+                    vertical ? 3 : 10,
+                    artInset,
+                  ),
                   child: Text(
                     text,
                     textAlign: TextAlign.center,
@@ -603,6 +633,14 @@ class _ShelfSpine extends StatelessWidget {
                   ),
                 ),
               ),
+              if (showArtwork)
+                Positioned(
+                  bottom: 7,
+                  left: (width - artSize) / 2,
+                  width: artSize,
+                  height: artSize,
+                  child: artwork!,
+                ),
               if (active)
                 Positioned(
                   top: 0,
@@ -708,8 +746,10 @@ class WalnutShelf extends StatelessWidget {
     required this.minimumHeight,
     required this.child,
     required this.inCabinet,
+    this.sidePadding = 20,
   });
   final double minimumHeight;
+  final double sidePadding;
   final Widget child;
   final bool inCabinet;
 
@@ -721,7 +761,7 @@ class WalnutShelf extends StatelessWidget {
         child: Align(
           alignment: Alignment.bottomCenter,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 15, 20, 0),
+            padding: EdgeInsets.fromLTRB(sidePadding, 15, sidePadding, 0),
             child: child,
           ),
         ),

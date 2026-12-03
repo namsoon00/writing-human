@@ -536,11 +536,10 @@ class BookCover extends StatelessWidget {
     this.pageCount = 0,
     this.back = false,
     this.materialPreview = false,
-    this.minimumTitleSize = 0,
     this.details = const BookDetailsStyle(),
   });
   final String title;
-  final double width, minimumTitleSize;
+  final double width;
   final int variant, pageCount;
   final bool bookmarked, back, materialPreview;
   final BookDetailsStyle details;
@@ -673,7 +672,7 @@ class BookCover extends StatelessWidget {
                       fontFamilyFallback: appFontFallback,
                       fontWeight: FontWeight.w700,
                       color: light ? ink : const Color(0xffefdbad),
-                      fontSize: math.max(width * .125, minimumTitleSize),
+                      fontSize: width * .125,
                       height: 1.34,
                     ),
                   ),

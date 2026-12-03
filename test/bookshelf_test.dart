@@ -6,7 +6,8 @@ import 'package:writing_human/data/library_controller.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/main.dart';
 import 'package:writing_human/ui/book_details.dart';
-import 'package:writing_human/ui/bookshelf.dart' show WalnutShelf;
+import 'package:writing_human/ui/bookshelf.dart'
+    show ShelfBookSpine, WalnutShelf;
 import 'package:writing_human/ui/paper.dart' show BookCover;
 
 import 'widget_test.dart' show MemoryStore;
@@ -15,6 +16,8 @@ void main() {
   final collection = find.byKey(const ValueKey('open-bookshelf'));
   final editor = find.byKey(const ValueKey('page-text'));
   final contentsEntry = find.byKey(const ValueKey('open-book-contents'));
+  final worksTab = find.byKey(const ValueKey('bookshelf-works-tab'));
+  final notesTab = find.byKey(const ValueKey('bookshelf-notes-tab'));
   Finder cover(String id) => find.byKey(ValueKey('shelf-book-$id'));
   final scroll = find.descendant(
     of: find.byKey(const ValueKey('bookshelf-scroll')),
@@ -47,68 +50,106 @@ void main() {
     expect(paragraph, findsOneWidget);
   }
 
-  testWidgets(
-    'The original bookshelf opens both editions and returns to my shelf',
-    (tester) async {
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(390, 844);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      addTearDown(tester.view.resetPhysicalSize);
-      final store = MemoryStore()
-        ..data = const Library(
-          books: [Book(id: 'my-book', title: '내 기록')],
-          records: [WritingRecord(id: 'r', bookId: 'my-book', title: '쓰던 글')],
-          pages: [WritingPage(id: 'p', recordId: 'r', number: 1, text: '쓰던 글')],
-          activePageId: 'p',
-          writing: true,
-        );
-      await tester.pumpWidget(WritingHumanApp(store: store));
-      await tester.pumpAndSettle();
-      await shelf(tester);
-      final writes = store.writes;
-      await tester.tap(find.widgetWithText(TextButton, '원문 책장'));
-      await tester.pumpAndSettle();
+  testWidgets('The works tab preserves its shelf, search and both editions', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final store = MemoryStore()
+      ..data = const Library(
+        books: [Book(id: 'my-book', title: '내 기록')],
+        records: [WritingRecord(id: 'r', bookId: 'my-book', title: '쓰던 글')],
+        pages: [WritingPage(id: 'p', recordId: 'r', number: 1, text: '쓰던 글')],
+        activePageId: 'p',
+        writing: true,
+      );
+    await tester.pumpWidget(WritingHumanApp(store: store));
+    await tester.pumpAndSettle();
+    await shelf(tester);
+    final writes = store.writes;
+    final route = ModalRoute.of(tester.element(worksTab));
+    await tester.tap(worksTab);
+    await tester.pumpAndSettle();
 
-      final firstShelf = find.byKey(const ValueKey('catalog-shelf-row-0'));
-      expect(tester.widget(firstShelf), isA<WalnutShelf>());
-      expect(
-        find.descendant(of: firstShelf, matching: find.byType(BookCover)),
-        findsNWidgets(3),
-      );
-      await tester.tap(find.widgetWithText(ChoiceChip, '세계문학'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('wikisource-work-1515')), findsNothing);
-      final query = find.byKey(const ValueKey('source-catalog-query'));
-      await tester.enterText(query, '행복한 왕자');
-      await tester.pumpAndSettle();
-      await openEdition(
-        tester,
-        find.byKey(const ValueKey('world-happy-prince')),
-        '도시 높은 곳',
-      );
-      expect(find.text('구절 긋기'), findsOneWidget);
-      await openEdition(
-        tester,
-        find.widgetWithText(ChoiceChip, '영어 원문'),
-        'High above the city',
-      );
+    final firstShelf = find.byKey(const ValueKey('catalog-shelf-row-0'));
+    expect(tester.widget(firstShelf), isA<WalnutShelf>());
+    expect(
+      find.descendant(of: firstShelf, matching: find.byType(ShelfBookSpine)),
+      findsNWidgets(6),
+    );
+    expect(ModalRoute.of(tester.element(worksTab)), same(route));
+    expect(find.byTooltip('책장 정리'), findsNothing);
+    expect(
+      find.descendant(
+        of: firstShelf,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Image &&
+              widget.image is AssetImage &&
+              (widget.image as AssetImage).assetName ==
+                  'assets/images/spine-counting-stars.webp',
+        ),
+      ),
+      findsOneWidget,
+    );
+    final catalog = find.byKey(const PageStorageKey('source-catalog-list'));
+    await tester.drag(catalog, const Offset(0, -240));
+    await tester.pumpAndSettle();
+    final position = tester.widget<CustomScrollView>(catalog).controller!;
+    final priorScroll = position.offset;
+    expect(priorScroll, greaterThan(0));
+    await tester.tap(notesTab);
+    await tester.pumpAndSettle();
+    expect(cover('my-book'), findsOneWidget);
+    await tester.tap(worksTab);
+    await tester.pumpAndSettle();
+    expect(position.offset, priorScroll);
+    position.jumpTo(0);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, '세계문학'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('wikisource-work-1515')), findsNothing);
+    final query = find.byKey(const ValueKey('source-catalog-query'));
+    await tester.enterText(query, '행복한 왕자');
+    await tester.pumpAndSettle();
+    await openEdition(
+      tester,
+      find.byKey(const ValueKey('world-happy-prince')),
+      '도시 높은 곳',
+    );
+    expect(find.text('구절 긋기'), findsOneWidget);
+    await openEdition(
+      tester,
+      find.widgetWithText(ChoiceChip, '영어 원문'),
+      'High above the city',
+    );
 
-      await tester.tap(find.byTooltip('원문 책장'));
-      await tester.pumpAndSettle();
-      expect(tester.widget<TextField>(query).controller?.text, '행복한 왕자');
-      expect(
-        tester
-            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '세계문학'))
-            .selected,
-        isTrue,
-      );
-      await tester.tap(find.byTooltip('책장'));
-      await tester.pumpAndSettle();
-      expect(cover('my-book'), findsOneWidget);
-      expect(store.data.activePageId, 'p');
-      expect(store.writes, writes);
-    },
-  );
+    await tester.tap(find.byTooltip('작품'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(query).controller?.text, '행복한 왕자');
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '세계문학'))
+          .selected,
+      isTrue,
+    );
+    await tester.enterText(query, '어린 왕자');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('world-the-little-prince')));
+    await tester.pumpAndSettle();
+    expect(find.text('한국어판 소장 정보'), findsOneWidget);
+    expect(worksTab, findsNothing);
+    await tester.tap(find.byTooltip('작품'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(query).controller!.text, '어린 왕자');
+    await tester.tap(notesTab);
+    await tester.pumpAndSettle();
+    expect(cover('my-book'), findsOneWidget);
+    expect(store.data.activePageId, 'p');
+    expect(store.writes, writes);
+  });
 
   testWidgets('The narrow original shelf opens poems in the resizable reader', (
     tester,
@@ -122,12 +163,12 @@ void main() {
     await tester.pumpWidget(WritingHumanApp(store: MemoryStore()));
     await tester.pumpAndSettle();
     await shelf(tester);
-    await tester.tap(find.widgetWithText(TextButton, '원문 책장'));
+    await tester.tap(worksTab);
     await tester.pumpAndSettle();
     final firstShelf = find.byKey(const ValueKey('catalog-shelf-row-0'));
     expect(
-      find.descendant(of: firstShelf, matching: find.byType(BookCover)),
-      findsNWidgets(2),
+      find.descendant(of: firstShelf, matching: find.byType(ShelfBookSpine)),
+      findsNWidgets(3),
     );
     await tester.enterText(
       find.byKey(const ValueKey('source-catalog-query')),

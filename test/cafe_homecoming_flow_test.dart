@@ -503,6 +503,12 @@ void main() {
   testWidgets('the cafe button responds while opening one saved room', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final semantics = tester.ensureSemantics();
+    addTearDown(semantics.dispose);
     final store = _SlowCafeStore();
     await store.save(const Library());
     await tester.pumpWidget(WritingHumanApp(store: store));
@@ -522,8 +528,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(CafeScene), findsOneWidget);
     expect(find.byKey(_beginKey), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('cafe-read-desk-original')));
+    final cafe = find.byType(CafeScene);
+    final desk = tester.widget<CafeScene>(cafe).controller;
+    final print = desk.world
+        .facesForObject('ritual.window.today')
+        .firstWhere((face) => face.part == 'ritual.print');
+    final position = CafeRenderer.project(
+      print.center,
+      desk.viewCamera,
+      tester.getSize(cafe),
+    )!;
+    final read = find.byKey(const ValueKey('cafe-read-desk-original'));
+    expect(find.text('원문 읽기'), findsNothing);
+    expect(find.bySemanticsLabel('원문 읽기'), findsOneWidget);
+    expect(tester.getSemantics(read).getSemanticsData().label, '원문 읽기');
+    expect(tester.getSize(read).height, greaterThanOrEqualTo(48));
+    expect(
+      tester.getRect(read).contains(tester.getTopLeft(cafe) + position),
+      isTrue,
+    );
+    await tester.tapAt(tester.getTopLeft(cafe) + position);
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('cafe-reading-original')), findsOneWidget);
+    expect((await store.load()).pages, isEmpty);
     final firstWrite = find.byKey(const ValueKey('cafe-reading-write'));
     expect(
       find.descendant(of: firstWrite, matching: find.text('책 만들고 필사하기')),

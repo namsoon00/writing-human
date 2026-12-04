@@ -46,7 +46,7 @@ class CafeScene extends StatefulWidget {
     this.deskSource,
     this.deskWriting = '',
     this.deskAction,
-    this.deskReadAction,
+    this.onReadDeskSource,
     this.showWritingMarker = true,
     this.onRenderTiming,
     this.cacheGeometry = true,
@@ -61,7 +61,8 @@ class CafeScene extends StatefulWidget {
   final DateTime Function() clock;
   final ({String title, String text, String citation})? deskSource;
   final String deskWriting;
-  final Widget? deskAction, deskReadAction;
+  final Widget? deskAction;
+  final VoidCallback? onReadDeskSource;
   final bool showWritingMarker;
   final CafeViewController controller;
   final bool interactive;
@@ -419,7 +420,7 @@ class _CafeSceneState extends State<CafeScene>
           drawing,
           widget.deskSource!.title,
           const Offset(54, 46),
-          width: 660,
+          width: 535,
           size: 46,
           lines: 1,
           color: brandInk,
@@ -432,6 +433,21 @@ class _CafeSceneState extends State<CafeScene>
           size: 62,
           lines: 3,
           color: const Color(0xff2a1e15),
+        );
+        final expand = Path()
+          ..moveTo(617, 99)
+          ..lineTo(687, 39)
+          ..moveTo(633, 39)
+          ..lineTo(687, 39)
+          ..lineTo(687, 91);
+        drawing.drawPath(
+          expand,
+          Paint()
+            ..color = brandInk
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 13
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round,
         );
         continue;
       }
@@ -1018,7 +1034,8 @@ class _CafeSceneState extends State<CafeScene>
 
   List<Widget> _itemEdgeSemantics(List<CafeItemEdge> edges) => [
     for (final edge in edges)
-      if (edge.action case final String id)
+      if (edge.action case final String id
+          when id != 'ritual.window.today' || widget.deskSource == null)
         Positioned(
           left: edge.anchor.dx - 20,
           top: edge.anchor.dy - 20,
@@ -1110,35 +1127,25 @@ class _CafeSceneState extends State<CafeScene>
     );
   }
 
-  Widget _deskSourceButton(Size size, CafeCamera camera, Widget child) {
-    final safe = MediaQuery.paddingOf(context);
-    final scaler = MediaQuery.textScalerOf(context);
-    final width = math.min(
-      scaler.scale(72).clamp(106.0, 176.0),
-      math.max(1.0, size.width - safe.horizontal - 24),
-    );
-    final card = widget.controller.world.objects['ritual.window.today'];
-    final point = card == null
-        ? null
-        : CafeRenderer.project(
-            card.pivot + const CafePoint(-.025, .125, 0),
-            camera,
-            size,
-          );
-    final anchor = point != null && (Offset.zero & size).contains(point)
-        ? point
-        : Offset(size.width / 2, size.height * .42);
-    final minLeft = safe.left + 12;
-    final maxLeft = math.max(minLeft, size.width - safe.right - width - 12);
-    final maxTop = math.max(safe.top, size.height - safe.bottom - 120);
+  Widget _deskSourceCard(CafeItemEdge edge, Size size, VoidCallback read) {
+    final bounds = edge.bounds.intersect(Offset.zero & size);
+    final width = math.min(size.width, math.max(48.0, bounds.width));
+    final height = math.min(size.height, math.max(48.0, bounds.height));
     return Positioned(
-      left: (anchor.dx - width / 2).clamp(minLeft, maxLeft),
-      top: (anchor.dy - math.max(52, scaler.scale(31) + 24)).clamp(
-        math.min(safe.top + 112, maxTop),
-        maxTop,
-      ),
+      left: (bounds.center.dx - width / 2).clamp(0.0, size.width - width),
+      top: (bounds.center.dy - height / 2).clamp(0.0, size.height - height),
       width: width,
-      child: child,
+      height: height,
+      child: TextButton(
+        key: const ValueKey('cafe-read-desk-original'),
+        onPressed: read,
+        style: TextButton.styleFrom(
+          foregroundColor: brandInk,
+          padding: EdgeInsets.zero,
+          shape: const RoundedRectangleBorder(),
+        ),
+        child: Semantics(label: '원문 읽기', child: const SizedBox.expand()),
+      ),
     );
   }
 
@@ -1497,54 +1504,63 @@ class _CafeSceneState extends State<CafeScene>
                 onPanUpdate: widget.interactive
                     ? (details) => _queueLook(details.delta)
                     : null,
-                child: RepaintBoundary(
-                  child:
-                      (widget.hardwareRendering
-                      ? gpu.cafeSurface
-                      : _canvasSurface)(
-                        CafeRenderer(
-                          onTiming: widget.onRenderTiming,
-                          onPresented:
-                              widget.interactive &&
-                                  (!_scenePresented ||
-                                      (c.atWindowDesk &&
-                                          !_deskWelcomeShown &&
-                                          (wood != null ||
-                                              !widget.hardwareRendering)))
-                              ? _afterScenePresented
-                              : null,
-                          cacheGeometry: widget.cacheGeometry,
-                          detailCulling: widget.detailCulling,
-                          reducedDetail: _reducedDetail,
-                          letterAtlas: letterAtlas,
-                          world: c.world,
-                          use: c.useFrame,
-                          useCamera: useCamera,
-                          avatar: firstPerson ? const [] : c.avatar.faces,
-                          camera: camera,
-                          wood: wood,
-                          sign: sign,
-                          walnut: walnut,
-                          limestone: limestone,
-                          woven: woven,
-                          knit: knit,
-                          plaster: plaster,
-                          artwork: artwork,
-                          gravel: gravel,
-                          earth: earth,
-                          fieldstone: fieldstone,
-                          tree: tree,
-                          flowers: flowers,
-                          blossom: blossom,
-                          lawn: lawn,
-                          framedArt: framedArt,
-                          time: sceneTime,
-                          localTime: widget.moment ?? localTime,
-                          teaFilled: c.teaFilled,
-                          bellAt: c.bellAt,
-                          teaAt: c.teaAt,
-                        ),
-                      ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    RepaintBoundary(
+                      child:
+                          (widget.hardwareRendering
+                          ? gpu.cafeSurface
+                          : _canvasSurface)(
+                            CafeRenderer(
+                              onTiming: widget.onRenderTiming,
+                              onPresented:
+                                  widget.interactive &&
+                                      (!_scenePresented ||
+                                          (c.atWindowDesk &&
+                                              !_deskWelcomeShown &&
+                                              (wood != null ||
+                                                  !widget.hardwareRendering)))
+                                  ? _afterScenePresented
+                                  : null,
+                              cacheGeometry: widget.cacheGeometry,
+                              detailCulling: widget.detailCulling,
+                              reducedDetail: _reducedDetail,
+                              letterAtlas: letterAtlas,
+                              world: c.world,
+                              use: c.useFrame,
+                              useCamera: useCamera,
+                              avatar: firstPerson ? const [] : c.avatar.faces,
+                              camera: camera,
+                              wood: wood,
+                              sign: sign,
+                              walnut: walnut,
+                              limestone: limestone,
+                              woven: woven,
+                              knit: knit,
+                              plaster: plaster,
+                              artwork: artwork,
+                              gravel: gravel,
+                              earth: earth,
+                              fieldstone: fieldstone,
+                              tree: tree,
+                              flowers: flowers,
+                              blossom: blossom,
+                              lawn: lawn,
+                              framedArt: framedArt,
+                              time: sceneTime,
+                              localTime: widget.moment ?? localTime,
+                              teaFilled: c.teaFilled,
+                              bellAt: c.bellAt,
+                              teaAt: c.teaAt,
+                            ),
+                          ),
+                    ),
+                    if (widget.onReadDeskSource case final read?)
+                      for (final edge in visibleEdges)
+                        if (edge.action == 'ritual.window.today')
+                          _deskSourceCard(edge, size, read),
+                  ],
                 ),
               ),
             ),
@@ -1561,8 +1577,6 @@ class _CafeSceneState extends State<CafeScene>
             ...markers,
             if (widget.deskAction case final action?)
               _deskButton(size, camera, action),
-            if (widget.deskReadAction case final read?)
-              _deskSourceButton(size, camera, read),
           ],
         );
       },

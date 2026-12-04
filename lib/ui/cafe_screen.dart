@@ -2775,19 +2775,12 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                 deskAction: compactDesk && _showArrival
                     ? _preparedWrite(atDesk: true)
                     : null,
-                deskReadAction:
-                    compactDesk && _showArrival && _preparedOriginal != null
-                    ? TextButton(
-                        key: const ValueKey('cafe-read-desk-original'),
-                        onPressed: _deskReady ? _readDeskSource : null,
-                        style: TextButton.styleFrom(
-                          foregroundColor: brandInk,
-                          backgroundColor: const Color(0xfffaf1e2),
-                          minimumSize: const Size(48, 48),
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                        ),
-                        child: const Text('원문 읽기'),
-                      )
+                onReadDeskSource:
+                    compactDesk &&
+                        _showArrival &&
+                        _preparedOriginal != null &&
+                        _deskReady
+                    ? _readDeskSource
                     : null,
                 showWritingMarker: widget.preparedOriginal == null,
                 interactive:

@@ -24,8 +24,10 @@ class PagesSheet extends StatelessWidget {
     required this.onChoose,
     required this.onReadAloud,
     required this.onBind,
+    required this.draftId,
+    required this.canAppend,
+    required this.onDiscardDraft,
     this.inCafe = false,
-    required this.canTrash,
     required this.onTrash,
   });
   final List<WritingPage> pages;
@@ -37,22 +39,28 @@ class PagesSheet extends StatelessWidget {
   final VoidCallback onReadAloud;
   final VoidCallback? onBind;
   final bool inCafe;
-  final bool Function(WritingPage) canTrash;
+  final String? draftId;
+  final bool canAppend;
+  final ValueChanged<WritingPage> onDiscardDraft;
   final Future<bool> Function(WritingPage) onTrash;
 
-  Future<void> _confirmTrash(
+  Future<void> _confirmRemoval(
     BuildContext context,
     WritingPage page,
-    int number,
-  ) => showDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => _TrashPageDialog(
-      page: page,
-      number: number,
-      onTrash: () => onTrash(page),
-    ),
-  );
+    String label,
+    bool isDraft,
+  ) async {
+    final removed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _RemovePageDialog(
+        page: page,
+        label: label,
+        onTrash: isDraft ? null : () => onTrash(page),
+      ),
+    );
+    if (isDraft && removed == true && context.mounted) onDiscardDraft(page);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -102,7 +110,7 @@ class PagesSheet extends StatelessWidget {
               mainAxisSpacing: 18,
               crossAxisSpacing: 16,
             ),
-            itemCount: pages.length + coverOffset * 2 + 1,
+            itemCount: pages.length + coverOffset * 2 + (canAppend ? 1 : 0),
             itemBuilder: (context, index) {
               if (title != null && (index == 0 || index == pages.length + 1)) {
                 final back = index != 0;
@@ -176,24 +184,20 @@ class PagesSheet extends StatelessWidget {
               }
               final pageIndex = index - coverOffset;
               final page = pages[pageIndex];
-              final number = pageIndex + 1;
               final selected = page.id == currentId;
-              final showMenu = canTrash(page);
+              final isDraft = page.id == draftId;
+              final number = draftId == null ? pageIndex + 1 : pageIndex;
+              final label = isDraft ? '새 쪽' : '$number쪽';
               final ribbon = style.bookDetails.ribbon;
               final showRibbon = selected && ribbon.enabled;
               const ribbonHeight = 25.0;
-              final previewTop = showMenu
-                  ? PaperLayout.minTarget
-                  : showRibbon
-                  ? ribbonHeight + 4
-                  : 12.0;
               final excerpt = String.fromCharCodes(page.text.runes.take(360));
               return Stack(
                 fit: StackFit.expand,
                 children: [
                   Semantics(
                     selected: selected,
-                    label: '$number쪽${selected ? ', 현재 쪽' : ''}',
+                    label: '$label${selected ? ', 현재 쪽' : ''}',
                     child: InkWell(
                       borderRadius: BorderRadius.circular(12),
                       onTap: () => onChoose((
@@ -218,7 +222,7 @@ class PagesSheet extends StatelessWidget {
                               Padding(
                                 padding: EdgeInsets.fromLTRB(
                                   12,
-                                  previewTop,
+                                  PaperLayout.minTarget,
                                   12,
                                   12,
                                 ),
@@ -260,7 +264,7 @@ class PagesSheet extends StatelessWidget {
                                         visible: selected,
                                         emphasized: true,
                                         child: Text(
-                                          '$number쪽${selected ? ' 현재' : ''}',
+                                          '$label${selected ? ' 현재' : ''}',
                                           textAlign: TextAlign.center,
                                           style: const TextStyle(
                                             fontSize: 11,
@@ -274,7 +278,7 @@ class PagesSheet extends StatelessWidget {
                               ),
                               if (showRibbon)
                                 Positioned(
-                                  right: showMenu ? PaperLayout.minTarget : 12,
+                                  right: PaperLayout.minTarget,
                                   top: 0,
                                   child: RibbonBookmark(
                                     width: 10,
@@ -288,27 +292,27 @@ class PagesSheet extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (showMenu)
-                    Positioned(
-                      top: 0,
-                      right: 0,
-                      width: PaperLayout.minTarget,
-                      height: PaperLayout.minTarget,
-                      child: PopupMenuButton<bool>(
-                        tooltip: '$number쪽 메뉴',
-                        icon: const Icon(
-                          CupertinoIcons.ellipsis,
-                          color: brandInk,
-                        ),
-                        itemBuilder: (_) => [
-                          const PopupMenuItem(
-                            value: true,
-                            child: Text('휴지통으로 이동'),
-                          ),
-                        ],
-                        onSelected: (_) => _confirmTrash(context, page, number),
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    width: PaperLayout.minTarget,
+                    height: PaperLayout.minTarget,
+                    child: PopupMenuButton<bool>(
+                      tooltip: '$label 메뉴',
+                      icon: const Icon(
+                        CupertinoIcons.ellipsis,
+                        color: brandInk,
                       ),
+                      itemBuilder: (_) => [
+                        PopupMenuItem(
+                          value: true,
+                          child: Text(isDraft ? '이 쪽 지우기' : '휴지통으로 이동'),
+                        ),
+                      ],
+                      onSelected: (_) =>
+                          _confirmRemoval(context, page, label, isDraft),
                     ),
+                  ),
                 ],
               );
             },
@@ -319,31 +323,36 @@ class PagesSheet extends StatelessWidget {
   }
 }
 
-class _TrashPageDialog extends StatefulWidget {
-  const _TrashPageDialog({
+class _RemovePageDialog extends StatefulWidget {
+  const _RemovePageDialog({
     required this.page,
-    required this.number,
+    required this.label,
     required this.onTrash,
   });
 
   final WritingPage page;
-  final int number;
-  final Future<bool> Function() onTrash;
+  final String label;
+  final Future<bool> Function()? onTrash;
 
   @override
-  State<_TrashPageDialog> createState() => _TrashPageDialogState();
+  State<_RemovePageDialog> createState() => _RemovePageDialogState();
 }
 
-class _TrashPageDialogState extends State<_TrashPageDialog> {
+class _RemovePageDialogState extends State<_RemovePageDialog> {
   bool saving = false;
   bool failed = false;
 
   Future<void> _move() async {
+    final move = widget.onTrash;
+    if (move == null) {
+      Navigator.pop(context, true);
+      return;
+    }
     setState(() => saving = true);
-    final saved = await widget.onTrash();
+    final saved = await move();
     if (!mounted) return;
     if (saved) {
-      Navigator.pop(context);
+      Navigator.pop(context, true);
     } else {
       setState(() {
         saving = false;
@@ -358,11 +367,12 @@ class _TrashPageDialogState extends State<_TrashPageDialog> {
     final end = text.indexOf('\n');
     final firstLine = end < 0 ? text : text.substring(0, end);
     final excerpt = firstLine.isEmpty ? '빈 종이' : firstLine;
+    final isDraft = widget.onTrash == null;
     return PopScope(
       canPop: !saving,
       child: AlertDialog(
         scrollable: true,
-        title: Text('${widget.number}쪽을 휴지통으로 옮길까요?'),
+        title: Text(isDraft ? '새 쪽을 지울까요?' : '${widget.label}을 휴지통으로 옮길까요?'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -370,7 +380,9 @@ class _TrashPageDialogState extends State<_TrashPageDialog> {
             Text(excerpt, maxLines: 2, overflow: TextOverflow.ellipsis),
             const SizedBox(height: 12),
             Text(
-              failed
+              isDraft
+                  ? '아직 저장되지 않은 쪽이에요.'
+                  : failed
                   ? '옮기지 못했어요. 쪽은 목록에 남아 있어요.'
                   : '기록 관리의 휴지통에서 이 쪽을 복원할 수 있어요.',
             ),
@@ -384,7 +396,9 @@ class _TrashPageDialogState extends State<_TrashPageDialog> {
           TextButton(
             onPressed: saving ? null : _move,
             child: Text(
-              saving
+              isDraft
+                  ? '지우기'
+                  : saving
                   ? '옮기는 중'
                   : failed
                   ? '다시 시도'

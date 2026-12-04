@@ -1049,6 +1049,94 @@ void main() {
     },
   );
 
+  testWidgets('A draft and the saved pages have their own removal actions', (
+    tester,
+  ) async {
+    final fixture = twoPages(bound: true);
+    final store = MemoryStore()..data = fixture;
+    await open(tester, store);
+    await tester.tap(find.text('한 권의 책'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('새 글'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+
+    await tester.tap(find.byKey(const ValueKey('page-number')));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('1쪽 메뉴'), findsOneWidget);
+    expect(find.byTooltip('2쪽 메뉴'), findsOneWidget);
+    final menu = find.byTooltip('새 쪽 메뉴');
+    await tester.scrollUntilVisible(
+      menu,
+      180,
+      scrollable: find.descendant(
+        of: find.byType(PagesSheet),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('이 쪽 지우기'));
+    await tester.pumpAndSettle();
+    expect(find.text('새 쪽을 지울까요?'), findsOneWidget);
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    expect(menu, findsOneWidget);
+    expect(store.data.pages.map((page) => page.id), ['one', 'two']);
+
+    final savedMenu = find.byTooltip('2쪽 메뉴');
+    await tester.ensureVisible(savedMenu);
+    await tester.pumpAndSettle();
+    await tester.tap(savedMenu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('휴지통으로 이동'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('이동'));
+    await tester.pumpAndSettle();
+    expect(find.text('새 쪽 현재'), findsOneWidget);
+    expect(store.data.trashedPages.single.id, 'two');
+
+    await tester.ensureVisible(menu);
+    await tester.pumpAndSettle();
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('이 쪽 지우기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('지우기'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PagesSheet), findsNothing);
+    expect(
+      tester.widget<TextField>(field).controller!.text,
+      fixture.pages.first.text,
+    );
+    expect(store.data.pages.single.id, 'one');
+    expect(store.data.trashedPages.single.id, 'two');
+  });
+
+  testWidgets(
+    'Discarding the fresh paper in an empty book returns to its cover',
+    (tester) async {
+      final fixture = twoPages(bound: true);
+      final store = MemoryStore()
+        ..data = fixture.copy(pages: [fixture.pages.first]);
+      await open(tester, store);
+      await moveFirstPageToTrash(tester);
+      final menu = find.byTooltip('새 쪽 메뉴');
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('이 쪽 지우기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('지우기'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PagesSheet), findsNothing);
+      expect(cover, findsOneWidget);
+      expect(store.data.pages, isEmpty);
+      expect(store.data.trashedPages.single.id, 'one');
+    },
+  );
+
   testWidgets(
     'Composing input disables page actions without changing its value',
     (tester) async {

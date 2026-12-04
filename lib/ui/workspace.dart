@@ -2833,6 +2833,45 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     bool choosingBook = bindDirectly, binding = false;
     late final PageRoute<void> route;
     late StateSetter updatePanel;
+    Future<void> discardDraft(WritingPage target) async {
+      if (!mounted || !fresh || draft.id != target.id || !_canLeaveInput()) {
+        return;
+      }
+      await _openPageFromPanel(route, owner, () async {
+        final currentBook = book;
+        final previous = currentBook == null
+            ? owner.library.activePage
+            : owner.resumePageForBook(currentBook.id);
+        if (previous != null) {
+          await _openPage(previous.id, paperTurn: false);
+        } else {
+          setState(() {
+            _prepareBlankDraft(currentBook?.id);
+            if (currentBook != null && !fromCafe) {
+              _bookLeaf = (
+                bookId: currentBook.id,
+                anchor: draft.id,
+                leaf: _BookLeaf.frontCover,
+              );
+            }
+            _directPageChange++;
+          });
+        }
+        if (!mounted || c != owner || page.id == target.id) return;
+        _guidedDraft = null;
+        if (_cafeFocus case final session? when fromCafe) {
+          setState(() {
+            _cafeFocus = (
+              recordId: page.recordId,
+              room: session.room,
+              seat: session.seat,
+            );
+          });
+          _cafeNotebookUpdates.value++;
+        }
+      }, keepParent: fromCafe);
+    }
+
     Future<void> chooseBook(String id) async {
       if (binding ||
           !mounted ||
@@ -2893,7 +2932,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           return AnimatedBuilder(
             animation: owner,
             builder: (_, _) {
-              final pages = _volumePages;
+              final activeBook = book;
+              final pages = fresh && activeBook != null
+                  ? [page, ...owner.library.volumePages(bookId: activeBook.id)]
+                  : _volumePages;
               final style = _paperStyle(book);
               return PopScope(
                 canPop:
@@ -2981,7 +3023,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                           pages: pages,
                           currentId: page.id,
                           style: style,
-                          coverTitle: fromCafe ? null : book?.title,
+                          coverTitle: fromCafe ? null : activeBook?.title,
                           inCafe: fromCafe,
                           coverVariant: _coverVariant,
                           onChoose: (choice) =>
@@ -3039,7 +3081,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                                     updatePanel(() => choosingBook = true);
                                   }
                                 },
-                          canTrash: (_) => !fresh,
+                          draftId: fresh ? draft.id : null,
+                          canAppend: !fresh || activeBook != null,
+                          onDiscardDraft: discardDraft,
                           onTrash: (target) async {
                             if (!mounted ||
                                 c != owner ||
@@ -3850,7 +3894,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                             ? () => _findDeskOriginal(context)
                             : null,
                         onTools: navigationEnabled ? _menu : null,
-                        onPages: navigationEnabled && !fresh ? _pages : null,
+                        onPages: navigationEnabled ? _pages : null,
                         onDismissKeyboard: _editorComposing || c.composing
                             ? null
                             : _dismissWritingKeyboard,
@@ -3871,9 +3915,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         failed: c.saveError != null,
                         pageLabel: '${index + 1}',
                         pageCount: count,
-                        onPages: navigationEnabled && canAddPages
-                            ? _pages
-                            : null,
+                        onPages: navigationEnabled ? _pages : null,
                         onPrevious:
                             navigationEnabled && (book != null || index > 0)
                             ? () => _stepPage(-1)

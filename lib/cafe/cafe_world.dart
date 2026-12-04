@@ -13,6 +13,7 @@ import 'cafe_body.dart';
 import 'cafe_atmosphere.dart';
 
 part 'cafe_courtyard.dart';
+part 'cafe_guide_path.dart';
 part 'cafe_yard_geometry.dart';
 part 'cafe_stone_garden.dart';
 part 'cafe_natural_yard.dart';
@@ -543,9 +544,14 @@ class CafeWorld {
 
   /// Grid A* around the same furniture used by the renderer; no teleporting
   /// across the communal table when a floor or distant desk is selected.
-  List<CafePoint> path(CafePoint from, CafePoint to) {
+  List<CafePoint> path(
+    CafePoint from,
+    CafePoint to, {
+    bool viaWalkways = false,
+  }) {
     if (!canStand(from) || !canStand(to)) return [];
-    if (clearSegment(from, to)) return [to];
+    final direct = clearSegment(from, to);
+    if (direct && !viaWalkways) return [to];
     final step = courtyard ? .28 : .22;
     final grid = walkBounds.deflate(.015);
     final columns = (grid.width / step).ceil() + 1,
@@ -558,7 +564,28 @@ class CafeWorld {
     int id(CafePoint p) =>
         ((p.z - grid.top) / step).round().clamp(0, rows - 1) * columns +
         ((p.x - grid.left) / step).round().clamp(0, columns - 1);
+    final weights = viaWalkways
+        ? _walkwayWeights.putIfAbsent(
+            courtyard,
+            () => _mapWalkways(grid, step, columns, rows, courtyard),
+          )
+        : null;
+    double segmentCost(CafePoint a, CafePoint b) {
+      final distance = (b - a).length;
+      if (weights == null) return distance;
+      final steps = (distance / (.55 * step)).ceil().clamp(1, 250);
+      var cost = 0.0;
+      for (var i = 0; i < steps; i++) {
+        cost += weights[id(CafePoint.lerp(a, b, (i + .5) / steps))];
+      }
+      return cost * distance / steps;
+    }
+
     final start = id(from), end = id(to);
+    if (direct && segmentCost(from, to) <= 1.02 * (to - from).length) {
+      return [to];
+    }
+    if (start == end) return direct ? [to] : [];
     final open = _CafePathHeap()..add(start, (from - to).length),
         came = <int, int>{},
         costs = <int, double>{start: 0};
@@ -577,8 +604,14 @@ class CafeWorld {
         var origin = from, next = 0;
         while (next < route.length) {
           var far = next;
+          var cost = viaWalkways ? segmentCost(origin, route[far]) : 0.0;
           while (far + 1 < route.length &&
               clearSegment(origin, route[far + 1])) {
+            if (viaWalkways) {
+              final candidate = route[far + 1];
+              cost += segmentCost(route[far], candidate);
+              if (segmentCost(origin, candidate) > cost + .04) break;
+            }
             far++;
           }
           result.add(route[far]);
@@ -596,7 +629,7 @@ class CafeWorld {
           final a = current == start ? from : point(current);
           final b = neighbor == end ? to : point(neighbor);
           if (!canStand(b) || !clearSegment(a, b)) continue;
-          final cost = costs[current]! + (b - a).length;
+          final cost = costs[current]! + segmentCost(a, b);
           if (cost >= (costs[neighbor] ?? double.infinity)) continue;
           came[neighbor] = current;
           costs[neighbor] = cost;

@@ -623,13 +623,17 @@ class CafeViewController extends ChangeNotifier {
     ];
   }
 
-  bool visitChair(String id) {
+  bool visitChair(String id, {bool viaWalkways = false}) {
     final chair = world.objects[id];
     if (chair?.type != CafeItemType.chair || chair?.seat == null) return false;
-    return visit(CafeTarget.forSeat(chair!.seat!), chairId: id);
+    return visit(
+      CafeTarget.forSeat(chair!.seat!),
+      chairId: id,
+      viaWalkways: viaWalkways,
+    );
   }
 
-  bool visit(CafeTarget target, {String? chairId}) {
+  bool visit(CafeTarget target, {String? chairId, bool viaWalkways = false}) {
     if (using || heldId != null || target.inCourtyard != inCourtyard) {
       return false;
     }
@@ -641,7 +645,7 @@ class CafeViewController extends ChangeNotifier {
     List<CafePoint> path;
     List<CafePoint> entry = [];
     if (chair == null) {
-      path = world.path(origin, approach);
+      path = world.path(origin, approach, viaWalkways: viaWalkways);
     } else {
       path = [];
       final lanes = world.chairAccess(chair).toList()
@@ -650,7 +654,7 @@ class CafeViewController extends ChangeNotifier {
               (a.first - origin).length.compareTo((b.first - origin).length),
         );
       for (final lane in lanes) {
-        path = world.path(origin, lane.first);
+        path = world.path(origin, lane.first, viaWalkways: viaWalkways);
         if (path.isNotEmpty) {
           entry = lane;
           break;
@@ -735,13 +739,13 @@ class CafeViewController extends ChangeNotifier {
     _begin();
   }
 
-  bool walkTo(CafePoint point) {
+  bool walkTo(CafePoint point, {bool viaWalkways = false}) {
     if (using || heldId != null) return false;
     contextId = null;
     final exit = _chairExit();
     final origin = exit.lastOrNull?.position ?? _origin;
     final target = CafePoint(point.x, 1.62, point.z);
-    final path = world.path(origin, target);
+    final path = world.path(origin, target, viaWalkways: viaWalkways);
     if (path.isEmpty) return false;
     if (exit.isEmpty &&
         (_currentChair != null ||
@@ -846,11 +850,13 @@ class CafeViewController extends ChangeNotifier {
     return index;
   }
 
-  bool startStroll({int? fromWaypoint}) {
+  bool startStroll({int? fromWaypoint, bool viaWalkways = false}) {
     if (!inCourtyard || using || heldId != null) return false;
     final loop = [for (final p in CafeYard.trail) CafePoint(p.x, 1.62, p.z)];
     final first = (fromWaypoint ?? 0).clamp(0, loop.length - 1);
-    final lead = world.path(_origin, loop[first]);
+    final exit = _chairExit();
+    final origin = exit.lastOrNull?.position ?? _origin;
+    final lead = world.path(origin, loop[first], viaWalkways: viaWalkways);
     if (lead.isEmpty) return false;
     for (var i = first + 1; i < loop.length; i++) {
       if (!world.clearSegment(loop[i - 1], loop[i])) return false;
@@ -862,6 +868,10 @@ class CafeViewController extends ChangeNotifier {
         : seat == null
         ? null
         : CafeTarget.forSeat(seat!);
+    if (_currentChair != null && exit.isEmpty) {
+      camera = _facing(origin, loop[first]);
+    }
+    _chairRecovery = exit.lastOrNull?.position;
     seat = null;
     resting = false;
     activeChairId = null;
@@ -870,6 +880,7 @@ class CafeViewController extends ChangeNotifier {
     arrival = null;
     contextId = null;
     journey = [
+      ...exit,
       for (var i = 0; i < points.length; i++)
         _facing(points[i], points[math.min(i + 1, points.length - 1)]),
     ];

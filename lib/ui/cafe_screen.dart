@@ -665,7 +665,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _openRitual(String page) async {
+  Future<void> _openRitual(String page, {bool viaWalkways = false}) async {
     if (roomLoading ||
         roomSaving ||
         roomLoadFailed ||
@@ -711,7 +711,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() => dialogOpen = false);
     if (result is CafeSentence) {
-      await _startSentence(result);
+      await _startSentence(result, viaWalkways: viaWalkways);
     } else if (result == CafeRitualAction.openPastWriting) {
       final past = widget.pastWriting;
       final open = widget.onOpenPastWriting;
@@ -732,7 +732,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
             ),
           ) &&
           mounted) {
-        await _goToSeat(CafeSeat.window);
+        await _goToSeat(CafeSeat.window, viaWalkways: viaWalkways);
       }
     } else if (result == CafeRitualAction.returnSeat) {
       final seat =
@@ -740,16 +740,24 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
               .where((s) => s.name == view.space.home.seat)
               .firstOrNull ??
           CafeSeat.window;
-      await _goToSeat(seat, chair: view.space.home.chair);
+      await _goToSeat(
+        seat,
+        chair: view.space.home.chair,
+        viaWalkways: viaWalkways,
+      );
     }
   }
 
-  Future<bool> _goToSeat(CafeSeat seat, {String? chair}) async {
+  Future<bool> _goToSeat(
+    CafeSeat seat, {
+    String? chair,
+    bool viaWalkways = false,
+  }) async {
     if (view.using || view.travelling || !await _putDown() || !mounted) {
       return false;
     }
     Future<bool> travel(CafeTarget target) async {
-      if (!view.visit(target)) return false;
+      if (!view.visit(target, viaWalkways: viaWalkways)) return false;
       return view.travelFinished;
     }
 
@@ -769,8 +777,8 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     final chairId = chair ?? defaultChair;
     final saved = view.world.objects[chairId];
     final okay = saved?.seat == seat
-        ? view.visitChair(chairId!)
-        : view.visit(CafeTarget.forSeat(seat));
+        ? view.visitChair(chairId!, viaWalkways: viaWalkways)
+        : view.visit(CafeTarget.forSeat(seat), viaWalkways: viaWalkways);
     if (!okay) {
       setState(() => calmHint = '그 자리까지 걸어갈 수 없어요. 가까운 빈 바닥을 눌러 주세요.');
       return false;
@@ -780,7 +788,10 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     return mounted && complete;
   }
 
-  Future<void> _startSentence(CafeSentence sentence) async {
+  Future<void> _startSentence(
+    CafeSentence sentence, {
+    bool viaWalkways = false,
+  }) async {
     if (ritualOpening ||
         opening ||
         widget.saveFailed ||
@@ -796,6 +807,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                     .firstOrNull ??
                 CafeSeat.window,
             chair: view.space.home.chair,
+            viaWalkways: viaWalkways,
           )) {
         return;
       }
@@ -1083,7 +1095,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
   }
 
-  bool _activateItem(String id) {
+  bool _activateItem(String id, {bool viaWalkways = false}) {
     if (editing ||
         roomLoading ||
         roomSaving ||
@@ -1149,7 +1161,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       return true;
     }
     if (object.type == CafeItemType.chair) {
-      unawaited(_useItem(id));
+      unawaited(_useItem(id, viaWalkways: viaWalkways));
       return true;
     }
     if (id == CafeWorld.stonePagodaId) {
@@ -1166,10 +1178,10 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
     if (object.type == CafeItemType.lamp) {
       view.inspect(null);
-      unawaited(_useItem(id));
+      unawaited(_useItem(id, viaWalkways: viaWalkways));
       return true;
     }
-    unawaited(_useItem(id));
+    unawaited(_useItem(id, viaWalkways: viaWalkways));
     return true;
   }
 
@@ -1200,7 +1212,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     return _saveRoom();
   }
 
-  Future<void> _useItem(String id) async {
+  Future<void> _useItem(String id, {bool viaWalkways = false}) async {
     if (view.using || roomSaving || roomLoadFailed || editing) return;
     final obj = view.world.objects[id];
     if (obj == null) return;
@@ -1218,7 +1230,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
             view.space.uses[id] != true) {
           if (!await _moveChair(id, push: false)) return;
         }
-        if (!view.visitChair(id)) {
+        if (!view.visitChair(id, viaWalkways: viaWalkways)) {
           setState(() => calmHint = '의자 뒤의 통로를 비워 주세요.');
         }
       case CafeItemType.cup:
@@ -1255,13 +1267,15 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
           await _writeWith(id);
         } else {
           final target = _itemSeat(id);
-          if (target != null) view.visit(CafeTarget.forSeat(target));
+          if (target != null) {
+            view.visit(CafeTarget.forSeat(target), viaWalkways: viaWalkways);
+          }
           view.inspect(id);
         }
       case CafeItemType.lamp:
         await _storeUse(view.space.withState(id, !view.space.state(id)));
       case CafeItemType.stoneStack:
-        await _stackStone(obj);
+        await _stackStone(obj, viaWalkways: viaWalkways);
       case CafeItemType.plant:
         _waterFeedbackTimer?.cancel();
         _wateredPlant = null;
@@ -1284,7 +1298,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _stackStone(CafeObject tray) async {
+  Future<void> _stackStone(CafeObject tray, {bool viaWalkways = false}) async {
     if (roomSaveFailed || !view.inCourtyard || view.travelling) return;
     if (view.space.stackedStones == CafeSpace.stoneStackLimit) {
       view.inspect(tray.id);
@@ -1292,7 +1306,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
     final stand = view.world.stoneStackApproach(tray);
     if (view.resting || (view.camera.position - stand).length > .10) {
-      if (!view.walkTo(stand)) {
+      if (!view.walkTo(stand, viaWalkways: viaWalkways)) {
         view.inspect(tray.id);
         setState(() => calmHint = '돌 받침 앞의 길로 다가가 주세요.');
         return;
@@ -2214,10 +2228,14 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       }
     }
     if (!view.travelling && pending != null) {
-      final target = pending!;
+      final target = pending!, request = pendingRequest;
       pending = null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+        if (!mounted ||
+            view.request != request ||
+            ModalRoute.of(context)?.isCurrent != true) {
+          return;
+        }
         if (target == CafeTarget.bookshelf) _chooseBook();
         if (target == CafeTarget.recommendations) _recommendations();
         if (target == CafeTarget.stationery) widget.onTools?.call(bookId);
@@ -2225,12 +2243,12 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
   }
 
-  void _activate(CafeTarget target) {
+  void _activate(CafeTarget target, {bool viaWalkways = false}) {
     if (view.using) return;
     if (view.heldId != null) {
       unawaited(
         _putDown().then((ok) {
-          if (ok && mounted) _activate(target);
+          if (ok && mounted) _activate(target, viaWalkways: viaWalkways);
         }),
       );
       return;
@@ -2247,7 +2265,10 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
     if (target == CafeTarget.trail) {
       pending = null;
-      if (view.startStroll(fromWaypoint: _pausedTrail)) {
+      if (view.startStroll(
+        fromWaypoint: _pausedTrail,
+        viaWalkways: viaWalkways,
+      )) {
         setState(() {
           _pausedTrail = null;
           calmHint = null;
@@ -2257,37 +2278,22 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       }
       return;
     }
-    if (target == CafeTarget.barefoot) {
-      final distance =
-          (view.camera.position - view.world.targetAnchor(target)).length;
+    if (target == CafeTarget.barefoot ||
+        target == CafeTarget.bell ||
+        target == CafeTarget.tea) {
       pending = null;
-      if (distance < 2.0) {
-        view.toggleBarefoot();
-        setState(
-          () => calmHint = view.barefoot
-              ? '신발을 벗었어요. 황토길을 눌러 걸어요.'
-              : '신발을 신었어요. 편하게 둘러보세요.',
-        );
-      } else if (view.visit(target)) {
-        setState(() => calmHint = '벤치에 도착하면 한 번 더 눌러 주세요.');
-      }
-      return;
-    }
-    if (target == CafeTarget.bell || target == CafeTarget.tea) {
       final distance =
           (view.camera.position - view.world.targetAnchor(target)).length;
-      if (distance < 2.0) {
-        if (target == CafeTarget.bell) {
-          view.ring();
-          setState(() => calmHint = '종이 천천히 흔들려요.');
-        } else {
-          unawaited(_refill('garden.cup'));
-        }
-      } else {
-        pending = null;
-        if (view.visit(target)) {
-          setState(() => calmHint = '가까이 가면 한 번 더 눌러 주세요.');
-        }
+      if (viaWalkways) {
+        unawaited(_followGuideToYardAction(target));
+      } else if (distance < 2.0) {
+        _carryOutYardAction(target);
+      } else if (view.visit(target)) {
+        setState(
+          () => calmHint = target == CafeTarget.barefoot
+              ? '벤치에 도착하면 한 번 더 눌러 주세요.'
+              : '가까이 가면 한 번 더 눌러 주세요.',
+        );
       }
       return;
     }
@@ -2305,11 +2311,55 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
     pending = target.seat == null ? target : null;
     pendingRequest = view.request + 1;
-    if (!view.visit(target)) {
+    if (!view.visit(target, viaWalkways: viaWalkways)) {
       pending = null;
       setState(() => error = '그곳까지 걸어갈 수 없어요. 가까운 빈 바닥을 눌러 주세요.');
     } else {
       setState(() => error = null);
+    }
+  }
+
+  Future<void> _followGuideToYardAction(CafeTarget target) async {
+    final route = ModalRoute.of(context);
+    final moved =
+        view.resting ||
+        view.seat != null ||
+        (view.camera.position - view.world.targetApproach(target)).length > .18;
+    if (moved) {
+      if (!view.visit(target, viaWalkways: true)) {
+        setState(() => error = '그곳까지 걸어갈 수 없어요. 가까운 빈 바닥을 눌러 주세요.');
+        return;
+      }
+      final request = view.request;
+      if (!await view.travelFinished ||
+          !mounted ||
+          route?.isCurrent != true ||
+          view.request != request ||
+          view.using ||
+          widget.saveFailed) {
+        return;
+      }
+    }
+    setState(() => error = null);
+    _carryOutYardAction(target);
+  }
+
+  void _carryOutYardAction(CafeTarget target) {
+    switch (target) {
+      case CafeTarget.barefoot:
+        view.toggleBarefoot();
+        setState(
+          () => calmHint = view.barefoot
+              ? '신발을 벗었어요. 황토길을 눌러 걸어요.'
+              : '신발을 신었어요. 편하게 둘러보세요.',
+        );
+      case CafeTarget.bell:
+        view.ring();
+        setState(() => calmHint = '종이 천천히 흔들려요.');
+      case CafeTarget.tea:
+        unawaited(_refill('garden.cup'));
+      default:
+        return;
     }
   }
 
@@ -2597,7 +2647,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
     pending = null;
     final crossing = courtyard ? CafeTarget.courtyard : CafeTarget.cafeReturn;
-    if (!view.visit(crossing)) {
+    if (!view.visit(crossing, viaWalkways: true)) {
       setState(() => error = '그곳까지 걸어갈 수 없어요. 가까운 빈 바닥을 눌러 주세요.');
       return false;
     }
@@ -2662,7 +2712,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     if (!mounted || roomRoute?.isCurrent != true) return;
     if (target is CafeTarget) {
       if (await _enterGuideSpace(courtyard: target.inCourtyard) && mounted) {
-        _activate(target);
+        _activate(target, viaWalkways: true);
       }
       return;
     }
@@ -2681,7 +2731,8 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       case 'desk-resume':
         await navigation?.returnToWriting();
       case 'window-tea':
-        if (view.seat != CafeSeat.window && !await _goToSeat(CafeSeat.window)) {
+        if (view.seat != CafeSeat.window &&
+            !await _goToSeat(CafeSeat.window, viaWalkways: true)) {
           return;
         }
         if (!mounted ||
@@ -2695,13 +2746,13 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         await _useDeskCup('desk.window.cup');
       case CafeWorld.stoneStackId:
         if (await _enterGuideSpace(courtyard: true) && mounted) {
-          _activateItem(target);
+          _activateItem(target, viaWalkways: true);
         }
       default:
         if (target.startsWith('home:')) {
-          await _openRitual(target.substring(5));
+          await _openRitual(target.substring(5), viaWalkways: true);
         } else {
-          _activateItem(target);
+          _activateItem(target, viaWalkways: true);
         }
     }
   }

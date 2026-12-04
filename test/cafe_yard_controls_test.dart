@@ -33,14 +33,20 @@ void main() {
       await tester.pumpAndSettle();
       final c = tester.widget<CafeScene>(find.byType(CafeScene)).controller;
       final saved = store.value.encode();
-      Future<void> guide(String name) async {
+      Future<void> guide(String name, {bool finish = true}) async {
         await tester.tap(find.byTooltip('공간 안내'));
         await tester.pumpAndSettle();
         final choice = find.byKey(ValueKey('cafe-guide-$name'));
         await tester.ensureVisible(choice);
         await tester.pumpAndSettle();
         await tester.tap(choice);
-        await tester.pumpAndSettle();
+        if (finish) {
+          await tester.pumpAndSettle();
+        } else {
+          for (var i = 0; i < 12 && !c.travelling; i++) {
+            await tester.pump(const Duration(milliseconds: 45));
+          }
+        }
       }
 
       await tester.tap(find.byTooltip('공간 안내'));
@@ -55,13 +61,20 @@ void main() {
       expect(c.inCourtyard, isTrue);
       expect(c.meditating, isTrue);
       await guide('barefoot');
-      expect(
-        c.barefoot,
-        isFalse,
-        reason: 'First approach does not silently change footwear',
-      );
-      await guide('barefoot');
-      expect(c.barefoot, isTrue);
+      expect(c.barefoot, isTrue, reason: 'The guide changes shoes on arrival');
+      tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+      await tester.pump();
+      await guide('bell', finish: false);
+      expect(c.travelling, isTrue);
+      expect(c.bellAt, isNull);
+      c.look(0, 0);
+      await tester.pumpAndSettle();
+      expect(c.bellAt, isNull, reason: 'Stopping the walk cancels its action');
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      await tester.pumpAndSettle();
+      await guide('bell');
+      expect(c.bellAt, isNotNull, reason: 'The guide rings on arrival');
       tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
       await tester.pump();
       expect(c.startStroll(), isTrue);

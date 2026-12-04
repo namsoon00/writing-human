@@ -16,6 +16,13 @@ abstract final class CafeLayout {
     return x * x + z * z < 1;
   }
 
+  static const guideAisles = [
+    [CafePoint(-3.85, 0, 0), CafePoint(3.25, 0, 0)],
+    [CafePoint(-1.65, 0, -3.7), CafePoint(-1.65, 0, 3.65)],
+    [CafePoint(2.2, 0, -3.6), CafePoint(2.2, 0, 3.6)],
+    [CafePoint(-2.65, 0, 3.5), CafePoint(2.75, 0, 3.5)],
+  ];
+
   static CafePoint offset(String id) => switch (id) {
     'shared' => const CafePoint(.8, 0, -2.6),
     'desk.window' => const CafePoint(0, 0, 1.35),

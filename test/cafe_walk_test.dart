@@ -9,10 +9,46 @@ import 'package:writing_human/cafe/cafe_view_controller.dart';
 import 'package:writing_human/cafe/cafe_walk.dart';
 import 'package:writing_human/cafe/cafe_world.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
+import 'package:writing_human/cafe/cafe_yard.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
 
 void main() {
+  test('Guided journeys stay close to the yard paths and reach the target', () {
+    final world = CafeWorld().linkedWorld;
+    final start = CafeCamera.courtyardEntrance.position;
+    final end = world.targetApproach(CafeTarget.barefoot);
+    final manual = world.path(start, end);
+    final guided = world.path(start, end, viaWalkways: true);
+    expect(manual, isNotEmpty);
+    expect(guided.last, same(end));
+    double pathShare(List<CafePoint> route) {
+      var from = start;
+      var onPath = 0.0, distance = 0.0;
+      for (final to in route) {
+        expect(world.clearSegment(from, to), isTrue);
+        final length = (to - from).length;
+        final samples = (length / .1).ceil().clamp(1, 1000);
+        for (var i = 0; i < samples; i++) {
+          final p = CafePoint.lerp(from, to, (i + .5) / samples);
+          if (math.min(
+                CafeYard.distanceToStone(p),
+                CafeYard.distanceToTrail(p),
+              ) <
+              .72) {
+            onPath += length / samples;
+          }
+        }
+        distance += length;
+        from = to;
+      }
+      return onPath / distance;
+    }
+
+    expect(pathShare(guided), greaterThan(.65));
+    expect(pathShare(guided), greaterThan(pathShare(manual) + .25));
+  });
+
   testWidgets('Dragging the view keeps a stroll moving after a long press', (
     tester,
   ) async {

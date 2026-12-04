@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:writing_human/audio/cafe_ambience.dart';
+import 'package:writing_human/audio/cafe_yard_voice.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
+import 'package:writing_human/cafe/cafe_world.dart';
+import 'package:writing_human/cafe/cafe_yard.dart';
 import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_view_controller.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
@@ -12,7 +16,147 @@ void arrive(CafeViewController c) {
   c.finishTravel();
 }
 
+class _YardVoice implements CafeYardVoice {
+  final played = <String>[];
+  final faded = <double>[];
+  void Function()? finish;
+  int stops = 0, overlapping = 0, stale = 0;
+
+  @override
+  void prepare(String asset) {}
+
+  @override
+  Future<bool> play(
+    String asset,
+    double volume, {
+    required bool Function() isCurrent,
+    required void Function() onComplete,
+  }) async {
+    if (finish != null) overlapping++;
+    if (!isCurrent()) stale++;
+    played.add(asset);
+    finish = onComplete;
+    return true;
+  }
+
+  @override
+  Future<void> setVolume(double volume) async => faded.add(volume);
+
+  @override
+  Future<void> stop() async {
+    finish = null;
+    stops++;
+  }
+
+  @override
+  Future<void> dispose() async {}
+}
+
 void main() {
+  test('clay contacts follow walking phase on the selected trail only', () {
+    final c = CafeViewController(seat: CafeSeat.garden);
+    addTearDown(c.dispose);
+    c.stand();
+    arrive(c);
+    final path = CafeYard.trail;
+    final start = path[20], end = path[21];
+    CafeCamera at(CafePoint point) =>
+        CafeCamera(position: CafePoint(point.x, 1.62, point.z));
+    c.updateCamera(at(start));
+    c.advanceCamera(at(start + (end - start) * .7), dt: .5, walking: true);
+    expect(c.yardFootfall, 0, reason: 'Walking to a place stays quiet');
+
+    c.updateCamera(at(start));
+    expect(c.startStroll(fromWaypoint: 20), isTrue);
+    c.walkPhase = 0;
+    c.advanceCamera(at(start + (end - start) * .1), dt: .2, walking: true);
+    expect(c.yardFootfall, 0);
+    c.advanceCamera(at(start + (end - start) * .7), dt: .7, walking: true);
+    expect(c.yardFootfall, 1);
+    final stone = CafeYard.stone[20];
+    c.updateCamera(at(stone));
+    c.advanceCamera(
+      at(stone + const CafePoint(.3, 0, 0)),
+      dt: .5,
+      walking: true,
+    );
+    expect(c.yardFootfall, 1);
+  });
+
+  testWidgets('yard cues follow explicit actions and stop on departure', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final voice = _YardVoice();
+    final audio = CafeCalmAudio(createVoice: () => voice);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CafeScreen(
+          books: const [],
+          onWrite: (_, _) async => true,
+          onLeave: () {},
+          onRetry: () {},
+          createYardAudio: () => audio,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final scene = tester.widget<CafeScene>(find.byType(CafeScene));
+    final c = scene.controller;
+    final pond = find.byKey(const ValueKey('cafe-pond-audio'));
+
+    scene.onTargetSelected!(CafeTarget.courtyard);
+    await tester.pumpAndSettle();
+    expect(c.inCourtyard, isTrue);
+    expect(voice.played, isEmpty);
+    expect(pond, findsNothing);
+
+    scene.onTargetSelected!(CafeTarget.pond);
+    await tester.pumpAndSettle();
+    expect(voice.played, isEmpty);
+    await tester.tap(pond);
+    await tester.pumpAndSettle();
+    expect(find.text('물소리 끄기'), findsOneWidget);
+    expect(voice.played, [CafeYardCue.pond.asset]);
+
+    scene.onTargetSelected!(CafeTarget.bell);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 240));
+    await tester.pumpAndSettle();
+    expect(pond, findsNothing);
+    expect(voice.faded, hasLength(4));
+    expect(voice.stops, 1);
+
+    c.updateCamera(
+      CafeCamera(position: c.world.targetApproach(CafeTarget.bell)),
+    );
+    scene.onTargetSelected!(CafeTarget.bell);
+    await tester.pumpAndSettle();
+    expect(c.bellAt, isNotNull);
+    scene.onTargetSelected!(CafeTarget.bell);
+    audio.play(CafeYardCue.step);
+    await tester.pumpAndSettle();
+    expect(voice.played, [CafeYardCue.pond.asset, CafeYardCue.bell.asset]);
+
+    await c.performUse('garden.cup', CafeUseKind.pickUp);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('cafe-use-put-down')));
+    await tester.pumpAndSettle();
+    expect(c.heldId, isNull);
+    expect(voice.played.last, CafeYardCue.cup.asset);
+    expect(voice.stops, 2);
+
+    await tester.tap(find.byTooltip('공간 안내'));
+    await tester.pumpAndSettle();
+    expect(voice.stops, 3);
+    expect(voice.overlapping, 0);
+    expect(voice.stale, 0);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  });
+
   testWidgets(
     'Fish motion is visible from the window and pauses with reduced motion',
     (tester) async {

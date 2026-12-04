@@ -234,6 +234,8 @@ class CafeViewController extends ChangeNotifier {
   }
 
   double bodyYaw = 0, walkPhase = 0;
+  int _yardFootfall = 0;
+  int get yardFootfall => _yardFootfall;
   int _turnDirection = 0;
   double _turnPhase = 1;
   CafeAvatar? _avatar;
@@ -427,7 +429,17 @@ class CafeViewController extends ChangeNotifier {
         _turnDirection = direction;
       }
       _turnPhase = math.min(1, _turnPhase + dt / .72);
+      final halfCycleBefore = (walkPhase / math.pi).floor();
       walkPhase += horizontal * 2 * math.pi / CafeBody.gaitLength;
+      // Each half cycle plants one heel in CafeSkeleton. Skip the stone path
+      // crossing and the walk from elsewhere in the yard to the clay loop.
+      if (strolling &&
+          inCourtyard &&
+          (walkPhase / math.pi).floor() != halfCycleBefore &&
+          CafeYard.distanceToTrail(camera.position) < .65 &&
+          CafeYard.distanceToStone(camera.position) >= .675) {
+        _yardFootfall++;
+      }
     }
     if (!walking && delta.y <= 0 && (arrival != null || _departure != null)) {
       final turn = (sample.yaw - bodyYaw + math.pi) % (2 * math.pi) - math.pi;

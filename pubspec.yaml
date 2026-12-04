@@ -127,6 +127,10 @@ flutter:
     - assets/audio/cafe-focus-satie-3.m4a
     - assets/audio/cafe-score-paper.m4a
     - assets/audio/cafe-score-dusk.m4a
+    - assets/audio/cafe-bell.wav
+    - assets/audio/cafe-place.wav
+    - assets/audio/cafe-yard-pond.wav
+    - assets/audio/cafe-yard-step.wav
     - assets/audio/cafe-seasons-credits.json
     - assets/audio/supertonic-license.txt
     - assets/audio/supertonic-code-license.txt

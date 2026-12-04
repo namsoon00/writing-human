@@ -32,10 +32,12 @@ class CafeGuide extends StatefulWidget {
     required this.nearby,
     required this.deskActions,
     required this.settings,
+    this.onChoose,
   });
 
   final bool inCourtyard, barefoot;
   final List<CafeGuideAction> nearby, deskActions, settings;
+  final ValueChanged<Object>? onChoose;
 
   @override
   State<CafeGuide> createState() => _CafeGuideState();
@@ -55,7 +57,10 @@ class _CafeGuideState extends State<CafeGuide> {
   static const _pond = CafeGuideAction(CafeTarget.pond, '연못 바라보기');
   static const _meditation = CafeGuideAction(CafeTarget.meditation, '명상 자리');
 
-  void _choose(CafeGuideAction action) => Navigator.of(context).pop(action.id);
+  void _choose(CafeGuideAction action) {
+    widget.onChoose?.call(action.id);
+    Navigator.of(context).pop(action.id);
+  }
 
   Future<void> _openSettings() async {
     final route = paperPanelRoute<Object>(

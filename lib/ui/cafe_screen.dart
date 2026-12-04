@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../audio/cafe_ambience.dart';
 import '../cafe/cafe_atmosphere.dart';
 import 'cafe_atmosphere_sheet.dart';
 
@@ -60,8 +61,10 @@ class CafeScreen extends StatefulWidget {
     this.notebookUpdates,
     this.currentNotebook,
     this.onResumeNotebook,
+    this.createYardAudio,
   });
   final CafeSpaceStore? spaceStore;
+  final CafeCalmAudio Function()? createYardAudio;
   final DateTime? moment;
   final String lastSentence;
   final CafePastWriting? pastWriting;
@@ -117,6 +120,27 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   CafeReadingVisit? _readingBook;
   Object? _visitPose;
   bool _notebookWasOpen = false;
+  late final _yardAudio = widget.createYardAudio?.call() ?? CafeCalmAudio();
+  bool _yardForeground = true, _yardRouteCurrent = false;
+  bool _audibleCupPlacement = false;
+  int _lastYardFootfall = 0;
+
+  bool get _canPlayYard =>
+      _yardForeground &&
+      _yardRouteCurrent &&
+      view.inCourtyard &&
+      !editing &&
+      !dialogOpen;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _yardRouteCurrent = ModalRoute.isCurrentOf(context) == true;
+    if (!_yardRouteCurrent) {
+      _audibleCupPlacement = false;
+      _yardAudio.stop();
+    }
+  }
 
   void _notebookChanged() {
     final isOpen = widget.currentNotebook?.call() != null;
@@ -127,6 +151,11 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _yardForeground = state == AppLifecycleState.resumed;
+    if (!_yardForeground) {
+      _audibleCupPlacement = false;
+      _yardAudio.stop();
+    }
     if (_visitStore == null) return;
     if (state == AppLifecycleState.resumed) {
       _backgrounded = false;
@@ -136,6 +165,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   }
 
   void _pauseVisit() {
+    _yardAudio.stop();
     if (_backgrounded || !mounted) return;
     // The child scene then stops the walking ticker. Preserve the waypoint
     // before that cancellation can turn an active walk into a standing pose.
@@ -321,6 +351,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     _removePageExit?.call();
     _checkpointTimer?.cancel();
     _waterFeedbackTimer?.cancel();
+    _yardAudio.dispose();
     _view?.removeListener(_viewChanged);
     _view?.dispose();
     super.dispose();
@@ -1190,12 +1221,18 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     return mounted && completed;
   }
 
-  Future<bool> _putDown() async {
+  Future<bool> _putDown({bool audible = false}) async {
     if (view.using) return false;
     final id = view.heldId;
     if (id == null) return true;
     // Returning to the remembered support never changes the saved pose.
-    return _gesture(id, CafeUseKind.putDown);
+    _audibleCupPlacement = audible && id == 'garden.cup' && _canPlayYard;
+    if (_audibleCupPlacement) _yardAudio.prepare(CafeYardCue.cup);
+    try {
+      return await _gesture(id, CafeUseKind.putDown);
+    } finally {
+      _audibleCupPlacement = false;
+    }
   }
 
   Future<void> _walk(CafePoint point) async {
@@ -1656,7 +1693,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                   action(
                     obj.type == CafeItemType.volume ? '책 꽂기' : '제자리에 놓기',
                     () async {
-                      await _putDown();
+                      await _putDown(audible: true);
                     },
                     'put-down',
                   ),
@@ -2179,7 +2216,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
 
   // Keep camera and object animation frames local to CafeScene.
   Object? _shownRoomState;
-  Object get _roomState => (
+  Object _roomState(bool pondNearby) => (
     view.world,
     view.seat,
     view.resting,
@@ -2194,10 +2231,46 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     view.using,
     showIntro,
     _dailySeat,
+    pondNearby,
   );
+
+  bool get _nearPond {
+    if (!view.inCourtyard ||
+        view.travelling ||
+        view.walkSpeed >= .01 ||
+        view.seat != null ||
+        view.resting) {
+      return false;
+    }
+    final offset =
+        view.camera.position - view.world.targetApproach(CafeTarget.pond);
+    return offset.x * offset.x + offset.z * offset.z < .85 * .85;
+  }
 
   void _viewChanged() {
     if (!mounted) return;
+    final pondNearby = _nearPond;
+    if (!_canPlayYard) {
+      _audibleCupPlacement = false;
+      _yardAudio.stop();
+    } else {
+      final frame = view.useFrame;
+      if (_audibleCupPlacement &&
+          frame != null &&
+          frame.kind == CafeUseKind.putDown &&
+          cafePropLift(frame) == 0) {
+        _audibleCupPlacement = false;
+        _yardAudio.play(CafeYardCue.cup);
+      }
+      if (!pondNearby) {
+        _yardAudio.stop(only: CafeYardCue.pond, fadePond: true);
+      }
+      if (!view.strolling) _yardAudio.stop(only: CafeYardCue.step);
+      if (_lastYardFootfall != view.yardFootfall) {
+        _yardAudio.play(CafeYardCue.step, barefoot: view.barefoot);
+      }
+    }
+    _lastYardFootfall = view.yardFootfall;
     if (!roomLoading) showIntro = false;
     if (_dailySeat != null && _dailySeat != view.seat) _dailySeat = null;
     if (lastCourtyard != view.inCourtyard) {
@@ -2205,7 +2278,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       calmHint = null;
     }
     if (pending != null && pendingRequest != view.request) pending = null;
-    final state = _roomState;
+    final state = _roomState(pondNearby);
     if (state != _shownRoomState) {
       _shownRoomState = state;
       setState(() {});
@@ -2243,6 +2316,11 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
   }
 
+  void _prepareYardTarget(Object target) {
+    if (target == CafeTarget.bell) _yardAudio.prepare(CafeYardCue.bell);
+    if (target == CafeTarget.trail) _yardAudio.prepare(CafeYardCue.step);
+  }
+
   void _activate(CafeTarget target, {bool viaWalkways = false}) {
     if (view.using) return;
     if (view.heldId != null) {
@@ -2263,6 +2341,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         editing) {
       return;
     }
+    _prepareYardTarget(target);
     if (target == CafeTarget.trail) {
       pending = null;
       if (view.startStroll(
@@ -2355,6 +2434,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         );
       case CafeTarget.bell:
         view.ring();
+        if (_canPlayYard) _yardAudio.play(CafeYardCue.bell);
         setState(() => calmHint = '종이 천천히 흔들려요.');
       case CafeTarget.tea:
         unawaited(_refill('garden.cup'));
@@ -2677,6 +2757,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         inCourtyard: view.inCourtyard,
         barefoot: view.barefoot,
         nearby: _nearbyGuideActions(),
+        onChoose: _prepareYardTarget,
         settings: settings,
         deskActions: [
           const CafeGuideAction('desk-notebook', '노트 고르기'),
@@ -2839,7 +2920,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                 },
                 onWalk: _walk,
                 onPutDown: () {
-                  unawaited(_putDown());
+                  unawaited(_putDown(audible: true));
                 },
                 onObjectPlaced: (point) {
                   if (selectedObject != null) {
@@ -3135,6 +3216,27 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                                   style: const TextStyle(fontSize: 13),
                                 ),
                               ),
+                            ),
+                          ),
+                        if (_nearPond && !view.using && view.heldId == null)
+                          ValueListenableBuilder<bool>(
+                            valueListenable: _yardAudio.listening,
+                            builder: (context, listening, child) => TextButton(
+                              key: const ValueKey('cafe-pond-audio'),
+                              onPressed: !_canPlayYard
+                                  ? null
+                                  : listening
+                                  ? () => _yardAudio.stop(fadePond: true)
+                                  : () {
+                                      _yardAudio.prepare(CafeYardCue.pond);
+                                      _yardAudio.play(CafeYardCue.pond);
+                                    },
+                              style: TextButton.styleFrom(
+                                foregroundColor: brandInk,
+                                backgroundColor: const Color(0xeefaf5eb),
+                                minimumSize: const Size(48, 48),
+                              ),
+                              child: Text(listening ? '물소리 끄기' : '물소리 듣기'),
                             ),
                           ),
                         _useControls(),

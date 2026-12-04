@@ -532,8 +532,12 @@ class _CollectionSheetState extends State<CollectionSheet> {
       PaperNavigationScope.maybeOf(
         context,
       )?.name(context, topLevel ? '책장' : '목차');
+      final volume = book == null
+          ? const <WritingPage>[]
+          : c.library.volumePages(bookId: book.id);
+      final visibleRecordIds = volume.map((page) => page.recordId).toSet();
       final records = c.library.records
-          .where((r) => r.bookId == bookId)
+          .where((record) => visibleRecordIds.contains(record.id))
           .toList();
       final canSearch =
           topLevel || (records.isNotEmpty && widget.onPassage != null);
@@ -546,9 +550,6 @@ class _CollectionSheetState extends State<CollectionSheet> {
           ? passages?.search(query, bookId: bookId).toList() ??
                 const <Passage>[]
           : const <Passage>[];
-      final volume = book == null
-          ? const <WritingPage>[]
-          : c.library.volumePages(bookId: book.id);
       final summary = '${records.length}편 · ${volume.length}쪽';
       final personalShelf = Column(
         children: [

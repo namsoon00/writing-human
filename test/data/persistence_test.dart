@@ -394,7 +394,6 @@ void main() {
     controller.editPage(last.id, '지울 글', 0, 0, 0);
     expect(await controller.trashPage(last), isFalse);
     expect(await controller.trashPage(controller.library.activePage!), isTrue);
-    expect(await controller.trashPage(controller.library.activePage!), isFalse);
     controller.dispose();
     await store.close();
 
@@ -428,6 +427,59 @@ void main() {
       await reopened.close();
     }
   });
+
+  test(
+    'The only page can be trashed and restored after reopening SQLite',
+    () async {
+      final file = '${dir.path}/only-page.db';
+      final store = await SqliteLibraryStore.open(
+        file,
+        factory: databaseFactoryFfi,
+      );
+      final controller = LibraryController(store, await store.load());
+      controller.createBook('책', '');
+      final bookId = controller.library.activeBook!.id;
+      final page = controller.library.activePage!;
+      controller.editPage(page.id, '첫 쪽의 글', 1, 3, 0);
+      controller.editThought(page.recordId, '첫 쪽에 대한 생각');
+      expect(
+        await controller.trashPage(controller.library.activePage!),
+        isTrue,
+      );
+      controller.dispose();
+      await store.close();
+
+      final reopened = await SqliteLibraryStore.open(
+        file,
+        factory: databaseFactoryFfi,
+      );
+      try {
+        final saved = await reopened.load();
+        expect(saved.books.single.id, bookId);
+        expect(saved.pages, isEmpty);
+        expect(saved.activePageId, isNull);
+        expect(saved.writing, isFalse);
+        expect(saved.bookPositions, isEmpty);
+        expect(saved.trashedPages.single.text, '첫 쪽의 글');
+        final restored = LibraryController(reopened, saved);
+        try {
+          expect(
+            await restored.changeTrashedPage(page.id, restore: true),
+            isTrue,
+          );
+        } finally {
+          restored.dispose();
+        }
+        final restoredLibrary = await reopened.load();
+        expect(restoredLibrary.volumePages(bookId: bookId).single.id, page.id);
+        expect(restoredLibrary.pages.single.extent, 3);
+        expect(restoredLibrary.records.single.thought, '첫 쪽에 대한 생각');
+        expect(restoredLibrary.trashedPages, isEmpty);
+      } finally {
+        await reopened.close();
+      }
+    },
+  );
 
   test('Each book position survives a real SQLite close and reopen', () async {
     final file = '${dir.path}/book-positions.db';

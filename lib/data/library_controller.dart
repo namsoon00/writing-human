@@ -1256,9 +1256,7 @@ class LibraryController extends ChangeNotifier {
         .firstOrNull;
     if (target == null ||
         target.text != expected.text ||
-        target.recordId != expected.recordId ||
-        library.pages.where((page) => page.recordId == target.recordId).length <
-            2) {
+        target.recordId != expected.recordId) {
       return false;
     }
     final record = library.records.firstWhere(
@@ -1269,17 +1267,28 @@ class LibraryController extends ChangeNotifier {
       recordId: record.id,
     );
     final index = volume.indexWhere((page) => page.id == target.id);
-    final neighbor = volume[index + (index + 1 < volume.length ? 1 : -1)];
+    final neighbor = index + 1 < volume.length
+        ? volume[index + 1]
+        : index > 0
+        ? volume[index - 1]
+        : null;
     final activeChanged = library.activePageId == target.id;
+    final clearedActive = activeChanged && neighbor == null;
     final positions = {...library.bookPositions};
     if (record.bookId case final bookId? when positions[bookId] == target.id) {
-      positions[bookId] = neighbor.id;
+      if (neighbor == null) {
+        positions.remove(bookId);
+      } else {
+        positions[bookId] = neighbor.id;
+      }
     }
     final next = library
         .copy(
           pages: library.pages.where((page) => page.id != target.id).toList(),
           trashedPages: [target, ...library.trashedPages],
-          activePageId: activeChanged ? neighbor.id : library.activePageId,
+          activePageId: activeChanged ? neighbor?.id : null,
+          clearActive: clearedActive,
+          writing: clearedActive ? false : null,
           bookPositions: positions,
           sync: activeChanged
               ? library.sync.copy(positionDirty: true)

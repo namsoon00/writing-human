@@ -926,15 +926,17 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (!c.library.books.any((book) => book.id == bookId)) {
       return;
     }
-    setState(() {
-      _bookLeaf = null;
-      draft = _blank();
-      _guidedDraft = null;
-      draftBookId = bookId;
-      fresh = true;
-      userFresh = true;
-    });
+    setState(() => _prepareBlankDraft(bookId));
   }, paperTurn: false);
+
+  void _prepareBlankDraft(String? bookId) {
+    _bookLeaf = null;
+    draft = _blank();
+    _guidedDraft = null;
+    draftBookId = bookId;
+    fresh = true;
+    userFresh = true;
+  }
 
   Future<void> _openPanel(
     Widget child, {
@@ -2892,14 +2894,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             animation: owner,
             builder: (_, _) {
               final pages = _volumePages;
-              final pageCounts = <String, int>{};
-              for (final page in owner.library.pages) {
-                pageCounts.update(
-                  page.recordId,
-                  (count) => count + 1,
-                  ifAbsent: () => 1,
-                );
-              }
               final style = _paperStyle(book);
               return PopScope(
                 canPop:
@@ -3045,8 +3039,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                                     updatePanel(() => choosingBook = true);
                                   }
                                 },
-                          canTrash: (page) =>
-                              (pageCounts[page.recordId] ?? 0) > 1,
+                          canTrash: (_) => !fresh,
                           onTrash: (target) async {
                             if (!mounted ||
                                 c != owner ||
@@ -3054,13 +3047,30 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                                 !_canLeaveInput()) {
                               return false;
                             }
-                            final previous = page.id;
+                            final wasCurrent = page.id == target.id;
+                            final bookId = book?.id;
                             final saved = await owner.trashPage(target);
                             if (saved &&
                                 mounted &&
                                 c == owner &&
-                                page.id != previous) {
-                              setState(() => _directPageChange++);
+                                !_accountLocked &&
+                                wasCurrent) {
+                              setState(() {
+                                if (owner.library.activePage == null) {
+                                  _prepareBlankDraft(bookId);
+                                }
+                                if (_cafeFocus case final session?
+                                    when fromCafe) {
+                                  _cafeFocus = (
+                                    recordId: page.recordId,
+                                    room: session.room,
+                                    seat: session.seat,
+                                  );
+                                }
+                                _directPageChange++;
+                              });
+                              if (route.isActive) updatePanel(() {});
+                              if (fromCafe) _cafeNotebookUpdates.value++;
                             }
                             return saved;
                           },

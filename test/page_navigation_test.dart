@@ -69,6 +69,18 @@ Future<void> previousSheet(WidgetTester tester) => tester.fling(
   800,
 );
 
+Future<void> moveFirstPageToTrash(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('page-number')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byTooltip('1쪽 메뉴'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('휴지통으로 이동'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('이동'));
+  await tester.pumpAndSettle();
+  expect(find.byType(AlertDialog), findsNothing);
+}
+
 void expectBoard(
   WidgetTester tester,
   Finder face, {
@@ -869,7 +881,8 @@ void main() {
       await tester.tap(find.text('다시 시도'));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
-      expect(find.byTooltip('1쪽 메뉴'), findsNothing);
+      expect(find.text('1쪽 현재'), findsOneWidget);
+      expect(find.byTooltip('1쪽 메뉴'), findsOneWidget);
       expect(store.data.trashedPages.single.id, 'one');
       expect(store.data.pages.single.id, 'two');
       expect(store.data.activePageId, 'two');
@@ -970,6 +983,69 @@ void main() {
       expect(store.data.pages.length, 3);
       expect(find.text('3'), findsOneWidget);
       expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+    },
+  );
+
+  testWidgets('A one-page first record can be trashed from a bound notebook', (
+    tester,
+  ) async {
+    final fixture = twoPages(bound: true);
+    final first = fixture.pages.first;
+    final store = MemoryStore()
+      ..data = fixture.copy(
+        records: [
+          fixture.records.single,
+          const WritingRecord(id: 'other', title: '다른 글', bookId: 'book'),
+        ],
+        pages: [
+          first,
+          const WritingPage(
+            id: 'two',
+            recordId: 'other',
+            number: 1,
+            text: '둘째 글',
+          ),
+        ],
+      );
+    await open(tester, store);
+    await moveFirstPageToTrash(tester);
+
+    expect(store.data.activePageId, 'two');
+    expect(store.data.bookPositions, {'book': 'two'});
+    expect(store.data.trashedPages.single.id, first.id);
+    expect(find.text('1쪽 현재'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).controller!.text, '둘째 글');
+    await tester.tap(find.text('한 권의 책'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('contents-record-r')), findsNothing);
+    expect(find.byKey(const ValueKey('contents-record-other')), findsOneWidget);
+    expect(find.text('1편 · 1쪽'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Trashing the only page leaves a writable blank in the notebook',
+    (tester) async {
+      final fixture = twoPages(bound: true);
+      final store = MemoryStore()
+        ..data = fixture.copy(pages: [fixture.pages.first]);
+      await open(tester, store);
+      await moveFirstPageToTrash(tester);
+
+      expect(store.data.pages, isEmpty);
+      expect(store.data.activePageId, isNull);
+      expect(store.data.trashedPages.single.id, 'one');
+      expect(find.byTooltip('1쪽 메뉴'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('한 권의 책'), findsOneWidget);
+      expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+      await tester.enterText(field, '같은 책에서 새로 쓰는 글');
+      await tester.pumpAndSettle();
+      expect(store.data.activeRecord!.bookId, 'book');
+      expect(store.data.activePage!.text, '같은 책에서 새로 쓰는 글');
+      expect(store.data.trashedPages.single.id, 'one');
     },
   );
 

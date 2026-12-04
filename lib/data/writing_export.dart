@@ -30,10 +30,12 @@ Future<Uint8List> exportBookPdf(Library library, Book book) async {
     fonts: fonts,
     entries: [
       for (final record in library.records.where((r) => r.bookId == book.id))
-        (
-          title: writingTitle(record, _orderedPages(library, record.id)),
-          pages: _orderedPages(library, record.id).map((p) => p.text).toList(),
-        ),
+        if (_orderedPages(library, record.id) case final pages
+            when pages.isNotEmpty)
+          (
+            title: writingTitle(record, pages),
+            pages: pages.map((p) => p.text).toList(),
+          ),
     ],
   ));
 }

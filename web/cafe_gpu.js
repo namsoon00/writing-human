@@ -35,9 +35,25 @@
   uniform bool textured, cutout, outside;
   uniform int mood, lampCount, wallCount;
   uniform vec4 lamps[32], walls[12];
-  uniform vec3 tint;
-  uniform float lampScale, brightness, warmth, night;
+  uniform vec3 tint, daylight;
+  uniform vec2 windowZ;
+  uniform float lampScale, brightness, warmth, night, dusk, windowBreeze;
   out vec4 result;
+  const vec2 foliage[6]=vec2[6](vec2(-.10,.16),vec2(-.25,.55),vec2(.12,.85),
+    vec2(.35,.38),vec2(.58,.68),vec2(.92,.91));
+  float windowShadow(vec3 n) {
+    if(outside || mood==2 || night>.98 || n.y<.8 || roomX> -1.8 || roomX< -4.4 ||
+      !(point.y<.025 || (point.y>.70 && point.y<.85))) return 1.;
+    vec2 p=vec2(roomX+3.65-dusk*.35-.055*sin(windowBreeze*.45),
+      mod(dot(point.xz,windowZ)+.04*sin(windowBreeze*.3),1.15));
+    float shadeAmount=0.;
+    for(int i=0;i<6;i++) {
+      vec2 delta=p-foliage[i];
+      vec2 ellipse=vec2(.86*delta.x+.5*delta.y,-.5*delta.x+.86*delta.y)/vec2(.24,.11);
+      shadeAmount=max(shadeAmount,clamp(1.-dot(ellipse,ellipse),0.,1.));
+    }
+    return 1.-shadeAmount*(mood==0?.30:.09)*(1.-dusk*.6);
+  }
   void main() {
     vec4 c=shade*(textured?texture(image,texcoord):vec4(1.));
     if(cutout && c.a<.34) discard;
@@ -49,25 +65,31 @@
     else if(lightMode>1.5) c.rgb=mix(c.rgb,vec3(.686,.549,.384),night);
     if(lightMode<.5) {
       vec3 n=normalize(norm);
-      vec3 day=normalize(vec3(-.7,.9,-.35));
-      float daylight=max(0.,dot(n,day));
-      float fill=outside?((mood==0?.80:.49)+.18*daylight+.08*max(0.,n.y)):
-        ((mood==0?.76:(mood==1?.58:.52))+.11*daylight*exp(-max(0.,roomX+4.4)/4.5)+.035*max(0.,n.y));
+      float sun=max(0.,dot(n,daylight));
+      float fill=outside?((mood==0?.80:.49)+.18*sun+.08*max(0.,n.y)):
+        ((mood==0?.76:(mood==1?.58:.52))+.11*sun*exp(-max(0.,roomX+4.4)/4.5)+.035*max(0.,n.y));
       float warm=0.;
       for(int i=0;i<32;i++) {
         if(i>=lampCount) break;
-        vec3 delta=lamps[i].xyz-point; float dd=dot(delta,delta);
-        if(outside) warm+=lamps[i].w*.65*max(0.,dot(n,normalize(delta)))/(1.+dd*2.4);
-        else {
-          float cone=clamp(1.-length(delta.xz)/(.40+max(0.,delta.y)*.75),0.,1.);
-          warm+=1.45*lamps[i].w*(mood==0 || lamps[i].y<1.8?1.:.45)*cone*cone*
-            max(0.,dot(n,normalize(delta)))/(1.+.45*dd);
+        float gain=lamps[i].w;
+        if(gain<=0.) continue;
+        vec3 delta=lamps[i].xyz-point;
+        if(outside) {
+          warm+=gain*.65*max(0.,dot(n,normalize(delta)))/(1.+dot(delta,delta)*2.4);
+        } else {
+          float radius=.40+max(0.,delta.y)*.75;
+          float radial2=dot(delta.xz,delta.xz);
+          if(radial2>=radius*radius) continue;
+          float cone=1.-sqrt(radial2)/radius;
+          warm+=1.45*gain*(mood==0 || lamps[i].y<1.8?1.:.45)*cone*cone*
+            max(0.,dot(n,normalize(delta)))/(1.+.45*dot(delta,delta));
         }
       }
       float pathLight=0.;
       if(!outside || night>0.) {
         for(int i=0;i<12;i++) {
           if(i>=wallCount) break;
+          if(walls[i].w<=0.) continue;
           vec3 delta=walls[i].xyz-point;
           float toward=max(0.,dot(n,normalize(delta)));
           float squared=dot(delta,delta);
@@ -81,7 +103,8 @@
           vec3(warm,warm*(.86-warmth*.08),warm*(.69-warmth*.16));
       vec3 localLight=vec3(1.,.76,.43)*pathLight*night;
       vec3 light=clamp(ambient*tint+glow*lampScale+localLight,0.,1.45)*(outside?1.:brightness);
-      c.rgb*=lightMode<-.5?min(light,vec3(1.)):light;
+      light=lightMode<-.5?min(light,vec3(1.)):light;
+      c.rgb=min(c.rgb*light,vec3(1.))*windowShadow(n);
     }
     result=c;
   }`;
@@ -143,7 +166,8 @@
     gl.bindVertexArray(null);
     const uniform={};
     for(const n of ['eye','right','up','forward','focal','omit','image','textured','cutout','outside',
-      'mood','lampCount','wallCount','lamps','walls','tint','lampScale','brightness','warmth','night']) uniform[n]=gl.getUniformLocation(program,n);
+      'mood','lampCount','wallCount','lamps','walls','tint','lampScale','brightness','warmth','night',
+      'daylight','windowZ','windowBreeze','dusk']) uniform[n]=gl.getUniformLocation(program,n);
     const textures=new Map(), statics=[], dynamics=[];
     let disposed=false, lost=false, frameNumber=0;
     canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();lost=true;});
@@ -151,17 +175,21 @@
     const remove=list=>{for(const b of list){gl.deleteBuffer(b.buffer);gl.deleteVertexArray(b.vao);}list.length=0;};
     const batch=(list,key,data,room,alpha,cutout)=>{
       let b=list.find(x=>x.key===key);
-      if(!b){b={key,buffer:gl.createBuffer(),vao:gl.createVertexArray()};list.push(b);}
+      if(!b){
+        b={key,textureKey:key.split(':',1)[0],buffer:gl.createBuffer(),vao:gl.createVertexArray()};
+        list.push(b);
+        gl.bindVertexArray(b.vao);gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);
+        for(const [loc,count,offset] of [[0,3,0],[1,3,3],[2,2,6],[3,4,8],[4,4,12]]) {
+          gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,count,gl.FLOAT,false,64,offset*4);
+        }
+        gl.bindVertexArray(null);
+      }
       b.room=room;b.alpha=alpha;b.cutout=cutout;b.count=data.length/16;
       // Stationary avatar batches keep their typed array across camera turns.
       if(b.data===data)return;
       b.data=data;
-      gl.bindVertexArray(b.vao);gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);
+      gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);
       gl.bufferData(gl.ARRAY_BUFFER,data,list===statics?gl.STATIC_DRAW:gl.DYNAMIC_DRAW);
-      for(const [loc,count,offset] of [[0,3,0],[1,3,3],[2,2,6],[3,4,8],[4,4,12]]) {
-        gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,count,gl.FLOAT,false,64,offset*4);
-      }
-      gl.bindVertexArray(null);
     };
     const api={
       texture(id,width,height,bytes,clamp,printedInk){
@@ -219,11 +247,15 @@
             selected=b.room;gl.uniform1i(uniform.outside,cfg.outside);gl.uniform1i(uniform.mood,cfg.mood);
             gl.uniform1i(uniform.lampCount,cfg.lamps.length/4);if(cfg.lamps.length)gl.uniform4fv(uniform.lamps,new Float32Array(cfg.lamps));
             gl.uniform1i(uniform.wallCount,cfg.walls.length/4);if(cfg.walls.length)gl.uniform4fv(uniform.walls,new Float32Array(cfg.walls));
-            set3('tint',cfg.tint);gl.uniform1f(uniform.lampScale,cfg.lampScale);
+            set3('tint',cfg.tint);set3('daylight',cfg.daylight);
+            gl.uniform2fv(uniform.windowZ,cfg.windowZ);
+            gl.uniform1f(uniform.windowBreeze,cfg.windowBreeze);
+            gl.uniform1f(uniform.dusk,cfg.dusk);
+            gl.uniform1f(uniform.lampScale,cfg.lampScale);
             gl.uniform1f(uniform.brightness,cfg.brightness);gl.uniform1f(uniform.warmth,cfg.warmth);
             gl.uniform1f(uniform.night,cfg.night??0);
           }
-          const tex=textures.get(b.key.split(':')[0]);
+          const tex=textures.get(b.textureKey);
           gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex||null);
           gl.uniform1i(uniform.textured,!!tex);gl.uniform1i(uniform.cutout,b.cutout);
           gl.bindVertexArray(b.vao);gl.drawArrays(gl.TRIANGLES,0,b.count);

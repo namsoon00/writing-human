@@ -2,14 +2,19 @@ part of 'cafe_renderer.dart';
 
 final _pickIndexes = Expando<_CafePickIndex>();
 
+// Glass and water are physical surfaces. Grass blades and blended lighting
+// leave taps on the floor or object beneath them.
+bool _isPickable(CafeFace face) =>
+    face.part != 'yard.grass.blade' &&
+    (face.color.a >= .99 ||
+        face.surface == CafeSurface.glass ||
+        face.surface == CafeSurface.water);
+
 class _CafePickIndex {
   _CafePickIndex(List<CafeFace> faces) : length = faces.length {
     final groups = <(int, int, int), List<CafeFace>>{};
     for (final face in faces) {
-      if (face.part == 'yard.grass.blade' ||
-          (face.color.a < .99 && face.surface != CafeSurface.glass)) {
-        continue;
-      }
+      if (!_isPickable(face)) continue;
       final p = face.center;
       (groups[((p.x / 2).floor(), (p.y / 2).floor(), (p.z / 2).floor())] ??= [])
           .add(face);

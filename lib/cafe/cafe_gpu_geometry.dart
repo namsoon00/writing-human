@@ -26,6 +26,8 @@ class CafeGpuGeometry {
   List<CafeFace>? _avatarFaces;
   int? _avatarRoom;
   List<CafeGpuBatch> _avatarBatches = [];
+  final _ambientKeys = List<Object?>.filled(2, null);
+  final _ambientBatches = List<List<CafeGpuBatch>>.filled(2, const []);
   int id(String? value) => value == null
       ? 0
       : objectIds.putIfAbsent(value, () => objectIds.length + 1);
@@ -204,16 +206,29 @@ class CafeGpuGeometry {
       final camera = identical(p.world, world)
           ? p.camera
           : p.world.linkedCamera(p.camera);
+      if (world.courtyard) {
+        final tea = p.teaFilled && p.use?.id != 'garden.cup';
+        final key = (p.time, tea, p.bellAt, p.teaAt);
+        if (_ambientKeys[room] != key) {
+          _ambientKeys[room] = key;
+          _ambientBatches[room] = batches(
+            world.animatedFaces(
+              p.time,
+              teaFilled: tea,
+              bellAt: p.bellAt,
+              teaAt: p.teaAt,
+            ),
+            room,
+            moving: true,
+            namespace: 'ambient',
+          );
+        }
+        result.addAll(_ambientBatches[room]);
+      }
       final faces = <CafeFace>[
         ...world.lightFaces(camera),
         ...world.pondLightFaces(camera, p._lightFrame.night, p.time),
         ...world.weatherFaces(camera, p.time),
-        ...world.animatedFaces(
-          p.time,
-          teaFilled: p.teaFilled && p.use?.id != 'garden.cup',
-          bellAt: p.bellAt,
-          teaAt: p.teaAt,
-        ),
         if (room == activeRoom && p.use != null)
           ...world.presentedObjectFaces(
             p.useCamera ?? p.camera,
@@ -232,6 +247,11 @@ class CafeGpuGeometry {
   Map<String, Object> _room(CafeRenderer p, int room) {
     final world = room == 0 ? painter.world : painter.world.linkedWorld;
     final t = world.courtyard ? p._lightFrame.outdoor : p._lightFrame.indoor;
+    final daylight = transform(
+      CafeRenderer._daylightDirection,
+      room,
+      normal: true,
+    );
     List<double> lamps(List<CafePoint> points, List<double> gains, int limit) =>
         [
           for (var i = 0; i < math.min(points.length, limit); i++) ...[
@@ -253,6 +273,10 @@ class CafeGpuGeometry {
       'lamps': lamps(world.pendantLights, world.pendantGains, 32),
       'walls': lamps(world.wallLights, world.wallGains, 12),
       'tint': [t.x, t.y, t.z],
+      'daylight': [daylight.x, daylight.y, daylight.z],
+      'windowZ': room == 0 ? [0.0, 1.0] : [-1.0, 0.0],
+      'windowBreeze': world.space.atmosphere.flow ? p.time : 0.0,
+      'dusk': p._lightFrame.dusk,
       'lampScale': world.courtyard
           ? p._lightFrame.gardenLamps
           : p._lightFrame.lamps,

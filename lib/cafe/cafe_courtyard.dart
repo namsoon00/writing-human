@@ -442,21 +442,44 @@ extension _CourtyardGeometry on CafeWorld {
     final random = math.Random(22012);
     _target = CafeTarget.pond;
     const center = CafeLayout.pond;
+    CafePoint contour(double angle, double radius, double y) => CafePoint(
+      center.x + math.cos(angle) * CafeLayout.pondRadiusX * radius,
+      y,
+      center.z + math.sin(angle) * CafeLayout.pondRadiusZ * radius,
+    );
+    final bed = CafePoint(center.x, .018, center.z);
     for (var i = 0; i < 36; i++) {
       final a = i * 2 * math.pi / 36, b = (i + 1) * 2 * math.pi / 36;
-      CafePoint edge(double t) =>
-          center + CafePoint(math.cos(t) * .86, 0, math.sin(t) * 1.12);
+      const basin = Color(0xff334943), bank = Color(0xff828569);
       faces.add(
         CafeFace(
-          [center, edge(b), edge(a)],
-          const Color(0xffa2bcab),
+          [bed, contour(b, 1, .047), contour(a, 1, .047)],
+          basin,
+          part: 'pond.bed',
+          layer: 0,
+          vertexColors: const [basin, bank, bank],
+          litVertexColors: true,
+        ),
+      );
+      const deep = Color(0xaa527a75);
+      Color shallow(double phase) => Color.lerp(
+        const Color(0x668ba891),
+        const Color(0x7797b3a2),
+        (1 + math.sin(phase * 3 + .6)) / 2,
+      )!;
+      faces.add(
+        CafeFace(
+          [center, contour(b, 1, center.y), contour(a, 1, center.y)],
+          deep,
           surface: CafeSurface.water,
           target: _target,
           layer: 1,
+          vertexColors: [deep, shallow(b), shallow(a)],
+          litVertexColors: true,
         ),
       );
       if (i % 2 == 0) {
-        final p = edge(a);
+        final p = contour(a, 1, center.y);
         _oval(
           p + const CafePoint(0, -.015, 0),
           CafePoint(
@@ -472,16 +495,18 @@ extension _CourtyardGeometry on CafeWorld {
         );
       }
     }
-    // Small stones visible beneath the water give it depth without a CafeWorld.dark pit.
+    // Pebbles are visible through the shallower, lighter water at the bank.
     for (var i = 0; i < 32; i++) {
-      final a = random.nextDouble() * math.pi * 2,
-          rr = math.sqrt(random.nextDouble()) * .8;
+      final a = random.nextDouble() * math.pi * 2;
+      final radius = .48 + math.sqrt(random.nextDouble()) * .45;
+      final p = contour(a, radius, .020 + radius * .029);
       _oval(
-        center + CafePoint(math.cos(a) * rr, -.015, math.sin(a) * rr * 1.2),
-        const CafePoint(.047, .008, .032),
-        const Color(0xffa3ad8c),
+        p,
+        const CafePoint(.037, .009, .029),
+        i.isEven ? const Color(0xffaaa488) : const Color(0xff858a75),
         segments: 6,
-        rings: 3,
+        rings: 2,
+        layer: 1,
       );
     }
     _target = null;
@@ -654,16 +679,17 @@ extension CafeCourtyardMotion on CafeWorld {
       final t = time * .17 + i * 2.1;
       final p = CafePoint(
         CafeLayout.pond.x + math.cos(t) * (.4 + i * .04),
-        .13,
-        1.0 + math.sin(t) * (.72 - i * .12),
+        .061 + .005 * math.sin(t + i),
+        CafeLayout.pond.z + math.sin(t) * (.72 - i * .12),
       );
       final yaw = math.atan2(math.cos(t) * .72, -math.sin(t) * .44);
       final color = i == 2 ? const Color(0xffe6dfbb) : const Color(0xffd29648);
       _oval(
         p,
-        const CafePoint(.105, .023, .035),
+        const CafePoint(.105, .016, .035),
         color,
         into: result,
+        layer: 1,
         yaw: yaw,
         segments: 10,
         rings: 4,
@@ -685,23 +711,29 @@ extension CafeCourtyardMotion on CafeWorld {
           ],
           color,
           doubleSided: true,
+          layer: 1,
         ),
       );
-      // Two subtle ripples around each fish, in the same 3D plane as the water.
-      for (var j = 0; j < 12; j++) {
-        final a = j * math.pi / 6,
-            b = (j + 1) * math.pi / 6,
-            rr = .12 + (time * .018 + i * .04) % .13;
-        CafePoint edge(double t, double r) =>
-            CafePoint(p.x + math.cos(t) * r, .157, p.z + math.sin(t) * r * .5);
-        result.add(
-          CafeFace(
-            [edge(a, rr), edge(b, rr), edge(b, rr + .003), edge(a, rr + .003)],
-            const Color(0x26e8ead5),
-            unlit: true,
-            doubleSided: true,
-          ),
-        );
+      // Short wakes fade behind the fish, at the shared water surface.
+      final progress = (time * .29 + i / 3) % 1;
+      final radius = .09 + progress * .09;
+      final height = CafeLayout.pond.y + .003;
+      CafePoint wake(double a, double width) {
+        final at = rotate(-.06 - math.cos(a) * radius, 0, math.sin(a) * width);
+        return CafePoint(at.x, height, at.z);
+      }
+
+      final pigment = Color.fromRGBO(228, 239, 212, .24 * (1 - progress));
+      for (var j = -2; j < 2; j++) {
+        final a = j * .39, b = (j + 1) * .39;
+        final points = [
+          wake(a, radius * .74),
+          wake(b, radius * .74),
+          wake(b, radius * .74 + .008),
+          wake(a, radius * .74 + .008),
+        ];
+        if (!points.every(CafeLayout.inPond)) continue;
+        result.add(CafeFace(points, pigment, unlit: true, doubleSided: true));
       }
     }
     if (teaFilled) {

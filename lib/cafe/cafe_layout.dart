@@ -8,6 +8,14 @@ abstract final class CafeLayout {
   static const entrance = CafePoint(0, 1.62, 0);
   static const gardenEntry = CafePoint(0, 1.62, 2.35);
   static const pond = CafePoint(-2.05, .095, 1.0);
+  static const pondRadiusX = .86, pondRadiusZ = 1.12;
+
+  static bool inPond(CafePoint point) {
+    final x = (point.x - pond.x) / pondRadiusX;
+    final z = (point.z - pond.z) / pondRadiusZ;
+    return x * x + z * z < 1;
+  }
+
   static CafePoint offset(String id) => switch (id) {
     'shared' => const CafePoint(.8, 0, -2.6),
     'desk.window' => const CafePoint(0, 0, 1.35),

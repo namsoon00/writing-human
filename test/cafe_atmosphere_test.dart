@@ -13,6 +13,7 @@ import 'package:writing_human/cafe/cafe_space.dart';
 import 'package:writing_human/cafe/cafe_view_controller.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/cafe/cafe_world.dart';
+import 'package:writing_human/cafe/cafe_layout.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
 
@@ -87,8 +88,29 @@ void main() {
     for (var i = 0; i < stars.length; i++) {
       expect(windowStars[i], closeTo(stars[i], 1e-9));
     }
-    expect(yard.pondLightFaces(eye, 0, 0), isEmpty);
-    expect(yard.pondLightFaces(eye, 1, .5), isNotEmpty);
+    final daylight = yard.pondLightFaces(eye, 0, 0).toList();
+    final lamplight = yard.pondLightFaces(eye, 1, .5).toList();
+    expect(daylight, isNotEmpty);
+    expect(daylight.map((f) => f.part), everyElement('pond.sky'));
+    expect(lamplight, isNotEmpty);
+    expect(lamplight.map((f) => f.part), everyElement('pond.light'));
+    expect(
+      [...daylight, ...lamplight].expand((f) => f.points),
+      everyElement(predicate<CafePoint>(CafeLayout.inPond)),
+    );
+    final water = yard.faces.firstWhere((f) => f.surface == CafeSurface.water);
+    expect(water.color.a, lessThan(1));
+    const surfaceSize = Size(390, 844);
+    const shore = CafeCamera(position: CafePoint(-2, 1.28, 2.3), pitch: -.65);
+    final middle = CafeRenderer.project(CafeLayout.pond, shore, surfaceSize)!;
+    expect(
+      CafeRenderer.pick(middle, shore, surfaceSize, yard)?.target,
+      CafeTarget.pond,
+    );
+    expect(
+      yard.animatedFaces(.5).first.points.map((point) => point.y),
+      everyElement(lessThan(CafeLayout.pond.y)),
+    );
     expect(yard.faces.any((f) => f.part == 'city.lamp.glass'), isTrue);
     expect(yard.faces.length, lessThan(35000));
   });

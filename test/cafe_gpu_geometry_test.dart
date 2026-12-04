@@ -33,6 +33,21 @@ void main() {
     );
     expect(body(painter()).first.data, isNot(same(before.first.data)));
   });
+  test('Courtyard buffers follow the water clock, independently of gaze', () {
+    final c = CafeViewController();
+    addTearDown(c.dispose);
+    CafeRenderer painter(double time) =>
+        CafeRenderer(world: c.world, camera: c.viewCamera, time: time);
+    final geometry = CafeGpuGeometry(painter(0));
+    CafeGpuBatch water(double time) => geometry
+        .moving(painter(time))
+        .firstWhere((batch) => batch.key.endsWith(':ambient'));
+    final original = water(0).data;
+    c.look(.25, -.07);
+    expect(water(0).data, same(original));
+    expect(water(.2).data, isNot(same(original)));
+  });
+
   test('Face pigments keep their color and receive scene lighting', () {
     final c = CafeViewController();
     addTearDown(c.dispose);

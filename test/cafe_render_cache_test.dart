@@ -66,6 +66,27 @@ void main() {
     expect(CafeRenderer.pick(point, eye, size, compact)?.objectId, id);
   });
 
+  test('Walking into plant detail reuses the static scene tree', () {
+    final garden = CafeWorld().linkedWorld;
+    final timings = <CafeRenderTiming>[];
+    const x = 3.25, treeZ = -2.05;
+    for (final distance in [4.54, 4.46, 4.54]) {
+      final recorder = ui.PictureRecorder();
+      CafeRenderer(
+        world: garden,
+        camera: CafeCamera(position: CafePoint(x, 1.62, treeZ + distance)),
+        onTiming: timings.add,
+      ).paint(ui.Canvas(recorder), size);
+      recorder.endRecording().dispose();
+    }
+    expect(
+      timings
+          .where((sample) => sample.courtyard)
+          .map((sample) => sample.cacheHit),
+      [false, true, true],
+    );
+  });
+
   testWidgets(
     'Distant plant replacement remains visible and restores solids when approached',
     (tester) async {

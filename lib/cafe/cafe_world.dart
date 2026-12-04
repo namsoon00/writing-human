@@ -303,13 +303,56 @@ class CafeWorld {
     double night,
     double time,
   ) sync* {
-    if (!courtyard || night <= 0 || camera.position.y <= CafeLayout.pond.y) {
-      return;
-    }
     const pond = CafeLayout.pond;
     final eye = camera.position;
-    final across = CafePoint(camera.right.x, 0, camera.right.z).normalized;
-    for (final lamp in wallLights) {
+    if (!courtyard ||
+        eye.y <= pond.y ||
+        (pond - eye).dot(camera.forward) < -1.25) {
+      return;
+    }
+    final across = camera.right;
+    final towardEye = CafePoint(eye.x - pond.x, 0, eye.z - pond.z);
+    if (night < 1 && towardEye.length > .01) {
+      final toward = towardEye.normalized;
+      final grazing = 1 - (eye.y - pond.y) / (eye - pond).length;
+      final weatherGain = weather == CafeWeather.clear ? 1.0 : .50;
+      // Small broken sky highlights run across the water at a grazing angle.
+      for (var strip = 0; strip < 9; strip++) {
+        final ripple = math.sin(strip * 2.4 + time * .65);
+        final at =
+            pond +
+            toward * ((strip - 4) * .15) +
+            across * (.29 * ripple) +
+            const CafePoint(0, .005, 0);
+        final width = .13 + .14 * ripple.abs();
+        final points = [
+          at - across * width - toward * .008,
+          at + across * width - toward * .004,
+          at + across * width + toward * .006,
+          at - across * width + toward * .008,
+        ];
+        if (!points.every(CafeLayout.inPond)) continue;
+        final color = Color.fromRGBO(
+          204,
+          226,
+          220,
+          (.06 + .22 * grazing * grazing) * (1 - night) * weatherGain,
+        );
+        final fade = color.withValues(alpha: 0);
+        yield CafeFace(
+          points,
+          color,
+          unlit: true,
+          doubleSided: true,
+          part: 'pond.sky',
+          vertexColors: [fade, color, color, fade],
+        );
+      }
+    }
+    if (night <= 0) return;
+    for (var i = 0; i < wallLights.length; i++) {
+      final lamp = wallLights[i], gain = wallGains[i].clamp(0.0, 1.0);
+      if (gain == 0) continue;
       final distance = lamp - pond;
       if (distance.x * distance.x + distance.z * distance.z > 3.5) continue;
       final ghost = CafePoint(lamp.x, 2 * pond.y - lamp.y, lamp.z);
@@ -334,19 +377,14 @@ class CafeWorld {
           at + across * width + toward * .009,
           at - across * width + toward * .009,
         ];
-        if (!points.every((p) {
-          final x = (p.x - pond.x) / .86, z = (p.z - pond.z) / 1.12;
-          return x * x + z * z < 1;
-        })) {
-          continue;
-        }
+        if (!points.every(CafeLayout.inPond)) continue;
         yield CafeFace(
           points,
           Color.fromRGBO(
             255,
             184,
             101,
-            night * (.16 + ripple * .06) * (1 - strip.abs() / 6),
+            gain * night * (.16 + ripple * .06) * (1 - strip.abs() / 6),
           ),
           unlit: true,
           doubleSided: true,

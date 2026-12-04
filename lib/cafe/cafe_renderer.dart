@@ -322,10 +322,7 @@ class CafeRenderer extends CustomPainter {
               )
         : staticFaces;
     for (final face in pickFaces) {
-      // Fine grass is decoration; floor clicks still reach the walking ground.
-      if (face.part == 'yard.grass.blade') continue;
-      // Floor light/shadow decals do not obstruct the physical surface.
-      if (face.color.a < .99 && face.surface != CafeSurface.glass) continue;
+      if (!_isPickable(face)) continue;
       // The chase camera can be across the open bay while the person has
       // already arrived. That intervening portal is behind the person, not a
       // return action in front of them; let the ray reach their room's floor.
@@ -419,7 +416,7 @@ class CafeRenderer extends CustomPainter {
       CafeSurface.flowers => flowers,
       CafeSurface.blossom => blossom,
       CafeSurface.lawn => lawn,
-      CafeSurface.water => plaster,
+      CafeSurface.water => null,
       CafeSurface.glass => null,
       CafeSurface.plain ||
       CafeSurface.paper ||
@@ -479,19 +476,22 @@ class CafeRenderer extends CustomPainter {
             .035 * math.max(0, n.y);
         var warm = 0.0;
         for (var i = 0; i < world.pendantLights.length; i++) {
+          final gain = world.pendantGains[i];
+          if (gain <= 0) continue;
           final lamp = world.pendantLights[i];
-          final delta = lamp - p, distance = delta.length;
-          final down = math.max(0, delta.y);
-          final radial = math.sqrt(delta.x * delta.x + delta.z * delta.z);
-          final cone = (1 - radial / (.40 + down * .75)).clamp(0.0, 1.0);
+          final delta = lamp - p;
+          final radius = .40 + math.max(0, delta.y) * .75;
+          final radialSquared = delta.x * delta.x + delta.z * delta.z;
+          if (radialSquared >= radius * radius) continue;
+          final cone = 1 - math.sqrt(radialSquared) / radius;
           warm +=
               1.45 *
-              world.pendantGains[i] *
+              gain *
               (world.space.home.mood == 0 || lamp.y < 1.8 ? 1 : .45) *
               cone *
               cone *
               math.max(0, n.dot(delta.normalized)) /
-              (1 + .45 * distance * distance);
+              (1 + .45 * delta.dot(delta));
         }
         for (var i = 0; i < world.wallLights.length; i++) {
           final lamp = world.wallLights[i];
@@ -710,6 +710,34 @@ class CafeRenderer extends CustomPainter {
       size,
       clip,
     );
+    final leftSlope = (size.width / 2 - clip.left + 2) / focal;
+    final rightSlope = (clip.right - size.width / 2 + 2) / focal;
+    final topSlope = (size.height / 2 - clip.top + 2) / focal;
+    final bottomSlope = (clip.bottom - size.height / 2 + 2) / focal;
+    bool plantInView(CafePlant plant) {
+      final middle = toView(plant.base + CafePoint(0, plant.height / 2, 0));
+      // The cards face the camera. Their height affects projected depth only
+      // when looking up or down. Leave room for the loading silhouettes.
+      final width = plant.width * .65;
+      final height = plant.height / 2 * up.y.abs();
+      final depth = plant.height / 2 * forward.y.abs();
+      return middle.z + depth >= near &&
+          middle.x + leftSlope * middle.z + width + leftSlope.abs() * depth >=
+              0 &&
+          -middle.x +
+                  rightSlope * middle.z +
+                  width +
+                  rightSlope.abs() * depth >=
+              0 &&
+          -middle.y + topSlope * middle.z + height + topSlope.abs() * depth >=
+              0 &&
+          middle.y +
+                  bottomSlope * middle.z +
+                  height +
+                  bottomSlope.abs() * depth >=
+              0;
+    }
+
     final distant = <String>{};
     final substitutes = <CafePlant>[];
     final pendingPlants = <CafeFace>[];
@@ -733,6 +761,7 @@ class CafeRenderer extends CustomPainter {
           isTree ? CafeSurface.tree : CafeSurface.flowers,
           objectId: obj.id,
         );
+        if (!plantInView(substitute)) continue;
         if (isTree ? tree == null : flowers == null) {
           pendingPlants.addAll(_pendingPlant(substitute, camera));
         } else {
@@ -763,14 +792,15 @@ class CafeRenderer extends CustomPainter {
       flowers != null,
       blossom != null,
     );
+    final omitted = reducedDetail ? distant : const <String>{};
     var mesh = _meshes[world];
     final cacheHit =
         cacheGeometry &&
         mesh != null &&
         mesh.omitGrass == omitGrass &&
-        mesh.matches(world.faces, distant);
+        mesh.matches(world.faces, omitted);
     if (cacheGeometry && !cacheHit) {
-      mesh = _SceneMesh(world.faces, omit: distant, omitGrass: omitGrass);
+      mesh = _SceneMesh(world.faces, omit: omitted, omitGrass: omitGrass);
       _meshes[world] = mesh;
     }
     final orderedHit = cacheGeometry && mesh!.orderKey == orderKey;
@@ -783,7 +813,7 @@ class CafeRenderer extends CustomPainter {
             ...world
                 .plantFaces(
                   camera,
-                  source: [...world.plants, ...substitutes],
+                  source: [...world.plants.where(plantInView), ...substitutes],
                   reducedDetail: reducedDetail,
                 )
                 .where(

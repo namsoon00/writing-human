@@ -89,7 +89,6 @@ class _CafeSceneState extends State<CafeScene>
   int useRequest = 0;
   double lastTravelTime = 0;
   CafeWalkJourney? travelMotion;
-  late final Ticker calm;
   late final Ticker keyboard;
   late final AnimationController _deskEdge;
   bool _scenePresented = false, _presentationQueued = false;
@@ -147,7 +146,6 @@ class _CafeSceneState extends State<CafeScene>
     if (length > 0) {
       if (!MediaQuery.disableAnimationsOf(context)) {
         sceneTime += dt;
-        heldTime = sceneTime;
         widget.controller.effectTime = sceneTime;
       }
       widget.controller.freeStep(
@@ -161,7 +159,7 @@ class _CafeSceneState extends State<CafeScene>
     }
   }
 
-  double sceneTime = 0, heldTime = 0;
+  double sceneTime = 0;
   Timer? wallClock;
   late DateTime localTime = widget.clock();
   bool appActive = true;
@@ -209,8 +207,29 @@ class _CafeSceneState extends State<CafeScene>
     widget.controller.updateSeason(CafeSeason.at(now));
   }
 
-  bool calmReady = true;
-  Timer? calmResume;
+  bool _ambientAnimating = false;
+  Timer? _ambientTimer;
+
+  void _scheduleAmbientFrame(Duration delay) {
+    _ambientTimer ??= Timer(delay, () {
+      _ambientTimer = null;
+      if (!mounted || !_ambientAnimating) return;
+      setState(() => sceneTime += delay.inMilliseconds / 1000);
+      widget.controller.effectTime = sceneTime;
+      // Give input and rendering a quiet interval after this paint.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_ambientAnimating) return;
+        final controller = widget.controller;
+        final weather =
+            controller.world.weather != CafeWeather.clear &&
+            controller.space.atmosphere.weatherMotion;
+        _scheduleAmbientFrame(
+          Duration(milliseconds: weather ? (_reducedDetail ? 90 : 45) : 180),
+        );
+      });
+    });
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -270,14 +289,13 @@ class _CafeSceneState extends State<CafeScene>
                     widget.controller.space.home.mood == 2)) ||
             (!widget.controller.inCourtyard &&
                 widget.controller.camera.forward.x < -.5));
-    if (animate && !calm.isActive) {
-      calm.start();
-    }
-    if (!animate && calm.isActive) {
-      calmResume?.cancel();
-      calmReady = true;
-      calm.stop();
-      heldTime = sceneTime;
+    if (animate == _ambientAnimating) return;
+    _ambientAnimating = animate;
+    if (animate) {
+      _scheduleAmbientFrame(const Duration(milliseconds: 100));
+    } else {
+      _ambientTimer?.cancel();
+      _ambientTimer = null;
     }
   }
 
@@ -323,26 +341,6 @@ class _CafeSceneState extends State<CafeScene>
       vsync: this,
       duration: const Duration(milliseconds: 520),
     )..addListener(() => widget.controller.advanceSettle(gaitRecovery.value));
-    calm = createTicker((elapsed) {
-      final next = heldTime + elapsed.inMicroseconds / 1000000;
-      // Leave input time AFTER a completed decorative paint. Measuring only
-      // from frame start keeps slow renderers permanently busy with scenery.
-      if (calmReady && next - sceneTime >= .1 && mounted) {
-        calmReady = false;
-        setState(() => sceneTime = next);
-        widget.controller.effectTime = sceneTime;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted || !calm.isActive) return;
-          final weather =
-              widget.controller.world.weather != CafeWeather.clear &&
-              widget.controller.space.atmosphere.weatherMotion;
-          calmResume = Timer(
-            Duration(milliseconds: weather ? (_reducedDetail ? 90 : 45) : 180),
-            () => calmReady = true,
-          );
-        });
-      }
-    });
     travel = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 850),
@@ -1049,7 +1047,6 @@ class _CafeSceneState extends State<CafeScene>
     lastTravelTime = seconds;
     if (!MediaQuery.disableAnimationsOf(context)) {
       sceneTime += dt;
-      heldTime = sceneTime;
       widget.controller.effectTime = sceneTime;
     }
     final frame = motion.at(seconds);
@@ -1148,8 +1145,7 @@ class _CafeSceneState extends State<CafeScene>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    calmResume?.cancel();
-    calm.dispose();
+    _ambientTimer?.cancel();
     if (_lookFrame case final frame?) {
       SchedulerBinding.instance.cancelFrameCallbackWithId(frame);
     }

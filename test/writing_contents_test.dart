@@ -237,6 +237,7 @@ void main() {
         final old = await databaseFactoryFfi.openDatabase(file);
         await old.execute('ALTER TABLE records DROP COLUMN title_is_manual');
         await old.execute('ALTER TABLE records DROP COLUMN thought');
+        await old.execute('ALTER TABLE records DROP COLUMN keep_without_book');
         await old.execute('ALTER TABLE books DROP COLUMN shelf_placement');
         await old.execute('PRAGMA user_version = 13');
         await old.close();

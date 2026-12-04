@@ -564,7 +564,7 @@ void main() {
   });
 
   testWidgets(
-    'A paper stroke copies and saves only the underlined excerpt and source',
+    'Saving a stroked excerpt preserves its underline without keeping it selected',
     (tester) async {
       tester.view.physicalSize = const Size(390, 740);
       tester.view.devicePixelRatio = 1;
@@ -596,7 +596,7 @@ void main() {
               bookmarks: store,
               onCollect: (text, credit) async {
                 collected.add((text, credit));
-                return collected.length == 2;
+                return collected.length >= 2;
               },
             ),
           ),
@@ -696,6 +696,8 @@ void main() {
       await tester.tap(find.widgetWithText(TextButton, '원문만 담기'));
       await tester.pumpAndSettle();
       expect(find.text('원문을 담지 못했어요.'), findsOneWidget);
+      expect(ink().selection, expected);
+      expect(ink().savedMarks, isEmpty);
       await tester.tap(find.text('다시 담기'));
       await tester.pumpAndSettle();
       expect(collected.length, 2);
@@ -706,9 +708,38 @@ void main() {
         collected.last.$2,
         contains('https://creativecommons.org/licenses/by/4.0/'),
       );
+      List<(int, int)> savedRanges() => [
+        for (final mark in ink().savedMarks) (mark.start, mark.end),
+      ];
       expect(find.text('원문을 담았어요.'), findsOneWidget);
       expect(ink().selection, isNull);
+      expect(savedRanges(), [(start, end)]);
+      expect(find.text('원문만 담기'), findsNothing);
       expect(find.text('구절 긋기'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('다음 쪽'));
+      await tester.pumpAndSettle();
+      expect(savedRanges(), isEmpty);
+      await tester.tap(find.byTooltip('이전 쪽'));
+      await tester.pumpAndSettle();
+      expect(savedRanges(), [(start, end)]);
+
+      await tester.tap(find.text('구절 긋기'));
+      await tester.pumpAndSettle();
+      const another = '준비한';
+      await tester.dragFrom(
+        justBelow(0),
+        justBelow(another.length - 1) - justBelow(0),
+      );
+      await tester.pumpAndSettle();
+      expect(savedRanges(), [(start, end)]);
+      await tester.tap(find.widgetWithText(TextButton, '원문만 담기'));
+      await tester.pumpAndSettle();
+      expect(collected.last.$1, another);
+      expect(savedRanges(), [(0, another.length), (start, end)]);
+      await tester.tap(find.byTooltip('글자 작게'));
+      await tester.pumpAndSettle();
+      expect(savedRanges(), [(0, another.length), (start, end)]);
       expect(tester.takeException(), isNull);
     },
   );

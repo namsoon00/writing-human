@@ -57,10 +57,22 @@ class CatalogReadingLayout {
     return low;
   }
 
-  String pageText(CatalogReadingPage page) => text
-      .substring(page.start, page.end)
-      .replaceFirst(RegExp(r'^\n+'), '')
-      .replaceFirst(RegExp(r'\n+$'), '');
+  TextRange pageTextRange(CatalogReadingPage page) {
+    var start = page.start;
+    var end = page.end;
+    while (start < end && text.codeUnitAt(start) == 10) {
+      start++;
+    }
+    while (end > start && text.codeUnitAt(end - 1) == 10) {
+      end--;
+    }
+    return TextRange(start: start, end: end);
+  }
+
+  String pageText(CatalogReadingPage page) {
+    final range = pageTextRange(page);
+    return text.substring(range.start, range.end);
+  }
 
   void _addBlock(
     int start,

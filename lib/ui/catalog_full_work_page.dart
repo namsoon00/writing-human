@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../data/model.dart' show PencilMark;
 import '../source/catalog_bookmark.dart';
 import '../source/catalog_full_work.dart';
 import 'cafe_reading.dart';
@@ -109,6 +110,8 @@ class _CatalogEditionReaderState extends State<CatalogEditionReader> {
   }
 }
 
+typedef _SelectedExcerpt = ({String text, PencilMark mark});
+
 class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
   static const _minSize = 14.0, _maxSize = 36.0;
   bool get _canUnderline => widget.allowUnderline || widget.onCollect != null;
@@ -119,6 +122,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
   var _underlining = false, _nativeSelection = false;
   bool _sourceOpen = false;
   TextRange? _selection;
+  final _savedMarks = <FullWorkChapter, List<PencilMark>>{};
   String? _statusMessage;
   final _paragraphKey = GlobalKey();
   final _paragraphFocus = FocusNode();
@@ -416,14 +420,14 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
 
   Future<void> _collect(
     FullWorkChapter chapter,
-    String text, {
+    _SelectedExcerpt excerpt, {
     bool transcribe = false,
   }) async {
     final save = transcribe ? widget.onTranscribe : widget.onCollect;
     final savesOriginal =
         !transcribe &&
         (widget.collectLabel == '원문 담기' || widget.collectLabel == '원문만 담기');
-    if (_saving || save == null || text.trim().isEmpty) return;
+    if (_saving || save == null || excerpt.text.isEmpty) return;
     _cancelStroke();
     setState(() => _saving = true);
     var saved = false;
@@ -438,7 +442,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
           ? '$details$section · 발췌'
           : '${widget.title} · ${widget.author}$section · 발췌'
                 ' · $details · ${source.source}$license';
-      final result = await save(text.trim(), credit);
+      final result = await save(excerpt.text, credit);
       if (result == null) return;
       saved = result;
     } on Object {
@@ -448,6 +452,12 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
         setState(() {
           _saving = false;
           if (saved) {
+            if (savesOriginal) {
+              _savedMarks[chapter] = PencilMark.normalize([
+                ...?_savedMarks[chapter],
+                excerpt.mark,
+              ]);
+            }
             _selection = null;
             _statusMessage = savesOriginal ? '원문을 담았어요.' : null;
             _underlining = false;
@@ -463,7 +473,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
         transcribe ? '필사를 열지 못했어요.' : '원문을 담지 못했어요.',
         action: SnackBarAction(
           label: transcribe ? '다시 열기' : '다시 담기',
-          onPressed: () => _collect(chapter, text, transcribe: transcribe),
+          onPressed: () => _collect(chapter, excerpt, transcribe: transcribe),
         ),
       );
     }
@@ -491,7 +501,12 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     }
   }
 
-  Widget _text(String text, TextStyle style, Key key) {
+  Widget _text(
+    String text,
+    TextStyle style,
+    Key key,
+    List<PencilMark> savedMarks,
+  ) {
     if (!_canUnderline) {
       return SelectionArea(
         key: key,
@@ -514,6 +529,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     final painter = PaperPassageUnderline(
       paragraphKey: _paragraphKey,
       selection: _selection,
+      savedMarks: savedMarks,
       trace: _trace,
     );
     return CallbackShortcuts(
@@ -588,7 +604,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     CatalogReadingLayout layout,
     int index,
     FullWorkChapter chapter,
-    String? selected,
+    _SelectedExcerpt? selected,
     double controlsHeight,
   ) {
     final total = layout.pages.length;
@@ -649,7 +665,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                           TextButton(
                             onPressed: _saving
                                 ? null
-                                : () => unawaited(_copy(selected)),
+                                : () => unawaited(_copy(selected.text)),
                             style: TextButton.styleFrom(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 6,
@@ -709,7 +725,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                             enabled: !_saving,
                             itemBuilder: (_) => [
                               PopupMenuItem(
-                                onTap: () => unawaited(_copy(selected)),
+                                onTap: () => unawaited(_copy(selected.text)),
                                 child: const Text('복사'),
                               ),
                             ],
@@ -984,11 +1000,27 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                 final layout = _layout!;
                 final index = layout.pageAt(_offset);
                 final page = layout.pages[index];
-                final text = layout.pageText(page);
+                final bounds = layout.pageTextRange(page);
+                final text = layout.text.substring(bounds.start, bounds.end);
                 final range = _selection;
                 final selected = range != null && range.end <= text.length
-                    ? text.substring(range.start, range.end).trim()
+                    ? (
+                        text: text.substring(range.start, range.end).trim(),
+                        mark: PencilMark(
+                          bounds.start + range.start,
+                          bounds.start + range.end,
+                        ),
+                      )
                     : null;
+                final savedMarks = [
+                  for (final mark
+                      in _savedMarks[chapter] ?? const <PencilMark>[])
+                    if (mark.start < bounds.end && mark.end > bounds.start)
+                      PencilMark(
+                        math.max(mark.start, bounds.start) - bounds.start,
+                        math.min(mark.end, bounds.end) - bounds.start,
+                      ),
+                ];
                 return Column(
                   children: [
                     Expanded(
@@ -1022,6 +1054,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                                       page.start,
                                       page.end,
                                     )),
+                                    savedMarks,
                                   ),
                                   if (page.illustration
                                       case final illustration?) ...[

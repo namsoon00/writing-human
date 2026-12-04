@@ -199,6 +199,32 @@ void main() {
     },
   );
 
+  test('Portrait previews also frame lights and objects next to walls', () {
+    final world = CafeWorld(reducedDetail: true);
+    const size = Size(390, 504);
+    for (final (room, id) in [
+      (world, 'lamp.-3.68_-1.85'),
+      (world, 'counter.branch.vase'),
+      (world, 'shared.table'),
+      (world.linkedWorld, 'garden.canopy.-140.-1170'),
+    ]) {
+      final camera = cafeObjectPreview(
+        room,
+        id,
+        CafeCamera.entrance.position,
+        size,
+      );
+      expect(camera, isNotNull, reason: id);
+      for (final face in room.facesForObject(id)) {
+        for (final point in face.points) {
+          final projected = CafeRenderer.project(point, camera!, size);
+          expect(projected, isNotNull, reason: id);
+          expect((Offset.zero & size).contains(projected!), isTrue, reason: id);
+        }
+      }
+    }
+  });
+
   testWidgets(
     'The yard table stays in view while its finish changes and can be undone',
     (tester) async {

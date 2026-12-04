@@ -14,18 +14,37 @@ CafeCamera? cafeObjectPreview(
 ) {
   final object = world.objects[id];
   if (object == null || size.isEmpty) return null;
+  final parts = {id};
+  for (final child in world.objects.values) {
+    var parent = child.parent;
+    while (parent != null && parent != id) {
+      parent = world.objects[parent]?.parent;
+    }
+    if (parent == id) parts.add(child.id);
+  }
+
   var minX = double.infinity, minY = minX, minZ = minX;
   var maxX = -minX, maxY = maxX, maxZ = maxX;
-  for (final face in world.faces) {
-    if (face.objectId != id) continue;
-    for (final p in face.points) {
-      minX = math.min(minX, p.x);
-      minY = math.min(minY, p.y);
-      minZ = math.min(minZ, p.z);
-      maxX = math.max(maxX, p.x);
-      maxY = math.max(maxY, p.y);
-      maxZ = math.max(maxZ, p.z);
+  void include(CafePoint point) {
+    minX = math.min(minX, point.x);
+    minY = math.min(minY, point.y);
+    minZ = math.min(minZ, point.z);
+    maxX = math.max(maxX, point.x);
+    maxY = math.max(maxY, point.y);
+    maxZ = math.max(maxZ, point.z);
+  }
+
+  for (final part in parts) {
+    for (final face in world.facesForObject(part)) {
+      for (final point in face.points) {
+        include(point);
+      }
     }
+  }
+  for (final plant in world.plants.where((p) => parts.contains(p.objectId))) {
+    final half = plant.width / 2;
+    include(plant.base - CafePoint(half, 0, half));
+    include(plant.base + CafePoint(half, plant.height, half));
   }
   if (!minX.isFinite) return null;
   final center = CafePoint(
@@ -40,63 +59,74 @@ CafeCamera? cafeObjectPreview(
   ];
   final start = math.atan2(observer.x - center.x, observer.z - center.z);
   final radius =
-      ((CafePoint(maxX, 0, maxZ) - CafePoint(minX, 0, minZ)).length / 2);
+      math.sqrt(math.pow(maxX - minX, 2) + math.pow(maxZ - minZ, 2)) / 2;
   final height = maxY - minY;
+  final focal = CafeRenderer.focalLength(size);
   final distances = [
-    math.max(.34, radius + .20),
-    math.max(.64, radius + .49),
-    math.max(1.0, radius + .92),
-    math.max(1.45, radius + 1.4),
-    math.max(2.1, radius + 2.1),
+    radius + .30,
+    radius + .66,
+    radius + 1.12,
+    radius + 1.80,
+    radius + 2.60,
   ];
 
   CafeCamera? best;
   var bestScore = double.negativeInfinity;
-  for (final turn in [
-    0,
-    math.pi / 3,
-    -math.pi / 3,
-    math.pi * 2 / 3,
-    -math.pi * 2 / 3,
-    math.pi,
-  ]) {
-    final yaw = start + turn;
+  for (final turn in [0, 1, -1, 2, -2, 3, -3, 4]) {
+    final yaw = start + turn * math.pi / 4;
     for (final distance in distances) {
       final eye = CafePoint(
         center.x + math.sin(yaw) * distance,
-        math.max(.28, center.y + (distance * .34).clamp(.12, .62)),
+        world.courtyard
+            ? math.max(.29, center.y + distance * .30)
+            : (center.y + distance * .30).clamp(.29, 2.54),
         center.z + math.cos(yaw) * distance,
       );
-      if (!world.canStand(eye)) continue;
+      if (!world.walkBounds.contains(Offset(eye.x, eye.z))) continue;
+      final pitch = math.atan2(center.y - eye.y, distance);
+      final base = CafeCamera(position: eye, yaw: -yaw, pitch: pitch);
+      var lens = 1.3;
+      for (final corner in corners) {
+        final p = base.toView(corner);
+        if (p.z <= CafeRenderer.near) {
+          lens = 0;
+          break;
+        }
+        final x = p.x.abs() * focal / p.z;
+        final y = p.y.abs() * focal / p.z;
+        lens = math.min(
+          lens,
+          math.min(size.width * .42 / x, size.height * .37 / y),
+        );
+      }
+      if (lens <= 0) continue;
+
       final camera = CafeCamera(
         position: eye,
         yaw: -yaw,
-        pitch: math.atan2(center.y - eye.y, distance),
+        pitch: pitch,
+        lens: lens,
       );
-      final area = Rect.fromCenter(
-        center: size.center(Offset.zero),
-        width: size.width * .88,
-        height: size.height * .78,
-      );
-      if (corners.any((p) {
-        final screen = CafeRenderer.project(p, camera, size);
-        return screen == null || !area.contains(screen);
-      })) {
-        continue;
-      }
-      final visible = [.5, .80, .97].where((fraction) {
+      final visible = [.33, .68, .94].where((fraction) {
         final p = CafePoint(center.x, minY + height * fraction, center.z);
         final point = CafeRenderer.project(p, camera, size);
         if (point == null) return false;
         final hit = CafeRenderer.pick(point, camera, size, world)?.objectId;
-        return hit == id || world.objects[hit]?.parent == id;
+        return parts.contains(hit);
       }).length;
-      final score = visible * 3 - distance * .38 - turn.abs() * .15;
+      // A preview can look across a counter. Prefer unobstructed floor
+      // viewpoints when they show the object equally well.
+      final score =
+          visible * 3 +
+          lens -
+          distance * .18 -
+          turn.abs() * .17 -
+          (world.canStand(eye) ? 0 : .65);
       if (score > bestScore) {
         best = camera;
         bestScore = score;
       }
-      if (visible >= 2) break;
+      if (visible >= 2 && lens >= 1) break;
     }
   }
   return best;

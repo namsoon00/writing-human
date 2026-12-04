@@ -10,6 +10,7 @@ import '../cafe/cafe_camera.dart';
 import '../cafe/cafe_home.dart';
 import '../cafe/cafe_atmosphere.dart';
 import '../cafe/cafe_materials.dart';
+import '../cafe/cafe_object_preview.dart';
 import '../cafe/cafe_sign_atlas.dart';
 import '../source/cafe_recommended_books.dart';
 import '../cafe/cafe_watercolor.dart';
@@ -36,6 +37,7 @@ class CafeScene extends StatefulWidget {
     this.onWrite,
     this.editing = false,
     this.placingId,
+    this.previewObjectId,
     this.onObjectSelected,
     this.onObjectPlaced,
     this.onItemActivated,
@@ -67,7 +69,7 @@ class CafeScene extends StatefulWidget {
   final CafeViewController controller;
   final bool interactive;
   final bool editing;
-  final String? placingId;
+  final String? placingId, previewObjectId;
   final ValueChanged<String>? onObjectSelected;
   final ValueChanged<CafePoint>? onObjectPlaced;
   final bool Function(String)? onItemActivated;
@@ -1188,6 +1190,28 @@ class _CafeSceneState extends State<CafeScene>
     super.dispose();
   }
 
+  (CafeWorld, String, Size)? _previewKey;
+  CafeCamera? _objectCamera;
+
+  CafeCamera? _previewCamera(CafeViewController controller, Size size) {
+    final id = widget.previewObjectId;
+    if (id == null) {
+      _previewKey = null;
+      return null;
+    }
+    final key = (controller.world, id, size);
+    if (key != _previewKey) {
+      _previewKey = key;
+      _objectCamera = cafeObjectPreview(
+        controller.world,
+        id,
+        controller.camera.position,
+        size,
+      );
+    }
+    return _objectCamera;
+  }
+
   @override
   Widget build(BuildContext context) => KeyboardListener(
     focusNode: focus,
@@ -1222,6 +1246,7 @@ class _CafeSceneState extends State<CafeScene>
               return;
             }
             if (event is! KeyDownEvent && event is! KeyRepeatEvent) return;
+            if (widget.previewObjectId != null) return;
             if (key == LogicalKeyboardKey.arrowLeft) c.lookAround(.10, 0);
             if (key == LogicalKeyboardKey.arrowRight) c.lookAround(-.10, 0);
             if (key == LogicalKeyboardKey.escape && c.heldId != null) {
@@ -1237,10 +1262,10 @@ class _CafeSceneState extends State<CafeScene>
     child: LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest, c = widget.controller;
-        final camera = widget.editing && c.atWindowDesk
-            ? c.camera
-            : c.viewCamera;
-        final firstPerson = c.firstPerson;
+        final preview = _previewCamera(c, size);
+        final camera = preview ?? c.viewCamera;
+        final firstPerson = preview != null || c.firstPerson;
+        final canLook = widget.interactive && preview == null;
         final useCamera = firstPerson ? null : c.actorCamera;
         final still =
             !looking && !c.travelling && !keyboard.isActive && !c.settling;
@@ -1401,7 +1426,9 @@ class _CafeSceneState extends State<CafeScene>
             Semantics(
               container: true,
               explicitChildNodes: true,
-              label: firstPerson
+              label: preview != null
+                  ? '선택한 물건을 가까이 보는 중'
+                  : firstPerson
                   ? widget.deskSource == null
                         ? '앉은 자리. 끌어 둘러보고, 책상 위 물건을 눌러 이용해요.'
                         : '창가 책상. ${widget.deskSource!.title}. ${widget.deskSource!.text}'
@@ -1498,10 +1525,10 @@ class _CafeSceneState extends State<CafeScene>
                         }
                       }
                     : null,
-                onPanStart: widget.interactive ? (_) => _looking(true) : null,
-                onPanEnd: widget.interactive ? (_) => _finishLook() : null,
-                onPanCancel: widget.interactive ? _finishLook : null,
-                onPanUpdate: widget.interactive
+                onPanStart: canLook ? (_) => _looking(true) : null,
+                onPanEnd: canLook ? (_) => _finishLook() : null,
+                onPanCancel: canLook ? _finishLook : null,
+                onPanUpdate: canLook
                     ? (details) => _queueLook(details.delta)
                     : null,
                 child: Stack(

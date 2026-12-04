@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
+import 'package:writing_human/cafe/cafe_object_preview.dart';
+import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_checkpoint.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/cafe/cafe_space.dart';
@@ -198,6 +200,99 @@ void main() {
   );
 
   testWidgets(
+    'The yard table stays in view while its finish changes and can be undone',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 672);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      final store = FailingRoomStore();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CafeScreen(
+            books: const [],
+            initialSeat: CafeSeat.garden,
+            preparedOriginal: (
+              title: '장면의 원문',
+              text: '장면에는 원문 카드가 겹치지 않아요.',
+              citation: '검증',
+            ),
+            spaceStore: store,
+            onWrite: (_, _) async => true,
+            onLeave: () {},
+            onRetry: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final scene = find.byType(CafeScene);
+      final c = tester.widget<CafeScene>(scene).controller;
+      final write = find.byKey(const ValueKey('cafe-begin-transcription'));
+      expect(tester.getRect(scene).height, 672);
+      expect(tester.getTopLeft(write).dy, greaterThan(580));
+      expect(find.text('장면에는 원문 카드가 겹치지 않아요.'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('room-edit')));
+      await tester.pumpAndSettle();
+      final standing = c.camera;
+      await tester.tap(find.byKey(const ValueKey('room-find-object')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('room-object-search')),
+        '필사 테이블',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('room-object-garden.table')));
+      await tester.pumpAndSettle();
+
+      const table = 'garden.table';
+      final rendered = tester.getRect(scene);
+      final dock = tester.getRect(
+        find.byKey(const ValueKey('room-decoration-dock')),
+      );
+      expect(rendered.bottom, dock.top);
+      expect(rendered.height, greaterThan(400));
+      expect(tester.widget<CafeScene>(scene).previewObjectId, table);
+      expect(c.camera, same(standing));
+      final preview = cafeObjectPreview(
+        c.world,
+        table,
+        standing.position,
+        rendered.size,
+      )!;
+      final tableFaces = c.world.faces.where((f) => f.objectId == table);
+      for (final point in tableFaces.expand((f) => f.points)) {
+        final screen = CafeRenderer.project(point, preview, rendered.size)!;
+        expect((Offset.zero & rendered.size).contains(screen), isTrue);
+      }
+      final finish = find.byKey(
+        const ValueKey('room-option-garden.table-원목-1'),
+      );
+      await tester.ensureVisible(finish);
+      await tester.tap(finish);
+      await tester.pumpAndSettle();
+      expect(c.space.finish(table), 1);
+      expect(store.value.finish(table), 0);
+      await tester.tap(find.byKey(const ValueKey('room-undo')));
+      await tester.pumpAndSettle();
+      expect(c.space.finish(table), 0);
+      await tester.tap(find.byKey(const ValueKey('room-inspect')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<CafeScene>(scene).previewObjectId, isNull);
+      expect(c.camera, same(standing));
+      await tester.tap(find.byKey(const ValueKey('room-cancel')));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(scene).height, 672);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
     'Room save failure stays editable; cancel and re-entry restore last successful settings',
     (tester) async {
       tester.platformDispatcher.accessibilityFeaturesTestValue =
@@ -287,7 +382,7 @@ void main() {
       expect(find.byKey(const ValueKey('room-error')), findsOneWidget);
       expect(
         tester
-            .widget<IconButton>(find.byKey(const ValueKey('room-edit')))
+            .widget<TextButton>(find.byKey(const ValueKey('room-edit')))
             .onPressed,
         isNull,
       );

@@ -29,13 +29,14 @@ class CafeGuide extends StatefulWidget {
     super.key,
     required this.inCourtyard,
     required this.barefoot,
+    this.resumeTrail = false,
     required this.nearby,
     required this.deskActions,
     required this.settings,
     this.onChoose,
   });
 
-  final bool inCourtyard, barefoot;
+  final bool inCourtyard, barefoot, resumeTrail;
   final List<CafeGuideAction> nearby, deskActions, settings;
   final ValueChanged<Object>? onChoose;
 
@@ -52,7 +53,10 @@ class _CafeGuideState extends State<CafeGuide> {
     CafeTarget.recommendations,
     '추천 서가',
   );
-  static const _trail = CafeGuideAction(CafeTarget.trail, '황토길 산책');
+  CafeGuideAction get _trail => CafeGuideAction(
+    CafeTarget.trail,
+    widget.resumeTrail ? '산책 이어가기' : '황토길 산책',
+  );
   static const _writing = CafeGuideAction(CafeTarget.window, '창가에서 쓰기');
   static const _pond = CafeGuideAction(CafeTarget.pond, '연못 바라보기');
   static const _meditation = CafeGuideAction(CafeTarget.meditation, '명상 자리');
@@ -242,7 +246,11 @@ class _CafeGuideState extends State<CafeGuide> {
                   _GuideCard(
                     action: _yard ? _trail : _recommendation,
                     picture: _yard ? 'trail' : 'shelf',
-                    subtitle: _yard ? '천천히 한 바퀴 걷기' : '책을 펼쳐 전문 읽기',
+                    subtitle: _yard
+                        ? widget.resumeTrail
+                              ? '멈춘 자리부터 걷기'
+                              : '천천히 한 바퀴 걷기'
+                        : '책을 펼쳐 전문 읽기',
                     yard: _yard,
                     onTap: () => _choose(_yard ? _trail : _recommendation),
                   ),

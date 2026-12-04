@@ -12,6 +12,7 @@ import '../cafe/cafe_checkpoint.dart';
 import '../cafe/cafe_page_exit.dart';
 import '../cafe/cafe_space.dart';
 import '../cafe/cafe_home.dart';
+import '../cafe/cafe_object_preview.dart';
 import 'cafe_ritual.dart';
 import '../cafe/cafe_view_controller.dart';
 import '../data/library_controller.dart';
@@ -21,6 +22,7 @@ import 'cafe_character_picker.dart';
 import 'cafe_desk.dart';
 import 'cafe_guide.dart';
 import 'cafe_reading.dart';
+import 'cafe_room_object_picker.dart';
 import 'cafe_recommendation_shelf.dart';
 import '../source/cafe_recommended_books.dart';
 import 'paper.dart';
@@ -365,6 +367,8 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       editing = false,
       placing = false;
   String? roomError, selectedObject;
+  CafeSpace? _previousDecoration;
+  bool _previewDecoration = false, _showPlacement = false;
   CafeSpace savedRoom = const CafeSpace();
   bool get roomDirty => view.space.encode() != savedRoom.encode();
   Future<void> _loadRoom() async {
@@ -488,8 +492,9 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   }
 
   final _memoryRoom = MemoryCafeSpaceStore();
-  void _changeRoom(CafeSpace next) {
+  void _changeRoom(CafeSpace next, {bool remember = true}) {
     if (roomSaving || roomLoadFailed) return;
+    final previous = view.space;
     String? error;
     try {
       error = view.applySpace(CafeSpace.decode(next.encode()));
@@ -497,6 +502,11 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       error = 'range';
     }
     setState(() {
+      if (editing &&
+          error == null &&
+          previous.encode() != view.space.encode()) {
+        _previousDecoration = remember ? previous : null;
+      }
       roomSaveFailed = false;
       roomError = error == null
           ? null
@@ -507,7 +517,13 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _editRoom() async {
-    if (!await _putDown() || !mounted) return;
+    if (editing ||
+        opening ||
+        widget.saveFailed ||
+        !await _putDown() ||
+        !mounted) {
+      return;
+    }
     view.inspect(null);
     if (roomLoading || roomLoadFailed || roomSaving || view.travelling) return;
     if (view.seat != null) {
@@ -530,37 +546,59 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     view.look(0, 0);
     setState(() {
       editing = true;
+      placing = false;
       selectedObject = null;
+      _previewDecoration = false;
+      _showPlacement = false;
+      _previousDecoration = null;
       roomError = null;
     });
   }
 
-  Future<void> _finishRoom() async {
-    if (await _saveRoom() && mounted) {
-      view.look(0, 0);
-      setState(() {
-        editing = false;
-        placing = false;
-        selectedObject = null;
-      });
-    }
-  }
-
-  void _discardRoom() {
-    view.applySpace(savedRoom, validate: false);
+  void _closeRoomEditor() {
     view.look(0, 0);
     setState(() {
       editing = false;
       placing = false;
       selectedObject = null;
+      _previewDecoration = false;
+      _previousDecoration = null;
+      brightnessPreview = null;
+      itemLightPreview = null;
       roomError = null;
+      roomSaveFailed = false;
     });
+  }
+
+  Future<void> _finishRoom() async {
+    if (await _saveRoom() && mounted) _closeRoomEditor();
+  }
+
+  void _discardRoom() {
+    view.applySpace(savedRoom, validate: false);
+    _closeRoomEditor();
   }
 
   Future<void> _requestClose({bool leaving = false}) async {
     if (view.using || !await _putDown() || !mounted) return;
     if (opening || widget.saveFailed || roomSaving) return;
+    if (editing &&
+        !leaving &&
+        (placing || _previewDecoration || selectedObject != null)) {
+      setState(() {
+        if (placing) {
+          placing = false;
+        } else if (_previewDecoration) {
+          _previewDecoration = false;
+        } else {
+          selectedObject = null;
+          itemLightPreview = null;
+        }
+      });
+      return;
+    }
     if (roomDirty) {
+      final wasEditing = editing;
       final save = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -581,19 +619,25 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('\uC800\uC7A5\uD558\uACE0 \uB098\uAC00\uAE30'),
+              child: Text(wasEditing ? '저장' : '저장하고 나가기'),
             ),
           ],
         ),
       );
       if (save == null || !mounted) return;
       if (save) {
-        if (!await _saveRoom()) return;
+        if (!await _saveRoom() || !mounted) return;
+        if (wasEditing) _closeRoomEditor();
       } else {
         _discardRoom();
       }
+      if (wasEditing) return;
     }
     if (!mounted) return;
+    if (editing) {
+      _closeRoomEditor();
+      return;
+    }
     _saveVisitNow();
     if (leaving) {
       widget.onLeave();
@@ -602,98 +646,41 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
   }
 
-  void _focusRoomObject(String id) {
+  void _selectDecoration(String id, {bool preview = false}) {
     final object = view.world.objects[id];
-    if (object == null) return;
-    final p = object.pivot;
-    final direction = (view.camera.position - p);
-    final yaw = math.atan2(direction.x, direction.z);
-    for (final distance in [.70, 1.0, 1.4, 1.8]) {
-      for (final turn in [0.0, math.pi / 2, -math.pi / 2, math.pi]) {
-        final eye = CafePoint(
-          p.x + math.sin(yaw + turn) * distance,
-          1.62,
-          p.z + math.cos(yaw + turn) * distance,
-        );
-        if (!view.world.canStand(eye)) continue;
-        view.updateCamera(
-          CafeCamera(
-            position: eye,
-            yaw: math.atan2(p.x - eye.x, eye.z - p.z),
-            pitch:
-                (math.atan2(
-                          p.y +
-                              switch (object.type) {
-                                CafeItemType.chair => .55,
-                                CafeItemType.table || CafeItemType.group => .76,
-                                CafeItemType.plant
-                                    when object.kind == CafeObjectKind.garden =>
-                                  object.id.startsWith('garden.tree')
-                                      ? 1.1
-                                      : .25,
-                                _ => .08,
-                              } -
-                              eye.y,
-                          distance,
-                        ) -
-                        .30)
-                    .clamp(-1.15, .4),
-          ),
-        );
-        return;
-      }
+    if (!editing ||
+        object == null ||
+        object.kind == CafeObjectKind.architecture) {
+      return;
     }
+    setState(() {
+      selectedObject = id;
+      placing = false;
+      _previewDecoration = preview;
+      _showPlacement = false;
+      itemLightPreview = null;
+    });
   }
 
   Future<void> _chooseRoomObject() async {
-    var category = '전체';
-    final chosen = await showDialog<String>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, update) => SimpleDialog(
-          title: const Text('꾸밀 물건'),
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Wrap(
-                spacing: 4,
-                children: [
-                  for (final label in ['전체', '가구', '소품', '책', '조명', '식물', '그림'])
-                    ChoiceChip(
-                      label: Text(label),
-                      selected: category == label,
-                      onSelected: (_) => update(() => category = label),
-                    ),
-                ],
-              ),
-            ),
-            for (final obj in view.world.objects.values.where(
-              (o) =>
-                  o.kind != CafeObjectKind.architecture &&
-                  (category == '전체' || o.type.category == category),
-            ))
-              SimpleDialogOption(
-                key: ValueKey('room-object-${obj.id}'),
-                onPressed: () => Navigator.pop(context, obj.id),
-                child: Text(obj.label),
-              ),
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('닫기'),
-            ),
-          ],
-        ),
+    if (!editing || roomSaving || dialogOpen) return;
+    final route = paperPanelRoute<String>(
+      (_) => CafeRoomObjectPicker(
+        objects: view.world.objects.values
+            .where((item) => item.kind != CafeObjectKind.architecture)
+            .toList(),
+        selected: selectedObject,
       ),
     );
-    if (chosen != null && mounted) {
-      if (view.world.objects[chosen]?.kind == CafeObjectKind.frame) {
-        _focusRoomObject(chosen);
-      }
-      setState(() {
-        selectedObject = chosen;
-        placing = false;
-      });
+    setState(() => dialogOpen = true);
+    String? chosen;
+    try {
+      chosen = await Navigator.of(context).push(route);
+      await route.completed;
+    } finally {
+      if (mounted) setState(() => dialogOpen = false);
     }
+    if (mounted && chosen != null) _selectDecoration(chosen, preview: true);
   }
 
   Future<void> _openRitual(String page, {bool viaWalkways = false}) async {
@@ -949,88 +936,36 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     child: Text(_deskWriteLabel),
   );
 
-  Widget _arrivalNote() {
-    final seated = view.seat != null && view.seat != CafeSeat.garden;
+  ButtonStyle get _sceneActionStyle => TextButton.styleFrom(
+    foregroundColor: brandInk,
+    backgroundColor: const Color(0xeefaf5eb),
+    minimumSize: const Size(48, 48),
+    shape: const StadiumBorder(),
+  );
+
+  List<Widget> _arrivalActions() {
+    if (view.atWindowDesk || !_showArrival) return const [];
+    if (_preparedOriginal != null) {
+      return [if (view.seat != null) _preparedWrite(atDesk: true)];
+    }
     final dailyAtSeat = _dailySeat != null && _dailySeat == view.seat;
-    final prepared = _preparedOriginal;
-    if (view.atWindowDesk ||
-        !_showArrival ||
-        (prepared != null ? view.seat == null : !showIntro && !dailyAtSeat)) {
-      return const SizedBox.shrink();
-    }
-    final enabled = !roomLoading && !roomLoadFailed && !roomSaving;
-    if (prepared != null) {
-      return Container(
-        key: const ValueKey('cafe-prepared-desk'),
-        constraints: const BoxConstraints(maxWidth: 284),
-        margin: const EdgeInsets.only(top: 6),
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
-        decoration: BoxDecoration(
-          color: const Color(0xfaf8f1e4),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xffd3c2a9)),
+    if (!showIntro && !dailyAtSeat) return const [];
+    return [
+      if (view.seat == null && showIntro)
+        TextButton(
+          key: const ValueKey('cafe-homecoming'),
+          onPressed: _deskReady ? () => _openRitual('arrival') : null,
+          style: _sceneActionStyle,
+          child: const Text('잠시 쉬어 가기'),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(prepared.title, style: const TextStyle(fontSize: 12)),
-            Text(
-              prepared.text,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 17, height: 1.45),
-            ),
-            _preparedWrite(),
-          ],
+      if (widget.onTranscribe != null)
+        TextButton(
+          key: const ValueKey('cafe-today'),
+          onPressed: _deskReady ? _openDailyCard : null,
+          style: _sceneActionStyle,
+          child: const Text('오늘의 문장 쓰기'),
         ),
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (widget.onTranscribe != null)
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 296),
-            child: TextButton(
-              key: const ValueKey('cafe-today'),
-              onPressed: enabled && !widget.saveFailed ? _openDailyCard : null,
-              style: TextButton.styleFrom(
-                foregroundColor: brandInk,
-                backgroundColor: const Color(0xfaf8f1e4),
-                padding: const EdgeInsets.fromLTRB(15, 10, 15, 10),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  side: const BorderSide(color: Color(0xffd3c2a9)),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('오늘의 문장 · 쓰는 인간', style: TextStyle(fontSize: 12)),
-                  const SizedBox(height: 5),
-                  Text(
-                    _daily.text,
-                    style: const TextStyle(fontSize: 18, height: 1.46),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    seated
-                        ? (widget.hasDailyWriting ? '이어서 쓰기  ›' : '필사하기  ›')
-                        : '${_favoriteWritingSeat.label}에 앉기  ›',
-                    style: const TextStyle(fontSize: 13, height: 1.45),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        if (!seated && showIntro)
-          TextButton(
-            key: const ValueKey('cafe-homecoming'),
-            onPressed: enabled ? () => _openRitual('arrival') : null,
-            child: const Text('잠시 쉬어 가기'),
-          ),
-      ],
-    );
+    ];
   }
 
   bool _readingAtCafe = false;
@@ -1768,8 +1703,45 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _roomControls() {
+  void _nudgeDecoration(
+    CafeObject object,
+    double sideways,
+    double depth,
+    Size size,
+  ) {
+    final camera = _previewDecoration
+        ? cafeObjectPreview(
+                view.world,
+                object.id,
+                view.camera.position,
+                size,
+              ) ??
+              view.viewCamera
+        : view.viewCamera;
+    final delta = object.kind == CafeObjectKind.frame
+        ? CafePoint((camera.right.x < 0 ? -1 : 1) * sideways, -depth, 0)
+        : camera.right * sideways +
+              CafePoint(camera.forward.x, 0, camera.forward.z).normalized *
+                  depth;
+    _changeRoom(view.world.placed(object.id, object.pivot + delta));
+  }
+
+  void _rotateDecoration(String id, double delta) {
+    final space = view.space, pose = space.pose(id);
+    _changeRoom(
+      space.copy(
+        poses: {
+          ...space.poses,
+          id: pose.copy(turn: (pose.turn + delta) % (math.pi * 2)),
+        },
+      ),
+    );
+  }
+
+  Widget _roomControls(double height, Size sceneSize) {
     final object = view.world.objects[selectedObject];
+    final movable = object != null && object.kind != CafeObjectKind.light;
+    final adjustingPosition = movable && _showPlacement;
     Widget action(String label, VoidCallback? run, {String? key}) => TextButton(
       key: key == null ? null : ValueKey(key),
       onPressed: run,
@@ -1799,385 +1771,395 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       ],
     );
     final space = view.space;
-    return Positioned(
-      right: 12,
-      bottom: 12,
-      left: MediaQuery.sizeOf(context).width < 500 ? 12 : null,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: 340,
-          maxHeight: MediaQuery.sizeOf(context).height * .54,
+    final body = <Widget>[
+      if (placing)
+        const Text('장면에서 놓을 위치를 눌러 주세요.')
+      else if (adjustingPosition) ...[
+        Wrap(
+          children: [
+            action(
+              '위치 고르기',
+              roomSaving ? null : () => setState(() => placing = true),
+              key: 'room-move',
+            ),
+            if (object.kind != CafeObjectKind.frame)
+              for (final (label, icon, delta, key) in [
+                (
+                  '왼쪽으로 돌리기',
+                  Icons.rotate_left,
+                  -math.pi / 12,
+                  'room-rotate-left',
+                ),
+                ('오른쪽으로 돌리기', Icons.rotate_right, math.pi / 12, 'room-rotate'),
+              ])
+                IconButton(
+                  key: ValueKey(key),
+                  tooltip: label,
+                  icon: Icon(icon),
+                  onPressed: roomSaving
+                      ? null
+                      : () => _rotateDecoration(object.id, delta),
+                ),
+          ],
         ),
-        child: Card(
-          color: const Color(0xfff4eddf),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+        Wrap(
+          children: [
+            for (final (dx, dy, label) in [
+              (-.05, 0.0, '왼쪽'),
+              (.05, 0.0, '오른쪽'),
+              (0.0, .05, object.kind == CafeObjectKind.frame ? '아래' : '앞'),
+              (0.0, -.05, object.kind == CafeObjectKind.frame ? '위' : '뒤'),
+            ])
+              action(
+                label,
+                roomSaving
+                    ? null
+                    : () => _nudgeDecoration(object, dx, dy, sceneSize),
+              ),
+          ],
+        ),
+      ] else ...[
+        if (object?.kind == CafeObjectKind.frame) ...[
+          options(
+            '\uC561\uC790',
+            space.frames[object!.id] ?? 0,
+            ['\uC6D4\uB11B', '\uC624\uD06C', '\uBA39\uAC08\uC0C9'],
+            (v) => _changeRoom(
+              space.copy(frames: {...space.frames, object.id: v}),
+            ),
+          ),
+          if (object.id != 'ritual.memory')
+            options(
+              '\uADF8\uB9BC',
+              space.art[object.id] ?? object.defaultArtwork ?? 0,
+              [
+                '\uC78E\uACFC \uAC00\uC9C0',
+                '\uBB3C\uACB0\uACFC \uBE5B',
+                '\uCC45\uACFC \uC5F0\uD544',
+              ],
+              (v) => _changeRoom(space.copy(art: {...space.art, object.id: v})),
+            ),
+          options(
+            '\uC885\uC774 \uC5EC\uBC31',
+            space.mats[object.id] ?? 0,
+            [
+              '\uBBF8\uC0C9',
+              '\uBC1D\uC740 \uC885\uC774',
+              '\uC881\uC740 \uC5EC\uBC31',
+            ],
+            (v) => _changeRoom(space.copy(mats: {...space.mats, object.id: v})),
+          ),
+        ],
+        if (object != null) ...[
+          if ([
+            CafeItemType.cup,
+            CafeItemType.notebook,
+            CafeItemType.pencil,
+            CafeItemType.vase,
+            CafeItemType.plant,
+            CafeItemType.table,
+            CafeItemType.chair,
+            CafeItemType.volume,
+            CafeItemType.cloth,
+            CafeItemType.stack,
+          ].contains(object.type))
+            options(
+              switch (object.type) {
+                CafeItemType.table || CafeItemType.chair => '원목',
+                CafeItemType.notebook || CafeItemType.volume => '표지',
+                CafeItemType.pencil => '필기구',
+                CafeItemType.plant =>
+                  object.id.startsWith('garden.tree')
+                      ? '잎'
+                      : object.id.startsWith('garden.flowers')
+                      ? '꽃'
+                      : '화분',
+                CafeItemType.cloth => '천',
+                _ => '색',
+              },
+              space.finish(
+                object.id,
+                fallback: object.type == CafeItemType.cup
+                    ? space.mug
+                    : object.type == CafeItemType.plant &&
+                          object.id.startsWith('plant.')
+                    ? space.pot
+                    : object.defaultFinish,
+              ),
+              switch (object.type) {
+                CafeItemType.table => ['오크', '월넛'],
+                CafeItemType.chair => ['월넛', '오크', '먹갈색'],
+                CafeItemType.pencil => ['원목', '먹갈색', '올리브'],
+                CafeItemType.plant when object.id.startsWith('garden.tree') => [
+                  '올리브',
+                  '연녹',
+                  '회녹',
+                ],
+                CafeItemType.plant
+                    when object.id.startsWith('garden.flowers') =>
+                  ['미색', '분홍', '연노랑'],
+                CafeItemType.plant => ['토분', '올리브', '미색'],
+                CafeItemType.notebook ||
+                CafeItemType.volume => ['올리브', '흙빛', '회녹색'],
+                _ => ['미색', '흙빛', '올리브'],
+              },
+              (v) => _changeRoom(space.withFinish(object.id, v)),
+            ),
+          if (object.id == CafeWorld.windowFloorPlant ||
+              object.id == 'desk.window.vase')
+            options(
+              '식물 종류',
+              space.accent(object.id),
+              _foliageChoices(object.id),
+              (i) => _changeRoom(space.withAccent(object.id, i)),
+            ),
+          if (object.id != 'desk.window.vase' &&
+              [
+                CafeItemType.cup,
+                CafeItemType.vase,
+                CafeItemType.chair,
+              ].contains(object.type))
+            options(
+              object.type == CafeItemType.cup
+                  ? '담을 차'
+                  : object.type == CafeItemType.vase
+                  ? '잎의 색'
+                  : '방석',
+              space.accent(
+                object.id,
+                fallback: object.type == CafeItemType.chair ? space.cushion : 0,
+              ),
+              object.type == CafeItemType.cup
+                  ? ['홍차', '커피', '연한 차']
+                  : ['올리브', '흙빛', '미색'],
+              (v) => _changeRoom(space.withAccent(object.id, v)),
+            ),
+          if ([
+            CafeItemType.cup,
+            CafeItemType.notebook,
+            CafeItemType.vase,
+            CafeItemType.chair,
+            CafeItemType.volume,
+            CafeItemType.lamp,
+          ].contains(object.type))
+            SwitchListTile(
+              key: const ValueKey('room-item-state'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(switch (object.type) {
+                CafeItemType.cup => '잔 채워 두기',
+                CafeItemType.notebook => '노트 펼쳐 두기',
+                CafeItemType.vase => '가지 꽂아 두기',
+                CafeItemType.chair => '방석 놓기',
+                CafeItemType.volume => '표지 보이게 두기',
+                _ => '불 켜 두기',
+              }),
+              value: space.state(
+                object.id,
+                fallback: object.id == 'shared.book'
+                    ? space.bookOpen
+                    : object.id == 'shared.cup'
+                    ? space.cupFull
+                    : object.defaultState,
+              ),
+              onChanged: roomSaving
+                  ? null
+                  : (v) => _changeRoom(space.withState(object.id, v)),
+            ),
+          if (object.type == CafeItemType.lamp) ...[
+            const Text('이 조명의 밝기'),
+            Slider(
+              key: const ValueKey('room-item-light'),
+              value: itemLightPreview ?? space.lights[object.id] ?? 1,
+              min: .2,
+              max: 1.25,
+              divisions: 7,
+              onChanged: roomSaving
+                  ? null
+                  : (v) => setState(() => itemLightPreview = v),
+              onChangeEnd: roomSaving
+                  ? null
+                  : (v) {
+                      itemLightPreview = null;
+                      _changeRoom(space.withLight(object.id, v));
+                    },
+            ),
+          ],
+          action(
+            '이 물건만 처음처럼',
+            roomSaving ? null : () => _changeRoom(space.resetItem(object.id)),
+            key: 'room-reset-item',
+          ),
+        ],
+        if (object == null) ...[
+          const Text('\uC2E4\uB0B4 \uC870\uBA85 \uBC1D\uAE30'),
+          Slider(
+            key: const ValueKey('room-brightness'),
+            value: brightnessPreview ?? space.brightness,
+            min: .8,
+            max: 1.25,
+            divisions: 9,
+            onChanged: roomSaving
+                ? null
+                : (v) => setState(() => brightnessPreview = v),
+            onChangeEnd: roomSaving
+                ? null
+                : (v) {
+                    brightnessPreview = null;
+                    _changeRoom(space.copy(brightness: v));
+                  },
+          ),
+          options(
+            '\uBE5B\uC758 \uC628\uAE30',
+            (space.warmth * 2).round(),
+            [
+              '\uBD80\uB4DC\uB7EC\uC6B4 \uBC31\uC0C9',
+              '\uB530\uB73B\uD558\uAC8C',
+              '\uB354 \uB530\uB73B\uD558\uAC8C',
+            ],
+            (v) => _changeRoom(space.copy(warmth: v / 2)),
+          ),
+        ],
+        if (view.inCourtyard && object == null)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('\uB730\uC758 \uCC3B\uC794 \uCC44\uC6B0\uAE30'),
+            value: space.gardenTea,
+            onChanged: roomSaving
+                ? null
+                : (v) => _changeRoom(space.withState('garden.cup', v)),
+          ),
+      ],
+    ];
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: height,
+      child: Material(
+        key: const ValueKey('room-decoration-dock'),
+        color: const Color(0xfff4eddf),
+        child: SafeArea(
+          top: false,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: SizedBox(
+                width: PaperLayout.contentWidth,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            object?.label ?? '공간 조명',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: brandInk),
+                          ),
+                        ),
+                        if (placing)
+                          action(
+                            '위치 선택 취소',
+                            () => setState(() => placing = false),
+                          )
+                        else if (object != null) ...[
+                          action(
+                            _previewDecoration ? '공간 보기' : '가까이 보기',
+                            roomSaving
+                                ? null
+                                : () => setState(
+                                    () => _previewDecoration =
+                                        !_previewDecoration,
+                                  ),
+                            key: 'room-inspect',
+                          ),
+                          IconButton(
+                            key: const ValueKey('room-find-object'),
+                            tooltip: '물건 찾기',
+                            onPressed: roomSaving ? null : _chooseRoomObject,
+                            icon: const Icon(Icons.format_list_bulleted),
+                          ),
+                        ] else
+                          action(
+                            '물건 찾기',
+                            roomSaving ? null : _chooseRoomObject,
+                            key: 'room-find-object',
+                          ),
+                      ],
+                    ),
+                    if (movable && !placing)
+                      Row(
+                        children: [
+                          for (final (label, placement) in [
+                            ('모양', false),
+                            ('배치', true),
+                          ])
+                            Semantics(
+                              selected: _showPlacement == placement,
+                              child: TextButton(
+                                key: ValueKey(
+                                  placement
+                                      ? 'room-placement'
+                                      : 'room-appearance',
+                                ),
+                                style: TextButton.styleFrom(
+                                  backgroundColor: _showPlacement == placement
+                                      ? const Color(0xffe4d9c8)
+                                      : null,
+                                ),
+                                onPressed: roomSaving
+                                    ? null
+                                    : () => setState(
+                                        () => _showPlacement = placement,
+                                      ),
+                                child: Text(label),
+                              ),
+                            ),
+                        ],
+                      ),
                     Expanded(
-                      child: Text(
-                        placing
-                            ? '\uB193\uC744 \uC704\uCE58\uB97C \uB20C\uB7EC \uC8FC\uC138\uC694'
-                            : object?.label ??
-                                  '\uBB3C\uAC74\uC744 \uB20C\uB7EC \uAFB8\uBA70 \uBCF4\uC138\uC694',
+                      child: SingleChildScrollView(
+                        key: ValueKey((object?.id, placing, adjustingPosition)),
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: body,
+                        ),
                       ),
                     ),
-                    if (!placing)
-                      IconButton(
-                        tooltip: '\uAFB8\uBC00 \uBB3C\uAC74 \uBAA9\uB85D',
-                        onPressed: roomSaving ? null : _chooseRoomObject,
-                        icon: const Icon(Icons.format_list_bulleted),
-                      ),
+                    const Divider(height: 1),
+                    Row(
+                      children: [
+                        IconButton(
+                          key: const ValueKey('room-undo'),
+                          tooltip: '마지막 변경 되돌리기',
+                          icon: const Icon(Icons.undo),
+                          onPressed: roomSaving || _previousDecoration == null
+                              ? null
+                              : () => _changeRoom(
+                                  _previousDecoration!,
+                                  remember: false,
+                                ),
+                        ),
+                        const Spacer(),
+                        action(
+                          '변경 취소',
+                          roomSaving ? null : _discardRoom,
+                          key: 'room-cancel',
+                        ),
+                        const SizedBox(width: 6),
+                        FilledButton(
+                          key: const ValueKey('room-finish'),
+                          onPressed: roomSaving ? null : _finishRoom,
+                          child: Text(roomSaving ? '저장 중' : '저장'),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
-                if (placing)
-                  action(
-                    '\uC704\uCE58 \uC120\uD0DD \uCDE8\uC18C',
-                    () => setState(() => placing = false),
-                  )
-                else ...[
-                  if (object != null && object.kind != CafeObjectKind.light)
-                    Wrap(
-                      children: [
-                        action(
-                          '\uC62E\uAE30\uAE30',
-                          roomSaving
-                              ? null
-                              : () => setState(() => placing = true),
-                          key: 'room-move',
-                        ),
-                        if (object.kind != CafeObjectKind.frame)
-                          action(
-                            '\uB3CC\uB9AC\uAE30',
-                            roomSaving
-                                ? null
-                                : () {
-                                    final pose = space.pose(object.id);
-                                    _changeRoom(
-                                      space.copy(
-                                        poses: {
-                                          ...space.poses,
-                                          object.id: pose.copy(
-                                            turn:
-                                                (pose.turn + math.pi / 12) %
-                                                (math.pi * 2),
-                                          ),
-                                        },
-                                      ),
-                                    );
-                                  },
-                            key: 'room-rotate',
-                          ),
-                      ],
-                    ),
-                  if (object != null && object.kind != CafeObjectKind.light)
-                    Wrap(
-                      children: [
-                        for (final direction in [
-                          (-.05, 0.0, '\uC67C\uCABD'),
-                          (.05, 0.0, '\uC624\uB978\uCABD'),
-                          (
-                            0.0,
-                            -.05,
-                            object.kind == CafeObjectKind.frame
-                                ? '\uC544\uB798'
-                                : '\uC55E',
-                          ),
-                          (
-                            0.0,
-                            .05,
-                            object.kind == CafeObjectKind.frame
-                                ? '\uC704'
-                                : '\uB4A4',
-                          ),
-                        ])
-                          action(
-                            direction.$3,
-                            roomSaving
-                                ? null
-                                : () {
-                                    final delta =
-                                        object.kind == CafeObjectKind.frame
-                                        ? CafePoint(
-                                            (view.camera.right.x < 0 ? -1 : 1) *
-                                                direction.$1,
-                                            direction.$2,
-                                            0,
-                                          )
-                                        : view.camera.right * direction.$1 +
-                                              CafePoint(
-                                                    view.camera.forward.x,
-                                                    0,
-                                                    view.camera.forward.z,
-                                                  ).normalized *
-                                                  (-direction.$2);
-                                    final point = object.pivot + delta;
-                                    _changeRoom(
-                                      view.world.placed(object.id, point),
-                                    );
-                                  },
-                          ),
-                      ],
-                    ),
-                  if (object?.kind == CafeObjectKind.frame) ...[
-                    options(
-                      '\uC561\uC790',
-                      space.frames[object!.id] ?? 0,
-                      ['\uC6D4\uB11B', '\uC624\uD06C', '\uBA39\uAC08\uC0C9'],
-                      (v) => _changeRoom(
-                        space.copy(frames: {...space.frames, object.id: v}),
-                      ),
-                    ),
-                    if (object.id != 'ritual.memory')
-                      options(
-                        '\uADF8\uB9BC',
-                        space.art[object.id] ?? object.defaultArtwork ?? 0,
-                        [
-                          '\uC78E\uACFC \uAC00\uC9C0',
-                          '\uBB3C\uACB0\uACFC \uBE5B',
-                          '\uCC45\uACFC \uC5F0\uD544',
-                        ],
-                        (v) => _changeRoom(
-                          space.copy(art: {...space.art, object.id: v}),
-                        ),
-                      ),
-                    options(
-                      '\uC885\uC774 \uC5EC\uBC31',
-                      space.mats[object.id] ?? 0,
-                      [
-                        '\uBBF8\uC0C9',
-                        '\uBC1D\uC740 \uC885\uC774',
-                        '\uC881\uC740 \uC5EC\uBC31',
-                      ],
-                      (v) => _changeRoom(
-                        space.copy(mats: {...space.mats, object.id: v}),
-                      ),
-                    ),
-                  ],
-                  if (object != null) ...[
-                    action(
-                      '가까이 보기',
-                      roomSaving ? null : () => _focusRoomObject(object.id),
-                      key: 'room-inspect',
-                    ),
-                    if ([
-                      CafeItemType.cup,
-                      CafeItemType.notebook,
-                      CafeItemType.pencil,
-                      CafeItemType.vase,
-                      CafeItemType.plant,
-                      CafeItemType.table,
-                      CafeItemType.chair,
-                      CafeItemType.volume,
-                      CafeItemType.cloth,
-                      CafeItemType.stack,
-                    ].contains(object.type))
-                      options(
-                        switch (object.type) {
-                          CafeItemType.table || CafeItemType.chair => '원목',
-                          CafeItemType.notebook || CafeItemType.volume => '표지',
-                          CafeItemType.pencil => '필기구',
-                          CafeItemType.plant =>
-                            object.id.startsWith('garden.tree')
-                                ? '잎'
-                                : object.id.startsWith('garden.flowers')
-                                ? '꽃'
-                                : '화분',
-                          CafeItemType.cloth => '천',
-                          _ => '색',
-                        },
-                        space.finish(
-                          object.id,
-                          fallback: object.type == CafeItemType.cup
-                              ? space.mug
-                              : object.type == CafeItemType.plant &&
-                                    object.id.startsWith('plant.')
-                              ? space.pot
-                              : object.defaultFinish,
-                        ),
-                        switch (object.type) {
-                          CafeItemType.table => ['오크', '월넛'],
-                          CafeItemType.chair => ['월넛', '오크', '먹갈색'],
-                          CafeItemType.pencil => ['원목', '먹갈색', '올리브'],
-                          CafeItemType.plant
-                              when object.id.startsWith('garden.tree') =>
-                            ['올리브', '연녹', '회녹'],
-                          CafeItemType.plant
-                              when object.id.startsWith('garden.flowers') =>
-                            ['미색', '분홍', '연노랑'],
-                          CafeItemType.plant => ['토분', '올리브', '미색'],
-                          CafeItemType.notebook ||
-                          CafeItemType.volume => ['올리브', '흙빛', '회녹색'],
-                          _ => ['미색', '흙빛', '올리브'],
-                        },
-                        (v) => _changeRoom(space.withFinish(object.id, v)),
-                      ),
-                    if (object.id == CafeWorld.windowFloorPlant ||
-                        object.id == 'desk.window.vase')
-                      options(
-                        '식물 종류',
-                        space.accent(object.id),
-                        _foliageChoices(object.id),
-                        (i) => _changeRoom(space.withAccent(object.id, i)),
-                      ),
-                    if (object.id != 'desk.window.vase' &&
-                        [
-                          CafeItemType.cup,
-                          CafeItemType.vase,
-                          CafeItemType.chair,
-                        ].contains(object.type))
-                      options(
-                        object.type == CafeItemType.cup
-                            ? '담을 차'
-                            : object.type == CafeItemType.vase
-                            ? '잎의 색'
-                            : '방석',
-                        space.accent(
-                          object.id,
-                          fallback: object.type == CafeItemType.chair
-                              ? space.cushion
-                              : 0,
-                        ),
-                        object.type == CafeItemType.cup
-                            ? ['홍차', '커피', '연한 차']
-                            : ['올리브', '흙빛', '미색'],
-                        (v) => _changeRoom(space.withAccent(object.id, v)),
-                      ),
-                    if ([
-                      CafeItemType.cup,
-                      CafeItemType.notebook,
-                      CafeItemType.vase,
-                      CafeItemType.chair,
-                      CafeItemType.volume,
-                      CafeItemType.lamp,
-                    ].contains(object.type))
-                      SwitchListTile(
-                        key: const ValueKey('room-item-state'),
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(switch (object.type) {
-                          CafeItemType.cup => '잔 채워 두기',
-                          CafeItemType.notebook => '노트 펼쳐 두기',
-                          CafeItemType.vase => '가지 꽂아 두기',
-                          CafeItemType.chair => '방석 놓기',
-                          CafeItemType.volume => '표지 보이게 두기',
-                          _ => '불 켜 두기',
-                        }),
-                        value: space.state(
-                          object.id,
-                          fallback: object.id == 'shared.book'
-                              ? space.bookOpen
-                              : object.id == 'shared.cup'
-                              ? space.cupFull
-                              : object.defaultState,
-                        ),
-                        onChanged: roomSaving
-                            ? null
-                            : (v) => _changeRoom(space.withState(object.id, v)),
-                      ),
-                    if (object.type == CafeItemType.lamp) ...[
-                      const Text('이 조명의 밝기'),
-                      Slider(
-                        key: const ValueKey('room-item-light'),
-                        value: itemLightPreview ?? space.lights[object.id] ?? 1,
-                        min: .2,
-                        max: 1.25,
-                        divisions: 7,
-                        onChanged: roomSaving
-                            ? null
-                            : (v) => setState(() => itemLightPreview = v),
-                        onChangeEnd: roomSaving
-                            ? null
-                            : (v) {
-                                itemLightPreview = null;
-                                _changeRoom(space.withLight(object.id, v));
-                              },
-                      ),
-                    ],
-                    action(
-                      '이 물건만 처음처럼',
-                      roomSaving
-                          ? null
-                          : () => _changeRoom(space.resetItem(object.id)),
-                      key: 'room-reset-item',
-                    ),
-                  ],
-                  if (object == null ||
-                      object.type == CafeItemType.group ||
-                      object.id == 'garden.door') ...[
-                    const Text('\uC2E4\uB0B4 \uC870\uBA85 \uBC1D\uAE30'),
-                    Slider(
-                      key: const ValueKey('room-brightness'),
-                      value: brightnessPreview ?? space.brightness,
-                      min: .8,
-                      max: 1.25,
-                      divisions: 9,
-                      onChanged: roomSaving
-                          ? null
-                          : (v) => setState(() => brightnessPreview = v),
-                      onChangeEnd: roomSaving
-                          ? null
-                          : (v) {
-                              brightnessPreview = null;
-                              _changeRoom(space.copy(brightness: v));
-                            },
-                    ),
-                    options(
-                      '\uBE5B\uC758 \uC628\uAE30',
-                      (space.warmth * 2).round(),
-                      [
-                        '\uBD80\uB4DC\uB7EC\uC6B4 \uBC31\uC0C9',
-                        '\uB530\uB73B\uD558\uAC8C',
-                        '\uB354 \uB530\uB73B\uD558\uAC8C',
-                      ],
-                      (v) => _changeRoom(space.copy(warmth: v / 2)),
-                    ),
-                  ],
-                  if (view.inCourtyard &&
-                      (object == null || object.type == CafeItemType.group))
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text(
-                        '\uB730\uC758 \uCC3B\uC794 \uCC44\uC6B0\uAE30',
-                      ),
-                      value: space.gardenTea,
-                      onChanged: roomSaving
-                          ? null
-                          : (v) =>
-                                _changeRoom(space.withState('garden.cup', v)),
-                    ),
-                  Wrap(
-                    children: [
-                      action(
-                        roomSaving
-                            ? '\uC800\uC7A5 \uC911'
-                            : '\uAFB8\uBBF8\uAE30 \uC644\uB8CC',
-                        roomSaving ? null : _finishRoom,
-                        key: 'room-finish',
-                      ),
-                      action(
-                        '\uBCC0\uACBD \uCDE8\uC18C',
-                        roomSaving ? null : _discardRoom,
-                        key: 'room-cancel',
-                      ),
-                    ],
-                  ),
-                ],
-                if (roomError != null)
-                  Text(
-                    roomError!,
-                    key: const ValueKey('room-error'),
-                    style: const TextStyle(color: burgundy),
-                  ),
-                if (roomSaveFailed && !placing)
-                  action(
-                    '\uB2E4\uC2DC \uC800\uC7A5',
-                    roomSaving ? null : _finishRoom,
-                  ),
-              ],
+              ),
             ),
           ),
         ),
@@ -2749,13 +2731,14 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       const CafeGuideAction('home:arrival', '나의 자리'),
       const CafeGuideAction('home:mood', '공간의 시간'),
       const CafeGuideAction('home:ambience', '빛과 날씨'),
-      if (view.atWindowDesk) const CafeGuideAction('desk-edit', '공간 꾸미기'),
+      const CafeGuideAction('desk-edit', '공간 꾸미기'),
       if (_canChooseCharacter) const CafeGuideAction('character', '캐릭터 고르기'),
     ];
     final route = paperPanelRoute<Object>(
       (_) => CafeGuide(
         inCourtyard: view.inCourtyard,
         barefoot: view.barefoot,
+        resumeTrail: _pausedTrail != null,
         nearby: _nearbyGuideActions(),
         onChoose: _prepareYardTarget,
         settings: settings,
@@ -2764,10 +2747,12 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
           const CafeGuideAction('home:today', '기분별 문장'),
           const CafeGuideAction('home:memory', '내가 남긴 문장'),
           const CafeGuideAction('home:letter', '쓰는 인간의 쪽지'),
-          if (view.atWindowDesk) ...[
+          if (view.seat != null && _preparedOriginal != null)
             const CafeGuideAction('desk-source', '원문 보기'),
-            if (_preparedOriginal?.text != _daily.text)
-              const CafeGuideAction('desk-today', '오늘의 문장 쓰기'),
+          if (widget.onTranscribe != null &&
+              _preparedOriginal?.text != _daily.text)
+            const CafeGuideAction('desk-today', '오늘의 문장 쓰기'),
+          if (view.atWindowDesk) ...[
             if (widget.showWritingReturn && navigation != null)
               const CafeGuideAction('desk-resume', '쓰던 쪽'),
           ],
@@ -2863,17 +2848,36 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       );
     }
     final compactDesk = view.atWindowDesk && !editing;
+    final size = MediaQuery.sizeOf(context);
+    final dockHeight = editing
+        ? math.min(size.height * .51, (size.height * .30).clamp(180.0, 248.0)) +
+              MediaQuery.paddingOf(context).bottom
+        : 0.0;
+    final canDecorate =
+        !opening &&
+        !widget.saveFailed &&
+        !roomLoading &&
+        !roomLoadFailed &&
+        !roomSaving &&
+        !view.travelling &&
+        !view.using;
     final showStand =
         (view.seat != null || view.resting) && !view.travelling && !view.using;
     final canGuide =
-        !opening && !widget.saveFailed && !view.travelling && !view.using;
+        !editing &&
+        !opening &&
+        !widget.saveFailed &&
+        !view.travelling &&
+        !view.using;
+    final quickActions = _arrivalActions();
     return PopScope<void>(
       canPop:
           !opening &&
           !widget.saveFailed &&
           !roomSaving &&
           !roomDirty &&
-          !view.using,
+          !view.using &&
+          !editing,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) unawaited(_requestClose());
       },
@@ -2882,54 +2886,55 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            TickerMode(
-              enabled: !dialogOpen,
-              child: CafeScene(
-                controller: view,
-                moment: widget.moment,
-                deskSource: compactDesk ? _preparedOriginal : null,
-                deskWriting: widget.deskWriting,
-                deskAction: compactDesk && _showArrival
-                    ? _preparedWrite(atDesk: true)
-                    : null,
-                onReadDeskSource:
-                    compactDesk &&
-                        _showArrival &&
-                        _preparedOriginal != null &&
-                        _deskReady
-                    ? _readDeskSource
-                    : null,
-                showWritingMarker: widget.preparedOriginal == null,
-                interactive:
-                    !dialogOpen &&
-                    !opening &&
-                    !widget.saveFailed &&
-                    !roomLoading &&
-                    !roomSaving,
-                editing: editing,
-                placingId: placing ? selectedObject : null,
-                onObjectSelected: (id) async {
-                  if (view.using) return;
-                  if (!editing) await _editRoom();
-                  if (mounted &&
-                      editing &&
-                      view.world.objects[id]?.kind !=
-                          CafeObjectKind.architecture) {
-                    setState(() => selectedObject = id);
-                  }
-                },
-                onWalk: _walk,
-                onPutDown: () {
-                  unawaited(_putDown(audible: true));
-                },
-                onObjectPlaced: (point) {
-                  if (selectedObject != null) {
-                    _changeRoom(view.world.placed(selectedObject!, point));
-                  }
-                },
-                onItemActivated: _activateItem,
-                onTargetSelected: _activate,
-                onWrite: _write,
+            Positioned.fill(
+              bottom: dockHeight,
+              child: TickerMode(
+                enabled: !dialogOpen,
+                child: CafeScene(
+                  controller: view,
+                  moment: widget.moment,
+                  deskSource: compactDesk ? _preparedOriginal : null,
+                  deskWriting: widget.deskWriting,
+                  deskAction: compactDesk && _showArrival
+                      ? _preparedWrite(atDesk: true)
+                      : null,
+                  onReadDeskSource:
+                      compactDesk &&
+                          _showArrival &&
+                          _preparedOriginal != null &&
+                          _deskReady
+                      ? _readDeskSource
+                      : null,
+                  showWritingMarker: widget.preparedOriginal == null,
+                  interactive:
+                      !dialogOpen &&
+                      !opening &&
+                      !widget.saveFailed &&
+                      !roomLoading &&
+                      !roomSaving,
+                  editing: editing,
+                  placingId: placing ? selectedObject : null,
+                  previewObjectId: _previewDecoration && !placing
+                      ? selectedObject
+                      : null,
+                  onObjectSelected: (id) async {
+                    if (view.using) return;
+                    if (!editing) await _editRoom();
+                    if (mounted) _selectDecoration(id);
+                  },
+                  onWalk: _walk,
+                  onPutDown: () {
+                    unawaited(_putDown(audible: true));
+                  },
+                  onObjectPlaced: (point) {
+                    if (selectedObject != null) {
+                      _changeRoom(view.world.placed(selectedObject!, point));
+                    }
+                  },
+                  onItemActivated: _activateItem,
+                  onTargetSelected: _activate,
+                  onWrite: _write,
+                ),
               ),
             ),
             if (!_readingAtCafe)
@@ -2966,11 +2971,12 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                               child: Row(
                                 children: [
                                   IconButton(
-                                    tooltip:
-                                        PaperNavigationScope.maybeOf(
-                                          context,
-                                        )?.parentLabel(context) ??
-                                        '뒤로',
+                                    tooltip: editing
+                                        ? '꾸미기에서 뒤로'
+                                        : PaperNavigationScope.maybeOf(
+                                                context,
+                                              )?.parentLabel(context) ??
+                                              '뒤로',
                                     key: const ValueKey('paper-back'),
                                     onPressed: opening || widget.saveFailed
                                         ? null
@@ -3015,7 +3021,9 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                                             vertical: 5,
                                           ),
                                           child: Text(
-                                            view.inCourtyard
+                                            editing
+                                                ? '공간 꾸미기'
+                                                : view.inCourtyard
                                                 ? '고요한 뜰'
                                                 : '필사 카페',
                                             textAlign: TextAlign.center,
@@ -3030,29 +3038,6 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                                       ),
                                     ),
                                   ),
-                                  if (!compactDesk)
-                                    IconButton(
-                                      tooltip: editing
-                                          ? '\uAFB8\uBBF8\uAE30 \uC644\uB8CC'
-                                          : '\uACF5\uAC04 \uAFB8\uBBF8\uAE30',
-                                      key: const ValueKey('room-edit'),
-                                      onPressed:
-                                          roomLoading ||
-                                              roomLoadFailed ||
-                                              roomSaving ||
-                                              view.travelling ||
-                                              view.using
-                                          ? null
-                                          : editing
-                                          ? _finishRoom
-                                          : _editRoom,
-                                      icon: Icon(
-                                        editing
-                                            ? Icons.check
-                                            : Icons.brush_outlined,
-                                        color: brandInk,
-                                      ),
-                                    ),
                                   if (compactDesk)
                                     TextButton(
                                       key: const ValueKey('cafe-stand'),
@@ -3072,7 +3057,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                                       ),
                                       child: const Text('둘러보기'),
                                     )
-                                  else
+                                  else if (!editing)
                                     IconButton(
                                       tooltip: '공간 안내',
                                       onPressed: canGuide ? _guide : null,
@@ -3080,17 +3065,59 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                                         Icons.explore_outlined,
                                         color: brandInk,
                                       ),
+                                    )
+                                  else
+                                    const SizedBox(
+                                      width: PaperLayout.minTarget,
                                     ),
                                 ],
                               ),
                             ),
                           ),
                         ),
-                        if ((!compactDesk && showIntro) ||
-                            opening ||
-                            view.travelling ||
-                            view.resting ||
-                            (!compactDesk && view.seat != null))
+                        if (!editing && !view.travelling)
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              if (!compactDesk && showStand)
+                                TextButton(
+                                  key: const ValueKey('cafe-stand'),
+                                  onPressed: opening ? null : _standUp,
+                                  style: _sceneActionStyle,
+                                  child: const Text('일어나기'),
+                                ),
+                              if (compactDesk &&
+                                  widget.preparedOriginal != null &&
+                                  !opening)
+                                TextButton(
+                                  key: const ValueKey(
+                                    'cafe-desk-choose-notebook',
+                                  ),
+                                  onPressed:
+                                      canGuide && !roomLoading && !roomSaving
+                                      ? () => _chooseBook(openNotebook: true)
+                                      : null,
+                                  style: _sceneActionStyle,
+                                  child: const Text('노트 고르기'),
+                                ),
+                              const Spacer(),
+                              TextButton.icon(
+                                key: const ValueKey('room-edit'),
+                                onPressed: canDecorate ? _editRoom : null,
+                                style: _sceneActionStyle,
+                                icon: const Icon(
+                                  Icons.brush_outlined,
+                                  size: 17,
+                                ),
+                                label: const Text('공간 꾸미기'),
+                              ),
+                            ],
+                          ),
+                        if (!editing &&
+                            ((!compactDesk && showIntro && view.seat == null) ||
+                                opening ||
+                                view.travelling ||
+                                view.resting))
                           IgnorePointer(
                             child: ColoredBox(
                               color: const Color(0xccfaf5eb),
@@ -3110,12 +3137,6 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                                       ? (view.meditating
                                             ? '명상 자리 · 편하게 숨을 쉬어요.'
                                             : '잠시 머물러도 좋아요.')
-                                      : view.seat != null
-                                      ? (view.space.home.mood > 0
-                                            ? '${view.space.home.mood == 2 ? '비 오는 저녁' : '해 질 무렵'} · 잠시 머물러도 좋아요.'
-                                            : widget.preparedOriginal != null
-                                            ? view.seat!.label
-                                            : '${view.seat!.label} · 노트를 눌러 써요')
                                       : '바닥을 눌러 걷고, 끌어 둘러봐요',
                                   style: const TextStyle(
                                     color: Color(0xff62503f),
@@ -3125,36 +3146,6 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                                 ),
                               ),
                             ),
-                          ),
-                        if (compactDesk &&
-                            widget.preparedOriginal != null &&
-                            !opening)
-                          TextButton(
-                            key: const ValueKey('cafe-desk-choose-notebook'),
-                            onPressed: canGuide && !roomLoading && !roomSaving
-                                ? () => _chooseBook(openNotebook: true)
-                                : null,
-                            style: TextButton.styleFrom(
-                              foregroundColor: brandInk,
-                              backgroundColor: const Color(0xd9faf5eb),
-                              minimumSize: const Size(48, 48),
-                              shape: const StadiumBorder(),
-                            ),
-                            child: const Text('노트 고르기'),
-                          ),
-                        _arrivalNote(),
-                        if (view.inCourtyard &&
-                            _pausedTrail != null &&
-                            !view.travelling &&
-                            !view.using)
-                          TextButton(
-                            key: const ValueKey('cafe-stroll-resume'),
-                            onPressed: () => _activate(CafeTarget.trail),
-                            style: TextButton.styleFrom(
-                              foregroundColor: brandInk,
-                              backgroundColor: const Color(0xeefaf5eb),
-                            ),
-                            child: const Text('산책 이어가기'),
                           ),
                         if (view.strolling)
                           TextButton(
@@ -3168,16 +3159,6 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                               backgroundColor: const Color(0xccfaf5eb),
                             ),
                             child: const Text('산책 멈추기'),
-                          ),
-                        if (!compactDesk && showStand)
-                          TextButton(
-                            key: const ValueKey('cafe-stand'),
-                            onPressed: opening ? null : _standUp,
-                            style: TextButton.styleFrom(
-                              foregroundColor: brandInk,
-                              backgroundColor: const Color(0xccfaf5eb),
-                            ),
-                            child: const Text('일어나 둘러보기'),
                           ),
                       ],
                     ),
@@ -3239,13 +3220,67 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                               child: Text(listening ? '물소리 끄기' : '물소리 듣기'),
                             ),
                           ),
+                        if (_showArrival &&
+                            view.inCourtyard &&
+                            view.seat == null &&
+                            !view.resting &&
+                            _pausedTrail != null &&
+                            !_nearPond)
+                          TextButton(
+                            key: const ValueKey('cafe-stroll-resume'),
+                            onPressed: () => _activate(CafeTarget.trail),
+                            style: _sceneActionStyle,
+                            child: const Text('산책 이어가기'),
+                          ),
                         _useControls(),
                       ],
                     ),
                   ),
                 ),
               ),
-            if (editing) _roomControls(),
+            if (quickActions.isNotEmpty && roomError == null)
+              Positioned(
+                right: 12,
+                bottom: 12,
+                child: SafeArea(
+                  top: false,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: size.width - 24),
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 6,
+                      children: quickActions,
+                    ),
+                  ),
+                ),
+              ),
+            if (editing && roomError != null)
+              Positioned(
+                left: 12,
+                right: 12,
+                bottom: dockHeight + 6,
+                child: IgnorePointer(
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Card(
+                      color: const Color(0xfff4eddf),
+                      child: Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Text(
+                          roomError!,
+                          key: const ValueKey('room-error'),
+                          style: const TextStyle(color: burgundy),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            if (editing)
+              _roomControls(
+                dockHeight,
+                Size(size.width, size.height - dockHeight),
+              ),
             if (!editing && (roomLoading || roomError != null))
               Positioned(
                 left: 16,

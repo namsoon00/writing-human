@@ -39,7 +39,7 @@ Future<void> _enter(WidgetTester tester) async {
     await tester.pump(const Duration(milliseconds: 100));
     final edit = find.byKey(const ValueKey('room-edit'));
     if (edit.evaluate().isNotEmpty &&
-        tester.widget<IconButton>(edit).onPressed != null) {
+        tester.widget<TextButton>(edit).onPressed != null) {
       await tester.pump(const Duration(milliseconds: 400));
       return;
     }

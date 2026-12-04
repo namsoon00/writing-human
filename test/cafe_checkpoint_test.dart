@@ -52,7 +52,7 @@ void main() {
     }
   }
 
-  for (final bookId in ['my-book', null])
+  for (final bookId in ['my-book', null]) {
     testWidgets(
       'Reopens the saved notebook page and cursor without focusing it (book: ${bookId != null})',
       (tester) async {
@@ -113,6 +113,7 @@ void main() {
         await tester.pumpAndSettle();
       },
     );
+  }
 
   testWidgets(
     'Restores actual reading and clears the bookmark to that view on back',

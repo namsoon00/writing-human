@@ -178,6 +178,15 @@ class PagesSheet extends StatelessWidget {
               final page = pages[pageIndex];
               final number = pageIndex + 1;
               final selected = page.id == currentId;
+              final showMenu = canTrash(page);
+              final ribbon = style.bookDetails.ribbon;
+              final showRibbon = selected && ribbon.enabled;
+              const ribbonHeight = 25.0;
+              final previewTop = showMenu
+                  ? PaperLayout.minTarget
+                  : showRibbon
+                  ? ribbonHeight + 4
+                  : 12.0;
               final excerpt = String.fromCharCodes(page.text.runes.take(360));
               return Stack(
                 fit: StackFit.expand,
@@ -207,7 +216,12 @@ class PagesSheet extends StatelessWidget {
                             fit: StackFit.expand,
                             children: [
                               Padding(
-                                padding: const EdgeInsets.all(12),
+                                padding: EdgeInsets.fromLTRB(
+                                  12,
+                                  previewTop,
+                                  12,
+                                  12,
+                                ),
                                 child: Column(
                                   children: [
                                     Expanded(
@@ -258,14 +272,14 @@ class PagesSheet extends StatelessWidget {
                                   ],
                                 ),
                               ),
-                              if (selected)
+                              if (showRibbon)
                                 Positioned(
-                                  right: canTrash(page) ? 48 : 12,
+                                  right: showMenu ? PaperLayout.minTarget : 12,
                                   top: 0,
                                   child: RibbonBookmark(
                                     width: 10,
-                                    height: 25,
-                                    choice: style.bookDetails.ribbon,
+                                    height: ribbonHeight,
+                                    choice: ribbon,
                                   ),
                                 ),
                             ],
@@ -274,10 +288,12 @@ class PagesSheet extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (canTrash(page))
+                  if (showMenu)
                     Positioned(
                       top: 0,
                       right: 0,
+                      width: PaperLayout.minTarget,
+                      height: PaperLayout.minTarget,
                       child: PopupMenuButton<bool>(
                         tooltip: '$number쪽 메뉴',
                         icon: const Icon(

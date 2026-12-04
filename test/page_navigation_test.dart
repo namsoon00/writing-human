@@ -781,6 +781,62 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Page preview opens separately from its menu on narrow screens', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final store = MemoryStore()
+      ..data = twoPages(bound: true).copy(activePageId: 'two');
+    final original = store.data.pages.first;
+    await open(tester, store);
+    await tester.tap(find.byKey(const ValueKey('page-number')));
+    await tester.pumpAndSettle();
+
+    final menu = find.byTooltip('1쪽 메뉴');
+    final preview = find.descendant(
+      of: find.byType(PagesSheet),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Text &&
+            (widget.textSpan?.toPlainText().startsWith('첫 페이지에 남긴 문장') ??
+                false),
+      ),
+    );
+    for (final size in [const Size(390, 844), const Size(320, 640)]) {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      final menuRect = tester.getRect(menu);
+      expect(menuRect.width, greaterThanOrEqualTo(48));
+      expect(menuRect.height, greaterThanOrEqualTo(48));
+      expect(
+        tester.getTopLeft(preview).dy,
+        greaterThanOrEqualTo(menuRect.bottom),
+      );
+    }
+
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('휴지통으로 이동'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+
+    final previewRect = tester.getRect(preview);
+    await tester.tapAt(Offset(previewRect.center.dx, previewRect.top + 6));
+    await tester.pumpAndSettle();
+    final controller = tester.widget<TextField>(field).controller!;
+    expect(store.data.activePageId, original.id);
+    expect(controller.text, original.text);
+    expect(
+      controller.selection,
+      const TextSelection(baseOffset: 2, extentOffset: 6),
+    );
+    expect(store.data.pages.length, 2);
+    expect(store.data.trashedPages, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'Page menu confirms moving to trash and retries without losing the page',
     (tester) async {

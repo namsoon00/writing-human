@@ -132,8 +132,6 @@ class WritingFooter extends StatelessWidget {
     this.pageCount = 1,
     this.onPages,
     this.onSource,
-    this.onThought,
-    this.thoughtOpen = false,
     this.showKeyboardDismiss = false,
     this.onKeyboardDismiss,
     this.onPrevious,
@@ -151,8 +149,6 @@ class WritingFooter extends StatelessWidget {
   final VoidCallback? onResumeWriting;
   bool get _marking => paperTool != PaperTool.writing;
   final VoidCallback? onPages, onPrevious, onNext, onSource;
-  final VoidCallback? onThought;
-  final bool thoughtOpen;
   final bool showKeyboardDismiss;
   final VoidCallback? onKeyboardDismiss;
   final String? pageLabel;
@@ -179,43 +175,16 @@ class WritingFooter extends StatelessWidget {
   );
 
   Widget _buildFooter(BuildContext context, BoxConstraints constraints) {
-    final hasThought = onThought != null;
-    final leftActions = hasThought ? 120.0 : _pageSideInset;
-    final minimumLeft = hasThought
-        ? kMinInteractiveDimension * 2
-        : kMinInteractiveDimension;
     final rightInset = showKeyboardDismiss
         ? _keyboardToolsWidth + kMinInteractiveDimension
-        : leftActions;
-    // Keep the page controls centered when they have room. Give the labeled
-    // tools and the keyboard button their own space on narrower screens.
+        : _pageSideInset;
+    // Give the labeled tools and the keyboard button their own space.
     final leftInset = showKeyboardDismiss
         ? (constraints.maxWidth - rightInset - 84).clamp(
-            minimumLeft,
+            kMinInteractiveDimension,
             rightInset,
           )
-        : leftActions;
-    final leftStyle = TextButton.styleFrom(
-      minimumSize: const Size.square(kMinInteractiveDimension),
-      visualDensity: VisualDensity.standard,
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-    );
-    final source = TextButton(
-      key: const ValueKey('writing-originals'),
-      onPressed: onSource,
-      style: leftStyle,
-      child: hasThought
-          ? Semantics(
-              label: '원문 목록',
-              excludeSemantics: true,
-              child: const Text('원문', textAlign: TextAlign.center),
-            )
-          : const _PaperActionLabel(
-              '원문 목록',
-              CupertinoIcons.doc_plaintext,
-              menuLabel: true,
-            ),
-    );
+        : _pageSideInset;
     return SizedBox(
       height:
           68 +
@@ -229,35 +198,26 @@ class WritingFooter extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                maxWidth: leftInset.clamp(minimumLeft, leftActions),
+                maxWidth: leftInset.clamp(
+                  kMinInteractiveDimension,
+                  _pageSideInset,
+                ),
               ),
               child: TextFieldTapRegion(
-                child: hasThought
-                    ? Row(
-                        children: [
-                          Expanded(child: source),
-                          Expanded(
-                            child: Semantics(
-                              expanded: thoughtOpen,
-                              child: TextButton(
-                                key: const ValueKey('writing-thought'),
-                                onPressed: onThought,
-                                style: leftStyle,
-                                child: Text(
-                                  '내 생각',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    decoration: thoughtOpen
-                                        ? TextDecoration.underline
-                                        : null,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      )
-                    : source,
+                child: TextButton(
+                  key: const ValueKey('writing-originals'),
+                  onPressed: onSource,
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size.square(kMinInteractiveDimension),
+                    visualDensity: VisualDensity.standard,
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                  ),
+                  child: const _PaperActionLabel(
+                    '원문 목록',
+                    CupertinoIcons.doc_plaintext,
+                    menuLabel: true,
+                  ),
+                ),
               ),
             ),
           ),

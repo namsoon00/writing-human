@@ -58,7 +58,16 @@ void main() {
 
     const partial = '지난 일은 떠올렸을 때 미음이';
     final full = source.replaceFirst('마음', '미음');
+    final thoughtButton = find.byKey(const ValueKey('writing-thought'));
+    final thought = find.byKey(const ValueKey('record-thought-text'));
+    final pageNumber = find.byKey(const ValueKey('page-number'));
+    final originalAction = find.byKey(const ValueKey('writing-originals'));
+    expect(thoughtButton, findsNothing);
+    final originalPosition = tester.getCenter(originalAction);
+    final pagePosition = tester.getCenter(pageNumber);
     await tester.enterText(bodyField, partial);
+    await tester.pumpAndSettle();
+    expect(thoughtButton, findsNothing);
     tester.view.viewInsets = const FakeViewPadding(bottom: 310);
     await tester.pumpAndSettle();
     final bar = find.byKey(const ValueKey('transcription-progress'));
@@ -84,15 +93,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(bar, findsNothing);
     expect(done, findsOneWidget);
+    expect(thoughtButton, findsNothing);
     tester.view.viewInsets = const FakeViewPadding();
     await tester.pumpAndSettle();
     final top = tester.getTopLeft(bodyField);
-    final thoughtButton = find.byKey(const ValueKey('writing-thought'));
-    final thought = find.byKey(const ValueKey('record-thought-text'));
+    expect(done, findsNothing);
+    expect(thoughtButton.hitTestable(), findsOneWidget);
+    expect(tester.getSize(thoughtButton).height, greaterThanOrEqualTo(48));
+    expect(tester.getCenter(thoughtButton).dx, closeTo(pagePosition.dx, .1));
+    expect(
+      tester.getRect(thoughtButton).bottom,
+      lessThanOrEqualTo(pagePosition.dy),
+    );
+    expect(tester.getCenter(pageNumber), pagePosition);
+    expect(tester.getCenter(originalAction), originalPosition);
     await tester.tap(thoughtButton);
     await tester.pumpAndSettle();
     expect(thought.hitTestable(), findsOneWidget);
     expect(tester.getTopLeft(bodyField), top);
+    expect(
+      tester.getTopLeft(thought).dy,
+      inExclusiveRange(top.dy, top.dy + 290),
+    );
+    expect(tester.getCenter(thoughtButton).dx, closeTo(pagePosition.dx, .1));
     const note = '나도 오래 기억하고 싶다.';
     await tester.enterText(thought, note);
     await tester.pumpAndSettle();
@@ -124,8 +147,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(store.data.activeRecord!.thought, note);
-    await tester.tap(thoughtButton);
-    await tester.pumpAndSettle();
+    expect(thoughtButton, findsNothing);
     expect(thought.hitTestable(), findsOneWidget);
     expect(
       tester.widget<TextField>(thought).controller!.value.composing.isCollapsed,
@@ -133,6 +155,12 @@ void main() {
     );
     await tester.enterText(thought, '한글');
     await tester.pumpAndSettle();
+    expect(thoughtButton, findsNothing);
+    await tester.tap(find.byTooltip('키보드 내리기'));
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    expect(tester.getSize(thoughtButton).height, greaterThanOrEqualTo(48));
+    expect(tester.getCenter(thoughtButton).dx, closeTo(160, .1));
     await tester.tap(thoughtButton);
     await tester.pumpAndSettle();
     expect(thought, findsNothing);
@@ -141,7 +169,72 @@ void main() {
     tester.view.resetViewInsets();
     await tester.pumpAndSettle();
     expect(thoughtButton, findsNothing);
+    controller.openPage('later');
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await open(tester, store, FakeIntake());
+    expect(thoughtButton.hitTestable(), findsOneWidget);
+    expect(thought, findsNothing);
+    await tester.tap(thoughtButton);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(thought).controller!.text, '한글');
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Thought waits for a transcription continued across pages', (
+    tester,
+  ) async {
+    const first = '비가 그친 뒤 창문을 열었다.';
+    const last = '마당에서는 나무 냄새가 났다.';
+    const source = '$first\n$last';
+    const original = RegisteredOriginal('original', source);
+    final store = MemoryStore()
+      ..data = Library(
+        records: const [
+          WritingRecord(id: 'record', title: '연습장', originals: [original]),
+        ],
+        pages: [
+          const WritingPage(
+            id: 'first',
+            recordId: 'record',
+            number: 1,
+            text: first,
+            guidedOriginalId: 'original',
+          ),
+          WritingPage(
+            id: 'second',
+            recordId: 'record',
+            number: 2,
+            passages: [
+              PagePassage(
+                id: 'continued',
+                start: 0,
+                source: source,
+                original: original,
+                sourceOffset: first.length + 1,
+                continued: true,
+                attached: true,
+              ),
+            ],
+          ),
+        ],
+        activePageId: 'second',
+        writing: true,
+      );
+    await open(tester, store, FakeIntake());
+    final thought = find.byKey(const ValueKey('writing-thought'));
+    expect(thought, findsNothing);
+    await tester.enterText(bodyField, last);
+    await tester.pumpAndSettle();
+    tester.testTextInput.hide();
+    await tester.pumpAndSettle();
+    expect(thought.hitTestable(), findsOneWidget);
+    final controller = tester
+        .widget<Workspace>(find.byType(Workspace))
+        .controller;
+    controller.editPage('first', '창문을 열었다.', 0, 0, 0);
+    await tester.pumpAndSettle();
+    expect(thought, findsNothing);
   });
 
   testWidgets(

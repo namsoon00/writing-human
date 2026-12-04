@@ -55,6 +55,7 @@ class PageEditor extends StatefulWidget {
     this.reveal,
     this.startAtTopRequest,
     this.thoughtMargin,
+    this.thoughtAction,
   });
   final FocusNode? focusNode;
   final bool showFirstWritingHint, cafeFocus, cafeCloseUp;
@@ -73,7 +74,7 @@ class PageEditor extends StatefulWidget {
   final bool keyboardActive;
   final ({int offset, int request})? reveal;
   final int? startAtTopRequest;
-  final Widget? thoughtMargin;
+  final Widget? thoughtMargin, thoughtAction;
   @override
   State<PageEditor> createState() => _PageEditorState();
 }
@@ -615,7 +616,17 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             : null;
         final deskFoot = deskPadding == null ? 0.0 : deskPadding.bottom - 12;
         final overlap = widget.keyboardOverlap + deskFoot;
-        final visibleHeight = math.max(0.0, constraints.maxHeight - overlap);
+        final availableHeight = math.max(0.0, constraints.maxHeight - overlap);
+        final scaler = MediaQuery.textScalerOf(context);
+        final actionHeight = math.max(
+          kMinInteractiveDimension,
+          scaler.scale(14) * 1.4 + 8,
+        );
+        final thoughtAction = availableHeight >= actionHeight * 2
+            ? widget.thoughtAction
+            : null;
+        final visibleHeight =
+            availableHeight - (thoughtAction == null ? 0 : actionHeight);
         final thoughtMargin = widget.thoughtMargin;
         final thoughtHeight = thoughtMargin == null
             ? 0.0
@@ -647,7 +658,6 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         final atLastPassage =
             active?.id == passages.lastOrNull?.id && end == text.text.length;
         final hasChosenGuide = source?.canTranscribe == true;
-        final scaler = MediaQuery.textScalerOf(context);
         final keyboardVisible =
             widget.keyboardActive ||
             widget.keyboardOverlap > 0 ||
@@ -738,6 +748,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         final completionLabelHeight = scaler.scale(13) * 1.2 + 4;
         final showCompletion =
             !widget.cafeFocus &&
+            thoughtAction == null &&
             complete &&
             spaceBelowWriting >= completionLabelHeight;
         final referenceBudget = math.min(
@@ -1024,8 +1035,14 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             referenceHeight +
             (showScene ? sceneBudget : 0) +
             (showProgress ? progressHeight : 0);
-        double? cafeWritingHeight;
-        if (widget.cafeFocus && reference != null) {
+        double? compactWritingHeight;
+        final cafeReference = widget.cafeFocus && reference != null;
+        final inlineThought =
+            thoughtMargin != null &&
+            !keyboardVisible &&
+            !focus.hasFocus &&
+            (!scroll.hasClients || scroll.offset <= 0);
+        if (cafeReference || inlineThought) {
           final available = math.max(0.0, paperHeight - reservedSourceHeight);
           final lines = math.max(1, (available / lineHeight).ceil());
           final painter = TextPainter(
@@ -1034,10 +1051,12 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             textScaler: scaler,
             maxLines: lines,
           )..layout(maxWidth: math.max(1.0, sourceWidth - 2));
-          // Leave a line to write into and keep the source close on short pages.
-          cafeWritingHeight =
-              (painter.height + lineHeight + visiblePadding.vertical).clamp(
-                math.min(available, minimumWritingHeight + lineHeight),
+          // Leave a writing line beside the cafe original. A short thought
+          // can start just after the text in the ordinary notebook.
+          final afterText = cafeReference ? lineHeight : 0.0;
+          compactWritingHeight =
+              (painter.height + afterText + visiblePadding.vertical).clamp(
+                math.min(available, minimumWritingHeight + afterText),
                 available,
               );
           painter.dispose();
@@ -1123,21 +1142,38 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Flexible(
-                fit: cafeWritingHeight == null ? FlexFit.tight : FlexFit.loose,
-                child: widget.cafeFocus
-                    ? SizedBox(
-                        key: const ValueKey('cafe-desk-notebook'),
-                        height: cafeWritingHeight,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Flexible(
+                      fit: compactWritingHeight == null
+                          ? FlexFit.tight
+                          : FlexFit.loose,
+                      child: SizedBox(
+                        key: widget.cafeFocus
+                            ? const ValueKey('cafe-desk-notebook')
+                            : null,
+                        height: compactWritingHeight,
                         child: editable,
-                      )
-                    : editable,
+                      ),
+                    ),
+                    ?sourceBook,
+                    if (thoughtMargin != null)
+                      SizedBox(
+                        height: thoughtHeight,
+                        child: Padding(
+                          padding: writingMargins,
+                          child: thoughtMargin,
+                        ),
+                      ),
+                  ],
+                ),
               ),
-              ?sourceBook,
-              if (thoughtMargin != null)
+              if (thoughtAction != null)
                 SizedBox(
-                  height: thoughtHeight,
-                  child: Padding(padding: writingMargins, child: thoughtMargin),
+                  height: actionHeight,
+                  child: Padding(padding: writingMargins, child: thoughtAction),
                 ),
               if (canWriteOwn || canReviewOriginal)
                 ValueListenableBuilder(

@@ -20,6 +20,7 @@ import 'source_import_sheet.dart';
 import 'source_reading.dart';
 import 'source_search.dart';
 import '../source/page_originals.dart';
+import '../source/transcription_comparison.dart';
 import 'collection_sheet.dart';
 import 'editor.dart';
 import 'daily_transcription_slip.dart';
@@ -563,6 +564,44 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       focused: false,
       isComposing: _editorComposing || _thoughtComposing,
     );
+  }
+
+  bool _completedThoughtOriginal(
+    String recordId,
+    List<RegisteredOriginal> originals,
+  ) {
+    final textParts = <String>[];
+    RegisteredOriginal? endingOriginal;
+    final pages = c.library.volumePages(recordId: recordId);
+    for (final page in pages.reversed) {
+      final passages = pageOriginals(page, originals);
+      for (final passage in passages.reversed) {
+        final original = passageOriginal(passage);
+        if (passage.referenceOnly ||
+            original == null ||
+            !original.canTranscribe) {
+          continue;
+        }
+        if (endingOriginal != null &&
+            !sameOriginalCopy(endingOriginal, original)) {
+          return false;
+        }
+        endingOriginal = original;
+        final start = passage.start.clamp(0, page.text.length);
+        final end = passageEnd(
+          passages,
+          passage,
+          page.text.length,
+        ).clamp(start, page.text.length);
+        textParts.add(page.text.substring(start, end));
+        if (passage.sourceOffset == 0) {
+          return TranscriptionComparison(
+            endingOriginal,
+          ).progressFor(textParts.reversed.join('\n')).complete;
+        }
+      }
+    }
+    return false;
   }
 
   void _toggleThought(String recordId) {
@@ -3314,21 +3353,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         : null;
     final focus = cafePreview || focusRoom != null;
     final owner = c;
-    final canOpenThought =
-        !preview &&
-        !focus &&
-        record != null &&
-        (record.source.trim().isNotEmpty ||
-            owner.library.pages.any(
-              (page) =>
-                  page.recordId == record.id &&
-                  pageOriginals(page, originals).any(
-                    (passage) =>
-                        !passage.referenceOnly &&
-                        passageOriginal(passage)?.canTranscribe == true,
-                  ),
-            ));
-    final thoughtOpen = canOpenThought && _openThoughtRecordId == record.id;
+    final hasThoughtSurface = !preview && !focus && record != null;
+    final thoughtOpen = hasThoughtSurface && _openThoughtRecordId == record.id;
     final canAddPages = !fresh || bookId != null;
     final needsWritingBook =
         !preview && !focus && !canAddPages && example == null;
@@ -3343,6 +3369,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         (cafeCloseUp ||
             keyboardInset > 0 ||
             mobileWeb && (editorFocus.hasFocus || _thoughtFocus.hasFocus));
+    final showThoughtAction =
+        hasThoughtSurface &&
+        !typing &&
+        !_editorComposing &&
+        !_thoughtComposing &&
+        (thoughtOpen ||
+            record.thought.trim().isNotEmpty ||
+            _completedThoughtOriginal(record.id, originals));
     final status = c.saveError != null
         ? '저장 실패'
         : record == null
@@ -3551,6 +3585,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                             .firstOrNull,
                         keyboardOverlap: focus ? 0 : keyboardOverlap,
                         keyboardActive: typing,
+                        thoughtAction: showThoughtAction
+                            ? PaperThoughtAction(
+                                expanded: thoughtOpen,
+                                onPressed: () => _toggleThought(record.id),
+                              )
+                            : null,
                         thoughtMargin: thoughtOpen
                             ? PaperThoughtMargin(
                                 key: ValueKey(record.id),
@@ -3661,10 +3701,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         onSource: navigationEnabled
                             ? () => _showOriginals()
                             : null,
-                        onThought: canOpenThought
-                            ? () => _toggleThought(record.id)
-                            : null,
-                        thoughtOpen: thoughtOpen,
                         failed: c.saveError != null,
                         pageLabel: '${index + 1}',
                         pageCount: count,

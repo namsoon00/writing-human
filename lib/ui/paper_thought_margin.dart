@@ -4,6 +4,8 @@ import '../data/model.dart';
 import 'paper.dart';
 import 'reflection_ink.dart';
 
+const _thoughtHeading = '읽고 나서';
+
 class PaperThoughtAction extends StatelessWidget {
   const PaperThoughtAction({
     super.key,
@@ -132,7 +134,7 @@ class _PaperThoughtMarginState extends State<PaperThoughtMargin> {
                 child: Padding(
                   padding: EdgeInsets.only(top: 5),
                   child: Text(
-                    '내 생각',
+                    _thoughtHeading,
                     style: TextStyle(color: brandInk, fontSize: 12),
                   ),
                 ),
@@ -151,7 +153,7 @@ class _PaperThoughtMarginState extends State<PaperThoughtMargin> {
                   controller: _scroll,
                 ),
                 child: Semantics(
-                  label: '내 생각',
+                  label: _thoughtHeading,
                   child: TextField(
                     key: const ValueKey('record-thought-text'),
                     controller: _text,

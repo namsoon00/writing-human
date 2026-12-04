@@ -110,6 +110,11 @@ void main() {
     await tester.tap(thoughtButton);
     await tester.pumpAndSettle();
     expect(thought.hitTestable(), findsOneWidget);
+    expect(find.text('읽고 나서'), findsOneWidget);
+    expect(
+      find.descendant(of: thoughtButton, matching: find.text('내 생각')),
+      findsOneWidget,
+    );
     expect(tester.getTopLeft(bodyField), top);
     expect(
       tester.getTopLeft(thought).dy,

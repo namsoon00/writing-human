@@ -10,7 +10,6 @@ class NarrationOutput {
   final _session = UserAudioSession();
 
   Future<void> ready() async {
-    _session.activate();
     try {
       final context = _context ??= web.AudioContext();
       if (context.state != 'running') {
@@ -27,7 +26,6 @@ class NarrationOutput {
     Future<void> stopped,
     void Function() onStart,
   ) async {
-    _session.activate();
     web.AudioBufferSourceNode? source;
     try {
       final context = _context!;
@@ -38,6 +36,7 @@ class NarrationOutput {
         ..buffer = buffer
         ..onended = ((web.Event _) => ended.complete()).toJS
         ..connect(context.destination);
+      _session.activate();
       source.start();
       onStart();
       await Future.any([ended.future, stopped]);

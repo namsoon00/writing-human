@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart';
@@ -57,13 +58,10 @@ void main() {
     await tester.runAsync(() async {
       const source = 'assets/audio/pencil-on-paper-original';
       final info =
-          jsonDecode(await rootBundle.loadString('$source-info.json'))
+          jsonDecode(await File('$source-info.json').readAsString())
               as Map<String, dynamic>;
-      final original = await rootBundle.load('$source.wav');
-      final pcm = original.buffer.asUint8List(
-        original.offsetInBytes,
-        original.lengthInBytes,
-      );
+      final pcm = await File('$source.wav').readAsBytes();
+      final original = ByteData.sublistView(pcm);
       expect(info['source_video_id'], 'KxVtZQxxA1s');
       expect(
         sha256.convert(pcm).toString(),
@@ -80,6 +78,7 @@ void main() {
         startSamples.keys,
         unorderedEquals(PaperSoundEffect.pencilContacts),
       );
+      final peaks = <double>[];
       for (final entry in startSamples.entries) {
         final effect = entry.key;
         final clip = await rootBundle.load('assets/${effect.asset}');
@@ -96,11 +95,13 @@ void main() {
         expect(clip.getInt16(44, .little), 0);
         expect(clip.getInt16(clip.lengthInBytes - 2, .little), 0);
 
-        var squaredAmplitude = 0;
+        var squaredAmplitude = 0, peak = 0;
         for (var i = 0; i < sampleCount; i++) {
           final sample = clip.getInt16(44 + i * 2, .little);
           squaredAmplitude += sample * sample;
+          peak = math.max(peak, sample.abs());
         }
+        peaks.add(peak * PaperSoundRequest(effect, () => true).volume);
         expect(math.sqrt(squaredAmplitude / sampleCount), greaterThan(280));
 
         const firstAfterAttack = 400;
@@ -113,6 +114,7 @@ void main() {
             original.getInt16(originalIndex, .little);
         expect(referenceStep, closeTo(originalStep * .84, 1));
       }
+      expect(peaks.reduce(math.max) / peaks.reduce(math.min), lessThan(1.5));
     });
   }, skip: kIsWeb);
 
@@ -280,7 +282,7 @@ void main() {
     final sound = PaperSound.writing(playback: playback);
     sound.write([bend], () => true);
     expect(playback.played, [bend]);
-    expect(playback.volumes, [.4]);
+    expect(playback.volumes.single, closeTo(.22, 1e-9));
     sound.writingVolume = .65;
     await tester.pump(const Duration(milliseconds: 100));
     sound.write([straight, short], () => true);
@@ -292,7 +294,7 @@ void main() {
     expect(playback.played, [bend, straight, short]);
     await tester.pump(const Duration(seconds: 1));
     expect(playback.played, [bend, straight, short]);
-    expect(playback.volumes, [.4, .65, .65]);
+    expect(playback.volumes, [closeTo(.22, 1e-9), closeTo(.507, 1e-9), .65]);
     expect(
       PaperSoundRequest(PaperSoundEffect.pageTurn, () => true).volume,
       .42,
@@ -301,12 +303,31 @@ void main() {
     expect(playback.closes, 1);
   });
 
+  testWidgets('Only completed page turns dispatch a sound without a queue', (
+    tester,
+  ) async {
+    final playback = _Playback();
+    final sound = PaperSound.pageTurn(playback: playback);
+    sound.play(() => false);
+    expect(playback.played, isEmpty);
+    sound.play(() => true);
+    sound.play(() => true);
+    expect(playback.played, [
+      PaperSoundEffect.pageTurn,
+      PaperSoundEffect.pageTurn,
+    ]);
+    sound.pause();
+    await tester.pump(const Duration(seconds: 1));
+    expect(playback.played, hasLength(2));
+    await sound.dispose();
+  });
+
   testWidgets(
     'Rapid input catches up at a contact boundary, and blur cancels',
     (tester) async {
       final playback = _Playback();
       final sound = PaperSound.writing(playback: playback);
-      sound.write([bend, bend, bend], () => true);
+      sound.write([bend, straight, short], () => true);
       sound.write([short, sweep], () => true);
       expect(playback.played, [bend]);
       await tester.pump(const Duration(milliseconds: 296));

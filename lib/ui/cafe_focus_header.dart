@@ -11,10 +11,10 @@ import 'paper.dart';
 const _deskControlsInk = ink;
 
 const _focusPlaylist = [
-  (title: '짐노페디 1번', asset: 'cafe-focus-satie.m4a', volume: .16),
-  (title: '짐노페디 3번', asset: 'cafe-focus-satie-3.m4a', volume: .16),
-  (title: '종이의 여백', asset: 'cafe-score-paper.m4a', volume: .28),
-  (title: '저녁의 쪽지', asset: 'cafe-score-dusk.m4a', volume: .29),
+  (title: '짐노페디 1번', asset: 'cafe-focus-satie.m4a', volume: .13),
+  (title: '짐노페디 3번', asset: 'cafe-focus-satie-3.m4a', volume: .142),
+  (title: '종이의 여백', asset: 'cafe-score-paper.m4a', volume: .30),
+  (title: '저녁의 쪽지', asset: 'cafe-score-dusk.m4a', volume: .33),
 ];
 
 class CafeFocusHeader extends StatefulWidget {
@@ -44,7 +44,7 @@ class CafeFocusHeader extends StatefulWidget {
 
 class _CafeFocusHeaderState extends State<CafeFocusHeader>
     with WidgetsBindingObserver {
-  final _session = UserAudioSession();
+  final _session = UserAudioSession(mode: UserAudioMode.ambient);
   AudioPlayer? _player;
   StreamSubscription<void>? _completion;
   var _trackIndex = 0, _playbackGeneration = 0;

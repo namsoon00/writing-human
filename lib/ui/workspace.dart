@@ -234,13 +234,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           owner.saveError == null &&
           c.library.style.pageSound &&
           (page.id != origin || previousLeaf != _visibleLeaf)) {
-        _pageAudio?.play(
-          () =>
-              mounted &&
+        _pageAudio?.play(() {
+          final state = WidgetsBinding.instance.lifecycleState;
+          return mounted &&
               c == owner &&
               !_accountLocked &&
-              c.library.style.pageSound,
-        );
+              (state == null || state == AppLifecycleState.resumed) &&
+              c.library.style.pageSound;
+        });
       }
     } finally {
       if (mounted) {
@@ -1879,6 +1880,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       _refreshDaily();
       _pollSources();
+    } else {
+      _pageAudio?.pause();
     }
   }
 

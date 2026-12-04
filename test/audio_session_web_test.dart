@@ -25,7 +25,7 @@ external JSBoolean _delete(JSObject object, JSString name);
 
 void main() {
   testWidgets(
-    'Real writing output requests playback only for input and releases on pause',
+    'Real writing output requests a mixable session only for input and releases on pause',
     (tester) async {
       final name = 'audioSession'.toJS;
       final previous = _descriptor(web.window.navigator, name);
@@ -51,13 +51,13 @@ void main() {
         output.play(
           PaperSoundRequest(PaperSoundEffect.pencilShort, () => true),
         );
-        expect(audio.getProperty<JSString>('type'.toJS).toDart, 'playback');
+        expect(audio.getProperty<JSString>('type'.toJS).toDart, 'ambient');
         output.pause();
         expect(audio.getProperty<JSString>('type'.toJS).toDart, 'auto');
         output.play(
           PaperSoundRequest(PaperSoundEffect.pencilShort, () => true),
         );
-        expect(audio.getProperty<JSString>('type'.toJS).toDart, 'playback');
+        expect(audio.getProperty<JSString>('type'.toJS).toDart, 'ambient');
       } finally {
         await output.dispose();
         expect(audio.getProperty<JSString>('type'.toJS).toDart, 'auto');

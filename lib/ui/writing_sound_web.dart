@@ -18,8 +18,8 @@ class PaperSoundOutput implements PaperSoundPlayback {
     }
   }
 
-  final _session = UserAudioSession();
-  final _voices = <web.AudioBufferSourceNode>{};
+  final _session = UserAudioSession(mode: UserAudioMode.ambient);
+  final _voices = <web.AudioBufferSourceNode, web.GainNode>{};
   final _bytes = <PaperSoundEffect, Future<ByteData?>>{};
   final _buffers = <PaperSoundEffect, web.AudioBuffer>{};
 
@@ -40,7 +40,6 @@ class PaperSoundOutput implements PaperSoundPlayback {
   }).toJS;
 
   web.AudioContext? _context;
-  web.GainNode? _gain;
   bool _resuming = false, _closed = false;
   PaperSoundRequest? _pending;
   Timer? _pendingExpiry;
@@ -60,8 +59,6 @@ class PaperSoundOutput implements PaperSoundPlayback {
       var context = _context;
       if (context == null) {
         context = _context = web.AudioContext();
-        final gain = _gain = context.createGain();
-        gain.connect(context.destination);
         for (final entry in _bytes.entries) {
           unawaited(_decode(context, entry.key, entry.value));
         }
@@ -149,20 +146,23 @@ class PaperSoundOutput implements PaperSoundPlayback {
       _session.activate();
       final source = created = context.createBufferSource();
       source.buffer = buffer;
-      final gain = _gain!;
-      gain.gain.cancelScheduledValues(context.currentTime);
-      gain.gain.setValueAtTime(request.volume, context.currentTime);
+      if (request.effect == PaperSoundEffect.pageTurn) {
+        _fadeVoices(context);
+      }
+      final gain = context.createGain()..gain.value = request.volume;
       source.connect(gain);
+      gain.connect(context.destination);
+      _voices[source] = gain;
       source.onended = ((web.Event _) {
         source.disconnect();
+        gain.disconnect();
         _voices.remove(source);
         if (_voices.isEmpty) _session.release();
       }).toJS;
-      _voices.add(source);
       source.start();
     } catch (error) {
       if (created != null) {
-        _voices.remove(created);
+        _voices.remove(created)?.disconnect();
         created.disconnect();
       }
       if (_voices.isEmpty) _session.release();
@@ -179,20 +179,24 @@ class PaperSoundOutput implements PaperSoundPlayback {
       return;
     }
     if (context.state != 'running') {
-      for (final source in _voices) {
+      for (final source in _voices.keys) {
         source.stop();
       }
       _session.release();
       return;
     }
+    _fadeVoices(context);
+  }
+
+  void _fadeVoices(web.AudioContext context) {
     final at = context.currentTime;
     final end = at + _exitFade.inMilliseconds / 1000;
-    final gain = _gain!.gain;
-    gain.cancelScheduledValues(at);
-    gain.setValueAtTime(gain.value, at);
-    gain.linearRampToValueAtTime(0, end);
-    for (final source in _voices) {
-      source.stop(end);
+    for (final entry in _voices.entries) {
+      final gain = entry.value.gain;
+      gain.cancelScheduledValues(at);
+      gain.setValueAtTime(gain.value, at);
+      gain.linearRampToValueAtTime(0, end);
+      entry.key.stop(end);
     }
   }
 

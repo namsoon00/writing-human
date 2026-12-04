@@ -27,6 +27,9 @@ final _leases = AudioSessionLeases(
 );
 
 class UserAudioSession {
-  void activate() => _leases.acquire(this);
+  UserAudioSession({this.mode = UserAudioMode.playback});
+  final UserAudioMode mode;
+
+  void activate() => _leases.acquire(this, mode: mode);
   void release() => _leases.release(this);
 }

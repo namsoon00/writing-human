@@ -12,20 +12,28 @@ enum PaperSoundEffect {
     'pencil-contact-straight.wav',
     _pencilVolume,
     Duration(milliseconds: 189),
+    gain: .78,
   ),
   pencilSweep(
     'pencil-contact-sweep.wav',
     _pencilVolume,
     Duration(milliseconds: 205),
+    gain: .90,
   ),
   pencilBend(
     'pencil-contact-bend.wav',
     _pencilVolume,
     Duration(milliseconds: 272),
+    gain: .55,
   ),
-  pageTurn('page-turn.mp3', .42, Duration(milliseconds: 105));
+  pageTurn('page-turn.mp3', .42, Duration(milliseconds: 627));
 
-  const PaperSoundEffect(this.file, this.volume, this.interval);
+  const PaperSoundEffect(
+    this.file,
+    this.volume,
+    this.interval, {
+    this.gain = 1,
+  });
 
   static const pencilContacts = [
     pencilShort,
@@ -35,10 +43,9 @@ enum PaperSoundEffect {
   ];
 
   final String file;
-  final double volume;
+  final double volume, gain;
 
-  // For pencil contacts, this is the clip length. For pages it is the
-  // minimum interval between turning sounds, whose tails can overlap.
+  // Clip length. Pencil contacts use it to leave space between strokes.
   final Duration interval;
 
   String get asset => 'audio/$file';
@@ -46,7 +53,7 @@ enum PaperSoundEffect {
 
 class PaperSoundRequest {
   PaperSoundRequest(this.effect, this.isCurrent, {double? volume})
-    : volume = volume ?? effect.volume,
+    : volume = (volume ?? effect.volume) * effect.gain,
       _age = Stopwatch()..start();
 
   static const lifetime = Duration(milliseconds: 240);

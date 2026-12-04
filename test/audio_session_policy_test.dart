@@ -31,22 +31,35 @@ void main() {
       expect(access.type, 'ambient');
     },
   );
-  test(
-    'Overlapping writing and cafe sounds retain playback until both finish',
-    () {
-      final access = _Access(), writing = Object(), cafe = Object();
-      final sessions = AudioSessionLeases(access);
-      sessions.acquire(writing);
-      sessions.acquire(writing);
-      sessions.acquire(cafe);
-      sessions.release(writing);
-      sessions.release(writing);
-      expect(access.type, 'playback');
-      sessions.release(cafe);
-      expect(access.type, 'ambient');
-      expect(access.writes, ['playback', 'ambient']);
-    },
-  );
+  test('Paper and music requests share an ambient lease', () {
+    final access = _Access()..value = 'auto';
+    final writing = Object(), music = Object();
+    final sessions = AudioSessionLeases(access);
+    expect(sessions.acquire(writing, mode: UserAudioMode.ambient), isTrue);
+    expect(sessions.acquire(writing, mode: UserAudioMode.ambient), isTrue);
+    expect(sessions.acquire(music, mode: UserAudioMode.ambient), isTrue);
+    sessions.release(writing);
+    sessions.release(writing);
+    expect(access.type, 'ambient');
+    sessions.release(music);
+    expect(access.writes, ['ambient', 'auto']);
+  });
+
+  test('Starting narration temporarily takes priority over mixed playback', () {
+    final access = _Access()..value = 'auto';
+    final paper = Object(), music = Object(), narration = Object();
+    final sessions = AudioSessionLeases(access);
+    sessions.acquire(music, mode: UserAudioMode.ambient);
+    sessions.acquire(narration);
+    sessions.acquire(paper, mode: UserAudioMode.ambient);
+    expect(access.type, 'playback');
+    sessions.release(narration);
+    expect(access.type, 'ambient');
+    sessions.release(music);
+    expect(access.type, 'ambient');
+    sessions.release(paper);
+    expect(access.writes, ['ambient', 'playback', 'ambient', 'auto']);
+  });
   test(
     'Unavailable or denied APIs fail safely without a bogus session owner',
     () {
@@ -80,7 +93,7 @@ void main() {
     () {
       final access = _Access()..value = 'playback';
       final sessions = AudioSessionLeases(access), owner = Object();
-      sessions.acquire(owner);
+      sessions.acquire(owner, mode: UserAudioMode.ambient);
       sessions.release(owner);
       expect(access.type, 'playback');
       expect(access.writes, isEmpty);

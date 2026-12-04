@@ -9,12 +9,11 @@ class PaperSound {
   PaperSound.writing({PaperSoundPlayback? playback})
     : _output = playback ?? PaperSoundOutput(PaperSoundEffect.pencilContacts);
 
-  PaperSound.pageTurn()
-    : _output = PaperSoundOutput(const [PaperSoundEffect.pageTurn]);
+  PaperSound.pageTurn({PaperSoundPlayback? playback})
+    : _output = playback ?? PaperSoundOutput(const [PaperSoundEffect.pageTurn]);
 
   double? writingVolume;
   final PaperSoundPlayback _output;
-  PaperSoundRequest? _page;
   final _strokes = ListQueue<PaperSoundEffect>();
   bool Function()? _isStillWriting;
   Timer? _timer;
@@ -22,17 +21,7 @@ class PaperSound {
 
   void play(bool Function() isCurrent) {
     if (_closed || !isCurrent()) return;
-    _page = PaperSoundRequest(PaperSoundEffect.pageTurn, isCurrent);
-    if (_timer == null) _turnPage();
-  }
-
-  void _turnPage() {
-    _timer = null;
-    final request = _page;
-    _page = null;
-    if (request == null || !request.canPlay) return;
-    _output.play(request);
-    _timer = Timer(request.effect.interval, _turnPage);
+    _output.play(PaperSoundRequest(PaperSoundEffect.pageTurn, isCurrent));
   }
 
   void write(List<PaperSoundEffect> strokes, bool Function() isCurrent) {
@@ -42,7 +31,7 @@ class PaperSound {
     // Retain short sequences during IME composition. When input runs ahead
     // of the recorded hand, let the sounding contact finish and catch up with
     // the latest gesture, so old contacts do not build up behind the text.
-    final queuedTime = _strokes.fold<Duration>(
+    final queuedTime = [..._strokes, ...strokes].fold<Duration>(
       Duration.zero,
       (time, stroke) => time + stroke.interval + _penLift,
     );
@@ -79,7 +68,6 @@ class PaperSound {
   Future<void> dispose() {
     _closed = true;
     _timer?.cancel();
-    _page = null;
     _strokes.clear();
     _isStillWriting = null;
     return _output.dispose();

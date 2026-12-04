@@ -15,17 +15,16 @@ class PaperSoundOutput implements PaperSoundPlayback {
   Future<void>? _starting;
   Future<void>? _silencing;
   PaperSoundRequest? _pending;
-  StopFunction? _stopPencil;
+  StopFunction? _stopVoice;
   bool _closed = false;
   int _revision = 0;
 
   Future<AudioPool?> _preload(PaperSoundEffect effect) async {
     try {
-      final isPage = effect == PaperSoundEffect.pageTurn;
       return await AudioPool.create(
         source: AssetSource(effect.asset),
-        minPlayers: isPage ? 2 : 1,
-        maxPlayers: isPage ? 6 : 1,
+        minPlayers: 1,
+        maxPlayers: 1,
         audioContext: _audioContext(),
       );
     } catch (error) {
@@ -55,20 +54,18 @@ class PaperSoundOutput implements PaperSoundPlayback {
         }
         if (!request.canPlay) continue;
         final revision = _revision;
-        final isPencil = effect != PaperSoundEffect.pageTurn;
-        if (isPencil) {
-          await _silencing;
-          await _stopPencil?.call();
-          _stopPencil = null;
-          if (revision != _revision || !request.canPlay) continue;
+        await _silencing;
+        final previous = _stopVoice;
+        _stopVoice = null;
+        if (previous != null) await _stop(previous);
+        if (revision != _revision || !request.canPlay || _pending != null) {
+          continue;
         }
         final stop = await pool.start(volume: request.volume);
-        if (isPencil) {
-          if (revision == _revision) {
-            _stopPencil = stop;
-          } else {
-            await stop();
-          }
+        if (revision == _revision) {
+          _stopVoice = stop;
+        } else {
+          await _stop(stop);
         }
       }
     } catch (error) {
@@ -83,8 +80,8 @@ class PaperSoundOutput implements PaperSoundPlayback {
   void pause() {
     _revision++;
     _pending = null;
-    final stop = _stopPencil;
-    _stopPencil = null;
+    final stop = _stopVoice;
+    _stopVoice = null;
     if (stop != null) _silencing = _stop(stop);
   }
 
@@ -101,8 +98,8 @@ class PaperSoundOutput implements PaperSoundPlayback {
     _closed = true;
     _pending = null;
     _revision++;
-    final stop = _stopPencil;
-    _stopPencil = null;
+    final stop = _stopVoice;
+    _stopVoice = null;
     if (stop != null) await _stop(stop);
     await _starting;
     await _silencing;

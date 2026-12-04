@@ -507,8 +507,6 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
     final store = _SlowCafeStore();
     await store.save(const Library());
     await tester.pumpWidget(WritingHumanApp(store: store));
@@ -540,8 +538,14 @@ void main() {
     )!;
     final read = find.byKey(const ValueKey('cafe-read-desk-original'));
     expect(find.text('원문 읽기'), findsNothing);
-    expect(find.bySemanticsLabel('원문 읽기'), findsOneWidget);
-    expect(tester.getSemantics(read).getSemanticsData().label, '원문 읽기');
+    final semantics = tester.ensureSemantics();
+    try {
+      await tester.pump();
+      expect(find.bySemanticsLabel('원문 읽기'), findsOneWidget);
+      expect(tester.getSemantics(read).getSemanticsData().label, '원문 읽기');
+    } finally {
+      semantics.dispose();
+    }
     expect(tester.getSize(read).height, greaterThanOrEqualTo(48));
     expect(
       tester.getRect(read).contains(tester.getTopLeft(cafe) + position),

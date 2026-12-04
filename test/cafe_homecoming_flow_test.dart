@@ -165,15 +165,19 @@ void main() {
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('구절 더 보기'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('책상에 펼치기'));
+    await tester.tap(find.text('필사하기'));
     await tester.pumpAndSettle();
 
     expect(scene.atWindowDesk, isTrue);
-    expect(find.byKey(_beginKey), findsOneWidget);
+    expect(find.byKey(_editorKey), findsOneWidget);
     expect(find.byKey(const ValueKey('full-work-page')), findsNothing);
     expect((await store.load()).records.length, before.records.length);
+    await tester.enterText(find.byKey(_editorKey), '죽는 날까지');
+    await tester.pumpAndSettle();
+    final written = await store.load();
+    final excerpt = written.activeRecord!.originals.single;
+    expect(excerpt.text, original.text);
+    expect(excerpt.citation, original.citation);
     expect(tester.takeException(), isNull);
   });
 
@@ -557,32 +561,34 @@ void main() {
     expect((await store.load()).pages, isEmpty);
     final firstWrite = find.byKey(const ValueKey('cafe-reading-write'));
     expect(
-      find.descendant(of: firstWrite, matching: find.text('책 만들고 필사하기')),
+      find.descendant(of: firstWrite, matching: find.text('필사하기')),
       findsOneWidget,
     );
     await tester.tap(firstWrite);
     await tester.pumpAndSettle();
-    expect(find.byType(TextFormField), findsNWidgets(2));
-    expect(find.text('필사를 담을 책을 만들어 주세요.'), findsNothing);
-    expect(find.text('제본 없는 노트'), findsNothing);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(find.byType(CafeScene), findsOneWidget);
+    expect(find.byKey(_editorKey), findsOneWidget);
+    expect(find.byType(TextFormField), findsNothing);
     expect((await store.load()).books, isEmpty);
     expect((await store.load()).records, isEmpty);
-    await _begin(tester);
-    expect((await store.load()).books.single.title, '카페 노트');
-    expect((await store.load()).records, isEmpty);
-    await tester.enterText(find.byKey(_editorKey), '새 책에서 이어 쓴다.');
+    await tester.enterText(find.byKey(_editorKey), '창가에서 한 줄을 쓴다.');
     await tester.pumpAndSettle();
     final saved = await store.load();
-    expect(saved.activeRecord!.bookId, saved.books.single.id);
+    expect(saved.activeRecord!.bookId, isNull);
     await tester.tap(find.byKey(_roomReturnKey));
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(tester.widget<TextButton>(button).onPressed, isNotNull);
     expect(find.text('필사 카페'), findsOneWidget);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.byKey(_editorKey), findsNothing);
+    await _begin(tester);
+    expect(
+      tester.widget<TextField>(find.byKey(_editorKey)).controller!.text,
+      '창가에서 한 줄을 쓴다.',
+    );
+    expect((await store.load()).activePageId, saved.activePageId);
   });
 
   testWidgets(
@@ -769,7 +775,7 @@ void main() {
       await tester.pumpAndSettle();
       final saved = (await store.load()).activePage!;
       expect(saved.recordId, today.id);
-      expect((await store.load()).activeRecord?.bookId, isNotNull);
+      expect((await store.load()).activeRecord?.bookId, isNull);
       expect(saved.passages.single.source, today.text);
 
       final dismiss = find.byTooltip('키보드 내리기');
@@ -783,6 +789,16 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('paper-back')));
       await tester.pumpAndSettle();
       expect(notebook, findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('bind-written-paper')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('새 책 만들기'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).first, '카페 노트');
+      await tester.tap(find.text('책 만들고 담기'));
+      await tester.pumpAndSettle();
+      expect(notebook, findsOneWidget);
+      expect((await store.load()).activeBook?.title, '카페 노트');
+      expect((await store.load()).activePageId, saved.id);
 
       await tester.tap(find.byKey(_roomReturnKey));
       await tester.pumpAndSettle();

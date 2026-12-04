@@ -50,6 +50,12 @@ import 'cafe_focus_header.dart';
 import 'cafe_stroke_review.dart';
 
 const _deskRecordPrefix = 'cafe-desk-';
+const _firstExample = '창가에 앉아 저녁빛을 바라보았다.';
+const _firstExampleOriginal = RegisteredOriginal(
+  'writing-human-first-example',
+  '마지막 빛이 종이 위에 천천히 내려앉았다.',
+  citation: '쓰는 인간 · 필사 예시',
+);
 
 typedef _SavedOriginal = ({
   String? bookId,
@@ -724,6 +730,75 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       target.originalSlip == null &&
       !target.passages.any((passage) => passageOriginal(passage) != null);
 
+  void _prepareGuidedDraft(
+    WritingPage next,
+    RegisteredOriginal original, {
+    String? bookId,
+  }) {
+    draft = next;
+    draftBookId = bookId;
+    fresh = true;
+    userFresh = true;
+    _guidedDraft = (page: c.attachedPage(next, original), original: original);
+    _bookLeaf = null;
+    _paperTool = PaperTool.writing;
+    _firstPageView = null;
+  }
+
+  void _startFirstExample() {
+    if (!fresh ||
+        _guidedDraft != null ||
+        c.saving ||
+        c.saveError != null ||
+        !_canLeaveInput()) {
+      return;
+    }
+    setState(() => _prepareGuidedDraft(draft, _firstExampleOriginal));
+    _focusTranscription(c, draft.id);
+  }
+
+  Widget _firstExamplePaper(WritingStyle style) {
+    final handwriting = writingTextStyle(
+      style.fontIndex,
+      size: 18,
+      useDevelopmentTypeface: style.useDevelopmentTypeface,
+      color: penColors[style.penIndex],
+    ).copyWith(height: 1.65);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(26, 24, 26, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('필사 예시', style: TextStyle(color: muted)),
+          const SizedBox(height: 8),
+          Text(_firstExample, style: handwriting),
+          Text(
+            _firstExampleOriginal.text,
+            style: handwriting.copyWith(color: muted),
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              FilledButton(
+                onPressed: c.saveError == null && !c.saving
+                    ? _startFirstExample
+                    : null,
+                child: const Text('예시로 필사해 보기'),
+              ),
+              TextButton(
+                onPressed: _chooseWritingBook,
+                child: const Text('새 책 만들기'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _dailyShelfSlip(LibraryController owner) => ListenableBuilder(
     listenable: Listenable.merge([owner, _dailyChoice]),
     builder: (context, _) {
@@ -764,18 +839,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           _canUseBlankPage(origin);
       final selectedBook =
           book ?? owner.library.activeBook ?? owner.library.books.lastOrNull;
-      (String, String)? newBook;
-      if (entry.pageId == null &&
-          selectedBook == null &&
-          !owner.library.records.any(
-            (record) => record.id == origin.recordId,
-          )) {
-        newBook = await showDialog<(String, String)>(
-          context: route.subtreeContext ?? context,
-          builder: (_) => const NewBookDialog(),
-        );
-        if (newBook == null || !canStart()) return;
-      }
       String? opened;
       await _navigatePage(() async {
         if (!canStart()) return;
@@ -791,16 +854,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             owner.openPage(existing);
           }
           opened = existing;
-        } else if (newBook != null) {
-          final made = owner.addBook(newBook.$1, newBook.$2);
-          await owner.settled;
-          if (!canStart()) return;
-          draftBookId = made.id;
-          _guidedDraft = (
-            page: owner.attachedPage(draft, entry.original),
-            original: entry.original,
-          );
-          opened = draft.id;
+        } else if (selectedBook == null && (fresh || !canReuse)) {
+          final next = canReuse && fresh ? draft : _blank();
+          setState(() => _prepareGuidedDraft(next, entry.original));
+          opened = next.id;
         } else if (canReuse && !fresh) {
           if (owner.attachOriginal(origin.id, entry.original)) {
             opened = origin.id;
@@ -855,12 +912,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       c.saveDraft(
         next,
         bookId: draftBookId,
-        title:
-            example != null &&
-                (_cafeFocus?.recordId == next.recordId ||
-                    DailyTranscription.isOriginalId(example.original.id))
-            ? originalWritingTitle(example.original)
-            : null,
+        title: example == null ? null : originalWritingTitle(example.original),
         originals: example == null ? const [] : [example.original],
       );
     } else {
@@ -995,27 +1047,62 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         onSettings: _settings,
         onCafe: _openCafeDesk,
         onOpenWorks: initialBookId == null
-            ? (context) {
-                final sourceBook = book;
-                unawaited(
-                  showSourceSearch(
-                    context,
-                    _paperStyle(sourceBook),
-                    _intake,
-                    worksPosition: worksPosition,
-                    onShelfPassage: (text, citation) => _saveShelfPassage(
-                      owner,
-                      sourceBook?.id,
-                      text,
-                      citation,
-                    ),
-                  ),
-                );
-              }
+            ? (context) =>
+                  unawaited(_browseWorks(context, owner, worksPosition))
             : null,
         dailySlip: _dailyShelfSlip(c),
       ),
     );
+  }
+
+  Future<void> _browseWorks(
+    BuildContext shelfContext,
+    LibraryController owner,
+    WorksShelfPosition position,
+  ) async {
+    final route = _activePanel;
+    if (route?.isCurrent != true || !_canLeaveInput()) return;
+    final sourceBook = book;
+    final origin = page.id;
+    final choice = await showSourceSearch(
+      shelfContext,
+      _paperStyle(sourceBook),
+      _intake,
+      worksPosition: position,
+      onShelfPassage: (text, citation) =>
+          _saveShelfPassage(owner, sourceBook?.id, text, citation),
+    );
+    final text = choice?.text;
+    if (!mounted ||
+        c != owner ||
+        route?.isCurrent != true ||
+        _accountLocked ||
+        owner.saveError != null ||
+        page.id != origin ||
+        text == null) {
+      return;
+    }
+    final original = RegisteredOriginal(
+      const Uuid().v4(),
+      text,
+      citation: choice?.citation ?? '',
+      registeredAt: DateTime.now().millisecondsSinceEpoch,
+    );
+    if (!RegisteredOriginal.validList([original])) return;
+    final next = fresh && _guidedDraft == null ? draft : _blank();
+    await _openFromCollection(
+      () => _navigatePage(() async {
+        setState(
+          () => _prepareGuidedDraft(next, original, bookId: sourceBook?.id),
+        );
+      }, paperTurn: false),
+    );
+    if (mounted &&
+        c == owner &&
+        route?.isCurrent == false &&
+        page.id == next.id) {
+      _focusTranscription(owner, next.id);
+    }
   }
 
   WritingPage? _cafeNotebookPage(
@@ -1024,8 +1111,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     String? dailyId,
     bool formerDesk = false,
   }) {
-    if (bookId == null) return null;
-    if (dailyId == null && !formerDesk) return owner.resumePageForBook(bookId);
+    if (bookId != null && dailyId == null && !formerDesk) {
+      return owner.resumePageForBook(bookId);
+    }
     final library = owner.library;
     final recordIds = library.records
         .where((record) {
@@ -1110,10 +1198,16 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       final readingPage = fromWriting && session?.recordId == page.recordId
           ? page
           : _cafeNotebookPage(
-              owner,
-              LibraryController.legacyNotebookId,
-              formerDesk: true,
-            );
+                  owner,
+                  owner.library.activeBook?.id,
+                  formerDesk: true,
+                ) ??
+                _cafeNotebookPage(owner, null, formerDesk: true) ??
+                _cafeNotebookPage(
+                  owner,
+                  LibraryController.legacyNotebookId,
+                  formerDesk: true,
+                );
       final restoredBook = readingPage == null
           ? null
           : owner.library.records
@@ -1168,11 +1262,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         citation: readingOriginal?.citation ?? sentence.citation,
       );
       String? deskPageId;
+      String? deskSelection;
       CafeSentence? deskPageSource;
 
       bool isOpenDeskPage(String? bookId, CafeSentence? chosen) =>
           deskPageId == page.id &&
-          book?.id == bookId &&
+          deskSelection == bookId &&
           (chosen == null || identical(deskPageSource, chosen));
 
       WritingPage? resumeDeskPage(String? bookId, CafeSentence? chosen) {
@@ -1193,8 +1288,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         if (!roomCurrent() ||
             !_canLeaveInput() ||
             owner.saveError != null ||
-            bookId == null ||
-            !owner.library.books.any((book) => book.id == bookId)) {
+            (bookId != null &&
+                !owner.library.books.any((book) => book.id == bookId))) {
           return false;
         }
         final space = await room.load();
@@ -1221,6 +1316,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         if (!sameOwner()) return false;
         final currentPage = page;
         deskPageId = currentPage.id;
+        deskSelection = bookId;
         deskPageSource = chosen;
         writingText = savedDeskWriting(currentPage);
         final original = deskOriginal(currentPage);
@@ -1238,8 +1334,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       CafeNotebookVisit? currentNotebook() {
         if (!sameOwner() ||
             _cafeNotebookRoute == null ||
-            !identical(_cafeFocus?.room, room) ||
-            book == null) {
+            !identical(_cafeFocus?.room, room)) {
           return null;
         }
         final current = page;
@@ -1248,7 +1343,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         );
         final original = isSaved ? null : deskOriginal(current);
         return (
-          bookId: book!.id,
+          bookId: book?.id,
           pageId: isSaved ? current.id : null,
           source: original == null
               ? null
@@ -1293,6 +1388,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             coverIndexFor: owner.coverIndexFor,
             onNotebookChanged: (bookId) {
               if (!sameOwner()) return;
+              deskPageId = null;
+              deskPageSource = null;
               final selected = _cafeNotebookPage(owner, bookId);
               writingText = savedDeskWriting(selected);
               final original = deskOriginal(selected);
@@ -1612,7 +1709,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     CafeSpaceStore room,
     CafeSeat seat,
     WritingPage? existing,
-    String selectedBookId,
+    String? selectedBookId,
     CafeSentence sentence,
     DateTime now, {
     RegisteredOriginal? source,
@@ -1650,19 +1747,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       registeredAt: now.millisecondsSinceEpoch,
     );
     await _navigatePage(() async {
-      if (!owner.library.books.any((book) => book.id == selectedBookId)) return;
+      if (selectedBookId != null &&
+          !owner.library.books.any((book) => book.id == selectedBookId)) {
+        return;
+      }
       setState(() {
-        _bookLeaf = null;
-        _paperTool = PaperTool.writing;
+        _prepareGuidedDraft(next, original, bookId: selectedBookId);
         _cafeFocus = (recordId: next.recordId, room: room, seat: seat);
-        draftBookId = selectedBookId;
-        draft = next;
-        fresh = true;
-        userFresh = true;
-        _guidedDraft = (
-          page: owner.attachedPage(next, original),
-          original: original,
-        );
       });
     }, paperTurn: false);
     return mounted &&
@@ -2479,10 +2570,15 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final bookId = selectedBook?.id;
     _blur();
     _readingSource = true;
+    final preferredOriginalId = bookDetails == null
+        ? passageAt(selectedPage.passages, selectedPage.extent)?.original?.id ??
+              selectedPage.guidedOriginalId
+        : null;
     List<RegisteredOriginal> originals() => originalsFor(
       owner.library,
       bookId: bookId,
       recordId: selectedPage.recordId,
+      preferredOriginalId: preferredOriginalId,
     );
     Map<String, ({Passage passage, bool marked})> writingLocations() {
       final sources = originals();
@@ -2593,7 +2689,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 : null,
             onOpenWriting: (passage) =>
                 _openPageFromPanel(route, owner, () async {
-                  await _openPassage(passage, paperTurn: false);
+                  if (passage.page.id == selectedPage.id) {
+                    await _openPage(selectedPage.id, paperTurn: false);
+                  } else {
+                    await _openPassage(passage, paperTurn: false);
+                  }
                   openedWriting = true;
                 }),
             onSetPosition:
@@ -2716,13 +2816,17 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _pages() async {
-    if (_pageNavigationBusy || !_canLeaveInput()) return;
+  Future<void> _pages({bool bindDirectly = false}) async {
+    if (_pageNavigationBusy ||
+        !_canLeaveInput() ||
+        (bindDirectly && c.saveError != null)) {
+      return;
+    }
     _blur();
     final owner = c;
     final fromCafe = _cafeNotebookRoute?.isCurrent == true;
     final selectedRecord = record;
-    bool choosingBook = false, binding = false;
+    bool choosingBook = bindDirectly, binding = false;
     late final PageRoute<void> route;
     late StateSetter updatePanel;
     Future<void> chooseBook(String id) async {
@@ -2735,11 +2839,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       }
       updatePanel(() => binding = true);
       try {
-        String target = id;
-        if (target == 'new') {
+        if (id == 'new') {
           final values = await showDialog<(String, String)>(
             context: context,
-            builder: (_) => const NewBookDialog(),
+            builder: (_) => NewBookDialog(
+              submitLabel: bindDirectly ? '책 만들고 담기' : '책 만들고 쓰기',
+            ),
           );
           if (values == null ||
               !mounted ||
@@ -2748,12 +2853,16 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               !route.isCurrent) {
             return;
           }
-          target = owner.addBook(values.$1, values.$2).id;
-        }
-        if (selectedRecord != null) {
-          owner.bindRecord(selectedRecord.id, target);
+          if (selectedRecord != null) {
+            owner.bindRecordToNewBook(selectedRecord.id, values.$1, values.$2);
+          } else {
+            final target = owner.addBook(values.$1, values.$2).id;
+            setState(() => draftBookId = target);
+          }
+        } else if (selectedRecord != null) {
+          owner.bindRecord(selectedRecord.id, id);
         } else {
-          setState(() => draftBookId = target);
+          setState(() => draftBookId = id);
         }
         await owner.settled;
         if (mounted &&
@@ -2762,7 +2871,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             owner.saveError == null &&
             route.isCurrent) {
           route.navigator!.pop();
-          await _finishWritingNavigation();
+          if (fromCafe) {
+            _cafeNotebookUpdates.value++;
+          } else {
+            await _finishWritingNavigation();
+          }
         }
       } finally {
         if (mounted && route.isActive) updatePanel(() => binding = false);
@@ -2787,10 +2900,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               }
               final style = _paperStyle(book);
               return PopScope(
-                canPop: !choosingBook && !binding && owner.saveError == null,
+                canPop:
+                    (bindDirectly || !choosingBook) &&
+                    !binding &&
+                    owner.saveError == null,
                 onPopInvokedWithResult: (didPop, _) {
                   if (!didPop &&
                       choosingBook &&
+                      !bindDirectly &&
                       !binding &&
                       owner.saveError == null) {
                     updatePanel(() => choosingBook = false);
@@ -2804,12 +2921,19 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                           child: Column(
                             children: [
                               PaperPanelHeader(
-                                book == null ? '책에 넣기' : '다른 책으로 옮기기',
-                                backLabel: '쪽 목록',
+                                bindDirectly
+                                    ? '내 책에 담기'
+                                    : book == null
+                                    ? '책에 넣기'
+                                    : '다른 책으로 옮기기',
+                                backLabel: bindDirectly ? '쓰던 쪽' : '쪽 목록',
                                 allowWritingReturn: false,
                                 canClose: !binding && owner.saveError == null,
-                                onBack: () =>
-                                    updatePanel(() => choosingBook = false),
+                                onBack: bindDirectly
+                                    ? null
+                                    : () => updatePanel(
+                                        () => choosingBook = false,
+                                      ),
                               ),
                               Expanded(
                                 child: ListView(
@@ -3361,6 +3485,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final canAddPages = !fresh || bookId != null;
     final needsWritingBook =
         !preview && !focus && !canAddPages && example == null;
+    final showFirstExample =
+        needsWritingBook &&
+        !userFresh &&
+        c.library.books.isEmpty &&
+        c.library.records.isEmpty &&
+        c.library.pages.isEmpty &&
+        c.library.trashedPages.isEmpty;
     // Some mobile browsers shrink the viewport without reporting an inset.
     // Restore the desk when the viewport grows back, even if focus is retained.
     final cafeCloseUp =
@@ -3380,6 +3511,16 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         (thoughtOpen ||
             record.thought.trim().isNotEmpty ||
             _completedThoughtOriginal(record.id, originals));
+    final showBindAction =
+        !preview &&
+        !typing &&
+        !showKeyboardDismiss &&
+        navigationEnabled &&
+        !_editorComposing &&
+        !_thoughtComposing &&
+        record != null &&
+        record.bookId == null &&
+        currentPage.text.trim().isNotEmpty;
     final status = c.saveError != null
         ? '저장 실패'
         : record == null
@@ -3548,6 +3689,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         cafe: cafePreview,
                         style: style,
                       )
+                    else if (showFirstExample)
+                      _firstExamplePaper(style)
                     else if (needsWritingBook)
                       Center(
                         child: FilledButton(
@@ -3671,6 +3814,15 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   ],
                 ),
               ),
+              if (showBindAction)
+                Center(
+                  child: TextButton.icon(
+                    key: const ValueKey('bind-written-paper'),
+                    onPressed: () => _pages(bindDirectly: true),
+                    icon: const Icon(CupertinoIcons.book, size: 17),
+                    label: const Text('내 책에 담기'),
+                  ),
+                ),
               Transform.translate(
                 offset: Offset(0, preview || focus ? 0 : -keyboardOverlap),
                 child: focus

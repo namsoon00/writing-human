@@ -631,8 +631,20 @@ class _SourceSearchState extends State<_SourceSearch> {
 
   Future<void> _openFullWork(_CatalogNovel novel, CatalogFullWork work) async {
     if (ModalRoute.isCurrentOf(context) != true) return;
+    final parent = ModalRoute.of(context);
     final save = widget.onCatalogSave;
     Widget buildReader(BuildContext readerContext) {
+      Future<bool?> choose(String text, String citation) async {
+        if (!readerContext.mounted ||
+            ModalRoute.isCurrentOf(readerContext) != true) {
+          return null;
+        }
+        Navigator.of(
+          readerContext,
+        ).pop(SourceSearchChoice(text: text, citation: citation));
+        return true;
+      }
+
       Widget reader(
         CatalogFullWork edition, [
         Widget Function(bool)? controls,
@@ -646,17 +658,8 @@ class _SourceSearchState extends State<_SourceSearch> {
         backLabel: widget.readOnlyShelf ? '작품' : '읽던 대목으로 돌아가기',
         onCollect: widget.readOnlyShelf
             ? widget.onShelfPassage
-            : save ??
-                  (text, citation) async {
-                    if (!readerContext.mounted ||
-                        ModalRoute.isCurrentOf(readerContext) != true) {
-                      return null;
-                    }
-                    Navigator.of(
-                      readerContext,
-                    ).pop(SourceSearchChoice(text: text, citation: citation));
-                    return true;
-                  },
+            : save ?? choose,
+        onTranscribe: widget.onShelfPassage != null ? choose : null,
         collectLabel: widget.onShelfPassage != null
             ? '원문 담기'
             : save != null
@@ -682,7 +685,7 @@ class _SourceSearchState extends State<_SourceSearch> {
           );
     final choice = await Navigator.of(context).push(route);
     await route.completed;
-    if (choice != null && mounted && ModalRoute.isCurrentOf(context) == true) {
+    if (choice != null && mounted && parent?.isCurrent == true) {
       Navigator.pop(context, choice);
     }
   }
@@ -843,7 +846,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                               ),
                         child: const Text('원문만 담기'),
                       ),
-                    if (!widget.readOnlyShelf)
+                    if (!widget.readOnlyShelf || widget.onShelfPassage != null)
                       TextButton(
                         onPressed: _importing
                             ? null
@@ -853,7 +856,8 @@ class _SourceSearchState extends State<_SourceSearch> {
                               ? '다시 저장'
                               : widget.forDesk
                               ? '책상에 펼치기'
-                              : widget.onCatalogTranscription == null
+                              : widget.onCatalogTranscription == null &&
+                                    widget.onShelfPassage == null
                               ? widget.catalogSelectionLabel ?? '구절 가져오기'
                               : '필사하기',
                         ),
@@ -895,14 +899,20 @@ class _SourceSearchState extends State<_SourceSearch> {
   Future<void> _openShelfDetails({
     WikisourceWork? korean,
     ShelfWorldWork? world,
-  }) => showSourceSearch(
-    context,
-    widget.style,
-    widget.intake,
-    initialWork: korean,
-    initialWorldWork: world,
-    readOnlyShelf: true,
-  );
+  }) async {
+    final choice = await showSourceSearch(
+      context,
+      widget.style,
+      widget.intake,
+      initialWork: korean,
+      initialWorldWork: world,
+      readOnlyShelf: true,
+      onShelfPassage: widget.onShelfPassage,
+    );
+    if (choice != null && mounted && ModalRoute.isCurrentOf(context) == true) {
+      Navigator.pop(context, choice);
+    }
+  }
 
   Widget _littlePrinceReading(_CatalogNovel novel) => ListView(
     padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),

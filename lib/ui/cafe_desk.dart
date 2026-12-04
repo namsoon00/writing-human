@@ -35,18 +35,7 @@ Future<String?> chooseCafeNotebook(
   required String? selectedId,
   required int Function(Book?) coverIndexFor,
   LibraryController? library,
-  bool skipEmptySelection = false,
 }) async {
-  if (skipEmptySelection && library != null && library.library.books.isEmpty) {
-    final book = await _askForCafeBook(context, library);
-    if (book == null) return null;
-    await library.settled;
-    if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) {
-      return null;
-    }
-    if (library.saveError == null) return book.id;
-    selectedId = book.id;
-  }
   final route = cafeDeskRoute<String>(
     (_) => _CafeNotebookChoice(
       books: books,

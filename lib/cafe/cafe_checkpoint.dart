@@ -6,7 +6,7 @@ import 'cafe_home.dart';
 import 'cafe_visit.dart';
 
 typedef CafeNotebookVisit = ({
-  String bookId,
+  String? bookId,
   String? pageId,
   CafeSentence? source,
 });
@@ -116,7 +116,10 @@ class CafeCheckpoint {
       barefoot: data['barefoot'] == true,
       trail: trail is int && trail >= 0 && trail <= 1000 ? trail : null,
       source: _readSentence(data['source']),
-      notebook: note is Map && bookId != null
+      notebook:
+          note is Map &&
+              (bookId != null ||
+                  (note.containsKey('book') && note['book'] == null))
           ? (
               bookId: bookId,
               pageId: _identifier(note['page']),

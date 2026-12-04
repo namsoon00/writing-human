@@ -799,12 +799,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
           )) {
         return;
       }
-      if (!mounted ||
-          view.seat == null ||
-          !await _ensureWritingBook() ||
-          !mounted) {
-        return;
-      }
+      if (!mounted || view.seat == null) return;
       setState(() => opening = true);
       if (view.space.home.seat == null) {
         view.applySpace(
@@ -891,8 +886,6 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   String get _deskWriteLabel =>
       widget.canResumeWriting?.call(bookId, _sentenceToWrite) == true
       ? '이어서 쓰기'
-      : widget.notebookLibrary != null && widget.books.isEmpty
-      ? '책 만들고 필사하기'
       : '필사하기';
 
   bool get _deskReady =>
@@ -2391,15 +2384,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<bool> _ensureWritingBook() async =>
-      widget.notebookLibrary == null ||
-      widget.books.any((book) => book.id == bookId) ||
-      await _chooseBook(skipEmptySelection: true);
-
-  Future<bool> _chooseBook({
-    bool openNotebook = false,
-    bool skipEmptySelection = false,
-  }) async {
+  Future<bool> _chooseBook({bool openNotebook = false}) async {
     if (dialogOpen ||
         opening ||
         roomLoading ||
@@ -2417,7 +2402,6 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         books: widget.books,
         selectedId: bookId,
         library: widget.notebookLibrary,
-        skipEmptySelection: skipEmptySelection,
         coverIndexFor:
             widget.coverIndexFor ??
             (book) =>
@@ -2463,6 +2447,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       dialogOpen = true;
       _readingAtCafe = true;
     });
+    CafeSentence? chosen;
     try {
       if (!roomContext.mounted) return;
       final save = widget.onSavePassage;
@@ -2484,7 +2469,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
               onSavePassage: onSavePassage,
               onReading: _rememberReading,
             );
-      final chosen = await reading;
+      chosen = await reading;
       if (chosen == null || !mounted || roomRoute?.isCurrent != true) return;
       setState(() {
         _deskSentence = chosen;
@@ -2492,9 +2477,6 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         calmHint = null;
       });
       _queueVisit();
-      if (view.seat == null && !view.visit(CafeTarget.window)) {
-        setState(() => calmHint = '창가 자리에 앉으면 고른 구절을 펼쳐요.');
-      }
     } finally {
       if (mounted) {
         setState(() {
@@ -2502,6 +2484,9 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
           _readingAtCafe = false;
         });
       }
+    }
+    if (mounted && roomRoute?.isCurrent == true) {
+      await _startSentence(chosen);
     }
   }
 

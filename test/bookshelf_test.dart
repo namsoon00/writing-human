@@ -318,6 +318,26 @@ void main() {
     );
     expect(store.data.records, isEmpty);
     expect(find.textContaining('나 보기가 역겨워'), findsOneWidget);
+    await tester.tap(find.text('구절 긋기'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(find.text('필사하기'));
+      for (var frame = 0; frame < 50 && editor.evaluate().isEmpty; frame++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await tester.pump(const Duration(milliseconds: 30));
+      }
+    });
+    await tester.pumpAndSettle();
+    expect(editor, findsOneWidget);
+    expect(openWorks, findsNothing);
+    expect(store.data.records, isEmpty);
+    await tester.enterText(editor, '나 보기가 역겨워');
+    await tester.pumpAndSettle();
+    final source = store.data.activeRecord!.originals.single;
+    expect(source.text, startsWith('나 보기가 역겨워'));
+    expect(source.citation, contains('김소월'));
     expect(tester.takeException(), isNull);
   });
 

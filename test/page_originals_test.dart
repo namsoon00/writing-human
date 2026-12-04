@@ -425,6 +425,27 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       final store = TestStore(
         fixture().copy(
+          books: [
+            Book(
+              id: 'collected',
+              title: '모은 책',
+              originals: [
+                RegisteredOriginal(
+                  'other-copy',
+                  first.text,
+                  citation: first.citation,
+                ),
+              ],
+            ),
+          ],
+          records: const [
+            WritingRecord(
+              id: 'r',
+              bookId: 'collected',
+              title: '함께 쓰는 글',
+              originals: [first, second],
+            ),
+          ],
           pages: [
             WritingPage(
               id: 'p',

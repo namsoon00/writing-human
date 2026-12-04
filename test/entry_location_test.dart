@@ -71,15 +71,12 @@ void main() {
       expect(field, findsNothing);
       await tester.tap(find.byKey(const ValueKey('daily-transcription-write')));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextFormField).first, '첫 필사 노트');
-      await tester.tap(find.text('책 만들고 쓰기'));
-      await tester.pumpAndSettle();
       final input = tester.widget<TextField>(field).controller!;
       expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
       expect(find.byKey(const ValueKey('transcription-guide')), findsOneWidget);
       expect(input.text, isEmpty);
-      expect(find.byTooltip('한 쪽 더'), findsOneWidget);
-      expect(store.data.books.single.title, '첫 필사 노트');
+      expect(find.byType(TextFormField), findsNothing);
+      expect(store.data.books, isEmpty);
       expect(store.data.records, isEmpty);
 
       const typed = '한 줄';
@@ -87,6 +84,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(field).controller, same(input));
       expect(store.data.pages.single.text, typed);
+      expect(store.data.activeRecord!.bookId, isNull);
       expect(store.data.activeRecord!.originals.single.text, next);
       expect(
         store.data.activePage!.guidedOriginalId,

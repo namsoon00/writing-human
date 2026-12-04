@@ -75,6 +75,7 @@ List<RegisteredOriginal> originalsFor(
   Library library, {
   String? bookId,
   String? recordId,
+  String? preferredOriginalId,
 }) {
   final removed = library.originalRemovals.toSet();
   final originals = <(String, String, String?, String?), RegisteredOriginal>{};
@@ -88,7 +89,12 @@ List<RegisteredOriginal> originalsFor(
         (original.canTranscribe ||
             original.photoId != null ||
             original.citation.trim().isNotEmpty)) {
-      originals.putIfAbsent(_originalContent(original), () => original);
+      final content = _originalContent(original);
+      if (original.id == preferredOriginalId) {
+        originals[content] = original;
+      } else {
+        originals.putIfAbsent(content, () => original);
+      }
     }
   }
   return originals.values.toList();

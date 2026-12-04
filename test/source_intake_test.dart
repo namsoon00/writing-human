@@ -3799,6 +3799,15 @@ void main() {
       );
 
       expect(paper.offset, paperOffset);
+      await tester.tap(find.byKey(const ValueKey('writing-originals')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(OriginalListItem).hitTestable());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('source-open-writing')));
+      await tester.pumpAndSettle();
+      expect(paper.offset, paperOffset);
+      expect(controller.value, value);
+      expect(remainingReference(tester), lines.join('\n').substring(caret));
       for (final dismissWithButton in [false, true]) {
         await tester.showKeyboard(bodyField);
         tester.view.viewInsets = const FakeViewPadding(bottom: 290);

@@ -25,7 +25,7 @@ class CatalogFullWorkPage extends StatefulWidget {
     required this.work,
     this.bookmarks = const CatalogBookmarkStore(),
     this.onCollect,
-    this.onOpenAtDesk,
+    this.onTranscribe,
     this.allowUnderline = false,
     this.collectLabel = '원문만 담기',
     this.backLabel = '읽던 대목으로 돌아가기',
@@ -42,7 +42,7 @@ class CatalogFullWorkPage extends StatefulWidget {
   final Widget Function(bool enabled)? editionControls;
   final CatalogBookmarkStore bookmarks;
   final Future<bool?> Function(String text, String citation)? onCollect,
-      onOpenAtDesk;
+      onTranscribe;
 
   @override
   State<CatalogFullWorkPage> createState() => _CatalogFullWorkPageState();
@@ -417,11 +417,11 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
   Future<void> _collect(
     FullWorkChapter chapter,
     String text, {
-    bool openAtDesk = false,
+    bool transcribe = false,
   }) async {
-    final save = openAtDesk ? widget.onOpenAtDesk : widget.onCollect;
+    final save = transcribe ? widget.onTranscribe : widget.onCollect;
     final savesOriginal =
-        !openAtDesk &&
+        !transcribe &&
         (widget.collectLabel == '원문 담기' || widget.collectLabel == '원문만 담기');
     if (_saving || save == null || text.trim().isEmpty) return;
     _cancelStroke();
@@ -460,10 +460,10 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
       FocusScope.of(context).unfocus();
     } else {
       _notify(
-        '원문을 담지 못했어요.',
+        transcribe ? '필사를 열지 못했어요.' : '원문을 담지 못했어요.',
         action: SnackBarAction(
-          label: '다시 담기',
-          onPressed: () => _collect(chapter, text, openAtDesk: openAtDesk),
+          label: transcribe ? '다시 열기' : '다시 담기',
+          onPressed: () => _collect(chapter, text, transcribe: transcribe),
         ),
       );
     }
@@ -645,7 +645,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                   : Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        if (widget.onOpenAtDesk == null)
+                        if (widget.onTranscribe == null)
                           TextButton(
                             onPressed: _saving
                                 ? null
@@ -665,7 +665,9 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                                   : () =>
                                         unawaited(_collect(chapter, selected)),
                               style: TextButton.styleFrom(
-                                backgroundColor: panelSelectedColor(paper),
+                                backgroundColor: widget.onTranscribe == null
+                                    ? panelSelectedColor(paper)
+                                    : null,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 8,
                                 ),
@@ -678,27 +680,41 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                               ),
                             ),
                           ),
-                        if (widget.onOpenAtDesk != null)
-                          PopupMenuButton<bool>(
+                        if (widget.onTranscribe != null) ...[
+                          Flexible(
+                            child: TextButton(
+                              onPressed: _saving
+                                  ? null
+                                  : () => unawaited(
+                                      _collect(
+                                        chapter,
+                                        selected,
+                                        transcribe: true,
+                                      ),
+                                    ),
+                              style: TextButton.styleFrom(
+                                backgroundColor: panelSelectedColor(paper),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                ),
+                              ),
+                              child: const Text(
+                                '필사하기',
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ),
+                          PopupMenuButton<void>(
                             tooltip: '구절 더 보기',
                             enabled: !_saving,
-                            onSelected: (desk) => unawaited(
-                              desk
-                                  ? _collect(
-                                      chapter,
-                                      selected,
-                                      openAtDesk: true,
-                                    )
-                                  : _copy(selected),
-                            ),
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(value: false, child: Text('복사')),
+                            itemBuilder: (_) => [
                               PopupMenuItem(
-                                value: true,
-                                child: Text('책상에 펼치기'),
+                                onTap: () => unawaited(_copy(selected)),
+                                child: const Text('복사'),
                               ),
                             ],
                           ),
+                        ],
                       ],
                     ),
             ),

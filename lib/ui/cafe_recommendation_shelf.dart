@@ -50,7 +50,7 @@ Future<CafeSentence?> openCafeRecommendedBook(
           backLabel: backLabel,
           collectLabel: onSavePassage == null ? '책상에 펼치기' : '원문 담기',
           onCollect: onSavePassage ?? openAtDesk,
-          onOpenAtDesk: onSavePassage == null ? null : openAtDesk,
+          onTranscribe: onSavePassage == null ? null : openAtDesk,
         );
     if (alternate == null || alternate.bookmarkKey == initial.bookmarkKey) {
       return reader(initial);

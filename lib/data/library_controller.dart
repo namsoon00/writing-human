@@ -1397,8 +1397,20 @@ class LibraryController extends ChangeNotifier {
   }
 
   void bindRecord(String recordId, String bookId) {
+    if (!library.books.any((book) => book.id == bookId)) return;
+    _bindRecord(recordId, bookId);
+  }
+
+  void bindRecordToNewBook(String recordId, String title, String author) {
+    final book = Book(id: _id(), title: title.trim(), author: author.trim());
+    _bindRecord(recordId, book.id, newBook: book);
+  }
+
+  void _bindRecord(String recordId, String bookId, {Book? newBook}) {
+    if (!library.records.any((record) => record.id == recordId)) return;
     _publish(
       library.copy(
+        books: newBook == null ? library.books : [...library.books, newBook],
         records: library.records
             .map((r) => r.id == recordId ? r.copy(bookId: bookId) : r)
             .toList(),

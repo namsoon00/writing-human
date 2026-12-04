@@ -882,14 +882,11 @@ void main() {
       final editor = find.byKey(const ValueKey('page-text'));
       expect(editor, findsNothing);
       expect(find.text('오늘의 필사'), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('daily-transcription-write')));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextFormField).first, '나의 필사');
-      await tester.tap(find.text('책 만들고 쓰기'));
+      expect(find.text('창가에 앉아 저녁빛을 바라보았다.'), findsOneWidget);
+      await tester.tap(find.text('예시로 필사해 보기'));
       await tester.pumpAndSettle();
       expect(editor, findsOneWidget);
+      expect(store.data.books, isEmpty);
       expect(store.data.records, isEmpty);
       final controller = tester.widget<TextField>(editor).controller!;
       await tester.tap(editor);
@@ -904,7 +901,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(editor).controller, same(controller));
       expect(controller.value, composing);
-      expect(store.data.activeBook?.title, '나의 필사');
+      expect(store.data.activeRecord?.bookId, isNull);
       expect(store.data.records.length, 1);
       expect(store.data.pages.single.text, 'ㅎ');
       await tester.enterText(editor, '한 문장 🌿');
@@ -916,6 +913,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(editor).controller!.text, '한 문장 🌿');
       expect(store.data.activePageId, id);
+      final bind = find.byKey(const ValueKey('bind-written-paper'));
+      await tester.tap(bind);
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(store.data.books, isEmpty);
+      await tester.tap(bind);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('새 책 만들기'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).first, '나의 필사');
+      await tester.tap(find.text('책 만들고 담기'));
+      await tester.pumpAndSettle();
+      expect(store.data.activePageId, id);
+      expect(store.data.activeBook?.title, '나의 필사');
+      expect(
+        store.data.activeRecord!.originals.single.citation,
+        '쓰는 인간 · 필사 예시',
+      );
+      expect(bind, findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

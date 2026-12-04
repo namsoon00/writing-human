@@ -2065,15 +2065,17 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                             () => setState(() => placing = false),
                           )
                         else if (object != null) ...[
-                          action(
-                            _previewDecoration ? '공간 보기' : '가까이 보기',
-                            roomSaving
-                                ? null
-                                : () => setState(
-                                    () => _previewDecoration =
-                                        !_previewDecoration,
-                                  ),
-                            key: 'room-inspect',
+                          Flexible(
+                            child: action(
+                              _previewDecoration ? '공간 보기' : '가까이 보기',
+                              roomSaving
+                                  ? null
+                                  : () => setState(
+                                      () => _previewDecoration =
+                                          !_previewDecoration,
+                                    ),
+                              key: 'room-inspect',
+                            ),
                           ),
                           IconButton(
                             key: const ValueKey('room-find-object'),
@@ -2144,16 +2146,22 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                                 ),
                         ),
                         const Spacer(),
-                        action(
-                          '변경 취소',
-                          roomSaving ? null : _discardRoom,
-                          key: 'room-cancel',
+                        Flexible(
+                          flex: 3,
+                          child: action(
+                            '변경 취소',
+                            roomSaving ? null : _discardRoom,
+                            key: 'room-cancel',
+                          ),
                         ),
                         const SizedBox(width: 6),
-                        FilledButton(
-                          key: const ValueKey('room-finish'),
-                          onPressed: roomSaving ? null : _finishRoom,
-                          child: Text(roomSaving ? '저장 중' : '저장'),
+                        Flexible(
+                          flex: 2,
+                          child: FilledButton(
+                            key: const ValueKey('room-finish'),
+                            onPressed: roomSaving ? null : _finishRoom,
+                            child: Text(roomSaving ? '저장 중' : '저장'),
+                          ),
                         ),
                       ],
                     ),
@@ -3076,8 +3084,14 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                           ),
                         ),
                         if (!editing && !view.travelling)
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
+                          PaperActionBar(
+                            primary: TextButton.icon(
+                              key: const ValueKey('room-edit'),
+                              onPressed: canDecorate ? _editRoom : null,
+                              style: _sceneActionStyle,
+                              icon: const Icon(Icons.brush_outlined, size: 17),
+                              label: const Text('공간 꾸미기'),
+                            ),
                             children: [
                               if (!compactDesk && showStand)
                                 TextButton(
@@ -3100,17 +3114,6 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                                   style: _sceneActionStyle,
                                   child: const Text('노트 고르기'),
                                 ),
-                              const Spacer(),
-                              TextButton.icon(
-                                key: const ValueKey('room-edit'),
-                                onPressed: canDecorate ? _editRoom : null,
-                                style: _sceneActionStyle,
-                                icon: const Icon(
-                                  Icons.brush_outlined,
-                                  size: 17,
-                                ),
-                                label: const Text('공간 꾸미기'),
-                              ),
                             ],
                           ),
                         if (!editing &&

@@ -52,63 +52,67 @@ void main() {
     }
   }
 
-  testWidgets(
-    'Reopens the saved notebook page and cursor without focusing it',
-    (tester) async {
-      final library = _Library();
-      await library.save(
-        const Library(
-          books: [Book(id: 'my-book', title: '창가 노트')],
-          records: [
-            WritingRecord(
-              id: 'cafe-desk-test',
-              bookId: 'my-book',
-              title: '오늘의 필사',
-            ),
-          ],
-          pages: [
-            WritingPage(
-              id: 'first',
-              recordId: 'cafe-desk-test',
-              number: 1,
-              text: '첫 쪽',
-            ),
-            WritingPage(
-              id: 'second',
-              recordId: 'cafe-desk-test',
-              number: 2,
-              text: '이어 쓰던 한 줄',
-              base: 4,
-              extent: 4,
-            ),
-          ],
-          activePageId: 'first',
-          writing: true,
-        ),
-      );
-      library.room.value = const CafeSpace().withNotebook('my-book');
-      library.room.checkpoint = CafeCheckpoint(
-        camera: CafeCamera.seated(CafeSeat.window),
-        bodyYaw: 0,
-        courtyard: false,
-        seat: CafeSeat.window,
-        notebook: (bookId: 'my-book', pageId: 'second', source: null),
-      );
+  for (final bookId in ['my-book', null])
+    testWidgets(
+      'Reopens the saved notebook page and cursor without focusing it (book: ${bookId != null})',
+      (tester) async {
+        final library = _Library();
+        await library.save(
+          Library(
+            books: [if (bookId != null) Book(id: bookId, title: '창가 노트')],
+            records: [
+              WritingRecord(
+                id: 'cafe-desk-test',
+                bookId: bookId,
+                keepWithoutBook: bookId == null,
+                title: '오늘의 필사',
+              ),
+            ],
+            pages: const [
+              WritingPage(
+                id: 'first',
+                recordId: 'cafe-desk-test',
+                number: 1,
+                text: '첫 쪽',
+              ),
+              WritingPage(
+                id: 'second',
+                recordId: 'cafe-desk-test',
+                number: 2,
+                text: '이어 쓰던 한 줄',
+                base: 4,
+                extent: 4,
+              ),
+            ],
+            activePageId: 'first',
+            writing: true,
+          ),
+        );
+        if (bookId != null) {
+          library.room.value = const CafeSpace().withNotebook(bookId);
+        }
+        library.room.checkpoint = CafeCheckpoint(
+          camera: CafeCamera.seated(CafeSeat.window),
+          bodyYaw: 0,
+          courtyard: false,
+          seat: CafeSeat.window,
+          notebook: (bookId: bookId, pageId: 'second', source: null),
+        );
 
-      await enterCafe(tester, library);
-      await tester.pumpAndSettle();
-      final editor = find.byKey(const ValueKey('page-text'));
-      final field = tester.widget<TextField>(editor);
-      expect(field.controller!.text, '이어 쓰던 한 줄');
-      expect(field.controller!.selection.extentOffset, 4);
-      expect(field.focusNode!.hasFocus, isFalse);
-      expect((await library.load()).activePageId, 'second');
-      expect((await library.load()).records, hasLength(1));
-      expect(library.room.checkpoint?.notebook?.pageId, 'second');
-      await tester.pumpWidget(const SizedBox());
-      await tester.pumpAndSettle();
-    },
-  );
+        await enterCafe(tester, library);
+        await tester.pumpAndSettle();
+        final editor = find.byKey(const ValueKey('page-text'));
+        final field = tester.widget<TextField>(editor);
+        expect(field.controller!.text, '이어 쓰던 한 줄');
+        expect(field.controller!.selection.extentOffset, 4);
+        expect(field.focusNode!.hasFocus, isFalse);
+        expect((await library.load()).activePageId, 'second');
+        expect((await library.load()).records.single.bookId, bookId);
+        expect(library.room.checkpoint?.notebook?.pageId, 'second');
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+      },
+    );
 
   testWidgets(
     'Restores actual reading and clears the bookmark to that view on back',

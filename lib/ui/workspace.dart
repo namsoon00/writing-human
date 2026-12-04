@@ -914,6 +914,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         bookId: draftBookId,
         title: example == null ? null : originalWritingTitle(example.original),
         originals: example == null ? const [] : [example.original],
+        keepWithoutBook: example != null,
       );
     } else {
       if (c.library.activePageId != id || !c.library.writing) c.openPage(id);
@@ -2531,6 +2532,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         // starting another writing without a book.
         originals: bookId == null ? originals : const [],
         keepBlank: true,
+        keepWithoutBook: true,
       );
       target = page.id;
     }, paperTurn: false);

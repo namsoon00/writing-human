@@ -25,7 +25,7 @@ class SqliteLibraryStore implements LibraryStore, CafeSpaceStoreProvider {
     final db = await (factory ?? databaseFactory).openDatabase(
       file,
       options: OpenDatabaseOptions(
-        version: 16,
+        version: 17,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) {
@@ -116,13 +116,18 @@ class SqliteLibraryStore implements LibraryStore, CafeSpaceStoreProvider {
               "ALTER TABLE records ADD COLUMN thought TEXT NOT NULL DEFAULT ''",
             );
           }
+          if (oldVersion < 17) {
+            await db.execute(
+              'ALTER TABLE records ADD COLUMN keep_without_book INTEGER NOT NULL DEFAULT 0',
+            );
+          }
         },
         onCreate: (db, version) async {
           await db.execute(
             "CREATE TABLE books (id TEXT PRIMARY KEY, title TEXT NOT NULL, author TEXT NOT NULL, owner TEXT NOT NULL DEFAULT '', index_label TEXT NOT NULL DEFAULT '', cover_index INTEGER CHECK(cover_index BETWEEN 0 AND 2), paper_index INTEGER CHECK(paper_index BETWEEN 0 AND 3), detail_overrides TEXT NOT NULL DEFAULT '{}', shelf_placement TEXT, originals TEXT NOT NULL DEFAULT '[]')",
           );
           await db.execute(
-            "CREATE TABLE records (id TEXT PRIMARY KEY, book_id TEXT REFERENCES books(id), title TEXT NOT NULL, title_is_manual INTEGER NOT NULL DEFAULT 0, source TEXT NOT NULL DEFAULT '', source_paragraph INTEGER NOT NULL DEFAULT 0, thought TEXT NOT NULL DEFAULT '', originals TEXT NOT NULL DEFAULT '[]')",
+            "CREATE TABLE records (id TEXT PRIMARY KEY, book_id TEXT REFERENCES books(id), title TEXT NOT NULL, title_is_manual INTEGER NOT NULL DEFAULT 0, source TEXT NOT NULL DEFAULT '', source_paragraph INTEGER NOT NULL DEFAULT 0, thought TEXT NOT NULL DEFAULT '', originals TEXT NOT NULL DEFAULT '[]', keep_without_book INTEGER NOT NULL DEFAULT 0)",
           );
           await db.execute(
             "CREATE TABLE pages (id TEXT PRIMARY KEY, record_id TEXT NOT NULL REFERENCES records(id), number INTEGER NOT NULL, text TEXT NOT NULL, selection_base INTEGER NOT NULL, selection_extent INTEGER NOT NULL, scroll REAL NOT NULL, written_on TEXT, pencil_marks TEXT NOT NULL DEFAULT '[]', passages TEXT NOT NULL DEFAULT '[]', guided_original_id TEXT, reference_only INTEGER NOT NULL DEFAULT 0, original_citations TEXT NOT NULL DEFAULT '[]', original_slip TEXT, UNIQUE(record_id, number))",
@@ -181,6 +186,7 @@ class SqliteLibraryStore implements LibraryStore, CafeSpaceStoreProvider {
               source: j['source'] as String,
               sourceParagraph: j['source_paragraph'] as int,
               thought: j['thought'] as String,
+              keepWithoutBook: j['keep_without_book'] == 1,
               originals: RegisteredOriginal.read(
                 jsonDecode(j['originals'] as String),
               ),
@@ -282,6 +288,7 @@ class SqliteLibraryStore implements LibraryStore, CafeSpaceStoreProvider {
           'source': r.source,
           'source_paragraph': r.sourceParagraph,
           'thought': r.thought,
+          'keep_without_book': r.keepWithoutBook ? 1 : 0,
           'originals': jsonEncode(r.originals.map((o) => o.toJson()).toList()),
         });
       }

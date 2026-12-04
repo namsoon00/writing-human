@@ -315,6 +315,7 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
       sourceParagraph: r.sourceParagraph,
       originals: r.originals,
       thought: r.thought,
+      keepWithoutBook: r.keepWithoutBook,
     );
     for (var i = 0; i < sourcePages.length; i++) {
       final p = sourcePages[i];
@@ -364,6 +365,8 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
       bookId: winner.bookId,
       title: winner.title,
       titleIsManual: winner.titleIsManual,
+      keepWithoutBook:
+          winner.bookId == null && (l.keepWithoutBook || r.keepWithoutBook),
       source: winner.source,
       thought: _field(previousThought, l.thought, r.thought),
       originals: _mergeOriginals(

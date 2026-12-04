@@ -914,6 +914,13 @@ void main() {
       expect(tester.widget<TextField>(editor).controller!.text, '한 문장 🌿');
       expect(store.data.activePageId, id);
       final bind = find.byKey(const ValueKey('bind-written-paper'));
+      await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
+      await tester.pumpAndSettle();
+      expect(store.data.books, isEmpty);
+      expect(store.data.activeRecord!.bookId, isNull);
+      expect(find.text('이전 필사'), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       await tester.tap(bind);
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();

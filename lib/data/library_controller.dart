@@ -21,8 +21,9 @@ class LibraryController extends ChangeNotifier {
     final previous = input.books
         .where((book) => book.id == legacyNotebookId)
         .firstOrNull;
-    final loose =
-        includeLoose && input.records.any((record) => record.bookId == null);
+    bool isLegacyLoose(WritingRecord record) =>
+        record.bookId == null && !record.keepWithoutBook;
+    final loose = includeLoose && input.records.any(isLegacyLoose);
     final rename = previous?.title == '연습장';
     if (!loose && !rename) return input;
     final converted = input.copy(
@@ -38,7 +39,7 @@ class LibraryController extends ChangeNotifier {
       records: loose
           ? [
               for (final record in input.records)
-                record.bookId == null
+                isLegacyLoose(record)
                     ? record.copy(bookId: legacyNotebookId)
                     : record,
             ]
@@ -449,6 +450,7 @@ class LibraryController extends ChangeNotifier {
     final record = WritingRecord(
       id: page.recordId,
       bookId: bookId,
+      keepWithoutBook: bookId == null,
       title: originalWritingTitle(original),
       originals: book == null
           ? [
@@ -843,6 +845,7 @@ class LibraryController extends ChangeNotifier {
     List<RegisteredOriginal> originals = const [],
     String? bookId,
     bool keepBlank = false,
+    bool keepWithoutBook = false,
   }) {
     if (library.pages.any((p) => p.id == page.id)) {
       editPage(page.id, page.text, page.base, page.extent, page.scroll);
@@ -855,6 +858,7 @@ class LibraryController extends ChangeNotifier {
       source: source,
       originals: originals,
       bookId: bookId,
+      keepWithoutBook: bookId == null && keepWithoutBook,
     );
     _publish(
       library.copy(
@@ -1412,7 +1416,11 @@ class LibraryController extends ChangeNotifier {
       library.copy(
         books: newBook == null ? library.books : [...library.books, newBook],
         records: library.records
-            .map((r) => r.id == recordId ? r.copy(bookId: bookId) : r)
+            .map(
+              (r) => r.id == recordId
+                  ? r.copy(bookId: bookId, keepWithoutBook: false)
+                  : r,
+            )
             .toList(),
       ),
     );

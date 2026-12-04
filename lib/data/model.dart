@@ -502,11 +502,13 @@ class WritingRecord {
     this.sourceParagraph = 0,
     this.originals = const [],
     this.thought = '',
+    this.keepWithoutBook = false,
   });
   final String id, title, source, thought;
   final String? bookId;
   final int sourceParagraph;
   final bool titleIsManual;
+  final bool keepWithoutBook;
   final List<RegisteredOriginal> originals;
 
   WritingRecord copy({
@@ -517,6 +519,7 @@ class WritingRecord {
     int? sourceParagraph,
     List<RegisteredOriginal>? originals,
     String? thought,
+    bool? keepWithoutBook,
   }) => WritingRecord(
     id: id,
     bookId: bookId ?? this.bookId,
@@ -526,6 +529,7 @@ class WritingRecord {
     sourceParagraph: sourceParagraph ?? this.sourceParagraph,
     originals: originals ?? this.originals,
     thought: thought ?? this.thought,
+    keepWithoutBook: keepWithoutBook ?? this.keepWithoutBook,
   );
   Json toJson() => {
     'id': id,
@@ -535,6 +539,7 @@ class WritingRecord {
     'source': source,
     if (sourceParagraph != 0) 'sourceParagraph': sourceParagraph,
     if (thought.isNotEmpty) 'thought': thought,
+    if (keepWithoutBook) 'keepWithoutBook': true,
     if (originals.isNotEmpty)
       'originals': originals.map((o) => o.toJson()).toList(),
   };
@@ -547,6 +552,7 @@ class WritingRecord {
     sourceParagraph: j['sourceParagraph'] as int? ?? 0,
     originals: RegisteredOriginal.read(j['originals']),
     thought: j['thought'] as String? ?? '',
+    keepWithoutBook: j['keepWithoutBook'] == true,
   );
 }
 

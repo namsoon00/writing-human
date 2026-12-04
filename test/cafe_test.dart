@@ -278,6 +278,7 @@ void main() {
     expect(controller.library.activePage?.id, page.id);
     expect(controller.library.activePage?.text, '실제 파일에 남기는 책상의 문장');
     expect(controller.library.activeRecord?.bookId, isNull);
+    expect(controller.library.activeRecord?.keepWithoutBook, isTrue);
     expect(controller.library.books, isEmpty);
     expect(
       controller.library.activePage?.passages.single.source,

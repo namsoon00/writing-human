@@ -7,21 +7,36 @@ class CafeGpuBatch {
   final String key;
   final int room;
   final bool alpha, cutout;
-  List<double> _values = [];
+  static const _stride = 16;
+  Float32List _buffer = Float32List(0);
+  int _length = 0;
   List<double> get values => data;
-  late final Float32List data = _seal();
+  late final Float32List data = Float32List.sublistView(_buffer, 0, _length);
 
-  Float32List _seal() {
-    final buffer = Float32List.fromList(_values);
-    _values = const [];
-    return buffer;
+  void _appendFace(Float32List vertices, int length) {
+    final end = _length + (length - 2) * 3 * _stride;
+    if (end > _buffer.length) {
+      final grown = Float32List(math.max(end, _buffer.length * 2));
+      grown.setRange(0, _length, _buffer);
+      _buffer = grown;
+    }
+    void append(int vertex) {
+      _buffer.setRange(_length, _length + _stride, vertices, vertex * _stride);
+      _length += _stride;
+    }
+
+    for (var i = 1; i + 1 < length; i++) {
+      append(0);
+      append(i);
+      append(i + 1);
+    }
   }
 }
 
 class CafeGpuGeometry {
   CafeGpuGeometry(this.painter);
   final CafeRenderer painter;
-  final images = <ui.Image>[];
+  final _imageIds = Map<ui.Image, String>.identity();
   final objectIds = <String, int>{};
   List<CafeFace>? _avatarFaces;
   int? _avatarRoom;
@@ -32,15 +47,9 @@ class CafeGpuGeometry {
       ? 0
       : objectIds.putIfAbsent(value, () => objectIds.length + 1);
   ui.Image? texture(CafeFace face) => painter._texture(face);
-  String imageId(ui.Image? image) {
-    if (image == null) return 'none';
-    var i = images.indexOf(image);
-    if (i < 0) {
-      i = images.length;
-      images.add(image);
-    }
-    return 'i${identityHashCode(image)}';
-  }
+  String imageId(ui.Image? image) => image == null
+      ? 'none'
+      : _imageIds.putIfAbsent(image, () => 'i${identityHashCode(image)}');
 
   CafePoint transform(CafePoint p, int room, {bool normal = false}) {
     if (room == 0) return p;
@@ -56,7 +65,9 @@ class CafeGpuGeometry {
     bool moving = false,
     String namespace = '',
   }) {
-    final groups = <String, CafeGpuBatch>{};
+    final groups = <(String, bool, bool), CafeGpuBatch>{};
+    const stride = CafeGpuBatch._stride;
+    var vertices = Float32List(stride * 6);
     for (final f in faces) {
       if (f.garden || f.points.length < 3) continue;
       final image = texture(f);
@@ -71,17 +82,21 @@ class CafeGpuGeometry {
           f.surface == CafeSurface.flowers ||
           f.surface == CafeSurface.blossom;
       final alpha = f.color.a < .99 && !cutout;
-      final key =
-          '${imageId(image)}:$room:$alpha:$cutout${namespace.isEmpty ? '' : ':$namespace'}';
+      final textureId = imageId(image);
       final b = groups.putIfAbsent(
-        key,
-        () => CafeGpuBatch(key, room, alpha, cutout),
+        (textureId, alpha, cutout),
+        () => CafeGpuBatch(
+          '$textureId:$room:$alpha:$cutout${namespace.isEmpty ? '' : ':$namespace'}',
+          room,
+          alpha,
+          cutout,
+        ),
       );
       final textured = image != null;
       final base =
           f.vertexColors == null &&
               textured &&
-              ![
+              !const {
                 CafeSurface.plain,
                 CafeSurface.paper,
                 CafeSurface.plaster,
@@ -89,7 +104,7 @@ class CafeGpuGeometry {
                 CafeSurface.fieldstone,
                 CafeSurface.water,
                 CafeSurface.brass,
-              ].contains(f.surface)
+              }.contains(f.surface)
           ? f.materialTint
           : f.color;
       Offset uv(int i) {
@@ -127,40 +142,38 @@ class CafeGpuGeometry {
       };
       final object = moving ? 0.0 : id(f.objectId).toDouble();
       final layer = f.layer.toDouble();
-      final flatNormal = transform(f.normal, room, normal: true);
       final normals = f.vertexNormals, colors = f.vertexColors;
-      final vertexData = <List<double>>[];
-      for (var i = 0; i < f.points.length; i++) {
+      final flatNormal = normals == null
+          ? transform(f.normal, room, normal: true)
+          : null;
+      final length = f.points.length;
+      if (length * stride > vertices.length) {
+        vertices = Float32List(length * stride);
+      }
+      for (var i = 0; i < length; i++) {
         final point = f.points[i];
         final p = transform(point, room);
-        final n = normals == null
-            ? flatNormal
-            : transform(normals[i], room, normal: true);
-        final t = uv(i), c = colors?[i] ?? base;
-        vertexData.add([
-          p.x,
-          p.y,
-          p.z,
-          n.x,
-          n.y,
-          n.z,
-          t.dx,
-          t.dy,
-          c.r,
-          c.g,
-          c.b,
-          c.a,
-          mode,
-          object,
-          layer,
-          point.x,
-        ]);
+        final n = flatNormal ?? transform(normals![i], room, normal: true);
+        final t = textured ? uv(i) : Offset.zero;
+        final c = colors?[i] ?? base, offset = i * stride;
+        vertices[offset] = p.x;
+        vertices[offset + 1] = p.y;
+        vertices[offset + 2] = p.z;
+        vertices[offset + 3] = n.x;
+        vertices[offset + 4] = n.y;
+        vertices[offset + 5] = n.z;
+        vertices[offset + 6] = t.dx;
+        vertices[offset + 7] = t.dy;
+        vertices[offset + 8] = c.r;
+        vertices[offset + 9] = c.g;
+        vertices[offset + 10] = c.b;
+        vertices[offset + 11] = c.a;
+        vertices[offset + 12] = mode;
+        vertices[offset + 13] = object;
+        vertices[offset + 14] = layer;
+        vertices[offset + 15] = point.x;
       }
-      for (var j = 1; j + 1 < vertexData.length; j++) {
-        b._values.addAll(vertexData[0]);
-        b._values.addAll(vertexData[j]);
-        b._values.addAll(vertexData[j + 1]);
-      }
+      b._appendFace(vertices, length);
     }
     return groups.values.toList();
   }

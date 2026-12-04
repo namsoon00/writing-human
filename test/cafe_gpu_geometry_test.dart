@@ -69,6 +69,21 @@ void main() {
       vertexColors: face.vertexColors,
     );
     expect(g.batches([prelit], 0).single.values[12], 1);
+    const corners = [
+      CafePoint(-.3, 0, -.5),
+      CafePoint(.3, 0, -.5),
+      CafePoint(.3, 0, .5),
+      CafePoint(-.3, 0, .5),
+    ];
+    final quad = CafeFace(corners, face.color);
+    final packed = g.batches([quad], 0).single.data;
+    expect(packed.length, 6 * 16);
+    for (final (index, corner) in [0, 1, 2, 0, 2, 3].indexed) {
+      final offset = index * 16;
+      expect(packed[offset], closeTo(corners[corner].x, 1e-6));
+      expect(packed[offset + 1], closeTo(corners[corner].y, 1e-6));
+      expect(packed[offset + 2], closeTo(corners[corner].z, 1e-6));
+    }
   });
   test('GPU batches retain shared world coordinates, IDs and saved values', () {
     final c = CafeViewController();

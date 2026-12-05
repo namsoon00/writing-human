@@ -65,6 +65,7 @@ class _PageTurnViewState extends State<PageTurnView>
   late final AnimationController dragProgress;
   bool _resetting = false;
   bool _dragging = false, _ending = false, _committing = false;
+  bool _returning = false;
   bool _dragForward = true;
   bool _directDrag = false;
   int _gestureVersion = 0;
@@ -112,7 +113,7 @@ class _PageTurnViewState extends State<PageTurnView>
   void _resetDrag() {
     _gestureVersion++;
     dragProgress.stop();
-    _dragging = _ending = _committing = false;
+    _dragging = _ending = _committing = _returning = false;
     _preview = null;
     _directDrag = false;
     _dragOrigin = null;
@@ -123,7 +124,7 @@ class _PageTurnViewState extends State<PageTurnView>
 
   void _startDrag(Offset? origin) {
     if (_dragging ||
-        _ending ||
+        (_ending && !_returning) ||
         widget.composing ||
         _surfaceSize.isEmpty ||
         (widget.previous == null && widget.next == null)) {
@@ -202,6 +203,7 @@ class _PageTurnViewState extends State<PageTurnView>
         (dragProgress.value >= .32 ||
             (distance.abs() >= 36 && velocity.abs() >= 500));
     _ending = true;
+    _returning = !commit;
     try {
       await _easeTo(commit ? 1 : 0);
       if (!mounted || version != _gestureVersion) return;

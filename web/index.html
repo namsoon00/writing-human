@@ -87,8 +87,8 @@
           event.stopImmediatePropagation();
         }
       }, true);
-      // Match Flutter's default touch slop and long-press timeout.
-      const touchSlop = 18;
+      // Match the paper swipe recognizer so a short drag cannot focus the editor.
+      const touchSlop = 6;
       const longPressMs = 500;
       let tapStart = null;
       let composingField = null;

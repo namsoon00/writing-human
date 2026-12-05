@@ -744,6 +744,63 @@ void main() {
     },
   );
 
+  testWidgets(
+    'A short paper drag leaves the editor closed and can be retried',
+    (tester) async {
+      final fixture = twoPages();
+      final first = fixture.pages.first;
+      final initial = fixture.copy(
+        activePageId: 'two',
+        pages: [
+          first.edited(
+            text: first.text,
+            base: first.base,
+            extent: first.extent,
+            scroll: 0,
+          ),
+          const WritingPage(id: 'two', recordId: 'r', number: 2),
+        ],
+      );
+      final store = MemoryStore()..data = initial;
+      await open(tester, store);
+
+      for (final distance in [14.0, 32.0]) {
+        final start = tester.getCenter(field);
+        final short = await tester.startGesture(start);
+        for (var step = 0; step < 8; step++) {
+          await tester.pump(const Duration(milliseconds: 40));
+          await short.moveBy(Offset(distance / 8, 0));
+        }
+        await tester.pump();
+        expect(reveal, findsOneWidget);
+        await short.up();
+        await tester.pump();
+        expect(store.data.activePageId, 'two');
+        expect(tester.widget<TextField>(field).focusNode!.hasFocus, isFalse);
+        expect(tester.testTextInput.isVisible, isFalse);
+
+        final retry = await tester.startGesture(start);
+        await retry.moveBy(const Offset(160, 0));
+        await retry.up();
+        await tester.pumpAndSettle();
+        expect(store.data.activePageId, 'one');
+        expect(store.data.pages.length, 2);
+        expect(store.data.activePage!.toJson(), initial.pages.first.toJson());
+        await nextSheet(tester);
+        await tester.pumpAndSettle();
+      }
+
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+      expect(tester.testTextInput.isVisible, isTrue);
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    }),
+  );
+
   testWidgets('A scrolled destination opens directly at its saved position', (
     tester,
   ) async {

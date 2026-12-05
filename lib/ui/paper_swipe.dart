@@ -31,12 +31,12 @@ class PaperSwipe extends StatefulWidget {
 class _PaperSwipeState extends State<PaperSwipe> {
   double distance = 0, originX = 0;
   bool accepted = false;
-  late final HorizontalDragGestureRecognizer drag;
+  late final _PaperDragRecognizer drag;
 
   @override
   void initState() {
     super.initState();
-    drag = HorizontalDragGestureRecognizer(debugOwner: this)
+    drag = _PaperDragRecognizer(debugOwner: this)
       ..dragStartBehavior = DragStartBehavior.down
       ..onStart = (details) {
         accepted = true;
@@ -84,7 +84,9 @@ class _PaperSwipeState extends State<PaperSwipe> {
     onDown: (event) {
       if (enabled &&
           (!widget.touchOnly || event.kind != PointerDeviceKind.mouse)) {
-        drag.addPointer(event);
+        drag
+          ..shortTouchSwipe = widget.touchOnly
+          ..addPointer(event);
       }
     },
     onPanZoom: (event) {
@@ -92,6 +94,45 @@ class _PaperSwipeState extends State<PaperSwipe> {
     },
     child: widget.child,
   );
+}
+
+class _PaperDragRecognizer extends HorizontalDragGestureRecognizer {
+  _PaperDragRecognizer({super.debugOwner});
+
+  bool shortTouchSwipe = false;
+  double _verticalTravel = 0;
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event is PointerMoveEvent && event.kind == PointerDeviceKind.touch) {
+      _verticalTravel += event.delta.dy;
+    }
+    super.handleEvent(event);
+  }
+
+  @override
+  bool hasSufficientGlobalDistanceToAccept(
+    PointerDeviceKind pointerDeviceKind,
+    double? deviceTouchSlop,
+  ) {
+    if (!shortTouchSwipe || pointerDeviceKind != PointerDeviceKind.touch) {
+      return super.hasSufficientGlobalDistanceToAccept(
+        pointerDeviceKind,
+        deviceTouchSlop,
+      );
+    }
+    // Take ownership of a short horizontal drag before the editor treats it
+    // as a tap. The turn itself still has a separate distance threshold.
+    // Keep this touch threshold in sync with the web paper tap bridge.
+    final horizontalTravel = globalDistanceMoved.abs();
+    return horizontalTravel > 6 && horizontalTravel > _verticalTravel.abs();
+  }
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {
+    _verticalTravel = 0;
+    super.didStopTrackingLastPointer(pointer);
+  }
 }
 
 class _SwipeRegion extends SingleChildRenderObjectWidget {

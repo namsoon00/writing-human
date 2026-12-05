@@ -50,6 +50,23 @@ node tool/build_github_pages.mjs /writing-human/
 
 GitHub Pages 버전은 실제 브라우저 로컬 저장만 제공하며 계정 로그인·기기 간 동기화를 요청하지 않는다. 기존 Sites의 동기화 버전과 기록 저장 위치가 다르다. 예시 화면은 배포 주소 뒤에 `?demo=reference`를 붙여 연다. 설정과 배포 상태는 [GitHub Pages 배포 문서](docs/github-pages.md)를 따른다.
 
+## 공개 웹과 같은 iPhone 빌드
+
+완료한 변경을 GitHub `main`에 머지하고 Pages 배포 성공을 확인한다.
+그 뒤 Mac에서 공개 웹과 같은 커밋의 iPhone 앱을 준비하거나 연결된 기기에 설치한다.
+
+```sh
+python3 tool/build_published_ios.py --show-source
+python3 tool/build_published_ios.py --device <iPhone-id>
+```
+
+`--device`를 빼면 설치용 앱까지만 만든다. 현재 로컬 브랜치나 커밋하지 않은 파일
+대신, 성공한 Pages 배포 기록의 커밋을 임시 작업 폴더에서 빌드한다. iPhone에 설치하기
+직전에 웹 버전을 다시 확인한다. GitHub 머지와 기존 iPhone 앱 설치는 각각 확인한다.
+
+Android도 같은 버전으로 검수할 때는 `--show-source`가 반환한 커밋을 별도 작업
+폴더에 열어 빌드한다. 개발 중인 폴더에서 실행한 빌드의 버전은 따로 기록한다.
+
 ## 검사
 
 ```sh

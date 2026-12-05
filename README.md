@@ -61,11 +61,18 @@ python3 tool/build_published_ios.py --device <iPhone-id>
 ```
 
 `--device`를 빼면 설치용 앱까지만 만든다. 현재 로컬 브랜치나 커밋하지 않은 파일
-대신, 성공한 Pages 배포 기록의 커밋을 임시 작업 폴더에서 빌드한다. iPhone에 설치하기
-직전에 웹 버전을 다시 확인한다. GitHub 머지와 기존 iPhone 앱 설치는 각각 확인한다.
+대신, 성공한 Pages 배포 기록의 커밋을 전용 작업 폴더에서 빌드한다. 같은 커밋의
+유효한 서명본은 그대로 쓰고, 새 커밋은 전용 작업 폴더 하나의 빌드 캐시를 재사용한다.
+캐시가 6GiB 이상이거나 디스크 여유가 30GiB 미만이면 재생성 가능한 캐시를 줄인다.
+iPhone에 설치하기 직전에 웹 버전을 다시 확인한다. GitHub 머지와 기존 iPhone 앱 설치는
+각각 확인한다.
 
 Android도 같은 버전으로 검수할 때는 `--show-source`가 반환한 커밋을 별도 작업
 폴더에 열어 빌드한다. 개발 중인 폴더에서 실행한 빌드의 버전은 따로 기록한다.
+연결된 실기기에서 조작을 반복해서 확인할 때는 `flutter run -d <device-id>`로
+디버그 실행하고 실행 중 변경을 반영한다. ARM64 실기기 한 대에 넣을 Release APK만
+필요하면 `flutter build apk --release --target-platform android-arm64`로
+다른 CPU용 빌드를 생략할 수 있다. 스토어 배포는 배포용 AAB를 별도로 준비한다.
 
 ## 검사
 

@@ -3,6 +3,7 @@
 
 import argparse
 from datetime import datetime, timezone
+import fcntl
 import hashlib
 import json
 import plistlib
@@ -17,11 +18,12 @@ from urllib.request import Request, urlopen
 ROOT = Path(__file__).resolve().parent.parent
 RELEASE = ROOT.parent / "writing_app-ios-release"
 API = "https://api.github.com/repos/namsoon00/writing-human"
+CACHE = RELEASE / ".incremental"
 
 
-def run(*args, cwd=ROOT, capture=False):
+def run(*args, cwd=None, capture=False):
     return subprocess.run(
-        args, cwd=cwd, check=True, capture_output=capture, text=True
+        args, cwd=cwd or ROOT, check=True, capture_output=capture, text=True
     ).stdout
 
 
@@ -56,8 +58,9 @@ def prepare_ios(checkout, commit):
     );"""))
     info = checkout / "ios/Runner/Info.plist"
     data = plistlib.loads(info.read_bytes())
-    data["WritingHumanSourceRevision"] = commit
-    info.write_bytes(plistlib.dumps(data, sort_keys=False))
+    if data.get("WritingHumanSourceRevision") != commit:
+        data["WritingHumanSourceRevision"] = commit
+        info.write_bytes(plistlib.dumps(data, sort_keys=False))
 
     # Reuse the locked ONNX pod already installed on this Mac, if available.
     source = ROOT / "ios"
@@ -67,6 +70,8 @@ def prepare_ios(checkout, commit):
         return
     target_podfile = target / "Podfile"
     podfile = target_podfile.read_text()
+    if ":path => '../../locked-onnxruntime-c-" in podfile:
+        return
     runner = "target 'Runner' do\n"
     if podfile.count(runner) != 1:
         return
@@ -79,9 +84,17 @@ def prepare_ios(checkout, commit):
         spec = Path.home() / ".cocoapods/repos/trunk/Specs" / shard / name / version[1] / f"{name}.podspec.json"
         if not spec.is_file() or json.loads(spec.read_text()).get("version") != version[1]:
             return
-        local = checkout.parent / ("locked-" + name)
-        shutil.copytree(package, local, symlinks=True)
-        shutil.copyfile(spec, local / spec.name)
+        local = checkout.parent / f"locked-{name}-{version[1]}"
+        if local.is_symlink():
+            raise RuntimeError("The local CocoaPods cache is a symbolic link")
+        if not local.exists():
+            with tempfile.TemporaryDirectory(prefix=".writing-pod-", dir=CACHE) as temp:
+                copy = Path(temp) / "pod"
+                shutil.copytree(package, copy, symlinks=True)
+                shutil.copyfile(spec, copy / spec.name)
+                copy.rename(local)
+        elif (local / spec.name).read_bytes() != spec.read_bytes():
+            raise RuntimeError(f"Cached pod specification differs for {name}")
         local_pods.append(f"  pod '{name}', :path => '../../{local.name}'\n")
     target_podfile.write_text(podfile.replace(runner, runner + "".join(local_pods)))
     print("Reused installed ONNX Runtime pods from the matching dependency lock", flush=True)
@@ -123,6 +136,81 @@ def verified_revision(app, commit):
     )
 
 
+def checkout_state(checkout):
+    status = run("git", "status", "--porcelain", "-z", cwd=checkout, capture=True)
+    if any(row.startswith("?? ") for row in status.split("\0")):
+        raise RuntimeError("Unexpected files in the iPhone build worktree; preserved them")
+    patch = run("git", "diff", "--no-ext-diff", "--binary", "HEAD", cwd=checkout, capture=True)
+    return {
+        "commit": run("git", "rev-parse", "HEAD", cwd=checkout, capture=True).strip(),
+        "digest": hashlib.sha256((status + patch).encode()).hexdigest(),
+    }
+
+
+def save_checkout_state(checkout):
+    state = CACHE / "state.json"
+    with tempfile.TemporaryDirectory(prefix=".writing-state-", dir=CACHE) as temp:
+        pending = Path(temp) / "state.json"
+        pending.write_text(json.dumps(checkout_state(checkout)))
+        pending.replace(state)
+
+
+def prepare_checkout(commit):
+    checkout = CACHE / "source"
+    state = CACHE / "state.json"
+    if CACHE.is_symlink() or checkout.is_symlink() or state.is_symlink():
+        raise RuntimeError("The incremental build cache is a symbolic link")
+    CACHE.mkdir(exist_ok=True)
+    if not checkout.exists():
+        run("git", "worktree", "add", "--detach", str(checkout), commit)
+        save_checkout_state(checkout)
+        return checkout
+
+    common = run("git", "rev-parse", "--path-format=absolute", "--git-common-dir", capture=True)
+    linked = run("git", "rev-parse", "--path-format=absolute", "--git-common-dir",
+                 cwd=checkout, capture=True)
+    if not (checkout / ".git").is_file() or common.strip() != linked.strip():
+        raise RuntimeError("The incremental directory is not this repository's worktree")
+    observed = checkout_state(checkout)
+    if not state.is_file() or json.loads(state.read_text()) != observed:
+        raise RuntimeError("The iPhone build worktree changed outside the tool; preserved it")
+    if observed["commit"] != commit:
+        # Restore only the previously recorded generator changes before switching.
+        run("git", "restore", "--staged", "--worktree", "--source=HEAD", "--", ".", cwd=checkout)
+        run("git", "switch", "--detach", commit, cwd=checkout)
+        save_checkout_state(checkout)
+    print("Reusing the iPhone worktree and its build caches", flush=True)
+    return checkout
+
+
+def trim_build_cache(checkout):
+    folders = [checkout / name for name in ("build", ".dart_tool")]
+    folders = [path for path in folders if path.is_dir() and not path.is_symlink()]
+    if not folders:
+        return
+    sizes = run("du", "-sk", *(str(path) for path in folders), capture=True)
+    gib = 1024**3
+    size_kib = sum(int(line.split()[0]) for line in sizes.splitlines())
+    if size_kib < 6 * gib // 1024 and shutil.disk_usage(RELEASE).free >= 30 * gib:
+        return
+    protected = {".ipa", ".aab", ".xcarchive", ".jks", ".keystore",
+                 ".sqlite", ".sqlite3", ".db", ".zip"}
+    removed = False
+    for path in folders:
+        ignored = subprocess.run(
+            ["git", "check-ignore", "-q", "--", path.name], cwd=checkout
+        )
+        if ignored.returncode or run("git", "ls-files", "--", path.name, cwd=checkout, capture=True):
+            continue
+        if any(file.name == ".git" or file.suffix.lower() in protected for file in path.rglob("*")):
+            print(f"Kept {path.name} because it contains additional artifacts", flush=True)
+            continue
+        shutil.rmtree(path)
+        removed = True
+    if removed:
+        print("Trimmed generated iPhone build caches to reclaim disk space", flush=True)
+
+
 def build(commit):
     if shutil.disk_usage(ROOT).free < 10 * 1024**3:
         raise RuntimeError("Free at least 10 GiB before building the iPhone app")
@@ -134,10 +222,9 @@ def build(commit):
     if (RELEASE / commit).is_symlink():
         raise RuntimeError("The release version folder is a symbolic link")
 
+    checkout = prepare_checkout(commit)
     with tempfile.TemporaryDirectory(prefix="writing-published-ios-") as temp:
         scratch = Path(temp)
-        checkout = scratch / "source"
-        run("git", "worktree", "add", "--detach", str(checkout), commit)
         try:
             prepare_ios(checkout, commit)
             run("flutter", "build", "ios", "--release", cwd=checkout)
@@ -164,8 +251,9 @@ def build(commit):
                         raise
                 else:
                     stage.rename(final)
+            trim_build_cache(checkout)
         finally:
-            run("git", "worktree", "remove", "--force", str(checkout))
+            save_checkout_state(checkout)
     return final / "Runner.app"
 
 
@@ -184,7 +272,17 @@ def main():
     if app.is_symlink():
         raise RuntimeError("The cached app is a symbolic link")
     if not app.exists() or not verified_revision(app, commit):
-        app = build(commit)
+        RELEASE.mkdir(exist_ok=True)
+        lock = RELEASE / ".build.lock"
+        if lock.is_symlink():
+            raise RuntimeError("The build lock is a symbolic link")
+        with lock.open("a") as handle:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as error:
+                raise RuntimeError("An iPhone build is already running on this Mac") from error
+            if not app.exists() or not verified_revision(app, commit):
+                app = build(commit)
     print(f"iPhone build: {app}", flush=True)
     if args.device:
         if published_commit() != commit:

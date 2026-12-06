@@ -66,7 +66,8 @@ class Bookshelf extends StatefulWidget {
     this.animateOpening = true,
   }) : selecting = false,
        fallbackBooks = const [],
-       fallbackCoverIndex = null;
+       fallbackCoverIndex = null,
+       selectionDisplay = null;
 
   const Bookshelf.forSelection({
     super.key,
@@ -75,6 +76,7 @@ class Bookshelf extends StatefulWidget {
     this.fallbackCoverIndex,
     required this.onOpen,
     required this.selectedBookId,
+    this.selectionDisplay,
   }) : selecting = true,
        query = '',
        scrollController = null,
@@ -93,6 +95,8 @@ class Bookshelf extends StatefulWidget {
   final Widget? dailySlip;
   final String? selectedBookId;
   final bool organizing, selecting, animateOpening;
+  final Widget Function(BuildContext, Widget cover, String title)?
+  selectionDisplay;
 
   @override
   State<Bookshelf> createState() => _BookshelfState();
@@ -342,37 +346,37 @@ class _BookshelfState extends State<Bookshelf>
 
         Widget note() => SizedBox(width: slipWidth, child: dailySlip);
 
+        BookDetailsStyle detailsFor(Book book) =>
+            controller?.detailsFor(book) ??
+            book.detailOverrides.entries.fold<BookDetailsStyle>(
+              library.style.bookDetails,
+              (style, entry) => style.withChoice(entry.key, entry.value),
+            );
+        int variantFor(Book book) =>
+            controller?.coverIndexFor(book) ??
+            widget.fallbackCoverIndex?.call(book) ??
+            book.coverIndex ??
+            math.max(0, library.books.indexOf(book)) % 3;
+        Widget coverFor(Book book, double width) => BookCover(
+          title: book.title,
+          width: width,
+          variant: variantFor(book),
+          details: detailsFor(book),
+          pageCount: pageCounts[book.id] ?? 0,
+          materialPreview: true,
+          bookmarked: library.activeBook?.id == book.id,
+        );
+
         Widget bookTile(String id, _ShelfItem item) {
           final book = books[id]!;
-          final details =
-              controller?.detailsFor(book) ??
-              book.detailOverrides.entries.fold<BookDetailsStyle>(
-                library.style.bookDetails,
-                (style, entry) => style.withChoice(entry.key, entry.value),
-              );
           final active = library.activeBook?.id == id;
-          final variant =
-              controller?.coverIndexFor(book) ??
-              widget.fallbackCoverIndex?.call(book) ??
-              book.coverIndex ??
-              math.max(0, library.books.indexOf(book)) % 3;
           final selected = widget.selectedBookId == id;
           final pulling = _pull?.id == id;
-          final pageCount = pageCounts[id] ?? 0;
-          Widget cover(double width) => BookCover(
-            title: book.title,
-            width: width,
-            variant: variant,
-            details: details,
-            pageCount: pageCount,
-            materialPreview: true,
-            bookmarked: active,
-          );
           final tile = switch (item.display) {
             ShelfDisplay.cover => Transform.translate(
               offset: Offset(0, item.width * .035),
               transformHitTests: false,
-              child: cover(item.width),
+              child: coverFor(book, item.width),
             ),
             ShelfDisplay.spine || ShelfDisplay.stack => ShelfBookSpine(
               title: book.title,
@@ -381,14 +385,29 @@ class _BookshelfState extends State<Bookshelf>
                   ? bookHeight * .94
                   : 48,
               vertical: item.display == ShelfDisplay.spine,
-              variant: variant,
-              details: details,
+              variant: variantFor(book),
+              details: detailsFor(book),
               active: active,
             ),
           };
           return Builder(
             builder: (context) {
               void onTap() => _open(context, book, tile);
+              final face = DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(4),
+                  border: selected
+                      ? Border.all(
+                          color: widget.selecting
+                              ? const Color(0xfff4e8ca)
+                              : brandInk,
+                          width: 2,
+                        )
+                      : null,
+                ),
+                child: Opacity(opacity: pulling ? 0 : 1, child: tile),
+              );
               return Semantics(
                 label:
                     '${book.title} ${widget.organizing || widget.selecting ? '고르기' : '펼치기'}',
@@ -406,21 +425,9 @@ class _BookshelfState extends State<Bookshelf>
                     key: ValueKey('shelf-book-$id'),
                     borderRadius: BorderRadius.circular(4),
                     onTap: _pull == null ? onTap : null,
-                    child: DecoratedBox(
-                      position: DecorationPosition.foreground,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(4),
-                        border: selected
-                            ? Border.all(
-                                color: widget.selecting
-                                    ? const Color(0xfff4e8ca)
-                                    : brandInk,
-                                width: 2,
-                              )
-                            : null,
-                      ),
-                      child: Opacity(opacity: pulling ? 0 : 1, child: tile),
-                    ),
+                    child: widget.selecting
+                        ? ShelfBookLift(selected: selected, child: face)
+                        : face,
                   ),
                 ),
               );
@@ -428,7 +435,7 @@ class _BookshelfState extends State<Bookshelf>
           );
         }
 
-        return Stack(
+        final shelf = Stack(
           key: _stage,
           fit: StackFit.expand,
           children: [
@@ -511,6 +518,16 @@ class _BookshelfState extends State<Bookshelf>
             if (_pull case final pull?) _liftedBook(pull),
           ],
         );
+        final selection = books[widget.selectedBookId];
+        final display = widget.selectionDisplay;
+        if (display == null) return shelf;
+        return Column(
+          children: [
+            Expanded(child: shelf),
+            if (selection != null && constraints.maxHeight >= 255)
+              display(context, coverFor(selection, 76), selection.title),
+          ],
+        );
       },
     );
   }
@@ -519,6 +536,30 @@ class _BookshelfState extends State<Bookshelf>
 typedef _BookPull = ({String id, Rect source, Rect destination, Widget tile});
 
 typedef _ShelfItem = ({List<String> ids, ShelfDisplay display, double width});
+
+class ShelfBookLift extends StatelessWidget {
+  const ShelfBookLift({super.key, required this.selected, required this.child});
+
+  final bool selected;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    duration:
+        MediaQuery.disableAnimationsOf(context) ||
+            browserRequestsReducedMotion()
+        ? Duration.zero
+        : const Duration(milliseconds: 190),
+    curve: Curves.easeOutCubic,
+    tween: Tween(end: selected ? -6 : 0),
+    builder: (context, offset, child) => Transform.translate(
+      offset: Offset(0, offset),
+      transformHitTests: false,
+      child: child,
+    ),
+    child: child,
+  );
+}
 
 class ShelfBookSpine extends StatelessWidget {
   const ShelfBookSpine({

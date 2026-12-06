@@ -971,35 +971,39 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     },
   );
 
-  Widget _source() => ConstrainedBox(
-    constraints: const BoxConstraints(maxHeight: 120),
-    child: SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SelectionArea(child: Text(widget.work.citation)),
-          Wrap(
-            children: [
-              TextButton(
-                onPressed: () => _openSource(widget.work.source),
-                child: Text(_atCafe ? '출처 링크 복사' : '출처 열기'),
-              ),
-              for (final (label, source) in widget.work.otherVolumes)
+  Widget _source() {
+    final citation = SelectionArea(child: Text(widget.work.citation));
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 120),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (!_atCafe) citation,
+            Wrap(
+              children: [
                 TextButton(
-                  onPressed: () => _openSource(source),
-                  child: Text(_atCafe ? '$label 링크 복사' : label),
+                  onPressed: () => _openSource(widget.work.source),
+                  child: Text(_atCafe ? '출처 링크 복사' : '출처 열기'),
                 ),
-              if (widget.work.license case final license?)
-                TextButton(
-                  onPressed: () => _openSource(license),
-                  child: Text(_atCafe ? '라이선스 링크 복사' : '라이선스 보기'),
-                ),
-            ],
-          ),
-        ],
+                for (final (label, source) in widget.work.otherVolumes)
+                  TextButton(
+                    onPressed: () => _openSource(source),
+                    child: Text(_atCafe ? '$label 링크 복사' : label),
+                  ),
+                if (widget.work.license case final license?)
+                  TextButton(
+                    onPressed: () => _openSource(license),
+                    child: Text(_atCafe ? '라이선스 링크 복사' : '라이선스 보기'),
+                  ),
+              ],
+            ),
+            if (_atCafe) citation,
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _reader(List<FullWorkChapter> chapters) {
     final chapter = chapters[_chapter];
@@ -1010,7 +1014,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     return Padding(
       padding: widget.cafeCover == null
           ? const EdgeInsets.symmetric(horizontal: PaperLayout.pageGutter)
-          : const EdgeInsets.symmetric(horizontal: 18),
+          : const EdgeInsets.symmetric(horizontal: 13),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

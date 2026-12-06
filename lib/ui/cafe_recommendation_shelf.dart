@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../cafe/cafe_home.dart';
 import '../cafe/cafe_checkpoint.dart';
+import '../data/model.dart';
 import '../source/cafe_recommended_books.dart';
 import '../source/catalog_full_work.dart';
+import 'bookshelf.dart';
 import 'cafe_reading.dart';
+import 'cafe_shelf.dart';
 import 'catalog_full_work_page.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
@@ -92,11 +95,13 @@ Future<CafeBookChoice?> openCafeRecommendedBook(
 
 Future<CafeBookChoice?> showCafeRecommendationShelf(
   BuildContext context, {
+  required CafeRecommendedBook dailyBook,
   CatalogTranscription? onSavePassage,
   ValueChanged<CafeReadingVisit?>? onReading,
 }) async {
   final route = cafeReadingRoute<CafeBookChoice>(
     (_) => _CafeRecommendationShelf(
+      dailyBook: dailyBook,
       onSavePassage: onSavePassage,
       onReading: onReading,
     ),
@@ -107,119 +112,175 @@ Future<CafeBookChoice?> showCafeRecommendationShelf(
   return chosen;
 }
 
-class _CafeRecommendationShelf extends StatelessWidget {
-  const _CafeRecommendationShelf({this.onSavePassage, this.onReading});
+class _CafeRecommendationShelf extends StatefulWidget {
+  const _CafeRecommendationShelf({
+    required this.dailyBook,
+    this.onSavePassage,
+    this.onReading,
+  });
 
+  final CafeRecommendedBook dailyBook;
   final CatalogTranscription? onSavePassage;
   final ValueChanged<CafeReadingVisit?>? onReading;
 
-  Future<void> _openBook(BuildContext context, CafeRecommendedBook book) async {
-    final choice = await openCafeRecommendedBook(
-      context,
-      book,
-      backLabel: '추천 서가',
-      onSavePassage: onSavePassage,
-      onReading: onReading,
-    );
-    if (choice != null &&
-        context.mounted &&
-        ModalRoute.isCurrentOf(context) == true) {
-      Navigator.of(context).pop(choice);
+  @override
+  State<_CafeRecommendationShelf> createState() =>
+      _CafeRecommendationShelfState();
+}
+
+class _CafeRecommendationShelfState extends State<_CafeRecommendationShelf> {
+  late CafeRecommendedBook _selected = widget.dailyBook;
+  bool _opening = false;
+
+  Future<void> _openBook() async {
+    if (_opening) return;
+    setState(() => _opening = true);
+    try {
+      final choice = await openCafeRecommendedBook(
+        context,
+        _selected,
+        backLabel: '추천 서가',
+        onSavePassage: widget.onSavePassage,
+        onReading: widget.onReading,
+      );
+      if (choice != null &&
+          mounted &&
+          ModalRoute.isCurrentOf(context) == true) {
+        Navigator.of(context).pop(choice);
+      }
+    } finally {
+      if (mounted) setState(() => _opening = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) => PaperPanel(
-    color: Colors.transparent,
-    grainOpacity: 0,
-    header: const ColoredBox(
-      color: Color(0xfff6edde),
-      child: PaperPanelHeader(
+  Widget build(BuildContext context) => Offstage(
+    offstage: ModalRoute.isCurrentOf(context) == false,
+    child: PaperPanel(
+      header: const PaperPanelHeader(
         '추천 서가',
         backLabel: '카페로 돌아가기',
         allowWritingReturn: false,
       ),
-    ),
-    child: DecoratedBox(
-      decoration: const BoxDecoration(
-        color: Color(0xff402b20),
-        image: DecorationImage(
-          image: AssetImage('assets/images/cafe-walnut-longgrain.jpg'),
-          fit: BoxFit.cover,
-          opacity: .5,
-        ),
-      ),
-      child: LayoutBuilder(
-        builder: (context, bounds) {
-          final columns = bounds.maxWidth < 345
-              ? 2
-              : bounds.maxWidth < 540
-              ? 3
-              : 4;
-          return GridView.builder(
-            key: const ValueKey('cafe-recommendation-shelf'),
-            padding: const EdgeInsets.fromLTRB(12, 18, 12, 18),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: columns,
-              childAspectRatio: .64,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 8,
+      child: Column(
+        children: [
+          Expanded(
+            child: CafeShelfCabinet(
+              child: LayoutBuilder(
+                builder: (context, bounds) {
+                  final columns = ((bounds.maxWidth - 54) / 64).floor().clamp(
+                    2,
+                    5,
+                  );
+                  final rows = (cafeRecommendedBooks.length / columns).ceil();
+                  return ListView.builder(
+                    key: const ValueKey('cafe-recommendation-shelf'),
+                    padding: const EdgeInsets.fromLTRB(9, 12, 9, 24),
+                    itemCount: rows + 1,
+                    itemBuilder: (context, row) {
+                      if (row == 0) {
+                        return CafeShelfDisplay(
+                          cover: GestureDetector(
+                            excludeFromSemantics: true,
+                            onTap: _opening ? null : _openBook,
+                            child: BookCover(
+                              title: _selected.title,
+                              variant: _selected.cover,
+                              width: 108,
+                              pageCount: 1,
+                              materialPreview: true,
+                            ),
+                          ),
+                          label: _selected.title,
+                          byline: _selected == widget.dailyBook
+                              ? '오늘의 한 권 · ${_selected.author}'
+                              : '${_selected.author} · ${_selected.editionLabel}',
+                        );
+                      }
+                      final first = (row - 1) * columns;
+                      return WalnutShelf(
+                        minimumHeight: 0,
+                        inCabinet: true,
+                        sidePadding: 10,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            for (final book
+                                in cafeRecommendedBooks
+                                    .skip(first)
+                                    .take(columns))
+                              Flexible(child: _spine(book)),
+                          ],
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
             ),
-            itemCount: cafeRecommendedBooks.length,
-            itemBuilder: (_, index) {
-              final book = cafeRecommendedBooks[index];
-              return Semantics(
-                button: true,
-                label: '${book.title} · ${book.editionLabel}',
-                excludeSemantics: true,
-                onTap: () => _openBook(context, book),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    key: ValueKey('cafe-recommended-${book.key}'),
-                    borderRadius: BorderRadius.circular(4),
-                    onTap: () => _openBook(context, book),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.all(4),
-                            child: FittedBox(
-                              fit: BoxFit.contain,
-                              child: BookCover(
-                                title: book.title,
-                                variant: book.cover,
-                                pageCount:
-                                    book.key == 'seo-si' ||
-                                        book.key == 'azaleas'
-                                    ? 6
-                                    : 160,
-                              ),
-                            ),
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.only(top: 5, bottom: 7),
-                          child: Text(
-                            book.editionLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Color(0xfffbefd9),
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            },
-          );
-        },
+          ),
+          PaperActionFooter(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 180),
+              child: FilledButton(
+                key: const ValueKey('cafe-open-shelf-book'),
+                onPressed: _opening ? null : _openBook,
+                child: const Text('책 펼치기'),
+              ),
+            ),
+          ),
+        ],
       ),
     ),
   );
+
+  Widget _spine(CafeRecommendedBook book) {
+    final selected = book == _selected;
+    void select() => setState(() => _selected = book);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: '${book.title} · ${book.author} · ${book.editionLabel}',
+        excludeSemantics: true,
+        onTap: _opening ? null : select,
+        child: Tooltip(
+          excludeFromSemantics: true,
+          message: book.title,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              key: ValueKey('cafe-recommended-${book.key}'),
+              borderRadius: BorderRadius.circular(4),
+              onTap: _opening ? null : select,
+              child: ShelfBookLift(
+                selected: selected,
+                child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(4),
+                    border: selected
+                        ? Border.all(color: const Color(0xffffdfad))
+                        : null,
+                  ),
+                  child: ShelfBookSpine(
+                    title: book.title,
+                    width: 62,
+                    height: 122,
+                    vertical: true,
+                    variant: book.cover,
+                    details: const BookDetailsStyle(),
+                    active: false,
+                    compactTitle: true,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

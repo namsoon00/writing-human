@@ -86,13 +86,14 @@ class CafeReadingTable extends StatelessWidget {
         ),
       );
     }
+    final openSpread = !shelf;
     final view = LayoutBuilder(
       builder: (context, bounds) => SafeArea(
         minimum: EdgeInsets.fromLTRB(
           14,
-          showRoom &&
-                  bounds.maxHeight >= 560 &&
-                  (!compactReader || bounds.maxHeight >= 760)
+          showRoom && openSpread && bounds.maxHeight >= 730
+              ? (bounds.maxHeight * .10).clamp(60.0, 92.0)
+              : showRoom && !openSpread && bounds.maxHeight >= 560
               ? 66
               : 10,
           14,
@@ -123,6 +124,7 @@ class CafeReadingTable extends StatelessWidget {
                     key: const ValueKey('cafe-original-book'),
                     original: true,
                     clothCover: true,
+                    openSpread: openSpread,
                     coverColor: cover == null ? null : bookCoverColor(cover),
                     paper: shelf
                         ? const Color(0xfff4e7d4)
@@ -144,9 +146,30 @@ class CafeReadingTable extends StatelessWidget {
         ),
       ),
     );
-    return showRoom
-        ? ColoredBox(color: const Color(0x7040281b), child: view)
-        : CafeDesk(child: view);
+    if (!showRoom) return CafeDesk(child: view);
+    if (!openSpread) {
+      return ColoredBox(color: const Color(0x7040281b), child: view);
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const ColoredBox(color: Color(0x2b39251a)),
+        FractionallySizedBox(
+          heightFactor: .88,
+          alignment: Alignment.bottomCenter,
+          child: const IgnorePointer(
+            child: CafeDesk(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: Color(0xffb8875e))),
+                ),
+              ),
+            ),
+          ),
+        ),
+        view,
+      ],
+    );
   }
 }
 
@@ -225,7 +248,7 @@ Future<bool> showCafeOriginal(
               child: ListView(
                 padding: fromNotebook
                     ? const EdgeInsets.fromLTRB(5, 12, 5, 14)
-                    : const EdgeInsets.fromLTRB(28, 28, 25, 24),
+                    : const EdgeInsets.fromLTRB(16, 24, 17, 20),
                 children: [
                   CafeEditionText(
                     text,

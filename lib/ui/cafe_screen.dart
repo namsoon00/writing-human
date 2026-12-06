@@ -2592,6 +2592,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       final reading = book == null
           ? showCafeRecommendationShelf(
               roomContext,
+              dailyBook: _dailyBook,
               onSavePassage: onSavePassage,
               onReading: _rememberReading,
             )

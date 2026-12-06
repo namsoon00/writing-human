@@ -1,9 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../cafe/cafe_space.dart';
 import '../data/library_controller.dart';
 import '../data/model.dart';
 import 'bookshelf.dart';
+import 'cafe_shelf.dart';
 import 'new_book_dialog.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
@@ -109,7 +112,7 @@ class _CafeNotebookChoiceState extends State<_CafeNotebookChoice> {
 
   @override
   Widget build(BuildContext context) {
-    PaperNavigationScope.maybeOf(context)?.name(context, '노트 고르기');
+    PaperNavigationScope.maybeOf(context)?.name(context, '내 책장');
     final library = widget.library;
     return library == null
         ? _picker(context)
@@ -131,47 +134,28 @@ class _CafeNotebookChoiceState extends State<_CafeNotebookChoice> {
         children: [
           Padding(
             padding: PaperLayout.headerInsets(context),
-            child: const PaperPanelHeader('노트 고르기', allowWritingReturn: false),
+            child: const PaperPanelHeader('내 책장', allowWritingReturn: false),
           ),
           Expanded(
-            child: DecoratedBox(
-              decoration: const BoxDecoration(
-                color: Color(0xffb69476),
-                image: DecorationImage(
-                  image: AssetImage('assets/images/cafe-walnut-longgrain.jpg'),
-                  fit: BoxFit.cover,
-                  opacity: .78,
-                ),
-              ),
-              child: DecoratedBox(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Color(0x832a160e),
-                      Color(0x19563828),
-                      Color(0x10563828),
-                      Color(0x8425150e),
-                    ],
-                    stops: [0, .15, .77, 1],
-                  ),
-                ),
-                child: books.isEmpty && library != null
-                    ? const Center(
-                        child: Text(
-                          '필사를 담을 책을 만들어 주세요.',
-                          style: TextStyle(color: paper),
-                        ),
-                      )
-                    : Bookshelf.forSelection(
-                        controller: library,
-                        fallbackBooks: books,
-                        fallbackCoverIndex: widget.coverIndexFor,
-                        selectedBookId: _selectedId,
-                        onOpen: (book) {
-                          if (!blocked) setState(() => _selectedId = book.id);
-                        },
+            child: CafeShelfCabinet(
+              child: books.isEmpty && library != null
+                  ? const Center(
+                      child: Text(
+                        '필사를 담을 책을 만들어 주세요.',
+                        style: TextStyle(color: paper),
                       ),
-              ),
+                    )
+                  : Bookshelf.forSelection(
+                      controller: library,
+                      fallbackBooks: books,
+                      fallbackCoverIndex: widget.coverIndexFor,
+                      selectedBookId: _selectedId,
+                      selectionDisplay: (context, cover, title) =>
+                          CafeShelfDisplay(cover: cover, label: title),
+                      onOpen: (book) {
+                        if (!blocked) setState(() => _selectedId = book.id);
+                      },
+                    ),
             ),
           ),
           PaperActionFooter(
@@ -356,17 +340,45 @@ class CafeDeskBook extends StatelessWidget {
     this.original = false,
     this.clothCover = false,
     this.coverColor,
+    this.openSpread = false,
   });
 
   final Color paper;
   final Color? coverColor;
   final Widget child;
-  final bool original, clothCover;
+  final bool original, clothCover, openSpread;
 
   static const _corner = BorderRadius.all(Radius.circular(5));
 
   @override
   Widget build(BuildContext context) {
+    if (openSpread) {
+      return LayoutBuilder(
+        builder: (context, bounds) {
+          // The folded left leaf stays visible without narrowing the text
+          // column excessively on phones.
+          final gutter = bounds.maxWidth < 460
+              ? (bounds.maxWidth * .087).clamp(16.0, 34.0)
+              : math.min(98.0, bounds.maxWidth * .17);
+          return CustomPaint(
+            painter: _OpenBook(
+              gutter: gutter,
+              paper: paper,
+              cover: coverColor ?? const Color(0xff534837),
+            ),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                gutter + 3,
+                bounds.maxHeight < 650 ? 3 : 7,
+                5,
+                bounds.maxHeight < 650 ? 5 : 14,
+              ),
+              child: child,
+            ),
+          );
+        },
+      );
+    }
     final tone = Color.alphaBlend(const Color(0x22ac8457), paper);
     return DecoratedBox(
       decoration: const BoxDecoration(
@@ -463,4 +475,97 @@ class _Binding extends CustomPainter {
   @override
   bool shouldRepaint(_Binding oldDelegate) =>
       oldDelegate.notebook != notebook || oldDelegate.left != left;
+}
+
+/// Paint the contours and fore edge independently of the live reading text.
+class _OpenBook extends CustomPainter {
+  const _OpenBook({
+    required this.gutter,
+    required this.paper,
+    required this.cover,
+  });
+
+  final double gutter;
+  final Color paper, cover;
+
+  Path leaves(Size size, double bottom) {
+    final right = size.width - 2;
+    return Path()
+      ..moveTo(2, 9)
+      ..quadraticBezierTo(gutter * .46, 1, gutter, 12)
+      ..quadraticBezierTo(gutter + 18, 2, gutter + 44, 3)
+      ..lineTo(right - 11, 3)
+      ..quadraticBezierTo(right, 3, right, 14)
+      ..lineTo(right, bottom - 10)
+      ..quadraticBezierTo(right, bottom, right - 10, bottom)
+      ..lineTo(gutter + 31, bottom)
+      ..quadraticBezierTo(gutter + 13, bottom, gutter, bottom + 5)
+      ..quadraticBezierTo(gutter * .44, bottom, 2, bottom + 2)
+      ..close();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..isAntiAlias = true;
+    final binding = leaves(size, size.height - 8);
+    canvas.drawShadow(binding, const Color(0xff2f170b), 7, true);
+    canvas.drawPath(binding, paint..color = cover);
+    for (var i = 0; i < 4; i++) {
+      canvas.drawPath(
+        leaves(size, size.height - 11 - i * 1.3),
+        paint
+          ..color = i.isEven
+              ? const Color(0xffb29b75)
+              : const Color(0xffd8c8a6),
+      );
+    }
+    final face = leaves(size, size.height - 17);
+    canvas.save();
+    canvas.clipPath(face);
+    final surface = Offset.zero & size;
+    canvas.drawRect(
+      surface,
+      paint
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.alphaBlend(const Color(0x13694022), paper),
+            paper,
+            Color.alphaBlend(const Color(0x0fad7a48), paper),
+          ],
+          stops: const [0, .38, 1],
+        ).createShader(surface),
+    );
+    final spine = Rect.fromLTWH(gutter - 11, 0, 28, size.height);
+    canvas.drawRect(
+      spine,
+      paint
+        ..shader = const LinearGradient(
+          colors: [
+            Color(0x00a0734d),
+            Color(0x55704a2c),
+            Color(0x367b5739),
+            Color(0x2effffff),
+            Color(0x00fffafa),
+          ],
+          stops: [0, .38, .48, .65, 1],
+        ).createShader(spine),
+    );
+    canvas.restore();
+    canvas.drawPath(
+      face,
+      paint
+        ..shader = null
+        ..color = const Color(0x62a1855f)
+        ..strokeWidth = .7
+        ..style = PaintingStyle.stroke,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_OpenBook oldDelegate) =>
+      gutter != oldDelegate.gutter ||
+      paper != oldDelegate.paper ||
+      cover != oldDelegate.cover;
 }

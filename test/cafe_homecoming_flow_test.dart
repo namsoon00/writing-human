@@ -16,6 +16,7 @@ import 'package:writing_human/data/model.dart';
 import 'package:writing_human/main.dart';
 import 'package:writing_human/source/wikisource_preview.dart';
 import 'package:writing_human/ui/cafe_desk.dart';
+import 'package:writing_human/ui/cafe_shelf.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
 import 'package:writing_human/ui/catalog_full_work_page.dart';
@@ -481,6 +482,13 @@ void main() {
     }
     await tester.tap(shelved('day'));
     await tester.pumpAndSettle();
+    expect(find.text('내 책장'), findsOneWidget);
+    final preview = find.descendant(
+      of: find.byType(CafeShelfDisplay),
+      matching: find.byType(BookCover),
+    );
+    expect(tester.widget<BookCover>(preview).title, '날장');
+    expect((await store.load()).activePageId, 'q');
     await tester.tap(confirm);
     await tester.pumpAndSettle();
 
@@ -796,13 +804,43 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('웹 검색'), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('cafe-recommended-seo-si')));
+      final seoSi = find.byKey(const ValueKey('cafe-recommended-seo-si'));
+      await tester.tap(seoSi);
+      await tester.pumpAndSettle();
+      expect(find.byType(CatalogFullWorkPage), findsNothing);
+      expect(
+        tester
+            .widget<BookCover>(
+              find.descendant(
+                of: find.byType(CafeShelfDisplay),
+                matching: find.byType(BookCover),
+              ),
+            )
+            .title,
+        '서시',
+      );
+      await tester.tap(find.byKey(const ValueKey('cafe-open-shelf-book')));
       await _waitForRecommendedBook(tester);
       expect(find.textContaining('오늘 밤에도 별이'), findsOneWidget);
+      expect(
+        tester
+            .widget<CafeDeskBook>(
+              find.byKey(const ValueKey('cafe-original-book')),
+            )
+            .openSpread,
+        isTrue,
+      );
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
       await tester.pumpAndSettle();
+      expect(seoSi, findsOneWidget);
       expect(
-        find.byKey(const ValueKey('cafe-recommended-seo-si')),
+        find.ancestor(
+          of: seoSi,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Semantics && widget.properties.selected == true,
+          ),
+        ),
         findsOneWidget,
       );
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());

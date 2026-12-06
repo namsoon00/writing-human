@@ -147,8 +147,11 @@ void main() {
       final recent = find.text('읽던 책 · 서시');
       await tester.ensureVisible(recent);
       await tester.tap(recent);
-      await tester.pumpAndSettle();
-      expect(find.byType(CatalogFullWorkPage), findsOneWidget);
+      final reopened = find.byType(CatalogFullWorkPage);
+      for (var i = 0; i < 10 && reopened.evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(reopened, findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
     },

@@ -1149,12 +1149,13 @@ void main() {
         tester.widget<CatalogFullWorkPage>(reader).backLabel,
         '읽던 대목으로 돌아가기',
       );
-      final readerBook = find.byKey(const ValueKey('cafe-original-book'));
-      expect(tester.widget<CafeDeskBook>(readerBook).original, isTrue);
-      expect(
-        find.ancestor(of: readerBook, matching: find.byKey(_deskKey)),
-        findsOneWidget,
+      final readerBook = find.descendant(
+        of: reader,
+        matching: find.byKey(const ValueKey('cafe-original-book')),
       );
+      expect(tester.widget<CafeDeskBook>(readerBook).original, isTrue);
+      expect(tester.widget<CatalogFullWorkPage>(reader).showCafeRoom, isTrue);
+      expect(tester.widget<CafeScene>(cafe).controller, same(desk));
       expect(
         find.byKey(const ValueKey('return-to-writing')).hitTestable(),
         findsNothing,

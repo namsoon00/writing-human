@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_space.dart';
 import 'package:writing_human/ui/cafe_focus_header.dart';
@@ -78,6 +79,81 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('cafe notebook title and all controls fit a narrow header', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    const titleText = '필사 책상';
+    final room = MemoryCafeSpaceStore();
+    final title = find.text(titleText);
+    final back = find.byTooltip('책상으로 돌아가기');
+    final review = find.byTooltip('첫 문장 다시 보기');
+    final notebook = find.byKey(const ValueKey('cafe-focus-choose-notebook'));
+    final actions = <String>[];
+
+    for (final scale in [1.0, 1.6]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: CafeFocusHeader(
+                room: room,
+                title: titleText,
+                typing: false,
+                inCafe: true,
+                onBack: () => actions.add('back'),
+                onCafe: null,
+                onReview: () => actions.add('review'),
+                onChooseNotebook: () => actions.add('notebook'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.renderObject<RenderParagraph>(title).didExceedMaxLines,
+        false,
+      );
+      expect(tester.getCenter(title).dx, 160);
+      expect(tester.getCenter(title).dy, tester.getCenter(back).dy);
+      expect(tester.getCenter(title).dy, tester.getCenter(music).dy);
+      expect(
+        tester.getRect(review).top,
+        greaterThan(tester.getRect(title).bottom),
+      );
+      expect(
+        tester.getRect(notebook).top,
+        greaterThan(tester.getRect(title).bottom),
+      );
+      expect(tester.takeException(), isNull);
+    }
+
+    await tester.tap(back);
+    await tester.tap(review);
+    await tester.tap(notebook);
+    expect(actions, ['back', 'review', 'notebook']);
+
+    tester.view.physicalSize = const Size(640, 640);
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(title).dx, 320);
+    expect(tester.getCenter(title).dy, tester.getCenter(notebook).dy);
+    expect(tester.getCenter(title).dy, tester.getCenter(review).dy);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('tracks play in order and the last one returns to the first', (
     tester,

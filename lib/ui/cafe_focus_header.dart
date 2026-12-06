@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import '../audio/user_audio.dart';
 import '../audio/user_audio_context.dart';
 import '../cafe/cafe_space.dart';
 import 'paper.dart';
+import 'paper_panel.dart';
 
 const _deskControlsInk = ink;
 
@@ -222,100 +224,138 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    key: const ValueKey('cafe-focus-header'),
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Stack(
-        alignment: Alignment.center,
-        children: [
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: widget.typing ? 78 : 120),
-            child: Semantics(
-              header: true,
-              child: InkMarkedLabel(
-                color: _deskControlsInk,
-                emphasized: widget.editing,
-                child: Text(
-                  widget.title,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: _deskControlsInk, fontSize: 17),
-                ),
-              ),
-            ),
-          ),
-          Row(
-            children: [
-              IconButton(
-                key: ValueKey(
-                  widget.inCafe ? 'cafe-return-to-room' : 'open-bookshelf',
-                ),
-                tooltip: widget.inCafe ? '책상으로 돌아가기' : '책장',
-                onPressed: widget.onBack,
-                icon: const Icon(Icons.arrow_back),
-                color: _deskControlsInk,
-              ),
-              if (!widget.typing && !widget.inCafe)
-                IconButton(
-                  key: const ValueKey('cafe-return-to-room'),
-                  tooltip: '카페로 돌아가기',
-                  onPressed: widget.onCafe,
-                  icon: const Icon(Icons.local_cafe_outlined),
-                  color: _deskControlsInk,
-                ),
-              if (!widget.typing && widget.onReview != null)
-                IconButton(
-                  key: const ValueKey('cafe-focus-review'),
-                  tooltip: '첫 문장 다시 보기',
-                  onPressed: widget.onReview,
-                  color: _deskControlsInk,
-                  icon: const Icon(Icons.play_circle_outline),
-                ),
-              const Spacer(),
-              if (!widget.typing && widget.inCafe)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 89),
-                  child: TextButton(
-                    key: const ValueKey('cafe-focus-choose-notebook'),
-                    onPressed: widget.onChooseNotebook,
-                    style: TextButton.styleFrom(
-                      foregroundColor: _deskControlsInk,
-                      minimumSize: const Size(48, 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                    ),
-                    child: const Text(
-                      '노트 고르기',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 13),
-                    ),
-                  ),
-                ),
-              IconButton(
-                key: const ValueKey('cafe-focus-music'),
-                tooltip: _playing
-                    ? '음악 끄기 · ${_focusPlaylist[_trackIndex].title}'
-                    : '음악 켜기',
-                onPressed: _changing ? null : _toggle,
-                icon: Icon(
-                  _playing ? Icons.music_note : Icons.music_off_outlined,
-                ),
-                color: _deskControlsInk,
-              ),
-            ],
-          ),
-        ],
-      ),
-      if (_error != null)
-        Text(
-          _error!,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: _deskControlsInk, fontSize: 12),
+  Widget build(BuildContext context) {
+    const target = PaperLayout.minTarget;
+    const notebookWidth = 89.0;
+    const titleStyle = TextStyle(color: _deskControlsInk, fontSize: 17);
+    final back = IconButton(
+      key: ValueKey(widget.inCafe ? 'cafe-return-to-room' : 'open-bookshelf'),
+      tooltip: widget.inCafe ? '책상으로 돌아가기' : '책장',
+      onPressed: widget.onBack,
+      icon: const Icon(Icons.arrow_back),
+      color: _deskControlsInk,
+    );
+    final leadingActions = [
+      if (!widget.typing && !widget.inCafe)
+        IconButton(
+          key: const ValueKey('cafe-return-to-room'),
+          tooltip: '카페로 돌아가기',
+          onPressed: widget.onCafe,
+          icon: const Icon(Icons.local_cafe_outlined),
+          color: _deskControlsInk,
         ),
-    ],
-  );
+      if (!widget.typing && widget.onReview != null)
+        IconButton(
+          key: const ValueKey('cafe-focus-review'),
+          tooltip: '첫 문장 다시 보기',
+          onPressed: widget.onReview,
+          color: _deskControlsInk,
+          icon: const Icon(Icons.play_circle_outline),
+        ),
+    ];
+    final notebook = !widget.typing && widget.inCafe
+        ? TextButton(
+            key: const ValueKey('cafe-focus-choose-notebook'),
+            onPressed: widget.onChooseNotebook,
+            style: TextButton.styleFrom(
+              foregroundColor: _deskControlsInk,
+              minimumSize: const Size(target, target),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+            ),
+            child: const Text(
+              '노트 고르기',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 13),
+            ),
+          )
+        : null;
+    final music = IconButton(
+      key: const ValueKey('cafe-focus-music'),
+      tooltip: _playing
+          ? '음악 끄기 · ${_focusPlaylist[_trackIndex].title}'
+          : '음악 켜기',
+      onPressed: _changing ? null : _toggle,
+      icon: Icon(_playing ? Icons.music_note : Icons.music_off_outlined),
+      color: _deskControlsInk,
+    );
+    final title = Semantics(
+      header: true,
+      child: InkMarkedLabel(
+        color: _deskControlsInk,
+        emphasized: widget.editing,
+        child: Text(
+          widget.title,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: titleStyle,
+        ),
+      ),
+    );
+    final actionExtent = math.max(
+      target * (1 + leadingActions.length),
+      target + (notebook == null ? 0 : notebookWidth),
+    );
+    final inheritedStyle = DefaultTextStyle.of(context).style.merge(titleStyle);
+    final titleWidth = TextPainter.computeWidth(
+      text: TextSpan(
+        text: widget.title,
+        style: MediaQuery.boldTextOf(context)
+            ? inheritedStyle.copyWith(fontWeight: FontWeight.bold)
+            : inheritedStyle,
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+      maxLines: 1,
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // InkMarkedLabel reserves 12 logical pixels on each side.
+        final stackActions =
+            actionExtent > target &&
+            constraints.maxWidth < 2 * actionExtent + titleWidth + 24;
+        return Column(
+          key: const ValueKey('cafe-focus-header'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PaperHeaderRow(
+              actionExtent: stackActions ? target : actionExtent,
+              children: [
+                back,
+                if (!stackActions) ...leadingActions,
+                Expanded(child: title),
+                if (!stackActions && notebook != null)
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: notebookWidth),
+                    child: notebook,
+                  ),
+                music,
+              ],
+            ),
+            if (stackActions)
+              Wrap(
+                alignment: leadingActions.isEmpty
+                    ? WrapAlignment.end
+                    : WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (leadingActions.isNotEmpty) Wrap(children: leadingActions),
+                  if (notebook != null) notebook,
+                ],
+              ),
+            if (_error != null)
+              Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: _deskControlsInk, fontSize: 12),
+              ),
+          ],
+        );
+      },
+    );
+  }
 }
 
 class CafeFocusFooter extends StatelessWidget {

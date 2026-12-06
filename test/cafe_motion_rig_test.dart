@@ -61,6 +61,59 @@ void main() {
       }
     },
   );
+  test(
+    'Chest and hem turn separately while the head stays joined and steadier',
+    () {
+      const nape = CafePoint(0, .903, .004), up = CafePoint(0, 1, 0);
+      const across = CafePoint(1, 0, 0), hem = CafePoint(.12, .48, .07);
+      for (final character in CafeCharacter.values) {
+        var headRoll = 0.0, chestRoll = 0.0, twist = 0.0;
+        CafePoint? lastTilt;
+        for (var i = 0; i <= 120; i++) {
+          final rig = CafeAvatar(
+            eye: CafeCamera.entrance,
+            yaw: 0,
+            character: character,
+            stride: 1,
+            phase: i / 120 * 2 * math.pi,
+          ).skeleton;
+          expect(
+            (rig.headPoint(nape) - rig.torsoPoint(nape)).length,
+            lessThan(1e-9),
+          );
+          final tilt = rig.headNormal(up);
+          headRoll += tilt.x * tilt.x;
+          final chest = rig.torsoNormal(up);
+          chestRoll += chest.x * chest.x;
+          final waist = rig.clothNormal(hem, across);
+          twist = math.max(twist, (waist - rig.torsoNormal(across)).length);
+          if (lastTilt != null) {
+            expect((tilt - lastTilt).length, lessThan(.013));
+          }
+          lastTilt = tilt;
+        }
+        expect(twist, greaterThan(.075));
+        expect(headRoll, greaterThan(.001));
+        expect(headRoll, lessThan(chestRoll));
+        for (final y in [1.62, 1.18]) {
+          final rest = CafeAvatar(
+            eye: CafeCamera(position: CafePoint(0, y, 0)),
+            yaw: 0,
+            character: character,
+          ).skeleton;
+          expect(
+            (rest.headNormal(up) - rest.torsoNormal(up)).length,
+            lessThan(1e-9),
+          );
+          expect(
+            (rest.clothPoint(hem) - rest.torsoPoint(hem)).length,
+            lessThan(1e-9),
+          );
+        }
+      }
+    },
+  );
+
   test('A planted shoe holds its world position through a steady step', () {
     const revolution = 2 * math.pi;
     CafePoint ankle(double cycle) {

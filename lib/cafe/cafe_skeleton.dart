@@ -107,18 +107,21 @@ class CafeSkeleton {
       .103 * _stoneReach +
       .02 * math.sin(math.pi * fold) +
       .20 * (steps.left.z + steps.right.z) * (1 - fold) * (1 - seated);
+  late final _upper = CafeRecordedMotion.upperBody(_cycle);
+  late final _walkBend = (-.026 + .85 * _upper.pitch) * moving;
   late final bend =
       -.19 * desk -
       .58 * _stoneReach -
-      .12 * math.sin(math.pi * fold) -
-      (.030 + .008 * math.sin(2 * avatar.phase)) * moving;
+      .12 * math.sin(math.pi * fold) +
+      _walkBend;
   late final _bendCos = math.cos(bend), _bendSin = math.sin(bend);
   late final _pelvisCos = math.cos(_pelvicYaw),
       _pelvisSin = math.sin(_pelvicYaw);
-  late final _torsoYaw = -_pelvicYaw * .60 + avatar.turn.shoulderYaw * moving;
+  late final _torsoYaw =
+      _pelvicYaw + (.95 * _upper.twist + avatar.turn.shoulderYaw) * moving;
   late final _torsoCos = math.cos(_torsoYaw);
   late final _torsoSin = math.sin(_torsoYaw);
-  late final _leanRoll = -.72 * sway;
+  late final _leanRoll = .78 * _upper.roll * moving - .4 * sway;
   late final _rollCos = math.cos(_leanRoll), _rollSin = math.sin(_leanRoll);
   CafePoint _yaw(CafePoint p, double c, double s) =>
       CafePoint(p.x * c - p.z * s, p.y, p.x * s + p.z * c);
@@ -143,6 +146,57 @@ class CafeSkeleton {
   CafePoint torsoPoint(CafePoint p) =>
       torsoNormal(p - const CafePoint(0, .454, 0)) +
       CafePoint(sway, .454 + bob - drop, lean);
+  // The cardigan hem rests on the pelvis, while its shoulders follow the ribs.
+  // Only the walking twist is skinned. Reaching and seated poses share their
+  // original torso pivot and keep their hand targets.
+  double _hemWeight(double height) =>
+      moving * (1 - CafeBody.ease((height - .49) / .30));
+  CafePoint clothPoint(CafePoint p) {
+    final top = torsoPoint(p), weight = _hemWeight(p.y);
+    if (weight == 0) return top;
+    final waist =
+        pelvisNormal(p - const CafePoint(0, .454, 0)) +
+        CafePoint(sway, .454 + bob - drop, lean);
+    return CafePoint.lerp(top, waist, weight);
+  }
+
+  CafePoint clothNormal(CafePoint p, CafePoint n) {
+    final top = torsoNormal(n), weight = _hemWeight(p.y);
+    return weight == 0 ? top : CafePoint.lerp(top, pelvisNormal(n), weight);
+  }
+
+  // Pivot at the base of the skull. The head takes only part of the ribs'
+  // rotation and keeps the small measured nod and tilt of the walking clip.
+  static const _nape = CafePoint(0, .903, .004);
+  late final _neckYaw =
+      -.76 * _torsoYaw + avatar.turn.shoulderYaw * .30 * moving;
+  late final _neckRoll = .52 * _upper.headRoll * moving - .84 * _leanRoll;
+  late final _neckPitch = .58 * _upper.headPitch * moving - .78 * _walkBend;
+  late final _neckYawCos = math.cos(_neckYaw), _neckYawSin = math.sin(_neckYaw);
+  late final _neckRollCos = math.cos(_neckRoll),
+      _neckRollSin = math.sin(_neckRoll);
+  late final _neckPitchCos = math.cos(_neckPitch),
+      _neckPitchSin = math.sin(_neckPitch);
+  late final _neckOrigin = torsoPoint(_nape);
+  CafePoint headNormal(CafePoint p) {
+    if (moving == 0) return torsoNormal(p);
+    final x = p.x * _neckRollCos - p.y * _neckRollSin;
+    final y = p.x * _neckRollSin + p.y * _neckRollCos;
+    return torsoNormal(
+      _yaw(
+        CafePoint(
+          x,
+          y * _neckPitchCos - p.z * _neckPitchSin,
+          y * _neckPitchSin + p.z * _neckPitchCos,
+        ),
+        _neckYawCos,
+        _neckYawSin,
+      ),
+    );
+  }
+
+  CafePoint headPoint(CafePoint p) => _neckOrigin + headNormal(p - _nape);
+
   late final legs = [
     for (final side in [-1.0, 1.0]) _leg(side),
   ];

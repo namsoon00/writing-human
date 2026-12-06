@@ -80,7 +80,8 @@ CafePoint _joint(
 }
 
 class _AvatarMesh {
-  _AvatarMesh(this.at, this.normal);
+  _AvatarMesh(this.at, this.normal, {this.normalAt});
+  final CafePoint Function(CafePoint point, CafePoint normal)? normalAt;
   final CafePoint Function(CafePoint) at, normal;
   final faces = <CafeFace>[];
   void patch(
@@ -108,12 +109,18 @@ class _AvatarMesh {
         points.map(at).toList(),
         color,
         objectId: CafeAvatar.id,
+        doubleSided: part.startsWith('hair'),
         part: part,
         surface: (part.startsWith('linen') || part.startsWith('knit'))
             ? CafeSurface.cord
             : CafeSurface.plain,
         materialTint: color,
-        vertexNormals: normals.map((n) => normal(n).normalized).toList(),
+        vertexNormals: normalAt == null
+            ? normals.map((n) => normal(n).normalized).toList()
+            : [
+                for (var i = 0; i < points.length; i++)
+                  normalAt!(points[i], normals[i]).normalized,
+              ],
         vertexColors: shades,
         litVertexColors: shades != null,
         textureCoordinates: points

@@ -24,6 +24,20 @@ abstract final class CafeRecordedMotion {
   static double sway(double phase) => _sample(_walkSamples, phase, 0);
   static double bob(double phase) => _sample(_walkSamples, phase, 1);
   static double pelvis(double phase) => _sample(_walkSamples, phase, 2);
+  static ({
+    double twist,
+    double roll,
+    double pitch,
+    double headRoll,
+    double headPitch,
+  })
+  upperBody(double phase) => (
+    twist: _sample(_upperBodySamples, phase, 0),
+    roll: _sample(_upperBodySamples, phase, 1),
+    pitch: _sample(_upperBodySamples, phase, 2),
+    headRoll: _sample(_upperBodySamples, phase, 3),
+    headPitch: _sample(_upperBodySamples, phase, 4),
+  );
   static double wrist(double phase, double side) =>
       _sample(_walkSamples, phase, side < 0 ? 3 : 4);
   static int _footChannel(double side) => side < 0 ? 0 : 1;

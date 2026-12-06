@@ -116,7 +116,7 @@ void main() {
   }
 
   testWidgets(
-    'Restores actual reading and clears the bookmark to that view on back',
+    'Restores an open book and keeps a way back to it after closing',
     (tester) async {
       final library = _Library();
       library.room.checkpoint = const CafeCheckpoint(
@@ -137,6 +137,18 @@ void main() {
       }
       expect(library.room.checkpoint?.reading, isNull);
       expect(find.byType(CafeScreen), findsOneWidget);
+      expect(library.room.checkpoint?.recentReading?.key, 'seo-si');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      await enterCafe(tester, library);
+      expect(find.byType(CatalogFullWorkPage), findsNothing);
+      await tester.tap(find.byTooltip('공간 안내'));
+      await tester.pumpAndSettle();
+      final recent = find.text('읽던 책 · 서시');
+      await tester.ensureVisible(recent);
+      await tester.tap(recent);
+      await tester.pumpAndSettle();
+      expect(find.byType(CatalogFullWorkPage), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
     },

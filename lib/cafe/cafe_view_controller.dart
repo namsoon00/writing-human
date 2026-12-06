@@ -27,6 +27,7 @@ class CafeViewController extends ChangeNotifier {
     int deskInk = 0,
     CafeSpace space = const CafeSpace(),
     CafeSeason season = CafeSeason.summer,
+    int? dailyBookIndex,
   }) : camera = seat == null ? CafeCamera.entrance : CafeCamera.seated(seat),
        inCourtyard = seat == CafeSeat.garden,
        _space = space,
@@ -36,6 +37,7 @@ class CafeViewController extends ChangeNotifier {
          deskInk: deskInk,
          reducedDetail: reducedDetail,
          season: season,
+         dailyBookIndex: dailyBookIndex,
        ) {
     bodyYaw = camera.yaw;
     teaFilled = space.gardenTea;
@@ -537,6 +539,7 @@ class CafeViewController extends ChangeNotifier {
       deskInk: deskInk,
       reducedDetail: reducedDetail,
       season: season ?? _cafe.season,
+      dailyBookIndex: _cafe.dailyBookIndex,
     );
     final error = validate
         ? cafe.validateLayout() ?? cafe.linkedWorld.validateLayout()

@@ -32,12 +32,13 @@ class CafeGuide extends StatefulWidget {
     this.resumeTrail = false,
     required this.nearby,
     required this.deskActions,
+    this.reading = const [],
     required this.settings,
     this.onChoose,
   });
 
   final bool inCourtyard, barefoot, resumeTrail;
-  final List<CafeGuideAction> nearby, deskActions, settings;
+  final List<CafeGuideAction> nearby, deskActions, settings, reading;
   final ValueChanged<Object>? onChoose;
 
   @override
@@ -279,6 +280,10 @@ class _CafeGuideState extends State<CafeGuide> {
                       );
                     },
                   ),
+                  if (!_yard && widget.reading.isNotEmpty)
+                    _group('책 펼치기', [
+                      for (final action in widget.reading) _chip(action),
+                    ]),
                   if (nearby.isNotEmpty)
                     _group('손이 닿는 곳', [
                       for (final action

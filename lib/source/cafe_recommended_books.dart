@@ -48,6 +48,13 @@ final cafeRecommendedBooks = List<CafeRecommendedBook>.unmodifiable([
   CafeRecommendedBook('world-metamorphosis', '변신', '프란츠 카프카', 2),
 ]);
 
+/// Use the visitor's calendar date so a book stays on the desk all day.
+int cafeDailyBookIndex(DateTime date) {
+  final day = DateTime.utc(date.year, date.month, date.day);
+  return day.difference(DateTime.utc(2026)).inDays %
+      cafeRecommendedBooks.length;
+}
+
 int cafeRecommendedBookIndex(int row, int slot) => row * 4 + slot;
 
 final _booksByObject = {

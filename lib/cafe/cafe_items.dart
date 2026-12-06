@@ -200,6 +200,117 @@ extension _IndividualCafeItems on CafeWorld {
     );
   }
 
+  void _deskDailyBook(double z, Rect support, int index) {
+    const x = -3.478, width = .116, length = .155;
+    final pose = space.pose(CafeWorld.dailyBookId);
+    Rect bounds(double side) =>
+        Rect.fromCenter(center: Offset(x, side), width: width, height: length);
+    // Do not cover a prop someone already left in this part of the desk.
+    final side = pose.x != 0 || pose.z != 0 || pose.turn != 0
+        ? z - .123
+        : [-.123, -.31, .32, -.49, .50]
+              .map((offset) => z + offset)
+              .where(
+                (side) => !objects.values.any(
+                  (item) =>
+                      item.parent == _buildingObject &&
+                      item.kind == CafeObjectKind.prop &&
+                      item.footprint?.overlaps(bounds(side)) == true,
+                ),
+              )
+              .firstOrNull;
+    if (side == null) return;
+    final title = CafeSignAtlas.bookLabel(index).deflate(2);
+    final defaultFinish = index % 3;
+    final color = const [
+      Color(0xff476052),
+      Color(0xff734e45),
+      Color(0xff4e5c6c),
+    ][space.finish(CafeWorld.dailyBookId, fallback: defaultFinish)];
+    _object(
+      CafeWorld.dailyBookId,
+      '오늘의 한 권',
+      CafeObjectKind.prop,
+      CafePoint(x, .762, side),
+      () {
+        final start = faces.length;
+        box(
+          x,
+          .758,
+          side,
+          width,
+          .009,
+          length,
+          color,
+          surface: CafeSurface.cord,
+        );
+        box(x, .777, side, .106, .028, .146, CafeWorld.cream);
+        box(
+          x,
+          .797,
+          side,
+          width,
+          .009,
+          length,
+          color,
+          surface: CafeSurface.cord,
+        );
+        box(
+          x,
+          .779,
+          side - .074,
+          width,
+          .043,
+          .008,
+          color,
+          surface: CafeSurface.cord,
+        );
+        box(
+          x + .050,
+          .767,
+          side + .019,
+          .028,
+          .003,
+          .010,
+          const Color(0xffa76b45),
+        );
+        for (final face in faces.skip(start)) {
+          if (face.surface == CafeSurface.cord) face.materialTint = color;
+        }
+        if (space.state(CafeWorld.dailyBookId)) {
+          faces.add(
+            CafeFace(
+              [
+                CafePoint(x + .033, .802, side + .063),
+                CafePoint(x + .033, .802, side - .053),
+                CafePoint(x - .032, .802, side - .053),
+                CafePoint(x - .032, .802, side + .063),
+              ],
+              CafeWorld.cream,
+              sign: true,
+              textureCoordinates: [
+                for (final p in [
+                  title.bottomLeft,
+                  title.bottomRight,
+                  title.topRight,
+                  title.topLeft,
+                ])
+                  Offset(
+                    p.dx / CafeSignAtlas.width,
+                    p.dy / CafeSignAtlas.height,
+                  ),
+              ],
+            ),
+          );
+        }
+      },
+      type: CafeItemType.volume,
+      defaultFinish: defaultFinish,
+      support: support,
+      footprint: bounds(side),
+    );
+  }
+
   void _pencilItem(
     String id,
     String label,

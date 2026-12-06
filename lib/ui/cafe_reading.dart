@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../data/model.dart';
 import '../source/original_scene.dart';
@@ -25,6 +26,20 @@ PageRoute<T> cafeReadingRoute<T>(
       ? child
       : FadeTransition(opacity: animation, child: child),
 );
+
+Future<void> copyCafeReadingLink(BuildContext context, Uri url) async {
+  String message;
+  try {
+    await Clipboard.setData(ClipboardData(text: url.toString()));
+    message = '링크를 복사했어요.';
+  } on Object {
+    message = '링크를 복사하지 못했어요. 다시 눌러 주세요.';
+  }
+  if (!context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
+  messenger.hideCurrentSnackBar();
+  messenger.showSnackBar(SnackBar(content: Text(message)));
+}
 
 /// A book on the same table as the writer, with the live room visible around it.
 class CafeReadingTable extends StatelessWidget {

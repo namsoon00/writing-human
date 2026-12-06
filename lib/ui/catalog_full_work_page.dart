@@ -27,6 +27,7 @@ class CatalogFullWorkPage extends StatefulWidget {
     this.bookmarks = const CatalogBookmarkStore(),
     this.onCollect,
     this.onTranscribe,
+    this.onPlaceOnDesk,
     this.allowUnderline = false,
     this.collectLabel = '원문만 담기',
     this.backLabel = '읽던 대목으로 돌아가기',
@@ -43,7 +44,8 @@ class CatalogFullWorkPage extends StatefulWidget {
   final Widget Function(bool enabled)? editionControls;
   final CatalogBookmarkStore bookmarks;
   final Future<bool?> Function(String text, String citation)? onCollect,
-      onTranscribe;
+      onTranscribe,
+      onPlaceOnDesk;
 
   @override
   State<CatalogFullWorkPage> createState() => _CatalogFullWorkPageState();
@@ -109,6 +111,8 @@ class _CatalogEditionReaderState extends State<CatalogEditionReader> {
     );
   }
 }
+
+enum _PassageAction { collect, transcribe, placeOnDesk }
 
 typedef _SelectedExcerpt = ({String text, PencilMark mark});
 
@@ -421,11 +425,15 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
   Future<void> _collect(
     FullWorkChapter chapter,
     _SelectedExcerpt excerpt, {
-    bool transcribe = false,
+    _PassageAction action = _PassageAction.collect,
   }) async {
-    final save = transcribe ? widget.onTranscribe : widget.onCollect;
+    final save = switch (action) {
+      _PassageAction.collect => widget.onCollect,
+      _PassageAction.transcribe => widget.onTranscribe,
+      _PassageAction.placeOnDesk => widget.onPlaceOnDesk,
+    };
     final savesOriginal =
-        !transcribe &&
+        action == _PassageAction.collect &&
         (widget.collectLabel == '원문 담기' || widget.collectLabel == '원문만 담기');
     if (_saving || save == null || excerpt.text.isEmpty) return;
     _cancelStroke();
@@ -470,16 +478,30 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
       FocusScope.of(context).unfocus();
     } else {
       _notify(
-        transcribe ? '필사를 열지 못했어요.' : '원문을 담지 못했어요.',
+        switch (action) {
+          _PassageAction.collect => '원문을 담지 못했어요.',
+          _PassageAction.transcribe => '필사를 열지 못했어요.',
+          _PassageAction.placeOnDesk => '책상에 펼치지 못했어요.',
+        },
         action: SnackBarAction(
-          label: transcribe ? '다시 열기' : '다시 담기',
-          onPressed: () => _collect(chapter, excerpt, transcribe: transcribe),
+          label: switch (action) {
+            _PassageAction.collect => '다시 담기',
+            _PassageAction.transcribe => '다시 열기',
+            _PassageAction.placeOnDesk => '다시 펼치기',
+          },
+          onPressed: () => _collect(chapter, excerpt, action: action),
         ),
       );
     }
   }
 
+  bool get _atCafe => widget.cafeCover != null || widget.showCafeRoom;
+
   Future<void> _openSource(Uri url) async {
+    if (_atCafe) {
+      await copyCafeReadingLink(context, url);
+      return;
+    }
     try {
       if (await launchUrl(url, mode: LaunchMode.externalApplication)) return;
     } on Exception {
@@ -609,6 +631,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
   ) {
     final total = layout.pages.length;
     final collectable = widget.onCollect != null;
+    final canPlace = widget.onPlaceOnDesk != null;
     return PaperActionFooter(
       child: SizedBox(
         height: controlsHeight,
@@ -673,7 +696,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                             ),
                             child: const Text('복사', maxLines: 1),
                           ),
-                        if (collectable)
+                        if (collectable && !canPlace)
                           Flexible(
                             child: TextButton(
                               onPressed: _saving
@@ -696,6 +719,31 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                               ),
                             ),
                           ),
+                        if (canPlace)
+                          Flexible(
+                            flex: 2,
+                            child: TextButton(
+                              onPressed: _saving
+                                  ? null
+                                  : () => unawaited(
+                                      _collect(
+                                        chapter,
+                                        selected,
+                                        action: _PassageAction.placeOnDesk,
+                                      ),
+                                    ),
+                              style: TextButton.styleFrom(
+                                backgroundColor: panelSelectedColor(paper),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                              ),
+                              child: const Text(
+                                '책상에 펼치기',
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ),
                         if (widget.onTranscribe != null) ...[
                           Flexible(
                             child: TextButton(
@@ -705,11 +753,13 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                                       _collect(
                                         chapter,
                                         selected,
-                                        transcribe: true,
+                                        action: _PassageAction.transcribe,
                                       ),
                                     ),
                               style: TextButton.styleFrom(
-                                backgroundColor: panelSelectedColor(paper),
+                                backgroundColor: canPlace
+                                    ? null
+                                    : panelSelectedColor(paper),
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 6,
                                 ),
@@ -724,6 +774,12 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                             tooltip: '구절 더 보기',
                             enabled: !_saving,
                             itemBuilder: (_) => [
+                              if (canPlace && collectable)
+                                PopupMenuItem(
+                                  onTap: () =>
+                                      unawaited(_collect(chapter, selected)),
+                                  child: Text(widget.collectLabel),
+                                ),
                               PopupMenuItem(
                                 onTap: () => unawaited(_copy(selected.text)),
                                 child: const Text('복사'),
@@ -926,17 +982,17 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
             children: [
               TextButton(
                 onPressed: () => _openSource(widget.work.source),
-                child: const Text('출처 열기'),
+                child: Text(_atCafe ? '출처 링크 복사' : '출처 열기'),
               ),
               for (final (label, source) in widget.work.otherVolumes)
                 TextButton(
                   onPressed: () => _openSource(source),
-                  child: Text(label),
+                  child: Text(_atCafe ? '$label 링크 복사' : label),
                 ),
               if (widget.work.license case final license?)
                 TextButton(
                   onPressed: () => _openSource(license),
-                  child: const Text('라이선스 보기'),
+                  child: Text(_atCafe ? '라이선스 링크 복사' : '라이선스 보기'),
                 ),
             ],
           ),

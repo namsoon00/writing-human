@@ -46,6 +46,7 @@ class CafeScene extends StatefulWidget {
     this.moment,
     this.clock = DateTime.now,
     this.deskSource,
+    this.deskDailyTitle,
     this.deskWriting = '',
     this.deskAction,
     this.onReadDeskSource,
@@ -62,6 +63,7 @@ class CafeScene extends StatefulWidget {
   final DateTime? moment;
   final DateTime Function() clock;
   final ({String title, String text, String citation})? deskSource;
+  final String? deskDailyTitle;
   final String deskWriting;
   final Widget? deskAction;
   final VoidCallback? onReadDeskSource;
@@ -1037,7 +1039,8 @@ class _CafeSceneState extends State<CafeScene>
   List<Widget> _itemEdgeSemantics(List<CafeItemEdge> edges) => [
     for (final edge in edges)
       if (edge.action case final String id
-          when id != 'ritual.window.today' || widget.deskSource == null)
+          when (id != 'ritual.window.today' || widget.deskSource == null) &&
+              (id != CafeWorld.dailyBookId || widget.deskDailyTitle == null))
         Positioned(
           left: edge.anchor.dx - 20,
           top: edge.anchor.dy - 20,
@@ -1126,6 +1129,38 @@ class _CafeSceneState extends State<CafeScene>
       top: (edge.$2 + 12).clamp(math.min(110.0, maxTop), maxTop),
       width: width,
       child: child,
+    );
+  }
+
+  Widget _dailyBookLabel(CafeItemEdge edge, Size size, String title) {
+    final width = math.min(150.0, size.width - 16);
+    final maxTop = math.max(0.0, size.height - 50);
+    return Positioned(
+      left: (edge.anchor.dx - width / 2).clamp(8.0, size.width - width - 8),
+      top: (edge.bounds.top - 47).clamp(0.0, maxTop),
+      width: width,
+      child: Center(
+        child: Tooltip(
+          message: title,
+          excludeFromSemantics: true,
+          child: TextButton(
+            key: const ValueKey('cafe-daily-book'),
+            onPressed: () => _activateItem(CafeWorld.dailyBookId),
+            style: TextButton.styleFrom(
+              backgroundColor: const Color(0xeefaf5eb),
+              foregroundColor: brandInk,
+              shape: const StadiumBorder(),
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 5),
+              minimumSize: const Size(48, 48),
+            ),
+            child: Text(
+              '오늘의 한 권',
+              semanticsLabel: '오늘의 한 권 · $title',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1601,6 +1636,10 @@ class _CafeSceneState extends State<CafeScene>
                 pulse: true,
               ),
             ..._itemEdgeSemantics(visibleEdges),
+            if (widget.deskDailyTitle case final title?)
+              for (final edge in visibleEdges)
+                if (edge.action == CafeWorld.dailyBookId)
+                  _dailyBookLabel(edge, size, title),
             ...markers,
             if (widget.deskAction case final action?)
               _deskButton(size, camera, action),

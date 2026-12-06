@@ -8,6 +8,8 @@ import 'package:writing_human/cafe/cafe_home.dart';
 import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_space.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
+import 'package:writing_human/cafe/cafe_world.dart';
+import 'package:writing_human/ui/cafe_reading.dart';
 import 'package:writing_human/data/demo_store.dart';
 import 'package:writing_human/data/library_controller.dart';
 import 'package:writing_human/data/model.dart';
@@ -114,6 +116,91 @@ void main() {
     addTearDown(dispatcher.clearAccessibilityFeaturesTestValue);
   });
 
+  testWidgets(
+    'The window book stays in the cafe and a passage opens on the table',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      String? copied;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      var writes = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CafeScreen(
+              books: const [],
+              initialSeat: CafeSeat.window,
+              moment: DateTime(2026),
+              preparedOriginal: (
+                title: '오늘의 문장',
+                text: '원래 펼친 원문',
+                citation: '',
+              ),
+              onWrite: (_, _) async {
+                writes++;
+                return true;
+              },
+              onTranscribe: (_, _, _) async {
+                writes++;
+                return true;
+              },
+              onSavePassage: (_, _, _) async => true,
+              onLeave: () {},
+              onRetry: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final cafe = find.byType(CafeScene);
+      final scene = tester.widget<CafeScene>(cafe).controller;
+      final before = scene.viewCamera;
+      final world = scene.world;
+      final book = world.objects[CafeWorld.dailyBookId]!;
+      expect(world.validateLayout(), isNull);
+      expect(book.parent, 'desk.window.table');
+      final today = find.byKey(const ValueKey('cafe-daily-book'));
+      expect(today, findsOneWidget);
+      await tester.tap(today);
+      await _waitForRecommendedBook(tester);
+      expect(find.text('서시'), findsOneWidget);
+      expect(
+        tester.widget<CafeReadingTable>(find.byType(CafeReadingTable)).showRoom,
+        isTrue,
+      );
+      await tester.tap(find.byTooltip('판본과 출처'));
+      await tester.pumpAndSettle();
+      expect(find.text('출처 열기'), findsNothing);
+      await tester.tap(find.text('출처 링크 복사'));
+      await tester.pumpAndSettle();
+      expect(copied, contains('wikisource.org'));
+      await tester.tap(find.byTooltip('판본과 출처'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('구절 긋기'));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('책상에 펼치기'));
+      await tester.pumpAndSettle();
+      final resumed = tester.widget<CafeScene>(cafe);
+      expect(resumed.controller.viewCamera, same(before));
+      expect(resumed.deskSource?.text, startsWith('죽는 날까지'));
+      expect(writes, 0);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('Bring a marked passage from a recommended book to the desk', (
     tester,
   ) async {
@@ -150,6 +237,8 @@ void main() {
     await tester.tap(find.text('구절 긋기'));
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('구절 더 보기'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('원문 담기'));
     await tester.pumpAndSettle();

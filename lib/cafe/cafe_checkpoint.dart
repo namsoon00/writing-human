@@ -27,6 +27,7 @@ class CafeCheckpoint {
     this.source,
     this.notebook,
     this.reading,
+    this.recentReading,
     this.deskReader = false,
   });
 
@@ -39,7 +40,7 @@ class CafeCheckpoint {
   final int? trail;
   final CafeSentence? source;
   final CafeNotebookVisit? notebook;
-  final CafeReadingVisit? reading;
+  final CafeReadingVisit? reading, recentReading;
 
   String encode() => jsonEncode({
     'version': 1,
@@ -65,8 +66,8 @@ class CafeCheckpoint {
         if (note.pageId != null) 'page': note.pageId,
         if (note.source != null) 'source': _sentenceJson(note.source!),
       },
-    if (reading case final book?)
-      'reading': {'key': book.key, 'original': book.original},
+    if (reading case final book?) 'reading': _readingJson(book),
+    if (recentReading case final book?) 'recentReading': _readingJson(book),
     if (deskReader) 'deskReader': true,
   });
 
@@ -91,10 +92,8 @@ class CafeCheckpoint {
     }
     double angle(double value) => (value + math.pi) % (2 * math.pi) - math.pi;
     final note = data['notebook'];
-    final book = data['reading'];
     final trail = data['trail'];
     final bookId = note is Map ? _identifier(note['book']) : null;
-    final readingKey = book is Map ? _identifier(book['key']) : null;
     return CafeCheckpoint(
       camera: CafeCamera(
         position: CafePoint(x, y, z),
@@ -126,11 +125,21 @@ class CafeCheckpoint {
               source: _readSentence(note['source']),
             )
           : null,
-      reading: book is Map && readingKey != null
-          ? (key: readingKey, original: book['original'] == true)
-          : null,
+      reading: _readBook(data['reading']),
+      recentReading: _readBook(data['recentReading']),
       deskReader: data['deskReader'] == true,
     );
+  }
+
+  static Map<String, Object> _readingJson(CafeReadingVisit book) => {
+    'key': book.key,
+    'original': book.original,
+  };
+
+  static CafeReadingVisit? _readBook(Object? value) {
+    if (value is! Map) return null;
+    final key = _identifier(value['key']);
+    return key == null ? null : (key: key, original: value['original'] == true);
   }
 
   static String? _identifier(Object? value) =>

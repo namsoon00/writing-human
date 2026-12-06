@@ -173,6 +173,8 @@ class CafeWorld {
   static const stoneLanternId = 'lamp.yard.stone';
   static const stoneStackId = 'garden.stoneStack';
   static const stonePagodaId = 'garden.pagoda';
+  static const dailyBookId = 'desk.window.dailyBook';
+  final int? dailyBookIndex;
   CafeWorld({
     this.courtyard = false,
     this.space = const CafeSpace(),
@@ -180,6 +182,7 @@ class CafeWorld {
     this.deskInk = 0,
     this.reducedDetail = false,
     this.season = CafeSeason.summer,
+    this.dailyBookIndex,
   }) {
     _buildRoom();
     linkedWorld = CafeWorld._room(
@@ -189,6 +192,7 @@ class CafeWorld {
       deskInk,
       reducedDetail,
       season,
+      dailyBookIndex,
     );
     linkedWorld.linkedWorld = this;
   }
@@ -199,6 +203,7 @@ class CafeWorld {
     this.deskInk,
     this.reducedDetail,
     this.season,
+    this.dailyBookIndex,
   ) {
     _buildRoom();
   }
@@ -1776,6 +1781,9 @@ class CafeWorld {
             );
             if (seat == CafeSeat.window) {
               _deskSourceBook(z, support);
+              if (dailyBookIndex case final index?) {
+                _deskDailyBook(z, support, index);
+              }
             }
           });
           _target = CafeTarget.forSeat(seat);

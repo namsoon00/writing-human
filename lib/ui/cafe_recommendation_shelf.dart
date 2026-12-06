@@ -10,11 +10,12 @@ import 'paper.dart';
 import 'paper_panel.dart';
 import 'source_search.dart' show CatalogTranscription;
 
-Future<CafeSentence?> openCafeRecommendedBook(
+typedef CafeBookChoice = ({CafeSentence sentence, bool write});
+
+Future<CafeBookChoice?> openCafeRecommendedBook(
   BuildContext context,
   CafeRecommendedBook book, {
   required String backLabel,
-  bool showRoom = false,
   CatalogTranscription? onSavePassage,
   ValueChanged<CafeReadingVisit?>? onReading,
   bool preferOriginal = false,
@@ -27,15 +28,25 @@ Future<CafeSentence?> openCafeRecommendedBook(
     key: book.key,
     original: original != null && work.bookmarkKey == original.bookmarkKey,
   ));
-  final route = cafeReadingRoute<CafeSentence>((readerContext) {
-    Future<bool?> openAtDesk(String text, String citation) async {
+  final route = cafeReadingRoute<CafeBookChoice>((readerContext) {
+    Future<bool?> openAtDesk(
+      String text,
+      String citation, {
+      required bool write,
+    }) async {
       if (!readerContext.mounted ||
           ModalRoute.isCurrentOf(readerContext) != true) {
         return null;
       }
-      Navigator.of(
-        readerContext,
-      ).pop(CafeSentence(book.key, book.title, text, sourceCitation: citation));
+      Navigator.of(readerContext).pop((
+        sentence: CafeSentence(
+          book.key,
+          book.title,
+          text,
+          sourceCitation: citation,
+        ),
+        write: write,
+      ));
       return true;
     }
 
@@ -46,11 +57,18 @@ Future<CafeSentence?> openCafeRecommendedBook(
           work: work,
           editionControls: controls,
           cafeCover: book.cover,
-          showCafeRoom: showRoom,
+          showCafeRoom: true,
           backLabel: backLabel,
           collectLabel: onSavePassage == null ? '책상에 펼치기' : '원문 담기',
-          onCollect: onSavePassage ?? openAtDesk,
-          onTranscribe: onSavePassage == null ? null : openAtDesk,
+          onCollect:
+              onSavePassage ??
+              (text, citation) => openAtDesk(text, citation, write: false),
+          onTranscribe: onSavePassage == null
+              ? null
+              : (text, citation) => openAtDesk(text, citation, write: true),
+          onPlaceOnDesk: onSavePassage == null
+              ? null
+              : (text, citation) => openAtDesk(text, citation, write: false),
         );
     if (alternate == null || alternate.bookmarkKey == initial.bookmarkKey) {
       return reader(initial);
@@ -61,7 +79,7 @@ Future<CafeSentence?> openCafeRecommendedBook(
       reader: reader,
       onEditionChanged: remember,
     );
-  }, showRoom: showRoom);
+  }, showRoom: true);
   remember(initial);
   try {
     final chosen = await Navigator.of(context).push(route);
@@ -72,16 +90,17 @@ Future<CafeSentence?> openCafeRecommendedBook(
   }
 }
 
-Future<CafeSentence?> showCafeRecommendationShelf(
+Future<CafeBookChoice?> showCafeRecommendationShelf(
   BuildContext context, {
   CatalogTranscription? onSavePassage,
   ValueChanged<CafeReadingVisit?>? onReading,
 }) async {
-  final route = paperPanelRoute<CafeSentence>(
+  final route = cafeReadingRoute<CafeBookChoice>(
     (_) => _CafeRecommendationShelf(
       onSavePassage: onSavePassage,
       onReading: onReading,
     ),
+    showRoom: true,
   );
   final chosen = await Navigator.of(context).push(route);
   await route.completed;
@@ -111,10 +130,15 @@ class _CafeRecommendationShelf extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PaperPanel(
-    header: const PaperPanelHeader(
-      '추천 서가',
-      backLabel: '카페로 돌아가기',
-      allowWritingReturn: false,
+    color: Colors.transparent,
+    grainOpacity: 0,
+    header: const ColoredBox(
+      color: Color(0xfff6edde),
+      child: PaperPanelHeader(
+        '추천 서가',
+        backLabel: '카페로 돌아가기',
+        allowWritingReturn: false,
+      ),
     ),
     child: DecoratedBox(
       decoration: const BoxDecoration(

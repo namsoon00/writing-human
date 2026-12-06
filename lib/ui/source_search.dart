@@ -655,6 +655,7 @@ class _SourceSearchState extends State<_SourceSearch> {
         editionControls: controls,
         allowUnderline: widget.readOnlyShelf,
         cafeCover: widget.forDesk ? 1 : null,
+        showCafeRoom: widget.showCafeRoom,
         backLabel: widget.readOnlyShelf ? '작품' : '읽던 대목으로 돌아가기',
         onCollect: widget.readOnlyShelf
             ? widget.onShelfPassage
@@ -678,7 +679,10 @@ class _SourceSearchState extends State<_SourceSearch> {
     }
 
     final route = widget.forDesk
-        ? cafeReadingRoute<SourceSearchChoice>(buildReader, showRoom: false)
+        ? cafeReadingRoute<SourceSearchChoice>(
+            buildReader,
+            showRoom: widget.showCafeRoom,
+          )
         : paperPanelRoute<SourceSearchChoice>(
             buildReader,
             color: originalPanelColor,
@@ -701,7 +705,7 @@ class _SourceSearchState extends State<_SourceSearch> {
 
   Widget _outsideFullTextButton(Uri url) => TextButton(
     onPressed: _importing ? null : () => _openEditionLink(url),
-    child: const Text('공유마당에서 전문 보기'),
+    child: Text(widget.forDesk ? '전문 링크 복사' : '공유마당에서 전문 보기'),
   );
 
   Widget _novelReading(
@@ -920,17 +924,17 @@ class _SourceSearchState extends State<_SourceSearch> {
       Text(novel.author, style: const TextStyle(color: muted)),
       const SizedBox(height: 16),
       CatalogWorkRow(
-        title: '프랑스어 원문 미리 읽기',
+        title: widget.forDesk ? '프랑스어 원문 링크 복사' : '프랑스어 원문 미리 읽기',
         subtitle: '갈리마르 전자책 · Google Books',
         onTap: () => _openEditionLink(_littlePrinceEdition),
       ),
       CatalogWorkRow(
-        title: '프랑스어 원고와 삽화',
+        title: widget.forDesk ? '프랑스어 원고와 삽화 링크 복사' : '프랑스어 원고와 삽화',
         subtitle: '모건 도서관 · 작가가 남긴 초고와 그림',
         onTap: () => _openEditionLink(_littlePrinceManuscript),
       ),
       CatalogWorkRow(
-        title: '한국어판 소장 정보',
+        title: widget.forDesk ? '한국어판 소장 정보 링크 복사' : '한국어판 소장 정보',
         subtitle: '국립중앙도서관 · 황현산 옮김',
         onTap: () => _openEditionLink(_littlePrinceKoreanEdition),
       ),
@@ -1081,6 +1085,10 @@ class _SourceSearchState extends State<_SourceSearch> {
   Future<void> _openEdition(WikisourceWork work) => _openEditionLink(work.url);
 
   Future<void> _openEditionLink(Uri url) async {
+    if (widget.forDesk) {
+      await copyCafeReadingLink(context, url);
+      return;
+    }
     var opened = false;
     try {
       opened = await launchUrl(url, mode: LaunchMode.externalApplication);
@@ -1135,8 +1143,13 @@ class _SourceSearchState extends State<_SourceSearch> {
                   alignment: AlignmentDirectional.centerStart,
                   child: TextButton.icon(
                     onPressed: _importing ? null : () => _openEdition(work),
-                    icon: const Icon(CupertinoIcons.arrow_up_right, size: 14),
-                    label: const Text('판본과 출처'),
+                    icon: Icon(
+                      widget.forDesk
+                          ? Icons.link
+                          : CupertinoIcons.arrow_up_right,
+                      size: 14,
+                    ),
+                    label: Text(widget.forDesk ? '출처 링크 복사' : '판본과 출처'),
                   ),
                 ),
               ),

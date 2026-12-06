@@ -798,6 +798,8 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             ? TranscriptionGuidePainter(
                 comparison: _comparison!,
                 startOffset: start,
+                startsAtManualPosition:
+                    point != null && point == active?.resume,
                 controller: text,
                 scroll: scroll,
                 fieldKey: fieldRenderKey,

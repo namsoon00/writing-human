@@ -9,6 +9,7 @@ class TranscriptionGuidePainter extends CustomPainter {
   TranscriptionGuidePainter({
     required this.comparison,
     this.startOffset = 0,
+    this.startsAtManualPosition = false,
     required this.controller,
     required this.scroll,
     required this.fieldKey,
@@ -17,8 +18,11 @@ class TranscriptionGuidePainter extends CustomPainter {
     required this.layout,
   }) : super(repaint: Listenable.merge([controller, scroll]));
 
+  static final _leadingLineBreak = RegExp(r'^[ \t]*\r?\n');
+
   final TranscriptionComparison comparison;
   final int startOffset;
+  final bool startsAtManualPosition;
   final TextEditingController controller;
   final ScrollController scroll;
   final GlobalKey fieldKey;
@@ -70,12 +74,20 @@ class TranscriptionGuidePainter extends CustomPainter {
                 ? caret.dx
                 : width - caret.dx)
             .clamp(0.0, width);
+    // A manual jump marks a new passage in the guide until writing resumes.
+    final atManualBreak =
+        startsAtManualPosition &&
+        startOffset == value.text.length &&
+        value.text.isNotEmpty &&
+        !value.text.endsWith('\n') &&
+        occupied > 0 &&
+        !_leadingLineBreak.hasMatch(remainder);
     layout
       ..text = TextSpan(
         style: style,
         children: [
           if (occupied > 0) const WidgetSpan(child: SizedBox.shrink()),
-          TextSpan(text: remainder),
+          TextSpan(text: atManualBreak ? '\n$remainder' : remainder),
         ],
       )
       ..textDirection = editable.textDirection
@@ -116,6 +128,7 @@ class TranscriptionGuidePainter extends CustomPainter {
   bool shouldRepaint(TranscriptionGuidePainter oldDelegate) =>
       comparison != oldDelegate.comparison ||
       startOffset != oldDelegate.startOffset ||
+      startsAtManualPosition != oldDelegate.startsAtManualPosition ||
       style != oldDelegate.style ||
       controller != oldDelegate.controller ||
       scroll != oldDelegate.scroll ||

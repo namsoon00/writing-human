@@ -3309,11 +3309,11 @@ void main() {
   testWidgets(
     'A manual original position returns to the same cursor and survives retry',
     (tester) async {
-      const written = '첫 문장.\n';
+      const written = '첫 문장.';
       const target = '반복해서 나타나는 문장.\n마지막 대목.';
       const original = RegisteredOriginal(
         'o',
-        '$written반복해서 나타나는 문장.\n앞쪽 장면.\n$target',
+        '$written\n반복해서 나타나는 문장.\n앞쪽 장면.\n$target',
       );
       final store = MemoryStore()
         ..data = Library(
@@ -3378,13 +3378,41 @@ void main() {
         writing: written.length,
         source: original.text.lastIndexOf(target),
       ));
+      String paintedGuide() {
+        final paint = tester.widget<CustomPaint>(transcriptionGuide);
+        final painter = paint.painter! as TranscriptionGuidePainter;
+        return painter.layout.text!.toPlainText(includePlaceholders: false);
+      }
+
       expect(remainingInline(tester), target);
+      expect(paintedGuide(), '\n$target');
+      final body = tester.widget<TextField>(bodyField).controller!;
+      expect(body.text, written);
+      expect(
+        body.selection,
+        const TextSelection.collapsed(offset: written.length),
+      );
       await tester.tap(place);
       await tester.pumpAndSettle();
       expect(
         tester.widget<SourceReading>(reading).match?.start,
         original.text.lastIndexOf(target),
       );
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      store.data = Library.decode(store.data.encode());
+      await open(tester, store, FakeIntake());
+      expect(paintedGuide(), '\n$target');
+      expect(tester.widget<TextField>(bodyField).controller!.text, written);
+
+      const firstWord = '반복해서';
+      await tester.enterText(bodyField, '$written$firstWord');
+      await tester.pumpAndSettle();
+      final remainder = target.substring(firstWord.length);
+      expect(remainingInline(tester), remainder);
+      expect(paintedGuide(), remainder);
+      expect(store.data.activePage!.text, '$written$firstWord');
     },
   );
 

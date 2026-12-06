@@ -201,14 +201,14 @@ extension _IndividualCafeItems on CafeWorld {
   }
 
   void _deskDailyBook(double z, Rect support, int index) {
-    const x = -3.478, width = .116, length = .155;
+    const x = -3.490, width = .116, length = .155;
     final pose = space.pose(CafeWorld.dailyBookId);
     Rect bounds(double side) =>
         Rect.fromCenter(center: Offset(x, side), width: width, height: length);
     // Do not cover a prop someone already left in this part of the desk.
     final side = pose.x != 0 || pose.z != 0 || pose.turn != 0
-        ? z - .123
-        : [-.123, -.31, .32, -.49, .50]
+        ? z - .084
+        : [-.084, -.31, .32, -.49, .50]
               .map((offset) => z + offset)
               .where(
                 (side) => !objects.values.any(

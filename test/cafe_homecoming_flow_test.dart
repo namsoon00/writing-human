@@ -172,6 +172,10 @@ void main() {
       expect(book.parent, 'desk.window.table');
       final today = find.byKey(const ValueKey('cafe-daily-book'));
       expect(today, findsOneWidget);
+      expect(
+        tester.getRect(today).overlaps(tester.getRect(find.byKey(_beginKey))),
+        isFalse,
+      );
       await tester.tap(today);
       await _waitForRecommendedBook(tester);
       expect(find.text('서시'), findsOneWidget);

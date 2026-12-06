@@ -1094,7 +1094,10 @@ class _CafeSceneState extends State<CafeScene>
     }
   }
 
-  Widget _deskButton(Size size, CafeCamera camera, Widget child) {
+  ({double left, double top, double width}) _deskButtonPlacement(
+    Size size,
+    CafeCamera camera,
+  ) {
     final desk = widget.controller.world.objects['desk.window.book']!;
     final across = CafePoint(math.cos(desk.yaw), 0, math.sin(desk.yaw));
     final depth = CafePoint(math.sin(desk.yaw), 0, -math.cos(desk.yaw));
@@ -1124,17 +1127,36 @@ class _CafeSceneState extends State<CafeScene>
             corners.map((p) => p.dy).reduce(math.max),
           )
         : (size.width - safe.right - 12, maxTop - 12);
-    return Positioned(
+    return (
       left: (edge.$1 - width).clamp(8.0, maxLeft),
       top: (edge.$2 + 12).clamp(math.min(110.0, maxTop), maxTop),
       width: width,
+    );
+  }
+
+  Widget _deskButton(Size size, CafeCamera camera, Widget child) {
+    final placement = _deskButtonPlacement(size, camera);
+    return Positioned(
+      left: placement.left,
+      top: placement.top,
+      width: placement.width,
       child: child,
     );
   }
 
-  Widget _dailyBookLabel(CafeItemEdge edge, Size size, String title) {
+  Widget _dailyBookLabel(
+    CafeItemEdge edge,
+    Size size,
+    CafeCamera camera,
+    String title,
+  ) {
     final width = math.min(150.0, size.width - 16);
-    final maxTop = math.max(0.0, size.height - 50);
+    final maxTop = math.max(
+      0.0,
+      widget.deskAction == null
+          ? size.height - 50.0
+          : _deskButtonPlacement(size, camera).top - 52.0,
+    );
     return Positioned(
       left: (edge.anchor.dx - width / 2).clamp(8.0, size.width - width - 8),
       top: (edge.bounds.top - 47).clamp(0.0, maxTop),
@@ -1639,7 +1661,7 @@ class _CafeSceneState extends State<CafeScene>
             if (widget.deskDailyTitle case final title?)
               for (final edge in visibleEdges)
                 if (edge.action == CafeWorld.dailyBookId)
-                  _dailyBookLabel(edge, size, title),
+                  _dailyBookLabel(edge, size, camera, title),
             ...markers,
             if (widget.deskAction case final action?)
               _deskButton(size, camera, action),

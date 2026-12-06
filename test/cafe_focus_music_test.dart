@@ -95,6 +95,8 @@ void main() {
     final review = find.byTooltip('첫 문장 다시 보기');
     final notebook = find.byKey(const ValueKey('cafe-focus-choose-notebook'));
     final actions = <String>[];
+    final typing = ValueNotifier(false);
+    addTearDown(typing.dispose);
 
     for (final scale in [1.0, 1.6]) {
       await tester.pumpWidget(
@@ -108,15 +110,18 @@ void main() {
           home: Scaffold(
             body: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: CafeFocusHeader(
-                room: room,
-                title: titleText,
-                typing: false,
-                inCafe: true,
-                onBack: () => actions.add('back'),
-                onCafe: null,
-                onReview: () => actions.add('review'),
-                onChooseNotebook: () => actions.add('notebook'),
+              child: ValueListenableBuilder(
+                valueListenable: typing,
+                builder: (context, typing, child) => CafeFocusHeader(
+                  room: room,
+                  title: titleText,
+                  typing: typing,
+                  inCafe: true,
+                  onBack: () => actions.add('back'),
+                  onCafe: null,
+                  onReview: () => actions.add('review'),
+                  onChooseNotebook: () => actions.add('notebook'),
+                ),
               ),
             ),
           ),
@@ -146,6 +151,15 @@ void main() {
     await tester.tap(review);
     await tester.tap(notebook);
     expect(actions, ['back', 'review', 'notebook']);
+
+    final header = find.byKey(const ValueKey('cafe-focus-header'));
+    final height = tester.getSize(header).height;
+    typing.value = true;
+    await tester.pumpAndSettle();
+    expect(tester.getSize(header).height, height);
+    expect(review.hitTestable(), findsNothing);
+    expect(notebook.hitTestable(), findsNothing);
+    typing.value = false;
 
     tester.view.physicalSize = const Size(640, 640);
     await tester.pumpAndSettle();

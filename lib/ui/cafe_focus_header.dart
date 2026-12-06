@@ -342,7 +342,7 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   if (leadingActions.isNotEmpty) Wrap(children: leadingActions),
-                  if (notebook != null) notebook,
+                  ?notebook,
                 ],
               ),
             if (_error != null)

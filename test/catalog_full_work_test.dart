@@ -524,7 +524,6 @@ void main() {
             author: '작가',
             work: work,
             cafeCover: 2,
-            showCafeRoom: true,
             editionControls: (_) => const SizedBox(height: 48),
             allowUnderline: true,
             bookmarks: _Bookmarks(),
@@ -534,6 +533,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(
+      tester.getRect(find.byKey(const ValueKey('cafe-original-book'))),
+      Offset.zero & const Size(390, 668),
+    );
     final body = find.textContaining(lines.first);
     final text = tester.widget<Text>(body).data!;
     final paragraph = tester.renderObject<RenderParagraph>(body);

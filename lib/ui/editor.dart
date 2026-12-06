@@ -522,8 +522,6 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
       context,
       title: '원문',
       original: source,
-      showRoom: false,
-      fromNotebook: true,
       backLabel: '필사 노트',
     );
   }

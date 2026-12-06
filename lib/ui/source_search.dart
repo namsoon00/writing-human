@@ -655,7 +655,6 @@ class _SourceSearchState extends State<_SourceSearch> {
         editionControls: controls,
         allowUnderline: widget.readOnlyShelf,
         cafeCover: widget.forDesk ? 1 : null,
-        showCafeRoom: widget.showCafeRoom,
         backLabel: widget.readOnlyShelf ? '작품' : '읽던 대목으로 돌아가기',
         onCollect: widget.readOnlyShelf
             ? widget.onShelfPassage
@@ -679,10 +678,7 @@ class _SourceSearchState extends State<_SourceSearch> {
     }
 
     final route = widget.forDesk
-        ? cafeReadingRoute<SourceSearchChoice>(
-            buildReader,
-            showRoom: widget.showCafeRoom,
-          )
+        ? cafeReadingRoute<SourceSearchChoice>(buildReader, showRoom: false)
         : paperPanelRoute<SourceSearchChoice>(
             buildReader,
             color: originalPanelColor,

@@ -38,106 +38,86 @@ Future<void> copyCafeReadingLink(BuildContext context, Uri url) async {
   if (!context.mounted) return;
   final messenger = ScaffoldMessenger.of(context);
   messenger.hideCurrentSnackBar();
-  messenger.showSnackBar(SnackBar(content: Text(message)));
+  messenger.showSnackBar(
+    SnackBar(
+      content: Text(message),
+      behavior: SnackBarBehavior.floating,
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+    ),
+  );
 }
 
-/// A book on the same table as the writer, with the live room visible around it.
+/// Reading uses the whole paper surface. Browsing keeps its café backdrop.
 class CafeReadingTable extends StatelessWidget {
   const CafeReadingTable({
     super.key,
-    required this.showRoom,
+    this.showRoom = false,
     required this.header,
     required this.child,
     this.shelf = false,
-    this.fromNotebook = false,
-    this.compactReader = false,
     this.deskCoverIndex,
-    this.maxHeight,
   });
 
-  final bool showRoom, shelf, fromNotebook, compactReader;
+  final bool showRoom, shelf;
   final Widget header, child;
-  final double? maxHeight;
   final int? deskCoverIndex;
 
   @override
   Widget build(BuildContext context) {
-    final cover = deskCoverIndex;
-    if (fromNotebook) {
-      return PaperPanel(
-        header: header,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final shortView = constraints.maxHeight < 400;
-            final margins = cafePageWritingPadding(
-              Size(constraints.maxWidth - 24, constraints.maxHeight),
-              closeUp: shortView,
-            );
-            return PaperBackdrop(
-              key: const ValueKey('cafe-original-book'),
-              atDesk: true,
-              deskCloseUp: shortView,
-              coverIndex: cover ?? 1,
-              color: const Color(0xffede1c9),
-              grainOpacity: .24,
-              child: Padding(padding: margins, child: child),
-            );
-          },
+    if (!shelf) {
+      final cover = deskCoverIndex;
+      return CafeDeskBook(
+        key: const ValueKey('cafe-original-book'),
+        original: true,
+        openSpread: true,
+        coverColor: cover == null ? null : bookCoverColor(cover),
+        paper: const Color(0xfff7f1e6),
+        child: SafeArea(
+          minimum: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  header,
+                  Expanded(child: child),
+                ],
+              ),
+            ),
+          ),
         ),
       );
     }
-    final openSpread = !shelf;
     final view = LayoutBuilder(
       builder: (context, bounds) => SafeArea(
         minimum: EdgeInsets.fromLTRB(
           14,
-          showRoom && openSpread && bounds.maxHeight >= 730
-              ? (bounds.maxHeight * .10).clamp(60.0, 92.0)
-              : showRoom && !openSpread && bounds.maxHeight >= 560
-              ? 66
-              : 10,
+          showRoom && bounds.maxHeight >= 560 ? 66 : 10,
           14,
           14,
         ),
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: 620,
-              maxHeight: maxHeight ?? double.infinity,
-            ),
+            constraints: const BoxConstraints(maxWidth: 620),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (!compactReader) ...[
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: const Color(0xfff6edde),
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                    child: header,
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0xfff6edde),
+                    borderRadius: BorderRadius.circular(5),
                   ),
-                  const SizedBox(height: 10),
-                ],
+                  child: header,
+                ),
+                const SizedBox(height: 10),
                 Expanded(
                   child: CafeDeskBook(
-                    key: const ValueKey('cafe-original-book'),
                     original: true,
                     clothCover: true,
-                    openSpread: openSpread,
-                    coverColor: cover == null ? null : bookCoverColor(cover),
-                    paper: shelf
-                        ? const Color(0xfff4e7d4)
-                        : const Color(0xfffbf3e4),
-                    child: compactReader
-                        ? Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              header,
-                              Expanded(child: child),
-                            ],
-                          )
-                        : child,
+                    paper: const Color(0xfff4e7d4),
+                    child: child,
                   ),
                 ),
               ],
@@ -146,30 +126,9 @@ class CafeReadingTable extends StatelessWidget {
         ),
       ),
     );
-    if (!showRoom) return CafeDesk(child: view);
-    if (!openSpread) {
-      return ColoredBox(color: const Color(0x7040281b), child: view);
-    }
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        const ColoredBox(color: Color(0x2b39251a)),
-        FractionallySizedBox(
-          heightFactor: .88,
-          alignment: Alignment.bottomCenter,
-          child: const IgnorePointer(
-            child: CafeDesk(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  border: Border(top: BorderSide(color: Color(0xffb8875e))),
-                ),
-              ),
-            ),
-          ),
-        ),
-        view,
-      ],
-    );
+    return showRoom
+        ? ColoredBox(color: const Color(0x7040281b), child: view)
+        : CafeDesk(child: view);
   }
 }
 
@@ -218,23 +177,16 @@ Future<bool> showCafeOriginal(
   BuildContext context, {
   required String title,
   required RegisteredOriginal original,
-  required bool showRoom,
   String backLabel = '책상',
   bool canWrite = false,
   String writeLabel = '필사하기',
-  bool fromNotebook = false,
 }) async {
   final text = original.text;
   final citation = original.citation;
   final scene = OriginalScene.forOriginal(original);
-  final shortNote =
-      text.characters.length <= 140 && '\n'.allMatches(text).length < 3;
   final route = cafeReadingRoute<bool>(
     (routeContext) => CafeReadingTable(
       key: const ValueKey('cafe-reading-original'),
-      showRoom: showRoom,
-      fromNotebook: fromNotebook,
-      maxHeight: showRoom && shortNote ? 470 : null,
       header: PaperPanelHeader(
         title,
         backLabel: backLabel,
@@ -246,9 +198,7 @@ Future<bool> showCafeOriginal(
           Expanded(
             child: SelectionArea(
               child: ListView(
-                padding: fromNotebook
-                    ? const EdgeInsets.fromLTRB(5, 12, 5, 14)
-                    : const EdgeInsets.fromLTRB(16, 24, 17, 20),
+                padding: const EdgeInsets.fromLTRB(16, 24, 17, 20),
                 children: [
                   CafeEditionText(
                     text,
@@ -294,7 +244,7 @@ Future<bool> showCafeOriginal(
         ],
       ),
     ),
-    showRoom: showRoom,
+    showRoom: false,
   );
   final write = await Navigator.of(context).push(route);
   await route.completed;

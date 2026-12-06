@@ -60,7 +60,6 @@ Future<CafeBookChoice?> openCafeRecommendedBook(
           work: work,
           editionControls: controls,
           cafeCover: book.cover,
-          showCafeRoom: true,
           backLabel: backLabel,
           collectLabel: onSavePassage == null ? '책상에 펼치기' : '원문 담기',
           onCollect:
@@ -82,7 +81,7 @@ Future<CafeBookChoice?> openCafeRecommendedBook(
       reader: reader,
       onEditionChanged: remember,
     );
-  }, showRoom: true);
+  }, showRoom: false);
   remember(initial);
   try {
     final chosen = await Navigator.of(context).push(route);
@@ -188,6 +187,9 @@ class _CafeRecommendationShelfState extends State<_CafeRecommendationShelf> {
                               variant: _selected.cover,
                               width: 108,
                               pageCount: 1,
+                              details: const BookDetailsStyle(
+                                ornament: BookDetailChoice(enabled: false),
+                              ),
                               materialPreview: true,
                             ),
                           ),
@@ -206,11 +208,12 @@ class _CafeRecommendationShelfState extends State<_CafeRecommendationShelf> {
                           crossAxisAlignment: CrossAxisAlignment.end,
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            for (final book
+                            for (final (offset, book)
                                 in cafeRecommendedBooks
                                     .skip(first)
-                                    .take(columns))
-                              Flexible(child: _spine(book)),
+                                    .take(columns)
+                                    .indexed)
+                              Flexible(child: _spine(book, first + offset)),
                           ],
                         ),
                       );
@@ -235,7 +238,7 @@ class _CafeRecommendationShelfState extends State<_CafeRecommendationShelf> {
     ),
   );
 
-  Widget _spine(CafeRecommendedBook book) {
+  Widget _spine(CafeRecommendedBook book, int index) {
     final selected = book == _selected;
     void select() => setState(() => _selected = book);
     return Padding(
@@ -262,18 +265,18 @@ class _CafeRecommendationShelfState extends State<_CafeRecommendationShelf> {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(4),
                     border: selected
-                        ? Border.all(color: const Color(0xffffdfad))
+                        ? Border.all(color: const Color(0xffc2a589))
                         : null,
                   ),
                   child: ShelfBookSpine(
                     title: book.title,
-                    width: 62,
-                    height: 122,
+                    width: const <double>[52, 59, 55, 60][index % 4],
+                    height: const <double>[111, 126, 116, 133][index % 4],
                     vertical: true,
                     variant: book.cover,
                     details: const BookDetailsStyle(),
                     active: false,
-                    compactTitle: true,
+                    rotateTitle: true,
                   ),
                 ),
               ),

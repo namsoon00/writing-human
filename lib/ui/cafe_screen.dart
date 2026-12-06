@@ -1012,7 +1012,6 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
           source.text,
           citation: source.citation,
         ),
-        showRoom: true,
         canWrite: _deskReady,
         writeLabel: _deskWriteLabel,
       );

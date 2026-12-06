@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../cafe/cafe_space.dart';
@@ -353,30 +351,14 @@ class CafeDeskBook extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (openSpread) {
-      return LayoutBuilder(
-        builder: (context, bounds) {
-          // The folded left leaf stays visible without narrowing the text
-          // column excessively on phones.
-          final gutter = bounds.maxWidth < 460
-              ? (bounds.maxWidth * .087).clamp(16.0, 34.0)
-              : math.min(98.0, bounds.maxWidth * .17);
-          return CustomPaint(
-            painter: _OpenBook(
-              gutter: gutter,
-              paper: paper,
-              cover: coverColor ?? const Color(0xff534837),
-            ),
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                gutter + 3,
-                bounds.maxHeight < 650 ? 3 : 7,
-                5,
-                bounds.maxHeight < 650 ? 5 : 14,
-              ),
-              child: child,
-            ),
-          );
-        },
+      return DecoratedBox(
+        decoration: BoxDecoration(color: paper, image: paperGrain(paper, .14)),
+        child: CustomPaint(
+          painter: _ReadingPaperEdges(
+            cover: coverColor ?? const Color(0xff534837),
+          ),
+          child: child,
+        ),
       );
     }
     final tone = Color.alphaBlend(const Color(0x22ac8457), paper);
@@ -477,95 +459,40 @@ class _Binding extends CustomPainter {
       oldDelegate.notebook != notebook || oldDelegate.left != left;
 }
 
-/// Paint the contours and fore edge independently of the live reading text.
-class _OpenBook extends CustomPainter {
-  const _OpenBook({
-    required this.gutter,
-    required this.paper,
-    required this.cover,
-  });
+/// Shallow binding and fore edge at the viewport, below the live text.
+class _ReadingPaperEdges extends CustomPainter {
+  const _ReadingPaperEdges({required this.cover});
 
-  final double gutter;
-  final Color paper, cover;
-
-  Path leaves(Size size, double bottom) {
-    final right = size.width - 2;
-    return Path()
-      ..moveTo(2, 9)
-      ..quadraticBezierTo(gutter * .46, 1, gutter, 12)
-      ..quadraticBezierTo(gutter + 18, 2, gutter + 44, 3)
-      ..lineTo(right - 11, 3)
-      ..quadraticBezierTo(right, 3, right, 14)
-      ..lineTo(right, bottom - 10)
-      ..quadraticBezierTo(right, bottom, right - 10, bottom)
-      ..lineTo(gutter + 31, bottom)
-      ..quadraticBezierTo(gutter + 13, bottom, gutter, bottom + 5)
-      ..quadraticBezierTo(gutter * .44, bottom, 2, bottom + 2)
-      ..close();
-  }
+  final Color cover;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..isAntiAlias = true;
-    final binding = leaves(size, size.height - 8);
-    canvas.drawShadow(binding, const Color(0xff2f170b), 7, true);
-    canvas.drawPath(binding, paint..color = cover);
-    for (var i = 0; i < 4; i++) {
-      canvas.drawPath(
-        leaves(size, size.height - 11 - i * 1.3),
-        paint
-          ..color = i.isEven
-              ? const Color(0xffb29b75)
-              : const Color(0xffd8c8a6),
-      );
-    }
-    final face = leaves(size, size.height - 17);
-    canvas.save();
-    canvas.clipPath(face);
-    final surface = Offset.zero & size;
-    canvas.drawRect(
-      surface,
-      paint
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color.alphaBlend(const Color(0x13694022), paper),
-            paper,
-            Color.alphaBlend(const Color(0x0fad7a48), paper),
-          ],
-          stops: const [0, .38, 1],
-        ).createShader(surface),
-    );
-    final spine = Rect.fromLTWH(gutter - 11, 0, 28, size.height);
+    final spine = Rect.fromLTWH(0, 0, 19, size.height);
     canvas.drawRect(
       spine,
-      paint
+      Paint()
         ..shader = const LinearGradient(
           colors: [
-            Color(0x00a0734d),
-            Color(0x55704a2c),
-            Color(0x367b5739),
-            Color(0x2effffff),
-            Color(0x00fffafa),
+            Color(0x625b412c),
+            Color(0x22714f35),
+            Color(0x1bffffff),
+            Color(0x00ffffff),
           ],
-          stops: [0, .38, .48, .65, 1],
+          stops: [0, .36, .66, 1],
         ).createShader(spine),
     );
-    canvas.restore();
-    canvas.drawPath(
-      face,
-      paint
-        ..shader = null
-        ..color = const Color(0x62a1855f)
-        ..strokeWidth = .7
-        ..style = PaintingStyle.stroke,
+    final edge = size.width - 4;
+    canvas.drawRect(
+      Rect.fromLTWH(edge, 0, 4, size.height),
+      Paint()..color = cover.withValues(alpha: .18),
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(edge, 0, 1, size.height),
+      Paint()..color = const Color(0x9afffdf5),
     );
   }
 
   @override
-  bool shouldRepaint(_OpenBook oldDelegate) =>
-      gutter != oldDelegate.gutter ||
-      paper != oldDelegate.paper ||
+  bool shouldRepaint(_ReadingPaperEdges oldDelegate) =>
       cover != oldDelegate.cover;
 }

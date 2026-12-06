@@ -181,9 +181,10 @@ void main() {
       await _waitForRecommendedBook(tester);
       expect(find.text('서시'), findsOneWidget);
       expect(
-        tester.widget<CafeReadingTable>(find.byType(CafeReadingTable)).showRoom,
-        isTrue,
+        tester.getRect(find.byKey(const ValueKey('cafe-original-book'))),
+        tester.getRect(find.byType(CafeReadingTable)),
       );
+      expect(cafe, findsNothing);
       await tester.tap(find.byTooltip('판본과 출처'));
       await tester.pumpAndSettle();
       expect(find.text('출처 열기'), findsNothing);
@@ -228,9 +229,10 @@ void main() {
     );
     await _waitForRecommendedBook(tester);
     final readingPosition = scene.viewCamera;
-    expect(tester.widget<CafeScene>(cafe).controller, same(scene));
+    expect(cafe, findsNothing);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
+    expect(tester.widget<CafeScene>(cafe).controller, same(scene));
     expect(scene.viewCamera, same(readingPosition));
     expect(find.byKey(_editorKey), findsNothing);
     expect((await store.load()).activePageId, before.activePageId);
@@ -526,11 +528,9 @@ void main() {
     await tester.tap(find.byType(TranscriptionReference));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('cafe-reading-original')), findsOneWidget);
-    final reader = tester.widget<PaperBackdrop>(
-      find.byKey(const ValueKey('cafe-original-book')),
-    );
-    expect(reader.atDesk, isTrue);
-    expect(reader.coverIndex, isNotNull);
+    final book = find.byKey(const ValueKey('cafe-original-book'));
+    expect(tester.widget<CafeDeskBook>(book).openSpread, isTrue);
+    expect(tester.getSize(book), const Size(390, 844));
     expect(find.byKey(const ValueKey('cafe-notebook-window')), findsNothing);
     expect(find.text(quote.citation), findsOneWidget);
     await tester.binding.handlePopRoute();
@@ -767,7 +767,7 @@ void main() {
         find.byKey(const ValueKey('cafe-reading-original')),
         findsOneWidget,
       );
-      expect(tester.widget<CafeScene>(cafe).controller, same(scene));
+      expect(cafe, findsNothing);
       expect(find.byKey(const ValueKey('cafe-desk-source')), findsOneWidget);
       expect(find.text(today.text), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
@@ -1196,8 +1196,8 @@ void main() {
         matching: find.byKey(const ValueKey('cafe-original-book')),
       );
       expect(tester.widget<CafeDeskBook>(readerBook).original, isTrue);
-      expect(tester.widget<CatalogFullWorkPage>(reader).showCafeRoom, isTrue);
-      expect(tester.widget<CafeScene>(cafe).controller, same(desk));
+      expect(tester.getSize(readerBook), tester.getSize(reader));
+      expect(cafe, findsNothing);
       expect(
         find.byKey(const ValueKey('return-to-writing')).hitTestable(),
         findsNothing,

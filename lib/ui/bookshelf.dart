@@ -388,6 +388,8 @@ class _BookshelfState extends State<Bookshelf>
               variant: variantFor(book),
               details: detailsFor(book),
               active: active,
+              rotateTitle:
+                  widget.selecting && item.display == ShelfDisplay.spine,
             ),
           };
           return Builder(
@@ -400,9 +402,9 @@ class _BookshelfState extends State<Bookshelf>
                   border: selected
                       ? Border.all(
                           color: widget.selecting
-                              ? const Color(0xfff4e8ca)
+                              ? const Color(0xffc2a589)
                               : brandInk,
-                          width: 2,
+                          width: widget.selecting ? 1 : 2,
                         )
                       : null,
                 ),
@@ -573,6 +575,7 @@ class ShelfBookSpine extends StatelessWidget {
     required this.active,
     this.artwork,
     this.compactTitle = false,
+    this.rotateTitle = false,
   });
 
   final String title;
@@ -581,7 +584,7 @@ class ShelfBookSpine extends StatelessWidget {
   final int variant;
   final BookDetailsStyle details;
   final Widget? artwork;
-  final bool compactTitle;
+  final bool compactTitle, rotateTitle;
 
   @override
   Widget build(BuildContext context) {
@@ -637,7 +640,7 @@ class ShelfBookSpine extends StatelessWidget {
                 word.characters.skip(start).take(lettersPerLine).toString(),
           ]
         : letters;
-    final text = vertical && !wrapTitleWithArtwork
+    final text = vertical && !rotateTitle && !wrapTitleWithArtwork
         ? [
             ...lines.take(visibleLetters),
             if (lines.length > visibleLetters) '⋮',
@@ -679,26 +682,48 @@ class ShelfBookSpine extends StatelessWidget {
                   ),
                 ),
               ),
-              Center(
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    vertical ? 3 : 10,
-                    0,
-                    vertical ? 3 : 10,
-                    artInset,
+              if (rotateTitle)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  child: Center(
+                    child: RotatedBox(
+                      quarterTurns: 1,
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: style.copyWith(
+                          fontWeight: FontWeight.w400,
+                          color: variant % 3 == 1
+                              ? const Color(0xff43372a)
+                              : const Color(0xffede0c6),
+                        ),
+                      ),
+                    ),
                   ),
-                  child: Text(
-                    text,
-                    textAlign: TextAlign.center,
-                    softWrap: wrapTitleWithArtwork ? true : null,
-                    maxLines:
-                        wrappedTitleLines ??
-                        (vertical ? visibleLetters + 1 : 1),
-                    overflow: TextOverflow.ellipsis,
-                    style: style,
+                )
+              else
+                Center(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      vertical ? 3 : 10,
+                      0,
+                      vertical ? 3 : 10,
+                      artInset,
+                    ),
+                    child: Text(
+                      text,
+                      textAlign: TextAlign.center,
+                      softWrap: wrapTitleWithArtwork ? true : null,
+                      maxLines:
+                          wrappedTitleLines ??
+                          (vertical ? visibleLetters + 1 : 1),
+                      overflow: TextOverflow.ellipsis,
+                      style: style,
+                    ),
                   ),
                 ),
-              ),
               if (showArtwork)
                 Positioned(
                   bottom: 7,
@@ -780,8 +805,8 @@ class _WalnutBoard extends StatelessWidget {
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: [
-                          Color(0x8de6c2a0),
-                          Color(0x24f3d3ae),
+                          Color(0x4dba997b),
+                          Color(0x1ac8aa8a),
                           Color(0x5423110a),
                           Color(0x9223110a),
                         ],

@@ -32,14 +32,12 @@ class CatalogFullWorkPage extends StatefulWidget {
     this.collectLabel = '원문만 담기',
     this.backLabel = '읽던 대목으로 돌아가기',
     this.cafeCover,
-    this.showCafeRoom = false,
     this.editionControls,
   });
 
   final String title, author, collectLabel, backLabel;
   final int? cafeCover;
   final bool allowUnderline;
-  final bool showCafeRoom;
   final CatalogFullWork work;
   final Widget Function(bool enabled)? editionControls;
   final CatalogBookmarkStore bookmarks;
@@ -495,7 +493,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     }
   }
 
-  bool get _atCafe => widget.cafeCover != null || widget.showCafeRoom;
+  bool get _atCafe => widget.cafeCover != null;
 
   Future<void> _openSource(Uri url) async {
     if (_atCafe) {
@@ -1259,8 +1257,6 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
       child: cover == null
           ? PaperPanel(header: header, child: reader)
           : CafeReadingTable(
-              showRoom: widget.showCafeRoom,
-              compactReader: true,
               deskCoverIndex: cover,
               header: header,
               child: reader,

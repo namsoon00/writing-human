@@ -199,7 +199,12 @@ class CafeViewController extends ChangeNotifier {
   double settleFrom = 0, settleProgress = 1;
   int settleRequest = 0;
   static const _stepBlendSeconds = .22;
-  CafeStepPair? _transitionSteps;
+  CafeStepPair? _transitionSteps, _restSteps;
+  ({CafeFootContact? left, CafeFootContact? right}) _contacts = (
+    left: null,
+    right: null,
+  );
+
   double _stepBlendTime = _stepBlendSeconds;
   double get _stepBlend => CafeBody.ease(_stepBlendTime / _stepBlendSeconds);
   bool get settling => settleProgress < 1;
@@ -209,6 +214,7 @@ class CafeViewController extends ChangeNotifier {
     if (!settling || !p.isFinite) return;
     settleProgress = p.clamp(0.0, 1.0);
     if (settleProgress >= 1) {
+      _restSteps = avatar.skeleton.steps;
       settleFrom = 0;
       _transitionSteps = null;
       _turnDirection = 0;
@@ -218,10 +224,12 @@ class CafeViewController extends ChangeNotifier {
   }
 
   void _haltMotion({bool smooth = false}) {
-    if (smooth && settling) return;
+    if (smooth && (settling || (_restSteps != null && _gait == 0))) return;
     final before = visualStride;
     final recover = smooth && (before > .001 || _transitionSteps != null);
     _transitionSteps = recover ? avatar.skeleton.steps : null;
+    _restSteps = null;
+    _contacts = (left: null, right: null);
     _stepBlendTime = _stepBlendSeconds;
     walkSpeed = 0;
     _walkVelocity = const CafePoint(0, 0, 0);
@@ -330,6 +338,8 @@ class CafeViewController extends ChangeNotifier {
         previous.settleFrom == settleFrom &&
         previous.settleProgress == settleProgress &&
         previous.transitionSteps == _transitionSteps &&
+        previous.restSteps == _restSteps &&
+        previous.contacts == _contacts &&
         previous.stepBlend == _stepBlend &&
         previous.turn == turn &&
         previous.barefoot == barefoot &&
@@ -352,6 +362,8 @@ class CafeViewController extends ChangeNotifier {
       settleFrom: settleFrom,
       settleProgress: settleProgress,
       transitionSteps: _transitionSteps,
+      restSteps: _restSteps,
+      contacts: _contacts,
       stepBlend: _stepBlend,
       turn: turn,
       use: frame,
@@ -376,9 +388,10 @@ class CafeViewController extends ChangeNotifier {
     if (!value.isFinite || !dt.isFinite || dt <= 0) return;
     if (!walking && (_gait > .001 || _transitionSteps != null)) {
       _haltMotion(smooth: true);
-    } else if (walking && settling) {
+    } else if (walking && (settling || _restSteps != null)) {
       // New input takes effect immediately; resume from the displayed feet.
       _transitionSteps = avatar.skeleton.steps;
+      _restSteps = null;
       _stepBlendTime = 0;
       _gait = visualStride;
       settleFrom = 0;
@@ -397,6 +410,7 @@ class CafeViewController extends ChangeNotifier {
           ? value.position.z > 3.17
           : value.position.x < -4.23;
       if (inCourtyard == fromYard && passesBay) {
+        _contacts = (left: null, right: null);
         camera = source.linkedCamera(camera);
         bodyYaw += fromYard ? -math.pi / 2 : math.pi / 2;
         inCourtyard = !fromYard;
@@ -415,6 +429,7 @@ class CafeViewController extends ChangeNotifier {
         ? horizontalDelta * (1 / dt)
         : const CafePoint(0, 0, 0);
     final target = (walkSpeed / targetWalkSpeed).clamp(0.0, 1.0);
+    final previousCycle = walkPhase / (2 * math.pi);
     if (walking && horizontal > .00001) {
       final targetYaw = math.atan2(delta.x, -delta.z);
       final turn = (targetYaw - bodyYaw + math.pi) % (2 * math.pi) - math.pi;
@@ -447,7 +462,27 @@ class CafeViewController extends ChangeNotifier {
       final turn = (sample.yaw - bodyYaw + math.pi) % (2 * math.pi) - math.pi;
       bodyYaw += turn * (dt * 6).clamp(0, 1);
     }
-    if (walking) _gait += (target - _gait) * (1 - math.exp(-dt * 10));
+    if (walking) {
+      _gait += (target - _gait) * (1 - math.exp(-dt * 10));
+      final cycle = walkPhase / (2 * math.pi);
+      bool struck(double offset) =>
+          (cycle + offset).floor() != (previousCycle + offset).floor();
+      _contacts = (
+        left: struck(.5) ? null : _contacts.left,
+        right: struck(0) ? null : _contacts.right,
+      );
+      CafeFootContact? contact(double side, CafeFootContact? last) {
+        final phase = (cycle + (side < 0 ? .5 : 0)) % 1;
+        if (phase > CafeRecordedMotion.stanceEnd(side)) return last;
+        return last ??
+            (point: avatar.skeleton.groundContact(side), yaw: bodyYaw);
+      }
+
+      _contacts = (
+        left: contact(-1, _contacts.left),
+        right: contact(1, _contacts.right),
+      );
+    }
     notifyListeners();
   }
 
@@ -1025,6 +1060,7 @@ class CafeViewController extends ChangeNotifier {
 
   void updateCamera(CafeCamera value, {bool face = true}) {
     if (!value.isFinite) return;
+    _contacts = (left: null, right: null);
     camera = value;
     if (face) bodyYaw = value.yaw;
     notifyListeners();

@@ -28,6 +28,8 @@ class CafeAvatar {
     this.settleFrom = 0,
     this.settleProgress = 1,
     this.transitionSteps,
+    this.restSteps,
+    this.contacts = (left: null, right: null),
     this.stepBlend = 1,
     this.turn = (shoulderYaw: 0, sway: 0),
   });
@@ -41,7 +43,8 @@ class CafeAvatar {
   final bool barefoot, atDesk;
   final double meditation;
   final double settleFrom, settleProgress, stepBlend;
-  final CafeStepPair? transitionSteps;
+  final CafeStepPair? transitionSteps, restSteps;
+  final ({CafeFootContact? left, CafeFootContact? right}) contacts;
   final ({double shoulderYaw, double sway}) turn;
   late final CafeSkeleton skeleton = CafeSkeleton(this);
   bool get meditating => meditation > 0;

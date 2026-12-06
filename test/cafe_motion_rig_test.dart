@@ -145,7 +145,10 @@ void main() {
         );
         final [left, right] = avatar.skeleton.legs;
         expect(right.ankle.x - left.ankle.x, closeTo(.146, .002));
-        expect((right.ankle.z - left.ankle.z).abs(), lessThan(.25));
+        expect(
+          (right.ankle.z - left.ankle.z).abs(),
+          lessThan(CafeBody.gaitLength / 2),
+        );
         for (final leg in [left, right]) {
           final thigh = (leg.knee - leg.hip).normalized;
           final shin = (leg.ankle - leg.knee).normalized;
@@ -174,6 +177,47 @@ void main() {
     }
     expect(c.actorCamera.forward.dot(opposite), greaterThan(0));
   });
+
+  test(
+    'Support contact stays on the floor as the walking direction curves',
+    () {
+      final c = CafeViewController();
+      addTearDown(c.dispose);
+      c.updateCamera(const CafeCamera(position: CafePoint(0, 1.62, 0)));
+      CafePoint? previous;
+      double? plantedYaw;
+      var samples = 0;
+      for (var i = 0; i < 150; i++) {
+        final yaw = i * .005;
+        c.advanceCamera(
+          CafeCamera(
+            position:
+                c.camera.position +
+                CafePoint(math.sin(yaw), 0, -math.cos(yaw)) *
+                    (CafeBody.walkSpeed / 60),
+          ),
+          dt: 1 / 60,
+          walking: true,
+        );
+        final phase = c.walkPhase / (2 * math.pi) % 1;
+        if (c.walkPhase < 2 * math.pi || phase < .12 || phase > .46) {
+          previous = null;
+          plantedYaw = null;
+          continue;
+        }
+        final contact = c.avatar.skeleton.groundContact(1);
+        final shoeYaw = c.bodyYaw + c.avatar.skeleton.legs[1].yaw;
+        if (previous != null) {
+          expect((contact - previous).length, lessThan(.0001));
+          expect(shoeYaw, closeTo(plantedYaw!, .0001));
+          samples++;
+        }
+        previous = contact;
+        plantedYaw = shoeYaw;
+      }
+      expect(samples, greaterThan(25));
+    },
+  );
 
   test('Seated hands reach the tabletop and both feet reach the floor', () {
     final a = CafeAvatar(
@@ -232,11 +276,11 @@ void main() {
     () {
       expect(
         CafeBody.walkSpeed / CafeBody.gaitLength * 120,
-        inInclusiveRange(130, 150),
+        inInclusiveRange(125, 130),
       );
       expect(
         CafeBody.strollSpeed / CafeBody.gaitLength * 120,
-        inInclusiveRange(115, 138),
+        inInclusiveRange(112, 119),
       );
       for (var i = 0; i <= 30; i++) {
         final fold = i / 30;
@@ -337,42 +381,43 @@ void main() {
     },
   );
 
-  test('Stopping moves the trailing foot before the forward foot', () {
-    for (final trailingRight in [false, true]) {
-      final c = CafeViewController();
-      addTearDown(c.dispose);
-      // Check both double-support intervals, just after each heel strike.
-      final cycle = trailingRight ? .53 : .03;
-      c.advanceCamera(
-        CafeCamera(
-          position:
-              c.camera.position + CafePoint(0, 0, -cycle * CafeBody.gaitLength),
-        ),
-        dt: .2,
-        walking: true,
-      );
-      c.stopWalking(smooth: true);
-      final origin = c.camera.position;
-      final trailing = trailingRight ? 1 : 0;
-      final forward = 1 - trailing;
-      final before = c.avatar.skeleton.legs;
-      expect(c.settling, isTrue);
-      c.advanceSettle(.25);
-      final recovering = c.avatar.skeleton.legs;
-      expect(
-        recovering[forward].ankle.z,
-        closeTo(before[forward].ankle.z, 1e-6),
-      );
-      expect(
-        recovering[trailing].ankle.z.abs(),
-        lessThan(before[trailing].ankle.z.abs()),
-      );
-      c.advanceSettle(1);
-      expect(c.avatar.stride, 0);
-      expect(c.camera.position, same(origin));
-      expect(c.settling, isFalse);
-    }
-  });
+  test(
+    'Both planted feet stay at their contacts through a double-support stop',
+    () {
+      for (final trailingRight in [false, true]) {
+        final c = CafeViewController();
+        addTearDown(c.dispose);
+        // Check both double-support intervals, just after each heel strike.
+        final cycle = trailingRight ? .53 : .03;
+        c.advanceCamera(
+          CafeCamera(
+            position:
+                c.camera.position +
+                CafePoint(0, 0, -cycle * CafeBody.gaitLength),
+          ),
+          dt: .2,
+          walking: true,
+        );
+        c.stopWalking(smooth: true);
+        final origin = c.camera.position;
+        final contacts = [
+          for (final side in [-1.0, 1.0]) c.avatar.skeleton.groundContact(side),
+        ];
+        for (final p in [.25, .5, .75, 1.0]) {
+          c.advanceSettle(p);
+          for (final (i, side) in [-1.0, 1.0].indexed) {
+            expect(
+              (c.avatar.skeleton.groundContact(side) - contacts[i]).length,
+              lessThan(.00001),
+            );
+          }
+        }
+        expect(c.avatar.stride, 0);
+        expect(c.camera.position, same(origin));
+        expect(c.settling, isFalse);
+      }
+    },
+  );
 
   test('Repeated stops and resumed steps preserve both displayed feet', () {
     for (final progress in [.2, .46, .69, .9]) {
@@ -411,8 +456,11 @@ void main() {
       c.stopWalking(smooth: true);
       expect(c.avatar.skeleton.steps, after);
       c.advanceSettle(1);
-      expect(c.avatar.skeleton.steps.left.z, 0);
-      expect(c.avatar.skeleton.steps.right.z, 0);
+      final rest = c.avatar.skeleton.steps;
+      expect(rest.left.lift + rest.right.lift, 0);
+      expect((rest.left.z - rest.right.z).abs(), greaterThan(.01));
+      c.stopWalking(smooth: true);
+      expect(c.avatar.skeleton.steps, rest);
     }
   });
 
@@ -434,13 +482,14 @@ void main() {
     }
     expect(c.avatar.skeleton.steps.right.lift, greaterThan(.008));
     c.stopWalking(smooth: true);
-    final left = c.avatar.skeleton.steps.left;
-    c.advanceSettle(.35);
-    expect(c.avatar.skeleton.steps.left, left);
-    c.advanceSettle(.54);
-    expect(c.avatar.skeleton.steps.right.lift, closeTo(0, 1e-10));
-    expect(c.avatar.skeleton.steps.left, left);
-    c.advanceSettle(.75);
+    final left = c.avatar.skeleton.groundContact(-1);
+    for (final p in [.35, .54, .75]) {
+      c.advanceSettle(p);
+      expect(
+        (c.avatar.skeleton.groundContact(-1) - left).length,
+        lessThan(.00001),
+      );
+    }
     expect(c.avatar.skeleton.steps.right.lift, closeTo(0, 1e-10));
     c.advanceSettle(1);
     expect(c.avatar.skeleton.steps.left.lift, 0);

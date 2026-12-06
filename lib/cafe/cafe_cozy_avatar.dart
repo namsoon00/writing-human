@@ -175,10 +175,12 @@ extension _CozyAvatar on CafeAvatar {
   void _cozyArm(_AvatarMesh mesh, double s) {
     // Keep the recorded counter-swing, scaled to the shorter step.
     final moving = skeleton.moving;
-    final wristSwing = CafeRecordedMotion.wrist(skeleton._cycle, s) * .64;
+    final cycle = skeleton._cycle;
+    final shoulderSwing = CafeRecordedMotion.wrist(cycle, s) * .12 * moving;
+    final wristSwing = CafeRecordedMotion.wrist(cycle - .032, s) * .66;
     final swing = wristSwing * moving;
     final shoulder =
-        skeleton.torsoPoint(CafePoint(s * .163, .815, swing * .18)) -
+        skeleton.torsoPoint(CafePoint(s * .163, .815, shoulderSwing)) -
         CafePoint(0, .02 * skeleton.fold, 0);
     var wrist = skeleton.torsoPoint(
       CafePoint(

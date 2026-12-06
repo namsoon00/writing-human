@@ -2487,10 +2487,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
     final seat = view.seat;
     if (opening || widget.saveFailed || seat == null) return;
-    final needsBook =
-        widget.notebookLibrary != null &&
-        !widget.books.any((book) => book.id == bookId);
-    final chosen = _sentenceToWrite ?? (needsBook ? _daily : null);
+    final chosen = _sentenceToWrite;
     if (chosen != null) {
       await _startSentence(chosen);
       return;

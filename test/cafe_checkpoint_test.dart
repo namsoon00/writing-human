@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
 import 'package:writing_human/cafe/cafe_checkpoint.dart';
+import 'package:writing_human/cafe/cafe_home.dart';
 import 'package:writing_human/cafe/cafe_space.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/cafe/cafe_yard.dart';
@@ -53,6 +54,92 @@ void main() {
   }
 
   for (final bookId in ['my-book', null]) {
+    testWidgets(
+      'Continues the saved writing shown at the desk after re-entry (book: ${bookId != null})',
+      (tester) async {
+        const writing = '창밖에는 나뭇잎이 흔들렸다.';
+        const source = '$writing\n바람이 천천히 지나갔다.';
+        const citation = '검수용 작품 · 검수용 작가';
+        final library = _Library();
+        await library.save(
+          Library(
+            books: [if (bookId != null) Book(id: bookId, title: '창가 노트')],
+            records: [
+              WritingRecord(
+                id: 'cafe-desk-test',
+                bookId: bookId,
+                keepWithoutBook: bookId == null,
+                title: '검수용 작품',
+              ),
+            ],
+            pages: [
+              WritingPage(
+                id: 'written-page',
+                recordId: 'cafe-desk-test',
+                number: 1,
+                text: writing,
+                base: writing.length,
+                extent: writing.length,
+                passages: const [
+                  PagePassage(
+                    id: 'original-copy',
+                    start: 0,
+                    source: source,
+                    citation: citation,
+                    attached: true,
+                  ),
+                ],
+              ),
+            ],
+            activePageId: 'written-page',
+            writing: true,
+          ),
+        );
+        if (bookId != null) {
+          library.room.value = const CafeSpace().withNotebook(bookId);
+        }
+        library.room.checkpoint = CafeCheckpoint(
+          camera: CafeCamera.seated(CafeSeat.window),
+          bodyYaw: 0,
+          courtyard: false,
+          seat: CafeSeat.window,
+          source: const CafeSentence(
+            'desk-source',
+            '검수용 작품',
+            source,
+            sourceCitation: citation,
+          ),
+        );
+
+        await enterCafe(tester, library);
+        await tester.pumpAndSettle();
+        final button = find.byKey(const ValueKey('cafe-begin-transcription'));
+        expect(
+          tester.widget<CafeScene>(find.byType(CafeScene)).deskWriting,
+          writing,
+        );
+        expect(
+          find.descendant(of: button, matching: find.text('이어서 쓰기')),
+          findsOneWidget,
+        );
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        final editor = find.byKey(const ValueKey('page-text'));
+        final field = tester.widget<TextField>(editor);
+        expect(field.controller!.text, writing);
+        expect(field.controller!.selection.extentOffset, writing.length);
+        const continued = '$writing\n바람이 천천히 지나갔다.';
+        await tester.enterText(editor, continued);
+        await tester.pumpAndSettle();
+        final saved = await library.load();
+        expect(saved.pages.single.id, 'written-page');
+        expect(saved.pages.single.text, continued);
+        expect(saved.records.single.bookId, bookId);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+      },
+    );
+
     testWidgets(
       'Reopens the saved notebook page and cursor without focusing it (book: ${bookId != null})',
       (tester) async {

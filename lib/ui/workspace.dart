@@ -1255,6 +1255,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       }
 
       var writingText = savedDeskWriting(readingPage);
+      var deskPreviewPageId = readingPage?.id;
       final initialSeat = fromWriting ? session?.seat : null;
       final readingOriginal = deskOriginal(readingPage);
       var deskPreview = (
@@ -1273,8 +1274,24 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           deskSelection == bookId &&
           (chosen == null || identical(deskPageSource, chosen));
 
+      bool belongsToNotebook(WritingPage target, String? bookId) =>
+          owner.library.records.any(
+            (record) => record.id == target.recordId && record.bookId == bookId,
+          );
+
       WritingPage? resumeDeskPage(String? bookId, CafeSentence? chosen) {
         if (isOpenDeskPage(bookId, chosen)) return page;
+        final visible = owner.library.pages
+            .where((item) => item.id == deskPreviewPageId)
+            .firstOrNull;
+        if (visible != null && belongsToNotebook(visible, bookId)) {
+          final original = deskOriginal(visible);
+          if (chosen == null ||
+              (original?.text == chosen.text &&
+                  original?.citation == chosen.citation)) {
+            return visible;
+          }
+        }
         if (chosen != null && chosen.id != sentence.id) return null;
         return _cafeNotebookPage(owner, bookId, dailyId: chosen?.id);
       }
@@ -1319,6 +1336,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         if (!sameOwner()) return false;
         final currentPage = page;
         deskPageId = currentPage.id;
+        deskPreviewPageId = currentPage.id;
         deskSelection = bookId;
         deskPageSource = chosen;
         writingText = savedDeskWriting(currentPage);
@@ -1371,11 +1389,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         final target = owner.library.pages
             .where((item) => item.id == id)
             .firstOrNull;
-        if (target == null ||
-            !owner.library.records.any(
-              (record) =>
-                  record.id == target.recordId && record.bookId == visit.bookId,
-            )) {
+        if (target == null || !belongsToNotebook(target, visit.bookId)) {
           return;
         }
         await startWriting(seat, visit.bookId, null, target);
@@ -1394,6 +1408,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               deskPageId = null;
               deskPageSource = null;
               final selected = _cafeNotebookPage(owner, bookId);
+              deskPreviewPageId = selected?.id;
               writingText = savedDeskWriting(selected);
               final original = deskOriginal(selected);
               deskPreview = (

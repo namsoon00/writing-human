@@ -6364,3 +6364,4 @@ SHA256은 `53af53d59599a235428ff0b49b1f701134ddc66b2d508289e442e4c183533fde`로
 굽힘을 테스트한다. iPhone·Android 설치 앱의 보행과 기기별 프레임 시간은 미검증이다.
 
 Dart 포맷 304개 파일과 Flutter 정적 분석, Flutter 전체 테스트 549개를 통과했다.
+Chrome에서도 보행·관절 테스트 17개를 통과했다. [Pages 배포](https://github.com/namsoon00/writing-human/actions/runs/47700574097) 후 공개 웹의 390×844 Chrome에서 창가 자리, 추천 서가로 걷기, 도착 후 책 펼치기 버튼을 확인했다. 브라우저가 요청한 앱은 `56be7d5b5dc47215`이며 해당 동선의 JavaScript 실행 오류는 없었다.

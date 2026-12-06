@@ -236,7 +236,7 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
       color: _deskControlsInk,
     );
     final leadingActions = [
-      if (!widget.typing && !widget.inCafe)
+      if (!widget.inCafe)
         IconButton(
           key: const ValueKey('cafe-return-to-room'),
           tooltip: '카페로 돌아가기',
@@ -244,7 +244,7 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
           icon: const Icon(Icons.local_cafe_outlined),
           color: _deskControlsInk,
         ),
-      if (!widget.typing && widget.onReview != null)
+      if (widget.onReview != null)
         IconButton(
           key: const ValueKey('cafe-focus-review'),
           tooltip: '첫 문장 다시 보기',
@@ -253,7 +253,7 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
           icon: const Icon(Icons.play_circle_outline),
         ),
     ];
-    final notebook = !widget.typing && widget.inCafe
+    final notebook = widget.inCafe
         ? TextButton(
             key: const ValueKey('cafe-focus-choose-notebook'),
             onPressed: widget.onChooseNotebook,
@@ -321,12 +321,14 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             PaperHeaderRow(
-              actionExtent: stackActions ? target : actionExtent,
+              actionExtent: stackActions || widget.typing
+                  ? target
+                  : actionExtent,
               children: [
                 back,
-                if (!stackActions) ...leadingActions,
+                if (!stackActions && !widget.typing) ...leadingActions,
                 Expanded(child: title),
-                if (!stackActions && notebook != null)
+                if (!stackActions && !widget.typing && notebook != null)
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: notebookWidth),
                     child: notebook,
@@ -335,15 +337,23 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
               ],
             ),
             if (stackActions)
-              Wrap(
-                alignment: leadingActions.isEmpty
-                    ? WrapAlignment.end
-                    : WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  if (leadingActions.isNotEmpty) Wrap(children: leadingActions),
-                  ?notebook,
-                ],
+              Visibility(
+                // Keep the photographed desk in place as the keyboard opens.
+                visible: !widget.typing,
+                maintainState: true,
+                maintainAnimation: true,
+                maintainSize: true,
+                child: Wrap(
+                  alignment: leadingActions.isEmpty
+                      ? WrapAlignment.end
+                      : WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (leadingActions.isNotEmpty)
+                      Wrap(children: leadingActions),
+                    ?notebook,
+                  ],
+                ),
               ),
             if (_error != null)
               Text(

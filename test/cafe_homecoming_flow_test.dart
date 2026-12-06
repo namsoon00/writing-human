@@ -1194,7 +1194,10 @@ void main() {
       final notebook = find.byKey(const ValueKey('cafe-desk-notebook'));
       final sourceBook = find.byKey(const ValueKey('cafe-desk-original'));
       final writingTop = tester.getTopLeft(editor);
-      final notebookTop = tester.getTopLeft(notebook);
+      final header = find.byKey(const ValueKey('cafe-focus-header'));
+      Offset notebookFromHeader() =>
+          tester.getTopLeft(notebook) - tester.getBottomLeft(header);
+      final notebookOffset = notebookFromHeader();
       expect(tester.getTopLeft(sourceBook).dy, greaterThan(writingTop.dy));
 
       void expectPaper({required bool closeUp, required double visibleBottom}) {
@@ -1209,7 +1212,7 @@ void main() {
           currentTop.dy,
           closeUp ? lessThan(writingTop.dy - 40) : writingTop.dy,
         );
-        expect(tester.getTopLeft(notebook), notebookTop);
+        expect(notebookFromHeader(), notebookOffset);
         expect(tester.getTopLeft(sourceBook).dy, greaterThan(currentTop.dy));
         expect(tester.getBottomRight(sourceBook).dy, lessThan(visibleBottom));
         expect(currentField.style!.fontSize, field.style!.fontSize);

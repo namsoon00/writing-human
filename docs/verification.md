@@ -6378,3 +6378,4 @@ Chrome에서도 보행·관절 테스트 17개를 통과했다. [Pages 배포](h
 설치 앱에서의 모양과 프레임 시간은 미검증이다.
 
 Dart 포맷과 정적 분석, Flutter 전체 테스트 550개를 통과했다.
+공개 웹 [Pages 배포](https://github.com/namsoon00/writing-human/actions/runs/47705916404) 후 390×844 Chrome에서 캐릭터 선택 화면의 두 모델, 여성 캐릭터로 바꾸기, 창가에서 걸어 추천 서가 도착을 확인했다. 앱 스크립트 `bdcf16c7fafe374a`의 SHA-256을 대조했고 이 동선에서 JavaScript 실행 오류는 없었다.

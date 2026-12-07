@@ -5,6 +5,7 @@ import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
 import 'package:writing_human/cafe/cafe_checkpoint.dart';
+import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_view_controller.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
 
@@ -378,6 +379,128 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+  testWidgets('Lifting the steering finger stops with a second finger down', (
+    tester,
+  ) async {
+    final c = CafeViewController();
+    addTearDown(c.dispose);
+    c.updateCamera(const CafeCamera(position: CafePoint(2.8, 1.62, 2.8)));
+    c.world.faces.clear();
+    c.world.plants.clear();
+    await tester.pumpWidget(
+      MaterialApp(home: CafeScene(controller: c, hardwareRendering: false)),
+    );
+
+    for (final cancel in [false, true]) {
+      final thumb = await tester.startGesture(const Offset(100, 480));
+      await thumb.moveBy(const Offset(0, -42));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(ring, findsOneWidget);
+
+      // Two touches in the same corner used to be combined into one drag.
+      final other = await tester.startGesture(const Offset(160, 505));
+      await tester.pump();
+      final stop = c.camera.position;
+      if (cancel) {
+        await thumb.cancel();
+      } else {
+        await thumb.up();
+      }
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 80));
+        expect(c.camera.position, stop);
+        expect(ring, findsNothing);
+      }
+      await other.moveBy(const Offset(0, -40));
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(c.camera.position, stop);
+      await other.up();
+      await tester.pump();
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('A touch during joystick movement does not become a floor tap', (
+    tester,
+  ) async {
+    final c = CafeViewController(reducedDetail: true);
+    addTearDown(c.dispose);
+    c.updateCamera(const CafeCamera(position: CafePoint(2.8, 1.62, 2.8)));
+    var floorTaps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CafeScene(
+          controller: c,
+          hardwareRendering: false,
+          onWalk: (_) => floorTaps++,
+        ),
+      ),
+    );
+    final scene = find.byKey(const ValueKey('cafe-third-person-view'));
+    final size = tester.getSize(scene);
+    final floor =
+        [
+          for (final x in [60.0, 130.0, 190.0, 235.0])
+            for (final y in [420.0, 480.0, 535.0]) Offset(x, y),
+        ].firstWhere(
+          (p) =>
+              CafeRenderer.pick(
+                p,
+                c.viewCamera,
+                size,
+                c.world,
+                useCamera: c.actorCamera,
+              )?.floor ==
+              true,
+        );
+    await tester.tapAt(floor);
+    expect(floorTaps, 1);
+
+    final thumb = await tester.startGesture(const Offset(100, 480));
+    await thumb.moveBy(const Offset(0, -35));
+    // Deliver both contacts before the next frame rebuilds the tap handlers.
+    final other = await tester.startGesture(floor);
+    await thumb.up();
+    await tester.pump();
+    await other.up();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(floorTaps, 1);
+    expect(ring, findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('A short joystick swipe stops without starting a route', (
+    tester,
+  ) async {
+    final c = CafeViewController();
+    addTearDown(c.dispose);
+    c.updateCamera(const CafeCamera(position: CafePoint(2.8, 1.62, 2.8)));
+    var floorTaps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CafeScene(
+          controller: c,
+          hardwareRendering: false,
+          onWalk: (_) => floorTaps++,
+        ),
+      ),
+    );
+    final thumb = await tester.startGesture(const Offset(110, 480));
+    await thumb.moveBy(const Offset(0, -12));
+    await tester.pump();
+    expect(ring, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 80));
+    final stop = c.camera.position;
+    await thumb.up();
+    await tester.pump(const Duration(seconds: 1));
+    expect(c.camera.position, stop);
+    expect(c.walkSpeed, 0);
+    expect(floorTaps, 0);
+    expect(ring, findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Mouse drags and seated touch drags only look around', (
     tester,
   ) async {

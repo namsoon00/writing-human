@@ -113,7 +113,7 @@ class _CafeSceneState extends State<CafeScene>
   // turn the camera without changing the first thumb's movement vector.
   final _stick = ValueNotifier<({Offset origin, Offset offset})?>(null);
   Offset _axis = Offset.zero;
-  bool _leftLooks = false;
+  bool? _leftLooks;
   bool get _canSteer {
     final c = widget.controller;
     return widget.interactive &&
@@ -124,6 +124,51 @@ class _CafeSceneState extends State<CafeScene>
         !c.using &&
         c.heldId == null &&
         !c.travelling;
+  }
+
+  void _configureSteeringDrag(_CafeSteeringDrag drag, Offset origin) {
+    drag
+      ..dragStartBehavior = DragStartBehavior.down
+      ..onStart = (details) {
+        if (!_canSteer) return;
+        _leftLooks = details.kind != ui.PointerDeviceKind.touch;
+        if (_leftLooks == true) {
+          _looking(true);
+        } else {
+          _startStick(origin + details.localPosition);
+        }
+      }
+      ..onUpdate = (details) {
+        if (_leftLooks == true) {
+          _queueLook(details.delta);
+        } else if (_stick.value case final stick?) {
+          _steer(origin + details.localPosition - stick.origin);
+        }
+      }
+      ..onEnd = (_) {
+        _endSteeringDrag();
+      }
+      ..onCancel = _endSteeringDrag;
+  }
+
+  void _startStick(Offset origin) {
+    _cancelEdgeWork();
+    setState(() => _stick.value = (origin: origin, offset: Offset.zero));
+    if (!keyboard.isActive) {
+      keySpeed = keyElapsed = 0;
+      keyboard.start();
+    }
+    _syncCalm();
+  }
+
+  void _endSteeringDrag() {
+    final looking = _leftLooks;
+    _leftLooks = null;
+    if (looking == true) {
+      _finishLook();
+    } else if (looking == false) {
+      _releaseStick();
+    }
   }
 
   void _steer(Offset displacement) {
@@ -1689,10 +1734,10 @@ class _CafeSceneState extends State<CafeScene>
                 key: const ValueKey('cafe-third-person-view'),
                 excludeFromSemantics: true,
                 behavior: HitTestBehavior.opaque,
-                onTapDown: widget.interactive
+                onTapDown: widget.interactive && _stick.value == null
                     ? (_) => focus.requestFocus()
                     : null,
-                onTapUp: widget.interactive
+                onTapUp: widget.interactive && _stick.value == null
                     ? (details) {
                         if (_stick.value != null) return;
                         _stopKeys();
@@ -1763,7 +1808,10 @@ class _CafeSceneState extends State<CafeScene>
                       }
                     : null,
                 onLongPressStart:
-                    widget.interactive && !widget.editing && !c.travelling
+                    widget.interactive &&
+                        !widget.editing &&
+                        !c.travelling &&
+                        _stick.value == null
                     ? (details) {
                         if (_stick.value != null) return;
                         final hit = CafeRenderer.pick(
@@ -1846,49 +1894,21 @@ class _CafeSceneState extends State<CafeScene>
                         right: size.width * .5,
                         top: size.height * .55,
                         bottom: 0,
-                        child: GestureDetector(
+                        child: RawGestureDetector(
                           excludeFromSemantics: true,
                           behavior: HitTestBehavior.opaque,
-                          dragStartBehavior: DragStartBehavior.down,
-                          onPanStart: (d) {
-                            _leftLooks = d.kind != ui.PointerDeviceKind.touch;
-                            if (_leftLooks) {
-                              _looking(true);
-                              return;
-                            }
-                            final origin =
-                                d.localPosition + Offset(32, size.height * .55);
-                            _cancelEdgeWork();
-                            setState(() {
-                              _stick.value = (
-                                origin: origin,
-                                offset: Offset.zero,
-                              );
-                            });
-                            if (!keyboard.isActive) {
-                              keySpeed = keyElapsed = 0;
-                              keyboard.start();
-                            }
-                            _syncCalm();
+                          gestures: {
+                            _CafeSteeringDrag:
+                                GestureRecognizerFactoryWithHandlers<
+                                  _CafeSteeringDrag
+                                >(
+                                  _CafeSteeringDrag.new,
+                                  (drag) => _configureSteeringDrag(
+                                    drag,
+                                    Offset(32, size.height * .55),
+                                  ),
+                                ),
                           },
-                          onPanUpdate: (d) {
-                            if (_leftLooks) {
-                              _queueLook(d.delta);
-                              return;
-                            }
-                            final stick = _stick.value;
-                            if (stick != null) {
-                              _steer(
-                                d.localPosition +
-                                    Offset(32, size.height * .55) -
-                                    stick.origin,
-                              );
-                            }
-                          },
-                          onPanEnd: (_) =>
-                              _leftLooks ? _finishLook() : _releaseStick(),
-                          onPanCancel: () =>
-                              _leftLooks ? _finishLook() : _releaseStick(),
                         ),
                       ),
                     if (_canSteer)
@@ -1960,6 +1980,46 @@ class _CafeSceneState extends State<CafeScene>
       },
     ),
   );
+}
+
+// A regular PanGestureRecognizer combines contacts and ends only when
+// its last finger leaves. Walking is tied to the finger that started it.
+class _CafeSteeringDrag extends PanGestureRecognizer {
+  int? _pointer;
+
+  @override
+  bool isPointerAllowed(PointerEvent event) =>
+      _pointer == null && super.isPointerAllowed(event);
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    _pointer = event.pointer;
+    super.addAllowedPointer(event);
+  }
+
+  @override
+  bool isPointerPanZoomAllowed(PointerPanZoomStartEvent event) =>
+      _pointer == null && super.isPointerPanZoomAllowed(event);
+
+  @override
+  void addAllowedPointerPanZoom(PointerPanZoomStartEvent event) {
+    _pointer = event.pointer;
+    super.addAllowedPointerPanZoom(event);
+  }
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {
+    _pointer = null;
+    super.didStopTrackingLastPointer(pointer);
+  }
+
+  @override
+  bool hasSufficientGlobalDistanceToAccept(
+    ui.PointerDeviceKind kind,
+    double? deviceTouchSlop,
+  ) => kind == ui.PointerDeviceKind.touch
+      ? globalDistanceMoved.abs() > 9
+      : super.hasSufficientGlobalDistanceToAccept(kind, deviceTouchSlop);
 }
 
 Widget _canvasSurface(CafeRenderer painter) =>

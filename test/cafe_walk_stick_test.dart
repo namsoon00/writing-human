@@ -7,7 +7,9 @@ import 'package:writing_human/cafe/cafe_camera.dart';
 import 'package:writing_human/cafe/cafe_checkpoint.dart';
 import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_view_controller.dart';
+import 'package:writing_human/cafe/cafe_world.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
+import 'package:writing_human/ui/cafe_moving_edge.dart';
 
 void main() {
   final ring = find.byKey(const ValueKey('cafe-walk-stick'));
@@ -201,6 +203,139 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+  test('A cold room can prepare moving picks without scanning all faces', () {
+    final world = CafeWorld(reducedDetail: true);
+    final surface = CafeFace(
+      const [
+        CafePoint(-1, 0, -1),
+        CafePoint(1, 0, -1),
+        CafePoint(1, 2, -1),
+        CafePoint(-1, 2, -1),
+      ],
+      const Color(0xff806843),
+      objectId: 'probe',
+    );
+    world.faces
+      ..clear()
+      ..addAll(
+        List.filled(1500, CafeFace(surface.points, const Color(0x00806843))),
+      )
+      ..add(surface);
+    const camera = CafeCamera(position: CafePoint(0, 1, 0), pitch: 0);
+    const size = Size(390, 844);
+    final center = size.center(Offset.zero);
+
+    expect(CafeRenderer.prepareMovingPick(world), isFalse);
+    expect(
+      CafeRenderer.pick(center, camera, size, world, moving: true),
+      isNull,
+    );
+    for (var i = 0; i < 60 && !CafeRenderer.prepareMovingPick(world); i++) {}
+    expect(
+      CafeRenderer.pick(center, camera, size, world, moving: true)?.objectId,
+      'probe',
+    );
+    expect(CafeRenderer.movingOutlineFaces(world, 'probe'), [surface]);
+  });
+
+  testWidgets(
+    'Walking shows one visible nearby cue and release restores rest outlines',
+    (tester) async {
+      final c = CafeViewController(reducedDetail: true);
+      addTearDown(c.dispose);
+      c.updateCamera(const CafeCamera(position: CafePoint(2.8, 1.62, 2.8)));
+      c.world.faces.clear();
+      c.world.plants.clear();
+      c.world.obstacles.clear();
+
+      // Put a small tappable plane on the first side probe of the real
+      // third-person camera and a second action further to the other side.
+      const viewport = Size(800, 600);
+      final view = c.viewCamera;
+      void prop(String id, double x) {
+        final ray = CafeRenderer.ray(Offset(x, 312), view, viewport);
+        final center = view.position + ray * 3.3;
+        final right = view.right * .2, up = view.up * .19;
+        c.world.objects[id] = CafeObject(
+          id,
+          id,
+          CafeObjectKind.prop,
+          center,
+          type: CafeItemType.lamp,
+        );
+        c.world.faces.add(
+          CafeFace(
+            [
+              center - right - up,
+              center + right - up,
+              center + right + up,
+              center - right + up,
+            ],
+            const Color(0xff806843),
+            objectId: id,
+            doubleSided: true,
+          ),
+        );
+      }
+
+      const front = 'test-cue-front', other = 'test-cue-side';
+      prop(front, .66 * viewport.width);
+      prop(other, .34 * viewport.width);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CafeScene(
+            controller: c,
+            hardwareRendering: false,
+            moment: DateTime(2026, 12, 7, 12),
+            onItemActivated: (_) => true,
+          ),
+        ),
+      );
+      await tester.pump();
+      final cue = find.byKey(const ValueKey('cafe-moving-item-edge'));
+      final rest = find.byKey(const ValueKey('cafe-item-edges'));
+      expect(cue, findsNothing);
+      final thumb = await tester.startGesture(const Offset(105, 520));
+      await thumb.moveBy(const Offset(0, -40));
+      final start = c.camera.position;
+      for (var i = 0; i < 6 && cue.evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 40));
+      }
+      expect(cue, findsOneWidget);
+      final painter =
+          tester.widget<CustomPaint>(cue).painter as CafeMovingEdgePainter;
+      expect(painter.edge.action, front);
+      expect(painter.edge.faces.length, lessThanOrEqualTo(16));
+      expect(rest, findsNothing);
+      expect((c.camera.position - start).length, greaterThan(0));
+
+      // A new opaque foreground face must win the next visibility probe.
+      final face = c.world.faces.first;
+      c.world.faces.add(
+        CafeFace(
+          face.points
+              .map((p) => CafePoint.lerp(p, view.position, .35))
+              .toList(),
+          const Color(0xff28231e),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 180));
+      expect(cue, findsNothing);
+      c.world.faces.removeLast();
+
+      await thumb.up();
+      final stopped = c.camera.position;
+      await tester.pump();
+      expect(cue, findsNothing);
+      for (var i = 0; i < 22 && rest.evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(rest, findsOneWidget);
+      expect(c.camera.position, stopped);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
   testWidgets('An immediate second thumb drag interrupts pending outlines', (
     tester,
   ) async {

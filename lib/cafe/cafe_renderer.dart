@@ -285,6 +285,24 @@ class CafeRenderer extends CustomPainter {
     return observerSide * actorSide < -1e-7;
   }
 
+  static _CafePickIndex _pickIndex(CafeWorld world) {
+    final previous = _pickIndexes[world];
+    if (previous != null && previous.length == world.faces.length) {
+      return previous;
+    }
+    return _pickIndexes[world] = _CafePickIndex(world.faces.length);
+  }
+
+  /// Warm a cold room without building its entire picking index on a walk.
+  static bool prepareMovingPick(CafeWorld world) {
+    final index = _pickIndex(world);
+    index.build(world.faces, background: true);
+    return index.ready;
+  }
+
+  static List<CafeFace> movingOutlineFaces(CafeWorld world, Object action) =>
+      _pickIndexes[world]?.outlines[action]?.faces ?? const [];
+
   static CafeHit? pick(
     Offset point,
     CafeCamera camera,
@@ -292,6 +310,7 @@ class CafeRenderer extends CustomPainter {
     CafeWorld world, {
     CafeUseFrame? use,
     CafeCamera? useCamera,
+    bool moving = false,
   }) {
     if (!camera.isFinite ||
         size.isEmpty ||
@@ -300,16 +319,17 @@ class CafeRenderer extends CustomPainter {
       return null;
     }
     final direction = ray(point, camera, size);
-    var closest = double.infinity;
+    final maxDistance = moving ? 5.4 : double.infinity;
+    var closest = maxDistance;
     var foreground = false;
     CafeHit? result;
-    var index = _pickIndexes[world];
-    if (index == null || index.length != world.faces.length) {
-      index = _CafePickIndex(world.faces);
-      _pickIndexes[world] = index;
+    final index = _pickIndex(world);
+    if (!index.ready) {
+      if (moving) return null;
+      index.build(world.faces);
     }
     final active = use != null && world.objects.containsKey(use.id);
-    final staticFaces = index.along(camera.position, direction);
+    final staticFaces = index.along(camera.position, direction, maxDistance);
     final pickFaces = active
         ? staticFaces
               .where((face) => face.objectId != use.id)
@@ -338,7 +358,7 @@ class CafeRenderer extends CustomPainter {
         final q = delta.cross(edge1), v = direction.dot(q) / det;
         if (v < 0 || u + v > 1) continue;
         final distance = edge2.dot(q) / det;
-        if (distance < near) continue;
+        if (distance < near || distance > maxDistance) continue;
         final hand = face.layer == 5;
         if (foreground && !hand) continue;
         if (hand == foreground && distance >= closest) continue;
@@ -348,11 +368,13 @@ class CafeRenderer extends CustomPainter {
         result = CafeHit(
           hit,
           face.target,
-          hit.y >= -.025 &&
+          !moving &&
+              hit.y >= -.025 &&
               hit.y < .065 &&
               face.normal.y > .9 &&
               world.canStand(CafePoint(hit.x, 1.62, hit.z)),
           face.objectId,
+          face,
         );
       }
     }
@@ -1299,9 +1321,16 @@ class CafeRenderer extends CustomPainter {
 }
 
 class CafeHit {
-  const CafeHit(this.position, this.target, this.floor, [this.objectId]);
+  const CafeHit(
+    this.position,
+    this.target,
+    this.floor, [
+    this.objectId,
+    this.face,
+  ]);
   final CafePoint position;
   final CafeTarget? target;
   final bool floor;
   final String? objectId;
+  final CafeFace? face;
 }

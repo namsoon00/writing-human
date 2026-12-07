@@ -11,49 +11,93 @@ bool _isPickable(CafeFace face) =>
         face.surface == CafeSurface.water);
 
 class _CafePickIndex {
-  _CafePickIndex(List<CafeFace> faces) : length = faces.length {
-    final groups = <(int, int, int), List<CafeFace>>{};
-    for (final face in faces) {
-      if (!_isPickable(face)) continue;
-      final p = face.center;
-      (groups[((p.x / 2).floor(), (p.y / 2).floor(), (p.z / 2).floor())] ??= [])
-          .add(face);
-    }
-    buckets = groups.values.map(_CafePickBucket.new).toList();
-  }
+  _CafePickIndex(this.length);
 
   final int length;
-  late final List<_CafePickBucket> buckets;
+  final _buckets = <(int, int, int), _CafePickBucket>{};
+  final outlines = <Object, _CafeOutlineSamples>{};
+  int _next = 0;
+  bool get ready => _next == length;
 
-  Iterable<CafeFace> along(CafePoint origin, CafePoint direction) sync* {
-    for (final bucket in buckets) {
-      if (bucket.intersects(origin, direction)) yield* bucket.faces;
+  void build(List<CafeFace> faces, {bool background = false}) {
+    final clock = background ? (Stopwatch()..start()) : null;
+    final limit = background ? math.min(length, _next + 1200) : length;
+    while (_next < limit) {
+      final face = faces[_next++];
+      if (_isPickable(face)) {
+        final p = face.center;
+        final cell = ((p.x / 2).floor(), (p.y / 2).floor(), (p.z / 2).floor());
+        (_buckets[cell] ??= _CafePickBucket()).add(face);
+        if (!face.garden && !face.plantImage) {
+          if (face.objectId case final id?) {
+            (outlines[id] ??= _CafeOutlineSamples()).add(face);
+          }
+          if (face.target case final target?) {
+            (outlines[target] ??= _CafeOutlineSamples()).add(face);
+          }
+        }
+      }
+      if (clock != null &&
+          _next % 32 == 0 &&
+          clock.elapsedMicroseconds >= 1500) {
+        return;
+      }
+    }
+  }
+
+  Iterable<CafeFace> along(
+    CafePoint origin,
+    CafePoint direction,
+    double maxDistance,
+  ) sync* {
+    for (final bucket in _buckets.values) {
+      if (bucket.intersects(origin, direction, maxDistance)) {
+        yield* bucket.faces;
+      }
     }
   }
 }
 
-class _CafePickBucket {
-  _CafePickBucket(this.faces) {
-    var x = double.infinity, y = x, z = x;
-    var xx = double.negativeInfinity, yy = xx, zz = xx;
-    for (final face in faces) {
-      for (final p in face.points) {
-        x = math.min(x, p.x);
-        y = math.min(y, p.y);
-        z = math.min(z, p.z);
-        xx = math.max(xx, p.x);
-        yy = math.max(yy, p.y);
-        zz = math.max(zz, p.z);
+// Decimate as geometry arrives, keeping a spread of faces across the mesh.
+// The movement cue never needs to inspect the entire mesh once picked.
+class _CafeOutlineSamples {
+  final faces = <CafeFace>[];
+  int _count = 0, _stride = 1;
+  void add(CafeFace face) {
+    final index = _count++;
+    if (index % _stride != 0) return;
+    if (faces.length == 16) {
+      for (var i = 15; i > 0; i -= 2) {
+        faces.removeAt(i);
       }
+      _stride *= 2;
+      if (index % _stride != 0) return;
     }
-    low = CafePoint(x, y, z);
-    high = CafePoint(xx, yy, zz);
+    faces.add(face);
   }
-  final List<CafeFace> faces;
-  late final CafePoint low, high;
+}
 
-  bool intersects(CafePoint origin, CafePoint ray) {
-    var first = CafeRenderer.near, last = double.infinity;
+class _CafePickBucket {
+  final faces = <CafeFace>[];
+  double _x = double.infinity, _y = double.infinity, _z = double.infinity;
+  double _maxX = double.negativeInfinity;
+  double _maxY = double.negativeInfinity;
+  double _maxZ = double.negativeInfinity;
+
+  void add(CafeFace face) {
+    faces.add(face);
+    for (final p in face.points) {
+      _x = math.min(_x, p.x);
+      _y = math.min(_y, p.y);
+      _z = math.min(_z, p.z);
+      _maxX = math.max(_maxX, p.x);
+      _maxY = math.max(_maxY, p.y);
+      _maxZ = math.max(_maxZ, p.z);
+    }
+  }
+
+  bool intersects(CafePoint origin, CafePoint ray, double maxDistance) {
+    var first = CafeRenderer.near, last = maxDistance;
     bool axis(double p, double d, double lo, double hi) {
       const tolerance = 1e-8;
       if (d.abs() < tolerance) {
@@ -66,8 +110,8 @@ class _CafePickBucket {
       return first <= last;
     }
 
-    return axis(origin.x, ray.x, low.x, high.x) &&
-        axis(origin.z, ray.z, low.z, high.z) &&
-        axis(origin.y, ray.y, low.y, high.y);
+    return axis(origin.x, ray.x, _x, _maxX) &&
+        axis(origin.z, ray.z, _z, _maxZ) &&
+        axis(origin.y, ray.y, _y, _maxY);
   }
 }

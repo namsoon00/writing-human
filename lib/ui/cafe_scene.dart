@@ -25,6 +25,7 @@ import '../cafe/cafe_world.dart';
 import '../cafe/cafe_walk.dart';
 import '../cafe/cafe_body.dart';
 import 'cafe_desk_edge.dart';
+import 'cafe_moving_edge.dart';
 import 'paper.dart';
 
 /// A room seen at eye level from a desk and from behind the avatar on foot.
@@ -102,6 +103,11 @@ class _CafeSceneState extends State<CafeScene>
   Object? _selectedEdge;
   Object? _edgeKey;
   Timer? _edgeTimer;
+  Timer? _movingEdgeTimer;
+  CafeMovingEdge? _movingEdge;
+  CafeWorld? _movingEdgeWorld;
+  Size? _movingEdgeSize;
+  int _movingProbe = 0;
   List<CafeItemEdge> _itemEdges = const [];
   Object? _avatarEdgeKey;
   CafeItemEdge? _avatarEdge;
@@ -197,6 +203,7 @@ class _CafeSceneState extends State<CafeScene>
   }
 
   void _stopKeys() {
+    _clearMovingEdge();
     _stick.value = null;
     _axis = Offset.zero;
     heldKeys.clear();
@@ -212,6 +219,7 @@ class _CafeSceneState extends State<CafeScene>
   // and settle after the widget tree has finished rebuilding.
   void _interruptManualWalk() {
     if (!keyboard.isActive) return;
+    _clearMovingEdge();
     heldKeys.clear();
     _axis = Offset.zero;
     keySpeed = keyElapsed = 0;
@@ -1077,6 +1085,85 @@ class _CafeSceneState extends State<CafeScene>
     return world.facesForObject(id);
   }
 
+  bool get _showMovingEdge =>
+      _scenePresented &&
+      appActive &&
+      _canSteer &&
+      keyboard.isActive &&
+      (_axis != Offset.zero || heldKeys.isNotEmpty);
+
+  void _clearMovingEdge() {
+    _movingEdgeTimer?.cancel();
+    _movingEdgeTimer = null;
+    _movingEdge = null;
+    _movingEdgeWorld = null;
+    _movingEdgeSize = null;
+    _movingProbe = 0;
+  }
+
+  void _scheduleMovingEdge(CafeWorld world, Size size) {
+    if (!_showMovingEdge || size.isEmpty) {
+      if (_movingEdgeTimer != null || _movingEdge != null) _clearMovingEdge();
+      return;
+    }
+    if (_movingEdgeWorld == world && _movingEdgeSize == size) return;
+    _clearMovingEdge();
+    _movingEdgeWorld = world;
+    _movingEdgeSize = size;
+    _movingEdgeTimer = Timer(
+      const Duration(milliseconds: 32),
+      _sampleMovingEdge,
+    );
+  }
+
+  void _sampleMovingEdge() {
+    final c = widget.controller, size = _movingEdgeSize;
+    if (!mounted ||
+        !_showMovingEdge ||
+        !TickerMode.valuesOf(context).enabled ||
+        c.world != _movingEdgeWorld ||
+        size == null) {
+      _clearMovingEdge();
+      return;
+    }
+    final world = c.world;
+    if (!CafeRenderer.prepareMovingPick(world)) {
+      _movingEdgeTimer = Timer(
+        const Duration(milliseconds: 32),
+        _sampleMovingEdge,
+      );
+      return;
+    }
+    final camera = c.viewCamera, position = c.camera.position;
+    final probe = CafeMovingEdge.probePoint(
+      size,
+      _movingProbe++,
+      camera,
+      position,
+      _movingEdge,
+    );
+    final hit = CafeRenderer.pick(
+      probe,
+      camera,
+      size,
+      world,
+      useCamera: c.actorCamera,
+      moving: true,
+    );
+    final action = _usableHit(hit);
+    CafeMovingEdge? next;
+    if (action != null &&
+        hit != null &&
+        CafeMovingEdge.withinReach(hit.position, position)) {
+      final faces = CafeRenderer.movingOutlineFaces(world, action);
+      if (faces.isNotEmpty) {
+        next = CafeMovingEdge(action, hit.position, faces, hit.face);
+      }
+    }
+    if (next?.action != _movingEdge?.action) setState(() => _movingEdge = next);
+    _movingEdgeTimer = Timer(CafeMovingEdge.interval, _sampleMovingEdge);
+  }
+
   void _cancelEdgeWork() {
     if (_edgeTimer == null) return;
     _edgeTimer!.cancel();
@@ -1446,6 +1533,7 @@ class _CafeSceneState extends State<CafeScene>
     }
     wallClock?.cancel();
     _cancelEdgeWork();
+    _clearMovingEdge();
     keyboard.dispose();
     _stick.dispose();
     focus.removeListener(_focusChanged);
@@ -1562,6 +1650,8 @@ class _CafeSceneState extends State<CafeScene>
             !keyboard.isActive &&
             _stick.value == null &&
             !c.settling;
+        _scheduleMovingEdge(c.world, size);
+        final movingEdge = _movingEdge;
         final showEdges = _showItemEdges && still && !c.using;
         if (!showEdges) _cancelEdgeWork();
         final visibleEdges = showEdges
@@ -1958,6 +2048,28 @@ class _CafeSceneState extends State<CafeScene>
                 ),
               ),
             ),
+            if (movingEdge != null)
+              IgnorePointer(
+                child: Semantics(
+                  container: true,
+                  identifier: 'cafe-moving-item-edge',
+                  label: switch (movingEdge.action) {
+                    final CafeTarget target => target.label,
+                    final String id => c.world.objects[id]?.useLabel(c.space),
+                    _ => null,
+                  },
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      key: const ValueKey('cafe-moving-item-edge'),
+                      painter: CafeMovingEdgePainter(
+                        movingEdge,
+                        camera,
+                        c.camera.position,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             if (visibleEdges.isNotEmpty)
               _paintItemEdges(visibleEdges, avatarCutout, nearby: visibleEdges),
             if (pulseEdges.isNotEmpty)

@@ -36,7 +36,6 @@ void main() {
       ..data = const Library(
         records: [
           WritingRecord(id: 'record', title: '연습장', originals: [original]),
-          WritingRecord(id: 'free', title: '내 글', originals: [original]),
         ],
         pages: [
           WritingPage(
@@ -45,8 +44,6 @@ void main() {
             number: 1,
             guidedOriginalId: 'original',
           ),
-          WritingPage(id: 'later', recordId: 'record', number: 2),
-          WritingPage(id: 'free-page', recordId: 'free', number: 1),
         ],
         activePageId: 'page',
         writing: true,
@@ -61,7 +58,6 @@ void main() {
     const partial = '지난 일은 떠올렸을 때 미음이';
     final full = source.replaceFirst('마음', '미음');
     final thoughtButton = find.byKey(const ValueKey('writing-thought'));
-    final thought = find.byKey(const ValueKey('record-thought-text'));
     final pageNumber = find.byKey(const ValueKey('page-number'));
     final originalAction = find.byKey(const ValueKey('writing-originals'));
     expect(thoughtButton, findsNothing);
@@ -98,174 +94,103 @@ void main() {
     expect(thoughtButton, findsNothing);
     tester.view.viewInsets = const FakeViewPadding();
     await tester.pumpAndSettle();
-    final top = tester.getTopLeft(bodyField);
-    expect(done, findsNothing);
-    expect(thoughtButton.hitTestable(), findsOneWidget);
-    expect(tester.getSize(thoughtButton).height, greaterThanOrEqualTo(48));
-    expect(tester.getCenter(thoughtButton).dx, closeTo(pagePosition.dx, .1));
-    expect(
-      tester.getRect(thoughtButton).bottom,
-      lessThanOrEqualTo(pagePosition.dy),
-    );
+    expect(done, findsOneWidget);
+    expect(thoughtButton, findsNothing);
     expect(tester.getCenter(pageNumber), pagePosition);
     expect(tester.getCenter(originalAction), originalPosition);
-    await tester.tap(thoughtButton);
-    await tester.pumpAndSettle();
-    expect(thought.hitTestable(), findsOneWidget);
-    expect(find.text('읽고 나서'), findsOneWidget);
-    expect(
-      find.descendant(of: thoughtButton, matching: find.text('내 생각')),
-      findsOneWidget,
-    );
-    expect(tester.getTopLeft(bodyField), top);
-    expect(
-      tester.getTopLeft(thought).dy,
-      inExclusiveRange(top.dy, top.dy + 290),
-    );
-    expect(tester.getCenter(thoughtButton).dx, closeTo(pagePosition.dx, .1));
-    final thoughtTop = tester.getTopLeft(thought);
-    final notebookTitle = find.byKey(const ValueKey('writing-title'));
-    final titlePosition = tester.getCenter(notebookTitle);
-    final thoughtController = tester.widget<TextField>(thought).controller!;
-    const note = '나도 오래 기억하고 싶다.';
-    await tester.enterText(thought, note);
-    await tester.pumpAndSettle();
-    await tester.tapAt(thoughtTop + const Offset(1, 10));
-    await tester.pump();
-    expect(thoughtController.selection.baseOffset, 0);
-    tester.view.viewInsets = const FakeViewPadding(bottom: 310);
-    await tester.pumpAndSettle();
-    expect(tester.getTopLeft(bodyField), top);
-    expect(tester.getTopLeft(thought), thoughtTop);
-    expect(
-      tester.widget<TextField>(thought).controller,
-      same(thoughtController),
-    );
-    tester.view.resetViewInsets();
-    tester.view.physicalSize = const Size(390, 480);
-    await tester.pumpAndSettle();
-    expect(tester.getCenter(notebookTitle), titlePosition);
-    expect(tester.getTopLeft(bodyField), top);
-    expect(tester.getTopLeft(thought), thoughtTop);
-    tester.view.physicalSize = const Size(390, 844);
-    await tester.pumpAndSettle();
-    expect(store.data.activePageId, 'page');
-    expect(store.data.activePage!.text, full);
-    expect(store.data.activeRecord!.thought, note);
 
-    final controller = tester
-        .widget<Workspace>(find.byType(Workspace))
-        .controller;
-    controller.openPage('later');
+    final withOwnWords = '$full\n\n나도 오래 기억하고 싶다.';
+    await tester.enterText(bodyField, withOwnWords);
     await tester.pumpAndSettle();
-    expect(thoughtButton.hitTestable(), findsOneWidget);
-    expect(tester.widget<TextField>(thought).controller!.text, note);
-    expect(tester.widget<TextField>(bodyField).controller!.text, isEmpty);
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('읽고 나서'), findsNothing);
+    expect(done, findsOneWidget);
+    expect(store.data.activePage!.text, withOwnWords);
+    expect(store.data.activeRecord!.thought, isEmpty);
 
-    tester.view.physicalSize = const Size(320, 640);
-    tester.view.viewInsets = const FakeViewPadding(bottom: 255);
-    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await tester.pumpAndSettle();
-    await tester.showKeyboard(thought);
-    tester.testTextInput.updateEditingValue(
-      const TextEditingValue(
-        text: '한글',
-        selection: TextSelection.collapsed(offset: 2),
-        composing: TextRange(start: 1, end: 2),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(store.data.activeRecord!.thought, note);
-    expect(thoughtButton, findsNothing);
-    expect(thought.hitTestable(), findsOneWidget);
-    expect(
-      tester.widget<TextField>(thought).controller!.value.composing.isCollapsed,
-      isFalse,
-    );
-    await tester.enterText(thought, '한글');
-    await tester.pumpAndSettle();
-    expect(thoughtButton, findsNothing);
-    await tester.tap(find.byTooltip('키보드 내리기'));
-    tester.view.resetViewInsets();
-    await tester.pumpAndSettle();
-    expect(tester.getSize(thoughtButton).height, greaterThanOrEqualTo(48));
-    expect(tester.getCenter(thoughtButton).dx, closeTo(160, .1));
-    await tester.tap(thoughtButton);
-    await tester.pumpAndSettle();
-    expect(thought, findsNothing);
-    expect(store.data.activeRecord!.thought, '한글');
-    controller.openPage('free-page');
-    tester.view.resetViewInsets();
-    await tester.pumpAndSettle();
-    expect(thoughtButton, findsNothing);
-    controller.openPage('later');
-    await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox.shrink());
     await open(tester, store, FakeIntake());
-    expect(thoughtButton.hitTestable(), findsOneWidget);
-    expect(thought, findsNothing);
-    await tester.tap(thoughtButton);
-    await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(thought).controller!.text, '한글');
+    expect(tester.widget<TextField>(bodyField).controller!.text, withOwnWords);
+    expect(thoughtButton, findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-    'Long writing and thoughts share one scroll without moving the saved body position',
-    (tester) async {
-      final body = List.filled(30, '매일 종이에 한 줄씩 적었다.').join('\n');
-      final note = List.filled(18, '오늘의 문장을 마음에 남겼다.').join('\n');
-      const recordId = 'writing';
-      final store = MemoryStore()
-        ..data = Library(
-          records: [WritingRecord(id: recordId, title: '내 노트', thought: note)],
-          pages: [
-            WritingPage(
-              id: 'page',
-              recordId: recordId,
-              number: 1,
-              text: body,
-              scroll: 154,
-            ),
-          ],
-          activePageId: 'page',
-          writing: true,
-        );
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await open(tester, store, FakeIntake());
+  testWidgets('Saved thoughts follow the last page without a second editor', (
+    tester,
+  ) async {
+    final body = List.filled(30, '매일 종이에 한 줄씩 적었다.').join('\n');
+    final saved = List.filled(18, '오래 전에 남긴 편지를 기억한다.').join('\n');
+    final store = MemoryStore()
+      ..data = Library(
+        records: [WritingRecord(id: 'record', title: '내 노트', thought: saved)],
+        pages: [
+          const WritingPage(
+            id: 'first',
+            recordId: 'record',
+            number: 1,
+            text: '여기서 필사를 시작했다.',
+          ),
+          WritingPage(
+            id: 'last',
+            recordId: 'record',
+            number: 2,
+            text: body,
+            scroll: 154,
+          ),
+        ],
+        activePageId: 'first',
+        writing: true,
+      );
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await open(tester, store, FakeIntake());
 
-      final thoughtButton = find.byKey(const ValueKey('writing-thought'));
-      final thought = find.byKey(const ValueKey('record-thought-text'));
-      final paper = find.byKey(const ValueKey('writing-with-thought'));
-      final bodyScroll = tester.widget<TextField>(bodyField).scrollController!;
-      expect(bodyScroll.offset, 154);
-      await tester.tap(thoughtButton);
-      await tester.pumpAndSettle();
-      final scroll = tester.widget<SingleChildScrollView>(paper).controller!;
-      expect(scroll.offset, 154);
-      expect(find.descendant(of: paper, matching: bodyField), findsOneWidget);
-      expect(find.descendant(of: paper, matching: thought), findsOneWidget);
-      expect(bodyScroll.position.maxScrollExtent, 0);
-      expect(tester.getSize(thought).height, greaterThan(500));
-      expect(tester.widget<TextField>(thought).decoration!.hintText, isNull);
+    final note = find.text(saved);
+    final paper = find.byKey(const ValueKey('writing-with-saved-thought'));
+    expect(note, findsNothing);
+    expect(paper, findsNothing);
+    final controller = tester
+        .widget<Workspace>(find.byType(Workspace))
+        .controller;
+    controller.openPage('last');
+    await tester.pumpAndSettle();
 
-      scroll.jumpTo(scroll.position.maxScrollExtent);
-      await tester.pumpAndSettle();
-      expect(store.data.activePage!.scroll, 154);
-      await tester.tap(thoughtButton);
-      await tester.pumpAndSettle();
-      expect(bodyScroll.offset, 154);
-      expect(store.data.activePage!.text, body);
-      expect(store.data.activeRecord!.thought, note);
-      expect(tester.takeException(), isNull);
-    },
-  );
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('내 생각'), findsNothing);
+    expect(find.text('읽고 나서'), findsNothing);
+    final scroll = tester.widget<SingleChildScrollView>(paper).controller!;
+    expect(scroll.offset, 154);
+    expect(find.descendant(of: paper, matching: bodyField), findsOneWidget);
+    expect(find.descendant(of: paper, matching: note), findsOneWidget);
+    expect(
+      tester.getTopLeft(note).dy,
+      greaterThan(tester.getBottomLeft(bodyField).dy),
+    );
+    expect(tester.getSize(note).height, greaterThan(500));
+    expect(tester.widget<TextField>(bodyField).controller!.text, body);
 
-  testWidgets('Thought waits for a transcription continued across pages', (
+    scroll.jumpTo(scroll.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getBottomLeft(note).dy,
+      lessThan(tester.getBottomLeft(paper).dy),
+    );
+    expect(store.data.activePage!.scroll, scroll.position.maxScrollExtent);
+    expect(store.data.activePage!.text, body);
+    expect(store.data.activeRecord!.thought, saved);
+
+    controller.openPage('first');
+    await tester.pumpAndSettle();
+    expect(note, findsNothing);
+    controller.openPage('last');
+    await tester.pumpAndSettle();
+    expect(note, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Free writing follows a transcription continued across pages', (
     tester,
   ) async {
     const first = '비가 그친 뒤 창문을 열었다.';
@@ -306,19 +231,16 @@ void main() {
         writing: true,
       );
     await open(tester, store, FakeIntake());
-    final thought = find.byKey(const ValueKey('writing-thought'));
-    expect(thought, findsNothing);
-    await tester.enterText(bodyField, last);
+    expect(find.text('원문을 다 썼어요'), findsNothing);
+    await tester.enterText(bodyField, '$last\n\n오늘도 창을 열어 봤다.');
     await tester.pumpAndSettle();
-    tester.testTextInput.hide();
-    await tester.pumpAndSettle();
-    expect(thought.hitTestable(), findsOneWidget);
-    final controller = tester
-        .widget<Workspace>(find.byType(Workspace))
-        .controller;
-    controller.editPage('first', '창문을 열었다.', 0, 0, 0);
-    await tester.pumpAndSettle();
-    expect(thought, findsNothing);
+    final progress = tester.widget<LinearProgressIndicator>(
+      find.byKey(const ValueKey('transcription-progress')),
+    );
+    expect(progress.value, inExclusiveRange(0, 1));
+    expect(store.data.pages.first.text, first);
+    expect(find.text('내 생각'), findsNothing);
+    expect(store.data.activePage!.text, '$last\n\n오늘도 창을 열어 봤다.');
   });
 
   testWidgets(

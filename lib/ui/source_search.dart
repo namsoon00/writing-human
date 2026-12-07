@@ -1205,7 +1205,23 @@ class _SourceSearchState extends State<_SourceSearch> {
                   CafeEditionText(stanzas.join('\n\n'), work.citation)
                 else
                   Text(stanzas.join('\n\n')),
-                if (!widget.forDesk)
+                if (widget.forDesk)
+                  ExpansionTile(
+                    title: const Text('판본과 출처'),
+                    tilePadding: EdgeInsets.zero,
+                    expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SelectableText(
+                        work.citation,
+                        style: const TextStyle(color: muted),
+                      ),
+                      TextButton(
+                        onPressed: () => _openEdition(work),
+                        child: const Text('출처 링크 복사'),
+                      ),
+                    ],
+                  )
+                else
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton(

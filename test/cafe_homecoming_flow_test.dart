@@ -532,7 +532,9 @@ void main() {
     expect(tester.widget<CafeDeskBook>(book).openSpread, isTrue);
     expect(tester.getSize(book), const Size(390, 844));
     expect(find.byKey(const ValueKey('cafe-notebook-window')), findsNothing);
-    expect(find.text(quote.citation), findsOneWidget);
+    expect(find.text('봄봄'), findsOneWidget);
+    expect(find.text('김유정'), findsOneWidget);
+    expect(find.text(quote.citation), findsNothing);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(
@@ -1327,7 +1329,7 @@ void main() {
       expect(review, findsOneWidget);
       await tester.tap(review);
       await tester.pumpAndSettle();
-      expect(find.text(original.citation), findsOneWidget);
+      expect(find.text(original.citation), findsNothing);
       expect(find.byKey(const ValueKey('cafe-desk-source')), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -1465,6 +1467,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.text(original.text), findsOneWidget);
+      expect(find.text('루이스 캐럴'), findsOneWidget);
+      expect(find.text(original.citation), findsNothing);
       expect(find.byKey(const ValueKey('cafe-reading-write')), findsNothing);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();

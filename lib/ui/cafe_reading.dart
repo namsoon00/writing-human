@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/model.dart';
+import '../data/writing_title.dart';
 import '../source/original_scene.dart';
 import '../source/original_readings.dart';
 import 'cafe_desk.dart';
@@ -173,6 +174,25 @@ class _CafeEditionTextState extends State<CafeEditionText> {
   }
 }
 
+({String title, String author})? _cafeWorkCredit(RegisteredOriginal original) {
+  // Catalog records preserve the title and author before edition information.
+  final fields = original.citation.split('\n').first.split(' · ');
+  if (fields.length < 4 ||
+      !fields
+          .skip(2)
+          .any((field) => RegisteredOriginal.webLink(field) != null)) {
+    return null;
+  }
+  final title = originalWritingTitle(original);
+  final author = fields[1].trim();
+  if (title.isEmpty ||
+      author.isEmpty ||
+      RegisteredOriginal.webLink(author) != null) {
+    return null;
+  }
+  return (title: title, author: author);
+}
+
 Future<bool> showCafeOriginal(
   BuildContext context, {
   required String title,
@@ -183,12 +203,15 @@ Future<bool> showCafeOriginal(
 }) async {
   final text = original.text;
   final citation = original.citation;
+  final credit = _cafeWorkCredit(original);
+  final heading = credit?.title ?? title;
   final scene = OriginalScene.forOriginal(original);
   final route = cafeReadingRoute<bool>(
     (routeContext) => CafeReadingTable(
       key: const ValueKey('cafe-reading-original'),
       header: PaperPanelHeader(
-        title,
+        heading,
+        subtitle: credit?.author,
         backLabel: backLabel,
         allowWritingReturn: false,
       ),
@@ -205,24 +228,13 @@ Future<bool> showCafeOriginal(
                     citation,
                     textKey: const ValueKey('cafe-desk-source'),
                   ),
-                  if (citation.trim().isNotEmpty) ...[
-                    const SizedBox(height: 18),
-                    const Align(
-                      alignment: Alignment.centerLeft,
-                      child: SizedBox(width: 48, child: Divider(color: line)),
-                    ),
-                    Text(
-                      citation,
-                      style: const TextStyle(color: muted, height: 1.55),
-                    ),
-                  ],
                   if (scene != null &&
                       (scene.hasContext || scene.illustration != null))
                     Padding(
                       padding: const EdgeInsets.only(top: 16),
                       child: TranscriptionSceneNote(
                         scene: scene,
-                        showHeading: scene.heading != title,
+                        showHeading: scene.heading != heading,
                       ),
                     ),
                 ],

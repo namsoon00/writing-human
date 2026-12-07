@@ -69,6 +69,7 @@ class PaperPanelHeader extends StatelessWidget {
   const PaperPanelHeader(
     this.title, {
     super.key,
+    this.subtitle,
     this.canClose = true,
     this.showBackButton = true,
     this.backLabel,
@@ -76,6 +77,7 @@ class PaperPanelHeader extends StatelessWidget {
     this.allowWritingReturn = true,
   });
   final String title;
+  final String? subtitle;
   final bool canClose;
   final bool showBackButton, allowWritingReturn;
   final String? backLabel;
@@ -107,6 +109,19 @@ class PaperPanelHeader extends StatelessWidget {
             if (allowWritingReturn) PaperWritingReturn(enabled: canClose),
           ],
         ),
+        if (subtitle case final label?)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: PaperLayout.minTarget,
+            ),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: muted, fontSize: 13),
+            ),
+          ),
         const SizedBox(height: 12),
         const Divider(height: 1, color: line),
         const SizedBox(height: 8),

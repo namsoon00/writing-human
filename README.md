@@ -18,6 +18,21 @@ GitHub Pages는 로그인 없이 열 수 있으며 이 브라우저에 기록을
 
 Flutter 3.41.2 / Dart 3.11.0에서 확인했다.
 
+GitHub의 최신 `main`을 열 때는 아래 명령을 사용한다. 로컬 `main`을 GitHub에
+맞춘 뒤 해당 작업 폴더에서 Flutter를 실행한다.
+
+```sh
+python3 tool/sync_main.py
+python3 tool/sync_main.py run -d chrome
+python3 tool/sync_main.py run -d <device-id>
+```
+
+작업 브랜치의 파일을 유지한 채, 깨끗한 `main`만 앞으로 갱신한다. `main`에
+작업 중인 파일이 있거나 히스토리가 갈라졌으면 작업 브랜치에 보관한 뒤 사용한다.
+공개 웹과 기기 버전을 비교할 때는 아래의 공개 배포 고정 도구를 사용한다.
+
+작업 중인 코드는 개발 폴더에서 직접 실행한다.
+
 ```sh
 flutter pub get
 flutter devices
@@ -81,6 +96,7 @@ dart format --output=none --set-exit-if-changed lib test
 flutter analyze
 flutter test
 python3 -m unittest discover -s tool -p test_published_builds.py
+python3 -m unittest discover -s tool -p test_sync_main.py
 # 예시 데이터로 Flutter 위젯 화면 캡처 (브라우저·실기기 검증과 구별):
 flutter test tool/capture_preview_test.dart --no-pub
 npm run test:server

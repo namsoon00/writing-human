@@ -601,6 +601,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       if (!current()) return null;
       if (scan.paragraphs.isEmpty) {
         setState(() => _error = '읽힌 글자가 없어요. 글자 영역을 고르거나 선명한 사진으로 다시 시도해 주세요.');
+        if (_bodyScroll.hasClients) _bodyScroll.jumpTo(0);
         return null;
       }
       return scan;

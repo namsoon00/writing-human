@@ -883,7 +883,6 @@ void main() {
       expect(find.text('웹 검색'), findsNothing);
       final seoSi = find.byKey(const ValueKey('cafe-recommended-seo-si'));
       await tester.tap(seoSi);
-      await tester.pumpAndSettle();
       await _waitForRecommendedBook(tester);
       expect(find.textContaining('오늘 밤에도 별이'), findsOneWidget);
       expect(

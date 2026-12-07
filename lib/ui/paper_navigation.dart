@@ -128,10 +128,12 @@ class PaperBackButton extends StatelessWidget {
     super.key,
     this.label,
     this.onPressed,
+    this.focusNode,
     this.enabled = true,
   });
   final String? label;
   final VoidCallback? onPressed;
+  final FocusNode? focusNode;
   final bool enabled;
 
   @override
@@ -142,6 +144,7 @@ class PaperBackButton extends StatelessWidget {
         '뒤로';
     return IconButton(
       tooltip: target,
+      focusNode: focusNode,
       key: const ValueKey('paper-back'),
       onPressed: enabled
           ? onPressed ?? () => Navigator.maybePop(context)
@@ -185,6 +188,7 @@ class PaperWritingReturn extends StatelessWidget {
 
 /// A local list/detail step cannot use a route's native pop animation. Only
 /// its empty outer edge participates; content drags keep their own recognizers.
+/// A drag on that edge keeps the editor focused until the back action runs.
 class PaperInternalBack extends StatefulWidget {
   const PaperInternalBack({
     super.key,
@@ -215,18 +219,22 @@ class _PaperInternalBackState extends State<PaperInternalBack> {
           top: 0,
           bottom: 0,
           width: 18,
-          child: GestureDetector(
-            key: const ValueKey('paper-internal-back-edge'),
+          child: TapRegion(
+            groupId: EditableText,
             behavior: HitTestBehavior.translucent,
-            excludeFromSemantics: true,
-            onHorizontalDragStart: (_) => distance = 0,
-            onHorizontalDragUpdate: (event) => distance += event.delta.dx,
-            onHorizontalDragEnd: (event) {
-              if (widget.enabled &&
-                  (distance > 70 || (event.primaryVelocity ?? 0) > 700)) {
-                widget.onBack();
-              }
-            },
+            child: GestureDetector(
+              key: const ValueKey('paper-internal-back-edge'),
+              behavior: HitTestBehavior.translucent,
+              excludeFromSemantics: true,
+              onHorizontalDragStart: (_) => distance = 0,
+              onHorizontalDragUpdate: (event) => distance += event.delta.dx,
+              onHorizontalDragEnd: (event) {
+                if (widget.enabled &&
+                    (distance > 70 || (event.primaryVelocity ?? 0) > 700)) {
+                  widget.onBack();
+                }
+              },
+            ),
           ),
         ),
       ],
@@ -287,17 +295,21 @@ class _PaperBackGestureState extends State<PaperBackGesture> {
               top: 0,
               bottom: 0,
               width: 22,
-              child: GestureDetector(
-                key: const ValueKey('paper-back-edge'),
+              child: TapRegion(
+                groupId: EditableText,
                 behavior: HitTestBehavior.translucent,
-                excludeFromSemantics: true,
-                onHorizontalDragStart: (_) {
-                  distance = 0;
-                  startedRoute = widget.navigation.currentRoute;
-                },
-                onHorizontalDragUpdate: (event) => distance += event.delta.dx,
-                onHorizontalDragCancel: () => startedRoute = null,
-                onHorizontalDragEnd: _end,
+                child: GestureDetector(
+                  key: const ValueKey('paper-back-edge'),
+                  behavior: HitTestBehavior.translucent,
+                  excludeFromSemantics: true,
+                  onHorizontalDragStart: (_) {
+                    distance = 0;
+                    startedRoute = widget.navigation.currentRoute;
+                  },
+                  onHorizontalDragUpdate: (event) => distance += event.delta.dx,
+                  onHorizontalDragCancel: () => startedRoute = null,
+                  onHorizontalDragEnd: _end,
+                ),
               ),
             ),
         ],

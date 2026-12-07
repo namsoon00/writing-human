@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/ui/ink_mark.dart';
@@ -374,14 +376,42 @@ void main() {
     await openRegistration(tester);
     await openDirectSourceEntry(tester);
     await tester.enterText(sourceField, '천천히 읽고 담을 문장');
-    final controller = tester.widget<TextField>(sourceField).controller!;
+    final field = tester.widget<TextField>(sourceField);
+    final controller = field.controller!;
+    final focus = field.focusNode!;
+    controller.selection = const TextSelection(baseOffset: 4, extentOffset: 6);
     final value = controller.value;
-    await tester.tap(closeIn(find.byType(SourceImportSheet)));
+    final back = closeIn(find.byType(SourceImportSheet));
+
+    // Web semantics can focus the back button before activating it.
+    tester.widget<IconButton>(back).focusNode!.requestFocus();
+    await tester.pumpAndSettle();
+    expect(focus.hasFocus, isFalse);
+    await tester.tap(back, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     expect(find.text('담지 않은 원문을 닫을까요?'), findsOneWidget);
-    await tester.tap(find.text('계속 편집'));
+    await tester.tap(find.text('계속 편집'), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     expect(controller.value, value);
+    expect(focus.hasFocus, isTrue);
+    expect(tester.testTextInput.isVisible, isTrue);
+    const edited = TextEditingValue(
+      text: '천천히 보고 담을 문장',
+      selection: TextSelection.collapsed(offset: 6),
+    );
+    tester.testTextInput.updateEditingValue(edited);
+    await tester.pumpAndSettle();
+    expect(controller.value, edited);
+
+    focus.unfocus();
+    await tester.pumpAndSettle();
+    await tester.tap(back, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('계속 편집'), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(controller.value, edited);
+    expect(focus.hasFocus, isFalse);
+    expect(tester.testTextInput.isVisible, isFalse);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('담지 않은 원문을 닫을까요?'), findsOneWidget);
@@ -392,6 +422,33 @@ void main() {
     await settleSourceSheets(tester);
     expect(reading, findsOneWidget);
     expect(store.writes, 0);
+  });
+
+  testWidgets('Continuing a long original keeps the active editor', (
+    tester,
+  ) async {
+    await open(tester, MemoryStore(), FakeIntake());
+    await openRegistration(tester);
+    await openDirectSourceEntry(tester);
+    final draft = List.filled(
+      200,
+      '종이에 긴 원문을 한 줄씩 천천히 옮기고 다음 대목을 읽습니다.\n',
+    ).join();
+    await tester.enterText(sourceField, draft);
+    await tester.pumpAndSettle();
+    final field = tester.widget<TextField>(sourceField);
+    field.controller!.selection = const TextSelection.collapsed(offset: 12);
+    final before = field.controller!.value;
+    await tester.tap(
+      closeIn(find.byType(SourceImportSheet)),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('계속 편집'), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(sourceField).controller!.value, before);
+    expect(field.focusNode!.hasFocus, isTrue);
+    expect(tester.testTextInput.isVisible, isTrue);
   });
 
   testWidgets(

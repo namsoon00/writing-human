@@ -82,6 +82,9 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
   late final _text = TextEditingController(text: widget.initialText)
     ..addListener(_changed);
   late final _focus = FocusNode()..addListener(_textFocusChanged);
+  late final _citationFocus = FocusNode()..addListener(_citationFocusChanged);
+  late final _backFocus = FocusNode()..addListener(_backFocusChanged);
+  FocusNode? _editorBeforeBack;
   final _bodyScroll = ScrollController();
   late final _citation = TextEditingController(text: widget.initialCitation)
     ..addListener(_changed);
@@ -107,6 +110,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
   bool _busy = false, _readingPhoto = false;
   int _recognitionVersion = 0;
   bool _allowClose = false, _askingToClose = false;
+  bool _keepBodyEditor = false;
 
   bool get _hasDraft =>
       _confirmedText != widget.initialText ||
@@ -136,32 +140,60 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     if (focus) _focus.requestFocus();
   }
 
+  Future<bool> _confirmDraftDiscard() async {
+    final primary = FocusManager.instance.primaryFocus;
+    final draftFocus = primary == _focus || primary == _citationFocus
+        ? primary
+        : _editorBeforeBack;
+    final resumeEditor = draftFocus?.context
+        ?.findAncestorStateOfType<EditableTextState>();
+    // Keep a long draft mounted when the dialog takes its keyboard focus.
+    _keepBodyEditor = draftFocus == _focus;
+    _editorBeforeBack = null;
+    _askingToClose = true;
+    try {
+      ModalRoute<dynamic>? confirmation;
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (context) {
+          confirmation = ModalRoute.of(context);
+          return AlertDialog(
+            title: const Text('담지 않은 원문을 닫을까요?'),
+            content: const Text('입력하거나 고친 내용이 사라져요.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('계속 편집'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('닫기'),
+              ),
+            ],
+          );
+        },
+      );
+      if (discard == true) return true;
+      if (resumeEditor != null) {
+        await confirmation?.completed;
+        if (mounted &&
+            resumeEditor.mounted &&
+            ModalRoute.isCurrentOf(context) == true) {
+          resumeEditor.requestKeyboard();
+        }
+      }
+      return false;
+    } finally {
+      _askingToClose = false;
+      _keepBodyEditor = false;
+    }
+  }
+
   Future<void> _close() async {
     if (_savingPhoto || _askingToClose || _composing || _changingDraft) {
       return;
     }
-    if (_hasDraft) {
-      _askingToClose = true;
-      final discard = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('담지 않은 원문을 닫을까요?'),
-          content: const Text('입력하거나 고친 내용이 사라져요.'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('계속 편집'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('닫기'),
-            ),
-          ],
-        ),
-      );
-      _askingToClose = false;
-      if (!mounted || discard != true) return;
-    }
+    if (_hasDraft && !await _confirmDraftDiscard()) return;
     if (!mounted) return;
     if (_backToIntakeHome) {
       if (_readingPhoto) {
@@ -221,11 +253,33 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
 
   bool get _longText => _text.text.length >= LongSourceText.threshold;
   bool get _readingLongText =>
-      _longText && !_editingLongText && !_focus.hasFocus;
+      _longText &&
+      !_editingLongText &&
+      !_focus.hasFocus &&
+      _editorBeforeBack != _focus &&
+      !_keepBodyEditor;
+
+  void _rememberEditorBeforeBack(FocusNode editor) {
+    // The web can move focus to the back button before its action runs.
+    if (!editor.hasFocus && _backFocus.hasPrimaryFocus) {
+      _editorBeforeBack = editor;
+    }
+  }
+
+  void _backFocusChanged() {
+    if (!_backFocus.hasFocus && _editorBeforeBack != null) {
+      final hadBodyEditor = _editorBeforeBack == _focus;
+      _editorBeforeBack = null;
+      if (hadBodyEditor && _readingLongText) setState(() {});
+    }
+  }
 
   void _textFocusChanged() {
+    _rememberEditorBeforeBack(_focus);
     if (!_reviewing && _longText && !_editingLongText) setState(() {});
   }
+
+  void _citationFocusChanged() => _rememberEditorBeforeBack(_citationFocus);
 
   void _toggleLongTextEditing() {
     if (!_editable) return;
@@ -257,6 +311,8 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       controller.dispose();
     }
     _focus.dispose();
+    _citationFocus.dispose();
+    _backFocus.dispose();
     _bodyScroll.dispose();
     super.dispose();
   }
@@ -961,6 +1017,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
           '원문 출처 · 선택',
           WritingCaret(
             controller: _citation,
+            focusNode: _citationFocus,
             color: widget.penColor,
             builder: (focus, scroll) => TextField(
               key: const ValueKey('original-citation'),
@@ -1390,11 +1447,14 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
                   child: PaperHeaderRow(
                     compactActions: _wholeEditor == null,
                     children: [
-                      PaperBackButton(
-                        enabled:
-                            !_savingPhoto && !_composing && !_changingDraft,
-                        onPressed: _close,
-                        label: _backToIntakeHome ? '원문 담기' : null,
+                      TextFieldTapRegion(
+                        child: PaperBackButton(
+                          enabled:
+                              !_savingPhoto && !_composing && !_changingDraft,
+                          onPressed: _close,
+                          focusNode: _backFocus,
+                          label: _backToIntakeHome ? '원문 담기' : null,
+                        ),
                       ),
                       Expanded(
                         child: PaperPanelTitle(

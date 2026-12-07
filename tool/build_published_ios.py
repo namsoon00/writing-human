@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build or install the iPhone counterpart of the live GitHub Pages release."""
+"""Build or install the iOS counterpart of the live GitHub Pages release."""
 
 import argparse
 from datetime import datetime, timezone
@@ -12,56 +12,30 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from urllib.request import Request, urlopen
+from published_source import (
+    ROOT,
+    fetch_release,
+    prepare_native_hook,
+    published_commit,
+    release_source,
+    require_current_release,
+    run,
+)
 
 
-ROOT = Path(__file__).resolve().parent.parent
 RELEASE = ROOT.parent / "writing_app-ios-release"
-API = "https://api.github.com/repos/namsoon00/writing-human"
 CACHE = RELEASE / ".incremental"
-
-
-def run(*args, cwd=None, capture=False):
-    return subprocess.run(
-        args, cwd=cwd or ROOT, check=True, capture_output=capture, text=True
-    ).stdout
-
-
-def github(path):
-    request = Request(API + path, headers={"Accept": "application/vnd.github+json"})
-    with urlopen(request, timeout=15) as response:
-        return json.load(response)
-
-
-def published_commit():
-    for deployment in github("/deployments?environment=github-pages&per_page=10"):
-        statuses = github(f"/deployments/{int(deployment['id'])}/statuses?per_page=1")
-        if statuses and statuses[0]["state"] == "success":
-            commit = deployment["sha"]
-            if re.fullmatch(r"[a-f0-9]{40}", commit):
-                return commit
-    raise RuntimeError("Could not confirm a successful public Pages deployment")
+SIMULATOR_RELEASE = ROOT.parent / "writing_app-ios-simulator-release"
+BUNDLE_ID = "com.writinghuman.writingHuman"
 
 
 def prepare_ios(checkout, commit):
-    # Older published revisions split compilation from a link hook they lack.
-    hook = checkout / "hook/build.dart"
-    if hook.is_file():
-        source = hook.read_text()
-        old = ").build(input: input, output: output);"
-        if "CLibrary(" in source and source.count(old) == 1:
-            hook.write_text(source.replace(old, """).build(
-      input: input,
-      output: output,
-      routing: const [ToAppBundle()],
-      linkModePreference: LinkModePreference.dynamic,
-    );"""))
+    prepare_native_hook(checkout)
     info = checkout / "ios/Runner/Info.plist"
     data = plistlib.loads(info.read_bytes())
     if data.get("WritingHumanSourceRevision") != commit:
         data["WritingHumanSourceRevision"] = commit
         info.write_bytes(plistlib.dumps(data, sort_keys=False))
-
     # Reuse the locked ONNX pod already installed on this Mac, if available.
     source = ROOT / "ios"
     target = checkout / "ios"
@@ -88,7 +62,7 @@ def prepare_ios(checkout, commit):
         if local.is_symlink():
             raise RuntimeError("The local CocoaPods cache is a symbolic link")
         if not local.exists():
-            with tempfile.TemporaryDirectory(prefix=".writing-pod-", dir=CACHE) as temp:
+            with tempfile.TemporaryDirectory(prefix=".writing-pod-", dir=checkout.parent) as temp:
                 copy = Path(temp) / "pod"
                 shutil.copytree(package, copy, symlinks=True)
                 shutil.copyfile(spec, copy / spec.name)
@@ -119,10 +93,14 @@ def verify_signatures(app, scratch):
     run("codesign", "--verify", "--deep", "--strict", str(app))
 
 
-def verified_revision(app, commit):
+def require_bundle_revision(app, commit):
     plist = plistlib.loads((app / "Info.plist").read_bytes())
     if plist.get("WritingHumanSourceRevision") != commit:
-        raise RuntimeError("iPhone build does not match the public Pages source")
+        raise RuntimeError("iOS build does not match the public Pages source")
+
+
+def verified_revision(app, commit):
+    require_bundle_revision(app, commit)
     run("codesign", "--verify", "--deep", "--strict", str(app))
     profiles = (
         app / "embedded.mobileprovision",
@@ -212,10 +190,7 @@ def trim_build_cache(checkout):
 
 
 def build(commit):
-    if shutil.disk_usage(ROOT).free < 10 * 1024**3:
-        raise RuntimeError("Free at least 10 GiB before building the iPhone app")
-    run("git", "fetch", "origin", "main")
-    run("git", "merge-base", "--is-ancestor", commit, "origin/main")
+    fetch_release(commit)
     if RELEASE.is_symlink():
         raise RuntimeError("The release folder is a symbolic link")
     RELEASE.mkdir(exist_ok=True)
@@ -257,15 +232,7 @@ def build(commit):
     return final / "Runner.app"
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--show-source", action="store_true")
-    parser.add_argument("--device", help="Install and launch on this iPhone after verifying the build")
-    args = parser.parse_args()
-    commit = published_commit()
-    print(f"Public Pages source: {commit}", flush=True)
-    if args.show_source:
-        return
+def iphone_app(commit):
     if RELEASE.is_symlink() or (RELEASE / commit).is_symlink():
         raise RuntimeError("The release folder is a symbolic link")
     app = RELEASE / commit / "Runner.app"
@@ -283,13 +250,62 @@ def main():
                 raise RuntimeError("An iPhone build is already running on this Mac") from error
             if not app.exists() or not verified_revision(app, commit):
                 app = build(commit)
-    print(f"iPhone build: {app}", flush=True)
+    return app
+
+
+def simulator_app(commit):
+    folder = SIMULATOR_RELEASE / commit
+    app = folder / "Runner.app"
+    if any(path.is_symlink() for path in (SIMULATOR_RELEASE, folder, app)):
+        raise RuntimeError("The iOS simulator release path is a symbolic link")
+    if not app.exists():
+        with release_source(commit) as checkout:
+            prepare_ios(checkout, commit)
+            run("flutter", "build", "ios", "--simulator", "--debug", cwd=checkout)
+            built = checkout / "build/ios/iphonesimulator/Runner.app"
+            require_bundle_revision(built, commit)
+            folder.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(prefix=".writing-simulator-", dir=folder) as temp:
+                staged = Path(temp) / app.name
+                shutil.copytree(built, staged, symlinks=True)
+                staged.rename(app)
+    require_bundle_revision(app, commit)
+    return app
+
+
+def install_and_launch(app, commit, device, simulator=False):
+    require_bundle_revision(app, commit)
+    require_current_release(commit)
+    if simulator:
+        run("xcrun", "simctl", "install", device, str(app))
+        run("xcrun", "simctl", "launch", "--terminate-running-process", device, BUNDLE_ID)
+        installed = run(
+            "xcrun", "simctl", "get_app_container", device, BUNDLE_ID, "app", capture=True
+        )
+        require_bundle_revision(Path(installed.strip()), commit)
+    else:
+        run("xcrun", "devicectl", "device", "install", "app", "--device", device, str(app))
+        run("xcrun", "devicectl", "device", "process", "launch", "--terminate-existing",
+            "--device", device, BUNDLE_ID)
+    require_current_release(commit)
+    print(f"Installed and launched the app from the public Pages source: {commit}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--show-source", action="store_true")
+    parser.add_argument("--simulator", action="store_true", help="Build for an iOS simulator")
+    parser.add_argument("--device", help="Install and launch on this iPhone or simulator")
+    args = parser.parse_args()
+    commit = published_commit()
+    print(f"Public Pages source: {commit}", flush=True)
+    if args.show_source:
+        return
+    app = simulator_app(commit) if args.simulator else iphone_app(commit)
+    require_current_release(commit)
+    print(f"iOS build: {app}", flush=True)
     if args.device:
-        if published_commit() != commit:
-            raise RuntimeError("Pages changed while building; run again for its new release")
-        run("xcrun", "devicectl", "device", "install", "app", "--device", args.device, str(app))
-        run("xcrun", "devicectl", "device", "process", "launch", "--device", args.device,
-            "com.writinghuman.writingHuman")
+        install_and_launch(app, commit, args.device, simulator=args.simulator)
 
 
 if __name__ == "__main__":

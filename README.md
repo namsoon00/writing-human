@@ -50,29 +50,29 @@ node tool/build_github_pages.mjs /writing-human/
 
 GitHub Pages 버전은 실제 브라우저 로컬 저장만 제공하며 계정 로그인·기기 간 동기화를 요청하지 않는다. 기존 Sites의 동기화 버전과 기록 저장 위치가 다르다. 예시 화면은 배포 주소 뒤에 `?demo=reference`를 붙여 연다. 설정과 배포 상태는 [GitHub Pages 배포 문서](docs/github-pages.md)를 따른다.
 
-## 공개 웹과 같은 iPhone 빌드
+## 공개 웹과 같은 앱 빌드
 
 완료한 변경을 GitHub `main`에 머지하고 Pages 배포 성공을 확인한다.
-그 뒤 Mac에서 공개 웹과 같은 커밋의 iPhone 앱을 준비하거나 연결된 기기에 설치한다.
+Mac에서 같은 소스의 검수 앱을 준비하거나 연결된 기기에 설치한다.
 
 ```sh
 python3 tool/build_published_ios.py --show-source
 python3 tool/build_published_ios.py --device <iPhone-id>
+python3 tool/build_published_ios.py --simulator --device <simulator-id>
+python3 tool/build_published_android.py --device <Android-id>
 ```
 
-`--device`를 빼면 설치용 앱까지만 만든다. 현재 로컬 브랜치나 커밋하지 않은 파일
-대신, 성공한 Pages 배포 기록의 커밋을 전용 작업 폴더에서 빌드한다. 같은 커밋의
-유효한 서명본은 그대로 쓰고, 새 커밋은 전용 작업 폴더 하나의 빌드 캐시를 재사용한다.
-캐시가 6GiB 이상이거나 디스크 여유가 30GiB 미만이면 재생성 가능한 캐시를 줄인다.
-iPhone에 설치하기 직전에 웹 버전을 다시 확인한다. GitHub 머지와 기존 iPhone 앱 설치는
-각각 확인한다.
+`--device`를 빼면 검수용 앱 파일까지만 만든다. 두 도구는 성공한 Pages 배포의
+커밋을 별도 폴더에 열고, 완성된 앱에 내장된 커밋을 대조한다. 설치 직전과 실행 직후에
+공개 웹 커밋을 다시 확인한다. 웹이 바뀌면 현재 배포를 기준으로 다시 실행한다.
 
-Android도 같은 버전으로 검수할 때는 `--show-source`가 반환한 커밋을 별도 작업
-폴더에 열어 빌드한다. 개발 중인 폴더에서 실행한 빌드의 버전은 따로 기록한다.
-연결된 실기기에서 조작을 반복해서 확인할 때는 `flutter run -d <device-id>`로
-디버그 실행하고 실행 중 변경을 반영한다. ARM64 실기기 한 대에 넣을 Release APK만
-필요하면 `flutter build apk --release --target-platform android-arm64`로
-다른 CPU용 빌드를 생략할 수 있다. 스토어 배포는 배포용 AAB를 별도로 준비한다.
+iPhone 도구는 같은 커밋의 유효한 서명본이나 전용 작업 폴더의 빌드 캐시를
+재사용한다. 캐시가 6GiB 이상이거나 디스크 여유가 30GiB 미만이면 재생성 가능한
+캐시를 줄인다. 시뮬레이터와 Android는 배포 커밋을 임시 폴더에 추출해 빌드한다.
+
+로컬 개발에서는 `flutter run -d <device-id>`로 작업 중인 코드를 실행한다.
+공개 웹과 비교하는 검수 결과에는 위 도구가 확인한 커밋과 시험한 기기를 남긴다.
+스토어에 올릴 Android 앱은 배포용 AAB로 별도 준비한다.
 
 ## 검사
 
@@ -80,6 +80,7 @@ Android도 같은 버전으로 검수할 때는 `--show-source`가 반환한 커
 dart format --output=none --set-exit-if-changed lib test
 flutter analyze
 flutter test
+python3 -m unittest discover -s tool -p test_published_builds.py
 # 예시 데이터로 Flutter 위젯 화면 캡처 (브라우저·실기기 검증과 구별):
 flutter test tool/capture_preview_test.dart --no-pub
 npm run test:server

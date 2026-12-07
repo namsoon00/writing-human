@@ -34,11 +34,13 @@ class CafeGuide extends StatefulWidget {
     required this.deskActions,
     this.reading = const [],
     required this.settings,
+    this.roomAction,
     this.onChoose,
   });
 
   final bool inCourtyard, barefoot, resumeTrail;
   final List<CafeGuideAction> nearby, deskActions, settings, reading;
+  final CafeGuideAction? roomAction;
   final ValueChanged<Object>? onChoose;
 
   @override
@@ -244,6 +246,11 @@ class _CafeGuideState extends State<CafeGuide> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if ((currentRoom ? widget.roomAction : null)
+                      case final action?) ...[
+                    PaperActionBar(children: [_chip(action)]),
+                    const SizedBox(height: 12),
+                  ],
                   _GuideCard(
                     action: _yard ? _trail : _recommendation,
                     picture: _yard ? 'trail' : 'shelf',

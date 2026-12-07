@@ -532,6 +532,9 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     });
   }
 
+  bool get _canEditRoom =>
+      !opening && _deskReady && !view.travelling && !view.using;
+
   Future<void> _editRoom() async {
     if (editing ||
         opening ||
@@ -2762,11 +2765,16 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
     final navigation = PaperNavigationScope.maybeOf(context);
     final roomRoute = ModalRoute.of(context);
+    const roomEdit = CafeGuideAction(
+      'desk-edit',
+      '공간 꾸미기',
+      icon: Icons.brush_outlined,
+    );
     final settings = [
       const CafeGuideAction('home:arrival', '나의 자리'),
       const CafeGuideAction('home:mood', '공간의 시간'),
       const CafeGuideAction('home:ambience', '빛과 날씨'),
-      const CafeGuideAction('desk-edit', '공간 꾸미기'),
+      if (!view.atWindowDesk) roomEdit,
       if (_canChooseCharacter) const CafeGuideAction('character', '캐릭터 고르기'),
     ];
     final route = paperPanelRoute<Object>(
@@ -2777,6 +2785,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         nearby: _nearbyGuideActions(),
         onChoose: _prepareYardTarget,
         settings: settings,
+        roomAction: view.atWindowDesk && _canEditRoom ? roomEdit : null,
         reading: [
           CafeGuideAction('desk-daily-book', '오늘의 한 권 · ${_dailyBook.title}'),
           if (_recentReading case final visit?)
@@ -2900,14 +2909,6 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         ? math.min(size.height * .51, (size.height * .30).clamp(180.0, 248.0)) +
               MediaQuery.paddingOf(context).bottom
         : 0.0;
-    final canDecorate =
-        !opening &&
-        !widget.saveFailed &&
-        !roomLoading &&
-        !roomLoadFailed &&
-        !roomSaving &&
-        !view.travelling &&
-        !view.using;
     final showStand =
         (view.seat != null || view.resting) && !view.travelling && !view.using;
     final canGuide =
@@ -2916,6 +2917,16 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         !widget.saveFailed &&
         !view.travelling &&
         !view.using;
+    final savedOriginals = view.seat != null && widget.onSavedOriginals != null
+        ? TextButton(
+            key: const ValueKey('cafe-saved-originals'),
+            onPressed: opening || roomLoading || roomSaving
+                ? null
+                : () => widget.onSavedOriginals!(view.seat!, bookId),
+            style: compactDesk ? null : _sceneActionStyle,
+            child: const Text('담아 둔 원문', textAlign: TextAlign.center),
+          )
+        : null;
     final quickActions = _arrivalActions();
     return PopScope<void>(
       canPop:
@@ -2993,24 +3004,36 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                 child: SafeArea(
                   bottom: false,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 6, 8, 0),
+                    padding: compactDesk
+                        ? PaperLayout.headerInsets(context, top: 6)
+                        : const EdgeInsets.fromLTRB(16, 6, 8, 0),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: compactDesk
-                                ? Colors.transparent
-                                : const Color(0xeefaf5eb),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: IconButtonTheme(
-                            data: IconButtonThemeData(
-                              style: compactDesk
-                                  ? IconButton.styleFrom(
-                                      backgroundColor: const Color(0xd9faf5eb),
-                                    )
+                        if (compactDesk)
+                          _CafeDeskHeader(
+                            onBack: opening || widget.saveFailed
+                                ? null
+                                : _requestClose,
+                            onGuide: canGuide ? _guide : null,
+                            onBrowse: showStand && !opening ? _standUp : null,
+                            savedOriginals: savedOriginals,
+                            chooseNotebook: TextButton(
+                              key: const ValueKey('cafe-desk-choose-notebook'),
+                              onPressed: canGuide && _deskReady
+                                  ? () => _chooseBook(openNotebook: true)
                                   : null,
+                              child: const Text(
+                                '노트 고르기',
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          )
+                        else ...[
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: const Color(0xeefaf5eb),
+                              borderRadius: BorderRadius.circular(8),
                             ),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
@@ -3034,17 +3057,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                                       color: brandInk,
                                     ),
                                   ),
-                                  if (compactDesk)
-                                    IconButton(
-                                      tooltip: '공간 안내',
-                                      onPressed: canGuide ? _guide : null,
-                                      icon: const Icon(
-                                        Icons.more_horiz,
-                                        color: brandInk,
-                                      ),
-                                    ),
-                                  if (!compactDesk &&
-                                      widget.showWritingReturn &&
+                                  if (widget.showWritingReturn &&
                                       !editing &&
                                       !roomSaving &&
                                       !widget.saveFailed)
@@ -3053,59 +3066,22 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                                           !opening && !roomDirty && !view.using,
                                     ),
                                   Expanded(
-                                    child: Center(
-                                      child: DecoratedBox(
-                                        decoration: BoxDecoration(
-                                          borderRadius: BorderRadius.circular(
-                                            14,
-                                          ),
-                                          color: compactDesk
-                                              ? const Color(0xd9faf5eb)
-                                              : Colors.transparent,
-                                        ),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 12,
-                                            vertical: 5,
-                                          ),
-                                          child: Text(
-                                            editing
-                                                ? '공간 꾸미기'
-                                                : view.inCourtyard
-                                                ? '고요한 뜰'
-                                                : '필사 카페',
-                                            textAlign: TextAlign.center,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              color: brandInk,
-                                              fontSize: 14,
-                                            ),
-                                          ),
-                                        ),
+                                    child: Text(
+                                      editing
+                                          ? '공간 꾸미기'
+                                          : view.inCourtyard
+                                          ? '고요한 뜰'
+                                          : '필사 카페',
+                                      textAlign: TextAlign.center,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: brandInk,
+                                        fontSize: 14,
                                       ),
                                     ),
                                   ),
-                                  if (compactDesk)
-                                    TextButton(
-                                      key: const ValueKey('cafe-stand'),
-                                      onPressed: showStand && !opening
-                                          ? _standUp
-                                          : null,
-                                      style: TextButton.styleFrom(
-                                        foregroundColor: brandInk,
-                                        backgroundColor: const Color(
-                                          0xd9faf5eb,
-                                        ),
-                                        minimumSize: const Size(88, 48),
-                                        shape: const StadiumBorder(),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                        ),
-                                      ),
-                                      child: const Text('둘러보기'),
-                                    )
-                                  else if (!editing)
+                                  if (!editing)
                                     IconButton(
                                       tooltip: '공간 안내',
                                       onPressed: canGuide ? _guide : null,
@@ -3122,54 +3098,30 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                               ),
                             ),
                           ),
-                        ),
-                        if (!editing && !view.travelling)
-                          PaperActionBar(
-                            primary: TextButton.icon(
-                              key: const ValueKey('room-edit'),
-                              onPressed: canDecorate ? _editRoom : null,
-                              style: _sceneActionStyle,
-                              icon: const Icon(Icons.brush_outlined, size: 17),
-                              label: const Text('공간 꾸미기'),
-                            ),
-                            children: [
-                              if (view.seat != null &&
-                                  widget.onSavedOriginals != null)
-                                TextButton(
-                                  key: const ValueKey('cafe-saved-originals'),
-                                  onPressed:
-                                      opening || roomLoading || roomSaving
-                                      ? null
-                                      : () => widget.onSavedOriginals!(
-                                          view.seat!,
-                                          bookId,
-                                        ),
-                                  style: _sceneActionStyle,
-                                  child: const Text('담아 둔 원문'),
+                          if (!editing && !view.travelling)
+                            PaperActionBar(
+                              primary: TextButton.icon(
+                                key: const ValueKey('room-edit'),
+                                onPressed: _canEditRoom ? _editRoom : null,
+                                style: _sceneActionStyle,
+                                icon: const Icon(
+                                  Icons.brush_outlined,
+                                  size: 17,
                                 ),
-                              if (!compactDesk && showStand)
-                                TextButton(
-                                  key: const ValueKey('cafe-stand'),
-                                  onPressed: opening ? null : _standUp,
-                                  style: _sceneActionStyle,
-                                  child: const Text('일어나기'),
-                                ),
-                              if (compactDesk &&
-                                  widget.preparedOriginal != null &&
-                                  !opening)
-                                TextButton(
-                                  key: const ValueKey(
-                                    'cafe-desk-choose-notebook',
+                                label: const Text('공간 꾸미기'),
+                              ),
+                              children: [
+                                ?savedOriginals,
+                                if (showStand)
+                                  TextButton(
+                                    key: const ValueKey('cafe-stand'),
+                                    onPressed: opening ? null : _standUp,
+                                    style: _sceneActionStyle,
+                                    child: const Text('일어나기'),
                                   ),
-                                  onPressed:
-                                      canGuide && !roomLoading && !roomSaving
-                                      ? () => _chooseBook(openNotebook: true)
-                                      : null,
-                                  style: _sceneActionStyle,
-                                  child: const Text('노트 고르기'),
-                                ),
-                            ],
-                          ),
+                              ],
+                            ),
+                        ],
                         if (!editing &&
                             ((!compactDesk && showIntro && view.seat == null) ||
                                 opening ||
@@ -3418,4 +3370,93 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       ),
     );
   }
+}
+
+class _CafeDeskHeader extends StatelessWidget {
+  const _CafeDeskHeader({
+    required this.onBack,
+    required this.onGuide,
+    required this.onBrowse,
+    required this.savedOriginals,
+    required this.chooseNotebook,
+  });
+
+  final VoidCallback? onBack, onGuide, onBrowse;
+  final Widget? savedOriginals;
+  final Widget chooseNotebook;
+
+  static const _paper = Color(0xeefaf5eb);
+  static const _corners = BorderRadius.all(Radius.circular(8));
+
+  @override
+  Widget build(BuildContext context) => TextButtonTheme(
+    data: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: brandInk,
+        minimumSize: const Size(PaperLayout.minTarget, PaperLayout.minTarget),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        visualDensity: VisualDensity.standard,
+        tapTargetSize: MaterialTapTargetSize.padded,
+      ),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Material(
+          color: _paper,
+          borderRadius: _corners,
+          child: PaperHeaderRow(
+            actionExtent: 2 * PaperLayout.minTarget,
+            children: [
+              PaperBackButton(onPressed: onBack, enabled: onBack != null),
+              IconButton(
+                tooltip: '공간 안내',
+                onPressed: onGuide,
+                constraints: const BoxConstraints.tightFor(
+                  width: PaperLayout.minTarget,
+                  height: PaperLayout.minTarget,
+                ),
+                icon: const Icon(Icons.more_horiz, color: brandInk),
+              ),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: const Text(
+                    '필사 카페',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: brandInk, fontSize: 16),
+                  ),
+                ),
+              ),
+              TextButton(
+                key: const ValueKey('cafe-stand'),
+                onPressed: onBrowse,
+                child: const Text('둘러보기', textAlign: TextAlign.center),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: PaperLayout.actionGap),
+        Material(
+          key: const ValueKey('cafe-desk-quick-actions'),
+          color: _paper,
+          borderRadius: _corners,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (savedOriginals case final originals?) ...[
+                Flexible(child: originals),
+                const SizedBox(
+                  width: 1,
+                  height: 20,
+                  child: ColoredBox(color: Color(0x40634c3c)),
+                ),
+              ],
+              Flexible(child: chooseNotebook),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 }

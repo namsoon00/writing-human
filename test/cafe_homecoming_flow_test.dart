@@ -19,6 +19,7 @@ import 'package:writing_human/ui/cafe_desk.dart';
 import 'package:writing_human/ui/cafe_shelf.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
+import 'package:writing_human/ui/cafe_guide.dart';
 import 'package:writing_human/ui/catalog_full_work_page.dart';
 import 'package:writing_human/ui/pages_sheet.dart';
 import 'package:writing_human/ui/paper.dart';
@@ -108,6 +109,91 @@ Future<void> _waitForRecommendedBook(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+    'Window desk groups the writing controls and opens decor from the guide',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      CafeSeat? openedFrom;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CafeScreen(
+            books: const [],
+            initialSeat: CafeSeat.window,
+            preparedOriginal: (title: '원문', text: '창가에 앉았다.', citation: ''),
+            onSavedOriginals: (seat, _) async {
+              openedFrom = seat;
+            },
+            onWrite: (_, _) async => true,
+            onLeave: () {},
+            onRetry: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final title = find.text('필사 카페');
+      final more = find.byTooltip('공간 안내');
+      final back = find.byKey(const ValueKey('paper-back'));
+      final browse = find.byKey(const ValueKey('cafe-stand'));
+      final group = find.byKey(const ValueKey('cafe-desk-quick-actions'));
+      final originals = find.byKey(const ValueKey('cafe-saved-originals'));
+      final notebook = find.byKey(const ValueKey('cafe-desk-choose-notebook'));
+      expect(find.byKey(const ValueKey('room-edit')), findsNothing);
+      expect(tester.getCenter(title).dx, closeTo(195, .1));
+      expect(
+        tester.getCenter(title).dy,
+        closeTo(tester.getCenter(more).dy, .1),
+      );
+      expect(
+        tester.getCenter(title).dy,
+        closeTo(tester.getCenter(browse).dy, .1),
+      );
+      expect(tester.getCenter(back).dx, lessThan(tester.getCenter(more).dx));
+      expect(tester.getRect(group).bottom, lessThan(120));
+      expect(tester.getTopLeft(group).dx, lessThan(tester.getCenter(title).dx));
+      expect(
+        tester.getCenter(originals).dx,
+        lessThan(tester.getCenter(notebook).dx),
+      );
+      await tester.tap(originals);
+      expect(openedFrom, CafeSeat.window);
+
+      tester.view.physicalSize = const Size(320, 672);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(title).dx, closeTo(160, .1));
+      expect(tester.getCenter(back).dy, closeTo(tester.getCenter(more).dy, .1));
+      expect(tester.getTopLeft(group).dx, 10);
+      expect(tester.getBottomRight(group).dx, lessThanOrEqualTo(310));
+      for (final button in [back, more, browse, originals, notebook]) {
+        expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+      }
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      final edit = find.byKey(const ValueKey('cafe-guide-desk-edit'));
+      expect(edit.hitTestable(), findsOneWidget);
+      await tester.tap(edit);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('room-decoration-dock')),
+        findsOneWidget,
+      );
+      expect(find.byType(CafeGuide), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    },
+  );
+
   setUp(() {
     final dispatcher =
         TestWidgetsFlutterBinding.ensureInitialized().platformDispatcher;

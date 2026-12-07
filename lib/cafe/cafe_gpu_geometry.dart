@@ -20,15 +20,15 @@ class CafeGpuBatch {
       grown.setRange(0, _length, _buffer);
       _buffer = grown;
     }
-    void append(int vertex) {
-      _buffer.setRange(_length, _length + _stride, vertices, vertex * _stride);
+    // The first triangle is already contiguous. Each further triangle in
+    // the fan shares the first vertex and two consecutive source vertices.
+    _buffer.setRange(_length, _length + 3 * _stride, vertices);
+    _length += 3 * _stride;
+    for (var i = 2; i + 1 < length; i++) {
+      _buffer.setRange(_length, _length + _stride, vertices);
       _length += _stride;
-    }
-
-    for (var i = 1; i + 1 < length; i++) {
-      append(0);
-      append(i);
-      append(i + 1);
+      _buffer.setRange(_length, _length + 2 * _stride, vertices, i * _stride);
+      _length += 2 * _stride;
     }
   }
 }

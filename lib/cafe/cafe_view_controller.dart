@@ -1087,10 +1087,29 @@ class CafeViewController extends ChangeNotifier {
         dt <= 0) {
       return false;
     }
-    final next = camera.moved(sideways, ahead);
-    if (!world.clearSegment(camera.position, next.position)) {
-      stopWalking(smooth: true);
-      return false;
+    var next = camera.moved(sideways, ahead);
+    final from = camera.position;
+    if (!world.clearSegment(from, next.position)) {
+      // Furniture and room bounds are axis-aligned in world space. Keep the
+      // clear component of a diagonal input when brushing along an edge.
+      final delta = next.position - from;
+      final alongX = CafePoint(next.position.x, from.y, from.z);
+      final alongZ = CafePoint(from.x, from.y, next.position.z);
+      final xClear = delta.x.abs() > 1e-7 && world.clearSegment(from, alongX);
+      final zClear = delta.z.abs() > 1e-7 && world.clearSegment(from, alongZ);
+      if (!xClear && !zClear) {
+        if (walkSpeed > 0) stopWalking(smooth: true);
+        return false;
+      }
+      final slide = xClear && (!zClear || delta.x.abs() >= delta.z.abs())
+          ? alongX
+          : alongZ;
+      next = CafeCamera(
+        position: slide,
+        yaw: camera.yaw,
+        pitch: camera.pitch,
+        lens: camera.lens,
+      );
     }
     advanceCamera(next, dt: dt, walking: animate);
     return true;

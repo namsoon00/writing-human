@@ -8,6 +8,63 @@ import 'package:writing_human/ui/cafe_scene.dart';
 
 void main() {
   final ring = find.byKey(const ValueKey('cafe-walk-stick'));
+  test('Diagonal walking keeps its clear component along furniture', () {
+    final c = CafeViewController();
+    addTearDown(c.dispose);
+    c.world.obstacles
+      ..clear()
+      ..add(const Rect.fromLTWH(0, -2, 1, 4));
+    c.updateCamera(const CafeCamera(position: CafePoint(-.23, 1.62, 0)));
+    for (var i = 0; i < 10; i++) {
+      expect(c.freeStep(.035, .04, .1), isTrue);
+      expect(c.world.canStand(c.camera.position), isTrue);
+    }
+    expect(c.camera.position.x, closeTo(-.23, 1e-8));
+    expect(c.camera.position.z, closeTo(-.4, 1e-8));
+    expect(c.freeStep(.04, 0, .1), isFalse);
+    var repaints = 0;
+    c.addListener(() => repaints++);
+    expect(c.freeStep(.04, 0, .1), isFalse);
+    expect(repaints, 0);
+  });
+
+  testWidgets(
+    'A held thumb travels the same distance across uneven frame intervals',
+    (tester) async {
+      final c = CafeViewController();
+      addTearDown(c.dispose);
+      c.world.faces.clear();
+      c.world.plants.clear();
+      const start = CafeCamera(position: CafePoint(2.8, 1.62, 2.8));
+      c.updateCamera(start);
+      await tester.pumpWidget(
+        MaterialApp(home: CafeScene(controller: c, hardwareRendering: false)),
+      );
+      Future<double> walk(List<int> intervals) async {
+        final left = await tester.startGesture(const Offset(100, 480));
+        await left.moveBy(const Offset(0, -40));
+        await tester.pump();
+        for (final ms in intervals) {
+          await tester.pump(Duration(milliseconds: ms));
+        }
+        final distance = (start.position - c.camera.position).length;
+        await left.up();
+        await tester.pump();
+        c.updateCamera(start);
+        await tester.pump();
+        return distance;
+      }
+
+      final regular = await walk(List.filled(25, 40));
+      final uneven = await walk([
+        for (var i = 0; i < 5; i++) ...[120, 80],
+      ]);
+      expect(regular, greaterThan(.4));
+      expect(uneven, closeTo(regular, .003));
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
   testWidgets('Left thumb walks while the right thumb looks; release stops', (
     tester,
   ) async {
@@ -40,6 +97,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 32));
     expect(ring, findsOneWidget);
     expect((c.camera.position - position).length, greaterThan(.001));
+    // A second fingertip can briefly land and lift between look gestures.
+    await tester.tapAt(const Offset(590, 385));
+    await tester.pump(const Duration(milliseconds: 32));
+    expect(ring, findsOneWidget);
+    expect(c.travelling, isFalse);
     await left.up();
     await tester.pump();
     final end = c.camera.position;

@@ -146,6 +146,7 @@ class _CafeSceneState extends State<CafeScene>
     _stick.value = null;
     _axis = Offset.zero;
     if (heldKeys.isEmpty) _stopKeys();
+    setState(() {});
     _syncCalm();
   }
 
@@ -182,7 +183,10 @@ class _CafeSceneState extends State<CafeScene>
   }
 
   void _focusChanged() {
-    if (!focus.hasFocus) _stopKeys();
+    if (!focus.hasFocus && heldKeys.isNotEmpty) {
+      heldKeys.clear();
+      if (_stick.value == null) _stopKeys();
+    }
   }
 
   void _keyFrame(Duration elapsed) {
@@ -196,8 +200,14 @@ class _CafeSceneState extends State<CafeScene>
       return;
     }
     final now = elapsed.inMicroseconds / 1000000,
-        dt = (now - keyElapsed).clamp(.001, .04);
+        // Account for ordinary slow frames. Limit a suspension to one short
+        // step so resuming cannot jump across the room.
+        dt = (now - keyElapsed).clamp(
+          0.0,
+          .125,
+        );
     keyElapsed = now;
+    if (dt == 0) return;
 
     bool held(LogicalKeyboardKey a, [LogicalKeyboardKey? b]) =>
         heldKeys.contains(a) || (b != null && heldKeys.contains(b));
@@ -215,20 +225,29 @@ class _CafeSceneState extends State<CafeScene>
             : 0.0);
     final length = math.sqrt(side * side + ahead * ahead);
     final targetSpeed = CafeBody.walkSpeed * math.min(1.0, length);
-    keySpeed += (targetSpeed - keySpeed).clamp(-dt * 3.5, dt * 1.15);
     if (length > 0) {
+      // Integrate the ramp up to the instant it reaches the desired speed.
+      final previous = keySpeed;
+      final rate = targetSpeed >= previous ? 1.15 : 3.5;
+      final rampTime = math.min(dt, (targetSpeed - previous).abs() / rate);
+      keySpeed += (targetSpeed - previous).clamp(-rate * dt, rate * dt);
+      final distance =
+          (previous + keySpeed) * .5 * rampTime + targetSpeed * (dt - rampTime);
       if (!MediaQuery.disableAnimationsOf(context)) {
         sceneTime += dt;
         widget.controller.effectTime = sceneTime;
       }
       widget.controller.freeStep(
-        side / length * keySpeed * dt,
-        ahead / length * keySpeed * dt,
+        side / length * distance,
+        ahead / length * distance,
         dt,
         animate: !MediaQuery.disableAnimationsOf(context),
       );
     } else {
-      widget.controller.stopWalking(smooth: true);
+      keySpeed = 0;
+      if (widget.controller.walkSpeed > 0) {
+        widget.controller.stopWalking(smooth: true);
+      }
     }
   }
 
@@ -1428,9 +1447,8 @@ class _CafeSceneState extends State<CafeScene>
             : _avatarCutout(camera, size);
         final markers = <Widget>[];
         if (widget.interactive &&
-            !looking &&
+            still &&
             !widget.editing &&
-            !c.travelling &&
             !c.using &&
             c.heldId == null &&
             (c.contextId == null ||
@@ -1573,6 +1591,7 @@ class _CafeSceneState extends State<CafeScene>
                     : null,
                 onTapUp: widget.interactive
                     ? (details) {
+                        if (_stick.value != null) return;
                         _stopKeys();
                         if (c.using) return;
                         final hit = CafeRenderer.pick(
@@ -1643,6 +1662,7 @@ class _CafeSceneState extends State<CafeScene>
                 onLongPressStart:
                     widget.interactive && !widget.editing && !c.travelling
                     ? (details) {
+                        if (_stick.value != null) return;
                         final hit = CafeRenderer.pick(
                           details.localPosition,
                           camera,

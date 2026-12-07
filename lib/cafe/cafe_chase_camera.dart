@@ -116,12 +116,17 @@ double _softBoom(
   double limit,
 ) {
   const step = .10;
+  // Keep the wide side clearance around trees, without shortening the view
+  // over a low bench that is already safely below the ascending camera.
+  const verticalClearance = .16;
   final r = block.bounds;
   for (var d = step; d < limit + step; d += step) {
+    final height = start.y + delta.y * d - block.height - .08;
+    if (height >= verticalClearance) continue;
     final x = start.x + delta.x * d, z = start.z + delta.z * d;
     final dx = math.max(0.0, math.max(r.left - x, x - r.right));
     final dz = math.max(0.0, math.max(r.top - z, z - r.bottom));
-    final dy = math.max(0.0, start.y + delta.y * d - block.height - .08);
+    final dy = math.max(0.0, height) * (_yardClearance / verticalClearance);
     final separation = dx * dx + dz * dz + dy * dy;
     if (separation >= _yardClearance * _yardClearance) continue;
     final weight = 1 - CafeBody.ease(math.sqrt(separation) / _yardClearance);

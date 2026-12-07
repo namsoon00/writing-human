@@ -183,9 +183,10 @@ extension _CozyAvatar on CafeAvatar {
     final shoulderSwing = CafeRecordedMotion.wrist(cycle, s) * .12 * moving;
     final freeArms = use == null;
     final wristSwing =
-        CafeRecordedMotion.wrist(cycle - .032, s) * (freeArms ? .99 : .66);
+        CafeRecordedMotion.wrist(freeArms ? cycle - .042 : cycle - .032, s) *
+        (freeArms ? 1.035 : .66);
     final elbowLift = freeArms
-        ? .017 * CafeBody.ease((-wristSwing / .067).clamp(0.0, 1.0)) * moving
+        ? .021 * CafeBody.ease((-wristSwing / .067).clamp(0.0, 1.0)) * moving
         : 0.0;
     final swing = wristSwing * moving;
     final shoulder =

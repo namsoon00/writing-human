@@ -5,7 +5,7 @@ import 'cafe_camera.dart';
 abstract final class CafeBody {
   static const width = .84, torsoScale = .65;
   static const headWidth = 1.27, headScale = .96;
-  static const gaitLength = .60;
+  static const gaitLength = .57;
   static const walkSpeed = .64, strollSpeed = .58;
   static const chairSeatHeight = .385;
   static const meditationMatTop = .052, meditationDrop = .34;

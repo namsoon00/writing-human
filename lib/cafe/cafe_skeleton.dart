@@ -62,7 +62,7 @@ class CafeSkeleton {
     // Carry the hips high over the supporting foot. Keep a small amount of
     // the recorded vertical motion and lower only as far as both legs need.
     final recordedBob = CafeRecordedMotion.bob(_cycle);
-    var y = hipHeight + moving * (.005 + .28 * recordedBob);
+    var y = hipHeight + moving * (.011 + .28 * recordedBob);
     for (final side in [-1.0, 1.0]) {
       final (:x, :z, :lift, :pitch, yaw: _) = side < 0
           ? steps.left
@@ -225,7 +225,7 @@ class CafeSkeleton {
     final pulse = 4 * swing * (1 - swing);
     final pickup = .009 * pulse * pulse * pulse * (1.4 - .8 * swing);
     final lift =
-        (CafeRecordedMotion.footLift(side, cycle, swing) * .78 + pickup) *
+        (CafeRecordedMotion.footLift(side, cycle, swing) * .77 + pickup) *
         weight;
     final transition = avatar.transitionSteps;
     final rest = side < 0 ? avatar.restSteps?.left : avatar.restSteps?.right;

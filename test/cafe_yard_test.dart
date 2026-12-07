@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
+import 'package:writing_human/cafe/cafe_chase_camera.dart';
+import 'package:writing_human/cafe/cafe_walk.dart';
 import 'package:writing_human/cafe/cafe_avatar.dart';
 import 'package:writing_human/cafe/cafe_view_controller.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
@@ -58,6 +60,75 @@ void main() {
           .every((f) => f.surface == CafeSurface.earth),
       isTrue,
     );
+  });
+
+  test('The camera stays continuous along both sides of the clay path', () {
+    final yard = CafeWorld(courtyard: true);
+    var greatestMove = 0.0;
+    var outside = 0;
+    for (final points in [CafeYard.trail, CafeYard.trail.reversed.toList()]) {
+      for (final offset in [-.55, 0.0, .55, 1.1]) {
+        for (final look in [-.75, 0.0, .75]) {
+          CafePoint? previousEye, previousPosition;
+          for (var leg = 0; leg + 1 < points.length; leg++) {
+            final a = points[leg], b = points[leg + 1], step = b - a;
+            final next = points[(leg + 2) % (points.length - 1)] - b;
+            final heading = math.atan2(step.x, -step.z);
+            final angle = math.atan2(next.x, -next.z);
+            final turn = (angle - heading + math.pi) % (2 * math.pi) - math.pi;
+            for (var i = 0; i < (step.length / .02).ceil(); i++) {
+              final t = i * .02 / step.length;
+              final yaw = heading + turn * t;
+              final foot = CafePoint.lerp(a, b, t);
+              final position =
+                  foot +
+                  CafePoint(
+                    math.cos(yaw) * offset,
+                    1.62,
+                    math.sin(yaw) * offset,
+                  );
+              if (!yard.canStand(position)) {
+                previousEye = previousPosition = null;
+                continue;
+              }
+              final camera = cafeChaseCamera(
+                CafeCamera(position: position, yaw: yaw + look, pitch: -.10),
+                yard,
+              );
+              if (previousEye != null &&
+                  (position - previousPosition!).length < .09) {
+                greatestMove = math.max(
+                  greatestMove,
+                  (camera.position - previousEye).length,
+                );
+              }
+              if (!cafeCameraWithinRoom(yard, camera.position)) outside++;
+              previousPosition = position;
+              previousEye = camera.position;
+            }
+          }
+        }
+      }
+    }
+    expect(outside, 0);
+    expect(greatestMove, lessThan(.18));
+  });
+
+  test('Starting at the trailhead begins with a moving step', () {
+    final c = enter();
+    addTearDown(c.dispose);
+    final first = CafeYard.trail.first;
+    final start = CafePoint(first.x, 1.62, first.z);
+    c.updateCamera(CafeCamera(position: start));
+    expect(c.startStroll(), isTrue);
+    final walk = CafeWalkJourney(
+      cafeWalkRoute([c.camera, ...c.journey], c.world),
+      speed: c.targetWalkSpeed,
+      velocity: c.walkVelocity,
+    );
+    final firstStep = walk.at(.16);
+    expect(firstStep.walking, isTrue);
+    expect((firstStep.camera.position - start).length, greaterThan(.003));
   });
 
   test('Fine grass does not intercept walking clicks', () {

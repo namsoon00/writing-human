@@ -969,6 +969,7 @@ class CafeViewController extends ChangeNotifier {
     }
     final points = [...lead, ...loop.skip(first + 1)];
     if (points.length < 2) return false;
+    if ((points.first - origin).length < .001) points.removeAt(0);
     _departure = resting
         ? _restTarget
         : seat == null
@@ -993,7 +994,9 @@ class CafeViewController extends ChangeNotifier {
     // Preserve the incoming heading at the closed loop's final point.
     journey[journey.length - 1] = CafeCamera(
       position: points.last,
-      yaw: journey[journey.length - 2].yaw,
+      yaw: journey.length >= 2
+          ? journey[journey.length - 2].yaw
+          : _facing(origin, points.last).yaw,
       pitch: -.10,
     );
     strolling = true;

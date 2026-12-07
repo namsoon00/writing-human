@@ -11,6 +11,7 @@ class _CameraBlock {
 }
 
 final _cameraBlocks = Expando<List<_CameraBlock>>();
+const _yardClearance = .68;
 
 /// The observer can cross the genuinely open bay into the connected room.
 /// The walking capsule is narrower than the area available to the observer.
@@ -54,7 +55,11 @@ List<_CameraBlock> _blocks(CafeWorld world) => _cameraBlocks[world] ??= () {
     for (final rect in world.obstacles)
       if (owners[rect] case final owner?)
         _CameraBlock(
-          rect.inflate(.09),
+          // The grass has a generous walking margin around the trunk. The
+          // camera can pass a little closer to the actual wood.
+          owner.id.startsWith('garden.canopy.')
+              ? rect.deflate(.10)
+              : rect.inflate(.09),
           heights.putIfAbsent(owner.id, () {
             final top = height(world.facesForObject(owner.id));
             return top > 0 ? top : 3.1;
@@ -101,6 +106,41 @@ double _limitBoom(
   return math.max(0, near - .018);
 }
 
+// Begin shortening the outdoor boom before it grazes a trunk or a wall.
+// The collision clip still takes precedence for points inside a blocker.
+double _softBoom(
+  CafePoint start,
+  CafePoint delta,
+  _CameraBlock block,
+  double length,
+  double limit,
+) {
+  const step = .10;
+  final r = block.bounds;
+  for (var d = step; d < limit + step; d += step) {
+    final x = start.x + delta.x * d, z = start.z + delta.z * d;
+    final dx = math.max(0.0, math.max(r.left - x, x - r.right));
+    final dz = math.max(0.0, math.max(r.top - z, z - r.bottom));
+    final dy = math.max(0.0, start.y + delta.y * d - block.height - .08);
+    final separation = dx * dx + dz * dz + dy * dy;
+    if (separation >= _yardClearance * _yardClearance) continue;
+    final weight = 1 - CafeBody.ease(math.sqrt(separation) / _yardClearance);
+    limit = math.min(limit, length - (length - d) * weight);
+  }
+  return limit;
+}
+
+double _yardBoundary(CafePoint focus, CafePoint delta, Rect bounds) {
+  double exit(double start, double speed, double low, double high) =>
+      speed.abs() < 1e-9
+      ? double.infinity
+      : ((speed > 0 ? high : low) - start) / speed;
+  return math.min(
+    exit(focus.x, delta.x, bounds.left, bounds.right),
+    exit(focus.z, delta.z, bounds.top, bounds.bottom),
+  );
+}
+
 /// Observer only: path finding and reach continue to use the actor's eye.
 CafeCamera cafeChaseCamera(
   CafeCamera actor,
@@ -110,8 +150,17 @@ CafeCamera cafeChaseCamera(
 }) {
   final seated = CafeBody.seated(actor);
   final floor = CafeBody.meditation(actor);
+  final standingInYard = world.courtyard && seated == 0 && hands == 0;
+  // Preserve the window-side shoulder as the camera comes through the door.
+  final shoulderWeight = standingInYard
+      ? 1 -
+            CafeBody.ease(
+              (world.doorDistance(actor.position).abs() - 2.4) / 1.1,
+            )
+      : 1.0;
   final shoulder =
-      actor.right * (.13 + seated * .13 - floor * .21 + hands * .20);
+      actor.right *
+      ((.13 + seated * .13 - floor * .21 + hands * .20) * shoulderWeight);
   final offset = bench == null ? shoulder : const CafePoint(0, 0, 0);
   final rawFocus = CafePoint(
     actor.position.x + offset.x,
@@ -160,7 +209,9 @@ CafeCamera cafeChaseCamera(
     return _blocks(room)
         .where(
           (block) =>
-              block.bounds.inflate(reach).contains(start) &&
+              block.bounds
+                  .inflate(standingInYard ? reach + _yardClearance : reach)
+                  .contains(start) &&
               !block.bounds.contains(start),
         )
         .toList();
@@ -202,6 +253,37 @@ CafeCamera cafeChaseCamera(
       }
     }
     return limit;
+  }
+
+  // Keep the requested heading on either side of a tree. Ease into a
+  // higher view when the camera needs to shorten its approach.
+  final openYard = standingInYard && !nearDoor;
+  if (openYard) {
+    final yardBounds = localBounds.deflate(.015);
+    double yardBoom(CafePoint forward) {
+      final delta = forward * -1;
+      var distance = math.min(reach, _yardBoundary(focus, delta, yardBounds));
+      for (final block in obstacles) {
+        distance = _softBoom(focus, delta, block, reach, distance);
+        distance = _limitBoom(focus, delta, block, distance);
+      }
+      return distance;
+    }
+
+    final room = yardBoom(direction);
+    final rise = .32 * (1 - CafeBody.ease((room - .18) / 1.22));
+    var distance = room;
+    if (rise > 0) {
+      pitch -= rise;
+      direction = CafeCamera(position: focus, yaw: yaw, pitch: pitch).forward;
+      distance = yardBoom(direction);
+    }
+    return CafeCamera(
+      position: focus - direction * distance,
+      yaw: yaw,
+      pitch: pitch,
+      lens: (distance / 2.6).clamp(.10, 1.0),
+    );
   }
 
   var distance = boom(direction);

@@ -331,11 +331,11 @@ void main() {
     () {
       expect(
         CafeBody.walkSpeed / CafeBody.gaitLength * 120,
-        inInclusiveRange(125, 130),
+        inInclusiveRange(133, 137),
       );
       expect(
         CafeBody.strollSpeed / CafeBody.gaitLength * 120,
-        inInclusiveRange(112, 119),
+        inInclusiveRange(120, 124),
       );
       for (var i = 0; i <= 30; i++) {
         final fold = i / 30;

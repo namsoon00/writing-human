@@ -26,6 +26,15 @@ class _FailOnceCharacterStore extends MemoryCafeSpaceStore {
   }
 }
 
+// In exploration, outlines are projected in small batches after the view rests.
+Future<void> _waitForOutlines(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 160));
+  for (var i = 0; i < 30; i++) {
+    await tester.pump(const Duration(milliseconds: 17));
+  }
+}
+
 void main() {
   testWidgets('Choose a character in the cafe, retry saving and reopen', (
     tester,
@@ -361,8 +370,7 @@ void main() {
     expect(glow, findsOneWidget);
     expect(tapped.last, 'desk.window.vase');
     final plant = controller.world.objects[CafeWorld.windowFloorPlant]!;
-    controller.sit(CafeSeat.window);
-    controller.finishTravel();
+    expect(controller.atWindowDesk, isTrue);
     final eye = controller.camera.position;
     final to = plant.pivot + const CafePoint(0, .28, 0) - eye;
     controller.updateCamera(
@@ -411,7 +419,7 @@ void main() {
       controller.updateCamera(
         CafeCamera(position: position, yaw: math.atan2(to.x, -to.z)),
       );
-      await tester.pump();
+      await _waitForOutlines(tester);
       final glow = find.byKey(const ValueKey('cafe-item-edges'));
       final edges =
           (tester.widget<CustomPaint>(glow).painter! as CafeDeskEdgePainter)
@@ -433,7 +441,7 @@ void main() {
     controller.updateCamera(
       CafeCamera(position: eye, yaw: math.atan2(-1, 1.45), pitch: -.42),
     );
-    await tester.pump();
+    await _waitForOutlines(tester);
     final painter =
         tester
                 .widget<CustomPaint>(
@@ -537,6 +545,7 @@ void main() {
         CafeCamera(position: cup + const CafePoint(0, .65, .7), pitch: -.70),
       );
       await tester.pumpAndSettle();
+      await _waitForOutlines(tester);
       final painter =
           tester
                   .widget<CustomPaint>(

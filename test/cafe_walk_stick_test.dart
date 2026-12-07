@@ -200,6 +200,59 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+  testWidgets('An immediate second thumb drag interrupts pending outlines', (
+    tester,
+  ) async {
+    final c = CafeViewController(reducedDetail: true);
+    addTearDown(c.dispose);
+    c.updateCamera(
+      const CafeCamera(position: CafePoint(.72, 1.62, 2.0), yaw: math.pi / 2),
+    );
+    c.world.obstacles.clear();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CafeScene(
+          controller: c,
+          hardwareRendering: false,
+          moment: DateTime(2026, 12, 7, 12),
+          onItemActivated: (_) => true,
+        ),
+      ),
+    );
+    final glow = find.byKey(const ValueKey('cafe-item-edges'));
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(glow, findsNothing);
+
+    Future<TestGesture> startWalking() async {
+      final thumb = await tester.startGesture(const Offset(100, 480));
+      await thumb.moveBy(const Offset(0, -42));
+      await tester.pump();
+      expect(ring, findsOneWidget);
+      return thumb;
+    }
+
+    final first = await startWalking();
+    await tester.pump(const Duration(milliseconds: 90));
+    await first.up();
+    await tester.pump();
+    final start = c.camera.position;
+
+    final second = await startWalking();
+    for (var i = 0; i < 7; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(ring, findsOneWidget);
+      expect(glow, findsNothing);
+    }
+    expect((c.camera.position - start).length, greaterThan(.05));
+    await second.up();
+    await tester.pump();
+    for (var i = 0; i < 45 && glow.evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    expect(glow, findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
     'A held thumb travels the same distance across uneven frame intervals',
     (tester) async {

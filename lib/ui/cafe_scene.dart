@@ -101,6 +101,7 @@ class _CafeSceneState extends State<CafeScene>
   bool _deskWelcomeShown = false, _welcoming = false;
   Object? _selectedEdge;
   Object? _edgeKey;
+  Timer? _edgeTimer;
   List<CafeItemEdge> _itemEdges = const [];
   Object? _avatarEdgeKey;
   CafeItemEdge? _avatarEdge;
@@ -261,6 +262,7 @@ class _CafeSceneState extends State<CafeScene>
   Offset? markerPoint;
   void _looking(bool value) {
     if (looking == value) return;
+    if (value) _cancelEdgeWork();
     setState(() => looking = value);
     _syncCalm();
   }
@@ -335,6 +337,7 @@ class _CafeSceneState extends State<CafeScene>
     if (appActive && mounted) _updateLocalTime();
     _syncCalm();
     if (!appActive) {
+      _cancelEdgeWork();
       _finishLook();
       _stopKeys();
       travel.stop();
@@ -371,6 +374,7 @@ class _CafeSceneState extends State<CafeScene>
         !looking &&
         !widget.controller.travelling &&
         !widget.controller.using &&
+        !widget.controller.settling &&
         heldKeys.isEmpty &&
         _stick.value == null &&
         ((widget.controller.world.weather != CafeWeather.clear &&
@@ -867,6 +871,7 @@ class _CafeSceneState extends State<CafeScene>
       widget.controller.addListener(_changed);
     }
     if (oldWidget.controller != widget.controller || !widget.interactive) {
+      _cancelEdgeWork();
       _deskEdge.stop();
       _selectedEdge = null;
       _welcoming = false;
@@ -956,6 +961,7 @@ class _CafeSceneState extends State<CafeScene>
 
   bool get _showItemEdges =>
       widget.interactive &&
+      appActive &&
       !looking &&
       _scenePresented &&
       widget.placingId == null &&
@@ -1026,10 +1032,19 @@ class _CafeSceneState extends State<CafeScene>
     return world.facesForObject(id);
   }
 
+  void _cancelEdgeWork() {
+    if (_edgeTimer == null) return;
+    _edgeTimer!.cancel();
+    _edgeTimer = null;
+    _edgeKey = null;
+  }
+
   List<CafeItemEdge> _visibleItemEdges(CafeCamera camera, Size size) {
-    final c = widget.controller, world = c.world;
+    final c = widget.controller;
+    final eye = c.camera, world = c.world;
     final key = (
       camera,
+      eye,
       world,
       size,
       c.heldId,
@@ -1040,7 +1055,55 @@ class _CafeSceneState extends State<CafeScene>
       widget.onObjectSelected != null,
     );
     if (_edgeKey == key) return _itemEdges;
+    _cancelEdgeWork();
     _edgeKey = key;
+    final candidates = _projectItemEdges(camera, size);
+    if (!_canSteer) {
+      return _itemEdges = candidates.nonNulls.toList();
+    }
+
+    // A stop can be a brief adjustment of the thumb. Wait for an idle view
+    // before projecting outlines, then yield between small batches.
+    _itemEdges = const [];
+    final pending = candidates.iterator;
+    final edges = <CafeItemEdge>[];
+    void projectBatch() {
+      if (!mounted ||
+          !appActive ||
+          !TickerMode.valuesOf(context).enabled ||
+          !_canSteer ||
+          looking ||
+          keyboard.isActive ||
+          _stick.value != null ||
+          c.settling ||
+          !identical(c.camera, eye) ||
+          !identical(c.world, world) ||
+          _edgeKey != key) {
+        _cancelEdgeWork();
+        return;
+      }
+      final budget = Stopwatch()..start();
+      for (var count = 0; count < 8; count++) {
+        if (!pending.moveNext()) {
+          _edgeTimer = null;
+          setState(() => _itemEdges = edges);
+          return;
+        }
+        if (pending.current case final edge?) edges.add(edge);
+        if (budget.elapsedMicroseconds >= 3200) break;
+      }
+      _edgeTimer = Timer(const Duration(milliseconds: 16), projectBatch);
+    }
+
+    _edgeTimer = Timer(const Duration(milliseconds: 150), projectBatch);
+    return _itemEdges;
+  }
+
+  Iterable<CafeItemEdge?> _projectItemEdges(
+    CafeCamera camera,
+    Size size,
+  ) sync* {
+    final c = widget.controller, world = c.world;
     final near = c.camera.position;
     final actor = c.firstPerson ? null : c.actorCamera;
     final sightRange = c.atWindowDesk ? 2.35 : 3.5;
@@ -1092,8 +1155,9 @@ class _CafeSceneState extends State<CafeScene>
       );
     }
 
-    _itemEdges = [for (final action in actions) ?project(action)];
-    return _itemEdges;
+    for (final action in actions) {
+      yield project(action);
+    }
   }
 
   String? _nearbyDeskItem(Offset touch, CafeCamera camera, Size size) {
@@ -1336,6 +1400,7 @@ class _CafeSceneState extends State<CafeScene>
       SchedulerBinding.instance.cancelFrameCallbackWithId(frame);
     }
     wallClock?.cancel();
+    _cancelEdgeWork();
     keyboard.dispose();
     _stick.dispose();
     focus.removeListener(_focusChanged);
@@ -1413,6 +1478,7 @@ class _CafeSceneState extends State<CafeScene>
                   c.seat == null &&
                   !c.resting) {
                 if (!keyboard.isActive) {
+                  _cancelEdgeWork();
                   c.look(0, 0);
                   keyElapsed = 0;
                   keySpeed = 0;
@@ -1446,8 +1512,14 @@ class _CafeSceneState extends State<CafeScene>
         final canLook = widget.interactive && preview == null;
         final useCamera = firstPerson ? null : c.actorCamera;
         final still =
-            !looking && !c.travelling && !keyboard.isActive && !c.settling;
-        final visibleEdges = _showItemEdges && still && !c.using
+            !looking &&
+            !c.travelling &&
+            !keyboard.isActive &&
+            _stick.value == null &&
+            !c.settling;
+        final showEdges = _showItemEdges && still && !c.using;
+        if (!showEdges) _cancelEdgeWork();
+        final visibleEdges = showEdges
             ? _visibleItemEdges(camera, size)
             : const <CafeItemEdge>[];
         final pulseEdges =
@@ -1786,10 +1858,13 @@ class _CafeSceneState extends State<CafeScene>
                             }
                             final origin =
                                 d.localPosition + Offset(32, size.height * .55);
-                            _stick.value = (
-                              origin: origin,
-                              offset: Offset.zero,
-                            );
+                            _cancelEdgeWork();
+                            setState(() {
+                              _stick.value = (
+                                origin: origin,
+                                offset: Offset.zero,
+                              );
+                            });
                             if (!keyboard.isActive) {
                               keySpeed = keyElapsed = 0;
                               keyboard.start();

@@ -217,14 +217,28 @@ class CafeWorld {
     _subdividePrints();
   }
 
+  static const _yardOffset = 7.4;
+  static const _doorX = -4.2;
+  // Leave shoulder clearance inside the 4.2 m opening.
+  static const _doorHalfWidth = 1.88;
+  double doorDistance(CafePoint p) =>
+      courtyard ? p.z - (_yardOffset + _doorX) : _doorX - p.x;
+  double _acrossDoor(CafePoint p) => courtyard ? p.x : p.z;
+  bool doorWithinReach(CafePoint p, double reach) =>
+      doorDistance(p).abs() <= reach &&
+      _acrossDoor(p).abs() <= _doorHalfWidth + reach;
+  bool inDoorway(CafePoint p) =>
+      doorDistance(p).abs() <= .6 && _acrossDoor(p).abs() <= _doorHalfWidth;
+
+  double get linkedYawOffset => courtyard ? -math.pi / 2 : math.pi / 2;
   CafePoint linkedPoint(CafePoint point) => courtyard
-      ? CafePoint(point.z - 7.4, point.y, -point.x)
-      : CafePoint(-point.z, point.y, point.x + 7.4);
+      ? CafePoint(point.z - _yardOffset, point.y, -point.x)
+      : CafePoint(-point.z, point.y, point.x + _yardOffset);
 
   CafeCamera linkedCamera(CafeCamera camera) => CafeCamera(
     lens: camera.lens,
     position: linkedPoint(camera.position),
-    yaw: camera.yaw + (courtyard ? -math.pi / 2 : math.pi / 2),
+    yaw: camera.yaw + linkedYawOffset,
     pitch: camera.pitch,
   );
   final CafeSpace space;
@@ -533,10 +547,11 @@ class CafeWorld {
       : const Rect.fromLTRB(-4.15, -4.75, 4.15, 4.75);
   bool canStand(CafePoint p) =>
       p.isFinite &&
-      p.x > walkBounds.left &&
-      p.x < walkBounds.right &&
-      p.z > walkBounds.top &&
-      p.z < walkBounds.bottom &&
+      ((p.x > walkBounds.left &&
+              p.x < walkBounds.right &&
+              p.z > walkBounds.top &&
+              p.z < walkBounds.bottom) ||
+          (inDoorway(p) && doorDistance(p) <= 1e-9)) &&
       !obstacles.any((r) => r.inflate(.22).contains(Offset(p.x, p.z)));
 
   bool clearSegment(CafePoint from, CafePoint to) {
@@ -545,6 +560,24 @@ class CafeWorld {
       if (!canStand(CafePoint.lerp(from, to, i / steps))) return false;
     }
     return true;
+  }
+
+  /// A manual step may end in the linked room. Check each half against the
+  /// furniture on its own side, including the exact point in the opening.
+  bool clearWalkingSegment(CafePoint from, CafePoint to) {
+    final end = doorDistance(to);
+    if (end <= 0) return clearSegment(from, to);
+    final start = doorDistance(from);
+    if (start > 1e-9 || end <= start) return false;
+    final seam = CafePoint.lerp(
+      from,
+      to,
+      (-start / (end - start)).clamp(0.0, 1.0),
+    );
+    return inDoorway(seam) &&
+        clearSegment(from, seam) &&
+        linkedWorld.canStand(linkedPoint(seam)) &&
+        linkedWorld.clearSegment(linkedPoint(seam), linkedPoint(to));
   }
 
   /// Grid A* around the same furniture used by the renderer; no teleporting

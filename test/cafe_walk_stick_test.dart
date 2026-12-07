@@ -1,13 +1,112 @@
+import 'dart:math' as math;
 import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
+import 'package:writing_human/cafe/cafe_checkpoint.dart';
 import 'package:writing_human/cafe/cafe_view_controller.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
 
 void main() {
   final ring = find.byKey(const ValueKey('cafe-walk-stick'));
+  test(
+    'Held movement crosses the veranda both ways with a continuous camera and gait',
+    () {
+      final c = CafeViewController();
+      addTearDown(c.dispose);
+      c.updateCamera(
+        const CafeCamera(
+          position: CafePoint(-3.75, 1.62, 0),
+          yaw: -math.pi / 2,
+          pitch: -.1,
+        ),
+      );
+      int crossings = 0;
+      CafeCamera inCafe(CafeCamera camera) =>
+          c.inCourtyard ? c.world.linkedCamera(camera) : camera;
+      for (final step in [.025, -.025]) {
+        for (var i = 0; i < 42; i++) {
+          final outside = c.inCourtyard;
+          final actor = inCafe(c.camera), observer = inCafe(c.viewCamera);
+          final phase = c.walkPhase;
+          expect(c.freeStep(0, step, .04), isTrue);
+          expect(c.world.canStand(c.camera.position), isTrue);
+          expect(
+            (inCafe(c.camera).position - actor.position).length,
+            closeTo(step.abs(), .000001),
+          );
+          expect(c.walkSpeed, closeTo(step.abs() / .04, .00001));
+          expect(c.walkPhase, greaterThan(phase));
+          if (outside != c.inCourtyard) {
+            crossings++;
+            final next = inCafe(c.viewCamera);
+            expect((next.position - observer.position).length, lessThan(.055));
+            expect((next.forward - observer.forward).length, lessThan(.01));
+            expect((next.lens - observer.lens).abs(), lessThan(.02));
+          }
+        }
+        expect(c.inCourtyard, step > 0);
+      }
+      expect(crossings, 2);
+    },
+  );
+  test(
+    'Door accepts reversible threshold steps and rejects the closed wall and moved furniture',
+    () {
+      final c = CafeViewController();
+      addTearDown(c.dispose);
+      final room = c.world;
+      expect(
+        room.clearWalkingSegment(
+          const CafePoint(-4.1, 1.62, 2.45),
+          const CafePoint(-4.7, 1.62, 2.45),
+        ),
+        isFalse,
+      );
+      const near = CafePoint(-4.15, 1.62, 0), far = CafePoint(-4.25, 1.62, 0);
+      expect(room.clearWalkingSegment(near, far), isTrue);
+      final yard = room.linkedWorld;
+      expect(
+        yard.clearWalkingSegment(room.linkedPoint(far), room.linkedPoint(near)),
+        isTrue,
+      );
+      yard.obstacles.add(const Rect.fromLTWH(-.1, 3.06, .2, .1));
+      expect(room.clearWalkingSegment(near, far), isFalse);
+    },
+  );
+
+  test(
+    'A saved position just inside either side of the threshold can resume walking',
+    () {
+      final c = CafeViewController();
+      addTearDown(c.dispose);
+      c.updateCamera(
+        const CafeCamera(
+          position: CafePoint(-4.19, 1.62, 0),
+          yaw: -math.pi / 2,
+        ),
+      );
+      for (final delta in [.025, -.025]) {
+        c.step(0, delta);
+        expect(c.inCourtyard, delta > 0);
+        final saved = CafeCheckpoint(
+          camera: c.camera,
+          bodyYaw: c.bodyYaw,
+          courtyard: c.inCourtyard,
+        );
+        expect(
+          c.restoreCheckpoint(CafeCheckpoint.decode(saved.encode())),
+          isTrue,
+        );
+        expect(c.inCourtyard, delta > 0);
+        expect(
+          (c.camera.position - saved.camera.position).length,
+          lessThan(1e-8),
+        );
+      }
+    },
+  );
   test('Diagonal walking keeps its clear component along furniture', () {
     final c = CafeViewController();
     addTearDown(c.dispose);
@@ -28,6 +127,79 @@ void main() {
     expect(repaints, 0);
   });
 
+  test(
+    'Looking sideways during a crossing keeps the observer on the same path',
+    () {
+      final c = CafeViewController();
+      addTearDown(c.dispose);
+      for (final z in [-.9, 0.0, .9]) {
+        for (final yaw in [-math.pi * .75, -math.pi * .5, 0.0, math.pi * .5]) {
+          c.inCourtyard = false;
+          c.updateCamera(
+            CafeCamera(
+              position: CafePoint(-4.195, 1.62, z),
+              yaw: yaw,
+              pitch: -.12,
+            ),
+          );
+          final before = c.viewCamera;
+          expect(
+            c.freeStep(-.01 * math.cos(yaw), -.01 * math.sin(yaw), .02),
+            isTrue,
+          );
+          expect(c.inCourtyard, isTrue);
+          final after = c.world.linkedCamera(c.viewCamera);
+          expect(
+            (after.position - before.position).length,
+            lessThan(.05),
+            reason: 'z=$z yaw=$yaw',
+          );
+          expect((after.forward - before.forward).length, lessThan(.015));
+        }
+      }
+    },
+  );
+  testWidgets(
+    'The thumb stays down when the room changes at the central doorway',
+    (tester) async {
+      final c = CafeViewController();
+      addTearDown(c.dispose);
+      c.updateCamera(
+        const CafeCamera(
+          position: CafePoint(-4.02, 1.62, 0),
+          yaw: -math.pi / 2,
+        ),
+      );
+      for (final room in [c.world, c.world.linkedWorld]) {
+        room.faces.clear();
+        room.plants.clear();
+      }
+      await tester.pumpWidget(
+        MaterialApp(home: CafeScene(controller: c, hardwareRendering: false)),
+      );
+      final left = await tester.startGesture(const Offset(100, 480));
+      await left.moveBy(const Offset(0, -40));
+      await tester.pump();
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(c.inCourtyard, isTrue);
+      expect(ring, findsOneWidget);
+      final z = c.camera.position.z;
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(c.camera.position.z, lessThan(z));
+      await left.moveTo(const Offset(100, 520));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(c.inCourtyard, isFalse);
+      expect(ring, findsOneWidget);
+      await left.up();
+      await tester.pump();
+      expect(ring, findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
   testWidgets(
     'A held thumb travels the same distance across uneven frame intervals',
     (tester) async {

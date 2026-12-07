@@ -13,7 +13,7 @@ class _CameraBlock {
 final _cameraBlocks = Expando<List<_CameraBlock>>();
 
 /// The observer can cross the genuinely open bay into the connected room.
-/// Walking still uses the original room bounds and its own collision path.
+/// The walking capsule is narrower than the area available to the observer.
 bool cafeCameraWithinRoom(CafeWorld world, CafePoint p) {
   if (world.walkBounds.inflate(.12).contains(Offset(p.x, p.z))) return true;
   return world.courtyard
@@ -133,38 +133,63 @@ CafeCamera cafeChaseCamera(
       (actor.pitch * .42 - .27 - seated * .055 - floor * .055 - walkingTilt)
           .clamp(-.66, .07);
   final bounds = world.walkBounds.inflate(.11);
-  final focus = CafePoint(
-    rawFocus.x.clamp(bounds.left + .02, bounds.right - .02),
-    rawFocus.y,
-    rawFocus.z.clamp(bounds.top + .02, bounds.bottom - .02),
-  );
+  final focus = world.inDoorway(rawFocus)
+      ? rawFocus
+      : CafePoint(
+          rawFocus.x.clamp(bounds.left + .02, bounds.right - .02),
+          rawFocus.y,
+          rawFocus.z.clamp(bounds.top + .02, bounds.bottom - .02),
+        );
   var direction = CafeCamera(position: focus, yaw: yaw, pitch: pitch).forward;
-  final start = Offset(focus.x, focus.z);
-  // A seated focus can be inside its chair/table bounds. Permit exiting that
-  // support, then respect all other obstacles along the camera boom.
-  final obstacles = _blocks(world)
-      .where(
-        (b) =>
-            b.bounds.inflate(2.25).contains(start) && !b.bounds.contains(start),
-      )
-      .toList();
+  const reach = 2.25;
+  final nearDoor = world.doorWithinReach(focus, reach + .12);
+  final linkedFocus = world.linkedPoint(focus);
+  // Either room can contain the observer while the actor passes the door.
+  // Use the same nearby geometry on both sides of that change of coordinates.
+  List<_CameraBlock> nearby(CafeWorld room, CafePoint origin) {
+    final start = Offset(origin.x, origin.z);
+    return _blocks(room)
+        .where(
+          (block) =>
+              block.bounds.inflate(reach).contains(start) &&
+              !block.bounds.contains(start),
+        )
+        .toList();
+  }
+
+  final obstacles = nearby(world, focus);
+  final linkedObstacles = nearDoor
+      ? nearby(world.linkedWorld, linkedFocus)
+      : const <_CameraBlock>[];
+  final localBounds = world.walkBounds.inflate(.12);
+  final linkedBounds = world.linkedWorld.walkBounds.inflate(.12);
   double boom(CafePoint axis) {
     final delta = axis * -1;
-    var limit = 2.25;
+    var limit = reach;
     for (final block in obstacles) {
       limit = _limitBoom(focus, delta, block, limit);
     }
-    var crossed = false;
+    if (nearDoor) {
+      final linkedDelta = world.linkedPoint(focus + delta) - linkedFocus;
+      for (final block in linkedObstacles) {
+        limit = _limitBoom(linkedFocus, linkedDelta, block, limit);
+      }
+      final start = world.doorDistance(focus),
+          end = world.doorDistance(focus + delta * limit);
+      if ((start > 0) != (end > 0)) {
+        final contact = limit * start / (start - end);
+        if (!world.inDoorway(focus + delta * contact)) limit = contact;
+      }
+    }
     for (var d = .05; d <= limit; d += .05) {
       final p = focus + delta * d;
-      if (!cafeCameraWithinRoom(world, p)) return d - .05;
-      if (!crossed && !bounds.contains(Offset(p.x, p.z))) {
-        crossed = true;
-        final linked = world.linkedPoint(focus);
-        final linkedDelta = world.linkedPoint(focus + delta) - linked;
-        for (final block in _blocks(world.linkedWorld)) {
-          limit = _limitBoom(linked, linkedDelta, block, limit, from: d);
-        }
+      if (nearDoor && world.inDoorway(p)) continue;
+      final across = nearDoor && world.doorDistance(p) > 0;
+      final point = across ? world.linkedPoint(p) : p;
+      if (!(across ? linkedBounds : localBounds).contains(
+        Offset(point.x, point.z),
+      )) {
+        return d - .05;
       }
     }
     return limit;

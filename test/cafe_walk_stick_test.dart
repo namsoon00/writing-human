@@ -9,7 +9,6 @@ import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_view_controller.dart';
 import 'package:writing_human/cafe/cafe_world.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
-import 'package:writing_human/ui/cafe_moving_edge.dart';
 
 void main() {
   final ring = find.byKey(const ValueKey('cafe-walk-stick'));
@@ -235,7 +234,10 @@ void main() {
       CafeRenderer.pick(center, camera, size, world, moving: true)?.objectId,
       'probe',
     );
-    expect(CafeRenderer.movingOutlineFaces(world, 'probe'), [surface]);
+    expect(
+      CafeRenderer.movingHintAnchor(world, 'probe', surface.center).y,
+      surface.center.y,
+    );
   });
 
   testWidgets(
@@ -296,7 +298,7 @@ void main() {
         ),
       );
       await tester.pump();
-      final cue = find.byKey(const ValueKey('cafe-moving-item-edge'));
+      final cue = find.byKey(const ValueKey('cafe-moving-item-hint'));
       final rest = find.byKey(const ValueKey('cafe-item-edges'));
       expect(cue, findsNothing);
       final thumb = await tester.startGesture(const Offset(105, 520));
@@ -306,18 +308,15 @@ void main() {
         await tester.pump(const Duration(milliseconds: 40));
       }
       expect(cue, findsOneWidget);
-      final painter =
-          tester.widget<CustomPaint>(cue).painter as CafeMovingEdgePainter;
-      expect(painter.edge.action, front);
-      expect(painter.edge.faces.length, lessThanOrEqualTo(16));
-      final paintedSize = tester.getSize(cue);
-      expect(paintedSize.width, lessThan(viewport.width / 2));
-      await tester.pump(const Duration(milliseconds: 34));
+      expect(tester.widget<Text>(cue).data, '조명 끄기');
+      expect(tester.getSize(cue).width, lessThan(viewport.width / 2));
       expect(
-        (tester.widget<CustomPaint>(cue).painter! as CafeMovingEdgePainter)
-            .edge,
-        same(painter.edge),
+        find.ancestor(of: cue, matching: find.byType(IgnorePointer)),
+        findsWidgets,
       );
+      await tester.pump(const Duration(milliseconds: 34));
+      expect(cue, findsOneWidget);
+      expect(tester.widget<Text>(cue).data, '조명 끄기');
       expect(actions, isEmpty);
       expect(rest, findsNothing);
       expect((c.camera.position - start).length, greaterThan(0));

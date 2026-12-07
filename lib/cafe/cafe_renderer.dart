@@ -302,8 +302,15 @@ class CafeRenderer extends CustomPainter {
     return index.ready;
   }
 
-  static List<CafeFace> movingOutlineFaces(CafeWorld world, Object action) =>
-      _pickIndexes[world]?.outlines[action]?.faces ?? const [];
+  static CafePoint movingHintAnchor(
+    CafeWorld world,
+    Object action,
+    CafePoint hit,
+  ) {
+    final pivot = world.objects[action]?.pivot ?? hit;
+    final top = _pickIndexes[world]?.hintHeights[action] ?? hit.y;
+    return CafePoint(pivot.x, top.clamp(hit.y, hit.y + .75), pivot.z);
+  }
 
   static CafeHit? pick(
     Offset point,

@@ -15,7 +15,7 @@ class _CafePickIndex {
 
   final int length;
   final _buckets = <(int, int, int), _CafePickBucket>{};
-  final outlines = <Object, _CafeOutlineSamples>{};
+  final hintHeights = <Object, double>{};
   int _next = 0;
   bool get ready => _next == length;
 
@@ -29,12 +29,8 @@ class _CafePickIndex {
         final cell = ((p.x / 2).floor(), (p.y / 2).floor(), (p.z / 2).floor());
         (_buckets[cell] ??= _CafePickBucket()).add(face);
         if (!face.garden && !face.plantImage) {
-          if (face.objectId case final id?) {
-            (outlines[id] ??= _CafeOutlineSamples()).add(face);
-          }
-          if (face.target case final target?) {
-            (outlines[target] ??= _CafeOutlineSamples()).add(face);
-          }
+          if (face.objectId case final id?) _addHintHeight(id, p.y);
+          if (face.target case final target?) _addHintHeight(target, p.y);
         }
       }
       if (clock != null &&
@@ -43,6 +39,11 @@ class _CafePickIndex {
         return;
       }
     }
+  }
+
+  void _addHintHeight(Object action, double height) {
+    final previous = hintHeights[action];
+    if (previous == null || height > previous) hintHeights[action] = height;
   }
 
   Iterable<CafeFace> along(
@@ -55,25 +56,6 @@ class _CafePickIndex {
         yield* bucket.faces;
       }
     }
-  }
-}
-
-// Decimate as geometry arrives, keeping a spread of faces across the mesh.
-// The movement cue never needs to inspect the entire mesh once picked.
-class _CafeOutlineSamples {
-  final faces = <CafeFace>[];
-  int _count = 0, _stride = 1;
-  void add(CafeFace face) {
-    final index = _count++;
-    if (index % _stride != 0) return;
-    if (faces.length == 16) {
-      for (var i = 15; i > 0; i -= 2) {
-        faces.removeAt(i);
-      }
-      _stride *= 2;
-      if (index % _stride != 0) return;
-    }
-    faces.add(face);
   }
 }
 

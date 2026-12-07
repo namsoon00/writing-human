@@ -16,6 +16,7 @@ import '../cafe/cafe_sign_atlas.dart';
 import '../source/cafe_recommended_books.dart';
 import '../cafe/cafe_watercolor.dart';
 import '../cafe/cafe_renderer.dart';
+import '../cafe/cafe_space.dart';
 import '../cafe/cafe_gpu_stub.dart'
     if (dart.library.js_interop) '../cafe/cafe_gpu_web.dart'
     as gpu;
@@ -25,7 +26,7 @@ import '../cafe/cafe_world.dart';
 import '../cafe/cafe_walk.dart';
 import '../cafe/cafe_body.dart';
 import 'cafe_desk_edge.dart';
-import 'cafe_moving_edge.dart';
+import 'cafe_moving_hint.dart';
 import 'paper.dart';
 
 /// A room seen at eye level from a desk and from behind the avatar on foot.
@@ -103,10 +104,10 @@ class _CafeSceneState extends State<CafeScene>
   Object? _selectedEdge;
   Object? _edgeKey;
   Timer? _edgeTimer;
-  Timer? _movingEdgeTimer;
-  CafeMovingEdge? _movingEdge;
-  CafeWorld? _movingEdgeWorld;
-  Size? _movingEdgeSize;
+  Timer? _movingHintTimer;
+  CafeMovingHint? _movingHint;
+  CafeWorld? _movingHintWorld;
+  Size? _movingHintSize;
   int _movingProbe = 0;
   List<CafeItemEdge> _itemEdges = const [];
   Object? _avatarEdgeKey;
@@ -209,7 +210,7 @@ class _CafeSceneState extends State<CafeScene>
   }
 
   void _stopKeys() {
-    _clearMovingEdge();
+    _clearMovingHint();
     _stick.value = null;
     _axis = Offset.zero;
     heldKeys.clear();
@@ -225,7 +226,7 @@ class _CafeSceneState extends State<CafeScene>
   // and settle after the widget tree has finished rebuilding.
   void _interruptManualWalk() {
     if (!keyboard.isActive) return;
-    _clearMovingEdge();
+    _clearMovingHint();
     heldKeys.clear();
     _axis = Offset.zero;
     keySpeed = keyElapsed = 0;
@@ -1091,62 +1092,70 @@ class _CafeSceneState extends State<CafeScene>
     return world.facesForObject(id);
   }
 
-  bool get _showMovingEdge =>
-      _scenePresented &&
-      appActive &&
-      _canSteer &&
-      keyboard.isActive &&
-      (_axis != Offset.zero || heldKeys.isNotEmpty);
+  bool get _showMovingHint {
+    if (!_scenePresented ||
+        !appActive ||
+        !widget.interactive ||
+        widget.editing ||
+        widget.previewObjectId != null) {
+      return false;
+    }
+    final c = widget.controller;
+    return (_canSteer &&
+            keyboard.isActive &&
+            (_axis != Offset.zero || heldKeys.isNotEmpty)) ||
+        (c.travelling && c.walkSpeed > .05 && !c.using && c.heldId == null);
+  }
 
-  void _clearMovingEdge() {
-    _movingEdgeTimer?.cancel();
-    _movingEdgeTimer = null;
-    _movingEdge = null;
-    _movingEdgeWorld = null;
-    _movingEdgeSize = null;
+  void _clearMovingHint() {
+    _movingHintTimer?.cancel();
+    _movingHintTimer = null;
+    _movingHint = null;
+    _movingHintWorld = null;
+    _movingHintSize = null;
     _movingProbe = 0;
   }
 
-  void _scheduleMovingEdge(CafeWorld world, Size size) {
-    if (!_showMovingEdge || size.isEmpty) {
-      if (_movingEdgeTimer != null || _movingEdge != null) _clearMovingEdge();
+  void _scheduleMovingHint(CafeWorld world, Size size) {
+    if (!_showMovingHint || size.isEmpty) {
+      if (_movingHintTimer != null || _movingHint != null) _clearMovingHint();
       return;
     }
-    if (_movingEdgeWorld == world && _movingEdgeSize == size) return;
-    _clearMovingEdge();
-    _movingEdgeWorld = world;
-    _movingEdgeSize = size;
-    _movingEdgeTimer = Timer(
+    if (_movingHintWorld == world && _movingHintSize == size) return;
+    _clearMovingHint();
+    _movingHintWorld = world;
+    _movingHintSize = size;
+    _movingHintTimer = Timer(
       const Duration(milliseconds: 32),
-      _sampleMovingEdge,
+      _sampleMovingHint,
     );
   }
 
-  void _sampleMovingEdge() {
-    final c = widget.controller, size = _movingEdgeSize;
+  void _sampleMovingHint() {
+    final c = widget.controller, size = _movingHintSize;
     if (!mounted ||
-        !_showMovingEdge ||
+        !_showMovingHint ||
         !TickerMode.valuesOf(context).enabled ||
-        c.world != _movingEdgeWorld ||
+        c.world != _movingHintWorld ||
         size == null) {
-      _clearMovingEdge();
+      _clearMovingHint();
       return;
     }
     final world = c.world;
     if (!CafeRenderer.prepareMovingPick(world)) {
-      _movingEdgeTimer = Timer(
+      _movingHintTimer = Timer(
         const Duration(milliseconds: 32),
-        _sampleMovingEdge,
+        _sampleMovingHint,
       );
       return;
     }
     final camera = c.viewCamera, position = c.camera.position;
-    final probe = CafeMovingEdge.probePoint(
+    final probe = CafeMovingHint.probePoint(
       size,
       _movingProbe++,
       camera,
       position,
-      _movingEdge,
+      _movingHint,
     );
     final hit = CafeRenderer.pick(
       probe,
@@ -1157,30 +1166,65 @@ class _CafeSceneState extends State<CafeScene>
       moving: true,
     );
     final action = _usableHit(hit);
-    CafeMovingEdge? next;
+    CafeMovingHint? next;
     if (action != null &&
         hit != null &&
-        CafeMovingEdge.withinReach(hit.position, position)) {
-      final faces = CafeRenderer.movingOutlineFaces(world, action);
-      final previous = _movingEdge;
+        CafeMovingHint.withinReach(hit.position, position)) {
+      final previous = _movingHint;
       if (previous != null &&
           previous.action == action &&
-          previous.canReuse(camera, position, size)) {
+          previous.placement(camera, position, size) != null) {
         next = previous;
-      } else if (faces.isNotEmpty) {
-        next = CafeMovingEdge.capture(
-          action,
-          hit.position,
-          faces,
-          hit.face,
-          camera,
-          position,
-          size,
-        );
+      } else {
+        final label = _movingActionLabel(action);
+        if (label != null) {
+          final candidate = CafeMovingHint(
+            action,
+            label,
+            hit.position,
+            CafeRenderer.movingHintAnchor(world, action, hit.position),
+          );
+          if (candidate.placement(camera, position, size) != null) {
+            next = candidate;
+          }
+        }
       }
     }
-    if (next != _movingEdge) setState(() => _movingEdge = next);
-    _movingEdgeTimer = Timer(CafeMovingEdge.interval, _sampleMovingEdge);
+    if (next != _movingHint) setState(() => _movingHint = next);
+    _movingHintTimer = Timer(CafeMovingHint.interval, _sampleMovingHint);
+  }
+
+  String? _movingActionLabel(Object action) {
+    final c = widget.controller;
+    if (action is CafeTarget) {
+      return action == CafeTarget.pond ? '금붕어 보기' : action.action;
+    }
+    if (action is! String) return null;
+    final object = c.world.objects[action];
+    if (object == null) return null;
+    if (action == CafeWorld.stonePagodaId || action == CafeWorld.stoneStackId) {
+      return c.space.stackedStones == CafeSpace.stoneStackLimit
+          ? '돌탑 보기'
+          : '돌 쌓기';
+    }
+    if (action == CafeWorld.stoneLanternId) return object.useLabel(c.space);
+    if (action == 'sound.musicbox') return '음악 상자 열기';
+    if (action.startsWith('ritual.')) return '쪽지 읽기';
+    return switch (object.type) {
+      CafeItemType.chair => '앉기',
+      CafeItemType.cup => '잔 들기',
+      CafeItemType.volume
+          when action == CafeWorld.dailyBookId ||
+              cafeRecommendedBookForObject(action) != null =>
+        '책 읽기',
+      CafeItemType.volume => '책 들기',
+      CafeItemType.pencil => '펜 들기',
+      CafeItemType.notebook => '노트 펼치기',
+      CafeItemType.plant => '물 주기',
+      CafeItemType.vase => '가지 고르기',
+      CafeItemType.lamp => c.space.state(action) ? '조명 끄기' : '조명 켜기',
+      _ => object.label,
+    };
   }
 
   void _cancelEdgeWork() {
@@ -1555,7 +1599,7 @@ class _CafeSceneState extends State<CafeScene>
     }
     wallClock?.cancel();
     _cancelEdgeWork();
-    _clearMovingEdge();
+    _clearMovingHint();
     keyboard.dispose();
     _stick.dispose();
     focus.removeListener(_focusChanged);
@@ -1672,9 +1716,9 @@ class _CafeSceneState extends State<CafeScene>
             !keyboard.isActive &&
             _stick.value == null &&
             !c.settling;
-        _scheduleMovingEdge(c.world, size);
-        final movingEdge = _movingEdge;
-        final cuePlacement = movingEdge?.placement(
+        _scheduleMovingHint(c.world, size);
+        final movingHint = _movingHint;
+        final cuePlacement = movingHint?.placement(
           camera,
           c.camera.position,
           size,
@@ -2097,27 +2141,40 @@ class _CafeSceneState extends State<CafeScene>
                 ),
               ),
             ),
-            if (movingEdge != null && cuePlacement != null)
-              Positioned.fromRect(
-                rect: cuePlacement.box,
+            if (movingHint != null && cuePlacement != null)
+              Positioned(
+                left: 0,
+                top: 0,
+                width: movingHint.width,
                 child: IgnorePointer(
-                  child: Transform.scale(
-                    scale: cuePlacement.scale,
-                    alignment: Alignment.topLeft,
+                  child: Transform.translate(
+                    offset: cuePlacement,
                     child: Semantics(
-                      container: true,
-                      identifier: 'cafe-moving-item-edge',
-                      label: switch (movingEdge.action) {
-                        final CafeTarget target => target.label,
-                        final String id => c.world.objects[id]?.useLabel(
-                          c.space,
-                        ),
-                        _ => null,
-                      },
+                      identifier: 'cafe-moving-item-hint',
+                      label: movingHint.label,
+                      excludeSemantics: true,
                       child: RepaintBoundary(
-                        child: CustomPaint(
-                          key: const ValueKey('cafe-moving-item-edge'),
-                          painter: CafeMovingEdgePainter(movingEdge),
+                        child: Text(
+                          movingHint.label,
+                          key: const ValueKey('cafe-moving-item-hint'),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: appFontFamily,
+                            fontFamilyFallback: appFontFallback,
+                            fontSize: 15,
+                            height: 1.35,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xffffedce),
+                            shadows: [
+                              Shadow(
+                                color: Color(0xe617100b),
+                                blurRadius: 5,
+                                offset: Offset(0, 1),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),

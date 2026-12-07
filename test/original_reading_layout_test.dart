@@ -333,80 +333,84 @@ void main() {
   });
 
   for (final withText in [true, false]) {
-    testWidgets('Writing only shows original text (with text: $withText)', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1;
-      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      addTearDown(tester.view.resetViewInsets);
-      await preparePhotoStorage(tester);
-      final intake = FakeIntake();
-      addTearDown(intake.dispose);
-      final photoId = await tester.runAsync(
-        () => const OriginalPhotoStore().save(intake.photo.bytes),
-      );
-      final original = RegisteredOriginal(
-        'photo',
-        withText ? '한 문장을 읽습니다.' : '',
-        photoId: photoId,
-      );
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            resizeToAvoidBottomInset: false,
-            body: PageEditor(
-              page: WritingPage(
-                id: 'p',
-                recordId: 'r',
-                number: 1,
-                guidedOriginalId: original.id,
+    testWidgets(
+      'Writing displays the appropriate reference (has recognized text: $withText)',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1;
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetViewInsets);
+        await preparePhotoStorage(tester);
+        final intake = FakeIntake();
+        addTearDown(intake.dispose);
+        final photoId = await tester.runAsync(
+          () => const OriginalPhotoStore().save(intake.photo.bytes),
+        );
+        final original = RegisteredOriginal(
+          'photo',
+          withText ? '한 문장을 읽습니다.' : '',
+          photoId: photoId,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              resizeToAvoidBottomInset: false,
+              body: PageEditor(
+                page: WritingPage(
+                  id: 'p',
+                  recordId: 'r',
+                  number: 1,
+                  guidedOriginalId: original.id,
+                ),
+                originals: [original],
+                onChanged: (_, _, _, _, _) {},
               ),
-              originals: [original],
-              onChanged: (_, _, _, _, _) {},
             ),
           ),
-        ),
-      );
-      final field = find.byKey(const ValueKey('page-text'));
-      await tester.showKeyboard(field);
-      await tester.pumpAndSettle();
-      final reference = find.byType(TranscriptionReference);
-      expect(find.byType(OriginalPhoto), findsNothing);
-      expect(reference, withText ? findsOneWidget : findsNothing);
-      if (!withText) return;
+        );
+        final field = find.byKey(const ValueKey('page-text'));
+        await tester.showKeyboard(field);
+        await finishPhotoLoad(tester);
+        final reference = find.byType(TranscriptionReference);
+        expect(
+          find.byType(OriginalPhoto),
+          withText ? findsNothing : findsOneWidget,
+        );
+        expect(reference, withText ? findsOneWidget : findsNothing);
+        if (!withText) return;
 
-      const composing = TextEditingValue(
-        text: '하ㄴ',
-        selection: TextSelection.collapsed(offset: 2),
-        composing: TextRange(start: 0, end: 2),
-      );
-      tester.testTextInput.updateEditingValue(composing);
-      await tester.pumpAndSettle();
-      final line = find.text(original.text, findRichText: true);
-      expect(line, findsOneWidget);
-      expect(
-        tester.getTopLeft(line).dx,
-        closeTo(tester.getTopLeft(reference).dx, 1),
-      );
-      await tester.tap(reference);
-      await tester.pumpAndSettle();
-      expect(tester.widget<TextField>(field).controller!.value, composing);
-      expect(find.byType(PageOriginalsPanel), findsNothing);
+        const composing = TextEditingValue(
+          text: '하ㄴ',
+          selection: TextSelection.collapsed(offset: 2),
+          composing: TextRange(start: 0, end: 2),
+        );
+        tester.testTextInput.updateEditingValue(composing);
+        await tester.pumpAndSettle();
+        final line = find.text(original.text, findRichText: true);
+        expect(line, findsOneWidget);
+        expect(
+          tester.getTopLeft(line).dx,
+          closeTo(tester.getTopLeft(reference).dx, 1),
+        );
+        await tester.tap(reference);
+        await tester.pumpAndSettle();
+        expect(tester.widget<TextField>(field).controller!.value, composing);
+        expect(find.byType(PageOriginalsPanel), findsNothing);
 
-      tester.testTextInput.updateEditingValue(
-        composing.copyWith(composing: TextRange.empty),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(reference);
-      tester.view.resetViewInsets();
-      await finishPhotoLoad(tester);
-      expect(find.byType(PageOriginalsPanel), findsOneWidget);
-      expect(find.byType(OriginalPhoto), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+        tester.testTextInput.updateEditingValue(
+          composing.copyWith(composing: TextRange.empty),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(reference);
+        tester.view.resetViewInsets();
+        await finishPhotoLoad(tester);
+        expect(find.byType(PageOriginalsPanel), findsOneWidget);
+        expect(find.byType(OriginalPhoto), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
   testWidgets(
     'Archived source copies remain readable without a numbered writing UI',

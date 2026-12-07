@@ -5,6 +5,7 @@ import 'package:writing_human/source/originals.dart';
 import 'package:writing_human/ui/editor.dart';
 import 'package:writing_human/ui/original_photo.dart';
 import 'package:writing_human/ui/source_reading.dart';
+import 'original_reading_layout_test.dart' show finishPhotoLoad;
 import 'source_intake_test.dart' as h;
 import 'widget_test.dart' show MemoryStore;
 
@@ -66,7 +67,7 @@ void main() {
       Future<void> crop() async {
         await tester.ensureVisible(choose);
         await tester.tap(choose);
-        await tester.pumpAndSettle();
+        await finishPhotoLoad(tester);
         expect(find.text('사진 범위'), findsOneWidget);
       }
 

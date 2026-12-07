@@ -103,8 +103,10 @@ class _SourceReadingState extends State<SourceReading> {
   Future<void>? _inFlight;
   String _saved = '';
   bool _leaveEditor = false;
-  late bool unwritten = widget.initiallyUnwritten;
-  bool saving = false, failed = false, markedOnly = false;
+  late _SavedOriginalView _view = widget.initiallyUnwritten
+      ? _SavedOriginalView.unwritten
+      : _SavedOriginalView.all;
+  bool saving = false, failed = false;
   bool _choosingPosition = false, _positionFailed = false;
   int? _sourcePosition;
   PencilMark? draftMark;
@@ -120,6 +122,16 @@ class _SourceReadingState extends State<SourceReading> {
   bool _isMarked(RegisteredOriginal item) =>
       item.reflection?.mark != null ||
       widget.writingLocations[item.id]?.marked == true;
+
+  bool _isUnwritten(RegisteredOriginal item) =>
+      (item.canTranscribe || item.photoId != null) &&
+      !widget.startedIds.contains(item.id);
+
+  void _selectView(_SavedOriginalView view) {
+    if (_view == view) return;
+    setState(() => _view = view);
+    if (_listScroll.hasClients) _listScroll.jumpTo(0);
+  }
 
   @override
   void initState() {
@@ -154,11 +166,11 @@ class _SourceReadingState extends State<SourceReading> {
     setState(() {
       _readingId = selectedId;
       _openedFromList = false;
-      if (markedOnly &&
+      if (_view == _SavedOriginalView.marked &&
           !widget.originals.any(
             (item) => item.id == selectedId && _isMarked(item),
           )) {
-        markedOnly = false;
+        _view = _SavedOriginalView.all;
       }
       selectedId = null;
     });
@@ -176,7 +188,11 @@ class _SourceReadingState extends State<SourceReading> {
     searchField.clear();
     setState(() {
       query = '';
-      markedOnly = false;
+      if (_view == _SavedOriginalView.marked ||
+          (_view == _SavedOriginalView.unwritten &&
+              !_isUnwritten(registered))) {
+        _view = _SavedOriginalView.all;
+      }
       _recentlySavedId = registered.id;
     });
     if (_listScroll.hasClients) _listScroll.jumpTo(0);
@@ -603,13 +619,11 @@ class _SourceReadingState extends State<SourceReading> {
     final searching = original == null && widget.originals.isNotEmpty;
     final pattern = searching ? originalSearchPattern(query) : null;
     final bookTitle = widget.bookTitle?.trim() ?? '';
-    final scopedOriginals = widget.originals.where(
-      (o) =>
-          (!markedOnly || _isMarked(o)) &&
-          (!unwritten ||
-              ((o.canTranscribe || o.photoId != null) &&
-                  !widget.startedIds.contains(o.id))),
-    );
+    final scopedOriginals = switch (_view) {
+      _SavedOriginalView.all => widget.originals,
+      _SavedOriginalView.unwritten => widget.originals.where(_isUnwritten),
+      _SavedOriginalView.marked => widget.originals.where(_isMarked),
+    };
     final visibleOriginals =
         scopedOriginals
             .where(
@@ -840,56 +854,21 @@ class _SourceReadingState extends State<SourceReading> {
                   const SizedBox(height: 10),
                   const Divider(color: line, height: 1),
                   const SizedBox(height: 7),
-                  LayoutBuilder(
-                    builder: (context, box) {
-                      final search = Row(
-                        children: [
-                          Expanded(
-                            child: PaperSearchField(
-                              fieldKey: const ValueKey('saved-original-search'),
-                              controller: searchField,
-                              focusNode: searchFocus,
-                              hint: '담은 원문 찾기',
-                              onSubmitted: (_) => searchFocus.unfocus(),
-                              onChanged: (value) =>
-                                  setState(() => query = value),
-                            ),
-                          ),
-                          if (query.isNotEmpty)
-                            IconButton(
-                              tooltip: '검색 지우기',
-                              onPressed: _clearSearch,
-                              icon: const Icon(
-                                CupertinoIcons.xmark_circle,
-                                size: 17,
-                              ),
-                            ),
-                        ],
-                      );
-                      return Row(
-                        children: [
-                          Expanded(child: search),
-                          const SizedBox(width: 10),
-                          ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxWidth: box.maxWidth * .46,
-                            ),
-                            child: _SavedOriginalMarksFilter(
-                              checked: markedOnly,
-                              onToggle: () => setState(() {
-                                markedOnly = !markedOnly;
-                                if (markedOnly) unwritten = false;
-                              }),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
+                  PaperSearchField(
+                    fieldKey: const ValueKey('saved-original-search'),
+                    controller: searchField,
+                    focusNode: searchFocus,
+                    hint: '담은 원문 찾기',
+                    onSubmitted: (_) => searchFocus.unfocus(),
+                    onChanged: (value) => setState(() => query = value),
+                    onClear: query.isEmpty ? null : _clearSearch,
                   ),
+                  const SizedBox(height: 4),
+                  _SavedOriginalViews(selected: _view, onSelected: _selectView),
+                  const Divider(color: line, height: 1),
+                  const SizedBox(height: 8),
                 ] else
                   const Divider(),
-                if (original == null && widget.originals.isNotEmpty)
-                  const SizedBox(height: 14),
                 if (widget.onRetry != null && !editing && !_choosingPosition)
                   _saveNotice('원문을 저장하지 못했어요.', widget.onRetry),
                 if (original == null && widget.previousCitations.isNotEmpty)
@@ -922,32 +901,8 @@ class _SourceReadingState extends State<SourceReading> {
                           key: const PageStorageKey('saved-original-list'),
                           controller: _listScroll,
                           slivers: [
-                            SliverToBoxAdapter(
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: Semantics(
-                                  selected: unwritten,
-                                  child: TextButton.icon(
-                                    key: const ValueKey(
-                                      'unwritten-original-filter',
-                                    ),
-                                    onPressed: () => setState(() {
-                                      unwritten = !unwritten;
-                                      if (unwritten) markedOnly = false;
-                                    }),
-                                    icon: Icon(
-                                      unwritten
-                                          ? Icons.check_box_outlined
-                                          : Icons.check_box_outline_blank,
-                                      size: 16,
-                                    ),
-                                    label: const Text('아직 안 쓴 원문'),
-                                  ),
-                                ),
-                              ),
-                            ),
                             if (pattern == null &&
-                                !markedOnly &&
+                                _view != _SavedOriginalView.marked &&
                                 visibleOriginals.firstOrNull?.$2.id ==
                                     _recentlySavedId &&
                                 _recentlySavedId != null)
@@ -984,7 +939,7 @@ class _SourceReadingState extends State<SourceReading> {
                                   child: Text(
                                     pattern != null
                                         ? '일치하는 원문이 없어요.'
-                                        : unwritten
+                                        : _view == _SavedOriginalView.unwritten
                                         ? '아직 안 쓴 원문이 없어요.'
                                         : '밑칠한 구절이 없어요.',
                                   ),
@@ -1076,74 +1031,52 @@ class _SourceReadingState extends State<SourceReading> {
 
 enum _OriginalAction { position, edit, delete }
 
-class _SavedOriginalMarksFilter extends StatelessWidget {
-  const _SavedOriginalMarksFilter({
-    required this.checked,
-    required this.onToggle,
-  });
+enum _SavedOriginalView {
+  all('전체', 'all-originals-filter'),
+  unwritten('아직 안 쓴 원문', 'unwritten-original-filter'),
+  marked('밑칠한 원문', 'saved-original-marks');
 
-  final bool checked;
-  final VoidCallback onToggle;
+  const _SavedOriginalView(this.label, this.key);
+  final String label, key;
+}
+
+class _SavedOriginalViews extends StatelessWidget {
+  const _SavedOriginalViews({required this.selected, required this.onSelected});
+
+  final _SavedOriginalView selected;
+  final ValueChanged<_SavedOriginalView> onSelected;
 
   @override
-  Widget build(BuildContext context) => MergeSemantics(
-    key: const ValueKey('saved-original-marks'),
-    child: Semantics(
-      checked: checked,
-      child: TextButton(
-        isSemanticButton: false,
-        onPressed: onToggle,
-        style: TextButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ExcludeSemantics(
-              child: Container(
-                width: 15,
-                height: 15,
-                decoration: BoxDecoration(
-                  color: checked ? brandInk : Colors.transparent,
-                  border: Border.all(color: checked ? brandInk : muted),
-                  borderRadius: BorderRadius.circular(3),
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (final view in _SavedOriginalView.values)
+          MergeSemantics(
+            key: ValueKey(view.key),
+            child: Semantics(
+              button: true,
+              selected: selected == view,
+              child: TextButton(
+                isSemanticButton: false,
+                onPressed: () => onSelected(view),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, PaperLayout.minTarget),
+                  padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 6, 4),
+                  foregroundColor: selected == view ? brandInk : muted,
                 ),
-                child: checked
-                    ? const Icon(
-                        CupertinoIcons.check_mark,
-                        color: panelSwitchThumb,
-                        size: 11,
-                      )
-                    : null,
+                child: InkMarkedLabel(
+                  visible: selected == view,
+                  emphasized: true,
+                  reserveSpace: false,
+                  child: Text(view.label),
+                ),
               ),
             ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Stack(
-                children: [
-                  if (checked)
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 1,
-                      height: 8,
-                      child: Transform.rotate(
-                        angle: -.025,
-                        child: const DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: Color(0x70d9ae5b),
-                            borderRadius: BorderRadius.all(Radius.circular(3)),
-                          ),
-                        ),
-                      ),
-                    ),
-                  const Text('밑칠만 보기'),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+          ),
+      ],
     ),
   );
 }

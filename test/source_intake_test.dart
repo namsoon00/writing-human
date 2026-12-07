@@ -869,10 +869,10 @@ void main() {
       greaterThan(tester.getBottomLeft(register).dy),
     );
     final filter = find.byKey(const ValueKey('saved-original-marks'));
-    expect(find.text('밑칠만 보기').hitTestable(), findsOneWidget);
+    expect(find.text('밑칠한 원문').hitTestable(), findsOneWidget);
     expect(
-      tester.getCenter(filter).dy,
-      closeTo(tester.getCenter(search).dy, 1),
+      tester.getTopLeft(filter).dy,
+      greaterThan(tester.getBottomLeft(search).dy),
     );
     expect(
       tester.getTopLeft(find.byKey(const ValueKey('spring'))).dy,
@@ -965,22 +965,33 @@ void main() {
     expect(search.hitTestable(), findsOneWidget);
     expect(register.hitTestable(), findsOneWidget);
     expect(filter.hitTestable(), findsOneWidget);
-    expect(find.text('밑칠만 보기').hitTestable(), findsOneWidget);
+    expect(find.text('밑칠한 원문').hitTestable(), findsOneWidget);
     expect(
-      tester.getCenter(filter).dy,
-      closeTo(tester.getCenter(search).dy, 1),
+      tester.getTopLeft(filter).dy,
+      greaterThan(tester.getBottomLeft(search).dy),
     );
     await tester.enterText(input, '봄날');
     await tester.pumpAndSettle();
     final searchBounds = tester.getRect(search);
     final filterBounds = tester.getRect(filter);
-    expect(searchBounds.right, lessThan(filterBounds.left));
+    expect(searchBounds.bottom, lessThan(filterBounds.top));
+    final reset = find.byKey(const ValueKey('all-originals-filter'));
+    final unwritten = find.byKey(const ValueKey('unwritten-original-filter'));
+    expect(reset.hitTestable(), findsOneWidget);
+    expect(unwritten.hitTestable(), findsOneWidget);
     expect(filterBounds.height, greaterThanOrEqualTo(PaperLayout.minTarget));
     await tester.tap(filter);
     await tester.pumpAndSettle();
-    expect(find.text('밑칠만 보기').hitTestable(), findsOneWidget);
+    expect(find.text('밑칠한 원문').hitTestable(), findsOneWidget);
     expect(tester.getRect(filter), filterBounds);
     expect(tester.getRect(search), searchBounds);
+    expect(controller.text, '봄날');
+    await tester.tap(unwritten);
+    await tester.pumpAndSettle();
+    expect(controller.text, '봄날');
+    expect(find.byKey(const ValueKey('spring')), findsOneWidget);
+    await tester.tap(reset);
+    await tester.pumpAndSettle();
     expect(controller.text, '봄날');
     await tester.tap(register);
     await tester.pumpAndSettle();
@@ -4335,17 +4346,21 @@ void main() {
     final search = find.byKey(const ValueKey('saved-original-search'));
     final filterBounds = tester.getRect(filter);
     final searchBounds = tester.getRect(search);
-    void expectFilter(bool checked) {
-      expect(find.text('밑칠만 보기').hitTestable(), findsOneWidget);
+    final all = find.byKey(const ValueKey('all-originals-filter'));
+    final unwritten = find.byKey(const ValueKey('unwritten-original-filter'));
+    void expectFilter(bool selected) {
+      expect(find.text('밑칠한 원문').hitTestable(), findsOneWidget);
       expect(tester.getRect(filter), filterBounds);
       expect(tester.getRect(search), searchBounds);
       final data = tester.getSemantics(filter).getSemanticsData();
-      expect(data.label, '밑칠만 보기');
+      expect(data.label, '밑칠한 원문');
       expect(data.hasAction(ui.SemanticsAction.tap), isTrue);
       expect(
-        data.flagsCollection.isChecked,
-        checked ? ui.CheckedState.isTrue : ui.CheckedState.isFalse,
+        data.flagsCollection.isSelected,
+        selected ? ui.Tristate.isTrue : ui.Tristate.isFalse,
       );
+      final ink = find.descendant(of: filter, matching: find.byType(InkMark));
+      expect(ink, selected ? findsOneWidget : findsNothing);
     }
 
     expectFilter(false);
@@ -4355,8 +4370,25 @@ void main() {
     expect(find.text('정오의 종소리가 들렸다.'), findsNothing);
     await tester.tap(filter);
     await tester.pumpAndSettle();
+    expectFilter(true);
+    await tester.tap(unwritten);
+    await tester.pumpAndSettle();
     expectFilter(false);
     expect(find.text('정오의 종소리가 들렸다.'), findsOneWidget);
+    expect(
+      tester
+          .getSemantics(unwritten)
+          .getSemanticsData()
+          .flagsCollection
+          .isSelected,
+      ui.Tristate.isTrue,
+    );
+    await tester.tap(all);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(all).getSemanticsData().flagsCollection.isSelected,
+      ui.Tristate.isTrue,
+    );
     await tester.tap(filter);
     await tester.pumpAndSettle();
     await tester.tap(find.text('책장에 천천히 내려앉았다.'));

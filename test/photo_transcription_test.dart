@@ -47,7 +47,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('one')), findsNothing);
       expect(find.byKey(const ValueKey('two')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('unwritten-original-filter')));
+      await tester.tap(find.byKey(const ValueKey('all-originals-filter')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('one')), findsOneWidget);
     },

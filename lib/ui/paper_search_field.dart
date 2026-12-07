@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import 'paper.dart';
+import 'paper_layout.dart';
 
 class PaperSearchField extends StatelessWidget {
   const PaperSearchField({
@@ -19,6 +20,7 @@ class PaperSearchField extends StatelessWidget {
     this.showIcon = true,
     this.onChanged,
     this.onSubmitted,
+    this.onClear,
   });
 
   final Key? fieldKey;
@@ -29,6 +31,7 @@ class PaperSearchField extends StatelessWidget {
   final bool autofocus, enabled, showIcon;
   final int? maxLength;
   final ValueChanged<String>? onChanged, onSubmitted;
+  final VoidCallback? onClear;
 
   void _placeCaret(TapUpDetails details) {
     final value = controller.value;
@@ -70,6 +73,13 @@ class PaperSearchField extends StatelessWidget {
             ? const Icon(CupertinoIcons.search, size: 17, color: brandInk)
             : null,
         prefixIconConstraints: const BoxConstraints(minWidth: 34),
+        suffixIcon: onClear == null
+            ? null
+            : IconButton(
+                tooltip: '검색 지우기',
+                onPressed: enabled ? onClear : null,
+                icon: const Icon(CupertinoIcons.xmark_circle, size: 17),
+              ),
         filled: false,
         isDense: true,
         counterText: '',
@@ -92,7 +102,11 @@ class PaperSearchField extends StatelessWidget {
           ? Stack(
               children: [
                 input,
-                Positioned.fill(
+                PositionedDirectional(
+                  start: 0,
+                  end: onClear == null ? 0 : PaperLayout.minTarget,
+                  top: 0,
+                  bottom: 0,
                   child: GestureDetector(
                     behavior: HitTestBehavior.translucent,
                     excludeFromSemantics: true,

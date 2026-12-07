@@ -1,5 +1,20 @@
 # 검증 기록
 
+## 2026-12-07 · 공개 웹과 검수 앱의 소스 고정
+
+- iPhone·iOS 시뮬레이터·Android 검수 경로에서 실제 Pages 배포의 성공한 커밋을
+  선택하고 앱 안의 커밋을 확인한다. 다른 커밋의 산출물, 설치 전 배포 변경, 설치 후
+  배포 변경, 앱 시작 실패를 포함한 Python 테스트 8개를 통과했다.
+- iOS 시뮬레이터 빌드의 Info.plist에서 시작 시점의 공개 소스 `73aed9da`를 확인했다.
+  빌드가 끝날 때 새 배포가 성공해, 도구가 이전 빌드를 현재 공개 웹과 맞는 것으로
+  보고하지 않았다.
+  Android Release APK에는 그 빌드가 선택한 `0c99810e`이 들어 있었다.
+  공개 주소의 로더와 앱 번들 해시 `0accabdb0041dfc4`를 대조할 때 Pages 소스는
+  `0c99810e`였다. iPhone·Android 실기기 및 시뮬레이터 설치·실행은 미검수다.
+- Dart 포맷 확인, Flutter 정적 분석과 원문·생각 동선 Flutter 테스트 9개를 통과했다.
+  빌드 도구와 지침은 [GitHub main](https://github.com/namsoon00/writing-human/commit/697cc9f05112263b5a51171b67d1d52c5eb39741)에 반영했다.
+  [빌드 확인 자료](../output/published-build-parity-20261207/build-proof.json)
+
 ## 2026-12-07 · 원문 ‘계속 편집’에서 입력 복귀
 
 - Dart 포맷과 Flutter 정적 분석, 원문·내비게이션 관련 Flutter 테스트 26개를

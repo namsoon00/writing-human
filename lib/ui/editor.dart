@@ -29,6 +29,7 @@ import 'transcription_guide.dart';
 import 'editable_geometry.dart';
 import 'page_originals_panel.dart';
 import 'paper_panel.dart';
+import 'original_photo.dart';
 
 class PageEditor extends StatefulWidget {
   const PageEditor({
@@ -134,13 +135,16 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
       source?.text,
       source?.citation,
       source?.writingRange,
+      source?.usesPhotoGuide,
       sourceOffset,
       passage?.referenceOnly,
     );
     if (_comparisonKey == key) return;
     _comparisonKey = key;
     _comparison =
-        source?.canTranscribe == true && passage?.referenceOnly != true
+        source?.canTranscribe == true &&
+            source?.usesPhotoGuide != true &&
+            passage?.referenceOnly != true
         ? TranscriptionComparison(source!, sourceOffset: sourceOffset)
         : null;
   }
@@ -152,7 +156,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
   ) {
     if (passage == null ||
         passage.referenceOnly ||
-        source?.canTranscribe != true) {
+        (source?.canTranscribe != true || source?.usesPhotoGuide == true)) {
       return null;
     }
     final key = (
@@ -655,7 +659,8 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         final complete = progress?.complete == true;
         final atLastPassage =
             active?.id == passages.lastOrNull?.id && end == text.text.length;
-        final hasChosenGuide = source?.canTranscribe == true;
+        final photoGuide = source?.usesPhotoGuide == true;
+        final hasChosenGuide = source?.canTranscribe == true || photoGuide;
         final keyboardVisible =
             widget.keyboardActive ||
             widget.keyboardOverlap > 0 ||
@@ -753,7 +758,12 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
           math.max(minimumReferenceHeight, paperHeight * .34),
           spaceBelowWriting,
         );
-        final referenceHeight = !hasChosenGuide || showInlineGuide || complete
+        final referenceHeight = photoGuide
+            ? math.min(
+                spaceBelowWriting,
+                math.min(keyboardVisible ? 110.0 : 152.0, paperHeight * .32),
+              )
+            : !hasChosenGuide || showInlineGuide || complete
             ? 0.0
             : typingWithReference
             ? typingReferenceHeight
@@ -773,6 +783,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                 !_composing &&
                 !complete &&
                 source != null &&
+                !photoGuide &&
                 sceneBudget >= 54
             ? _contextFor(source)
             : null;
@@ -1007,22 +1018,31 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             ? null
             : SizedBox(
                 height: referenceHeight,
-                child: TranscriptionReference(
-                  key: const ValueKey('transcription-reference'),
-                  original: source,
-                  onDesk: widget.cafeFocus,
-                  onOpen: _composing
-                      ? null
-                      : widget.cafeFocus
-                      ? () => _readCafeReference(source)
-                      : _showPageOriginals,
-                  comparison: _comparison,
-                  sourceOffset: sourceOffset,
-                  startOffset: start,
-                  endOffset: end,
-                  controller: text,
-                  style: referenceStyle,
-                ),
+                child: photoGuide
+                    ? Semantics(
+                        label: '보고 있는 사진',
+                        child: OriginalPhoto(
+                          key: const ValueKey('writing-photo-reference'),
+                          id: source.photoId!,
+                          region: source.photoRegion,
+                        ),
+                      )
+                    : TranscriptionReference(
+                        key: const ValueKey('transcription-reference'),
+                        original: source,
+                        onDesk: widget.cafeFocus,
+                        onOpen: _composing
+                            ? null
+                            : widget.cafeFocus
+                            ? () => _readCafeReference(source)
+                            : _showPageOriginals,
+                        comparison: _comparison,
+                        sourceOffset: sourceOffset,
+                        startOffset: start,
+                        endOffset: end,
+                        controller: text,
+                        style: referenceStyle,
+                      ),
               );
         final editable = PaperTextZoom(
           enabled: widget.onFontSizeChanged != null && !marking,

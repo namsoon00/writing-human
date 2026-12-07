@@ -31,6 +31,7 @@ typedef SourceImportResult = ({
   String citation,
   String? bookId,
   bool startWriting,
+  bool photoGuide,
 });
 
 enum _ImportAction { share }
@@ -391,6 +392,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
         isFullPage: false,
         photoLines: const [],
         photoId: null,
+        photoGuide: false,
         photoRegion: null,
         startWriting: startWriting,
       );
@@ -797,12 +799,13 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
   Future<void> _submit({
     bool startWriting = false,
     bool photoOnly = false,
+    bool photoGuide = false,
   }) async {
     if (photoOnly && (_extractionOnly || _originalPhoto == null)) return;
     final text = photoOnly ? '' : _confirmedText;
     final citation = _citation.text.trim();
     if (!_editable ||
-        (!photoOnly && !_hasContent(text)) ||
+        (!photoGuide && !photoOnly && !_hasContent(text)) ||
         text.length > sourceLengthLimit ||
         citation.length > 500) {
       return;
@@ -848,6 +851,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       photoId: photoId,
       photoRegion: photo == null ? null : photoRegion,
       startWriting: startWriting,
+      photoGuide: photoGuide,
     );
     final save =
         widget.onSaveExtraction ??
@@ -1313,6 +1317,29 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     child: Text(_correctingPhoto ? '고치기 마치기' : '글 고치기'),
   );
 
+  Future<void> _writeFromPhoto(SourcePhoto photo) async {
+    if (_readingPhoto) {
+      _recognitionVersion++;
+      widget.intake.cancelRecognition();
+      setState(() {
+        _readingPhoto = false;
+        _busy = false;
+      });
+    }
+    if (!_editable || _extractionOnly) return;
+    final chosen = await chooseOriginalPhotoRegion(
+      context,
+      photo.bytes,
+      color: originalPanelColor,
+      current: _photoRegion,
+    );
+    if (!mounted || chosen == null || photo != _originalPhoto || !_editable) {
+      return;
+    }
+    setState(() => _photoRegion = chosen.isEmpty ? null : chosen);
+    await _submit(startWriting: true, photoGuide: true);
+  }
+
   Future<void> _chooseRegion(SourcePhoto photo) async {
     final chosen = await chooseOriginalPhotoRegion(
       context,
@@ -1614,6 +1641,16 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
                           ),
                         ],
                       ],
+                      if (!intakeHome &&
+                          !_extractionOnly &&
+                          _originalPhoto != null)
+                        TextButton.icon(
+                          onPressed: _editable || _readingPhoto
+                              ? () => _writeFromPhoto(_originalPhoto!)
+                              : null,
+                          icon: const Icon(Icons.photo_outlined),
+                          label: const Text('사진 보며 필사하기'),
+                        ),
                       if (text.length > sourceLengthLimit)
                         const Text('원문이 너무 길어요. 글을 줄여 주세요.'),
                       if (!intakeHome &&

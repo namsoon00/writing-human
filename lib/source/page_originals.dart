@@ -14,10 +14,10 @@ RegisteredOriginal originalSnapshot(
     original.text.substring(range?.start ?? 0, range?.end),
     citation: original.citation,
     photoId: original.photoId,
-    photoRegion: originalPhotoPreviewRegion(
-      original,
-      useWritingRange: useLegacyRange,
-    ),
+    photoGuide: original.photoGuide,
+    photoRegion: original.photoGuide
+        ? original.photoRegion
+        : originalPhotoPreviewRegion(original, useWritingRange: useLegacyRange),
   );
 }
 

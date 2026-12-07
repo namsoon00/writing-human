@@ -38,12 +38,17 @@ class RegisteredOriginal {
     this.reflection,
     this.photoId,
     this.photoRegion,
+    this.photoGuide = false,
     this.isFullPage = false,
     this.writingRange,
     this.photoLines = const [],
   });
 
   final String id, text, citation;
+
+  final bool photoGuide;
+  bool get usesPhotoGuide =>
+      photoId != null && (photoGuide || text.trim().isEmpty);
 
   bool get canTranscribe => text.trim().isNotEmpty;
 
@@ -69,6 +74,7 @@ class RegisteredOriginal {
     required OriginalReflection? reflection,
     required PencilMark? writingRange,
     String? photoId,
+    bool? photoGuide,
     bool? isFullPage,
     List<double>? photoRegion,
     bool clearPhotoRegion = false,
@@ -82,6 +88,7 @@ class RegisteredOriginal {
     reflection: reflection,
     photoId: photoId ?? this.photoId,
     photoRegion: clearPhotoRegion ? null : photoRegion ?? this.photoRegion,
+    photoGuide: photoGuide ?? this.photoGuide,
     isFullPage: isFullPage ?? this.isFullPage,
     writingRange: writingRange,
     photoLines: photoLines ?? this.photoLines,
@@ -110,6 +117,7 @@ class RegisteredOriginal {
           : OriginalReflection(note.text, mark: change.unchangedRange(mark)),
       photoId: photoId,
       photoRegion: photoRegion,
+      photoGuide: photoGuide,
       isFullPage: isFullPage,
       writingRange: range != null && validOriginalRange(text, range)
           ? range
@@ -139,6 +147,7 @@ class RegisteredOriginal {
     if (reflection != null) 'reflection': reflection!.toJson(),
     if (photoId != null) 'photoId': photoId,
     if (photoRegion != null) 'photoRegion': photoRegion,
+    if (photoGuide) 'photoGuide': true,
     if (isFullPage) 'isFullPage': true,
     if (writingRange != null) 'writingRange': writingRange!.toJson(),
     if (photoLines.isNotEmpty)
@@ -157,6 +166,7 @@ class RegisteredOriginal {
     photoRegion: (j['photoRegion'] as List?)
         ?.map((value) => (value as num).toDouble())
         .toList(),
+    photoGuide: j['photoGuide'] as bool? ?? false,
     isFullPage: j['isFullPage'] as bool? ?? false,
     writingRange: j['writingRange'] == null
         ? null
@@ -184,6 +194,7 @@ class RegisteredOriginal {
             value.text.length <= 50000 &&
             value.citation.length <= 500 &&
             (value.registeredAt == null || value.registeredAt! > 0) &&
+            (!value.photoGuide || value.photoId != null) &&
             (value.photoId == null || _photoId.hasMatch(value.photoId!)) &&
             (value.photoRegion == null ||
                 (value.photoId != null &&

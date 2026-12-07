@@ -52,6 +52,7 @@ class CafeScreen extends StatefulWidget {
     this.deskBookmark = false,
     this.deskWriting = '',
     this.onChooseDeskBook,
+    this.onSavedOriginals,
     this.onChooseDeskPen,
     this.deskInk = 0,
     this.showWritingReturn = true,
@@ -97,6 +98,7 @@ class CafeScreen extends StatefulWidget {
   final String deskWriting;
   final int deskInk;
   final Future<CafeSentence?> Function(BuildContext)? onChooseDeskBook;
+  final Future<void> Function(CafeSeat, String?)? onSavedOriginals;
   final Future<CafeDeskPen?> Function(BuildContext, CafeDeskPen)?
   onChooseDeskPen;
   final bool showWritingReturn;
@@ -3131,6 +3133,20 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                               label: const Text('공간 꾸미기'),
                             ),
                             children: [
+                              if (view.seat != null &&
+                                  widget.onSavedOriginals != null)
+                                TextButton(
+                                  key: const ValueKey('cafe-saved-originals'),
+                                  onPressed:
+                                      opening || roomLoading || roomSaving
+                                      ? null
+                                      : () => widget.onSavedOriginals!(
+                                          view.seat!,
+                                          bookId,
+                                        ),
+                                  style: _sceneActionStyle,
+                                  child: const Text('담아 둔 원문'),
+                                ),
                               if (!compactDesk && showStand)
                                 TextButton(
                                   key: const ValueKey('cafe-stand'),

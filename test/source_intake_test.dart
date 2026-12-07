@@ -4212,7 +4212,7 @@ void main() {
       }
 
       await loadPhotoAfter(find.byKey(ValueKey(original.id)));
-      expect(find.text('필사하기'), findsOneWidget);
+      expect(find.text('사진 보며 필사하기'), findsOneWidget);
       expect(find.byType(OriginalPhoto), findsOneWidget);
       expect(store.data.activePage!.guidedOriginalId, isNull);
       tester.view.physicalSize = const Size(320, 640);
@@ -4223,7 +4223,7 @@ void main() {
       );
       final photo = tester.getRect(find.byType(OriginalPhoto));
       final action = tester.getRect(extract);
-      final slip = tester.getRect(find.text('필사하기'));
+      final slip = tester.getRect(find.text('사진 보며 필사하기'));
       expect(action.width, 320 - 48);
       expect(action.top - photo.bottom, greaterThanOrEqualTo(12));
       expect(slip.top, greaterThan(action.bottom));

@@ -438,7 +438,7 @@ class LibraryController extends ChangeNotifier {
         editorFocused ||
         composing ||
         (saveError != null && saveError != _originalRegistrationError) ||
-        !original.canTranscribe ||
+        (!original.canTranscribe && original.photoId == null) ||
         !RegisteredOriginal.validList([original]) ||
         library.records.any((record) => record.id == draft.recordId)) {
       return false;

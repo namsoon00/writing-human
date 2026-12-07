@@ -16,6 +16,8 @@ import 'paper_panel.dart';
 import 'original_edit.dart';
 import 'original_list_item.dart';
 import 'original_photo.dart';
+import 'original_photo_crop.dart';
+import '../data/original_photo_store.dart';
 import 'original_reading_layout.dart';
 import 'source_browser.dart';
 import 'paper_search_field.dart';
@@ -39,6 +41,8 @@ class SourceReading extends StatefulWidget {
     this.style = const WritingStyle(),
     this.onRegister,
     this.writingLocations = const {},
+    this.startedIds = const {},
+    this.initiallyUnwritten = false,
     this.onTranscribe,
     this.onExtractPhoto,
     this.onOpenWriting,
@@ -50,6 +54,8 @@ class SourceReading extends StatefulWidget {
   });
 
   final List<RegisteredOriginal> originals;
+  final Set<String> startedIds;
+  final bool initiallyUnwritten;
   final String transcribeLabel;
   final OriginalMatch? match;
   final String? initialOriginalId,
@@ -97,6 +103,7 @@ class _SourceReadingState extends State<SourceReading> {
   Future<void>? _inFlight;
   String _saved = '';
   bool _leaveEditor = false;
+  late bool unwritten = widget.initiallyUnwritten;
   bool saving = false, failed = false, markedOnly = false;
   bool _choosingPosition = false, _positionFailed = false;
   int? _sourcePosition;
@@ -348,6 +355,47 @@ class _SourceReadingState extends State<SourceReading> {
     }
   }
 
+  Future<void> _writePhoto(RegisteredOriginal original) async {
+    if (saving || original.photoId == null) return;
+    setState(() => saving = true);
+    try {
+      final bytes = await const OriginalPhotoStore().load(original.photoId!);
+      if (!mounted) return;
+      if (bytes == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('이 기기에 원본 사진이 없어요. 사진을 담은 기기에서 열어 주세요.'),
+          ),
+        );
+        return;
+      }
+      final region = await chooseOriginalPhotoRegion(
+        context,
+        bytes,
+        color: originalPanelColor,
+        current: original.photoRegion,
+      );
+      if (!mounted || region == null) return;
+      widget.onTranscribe?.call(
+        original.withDetails(
+          reflection: original.reflection,
+          writingRange: original.writingRange,
+          photoGuide: true,
+          photoRegion: region.isEmpty ? null : region,
+          clearPhotoRegion: region.isEmpty,
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('사진을 열지 못했어요. 다시 시도해 주세요.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
   Future<void> _showPhoto(RegisteredOriginal original) =>
       showOriginalPhoto(context, original.photoId!, color: originalPanelColor);
 
@@ -447,13 +495,23 @@ class _SourceReadingState extends State<SourceReading> {
   Widget _readingActions(RegisteredOriginal original) {
     final transcribe = widget.onTranscribe;
     final writing = widget.writingLocations[original.id]?.passage;
-    final resume = original.canTranscribe && widget.onOpenWriting != null
+    final resume =
+        (original.canTranscribe || original.photoId != null) &&
+            widget.onOpenWriting != null
         ? writing
         : null;
     final link = original.canTranscribe
         ? null
         : RegisteredOriginal.webLink(original.citation);
-    void startTranscription() => transcribe!(original);
+    void startTranscription() => transcribe!(
+      !original.photoGuide
+          ? original
+          : original.withDetails(
+              reflection: original.reflection,
+              writingRange: original.writingRange,
+              photoGuide: false,
+            ),
+    );
 
     final actions = <Widget>[
       if (resume != null)
@@ -478,7 +536,14 @@ class _SourceReadingState extends State<SourceReading> {
           ),
           child: const Text('링크 열기'),
         ),
-      if (transcribe != null)
+      if (transcribe != null && original.photoId != null)
+        TextButton.icon(
+          onPressed: saving ? null : () => _writePhoto(original),
+          icon: const Icon(CupertinoIcons.photo),
+          label: const Text('사진 보며 필사하기'),
+        ),
+      if (transcribe != null &&
+          (original.canTranscribe || original.photoId == null))
         original.canTranscribe && resume == null
             ? SizedBox(
                 width: double.infinity,
@@ -538,9 +603,13 @@ class _SourceReadingState extends State<SourceReading> {
     final searching = original == null && widget.originals.isNotEmpty;
     final pattern = searching ? originalSearchPattern(query) : null;
     final bookTitle = widget.bookTitle?.trim() ?? '';
-    final scopedOriginals = markedOnly
-        ? widget.originals.where(_isMarked)
-        : widget.originals;
+    final scopedOriginals = widget.originals.where(
+      (o) =>
+          (!markedOnly || _isMarked(o)) &&
+          (!unwritten ||
+              ((o.canTranscribe || o.photoId != null) &&
+                  !widget.startedIds.contains(o.id))),
+    );
     final visibleOriginals =
         scopedOriginals
             .where(
@@ -807,8 +876,10 @@ class _SourceReadingState extends State<SourceReading> {
                             ),
                             child: _SavedOriginalMarksFilter(
                               checked: markedOnly,
-                              onToggle: () =>
-                                  setState(() => markedOnly = !markedOnly),
+                              onToggle: () => setState(() {
+                                markedOnly = !markedOnly;
+                                if (markedOnly) unwritten = false;
+                              }),
                             ),
                           ),
                         ],
@@ -851,6 +922,30 @@ class _SourceReadingState extends State<SourceReading> {
                           key: const PageStorageKey('saved-original-list'),
                           controller: _listScroll,
                           slivers: [
+                            SliverToBoxAdapter(
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: Semantics(
+                                  selected: unwritten,
+                                  child: TextButton.icon(
+                                    key: const ValueKey(
+                                      'unwritten-original-filter',
+                                    ),
+                                    onPressed: () => setState(() {
+                                      unwritten = !unwritten;
+                                      if (unwritten) markedOnly = false;
+                                    }),
+                                    icon: Icon(
+                                      unwritten
+                                          ? Icons.check_box_outlined
+                                          : Icons.check_box_outline_blank,
+                                      size: 16,
+                                    ),
+                                    label: const Text('아직 안 쓴 원문'),
+                                  ),
+                                ),
+                              ),
+                            ),
                             if (pattern == null &&
                                 !markedOnly &&
                                 visibleOriginals.firstOrNull?.$2.id ==
@@ -889,6 +984,8 @@ class _SourceReadingState extends State<SourceReading> {
                                   child: Text(
                                     pattern != null
                                         ? '일치하는 원문이 없어요.'
+                                        : unwritten
+                                        ? '아직 안 쓴 원문이 없어요.'
                                         : '밑칠한 구절이 없어요.',
                                   ),
                                 ),

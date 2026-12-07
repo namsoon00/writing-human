@@ -1304,6 +1304,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         CafeSentence? chosen,
         WritingPage? restoredPage,
         bool resumeEmptyNotebook = false,
+        RegisteredOriginal? archived,
       ]) async {
         if (!roomCurrent() ||
             !_canLeaveInput() ||
@@ -1318,7 +1319,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         if (resumeEmptyNotebook ||
             restoredPage != null ||
             !isOpenDeskPage(bookId, chosen)) {
-          final resume = resumeEmptyNotebook
+          final resume = resumeEmptyNotebook || archived != null
               ? null
               : restoredPage ?? resumeDeskPage(bookId, chosen);
           final target = await _prepareCafeWriting(
@@ -1329,6 +1330,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             bookId,
             selected,
             now,
+            source: archived,
+            preserveSourceId: archived != null,
           );
           if (target == null || !roomCurrent()) return false;
         }
@@ -1460,6 +1463,49 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               return owner.saveError == null && roomCurrent()
                   ? picked.pen
                   : null;
+            },
+            onSavedOriginals: (seat, destination) async {
+              if (!roomCurrent() || owner.saveError != null) return;
+              final originals = <String, RegisteredOriginal>{
+                for (final b in owner.library.books)
+                  for (final o in originalsFor(owner.library, bookId: b.id))
+                    o.id: o,
+                for (final record in owner.library.records.where(
+                  (r) => r.bookId == null,
+                ))
+                  for (final o in originalsFor(
+                    owner.library,
+                    recordId: record.id,
+                  ))
+                    o.id: o,
+              }.values.toList();
+              final picker = paperPanelRoute<RegisteredOriginal>(
+                (ctx) => SourceReading(
+                  originals: originals,
+                  initiallyUnwritten: true,
+                  startedIds: startedOriginalIds(owner.library.pages),
+                  style: owner.library.style,
+                  transcribeLabel: '필사하기',
+                  onTranscribe: (original) => Navigator.pop(ctx, original),
+                ),
+                color: originalPanelColor,
+              );
+              final picked = await route.navigator!.push(picker);
+              await picker.completed;
+              if (picked == null || !roomCurrent()) return;
+              await startWriting(
+                seat,
+                destination,
+                CafeSentence(
+                  picked.id,
+                  '담은 원문',
+                  picked.text,
+                  sourceCitation: picked.citation,
+                ),
+                null,
+                false,
+                picked,
+              );
             },
             onChooseDeskBook: (deskContext) async {
               final source = await showSourceSearch(
@@ -1731,6 +1777,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     CafeSentence sentence,
     DateTime now, {
     RegisteredOriginal? source,
+    bool preserveSourceId = false,
   }) async {
     if (existing != null) {
       final target = existing.id;
@@ -1754,11 +1801,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       daily ? sentence.id : '$_deskRecordPrefix${const Uuid().v4()}',
     );
     final original = RegisteredOriginal(
-      '${next.recordId}-source',
+      preserveSourceId ? source!.id : '${next.recordId}-source',
       source?.text ?? sentence.text,
       citation: source?.citation ?? sentence.citation,
       writingRange: source?.writingRange,
       photoId: source?.photoId,
+      photoGuide: source?.photoGuide ?? false,
       photoRegion: source?.photoRegion,
       photoLines: source?.photoLines ?? const [],
       isFullPage: source?.isFullPage ?? false,
@@ -2240,6 +2288,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             registeredAt: registeredAt,
             photoId: result.photoId,
             photoRegion: result.photoRegion,
+            photoGuide: result.photoGuide,
             isFullPage: result.isFullPage,
             photoLines: result.photoLines,
           );
@@ -2354,6 +2403,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             registeredAt: registeredAt,
             photoId: result.photoId,
             photoRegion: result.photoRegion,
+            photoGuide: result.photoGuide,
             isFullPage: result.isFullPage,
             photoLines: result.photoLines,
           );
@@ -2542,7 +2592,16 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       fresh = false;
       userFresh = false;
       c.saveDraft(
-        c.attachedPage(next, source),
+        c.attachedPage(
+          next,
+          original.photoGuide
+              ? original
+              : source.withDetails(
+                  reflection: source.reflection,
+                  writingRange: source.writingRange,
+                  photoGuide: false,
+                ),
+        ),
         bookId: bookId,
         title: originalWritingTitle(source),
         // Loose originals belong to a record. Keep the catalog available when
@@ -2687,6 +2746,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                     return saved.original;
                   },
             writingLocations: writingLocations(),
+            startedIds: startedOriginalIds(owner.library.pages),
             onExtractPhoto: owner.saveError == null
                 ? (original) => _extractArchivedPhoto(
                     owner,

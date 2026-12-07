@@ -332,6 +332,17 @@ OriginalMatch? matchGuidedOriginal(
 }
 
 /// Finds the writing behind original notes and pencil marks on copied text.
+/// Merely reading or saving a source does not attach it to a writing page.
+Set<String> startedOriginalIds(Iterable<WritingPage> pages) => {
+  for (final page in pages) ...[
+    if (!page.referenceOnly && page.guidedOriginalId != null)
+      page.guidedOriginalId!,
+    for (final link in page.passages)
+      if (link.attached && !link.referenceOnly && link.original != null)
+        link.original!.id,
+  ],
+};
+
 Map<String, ({Passage passage, bool marked})> originalWritingLocations(
   List<RegisteredOriginal> originals,
   Iterable<WritingPage> pages,

@@ -68,6 +68,7 @@ class _SurfaceState extends State<_Surface> {
   CafeGpuGeometry? geometry;
   CafeWorld? world;
   List<ui.Image?> textures = [];
+  final _batchData = Expando<JSFloat32Array>();
   final uploaded = <ui.Image>{};
   bool failed = false, busy = false, ready = false;
   Size size = Size.zero;
@@ -190,7 +191,7 @@ class _SurfaceState extends State<_Surface> {
     for (final b in g.moving(p)) {
       gpu!.dynamic(
         b.key.toJS,
-        b.data.toJS,
+        _batchData[b] ??= b.data.toJS,
         b.room.toJS,
         b.alpha.toJS,
         b.cutout.toJS,
@@ -218,7 +219,7 @@ class _SurfaceState extends State<_Surface> {
       size.width.toJS,
       size.height.toJS,
       (p.reducedDetail
-              ? math.min(MediaQuery.devicePixelRatioOf(context), 1.30)
+              ? math.min(MediaQuery.devicePixelRatioOf(context), 1.15)
               : MediaQuery.devicePixelRatioOf(context))
           .toJS,
       g.rooms(p).jsify(),

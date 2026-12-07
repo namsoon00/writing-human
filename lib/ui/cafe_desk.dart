@@ -87,7 +87,6 @@ class _CafeNotebookChoice extends StatefulWidget {
 }
 
 class _CafeNotebookChoiceState extends State<_CafeNotebookChoice> {
-  late String? _selectedId = widget.selectedId;
   bool _creating = false;
 
   Future<void> _createBook(LibraryController library) async {
@@ -96,7 +95,6 @@ class _CafeNotebookChoiceState extends State<_CafeNotebookChoice> {
     try {
       final book = await _askForCafeBook(context, library);
       if (book == null || !mounted) return;
-      setState(() => _selectedId = book.id);
       await library.settled;
       if (mounted &&
           library.saveError == null &&
@@ -125,7 +123,6 @@ class _CafeNotebookChoiceState extends State<_CafeNotebookChoice> {
     final books = library?.library.books ?? widget.books;
     final blocked =
         _creating || library?.saving == true || library?.saveError != null;
-    final selection = books.where((book) => book.id == _selectedId).firstOrNull;
     return SafeArea(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -147,63 +144,62 @@ class _CafeNotebookChoiceState extends State<_CafeNotebookChoice> {
                       controller: library,
                       fallbackBooks: books,
                       fallbackCoverIndex: widget.coverIndexFor,
-                      selectedBookId: _selectedId,
+                      selectedBookId: widget.selectedId,
                       selectionDisplay: (context, cover, title) =>
                           CafeShelfDisplay(cover: cover, label: title),
                       onOpen: (book) {
-                        if (!blocked) setState(() => _selectedId = book.id);
+                        if (!blocked &&
+                            ModalRoute.isCurrentOf(context) == true) {
+                          Navigator.of(context).pop(book.id);
+                        }
                       },
                     ),
             ),
           ),
-          PaperActionFooter(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: PaperLayout.pageGutter,
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 370),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (library?.saveError != null) ...[
-                        const Text(
-                          '책을 저장하지 못했어요.',
-                          textAlign: TextAlign.center,
-                        ),
-                        TextButton(
-                          onPressed: library!.saving ? null : library.retrySave,
-                          child: const Text('다시 저장'),
-                        ),
+          if ((books.isEmpty && library != null) || library?.saveError != null)
+            PaperActionFooter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: PaperLayout.pageGutter,
+                ),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 370),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (library?.saveError != null) ...[
+                          const Text(
+                            '책을 저장하지 못했어요.',
+                            textAlign: TextAlign.center,
+                          ),
+                          TextButton(
+                            onPressed: library!.saving
+                                ? null
+                                : library.retrySave,
+                            child: const Text('다시 저장'),
+                          ),
+                        ],
+                        if (books.isEmpty && library != null)
+                          FilledButton(
+                            key: const ValueKey('cafe-confirm-notebook'),
+                            onPressed: blocked
+                                ? null
+                                : () => _createBook(library),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(48, 48),
+                              backgroundColor: brandInk,
+                              foregroundColor: appPaper,
+                            ),
+                            child: const Text('새 책 만들기'),
+                          ),
                       ],
-                      FilledButton(
-                        key: const ValueKey('cafe-confirm-notebook'),
-                        onPressed: blocked
-                            ? null
-                            : books.isEmpty && library != null
-                            ? () => _createBook(library)
-                            : selection == null
-                            ? null
-                            : () => Navigator.of(context).pop(selection.id),
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                          backgroundColor: brandInk,
-                          foregroundColor: appPaper,
-                        ),
-                        child: Text(
-                          books.isEmpty && library != null
-                              ? '새 책 만들기'
-                              : '책상에 펼치기',
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );

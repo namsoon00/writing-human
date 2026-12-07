@@ -104,7 +104,8 @@ class _CafeSceneState extends State<CafeScene>
   Object? _selectedEdge;
   Object? _edgeKey;
   Timer? _edgeTimer;
-  Timer? _movingHintTimer;
+  Timer? _movingHintTimer, _movingHintExpiry;
+  final _shownWhileWalking = <Object>{};
   CafeMovingHint? _movingHint;
   CafeWorld? _movingHintWorld;
   Size? _movingHintSize;
@@ -1110,6 +1111,9 @@ class _CafeSceneState extends State<CafeScene>
   void _clearMovingHint() {
     _movingHintTimer?.cancel();
     _movingHintTimer = null;
+    _movingHintExpiry?.cancel();
+    _movingHintExpiry = null;
+    _shownWhileWalking.clear();
     _movingHint = null;
     _movingHintWorld = null;
     _movingHintSize = null;
@@ -1175,7 +1179,7 @@ class _CafeSceneState extends State<CafeScene>
           previous.action == action &&
           previous.placement(camera, position, size) != null) {
         next = previous;
-      } else {
+      } else if (!_shownWhileWalking.contains(action)) {
         final label = _movingActionLabel(action);
         if (label != null) {
           final candidate = CafeMovingHint(
@@ -1190,7 +1194,18 @@ class _CafeSceneState extends State<CafeScene>
         }
       }
     }
-    if (next != _movingHint) setState(() => _movingHint = next);
+    if (next != _movingHint) {
+      _movingHintExpiry?.cancel();
+      _movingHintExpiry = null;
+      setState(() => _movingHint = next);
+      if (next != null) {
+        _shownWhileWalking.add(next.action);
+        _movingHintExpiry = Timer(const Duration(milliseconds: 1100), () {
+          _movingHintExpiry = null;
+          if (mounted) setState(() => _movingHint = null);
+        });
+      }
+    }
     _movingHintTimer = Timer(CafeMovingHint.interval, _sampleMovingHint);
   }
 

@@ -131,13 +131,16 @@ class _CafeRecommendationShelfState extends State<_CafeRecommendationShelf> {
   late CafeRecommendedBook _selected = widget.dailyBook;
   bool _opening = false;
 
-  Future<void> _openBook() async {
+  Future<void> _openBook(CafeRecommendedBook book) async {
     if (_opening) return;
-    setState(() => _opening = true);
+    setState(() {
+      _selected = book;
+      _opening = true;
+    });
     try {
       final choice = await openCafeRecommendedBook(
         context,
-        _selected,
+        book,
         backLabel: '추천 서가',
         onSavePassage: widget.onSavePassage,
         onReading: widget.onReading,
@@ -181,7 +184,7 @@ class _CafeRecommendationShelfState extends State<_CafeRecommendationShelf> {
                         return CafeShelfDisplay(
                           cover: GestureDetector(
                             excludeFromSemantics: true,
-                            onTap: _opening ? null : _openBook,
+                            onTap: _opening ? null : () => _openBook(_selected),
                             child: BookCover(
                               title: _selected.title,
                               variant: _selected.cover,
@@ -223,16 +226,6 @@ class _CafeRecommendationShelfState extends State<_CafeRecommendationShelf> {
               ),
             ),
           ),
-          PaperActionFooter(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 180),
-              child: FilledButton(
-                key: const ValueKey('cafe-open-shelf-book'),
-                onPressed: _opening ? null : _openBook,
-                child: const Text('책 펼치기'),
-              ),
-            ),
-          ),
         ],
       ),
     ),
@@ -240,7 +233,7 @@ class _CafeRecommendationShelfState extends State<_CafeRecommendationShelf> {
 
   Widget _spine(CafeRecommendedBook book, int index) {
     final selected = book == _selected;
-    void select() => setState(() => _selected = book);
+    void open() => _openBook(book);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 3),
       child: Semantics(
@@ -248,7 +241,7 @@ class _CafeRecommendationShelfState extends State<_CafeRecommendationShelf> {
         selected: selected,
         label: '${book.title} · ${book.author} · ${book.editionLabel}',
         excludeSemantics: true,
-        onTap: _opening ? null : select,
+        onTap: _opening ? null : open,
         child: Tooltip(
           excludeFromSemantics: true,
           message: book.title,
@@ -257,7 +250,7 @@ class _CafeRecommendationShelfState extends State<_CafeRecommendationShelf> {
             child: InkWell(
               key: ValueKey('cafe-recommended-${book.key}'),
               borderRadius: BorderRadius.circular(4),
-              onTap: _opening ? null : select,
+              onTap: _opening ? null : open,
               child: ShelfBookLift(
                 selected: selected,
                 child: DecoratedBox(

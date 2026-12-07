@@ -218,8 +218,9 @@ class CafeGpuGeometry {
     result.addAll(_avatarBatches);
     // Keep camera and avatar on every frame. Decorative water, weather and
     // light meshes can reuse the same buffers during short walking intervals.
-    final effectTick = p.movingView ? (p.time * 12).floor() : null;
-    final effectTime = effectTick == null ? p.time : effectTick / 12;
+    final effectRate = p.reducedDetail ? 8 : 12;
+    final effectTick = p.movingView ? (p.time * effectRate).floor() : null;
+    final effectTime = effectTick == null ? p.time : effectTick / effectRate;
     for (final room in [0, 1]) {
       final world = room == 0 ? painter.world : painter.world.linkedWorld;
       final camera = identical(p.world, world)
@@ -248,6 +249,7 @@ class CafeGpuGeometry {
           ? (null, p.time, camera, p._lightFrame.night)
           : (
               effectTick,
+              effectRate,
               activeRoom,
               p._lightFrame.night,
               (camera.position.x * 3).floor(),

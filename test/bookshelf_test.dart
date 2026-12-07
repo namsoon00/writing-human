@@ -9,7 +9,7 @@ import 'package:writing_human/data/model.dart';
 import 'package:writing_human/main.dart';
 import 'package:writing_human/ui/book_details.dart';
 import 'package:writing_human/ui/bookshelf.dart'
-    show ShelfBookSpine, WalnutShelf;
+    show Bookshelf, ShelfBookSpine, WalnutShelf;
 import 'package:writing_human/ui/catalog_bookshelf.dart';
 import 'package:writing_human/ui/paper.dart' show BookCover;
 
@@ -54,6 +54,59 @@ void main() {
     await tester.pumpAndSettle();
     expect(paragraph, findsOneWidget);
   }
+
+  testWidgets('A full shelf keeps a working book beside the daily slip', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final library = Library(
+      books: [
+        for (var index = 0; index < 6; index++)
+          Book(
+            id: 'book-$index',
+            title: '필사 책 $index',
+            shelfPlacement: (row: 1, order: index, display: ShelfDisplay.spine),
+          ),
+      ],
+      records: [WritingRecord(id: 'current', bookId: 'book-0', title: '쓰던 글')],
+      pages: const [WritingPage(id: 'page', recordId: 'current', number: 1)],
+      activePageId: 'page',
+    );
+    final controller = LibraryController(MemoryStore(), library);
+    addTearDown(controller.dispose);
+    String? opened;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Bookshelf(
+            controller: controller,
+            query: '',
+            dailySlip: const SizedBox(height: 120, child: Text('오늘의 필사')),
+            onOpen: (book) => opened = book.id,
+          ),
+        ),
+      ),
+    );
+    final featured = find.byKey(const ValueKey('shelf-featured-book-0'));
+    expect(featured, findsOneWidget);
+    expect(
+      tester.getTopLeft(featured).dy,
+      lessThan(tester.getTopLeft(cover('book-0')).dy),
+    );
+    expect(
+      tester.getCenter(featured).dx,
+      lessThan(tester.getCenter(find.text('오늘의 필사')).dx),
+    );
+    await tester.tap(featured);
+    expect(opened, 'book-0');
+    expect(
+      controller.library.books.first.shelfPlacement,
+      library.books.first.shelfPlacement,
+    );
+  });
 
   testWidgets('Works opens from the footer and restores both shelves', (
     tester,

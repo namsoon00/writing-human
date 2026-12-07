@@ -16,7 +16,6 @@ import 'package:writing_human/data/model.dart';
 import 'package:writing_human/main.dart';
 import 'package:writing_human/source/wikisource_preview.dart';
 import 'package:writing_human/ui/cafe_desk.dart';
-import 'package:writing_human/ui/cafe_shelf.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
 import 'package:writing_human/ui/cafe_guide.dart';
@@ -65,15 +64,13 @@ Future<void> _room(WidgetTester tester) async {
 Future<void> _begin(WidgetTester tester) async {
   await tester.tap(find.byKey(_beginKey));
   await tester.pumpAndSettle();
-  final confirm = find.byKey(const ValueKey('cafe-confirm-notebook'));
   final fields = find.byType(TextFormField);
   if (fields.evaluate().isNotEmpty) {
     await tester.enterText(fields.first, '카페 노트');
     await tester.tap(find.text('책 만들고 쓰기'));
     await tester.pumpAndSettle();
-  } else if (confirm.evaluate().isNotEmpty) {
+  } else if (find.text('내 책장').evaluate().isNotEmpty) {
     expect(find.text('제본 없는 노트'), findsNothing);
-    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
     final cover = find
         .byWidgetPredicate(
           (widget) =>
@@ -83,8 +80,6 @@ Future<void> _begin(WidgetTester tester) async {
         )
         .hitTestable();
     await tester.tap(cover.first);
-    await tester.pumpAndSettle();
-    await tester.tap(confirm);
     await tester.pumpAndSettle();
   }
   expect(find.byType(CafeScreen), findsNothing);
@@ -413,6 +408,12 @@ void main() {
       TextEditingController editor() =>
           tester.widget<TextField>(find.byKey(_editorKey)).controller!;
       expect(editor().text, '둘째 쪽');
+      final header = find.byKey(const ValueKey('cafe-focus-header'));
+      final paper = find.byKey(const ValueKey('page-turn-live'));
+      expect(
+        tester.getRect(paper).top,
+        greaterThanOrEqualTo(tester.getRect(header).bottom),
+      );
 
       Future<void> swipe(double dx) async {
         await tester.dragFrom(const Offset(196, 300), Offset(dx, 0));
@@ -555,7 +556,6 @@ void main() {
     final room = tester.widget<CafeScreen>(find.byType(CafeScreen));
     final scene = tester.widget<CafeScene>(find.byType(CafeScene)).controller;
     final camera = scene.viewCamera;
-    final confirm = find.byKey(const ValueKey('cafe-confirm-notebook'));
     await tester.tap(find.byKey(const ValueKey('cafe-desk-choose-notebook')));
     await tester.pumpAndSettle();
     for (final entry in libraryRects.entries) {
@@ -570,15 +570,7 @@ void main() {
     }
     await tester.tap(shelved('day'));
     await tester.pumpAndSettle();
-    expect(find.text('내 책장'), findsOneWidget);
-    final preview = find.descendant(
-      of: find.byType(CafeShelfDisplay),
-      matching: find.byType(BookCover),
-    );
-    expect(tester.widget<BookCover>(preview).title, '날장');
-    expect((await store.load()).activePageId, 'q');
-    await tester.tap(confirm);
-    await tester.pumpAndSettle();
+    expect(find.text('내 책장'), findsNothing);
 
     final field = find.byKey(_editorKey);
     final selected = tester.widget<TextField>(field);
@@ -632,7 +624,6 @@ void main() {
     final picker = find.byKey(const ValueKey('cafe-focus-choose-notebook'));
     await tester.tap(picker);
     await tester.pumpAndSettle();
-    await tester.tap(shelved('night'));
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(
@@ -644,8 +635,6 @@ void main() {
     await tester.tap(picker);
     await tester.pumpAndSettle();
     await tester.tap(shelved('night'));
-    await tester.pumpAndSettle();
-    await tester.tap(confirm);
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(field).controller!.text, '저녁에 쓴 글');
     expect(
@@ -895,19 +884,6 @@ void main() {
       final seoSi = find.byKey(const ValueKey('cafe-recommended-seo-si'));
       await tester.tap(seoSi);
       await tester.pumpAndSettle();
-      expect(find.byType(CatalogFullWorkPage), findsNothing);
-      expect(
-        tester
-            .widget<BookCover>(
-              find.descendant(
-                of: find.byType(CafeShelfDisplay),
-                matching: find.byType(BookCover),
-              ),
-            )
-            .title,
-        '서시',
-      );
-      await tester.tap(find.byKey(const ValueKey('cafe-open-shelf-book')));
       await _waitForRecommendedBook(tester);
       expect(find.textContaining('오늘 밤에도 별이'), findsOneWidget);
       expect(

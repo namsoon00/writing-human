@@ -51,12 +51,17 @@ void main() {
   test('Walking reuses decorative meshes between their updates', () {
     final c = CafeViewController();
     addTearDown(c.dispose);
-    CafeRenderer frame(double time, {bool movingView = true}) => CafeRenderer(
+    CafeRenderer frame(
+      double time, {
+      bool movingView = true,
+      bool reducedDetail = false,
+    }) => CafeRenderer(
       world: c.world,
       camera: c.viewCamera,
       avatar: c.avatar.faces,
       time: time,
       movingView: movingView,
+      reducedDetail: reducedDetail,
     );
     final geometry = CafeGpuGeometry(frame(0));
     List<CafeGpuBatch> decoration(CafeRenderer p) => geometry
@@ -76,6 +81,15 @@ void main() {
     expect(
       decoration(frame(.12, movingView: false)).first.data,
       isNot(same(next.first.data)),
+    );
+    final mobile = decoration(frame(.01, reducedDetail: true)).first.data;
+    expect(
+      decoration(frame(.11, reducedDetail: true)).first.data,
+      same(mobile),
+    );
+    expect(
+      decoration(frame(.13, reducedDetail: true)).first.data,
+      isNot(same(mobile)),
     );
   });
 

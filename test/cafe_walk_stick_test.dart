@@ -359,6 +359,19 @@ void main() {
       await tester.tapAt(aim);
       await tester.pump();
       expect(actions, [front]);
+
+      c.updateCamera(const CafeCamera(position: CafePoint(2.8, 1.62, 2.8)));
+      await tester.pump();
+      final continued = await tester.startGesture(const Offset(105, 520));
+      await continued.moveBy(const Offset(0, -40));
+      for (var i = 0; i < 6 && cue.evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 40));
+      }
+      expect(cue, findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 1101));
+      expect(cue, findsNothing);
+      expect(rest, findsNothing);
+      await continued.up();
       await tester.pumpWidget(const SizedBox());
     },
   );

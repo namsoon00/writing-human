@@ -1572,6 +1572,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               _toolFor(style) == PaperTool.writing;
           final compact = MediaQuery.sizeOf(context).height < 520;
           void turn(bool forward) => unawaited(_turnCafePage(route, forward));
+          bool isBlank(WritingPage target) =>
+              target.text.trim().isEmpty && !_hasOriginal(target);
           Widget neighbour(WritingPage target, int position) => _paperSurface(
             target,
             position,
@@ -1587,26 +1589,22 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             onPopInvokedWithResult: (didPop, _) {
               if (!didPop) unawaited(close());
             },
-            child: PageTurnView(
-              key: ValueKey((owner, owner.editorEpoch)),
-              controller: _cafePageTurn,
-              directPageChange: _directPageChange,
-              page: current,
-              style: style,
-              scopeId: book?.id ?? current.recordId,
-              position: index,
-              editing: owner.editorFocused,
-              composing: _editorComposing || owner.composing,
-              onTurn: (forward) => _turnCafePage(route, forward),
-              previous: previous == null
-                  ? null
-                  : neighbour(previous, index - 1),
-              next: neighbour(next, index + 1),
-              previousDirect:
-                  previous != null && _needsDirectTurn(previous, from: current),
-              nextDirect: _needsDirectTurn(next, from: current),
-              directIncoming: _needsDirectTurn(current),
-              child: PaperSwipe(
+            child: _paperSurface(
+              current,
+              index,
+              pages.length,
+              compact,
+              preview: false,
+              navigationEnabled: !blocked,
+              surfaceContext: context,
+              cafeBack: close,
+              onChooseCafeNotebook: () => _chooseWritingNotebook(owner, route),
+              onCafePrevious: !blocked && previous != null
+                  ? () => turn(false)
+                  : null,
+              onCafeNext: !blocked ? () => turn(true) : null,
+              deskPen: pen,
+              turnPaper: (paper) => PaperSwipe(
                 key: const ValueKey('cafe-paper-swipe'),
                 touchOnly: true,
                 onPrevious: canSwipe && previous != null
@@ -1617,22 +1615,32 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 onTurnUpdate: _cafePageTurn.update,
                 onTurnEnd: _cafePageTurn.end,
                 onTurnCancel: _cafePageTurn.cancel,
-                child: _paperSurface(
-                  current,
-                  index,
-                  pages.length,
-                  compact,
-                  preview: false,
-                  navigationEnabled: !blocked,
-                  surfaceContext: context,
-                  cafeBack: close,
-                  onChooseCafeNotebook: () =>
-                      _chooseWritingNotebook(owner, route),
-                  onCafePrevious: !blocked && previous != null
-                      ? () => turn(false)
-                      : null,
-                  onCafeNext: !blocked ? () => turn(true) : null,
-                  deskPen: pen,
+                child: PageTurnView(
+                  key: ValueKey((owner, owner.editorEpoch)),
+                  controller: _cafePageTurn,
+                  directPageChange: _directPageChange,
+                  page: current,
+                  style: style,
+                  scopeId: book?.id ?? current.recordId,
+                  position: index,
+                  editing: owner.editorFocused,
+                  composing: _editorComposing || owner.composing,
+                  onTurn: (forward) => _turnCafePage(route, forward),
+                  previous: previous == null
+                      ? null
+                      : neighbour(previous, index - 1),
+                  next: neighbour(next, index + 1),
+                  previousDirect:
+                      previous != null &&
+                      (isBlank(current) ||
+                          isBlank(previous) ||
+                          _needsDirectTurn(previous, from: current)),
+                  nextDirect:
+                      isBlank(current) ||
+                      isBlank(next) ||
+                      _needsDirectTurn(next, from: current),
+                  directIncoming: isBlank(current) || _needsDirectTurn(current),
+                  child: paper,
                 ),
               ),
             ),
@@ -3501,6 +3509,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     VoidCallback? onChooseCafeNotebook,
     VoidCallback? onCafePrevious,
     VoidCallback? onCafeNext,
+    Widget Function(Widget paper)? turnPaper,
     CafeDeskPen deskPen = CafeDeskPen.fountain,
   }) {
     final context = surfaceContext ?? this.context;
@@ -3621,6 +3630,113 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             ),
           )
         : backdrop(child);
+    final body = Stack(
+      fit: StackFit.expand,
+      clipBehavior: focus ? Clip.none : Clip.hardEdge,
+      children: [
+        if (focus)
+          Positioned.fill(
+            left: -12,
+            right: -12,
+            child: backdrop(const SizedBox.expand(), atDesk: true),
+          ),
+        if (preview)
+          PageReadPreview(
+            key: ValueKey((currentPage.id, previewFromTop)),
+            page: currentPage,
+            fromTop: previewFromTop,
+            cafe: cafePreview,
+            style: style,
+          )
+        else if (showFirstExample)
+          _firstExamplePaper(style)
+        else if (needsWritingBook)
+          Center(
+            child: FilledButton(
+              onPressed: _chooseWritingBook,
+              child: Text(c.library.books.isNotEmpty ? '책 고르기' : '새 책 만들기'),
+            ),
+          )
+        else
+          PageEditor(
+            key: ValueKey('${currentPage.id}:${c.editorEpoch}'),
+            page: example?.page ?? currentPage,
+            style: style,
+            focusNode: editorFocus,
+            cafeFocus: focus,
+            cafeCloseUp: cafeCloseUp,
+            deskPen: deskPen,
+            onCafeFreePage: focus && navigationEnabled
+                ? () => _startCafeFreePage(currentPage.id)
+                : null,
+            onFindOriginal: focus && navigationEnabled
+                ? () => _findDeskOriginal(context)
+                : null,
+            showFirstWritingHint:
+                fresh &&
+                c.library.pages.isEmpty &&
+                c.library.trashedPages.isEmpty &&
+                originals.isEmpty,
+            originals: originals,
+            guidedOriginal: originals
+                .where(
+                  (item) =>
+                      item.id ==
+                      (example?.page ?? currentPage).guidedOriginalId,
+                )
+                .firstOrNull,
+            keyboardOverlap: focus ? 0 : keyboardOverlap,
+            keyboardActive: typing,
+            savedThought: savedThought,
+            startAtTopRequest: _firstPageView?.pageId == currentPage.id
+                ? _firstPageView?.request
+                : null,
+            reveal: _reveal?.pageId == currentPage.id
+                ? (offset: _reveal!.offset, request: _reveal!.request)
+                : null,
+            onChanged: _edit,
+            onFontSizeChanged: (value) {
+              if (!_editorComposing && !c.composing) {
+                c.setStyle(c.library.style.copy(fontSize: value));
+              }
+            },
+            onEraseHighlight: c.erasePencilMark,
+            onHighlight: c.addPencilMark,
+            paperTool: tool,
+            onEditingState: (focused, composing) {
+              _editorComposing = composing;
+              if (!composing) _showToolsInputNotice = false;
+              c.setEditorState(focused: focused, isComposing: composing);
+            },
+          ),
+        if (!preview && _showToolsInputNotice && _editorComposing)
+          Positioned(
+            left: 8,
+            right: 8,
+            bottom: (focus ? 0 : keyboardOverlap) + 4,
+            child: IgnorePointer(
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: Semantics(
+                  liveRegion: true,
+                  child: Material(
+                    color: appPaper,
+                    borderRadius: BorderRadius.circular(8),
+                    child: const Padding(
+                      padding: EdgeInsets.all(8),
+                      child: Text(
+                        '입력을 마친 뒤 쓰기 도구를 열어 주세요.',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+    if (cafePreview) return body;
     final surface = frame(
       SafeArea(
         minimum: EdgeInsets.symmetric(horizontal: sideInset),
@@ -3635,12 +3751,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (cafePreview)
-                SizedBox(
-                  height: kMinInteractiveDimension,
-                  child: Center(child: Text(book?.title ?? '필사 책상')),
-                )
-              else if (focus)
+              if (focus)
                 CafeFocusHeader(
                   room: focusRoom!,
                   title: book?.title ?? '필사 책상',
@@ -3736,122 +3847,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 ),
               Expanded(
                 key: const ValueKey('writing-surface'),
-                child: Stack(
-                  fit: StackFit.expand,
-                  clipBehavior: focus ? Clip.none : Clip.hardEdge,
-                  children: [
-                    if (focus)
-                      Positioned.fill(
-                        left: -12,
-                        right: -12,
-                        child: backdrop(const SizedBox.expand(), atDesk: true),
-                      ),
-                    if (preview)
-                      PageReadPreview(
-                        key: ValueKey((currentPage.id, previewFromTop)),
-                        page: currentPage,
-                        fromTop: previewFromTop,
-                        cafe: cafePreview,
-                        style: style,
-                      )
-                    else if (showFirstExample)
-                      _firstExamplePaper(style)
-                    else if (needsWritingBook)
-                      Center(
-                        child: FilledButton(
-                          onPressed: _chooseWritingBook,
-                          child: Text(
-                            c.library.books.isNotEmpty ? '책 고르기' : '새 책 만들기',
-                          ),
-                        ),
-                      )
-                    else
-                      PageEditor(
-                        key: ValueKey('${currentPage.id}:${c.editorEpoch}'),
-                        page: example?.page ?? currentPage,
-                        style: style,
-                        focusNode: editorFocus,
-                        cafeFocus: focus,
-                        cafeCloseUp: cafeCloseUp,
-                        deskPen: deskPen,
-                        onCafeFreePage: focus && navigationEnabled
-                            ? () => _startCafeFreePage(currentPage.id)
-                            : null,
-                        onFindOriginal: focus && navigationEnabled
-                            ? () => _findDeskOriginal(context)
-                            : null,
-                        showFirstWritingHint:
-                            fresh &&
-                            c.library.pages.isEmpty &&
-                            c.library.trashedPages.isEmpty &&
-                            originals.isEmpty,
-                        originals: originals,
-                        guidedOriginal: originals
-                            .where(
-                              (item) =>
-                                  item.id ==
-                                  (example?.page ?? currentPage)
-                                      .guidedOriginalId,
-                            )
-                            .firstOrNull,
-                        keyboardOverlap: focus ? 0 : keyboardOverlap,
-                        keyboardActive: typing,
-                        savedThought: savedThought,
-                        startAtTopRequest:
-                            _firstPageView?.pageId == currentPage.id
-                            ? _firstPageView?.request
-                            : null,
-                        reveal: _reveal?.pageId == currentPage.id
-                            ? (
-                                offset: _reveal!.offset,
-                                request: _reveal!.request,
-                              )
-                            : null,
-                        onChanged: _edit,
-                        onFontSizeChanged: (value) {
-                          if (!_editorComposing && !c.composing) {
-                            c.setStyle(c.library.style.copy(fontSize: value));
-                          }
-                        },
-                        onEraseHighlight: c.erasePencilMark,
-                        onHighlight: c.addPencilMark,
-                        paperTool: tool,
-                        onEditingState: (focused, composing) {
-                          _editorComposing = composing;
-                          if (!composing) _showToolsInputNotice = false;
-                          c.setEditorState(
-                            focused: focused,
-                            isComposing: composing,
-                          );
-                        },
-                      ),
-                    if (!preview && _showToolsInputNotice && _editorComposing)
-                      Positioned(
-                        left: 8,
-                        right: 8,
-                        bottom: (focus ? 0 : keyboardOverlap) + 4,
-                        child: IgnorePointer(
-                          child: Align(
-                            alignment: Alignment.bottomCenter,
-                            child: Semantics(
-                              liveRegion: true,
-                              child: Material(
-                                color: appPaper,
-                                borderRadius: BorderRadius.circular(8),
-                                child: const Padding(
-                                  padding: EdgeInsets.all(8),
-                                  child: Text(
-                                    '입력을 마친 뒤 쓰기 도구를 열어 주세요.',
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
+                child: turnPaper?.call(body) ?? body,
               ),
               if (showBindAction)
                 Center(

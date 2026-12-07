@@ -2321,7 +2321,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
             ModalRoute.of(context)?.isCurrent != true) {
           return;
         }
-        if (target == CafeTarget.bookshelf) _chooseBook();
+        if (target == CafeTarget.bookshelf) _chooseBook(openNotebook: true);
         if (target == CafeTarget.recommendations) _recommendations();
         if (target == CafeTarget.stationery) widget.onTools?.call(bookId);
       });
@@ -2481,7 +2481,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     setState(() => bookId = selected);
   }
 
-  Future<void> _write() async {
+  Future<void> _write({CafeSeat? notebookSeat}) async {
     final roomRoute = ModalRoute.of(context);
     if (roomRoute?.isCurrent != true ||
         !await _putDown() ||
@@ -2489,9 +2489,9 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         roomRoute?.isCurrent != true) {
       return;
     }
-    final seat = view.seat;
+    final seat = view.seat ?? notebookSeat;
     if (opening || widget.saveFailed || seat == null) return;
-    final chosen = _sentenceToWrite;
+    final chosen = view.seat == null ? null : _sentenceToWrite;
     if (chosen != null) {
       await _startSentence(chosen);
       return;
@@ -2563,7 +2563,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         if (!await _saveRoom() || !mounted) return false;
         widget.onNotebookChanged?.call(bookId);
       }
-      if (openNotebook) await _write();
+      if (openNotebook) await _write(notebookSeat: _favoriteWritingSeat);
       return true;
     } finally {
       if (mounted) setState(() => dialogOpen = false);
@@ -2839,7 +2839,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       case 'desk-source':
         await _readDeskSource();
       case 'desk-notebook':
-        await _chooseBook(openNotebook: view.seat != null);
+        await _chooseBook(openNotebook: true);
       case 'desk-daily-book':
         await _recommendations(book: _dailyBook);
       case 'desk-recent-book':

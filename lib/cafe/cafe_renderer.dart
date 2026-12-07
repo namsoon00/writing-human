@@ -186,6 +186,8 @@ class CafeRenderer extends CustomPainter {
   final Rect? viewportClip;
   final void Function(CafeRenderTiming)? onTiming;
   static final _meshes = Expando<_SceneMesh>();
+  static final _walkingEffects =
+      Expando<({Object key, List<CafeFace> faces})>();
   static final _textureTransform = Float64List.fromList([
     1,
     0,
@@ -670,6 +672,40 @@ class CafeRenderer extends CustomPainter {
     return vertices;
   }
 
+  List<CafeFace> _effects() {
+    final tea = teaFilled && use?.id != 'garden.cup';
+    final limited = reducedDetail && movingView;
+    final tick = (time * 8).floor();
+    final key = (
+      tick,
+      _lightFrame.night,
+      tea,
+      bellAt,
+      teaAt,
+      (camera.position.x * 3).floor(),
+      (camera.position.y * 3).floor(),
+      (camera.position.z * 3).floor(),
+      (camera.yaw * 4).floor(),
+      (camera.pitch * 4).floor(),
+    );
+    final previous = limited ? _walkingEffects[world] : null;
+    if (previous?.key == key) return previous!.faces;
+    final moment = limited ? tick / 8 : time;
+    final faces = [
+      ...world.weatherFaces(camera, moment),
+      ...world.lightFaces(camera),
+      ...world.pondLightFaces(camera, _lightFrame.night, moment),
+      ...world.animatedFaces(
+        moment,
+        teaFilled: tea,
+        bellAt: bellAt,
+        teaAt: teaAt,
+      ),
+    ];
+    if (limited) _walkingEffects[world] = (key: key, faces: faces);
+    return faces;
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty || !camera.isFinite) return;
@@ -840,7 +876,6 @@ class CafeRenderer extends CustomPainter {
         : <CafeFace>[
             ...pendingPlants,
             ...avatar,
-            ...world.weatherFaces(camera, time),
             ...world
                 .plantFaces(
                   camera,
@@ -854,14 +889,7 @@ class CafeRenderer extends CustomPainter {
                           flowers != null) &&
                       (face.surface != CafeSurface.blossom || blossom != null),
                 ),
-            ...world.lightFaces(camera),
-            ...world.pondLightFaces(camera, _lightFrame.night, time),
-            ...world.animatedFaces(
-              time,
-              teaFilled: teaFilled && use?.id != 'garden.cup',
-              bellAt: bellAt,
-              teaAt: teaAt,
-            ),
+            ..._effects(),
           ];
     Iterable<CafeFace> geometry;
     if (cacheGeometry) {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -367,11 +368,15 @@ class _BookshelfState extends State<Bookshelf>
           bookmarked: library.activeBook?.id == book.id,
         );
 
-        Widget bookTile(String id, _ShelfItem item) {
+        Widget bookTile(
+          String id,
+          _ShelfItem item, {
+          bool featuredCopy = false,
+        }) {
           final book = books[id]!;
           final active = library.activeBook?.id == id;
           final selected = widget.selectedBookId == id;
-          final pulling = _pull?.id == id;
+          final pulling = !featuredCopy && _pull?.id == id;
           final tile = switch (item.display) {
             ShelfDisplay.cover => Transform.translate(
               offset: Offset(0, item.width * .035),
@@ -394,7 +399,14 @@ class _BookshelfState extends State<Bookshelf>
           };
           return Builder(
             builder: (context) {
-              void onTap() => _open(context, book, tile);
+              void onTap() {
+                if (featuredCopy) {
+                  widget.onOpen(book);
+                } else {
+                  unawaited(_open(context, book, tile));
+                }
+              }
+
               final face = DecoratedBox(
                 position: DecorationPosition.foreground,
                 decoration: BoxDecoration(
@@ -424,7 +436,9 @@ class _BookshelfState extends State<Bookshelf>
                   message: book.title,
                   excludeFromSemantics: true,
                   child: InkWell(
-                    key: ValueKey('shelf-book-$id'),
+                    key: ValueKey(
+                      featuredCopy ? 'shelf-featured-$id' : 'shelf-book-$id',
+                    ),
                     borderRadius: BorderRadius.circular(4),
                     onTap: _pull == null ? onTap : null,
                     child: widget.selecting
@@ -437,6 +451,10 @@ class _BookshelfState extends State<Bookshelf>
           );
         }
 
+        final featuredBook = library.activeBook ?? library.books.lastOrNull;
+        final featuredWithSlip =
+            slipShelfCount == 1 && featuredBook != null && slipBesideCover;
+        final featuredWidth = math.min(158.0, inside - slipWidth - gap);
         final shelf = Stack(
           key: _stage,
           fit: StackFit.expand,
@@ -458,10 +476,24 @@ class _BookshelfState extends State<Bookshelf>
                         child: WalnutShelf(
                           minimumHeight: 0,
                           inCabinet: false,
-                          child: Align(
-                            alignment: Alignment.centerRight,
-                            child: note(),
-                          ),
+                          child: featuredWithSlip
+                              ? Row(
+                                  spacing: gap,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    bookTile(featuredBook.id, (
+                                      ids: [featuredBook.id],
+                                      display: ShelfDisplay.cover,
+                                      width: featuredWidth,
+                                    ), featuredCopy: true),
+                                    note(),
+                                  ],
+                                )
+                              : Align(
+                                  alignment: Alignment.centerRight,
+                                  child: note(),
+                                ),
                         ),
                       ),
                     );

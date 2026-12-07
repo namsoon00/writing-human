@@ -989,7 +989,7 @@ void main() {
     await tester.tap(unwritten);
     await tester.pumpAndSettle();
     expect(controller.text, '봄날');
-    expect(find.byKey(const ValueKey('spring')), findsOneWidget);
+    expect(find.text('봄날의 편지 · 기록자'), findsOneWidget);
     await tester.tap(reset);
     await tester.pumpAndSettle();
     expect(controller.text, '봄날');

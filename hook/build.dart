@@ -11,7 +11,12 @@ void main(List<String> args) async {
       sources: ['native/voice_stretch.cpp'],
       language: Language.cpp,
       std: 'c++17',
-    ).build(input: input, output: output);
+    ).build(
+      input: input,
+      output: output,
+      routing: const [ToAppBundle()],
+      linkModePreference: LinkModePreference.dynamic,
+    );
     output.dependencies.addAll([
       for (final name in [
         'signalsmith-stretch.h',

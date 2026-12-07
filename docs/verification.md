@@ -1,5 +1,18 @@
 # 검증 기록
 
+## 2026-12-07 · 최신 main 실행 전 동기화
+
+- 기존 작업 폴더를 `work/local-changes-20261207` 브랜치에 보관했다. 브랜치
+  변경 앞뒤로 HEAD, 파일 상태 목록의 해시, 추적 파일 수정 내역의 해시가 일치했다.
+  같은 Mac에 깨끗한 `writing_app-main` 작업 폴더를 만들고 원격 `main`을 열었다.
+- 원래 개발 폴더에서 동기화 도구를 실행했다. 별도 `main`만 `32c5d58`에서
+  `2f0614d`로 앞당긴 뒤 그 폴더에서 Flutter 3.41.2가 실행됐다. 테스트용 Git 저장소에서
+  임시 파일 보존, 갈라진 커밋의 갱신 거부, 실행 중 중복 갱신 방지를 포함해 Python
+  테스트 4개를 통과했다. [코드](https://github.com/namsoon00/writing-human/commit/2f0614da6bea0062fb7f9ff51af814851b4b6388)
+- Dart 관련 파일 포맷 확인, Flutter 정적 분석, 원문·생각 동선 Flutter 테스트 9개를 통과했다.
+  iPhone·Android 설치와 화면 비교는 미검수다.
+  [동기화 기록](../output/sync-main-20261207/sync-live.log)
+
 ## 2026-12-07 · 카페에서 이동을 이어가기
 
 - [GitHub Pages 배포](https://github.com/namsoon00/writing-human/actions/runs/47738551501) 후 390×844 Chrome에서 실제 로드한 번들 `10bef2b0567a2bcb`를 확인했다. 창가에서 일어나 왼손으로 걷고 오른손으로 시선을 돌린 뒤, 두 손을 떼면 저장 위치와 시선이 유지됐다. 브라우저 실행 오류는 없었다. 같은 경로의 헤드리스 WebGL 준비 시간 중앙값은 배포 전 16.75ms(16프레임), 배포 후 12.50ms(15프레임)였다. 별도 실행으로 표본이 적고 호스트 부하가 달라 기기 FPS로 환산하지 않는다.

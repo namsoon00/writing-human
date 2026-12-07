@@ -13,30 +13,41 @@ Future<void> showOriginalPhoto(
   BuildContext context,
   String id, {
   required Color color,
-}) => Navigator.of(context).push<void>(
-  paperPanelRoute(
+  List<double>? region,
+  String? backLabel,
+}) async {
+  final route = paperPanelRoute<void>(
     (_) => PaperPanel(
       color: color,
       child: Column(
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
               PaperLayout.pageGutter,
               8,
               PaperLayout.pageGutter,
               0,
             ),
-            child: PaperPanelHeader('원본 사진'),
+            child: PaperPanelHeader(
+              region == null ? '원본 사진' : '고른 사진 범위',
+              backLabel: backLabel,
+              allowWritingReturn: backLabel == null,
+            ),
           ),
           Expanded(
-            child: InteractiveViewer(maxScale: 6, child: OriginalPhoto(id: id)),
+            child: InteractiveViewer(
+              maxScale: 6,
+              child: OriginalPhoto(id: id, region: region),
+            ),
           ),
         ],
       ),
     ),
     color: color,
-  ),
-);
+  );
+  await Navigator.of(context).push<void>(route);
+  await route.completed;
+}
 
 class OriginalPhoto extends StatefulWidget {
   const OriginalPhoto({

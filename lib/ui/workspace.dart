@@ -3672,6 +3672,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             onFindOriginal: focus && navigationEnabled
                 ? () => _findDeskOriginal(context)
                 : null,
+            canReviewPhoto: () async =>
+                navigationEnabled &&
+                await _canReturnToWriting() &&
+                page.id == currentPage.id &&
+                !_pageNavigationBusy,
             showFirstWritingHint:
                 fresh &&
                 c.library.pages.isEmpty &&

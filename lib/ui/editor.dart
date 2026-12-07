@@ -53,6 +53,7 @@ class PageEditor extends StatefulWidget {
     this.deskPen = CafeDeskPen.fountain,
     this.onCafeFreePage,
     this.onFindOriginal,
+    this.canReviewPhoto,
     this.originals = const [],
     this.guidedOriginal,
     this.reveal,
@@ -63,6 +64,7 @@ class PageEditor extends StatefulWidget {
   final bool showFirstWritingHint, cafeFocus, cafeCloseUp;
   final CafeDeskPen deskPen;
   final VoidCallback? onFindOriginal, onCafeFreePage;
+  final Future<bool> Function()? canReviewPhoto;
   final ValueChanged<double>? onFontSizeChanged;
   final void Function(bool focused, bool composing)? onEditingState;
   final WritingPage page;
@@ -97,6 +99,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
   TranscriptionProgress? _progress;
   (String, String, int?, int?)? _sceneKey;
   OriginalScene? _scene;
+  bool _openingPhoto = false;
 
   OriginalScene? _contextFor(RegisteredOriginal original) {
     final range = original.writingRange;
@@ -198,6 +201,46 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         ),
       ),
     );
+  }
+
+  Future<void> _openWritingPhoto(RegisteredOriginal source) async {
+    if (_openingPhoto ||
+        _composing ||
+        ModalRoute.isCurrentOf(context) != true) {
+      return;
+    }
+    _openingPhoto = true;
+    try {
+      if (await widget.canReviewPhoto?.call() == false ||
+          !mounted ||
+          _composing ||
+          ModalRoute.isCurrentOf(context) != true) {
+        return;
+      }
+      final mobile =
+          defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.android;
+      final resumeInput =
+          focus.hasFocus &&
+          (kIsWeb ||
+              !mobile ||
+              widget.keyboardActive ||
+              widget.keyboardOverlap > 0);
+      _editable?.hideToolbar();
+      focus.unfocus();
+      await showOriginalPhoto(
+        context,
+        source.photoId!,
+        color: originalPanelColor,
+        region: source.photoRegion,
+        backLabel: widget.cafeFocus ? '필사 노트' : '쓰던 쪽',
+      );
+      if (mounted && resumeInput && ModalRoute.isCurrentOf(context) == true) {
+        _editable?.requestKeyboard();
+      }
+    } finally {
+      _openingPhoto = false;
+    }
   }
 
   late final focus = widget.focusNode ?? FocusNode();
@@ -1054,13 +1097,12 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             : SizedBox(
                 height: referenceHeight,
                 child: photoGuide
-                    ? Semantics(
-                        label: '보고 있는 사진',
-                        child: OriginalPhoto(
-                          key: const ValueKey('writing-photo-reference'),
-                          id: source.photoId!,
-                          region: source.photoRegion,
-                        ),
+                    ? _WritingPhotoReference(
+                        id: source.photoId!,
+                        region: source.photoRegion,
+                        onOpen: _composing
+                            ? null
+                            : () => _openWritingPhoto(source),
                       )
                     : TranscriptionReference(
                         key: const ValueKey('transcription-reference'),
@@ -1289,6 +1331,68 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
 }
 
 const _notebookAccent = Color(0xff4a5b3d);
+
+class _WritingPhotoReference extends StatelessWidget {
+  const _WritingPhotoReference({
+    required this.id,
+    required this.region,
+    required this.onOpen,
+  });
+
+  final String id;
+  final List<double>? region;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) => TextFieldTapRegion(
+    child: Semantics(
+      key: const ValueKey('writing-photo-open'),
+      label: '사진 크게 보기',
+      button: true,
+      enabled: onOpen != null,
+      onTap: onOpen,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: '사진 크게 보기',
+        excludeFromSemantics: true,
+        child: InkWell(
+          onTap: onOpen,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              OriginalPhoto(
+                key: const ValueKey('writing-photo-reference'),
+                id: id,
+                region: region,
+              ),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 12),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: paper,
+                      border: Border.all(color: line),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Icon(
+                        Icons.zoom_in,
+                        size: 18,
+                        color: onOpen == null ? muted : brandInk,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
 
 class _WritingScrollController extends ScrollController {
   _WritingScrollController({

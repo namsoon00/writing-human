@@ -191,6 +191,18 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     return pages.any((p) => p.id == current.id) ? pages : [current];
   }
 
+  bool _hasOriginal(WritingPage page) =>
+      page.guidedOriginalId != null ||
+      page.originalSlip != null ||
+      page.passages.isNotEmpty;
+
+  // Let the live editor restore the reference and saved position after the
+  // turn, including when the reference is on the sheet being turned away.
+  bool _needsDirectTurn(WritingPage target, {WritingPage? from}) =>
+      target.scroll > 0 &&
+      !_hasOriginal(target) &&
+      (from == null || !_hasOriginal(from));
+
   bool _canLeaveInput({String message = '입력을 마친 뒤 쪽을 넘겨 주세요.'}) {
     if (!_editorComposing && !c.composing) return true;
     ScaffoldMessenger.of(
@@ -1560,10 +1572,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               _toolFor(style) == PaperTool.writing;
           final compact = MediaQuery.sizeOf(context).height < 520;
           void turn(bool forward) => unawaited(_turnCafePage(route, forward));
-          bool needsLivePage(WritingPage target) =>
-              target.scroll > 0 ||
-              target.guidedOriginalId != null ||
-              target.passages.isNotEmpty;
           Widget neighbour(WritingPage target, int position) => _paperSurface(
             target,
             position,
@@ -1594,9 +1602,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   ? null
                   : neighbour(previous, index - 1),
               next: neighbour(next, index + 1),
-              previousDirect: previous != null && needsLivePage(previous),
-              nextDirect: needsLivePage(next),
-              directIncoming: needsLivePage(current),
+              previousDirect:
+                  previous != null && _needsDirectTurn(previous, from: current),
+              nextDirect: _needsDirectTurn(next, from: current),
+              directIncoming: _needsDirectTurn(current),
               child: PaperSwipe(
                 key: const ValueKey('cafe-paper-swipe'),
                 touchOnly: true,
@@ -3272,11 +3281,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             recordId: current.recordId,
             number: current.number + 1,
           );
-    // A scrolled or guided destination needs the real editor's viewport.
-    // A read-only neighbour lacks the guide and can wrap or clamp differently.
-    bool needsLivePage(WritingPage target) =>
-        target.scroll > 0 || target.guidedOriginalId != null;
-    final firstPage = displayPages.firstOrNull;
     return Scaffold(
       backgroundColor: appPaper,
       resizeToAvoidBottomInset: false,
@@ -3302,21 +3306,21 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         nextIsCover:
             hasBook && !showingLeaf && !fresh && index == pages.length - 1,
         previousDirect: switch (leaf) {
-          _BookLeaf.backCover => needsLivePage(current),
-          null => index > 0 && needsLivePage(pages[index - 1]),
+          _BookLeaf.backCover => _needsDirectTurn(current),
+          null =>
+            index > 0 && _needsDirectTurn(pages[index - 1], from: current),
           _ => false,
         },
         nextDirect: switch (leaf) {
-          _BookLeaf.bookplate => firstPage?.guidedOriginalId != null,
-          _BookLeaf.frontCover =>
-            !hasBookplate && firstPage?.guidedOriginalId != null,
-          null => index + 1 < pages.length && needsLivePage(nextPage),
+          null =>
+            index + 1 < pages.length &&
+                _needsDirectTurn(nextPage, from: current),
           _ => false,
         },
         directIncoming:
             !showingLeaf &&
-            (current.guidedOriginalId != null ||
-                (current.scroll > 0 && _firstPageView?.pageId != current.id)),
+            _needsDirectTurn(current) &&
+            _firstPageView?.pageId != current.id,
         editing: c.editorFocused,
         composing: _editorComposing || c.composing,
         onTurn: _commitTurn,

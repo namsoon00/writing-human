@@ -824,6 +824,100 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final hasPassage in [false, true]) {
+    testWidgets(
+      'A scrolled page with an ${hasPassage ? 'attached' : 'older'} original turns and restores its editor',
+      (tester) async {
+        const original = RegisteredOriginal(
+          'original',
+          '밤이 저물면 창문 너머로 푸른 산이 드러났다.',
+        );
+        final saved = twoPages();
+        final guided = saved.pages.first.withDetails(
+          guidedOriginalId: hasPassage ? null : original.id,
+          passages: hasPassage
+              ? [
+                  PagePassage(
+                    id: 'passage',
+                    start: 0,
+                    source: original.text,
+                    original: original,
+                    attached: true,
+                  ),
+                ]
+              : const [],
+        );
+        final plain = saved.pages.last.edited(
+          text: List.filled(36, '원문 없이 이어 쓴 둘째 장').join('\n'),
+          base: 0,
+          extent: 0,
+          scroll: 144,
+        );
+        final store = MemoryStore()
+          ..data = saved.copy(
+            records: [
+              saved.records.single.copy(originals: [original]),
+            ],
+            pages: [guided, plain],
+            activePageId: 'two',
+          );
+        await open(tester, store);
+        final fold = find.byKey(const ValueKey('page-turn-fold'));
+        final controller = tester.widget<TextField>(field).controller!;
+        final start = tester.getCenter(field);
+
+        final canceled = await tester.startGesture(start);
+        await canceled.moveBy(const Offset(64, 0));
+        await tester.pump();
+        expect(reveal, findsOneWidget);
+        expect(fold, findsOneWidget);
+        expect(store.data.activePageId, 'two');
+        expect(tester.widget<TextField>(field).controller, same(controller));
+        await canceled.cancel();
+        await tester.pumpAndSettle();
+        expect(reveal, findsNothing);
+        expect(store.data.activePageId, 'two');
+
+        final turn = await tester.startGesture(start);
+        await turn.moveBy(const Offset(163, 0));
+        await tester.pump();
+        expect(reveal, findsOneWidget);
+        expect(fold, findsOneWidget);
+        expect(find.byType(TextField), findsOneWidget);
+        expect(store.data.activePageId, 'two');
+        await turn.up();
+        await tester.pumpAndSettle();
+
+        final editor = tester.widget<TextField>(field);
+        expect(reveal, findsNothing);
+        expect(store.data.activePageId, 'one');
+        expect(editor.controller!.text, guided.text);
+        expect(
+          editor.controller!.selection,
+          const TextSelection(baseOffset: 2, extentOffset: 6),
+        );
+        expect(editor.scrollController!.offset, 180);
+        expect(
+          find.byKey(const ValueKey('transcription-reference')),
+          findsOneWidget,
+        );
+        expect(store.data.pages.first.toJson(), guided.toJson());
+
+        final reverse = await tester.startGesture(tester.getCenter(field));
+        await reverse.moveBy(const Offset(-163, 0));
+        await tester.pump();
+        expect(reveal, findsOneWidget);
+        expect(fold, findsOneWidget);
+        expect(store.data.activePageId, 'one');
+        await reverse.up();
+        await tester.pumpAndSettle();
+        expect(store.data.activePageId, 'two');
+        expect(tester.widget<TextField>(field).scrollController!.offset, 144);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('Previous and next restore each page selection and scroll', (
     tester,
   ) async {

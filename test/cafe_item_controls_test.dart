@@ -360,6 +360,22 @@ void main() {
     expect(pulse, findsNothing);
     expect(glow, findsOneWidget);
     expect(tapped.last, 'desk.window.vase');
+    final plant = controller.world.objects[CafeWorld.windowFloorPlant]!;
+    controller.sit(CafeSeat.window);
+    controller.finishTravel();
+    final eye = controller.camera.position;
+    final to = plant.pivot + const CafePoint(0, .28, 0) - eye;
+    controller.updateCamera(
+      CafeCamera(
+        position: eye,
+        yaw: math.atan2(to.x, -to.z),
+        pitch: math.atan2(to.y, math.sqrt(to.x * to.x + to.z * to.z)),
+      ),
+    );
+    await tester.pump();
+    await touch(plant.id);
+    expect(tapped.last, plant.id);
+
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
   });
@@ -409,8 +425,89 @@ void main() {
     await checkEdge('frame.entry.botanical', const CafePoint(.72, 1.62, 2.0));
     controller.inCourtyard = true;
     await checkEdge('lamp.yard.pond', const CafePoint(.05, 1.62, .7));
+    await checkEdge(CafeWorld.stonePagodaId, const CafePoint(1, 1.62, -9.45));
+    await checkEdge(CafeWorld.stoneStackId, const CafePoint(2, 1.62, -5.2));
+
+    final pond = controller.world.targetAnchor(CafeTarget.pond);
+    final eye = pond + const CafePoint(1, 1.58, 1.45);
+    controller.updateCamera(
+      CafeCamera(position: eye, yaw: math.atan2(-1, 1.45), pitch: -.42),
+    );
+    await tester.pump();
+    final painter =
+        tester
+                .widget<CustomPaint>(
+                  find.byKey(const ValueKey('cafe-item-edges')),
+                )
+                .painter!
+            as CafeDeskEdgePainter;
+    final edge = painter.edges.singleWhere((e) => e.action == CafeTarget.pond);
+    expect(
+      CafeRenderer.pick(
+        edge.anchor,
+        controller.viewCamera,
+        tester.getSize(find.byKey(const ValueKey('cafe-third-person-view'))),
+        controller.world,
+        useCamera: controller.actorCamera,
+      )?.target,
+      CafeTarget.pond,
+    );
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('Decorations show where they can be selected in edit mode', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final controller = CafeViewController(reducedDetail: true);
+    addTearDown(controller.dispose);
+    controller.inCourtyard = true;
+    const id = 'garden.table';
+    final table = controller.world.objects[id]!;
+    expect(table.interactionReach, 0);
+    controller.updateCamera(
+      CafeCamera(
+        position: table.pivot + const CafePoint(-1.3, .92, .7),
+        yaw: math.atan2(1.3, .7),
+        pitch: -.26,
+      ),
+    );
+    String? selected;
+    Widget scene({bool editing = false, String? placingId}) => MaterialApp(
+      home: CafeScene(
+        controller: controller,
+        editing: editing,
+        placingId: placingId,
+        hardwareRendering: false,
+        moment: DateTime(2026, 11, 30, 12),
+        onItemActivated: (_) => true,
+        onObjectSelected: (id) => selected = id,
+      ),
+    );
+    final glow = find.byKey(const ValueKey('cafe-item-edges'));
+    List<CafeItemEdge> edges() {
+      if (glow.evaluate().isEmpty) return const [];
+      final paint = tester.widget<CustomPaint>(glow);
+      return (paint.painter! as CafeDeskEdgePainter).edges;
+    }
+
+    await tester.pumpWidget(scene());
+    await tester.pump();
+    expect(edges().map((edge) => edge.action), isNot(contains(id)));
+
+    await tester.pumpWidget(scene(editing: true));
+    final edge = edges().singleWhere((edge) => edge.action == id);
+    final stage = find.byKey(const ValueKey('cafe-third-person-view'));
+    await tester.tapAt(tester.getTopLeft(stage) + edge.anchor);
+    expect(selected, id);
+
+    await tester.pumpWidget(scene(editing: true, placingId: id));
+    expect(glow, findsNothing);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets(

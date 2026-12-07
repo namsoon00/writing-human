@@ -27,7 +27,10 @@ class CafeItemEdge {
     final viewport = Offset.zero & size;
     final samples = <(Offset, double, double)>[];
     for (final face in faces) {
-      if (face.color.a < .98 ||
+      if ((face.color.a < .98 &&
+              face.surface != CafeSurface.water &&
+              face.surface != CafeSurface.glass) ||
+          face.garden ||
           face.plantImage ||
           face.part == 'desk.bookmark' ||
           (action == 'ritual.window.today' && face.part != 'ritual.print')) {
@@ -64,7 +67,7 @@ class CafeItemEdge {
       final depth = visibleDepth == null ? faceDepth : visibleDepth(point);
       if (depth != null) return CafeItemEdge(action, path, point, depth);
       checked.add(point);
-      if (checked.length == 4) break;
+      if (checked.length == 8) break;
     }
     return null;
   }
@@ -126,7 +129,8 @@ class CafeDeskEdgePainter extends CustomPainter {
       final isDestination = action is CafeTarget;
       final foliage =
           action is String &&
-          (action.startsWith('garden.flowers.') ||
+          (action.startsWith('plant.') ||
+              action.startsWith('garden.flowers.') ||
               action.startsWith('garden.tree.'));
       final opacity = foliage ? .23 : (isDestination ? .43 : .52);
       final width = foliage ? 1.15 : (isDestination ? 1.35 : 1.85);

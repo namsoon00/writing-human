@@ -23,6 +23,11 @@ class CafeObject {
   double get interactionReach {
     if (id == 'sound.musicbox') return 2.5;
     if (id.startsWith('ritual.')) return 2;
+    if (id == CafeWorld.stonePagodaId ||
+        id == CafeWorld.dailyBookId ||
+        cafeRecommendedBookForObject(id) != null) {
+      return 3.5;
+    }
     return switch (type) {
       CafeItemType.chair => double.infinity,
       CafeItemType.lamp || CafeItemType.frame || CafeItemType.stoneStack => 3.5,

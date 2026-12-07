@@ -100,7 +100,7 @@ class _CafeSceneState extends State<CafeScene>
   bool _scenePresented = false, _presentationQueued = false;
   bool _deskWelcomeShown = false, _welcoming = false;
   Object? _selectedEdge;
-  (CafeCamera, CafeWorld, Size, String?, bool, bool, bool)? _edgeKey;
+  Object? _edgeKey;
   List<CafeItemEdge> _itemEdges = const [];
   Object? _avatarEdgeKey;
   CafeItemEdge? _avatarEdge;
@@ -955,7 +955,11 @@ class _CafeSceneState extends State<CafeScene>
   }
 
   bool get _showItemEdges =>
-      widget.interactive && !widget.editing && !looking && _scenePresented;
+      widget.interactive &&
+      !looking &&
+      _scenePresented &&
+      widget.placingId == null &&
+      widget.previewObjectId == null;
 
   void _afterScenePresented() {
     if (!mounted || _presentationQueued) return;
@@ -967,6 +971,7 @@ class _CafeSceneState extends State<CafeScene>
         return;
       }
       final welcome =
+          !widget.editing &&
           controller.atWindowDesk &&
           !_deskWelcomeShown &&
           (wood != null || !widget.hardwareRendering);
@@ -994,12 +999,15 @@ class _CafeSceneState extends State<CafeScene>
     if (hit == null) return null;
     final c = widget.controller;
     final object = c.world.objects[hit.objectId];
-    if (object != null &&
-        widget.onItemActivated != null &&
-        object.canUseFrom(c.camera.position, heldId: c.heldId)) {
-      return object.id;
-    }
-    return hit.target;
+    if (object != null && _canUseObjectEdge(object)) return object.id;
+    return widget.editing ? null : hit.target;
+  }
+
+  bool _canUseObjectEdge(CafeObject object) {
+    if (widget.editing) return widget.onObjectSelected != null;
+    final c = widget.controller;
+    return widget.onItemActivated != null &&
+        object.canUseFrom(c.camera.position, heldId: c.heldId);
   }
 
   Iterable<CafeFace> _edgeFaces(Object action, CafeCamera camera) {
@@ -1027,7 +1035,9 @@ class _CafeSceneState extends State<CafeScene>
       c.heldId,
       c.heldBookOpen,
       c.atWindowDesk,
+      widget.editing,
       widget.onItemActivated != null,
+      widget.onObjectSelected != null,
     );
     if (_edgeKey == key) return _itemEdges;
     _edgeKey = key;
@@ -1035,42 +1045,54 @@ class _CafeSceneState extends State<CafeScene>
     final actor = c.firstPerson ? null : c.actorCamera;
     final sightRange = c.atWindowDesk ? 2.35 : 3.5;
     final actions = <Object>[
-      if (widget.onItemActivated != null)
-        for (final object in world.objects.values)
-          if ((!c.atWindowDesk || object.id != CafeWorld.windowFloorPlant) &&
-              object.canUseFrom(near, heldId: c.heldId) &&
-              (c.heldId == null
-                  ? (object.pivot - near).length <= sightRange
-                  : c.heldId == object.id))
-            object.id,
-      if (c.heldId == null)
+      for (final object in world.objects.values)
+        if (_canUseObjectEdge(object) &&
+            (object.id == c.heldId ||
+                (object.pivot - near).length <= sightRange))
+          object.id,
+      if (!widget.editing)
         for (final target in world.targets)
-          if ((target.seat == null || c.seat == null) &&
-              (world.targetAnchor(target) - near).length < sightRange)
-            target,
+          if ((world.targetAnchor(target) - near).length < sightRange) target,
     ];
-    _itemEdges = [
-      for (final action in actions)
-        ?CafeItemEdge.project(
-          action,
-          _edgeFaces(action, camera),
+    CafeItemEdge? project(Object action) {
+      final faces = _edgeFaces(action, camera);
+      double? visibleDepth(Offset point) {
+        final hit = CafeRenderer.pick(
+          point,
           camera,
           size,
-          visibleDepth: (point) {
-            final hit = CafeRenderer.pick(
-              point,
-              camera,
-              size,
-              world,
-              use: c.useFrame,
-              useCamera: actor,
-            );
-            return _usableHit(hit) == action
-                ? camera.toView(hit!.position).z
-                : null;
-          },
-        ),
-    ];
+          world,
+          use: c.useFrame,
+          useCamera: actor,
+        );
+        return _usableHit(hit) == action
+            ? camera.toView(hit!.position).z
+            : null;
+      }
+
+      if (c.atWindowDesk && action == CafeWorld.windowFloorPlant) {
+        // Keep the contour close to the pot at the desk. Leaves can still
+        // indicate the action when the pot itself is out of view.
+        final rim = world.objects[CafeWorld.windowFloorPlant]!.pivot.y + .24;
+        final pot = CafeItemEdge.project(
+          action,
+          faces.where((face) => face.points.every((p) => p.y <= rim)),
+          camera,
+          size,
+          visibleDepth: visibleDepth,
+        );
+        if (pot != null) return pot;
+      }
+      return CafeItemEdge.project(
+        action,
+        faces,
+        camera,
+        size,
+        visibleDepth: visibleDepth,
+      );
+    }
+
+    _itemEdges = [for (final action in actions) ?project(action)];
     return _itemEdges;
   }
 
@@ -1144,7 +1166,13 @@ class _CafeSceneState extends State<CafeScene>
             label: widget.controller.world.objects[id]!.useLabel(
               widget.controller.space,
             ),
-            onTap: () => _activateItem(id),
+            onTap: () {
+              if (widget.editing) {
+                widget.onObjectSelected?.call(id);
+              } else {
+                _activateItem(id);
+              }
+            },
             child: const SizedBox.expand(),
           ),
         ),
@@ -1423,7 +1451,10 @@ class _CafeSceneState extends State<CafeScene>
             ? _visibleItemEdges(camera, size)
             : const <CafeItemEdge>[];
         final pulseEdges =
-            _showItemEdges && still && (_welcoming || _selectedEdge != null)
+            _showItemEdges &&
+                !widget.editing &&
+                still &&
+                (_welcoming || _selectedEdge != null)
             ? [
                 for (final edge in visibleEdges)
                   if (edge.action == _selectedEdge ||

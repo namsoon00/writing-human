@@ -39,17 +39,18 @@ class CafeSkeleton {
   late final moving = avatar.stride * (1 - fold) * (1 - seated);
   late final _cycle = avatar.phase / (2 * math.pi);
   late final desk = avatar.atDesk ? seated : 0.0;
+  late final _supported = avatar.onBench ? seated : desk;
   late final _stoneReach = avatar.stoneInHand == null
       ? 0.0
       : cafeHandReach(avatar.use!);
   late final drop =
-      .0245 * (seated - desk) +
-      (.391 - CafeBody.chairSeatHeight) * desk +
+      .0245 * (seated - _supported) +
+      (.391 - CafeBody.chairSeatHeight) * _supported +
       CafeBody.meditationDrop * fold +
       .082 * _stoneReach +
-      (avatar.barefoot ? .016 * (1 - fold) * (1 - desk) : 0);
+      (avatar.barefoot ? .016 * (1 - fold) * (1 - _supported) : 0);
   late final hipHeight =
-      .517 - drop - .020 * (fold + seated * (1 - fold)) - .068 * desk;
+      .517 - drop - .020 * (fold + seated * (1 - fold)) - .068 * _supported;
   late final bob = _walkingBob();
   double _walkingBob() {
     if (moving <= 0 &&
@@ -342,9 +343,9 @@ class CafeSkeleton {
     ankle = CafePoint.lerp(
       ankle,
       CafePoint(
-        side * (.087 + .009 * desk),
+        side * (.087 + .009 * _supported),
         footHeight,
-        -.125 - (side < 0 ? .078 : .059) * desk,
+        -.125 - (side < 0 ? .078 : .059) * _supported,
       ),
       seated,
     );

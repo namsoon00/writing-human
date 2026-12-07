@@ -537,10 +537,16 @@ extension _CourtyardGeometry on CafeWorld {
       _flower(p.$1, p.$2, const Color(0xffd6b5c2));
     }
     _target = CafeTarget.bench;
-    box(4.05, .28, -.05, .72, .46, 2.9, CafeWorld.dark, wood: true);
-    box(4.0, .53, -.05, .74, .16, 2.87, CafeWorld.sage);
-    box(4.43, .91, -.05, .14, .7, 2.9, CafeWorld.sage);
-    box(4.28, .82, -.95, .25, .48, .5, CafeWorld.cream);
+    const seatTop = CafeBody.chairSeatHeight;
+    for (final x in [3.76, 4.32]) {
+      for (final z in [-1.31, 1.21]) {
+        box(x, .18, z, .09, .36, .10, CafeWorld.dark, wood: true);
+      }
+    }
+    box(4.02, seatTop - .105, -.05, .62, .10, 2.84, CafeWorld.dark, wood: true);
+    box(4.0, seatTop - .035, -.05, .74, .07, 2.87, CafeWorld.sage);
+    box(4.43, seatTop + .29, -.05, .14, .64, 2.9, CafeWorld.sage);
+    box(4.28, seatTop + .20, -1.05, .19, .38, .42, CafeWorld.cream);
     obstacles.add(const Rect.fromLTWH(3.63, -1.5, .87, 2.9));
     _target = null;
     final bounds = CafeWorld.tableBounds(CafeSeat.garden);

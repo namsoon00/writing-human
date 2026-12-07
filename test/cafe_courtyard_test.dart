@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/audio/cafe_ambience.dart';
 import 'package:writing_human/audio/cafe_yard_voice.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
+import 'package:writing_human/cafe/cafe_checkpoint.dart';
 import 'package:writing_human/cafe/cafe_world.dart';
 import 'package:writing_human/cafe/cafe_yard.dart';
 import 'package:writing_human/cafe/cafe_renderer.dart';
@@ -228,6 +229,68 @@ void main() {
       expect(again.world.canStand(again.camera.position), isTrue);
     },
   );
+
+  test('Both benches keep the avatar and observer in front of the seat', () {
+    final c = CafeViewController(seat: CafeSeat.garden);
+    addTearDown(c.dispose);
+    for (final (target, bench, previous) in [
+      (
+        CafeTarget.bench,
+        CafeCamera.gardenRest,
+        const CafePoint(3.88, 1.18, -.7),
+      ),
+      (
+        CafeTarget.trailRest,
+        CafeCamera.trailRest,
+        const CafePoint(-11.5, 1.18, -8.55),
+      ),
+    ]) {
+      expect(c.visit(target), isTrue, reason: target.name);
+      expect(c.journey.last.chairTransfer, isTrue);
+      expect(
+        c.world.canStand(c.journey[c.journey.length - 2].position),
+        isTrue,
+      );
+      arrive(c);
+      expect(c.restingTarget, target);
+
+      // An old visit can point through the backrest when reopened.
+      expect(
+        c.restoreCheckpoint(
+          CafeCheckpoint(
+            camera: CafeCamera(position: previous, yaw: .75, pitch: -.30),
+            bodyYaw: .75,
+            courtyard: true,
+            rest: target,
+          ),
+        ),
+        isTrue,
+      );
+      expect(c.camera.position, same(bench.position));
+      expect(c.bodyYaw, bench.yaw);
+      for (final dx in [0.0, .6, .6, -.6, -.6, -.6]) {
+        c.lookAround(dx, 0);
+        final view = c.viewCamera;
+        expect(
+          (view.position - bench.position).dot(bench.forward),
+          greaterThan(.4),
+        );
+        for (final leg in c.avatar.skeleton.legs) {
+          final ankle = leg.ankle;
+          expect(ankle.z, lessThan(-.17));
+          expect(
+            ankle.y,
+            closeTo(c.avatar.skeleton.footSupport(false, 0, 0), .015),
+          );
+        }
+      }
+      c.stand();
+      expect(c.journey.first.chairTransfer, isTrue);
+      arrive(c);
+      expect(c.resting, isFalse);
+      expect(c.world.canStand(c.camera.position), isTrue);
+    }
+  });
 
   testWidgets(
     'Rest, tea and bell are explicit actions and only the notebook requests writing',

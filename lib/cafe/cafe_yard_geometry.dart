@@ -188,13 +188,16 @@ extension _FrontYardGeometry on CafeWorld {
 
   void _yardSeat(double x, double z, {CafeTarget? target, double width = 1.8}) {
     _target = target;
+    final seatTop = target == CafeTarget.trailRest
+        ? CafeBody.chairSeatHeight
+        : .46;
     for (var i = 0; i < 4; i++) {
       _roundedSlab(
         x,
         z + (i - 1.5) * .13,
         width,
         .12,
-        top: .46,
+        top: seatTop,
         thickness: .07,
         radius: .025,
       );
@@ -203,7 +206,7 @@ extension _FrontYardGeometry on CafeWorld {
       for (final dz in [-.19, .19]) {
         _rod(
           CafePoint(x + dx, .025, z + dz),
-          CafePoint(x + dx, .43, z + dz),
+          CafePoint(x + dx, seatTop - .03, z + dz),
           .04,
           CafeWorld.dark,
           surface: CafeSurface.walnut,

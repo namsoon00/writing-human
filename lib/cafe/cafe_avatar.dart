@@ -24,6 +24,7 @@ class CafeAvatar {
     this.stoneInHand,
     this.barefoot = false,
     this.atDesk = true,
+    this.onBench = false,
     this.meditation = 0,
     this.settleFrom = 0,
     this.settleProgress = 1,
@@ -40,7 +41,7 @@ class CafeAvatar {
   final CafeUseFrame? use;
   final CafeObject? object;
   final CafePoint? stoneInHand;
-  final bool barefoot, atDesk;
+  final bool barefoot, atDesk, onBench;
   final double meditation;
   final double settleFrom, settleProgress, stepBlend;
   final CafeStepPair? transitionSteps, restSteps;

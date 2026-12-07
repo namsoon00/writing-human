@@ -86,8 +86,8 @@ class CafeCamera {
     pitch: -.17,
   );
   static const gardenRest = CafeCamera(
-    position: CafePoint(3.88, 1.18, -.7),
-    yaw: -1.45,
+    position: CafePoint(3.80, 1.18, -.7),
+    yaw: -math.pi / 2,
     pitch: -.30,
   );
   static const meditation = CafeCamera(
@@ -96,8 +96,8 @@ class CafeCamera {
     pitch: -.08,
   );
   static const trailRest = CafeCamera(
-    position: CafePoint(-11.5, 1.18, -8.55),
-    yaw: 2.45,
+    position: CafePoint(-11.5, 1.18, -8.42),
+    yaw: math.pi,
     pitch: -.15,
   );
   static CafeCamera seated(CafeSeat seat) => switch (seat) {

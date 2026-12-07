@@ -106,15 +106,17 @@ CafeCamera cafeChaseCamera(
   CafeCamera actor,
   CafeWorld world, {
   double hands = 0,
+  CafeCamera? bench,
 }) {
   final seated = CafeBody.seated(actor);
   final floor = CafeBody.meditation(actor);
   final shoulder =
       actor.right * (.13 + seated * .13 - floor * .21 + hands * .20);
+  final offset = bench == null ? shoulder : const CafePoint(0, 0, 0);
   final rawFocus = CafePoint(
-    actor.position.x + shoulder.x,
+    actor.position.x + offset.x,
     (.70 + seated * .035) * (1 - floor) + .45 * floor,
-    actor.position.z + shoulder.z,
+    actor.position.z + offset.z,
   );
   // As the avatar settles on the mat, orbit far enough around to frame
   // the crossed legs without taking control of the user's drag.
@@ -132,6 +134,13 @@ CafeCamera cafeChaseCamera(
   var pitch =
       (actor.pitch * .42 - .27 - seated * .055 - floor * .055 - walkingTilt)
           .clamp(-.66, .07);
+  if (bench != null) {
+    // The backrest is between a normal chase camera and the avatar. Keep
+    // the seated orbit on the open side so the feet and seat remain visible.
+    final turn = (actor.yaw - bench.yaw + math.pi) % (2 * math.pi) - math.pi;
+    yaw = bench.yaw + math.pi + .26 + turn.clamp(-.55, .55);
+    pitch = (actor.pitch * .32 - .31).clamp(-.56, -.29);
+  }
   final bounds = world.walkBounds.inflate(.11);
   final focus = world.inDoorway(rawFocus)
       ? rawFocus

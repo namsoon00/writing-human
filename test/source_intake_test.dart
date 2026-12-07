@@ -2458,24 +2458,16 @@ void main() {
         findsOneWidget,
       );
       final filter = find.byKey(const ValueKey('saved-original-marks'));
-      final wash = find.descendant(
-        of: filter,
-        matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is DecoratedBox &&
-              widget.decoration is BoxDecoration &&
-              (widget.decoration as BoxDecoration).color ==
-                  const Color(0x70d9ae5b),
-        ),
-      );
-      expect(wash, findsNothing);
+      final mark = find.descendant(of: filter, matching: find.byType(InkMark));
+      expect(mark, findsNothing);
       await tester.tap(filter);
       await tester.pumpAndSettle();
-      expect(wash, findsOneWidget);
+      expect(mark, findsOneWidget);
       expect(rows, findsOneWidget);
-      await tester.tap(filter);
+      await tester.tap(find.byKey(const ValueKey('all-originals-filter')));
       await tester.pumpAndSettle();
-      expect(wash, findsNothing);
+      expect(mark, findsNothing);
+      expect(rows, findsNWidgets(2));
       await tester.tap(find.text(first));
       await tester.pumpAndSettle();
       final span = tester.widget<Text>(readingText).textSpan! as TextSpan;

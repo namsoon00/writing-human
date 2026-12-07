@@ -85,6 +85,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   final editorFocus = FocusNode();
   final _thoughtFocus = FocusNode();
   bool _thoughtComposing = false;
+  bool? _thoughtCompactHeader;
   String? _openThoughtRecordId;
   final _pageTurn = PageTurnController();
   final _cafePageTurn = PageTurnController();
@@ -501,6 +502,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       editorFocus.unfocus();
       _thoughtFocus.unfocus();
       _thoughtComposing = false;
+      _thoughtCompactHeader = null;
       _openThoughtRecordId = null;
       _paperTool = PaperTool.writing;
 
@@ -619,7 +621,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     }
     _blur();
     setState(() {
-      _openThoughtRecordId = _openThoughtRecordId == recordId ? null : recordId;
+      final opening = _openThoughtRecordId != recordId;
+      _openThoughtRecordId = opening ? recordId : null;
+      _thoughtCompactHeader = opening
+          ? MediaQuery.sizeOf(context).height < 520
+          : null;
     });
   }
 
@@ -3731,7 +3737,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   bookmarked: book != null && record != null,
                   useDevelopmentTypeface:
                       c.library.style.useDevelopmentTypeface,
-                  compact: compact,
+                  compact: thoughtOpen
+                      ? _thoughtCompactHeader ?? compact
+                      : compact,
                   editing: !preview && editorFocus.hasFocus,
                   bookTitle: book?.title,
                   loosePage: book == null && record != null,

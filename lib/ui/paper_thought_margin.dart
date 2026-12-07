@@ -70,7 +70,6 @@ class PaperThoughtMargin extends StatefulWidget {
 class _PaperThoughtMarginState extends State<PaperThoughtMargin> {
   late String _committed = widget.value;
   late final _text = TextEditingController(text: _committed);
-  final _scroll = ScrollController();
 
   bool get _composing =>
       _text.value.isComposingRangeValid && !_text.value.composing.isCollapsed;
@@ -108,7 +107,6 @@ class _PaperThoughtMarginState extends State<PaperThoughtMargin> {
   void dispose() {
     widget.focusNode.removeListener(_observe);
     _text.dispose();
-    _scroll.dispose();
     super.dispose();
   }
 
@@ -116,71 +114,46 @@ class _PaperThoughtMarginState extends State<PaperThoughtMargin> {
   Widget build(BuildContext context) {
     final style = widget.style;
     final font = reflectionHandwriting.copyWith(
-      fontSize: style.fontSize * 1.2,
-      height: 1.5,
+      fontSize: style.fontSize,
+      height: 1.8,
     );
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: line)),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (constraints.maxHeight >=
-                MediaQuery.textScalerOf(context).scale(style.fontSize) * 1.8 +
-                    28)
-              const ExcludeSemantics(
-                child: Padding(
-                  padding: EdgeInsets.only(top: 5),
-                  child: Text(
-                    _thoughtHeading,
-                    style: TextStyle(color: brandInk, fontSize: 12),
-                  ),
-                ),
-              ),
-            Expanded(
-              child: CustomPaint(
-                painter: WritingGuides(
-                  top: 6,
-                  left: 0,
-                  right: 0,
-                  lineHeight:
-                      MediaQuery.textScalerOf(context).scale(style.fontSize) *
-                      1.8,
-                  scroll: 0,
-                  enabled: style.guides,
-                  controller: _scroll,
-                ),
-                child: Semantics(
-                  label: _thoughtHeading,
-                  child: TextField(
-                    key: const ValueKey('record-thought-text'),
-                    controller: _text,
-                    focusNode: widget.focusNode,
-                    scrollController: _scroll,
-                    style: font,
-                    cursorColor: brandInk,
-                    keyboardType: TextInputType.multiline,
-                    textAlignVertical: TextAlignVertical.top,
-                    maxLines: null,
-                    expands: true,
-                    decoration: const InputDecoration(
-                      hintText: '생각을 적어 보세요.',
-                      hintStyle: TextStyle(color: muted),
-                      filled: false,
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      contentPadding: EdgeInsets.symmetric(vertical: 6),
-                    ),
-                  ),
-                ),
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ExcludeSemantics(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.focusNode.requestFocus,
+            child: const Text(
+              _thoughtHeading,
+              style: TextStyle(color: brandInk, fontSize: 12, height: 1.4),
             ),
-          ],
+          ),
         ),
-      ),
+        Semantics(
+          label: _thoughtHeading,
+          child: TextField(
+            key: const ValueKey('record-thought-text'),
+            controller: _text,
+            focusNode: widget.focusNode,
+            style: font,
+            cursorColor: brandInk,
+            keyboardType: TextInputType.multiline,
+            textInputAction: TextInputAction.newline,
+            textAlignVertical: TextAlignVertical.top,
+            minLines: 1,
+            maxLines: null,
+            decoration: const InputDecoration(
+              isCollapsed: true,
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

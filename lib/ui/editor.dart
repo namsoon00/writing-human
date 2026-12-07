@@ -83,6 +83,9 @@ class PageEditor extends StatefulWidget {
 class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
   late final PencilTextController text;
   late final _WritingScrollController scroll;
+  late final _WritingScrollController _thoughtPaperScroll;
+  double? _thoughtEntryOffset;
+  double? _thoughtPaperTop;
   late TextEditingValue _observedText;
   PaperSound? _sound;
   final _guideLayout = TextPainter();
@@ -250,6 +253,11 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
       initialScrollOffset: initialOffset,
       lastLineExtent: _lastLineExtent,
     );
+    _thoughtPaperScroll = _WritingScrollController(
+      initialScrollOffset: initialOffset,
+      lastLineExtent: _lastLineExtent,
+    );
+    if (widget.thoughtMargin != null) _thoughtEntryOffset = initialOffset;
     _prepareReveal();
     _updateSound();
     _observedText = text.value;
@@ -274,6 +282,23 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
     if (oldWidget.style.writingSound != widget.style.writingSound ||
         oldWidget.style.writingSoundVolume != widget.style.writingSoundVolume) {
       _updateSound();
+    }
+    if (oldWidget.thoughtMargin == null && widget.thoughtMargin != null) {
+      final offset = math.max(
+        0.0,
+        scroll.hasClients ? scroll.offset : widget.page.scroll,
+      );
+      _thoughtEntryOffset = offset;
+      _thoughtPaperScroll.layoutOffset = (_) => offset;
+    } else if (oldWidget.thoughtMargin != null &&
+        widget.thoughtMargin == null) {
+      _thoughtPaperTop = null;
+      scroll.layoutOffset = (pixels) {
+        final offset = _thoughtEntryOffset ?? pixels;
+        _thoughtEntryOffset = null;
+        return offset;
+      };
+      _markEditableForLayout();
     }
     if (widget.reveal != null && widget.reveal != oldWidget.reveal) {
       _prepareReveal();
@@ -434,9 +459,10 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
       value.text,
       value.selection.baseOffset,
       value.selection.extentOffset,
-      scroll.hasClients
-          ? scroll.offset.clamp(0.0, scroll.position.maxScrollExtent)
-          : 0,
+      _thoughtEntryOffset ??
+          (scroll.hasClients
+              ? scroll.offset.clamp(0.0, scroll.position.maxScrollExtent)
+              : 0),
     );
   }
 
@@ -579,6 +605,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
     scroll.removeListener(_save);
     text.dispose();
     scroll.dispose();
+    _thoughtPaperScroll.dispose();
     _guideLayout.dispose();
     focus.removeListener(_focusChanged);
     if (widget.focusNode == null) {
@@ -627,13 +654,9 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         final thoughtAction = availableHeight >= actionHeight * 2
             ? widget.thoughtAction
             : null;
-        final visibleHeight =
+        final paperHeight =
             availableHeight - (thoughtAction == null ? 0 : actionHeight);
         final thoughtMargin = widget.thoughtMargin;
-        final thoughtHeight = thoughtMargin == null
-            ? 0.0
-            : math.min(144.0, visibleHeight * .48);
-        final paperHeight = visibleHeight - thoughtHeight;
         final padding =
             deskPadding?.copyWith(bottom: 12) ??
             writingPagePadding(constraints.biggest);
@@ -668,6 +691,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         final selection = text.selection;
         final showInlineGuide =
             !widget.cafeFocus &&
+            thoughtMargin == null &&
             _comparison != null &&
             !complete &&
             !keyboardVisible &&
@@ -717,7 +741,9 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             ? referenceFor(paperHeight - lineHeight, 3)
             : 0.0;
         var visiblePadding = padding.copyWith(
-          top: !widget.cafeFocus && hasChosenGuide && keyboardVisible
+          top: thoughtMargin != null
+              ? (_thoughtPaperTop ??= padding.top)
+              : !widget.cafeFocus && hasChosenGuide && keyboardVisible
               ? math.min(
                   writingPagePadding(
                     Size(constraints.maxWidth, paperHeight),
@@ -725,7 +751,11 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                   paperHeight / 8,
                 )
               : padding.top,
-          bottom: widget.keyboardOverlap > 0 ? 12 : padding.bottom,
+          bottom: thoughtMargin != null
+              ? 0
+              : widget.keyboardOverlap > 0
+              ? 12
+              : padding.bottom,
         );
         if (typingWithReference) {
           // Reserve a complete writing line and the available source lines
@@ -791,6 +821,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             scene != null && (scene.hasContext || scene.illustration != null);
         final canCenter =
             !widget.cafeFocus &&
+            thoughtMargin == null &&
             hasChosenGuide &&
             keyboardVisible &&
             focus.hasFocus &&
@@ -824,9 +855,11 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             : null;
         scroll.guide = guide;
         final writing = Stack(
-          fit: hasChosenGuide ? StackFit.expand : StackFit.loose,
+          fit: hasChosenGuide && thoughtMargin == null
+              ? StackFit.expand
+              : StackFit.loose,
           children: [
-            if (style.guides)
+            if (style.guides && thoughtMargin == null)
               Positioned.fill(
                 child: IgnorePointer(
                   child: ExcludeSemantics(
@@ -886,7 +919,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                         enableInteractiveSelection: !marking,
                         maxLines: null,
                         minLines: null,
-                        expands: true,
+                        expands: thoughtMargin == null,
                         textAlignVertical: TextAlignVertical.top,
                         keyboardType: TextInputType.multiline,
                         textInputAction: TextInputAction.newline,
@@ -1057,12 +1090,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             (showProgress ? progressHeight : 0);
         double? compactWritingHeight;
         final cafeReference = widget.cafeFocus && reference != null;
-        final inlineThought =
-            thoughtMargin != null &&
-            !keyboardVisible &&
-            !focus.hasFocus &&
-            (!scroll.hasClients || scroll.offset <= 0);
-        if (cafeReference || inlineThought) {
+        if (cafeReference) {
           final available = math.max(0.0, paperHeight - reservedSourceHeight);
           final lines = math.max(1, (available / lineHeight).ceil());
           final painter = TextPainter(
@@ -1071,9 +1099,8 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             textScaler: scaler,
             maxLines: lines,
           )..layout(maxWidth: math.max(1.0, sourceWidth - 2));
-          // Leave a writing line beside the cafe original. A short thought
-          // can start just after the text in the ordinary notebook.
-          final afterText = cafeReference ? lineHeight : 0.0;
+          // Leave a writing line beside the cafe original.
+          final afterText = lineHeight;
           compactWritingHeight =
               (painter.height + afterText + visiblePadding.vertical).clamp(
                 math.min(available, minimumWritingHeight + afterText),
@@ -1163,32 +1190,55 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Flexible(
-                      fit: compactWritingHeight == null
-                          ? FlexFit.tight
-                          : FlexFit.loose,
-                      child: SizedBox(
-                        key: widget.cafeFocus
-                            ? const ValueKey('cafe-desk-notebook')
-                            : null,
-                        height: compactWritingHeight,
-                        child: editable,
-                      ),
-                    ),
-                    ?sourceBook,
-                    if (thoughtMargin != null)
-                      SizedBox(
-                        height: thoughtHeight,
-                        child: Padding(
-                          padding: writingMargins,
-                          child: thoughtMargin,
+                child: thoughtMargin == null
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Flexible(
+                            fit: compactWritingHeight == null
+                                ? FlexFit.tight
+                                : FlexFit.loose,
+                            child: SizedBox(
+                              key: widget.cafeFocus
+                                  ? const ValueKey('cafe-desk-notebook')
+                                  : null,
+                              height: compactWritingHeight,
+                              child: editable,
+                            ),
+                          ),
+                          ?sourceBook,
+                        ],
+                      )
+                    : CustomPaint(
+                        painter: WritingGuides(
+                          enabled: style.guides,
+                          top: visiblePadding.top,
+                          left: padding.left,
+                          right: padding.right,
+                          lineHeight: lineHeight,
+                          scroll: 0,
+                          controller: _thoughtPaperScroll,
+                        ),
+                        child: SingleChildScrollView(
+                          key: const ValueKey('writing-with-thought'),
+                          controller: _thoughtPaperScroll,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              editable,
+                              Padding(
+                                padding: EdgeInsets.fromLTRB(
+                                  writingMargins.left + 8,
+                                  lineHeight * .65,
+                                  writingMargins.right,
+                                  lineHeight,
+                                ),
+                                child: thoughtMargin,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                  ],
-                ),
               ),
               if (thoughtAction != null)
                 SizedBox(

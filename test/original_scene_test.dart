@@ -185,9 +185,11 @@ void main() {
           await tester.tap(quote);
           await tester.pumpAndSettle();
           expect(find.text(excerpt.scene), findsOneWidget);
-          final attribution = find.text(original.citation);
-          expect(attribution, findsOneWidget);
-          Navigator.of(tester.element(attribution)).pop();
+          final workTitle = find.text(excerpt.title);
+          expect(workTitle, findsOneWidget);
+          expect(find.text(excerpt.author), findsOneWidget);
+          expect(find.text(original.citation), findsNothing);
+          Navigator.of(tester.element(workTitle)).pop();
           await tester.pumpAndSettle();
         }
       }

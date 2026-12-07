@@ -48,6 +48,37 @@ void main() {
     expect(water(.2).data, isNot(same(original)));
   });
 
+  test('Walking reuses decorative meshes between their updates', () {
+    final c = CafeViewController();
+    addTearDown(c.dispose);
+    CafeRenderer frame(double time, {bool movingView = true}) => CafeRenderer(
+      world: c.world,
+      camera: c.viewCamera,
+      avatar: c.avatar.faces,
+      time: time,
+      movingView: movingView,
+    );
+    final geometry = CafeGpuGeometry(frame(0));
+    List<CafeGpuBatch> decoration(CafeRenderer p) => geometry
+        .moving(p)
+        .where((b) => b.key.endsWith(':effects') || b.key.endsWith(':ambient'))
+        .toList();
+    final before = decoration(frame(.01));
+    expect(before, isNotEmpty);
+    c.updateCamera(c.camera.moved(.03, 0), face: false);
+    final during = decoration(frame(.04));
+    expect(during.length, before.length);
+    for (var i = 0; i < before.length; i++) {
+      expect(during[i].data, same(before[i].data));
+    }
+    final next = decoration(frame(.11));
+    expect(next.first.data, isNot(same(before.first.data)));
+    expect(
+      decoration(frame(.12, movingView: false)).first.data,
+      isNot(same(next.first.data)),
+    );
+  });
+
   test('Face pigments keep their color and receive scene lighting', () {
     final c = CafeViewController();
     addTearDown(c.dispose);

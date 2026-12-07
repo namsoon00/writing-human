@@ -132,6 +132,12 @@ class _CafeSceneState extends State<CafeScene>
         !c.travelling;
   }
 
+  bool get _acceptSceneTap =>
+      widget.interactive &&
+      !keyboard.isActive &&
+      _stick.value == null &&
+      !looking;
+
   void _configureSteeringDrag(_CafeSteeringDrag drag, Offset origin) {
     drag
       ..dragStartBehavior = DragStartBehavior.down
@@ -1156,11 +1162,24 @@ class _CafeSceneState extends State<CafeScene>
         hit != null &&
         CafeMovingEdge.withinReach(hit.position, position)) {
       final faces = CafeRenderer.movingOutlineFaces(world, action);
-      if (faces.isNotEmpty) {
-        next = CafeMovingEdge(action, hit.position, faces, hit.face);
+      final previous = _movingEdge;
+      if (previous != null &&
+          previous.action == action &&
+          previous.canReuse(camera, position, size)) {
+        next = previous;
+      } else if (faces.isNotEmpty) {
+        next = CafeMovingEdge.capture(
+          action,
+          hit.position,
+          faces,
+          hit.face,
+          camera,
+          position,
+          size,
+        );
       }
     }
-    if (next?.action != _movingEdge?.action) setState(() => _movingEdge = next);
+    if (next != _movingEdge) setState(() => _movingEdge = next);
     _movingEdgeTimer = Timer(CafeMovingEdge.interval, _sampleMovingEdge);
   }
 
@@ -1307,6 +1326,7 @@ class _CafeSceneState extends State<CafeScene>
   }
 
   bool _activateItem(String id) {
+    if (!_acceptSceneTap) return false;
     final accepted = widget.onItemActivated?.call(id) == true;
     if (accepted) _flashEdge(id);
     return accepted;
@@ -1400,6 +1420,7 @@ class _CafeSceneState extends State<CafeScene>
   }
 
   void _activate(CafeTarget target) {
+    if (!_acceptSceneTap) return;
     final c = widget.controller;
     c.effectTime = sceneTime;
     if (c.travelling || c.using) return;
@@ -1652,6 +1673,11 @@ class _CafeSceneState extends State<CafeScene>
             !c.settling;
         _scheduleMovingEdge(c.world, size);
         final movingEdge = _movingEdge;
+        final cuePlacement = movingEdge?.placement(
+          camera,
+          c.camera.position,
+          size,
+        );
         final showEdges = _showItemEdges && still && !c.using;
         if (!showEdges) _cancelEdgeWork();
         final visibleEdges = showEdges
@@ -1820,103 +1846,124 @@ class _CafeSceneState extends State<CafeScene>
                         ? '앉은 자리. 끌어 둘러보고, 책상 위 물건을 눌러 이용해요.'
                         : '창가 책상. ${widget.deskSource!.title}. ${widget.deskSource!.text}'
                   : '3인칭 카페. 왼쪽 아래를 밀거나 바닥을 눌러 걸어요. 오른쪽을 끌어 둘러봐요.',
-              child: GestureDetector(
+              child: RawGestureDetector(
                 key: const ValueKey('cafe-third-person-view'),
                 excludeFromSemantics: true,
                 behavior: HitTestBehavior.opaque,
-                onTapDown: widget.interactive && _stick.value == null
-                    ? (_) => focus.requestFocus()
-                    : null,
-                onTapUp: widget.interactive && _stick.value == null
-                    ? (details) {
-                        if (_stick.value != null) return;
-                        _stopKeys();
-                        if (c.using) return;
-                        final hit = CafeRenderer.pick(
-                          details.localPosition,
-                          camera,
-                          size,
-                          c.world,
-                          use: c.useFrame,
-                          useCamera: useCamera,
-                        );
-                        if (widget.editing) {
-                          final selected = c.world.objects[widget.placingId];
-                          if (selected != null) {
-                            final dir = CafeRenderer.ray(
+                gestures: {
+                  if (widget.interactive)
+                    _CafeSceneTap:
+                        GestureRecognizerFactoryWithHandlers<_CafeSceneTap>(
+                          _CafeSceneTap.new,
+                          (tap) {
+                            tap
+                              ..canStart = () {
+                                return _acceptSceneTap;
+                              }
+                              ..onTapDown = (_) {
+                                focus.requestFocus();
+                              }
+                              ..onTapUp = (details) {
+                                if (!_acceptSceneTap) return;
+                                _stopKeys();
+                                if (c.using) return;
+                                final hit = CafeRenderer.pick(
+                                  details.localPosition,
+                                  camera,
+                                  size,
+                                  c.world,
+                                  use: c.useFrame,
+                                  useCamera: useCamera,
+                                );
+                                if (widget.editing) {
+                                  final selected =
+                                      c.world.objects[widget.placingId];
+                                  if (selected != null) {
+                                    final dir = CafeRenderer.ray(
+                                      details.localPosition,
+                                      camera,
+                                      size,
+                                    );
+                                    final frame =
+                                        selected.kind == CafeObjectKind.frame;
+                                    final divisor = frame ? dir.z : dir.y;
+                                    if (divisor.abs() > .00001) {
+                                      final distance = frame
+                                          ? (selected.pivot.z -
+                                                    camera.position.z) /
+                                                divisor
+                                          : ((selected.kind ==
+                                                            CafeObjectKind.floor
+                                                        ? 0
+                                                        : selected.pivot.y) -
+                                                    camera.position.y) /
+                                                divisor;
+                                      if (distance > .075 && distance < 15) {
+                                        widget.onObjectPlaced?.call(
+                                          camera.position + dir * distance,
+                                        );
+                                      }
+                                    }
+                                  } else if (hit?.objectId != null) {
+                                    widget.onObjectSelected?.call(
+                                      hit!.objectId!,
+                                    );
+                                  }
+                                  return;
+                                }
+                                if (hit?.objectId != null &&
+                                    _activateItem(hit!.objectId!)) {
+                                  return;
+                                }
+                                if (c.atWindowDesk &&
+                                    hit?.objectId == 'desk.window.table') {
+                                  final id = _nearbyDeskItem(
+                                    details.localPosition,
+                                    camera,
+                                    size,
+                                  );
+                                  if (id != null) _activateItem(id);
+                                  return;
+                                }
+                                if (hit?.target != null) {
+                                  final target = hit!.target!;
+                                  _flashEdge(target);
+                                  _activate(target);
+                                } else if (hit?.floor == true) {
+                                  if (widget.onWalk != null) {
+                                    widget.onWalk!(hit!.position);
+                                  } else {
+                                    c.walkTo(hit!.position);
+                                  }
+                                }
+                              };
+                          },
+                        ),
+                  if (widget.interactive &&
+                      !widget.editing &&
+                      !c.travelling &&
+                      _stick.value == null)
+                    _CafeSceneLongPress:
+                        GestureRecognizerFactoryWithHandlers<
+                          _CafeSceneLongPress
+                        >(_CafeSceneLongPress.new, (press) {
+                          press.canStart = () => _acceptSceneTap;
+                          press.onLongPressStart = (details) {
+                            if (!_acceptSceneTap) return;
+                            final hit = CafeRenderer.pick(
                               details.localPosition,
                               camera,
                               size,
+                              c.world,
+                              use: c.useFrame,
+                              useCamera: useCamera,
                             );
-                            final frame = selected.kind == CafeObjectKind.frame;
-                            final divisor = frame ? dir.z : dir.y;
-                            if (divisor.abs() > .00001) {
-                              final distance = frame
-                                  ? (selected.pivot.z - camera.position.z) /
-                                        divisor
-                                  : ((selected.kind == CafeObjectKind.floor
-                                                ? 0
-                                                : selected.pivot.y) -
-                                            camera.position.y) /
-                                        divisor;
-                              if (distance > .075 && distance < 15) {
-                                widget.onObjectPlaced?.call(
-                                  camera.position + dir * distance,
-                                );
-                              }
+                            if (hit?.objectId != null) {
+                              widget.onObjectSelected?.call(hit!.objectId!);
                             }
-                          } else if (hit?.objectId != null) {
-                            widget.onObjectSelected?.call(hit!.objectId!);
-                          }
-                          return;
-                        }
-                        if (hit?.objectId != null &&
-                            _activateItem(hit!.objectId!)) {
-                          return;
-                        }
-                        if (c.atWindowDesk &&
-                            hit?.objectId == 'desk.window.table') {
-                          final id = _nearbyDeskItem(
-                            details.localPosition,
-                            camera,
-                            size,
-                          );
-                          if (id != null) _activateItem(id);
-                          return;
-                        }
-                        if (hit?.target != null) {
-                          final target = hit!.target!;
-                          _flashEdge(target);
-                          _activate(target);
-                        } else if (hit?.floor == true) {
-                          if (widget.onWalk != null) {
-                            widget.onWalk!(hit!.position);
-                          } else {
-                            c.walkTo(hit!.position);
-                          }
-                        }
-                      }
-                    : null,
-                onLongPressStart:
-                    widget.interactive &&
-                        !widget.editing &&
-                        !c.travelling &&
-                        _stick.value == null
-                    ? (details) {
-                        if (_stick.value != null) return;
-                        final hit = CafeRenderer.pick(
-                          details.localPosition,
-                          camera,
-                          size,
-                          c.world,
-                          use: c.useFrame,
-                          useCamera: useCamera,
-                        );
-                        if (hit?.objectId != null) {
-                          widget.onObjectSelected?.call(hit!.objectId!);
-                        }
-                      }
-                    : null,
+                          };
+                        }),
+                },
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -1939,6 +1986,7 @@ class _CafeSceneState extends State<CafeScene>
                               cacheGeometry: widget.cacheGeometry,
                               detailCulling: widget.detailCulling,
                               reducedDetail: _reducedDetail,
+                              movingView: !still && !c.using,
                               letterAtlas: letterAtlas,
                               world: c.world,
                               use: c.useFrame,
@@ -2048,23 +2096,28 @@ class _CafeSceneState extends State<CafeScene>
                 ),
               ),
             ),
-            if (movingEdge != null)
-              IgnorePointer(
-                child: Semantics(
-                  container: true,
-                  identifier: 'cafe-moving-item-edge',
-                  label: switch (movingEdge.action) {
-                    final CafeTarget target => target.label,
-                    final String id => c.world.objects[id]?.useLabel(c.space),
-                    _ => null,
-                  },
-                  child: RepaintBoundary(
-                    child: CustomPaint(
-                      key: const ValueKey('cafe-moving-item-edge'),
-                      painter: CafeMovingEdgePainter(
-                        movingEdge,
-                        camera,
-                        c.camera.position,
+            if (movingEdge != null && cuePlacement != null)
+              Positioned.fromRect(
+                rect: cuePlacement.box,
+                child: IgnorePointer(
+                  child: Transform.scale(
+                    scale: cuePlacement.scale,
+                    alignment: Alignment.topLeft,
+                    child: Semantics(
+                      container: true,
+                      identifier: 'cafe-moving-item-edge',
+                      label: switch (movingEdge.action) {
+                        final CafeTarget target => target.label,
+                        final String id => c.world.objects[id]?.useLabel(
+                          c.space,
+                        ),
+                        _ => null,
+                      },
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          key: const ValueKey('cafe-moving-item-edge'),
+                          painter: CafeMovingEdgePainter(movingEdge),
+                        ),
                       ),
                     ),
                   ),
@@ -2092,6 +2145,24 @@ class _CafeSceneState extends State<CafeScene>
       },
     ),
   );
+}
+
+// A small travel tolerance keeps a short look/steering motion from completing
+// the scene's tap gesture. A second finger landing during a walk cannot arm it.
+class _CafeSceneTap extends TapGestureRecognizer with _CafeSelectionGate {
+  _CafeSceneTap()
+    : super(preAcceptSlopTolerance: 6, postAcceptSlopTolerance: 6);
+}
+
+class _CafeSceneLongPress extends LongPressGestureRecognizer
+    with _CafeSelectionGate {}
+
+mixin _CafeSelectionGate on OneSequenceGestureRecognizer {
+  bool Function()? canStart;
+
+  @override
+  bool isPointerAllowed(PointerDownEvent event) =>
+      canStart?.call() == true && super.isPointerAllowed(event);
 }
 
 // A regular PanGestureRecognizer combines contacts and ends only when

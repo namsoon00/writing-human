@@ -43,6 +43,8 @@ class CafeGpuGeometry {
   List<CafeGpuBatch> _avatarBatches = [];
   final _ambientKeys = List<Object?>.filled(2, null);
   final _ambientBatches = List<List<CafeGpuBatch>>.filled(2, const []);
+  final _effectKeys = List<Object?>.filled(2, null);
+  final _effectBatches = List<List<CafeGpuBatch>>.filled(2, const []);
   int id(String? value) => value == null
       ? 0
       : objectIds.putIfAbsent(value, () => objectIds.length + 1);
@@ -214,6 +216,10 @@ class CafeGpuGeometry {
       );
     }
     result.addAll(_avatarBatches);
+    // Keep camera and avatar on every frame. Decorative water, weather and
+    // light meshes can reuse the same buffers during short walking intervals.
+    final effectTick = p.movingView ? (p.time * 12).floor() : null;
+    final effectTime = effectTick == null ? p.time : effectTick / 12;
     for (final room in [0, 1]) {
       final world = room == 0 ? painter.world : painter.world.linkedWorld;
       final camera = identical(p.world, world)
@@ -221,12 +227,12 @@ class CafeGpuGeometry {
           : p.world.linkedCamera(p.camera);
       if (world.courtyard) {
         final tea = p.teaFilled && p.use?.id != 'garden.cup';
-        final key = (p.time, tea, p.bellAt, p.teaAt);
+        final key = (effectTime, tea, p.bellAt, p.teaAt);
         if (_ambientKeys[room] != key) {
           _ambientKeys[room] = key;
           _ambientBatches[room] = batches(
             world.animatedFaces(
-              p.time,
+              effectTime,
               teaFilled: tea,
               bellAt: p.bellAt,
               teaAt: p.teaAt,
@@ -238,18 +244,44 @@ class CafeGpuGeometry {
         }
         result.addAll(_ambientBatches[room]);
       }
-      final faces = <CafeFace>[
-        ...world.lightFaces(camera),
-        ...world.pondLightFaces(camera, p._lightFrame.night, p.time),
-        ...world.weatherFaces(camera, p.time),
-        if (room == activeRoom && p.use != null)
-          ...world.presentedObjectFaces(
-            p.useCamera ?? p.camera,
-            p.use!,
-            thirdPerson: p.useCamera != null,
+      final effectsKey = effectTick == null
+          ? (null, p.time, camera, p._lightFrame.night)
+          : (
+              effectTick,
+              activeRoom,
+              p._lightFrame.night,
+              (camera.position.x * 3).floor(),
+              (camera.position.z * 3).floor(),
+              (camera.yaw * 4).floor(),
+            );
+      if (_effectKeys[room] != effectsKey) {
+        _effectKeys[room] = effectsKey;
+        _effectBatches[room] = batches(
+          [
+            ...world.lightFaces(camera),
+            ...world.pondLightFaces(camera, p._lightFrame.night, effectTime),
+            ...world.weatherFaces(camera, effectTime),
+          ],
+          room,
+          moving: true,
+          namespace: 'effects',
+        );
+      }
+      result.addAll(_effectBatches[room]);
+      if (room == activeRoom && p.use != null) {
+        result.addAll(
+          batches(
+            world.presentedObjectFaces(
+              p.useCamera ?? p.camera,
+              p.use!,
+              thirdPerson: p.useCamera != null,
+            ),
+            room,
+            moving: true,
+            namespace: 'use',
           ),
-      ];
-      result.addAll(batches(faces, room, moving: true, namespace: 'effects'));
+        );
+      }
     }
     return result;
   }

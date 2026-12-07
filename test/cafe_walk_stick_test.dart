@@ -279,6 +279,7 @@ void main() {
       }
 
       const front = 'test-cue-front', other = 'test-cue-side';
+      final actions = <String>[];
       prop(front, .66 * viewport.width);
       prop(other, .34 * viewport.width);
       await tester.pumpWidget(
@@ -287,7 +288,10 @@ void main() {
             controller: c,
             hardwareRendering: false,
             moment: DateTime(2026, 12, 7, 12),
-            onItemActivated: (_) => true,
+            onItemActivated: (id) {
+              actions.add(id);
+              return true;
+            },
           ),
         ),
       );
@@ -306,6 +310,15 @@ void main() {
           tester.widget<CustomPaint>(cue).painter as CafeMovingEdgePainter;
       expect(painter.edge.action, front);
       expect(painter.edge.faces.length, lessThanOrEqualTo(16));
+      final paintedSize = tester.getSize(cue);
+      expect(paintedSize.width, lessThan(viewport.width / 2));
+      await tester.pump(const Duration(milliseconds: 34));
+      expect(
+        (tester.widget<CustomPaint>(cue).painter! as CafeMovingEdgePainter)
+            .edge,
+        same(painter.edge),
+      );
+      expect(actions, isEmpty);
       expect(rest, findsNothing);
       expect((c.camera.position - start).length, greaterThan(0));
 
@@ -332,6 +345,21 @@ void main() {
       }
       expect(rest, findsOneWidget);
       expect(c.camera.position, stopped);
+      expect(actions, isEmpty);
+
+      final aim = CafeRenderer.project(
+        c.world.objects[front]!.pivot,
+        c.viewCamera,
+        viewport,
+      )!;
+      final nudge = await tester.startGesture(aim);
+      await nudge.moveBy(const Offset(8, 0));
+      await nudge.up();
+      await tester.pump();
+      expect(actions, isEmpty);
+      await tester.tapAt(aim);
+      await tester.pump();
+      expect(actions, [front]);
       await tester.pumpWidget(const SizedBox());
     },
   );

@@ -151,6 +151,7 @@ class CafeRenderer extends CustomPainter {
     this.cacheGeometry = true,
     this.detailCulling = true,
     this.reducedDetail = false,
+    this.movingView = false,
     this.viewportClip,
   });
 
@@ -204,6 +205,7 @@ class CafeRenderer extends CustomPainter {
     1,
   ]);
   final double time;
+  final bool movingView;
   final double lightTime;
   final DateTime? localTime;
   late final _lightFrame = CafeLightFrame(
@@ -1294,6 +1296,7 @@ class CafeRenderer extends CustomPainter {
       oldDelegate.cacheGeometry != cacheGeometry ||
       oldDelegate.detailCulling != detailCulling ||
       oldDelegate.reducedDetail != reducedDetail ||
+      oldDelegate.movingView != movingView ||
       oldDelegate.viewportClip != viewportClip ||
       oldDelegate.time != time ||
       oldDelegate.lightTime != lightTime ||

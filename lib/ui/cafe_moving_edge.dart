@@ -9,12 +9,65 @@ import '../cafe/cafe_world.dart';
 
 /// One nearby interaction visible from the walking camera.
 class CafeMovingEdge {
-  const CafeMovingEdge(this.action, this.point, this.faces, this.surface);
+  const CafeMovingEdge._(this.action, this.point, this.faces, this._shape);
 
   final Object action;
   final CafePoint point;
   final List<CafeFace> faces;
-  final CafeFace? surface;
+  final _MovingEdgeShape _shape;
+
+  static CafeMovingEdge? capture(
+    Object action,
+    CafePoint point,
+    List<CafeFace> faces,
+    CafeFace? surface,
+    CafeCamera camera,
+    CafePoint player,
+    Size size,
+  ) {
+    final shape = _MovingEdgeShape.capture(
+      point,
+      faces,
+      surface,
+      camera,
+      player,
+      size,
+    );
+    return shape == null ? null : CafeMovingEdge._(action, point, faces, shape);
+  }
+
+  ({Rect box, double scale})? placement(
+    CafeCamera camera,
+    CafePoint player,
+    Size size,
+  ) {
+    if (!withinReach(point, player) ||
+        camera.forward.dot(_shape.camera.forward) < .95) {
+      return null;
+    }
+    final focus = CafeRenderer.project(point, camera, size);
+    if (focus == null ||
+        !(Offset.zero & size).deflate(8).contains(focus) ||
+        avatarBounds(camera, player, size).contains(focus)) {
+      return null;
+    }
+    final scale = _shape.scaleFor(point, camera, size);
+    if (!scale.isFinite || scale < .6 || scale > 1.6) return null;
+    final topLeft = focus + (_shape.bounds.topLeft - _shape.focus) * scale;
+    return (box: topLeft & _shape.bounds.size, scale: scale);
+  }
+
+  bool canReuse(CafeCamera camera, CafePoint player, Size size) {
+    if (camera.forward.dot(_shape.camera.forward) < .985) return false;
+    final placementNow = placement(camera, player, size);
+    if (placementNow == null || (placementNow.scale - 1).abs() > .16) {
+      return false;
+    }
+    final figure = avatarBounds(camera, player, size);
+    final relative = _shape.figure.center - _shape.bounds.topLeft;
+    final predicted = placementNow.box.topLeft + relative * placementNow.scale;
+    return (figure.center - predicted).distanceSquared < 20 * 20;
+  }
 
   static const interval = Duration(milliseconds: 150);
 
@@ -75,22 +128,41 @@ class CafeMovingEdge {
   }
 }
 
-class CafeMovingEdgePainter extends CustomPainter {
-  const CafeMovingEdgePainter(this.edge, this.camera, this.player);
+class _MovingEdgeShape {
+  const _MovingEdgeShape(
+    this.camera,
+    this.bounds,
+    this.figure,
+    this.focus,
+    this.density,
+    this.path,
+  );
 
-  final CafeMovingEdge edge;
   final CafeCamera camera;
-  final CafePoint player;
+  final Rect bounds, figure;
+  final Offset focus;
+  final double density;
+  final Path path;
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (!CafeMovingEdge.withinReach(edge.point, player)) return;
-    final focus = CafeRenderer.project(edge.point, camera, size);
+  double scaleFor(CafePoint point, CafeCamera view, Size size) =>
+      CafeRenderer.focalLength(size) *
+      view.lens /
+      ((point - view.position).dot(view.forward) * density);
+
+  static _MovingEdgeShape? capture(
+    CafePoint point,
+    List<CafeFace> faces,
+    CafeFace? surface,
+    CafeCamera camera,
+    CafePoint player,
+    Size size,
+  ) {
+    final focus = CafeRenderer.project(point, camera, size);
     if (focus == null || !(Offset.zero & size).deflate(8).contains(focus)) {
-      return;
+      return null;
     }
     final figure = CafeMovingEdge.avatarBounds(camera, player, size);
-    if (figure.contains(focus)) return;
+    if (figure.contains(focus)) return null;
 
     final right = camera.right, forward = camera.forward;
     final up = right.cross(forward);
@@ -112,34 +184,32 @@ class CafeMovingEdgePainter extends CustomPainter {
       return points;
     }
 
-    var points = project(edge.faces);
+    var points = project(faces);
     var bounds = _bounds(points);
     if (bounds.width > size.width * .60 || bounds.height > size.height * .55) {
       // For a large shelf or passage, indicate the face we actually hit.
-      final surface = edge.surface;
-      if (surface == null || surface.garden) return;
+      if (surface == null || surface.garden) return null;
       points = project([surface]);
       bounds = _bounds(points);
       if (bounds.width > size.width * .68 ||
           bounds.height > size.height * .64) {
-        return;
+        return null;
       }
     }
-    if (points.length < 3 || bounds.longestSide < 5) return;
+    if (points.length < 3 || bounds.longestSide < 5) return null;
 
     final hull = _hull(points);
-    if (hull.length < 3) return;
-    canvas.save();
-    if (!figure.isEmpty) canvas.clipRect(figure, clipOp: ClipOp.difference);
-    canvas.drawPath(
-      Path()..addPolygon(hull, true),
-      Paint()
-        ..color = const Color(0xa6fff1ce)
-        ..strokeWidth = 1.45
-        ..style = PaintingStyle.stroke
-        ..strokeJoin = StrokeJoin.round,
+    if (hull.length < 3) return null;
+    bounds = bounds.inflate(3);
+    final local = -bounds.topLeft;
+    return _MovingEdgeShape(
+      camera,
+      bounds,
+      figure,
+      focus,
+      focal / (point - camera.position).dot(forward),
+      Path()..addPolygon(hull.map((point) => point + local).toList(), true),
     );
-    canvas.restore();
   }
 
   static Rect _bounds(List<Offset> points) {
@@ -183,10 +253,33 @@ class CafeMovingEdgePainter extends CustomPainter {
       ...half(points.reversed)..removeLast(),
     ];
   }
+}
+
+class CafeMovingEdgePainter extends CustomPainter {
+  const CafeMovingEdgePainter(this.edge);
+
+  final CafeMovingEdge edge;
+  static final _line = Paint()
+    ..color = const Color(0xa6fff1ce)
+    ..strokeWidth = 1.45
+    ..style = PaintingStyle.stroke
+    ..strokeJoin = StrokeJoin.round;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final shape = edge._shape;
+    canvas.save();
+    if (!shape.figure.isEmpty) {
+      canvas.clipRect(
+        shape.figure.shift(-shape.bounds.topLeft),
+        clipOp: ClipOp.difference,
+      );
+    }
+    canvas.drawPath(shape.path, _line);
+    canvas.restore();
+  }
 
   @override
   bool shouldRepaint(CafeMovingEdgePainter oldDelegate) =>
-      oldDelegate.edge != edge ||
-      oldDelegate.camera != camera ||
-      oldDelegate.player != player;
+      oldDelegate.edge != edge;
 }

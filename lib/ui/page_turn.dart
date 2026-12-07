@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/material.dart';
 import '../data/model.dart';
+import 'browser_motion_stub.dart'
+    if (dart.library.js_interop) 'browser_motion_web.dart';
 import 'paper.dart';
 
 /// Connects the paper and footer recognizers to the same turn surface.
@@ -80,7 +82,10 @@ class _PageTurnViewState extends State<PageTurnView>
   WritingStyle? outgoingStyle;
   bool outgoingCover = false, incomingCover = false;
   bool outgoingBackCover = false;
-  bool forward = true, reduced = false;
+  bool forward = true;
+  bool _frameworkReducesMotion = false;
+  bool get _reduceMotion =>
+      _frameworkReducesMotion || browserRequestsReducedMotion();
   Size? viewport;
   EdgeInsets? insets;
 
@@ -166,7 +171,7 @@ class _PageTurnViewState extends State<PageTurnView>
   }
 
   Future<void> _easeTo(double value) async {
-    if (_directDrag || reduced || !widget.style.pageMotion) {
+    if (_directDrag || _reduceMotion || !widget.style.pageMotion) {
       dragProgress.value = value;
       return;
     }
@@ -234,13 +239,13 @@ class _PageTurnViewState extends State<PageTurnView>
         !TickerMode.valuesOf(context).enabled;
     final nextViewport = MediaQuery.sizeOf(context);
     final nextInsets = MediaQuery.viewInsetsOf(context);
-    if (reduced != nextReduced ||
+    if (_frameworkReducesMotion != nextReduced ||
         viewport != nextViewport ||
         insets != nextInsets) {
       _stopImage();
       if (!_committing) _resetDrag();
     }
-    reduced = nextReduced;
+    _frameworkReducesMotion = nextReduced;
     viewport = nextViewport;
     insets = nextInsets;
   }
@@ -283,7 +288,7 @@ class _PageTurnViewState extends State<PageTurnView>
     }
     if (!moved) return;
     _stopImage();
-    if (reduced ||
+    if (_reduceMotion ||
         widget.directIncoming ||
         !widget.style.pageMotion ||
         oldWidget.page.text.length > 20000) {
@@ -408,12 +413,10 @@ class _PageTurnViewState extends State<PageTurnView>
             : math.min(constraints.maxWidth, writingSurfaceMaxWidth),
         constraints.maxHeight,
       );
+      final motion = !_reduceMotion && widget.style.pageMotion;
+      final showOutgoing = motion && _hasOutgoing;
       final revealing =
-          _preview != null &&
-          !_directDrag &&
-          dragProgress.value > 0 &&
-          !reduced &&
-          widget.style.pageMotion;
+          motion && _preview != null && !_directDrag && dragProgress.value > 0;
       final progress = dragProgress.value;
       final targetCover = _dragForward
           ? widget.nextIsCover
@@ -445,7 +448,7 @@ class _PageTurnViewState extends State<PageTurnView>
                 animation: turn,
                 child: child,
                 builder: (context, child) {
-                  final arriving = !incoming && _hasOutgoing && incomingCover;
+                  final arriving = !incoming && showOutgoing && incomingCover;
                   return CoverHinge(
                     progress: arriving
                         ? Curves.easeInOutCubic.transform(turn.value)
@@ -474,7 +477,7 @@ class _PageTurnViewState extends State<PageTurnView>
         clipBehavior: Clip.hardEdge,
         fit: StackFit.expand,
         children: [
-          if (_hasOutgoing && incomingCover) _imageTurn(),
+          if (showOutgoing && incomingCover) _imageTurn(),
           if (revealing && !targetCover) neighbour,
           clipped(
             _PaperSurface(key: surface, child: widget.child),
@@ -495,7 +498,7 @@ class _PageTurnViewState extends State<PageTurnView>
                 ),
               ),
             ),
-          if (_hasOutgoing && !incomingCover) _imageTurn(),
+          if (showOutgoing && !incomingCover) _imageTurn(),
         ],
       );
     },

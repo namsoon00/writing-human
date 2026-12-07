@@ -220,7 +220,12 @@ class CafeSkeleton {
             (cycle - stance / 2 - CafeRecordedMotion.swingTravel(side, swing)) *
             weight +
         rollTravel;
-    final lift = CafeRecordedMotion.footLift(side, cycle, swing) * .78 * weight;
+    // A small early pickup with zero slope at toe-off and heel contact.
+    final pulse = 4 * swing * (1 - swing);
+    final pickup = .009 * pulse * pulse * pulse * (1.4 - .8 * swing);
+    final lift =
+        (CafeRecordedMotion.footLift(side, cycle, swing) * .78 + pickup) *
+        weight;
     final transition = avatar.transitionSteps;
     final rest = side < 0 ? avatar.restSteps?.left : avatar.restSteps?.right;
     if (!settling && moving == 0 && rest != null) return rest;

@@ -56,7 +56,9 @@ void main() {
         expect(actor.skeleton.legs[frontSide > 0 ? 1 : 0].ankle.z, lessThan(0));
         expect(
           palmZ(frontSide) - palmZ(-frontSide),
-          inInclusiveRange(.04, .09),
+          // The fuller free-arm swing keeps the palms roughly ten centimeters
+          // apart in depth, without reaching away from the torso.
+          inInclusiveRange(.07, .11),
         );
       }
     },

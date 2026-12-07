@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -107,7 +108,50 @@ class _CafeSceneState extends State<CafeScene>
   int settledRequest = 0;
   final heldKeys = <LogicalKeyboardKey>{};
   double keySpeed = 0, keyElapsed = 0;
+  // The two drag regions have separate recognizers so the second thumb can
+  // turn the camera without changing the first thumb's movement vector.
+  final _stick = ValueNotifier<({Offset origin, Offset offset})?>(null);
+  Offset _axis = Offset.zero;
+  bool _leftLooks = false;
+  bool get _canSteer {
+    final c = widget.controller;
+    return widget.interactive &&
+        !widget.editing &&
+        widget.previewObjectId == null &&
+        c.seat == null &&
+        !c.resting &&
+        !c.using &&
+        c.heldId == null &&
+        !c.travelling;
+  }
+
+  void _steer(Offset displacement) {
+    final stick = _stick.value;
+    if (stick == null) return;
+    const travel = 30.0, dead = 5.0;
+    final offset = Offset.fromDirection(
+      displacement.direction,
+      math.min(travel, displacement.distance),
+    );
+    final strength = ((offset.distance - dead) / (travel - dead)).clamp(
+      0.0,
+      1.0,
+    );
+    _axis = Offset.fromDirection(offset.direction, strength);
+    _stick.value = (origin: stick.origin, offset: offset);
+  }
+
+  void _releaseStick() {
+    if (_stick.value == null) return;
+    _stick.value = null;
+    _axis = Offset.zero;
+    if (heldKeys.isEmpty) _stopKeys();
+    _syncCalm();
+  }
+
   void _stopKeys() {
+    _stick.value = null;
+    _axis = Offset.zero;
     heldKeys.clear();
     keyboard.stop();
     keySpeed = 0;
@@ -115,6 +159,26 @@ class _CafeSceneState extends State<CafeScene>
     if (widget.controller.walkSpeed > 0 && !widget.controller.travelling) {
       widget.controller.stopWalking(smooth: true);
     }
+  }
+
+  // Navigation can mute our ticker before its next frame. Drop input at once
+  // and settle after the widget tree has finished rebuilding.
+  void _interruptManualWalk() {
+    if (!keyboard.isActive) return;
+    heldKeys.clear();
+    _axis = Offset.zero;
+    keySpeed = keyElapsed = 0;
+    keyboard.stop();
+    final controller = widget.controller;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || keyboard.isActive) return;
+      _stick.value = null;
+      if (identical(controller, widget.controller) &&
+          !controller.travelling &&
+          controller.walkSpeed > 0) {
+        controller.stopWalking(smooth: true);
+      }
+    });
   }
 
   void _focusChanged() {
@@ -125,7 +189,7 @@ class _CafeSceneState extends State<CafeScene>
     if (!widget.interactive ||
         widget.editing ||
         !appActive ||
-        heldKeys.isEmpty ||
+        (heldKeys.isEmpty && (_stick.value == null || !_canSteer)) ||
         widget.controller.using ||
         widget.controller.heldId != null) {
       _stopKeys();
@@ -134,13 +198,15 @@ class _CafeSceneState extends State<CafeScene>
     final now = elapsed.inMicroseconds / 1000000,
         dt = (now - keyElapsed).clamp(.001, .04);
     keyElapsed = now;
-    keySpeed = math.min(CafeBody.walkSpeed, keySpeed + dt * 1.15);
+
     bool held(LogicalKeyboardKey a, [LogicalKeyboardKey? b]) =>
         heldKeys.contains(a) || (b != null && heldKeys.contains(b));
     final side =
+        _axis.dx +
         (held(LogicalKeyboardKey.keyD) ? 1.0 : 0.0) -
         (held(LogicalKeyboardKey.keyA) ? 1.0 : 0.0);
     final ahead =
+        -_axis.dy +
         (held(LogicalKeyboardKey.keyW, LogicalKeyboardKey.arrowUp)
             ? 1.0
             : 0.0) -
@@ -148,6 +214,8 @@ class _CafeSceneState extends State<CafeScene>
             ? 1.0
             : 0.0);
     final length = math.sqrt(side * side + ahead * ahead);
+    final targetSpeed = CafeBody.walkSpeed * math.min(1.0, length);
+    keySpeed += (targetSpeed - keySpeed).clamp(-dt * 3.5, dt * 1.15);
     if (length > 0) {
       if (!MediaQuery.disableAnimationsOf(context)) {
         sceneTime += dt;
@@ -238,6 +306,7 @@ class _CafeSceneState extends State<CafeScene>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (!TickerMode.valuesOf(context).enabled) _interruptManualWalk();
     _syncCalm();
   }
 
@@ -284,6 +353,7 @@ class _CafeSceneState extends State<CafeScene>
         !widget.controller.travelling &&
         !widget.controller.using &&
         heldKeys.isEmpty &&
+        _stick.value == null &&
         ((widget.controller.world.weather != CafeWeather.clear &&
                 widget.controller.space.atmosphere.weatherMotion) ||
             (widget.controller.inCourtyard &&
@@ -756,6 +826,9 @@ class _CafeSceneState extends State<CafeScene>
   @override
   void didUpdateWidget(CafeScene oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller || !_canSteer) {
+      _interruptManualWalk();
+    }
     if (oldWidget.controller != widget.controller) {
       if (_lookFrame case final frame?) {
         SchedulerBinding.instance.cancelFrameCallbackWithId(frame);
@@ -1217,6 +1290,7 @@ class _CafeSceneState extends State<CafeScene>
     }
     wallClock?.cancel();
     keyboard.dispose();
+    _stick.dispose();
     focus.removeListener(_focusChanged);
     widget.controller.removeListener(_changed);
     atlasGeneration++;
@@ -1287,11 +1361,11 @@ class _CafeSceneState extends State<CafeScene>
               if (widget.editing || c.using || c.heldId != null) return;
               if (event is KeyUpEvent) {
                 heldKeys.remove(key);
-                if (heldKeys.isEmpty) _stopKeys();
+                if (heldKeys.isEmpty && _stick.value == null) _stopKeys();
               } else if (event is KeyDownEvent &&
                   c.seat == null &&
                   !c.resting) {
-                if (heldKeys.isEmpty) {
+                if (!keyboard.isActive) {
                   c.look(0, 0);
                   keyElapsed = 0;
                   keySpeed = 0;
@@ -1489,7 +1563,7 @@ class _CafeSceneState extends State<CafeScene>
                   ? widget.deskSource == null
                         ? '앉은 자리. 끌어 둘러보고, 책상 위 물건을 눌러 이용해요.'
                         : '창가 책상. ${widget.deskSource!.title}. ${widget.deskSource!.text}'
-                  : '3인칭 카페. 끌어 둘러보고, 바닥을 눌러 걷고, 책상과 서가를 눌러 이용해요.',
+                  : '3인칭 카페. 왼쪽 아래를 밀거나 바닥을 눌러 걸어요. 오른쪽을 끌어 둘러봐요.',
               child: GestureDetector(
                 key: const ValueKey('cafe-third-person-view'),
                 excludeFromSemantics: true,
@@ -1582,12 +1656,6 @@ class _CafeSceneState extends State<CafeScene>
                         }
                       }
                     : null,
-                onPanStart: canLook ? (_) => _looking(true) : null,
-                onPanEnd: canLook ? (_) => _finishLook() : null,
-                onPanCancel: canLook ? _finishLook : null,
-                onPanUpdate: canLook
-                    ? (details) => _queueLook(details.delta)
-                    : null,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -1640,6 +1708,102 @@ class _CafeSceneState extends State<CafeScene>
                             ),
                           ),
                     ),
+                    if (canLook)
+                      GestureDetector(
+                        excludeFromSemantics: true,
+                        behavior: HitTestBehavior.opaque,
+                        onPanStart: (_) => _looking(true),
+                        onPanUpdate: (d) => _queueLook(d.delta),
+                        onPanEnd: (_) => _finishLook(),
+                        onPanCancel: _finishLook,
+                      ),
+                    if (_canSteer && size.width > 100)
+                      Positioned(
+                        left: 32,
+                        right: size.width * .5,
+                        top: size.height * .55,
+                        bottom: 0,
+                        child: GestureDetector(
+                          excludeFromSemantics: true,
+                          behavior: HitTestBehavior.opaque,
+                          dragStartBehavior: DragStartBehavior.down,
+                          onPanStart: (d) {
+                            _leftLooks = d.kind != ui.PointerDeviceKind.touch;
+                            if (_leftLooks) {
+                              _looking(true);
+                              return;
+                            }
+                            final origin =
+                                d.localPosition + Offset(32, size.height * .55);
+                            _stick.value = (
+                              origin: origin,
+                              offset: Offset.zero,
+                            );
+                            if (!keyboard.isActive) {
+                              keySpeed = keyElapsed = 0;
+                              keyboard.start();
+                            }
+                            _syncCalm();
+                          },
+                          onPanUpdate: (d) {
+                            if (_leftLooks) {
+                              _queueLook(d.delta);
+                              return;
+                            }
+                            final stick = _stick.value;
+                            if (stick != null) {
+                              _steer(
+                                d.localPosition +
+                                    Offset(32, size.height * .55) -
+                                    stick.origin,
+                              );
+                            }
+                          },
+                          onPanEnd: (_) =>
+                              _leftLooks ? _finishLook() : _releaseStick(),
+                          onPanCancel: () =>
+                              _leftLooks ? _finishLook() : _releaseStick(),
+                        ),
+                      ),
+                    if (_canSteer)
+                      IgnorePointer(
+                        child: ValueListenableBuilder(
+                          valueListenable: _stick,
+                          builder: (_, stick, _) => Stack(
+                            children: [
+                              if (stick != null)
+                                Positioned(
+                                  left: stick.origin.dx - 40,
+                                  top: stick.origin.dy - 40,
+                                  child: Container(
+                                    key: const ValueKey('cafe-walk-stick'),
+                                    width: 80,
+                                    height: 80,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: const Color(0x224e4338),
+                                      border: Border.all(
+                                        color: const Color(0xacfff5de),
+                                        width: 1.7,
+                                      ),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Transform.translate(
+                                      offset: stick.offset,
+                                      child: const DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: Color(0xd9fff4df),
+                                        ),
+                                        child: SizedBox.square(dimension: 24),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
                     if (widget.onReadDeskSource case final read?)
                       for (final edge in visibleEdges)
                         if (edge.action == 'ritual.window.today')

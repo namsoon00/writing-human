@@ -3178,7 +3178,12 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                                       ? (view.meditating
                                             ? '명상 자리 · 편하게 숨을 쉬어요.'
                                             : '잠시 머물러도 좋아요.')
-                                      : '바닥을 눌러 걷고, 끌어 둘러봐요',
+                                      : switch (Theme.of(context).platform) {
+                                          TargetPlatform.iOS ||
+                                          TargetPlatform.android =>
+                                            '왼쪽 아래를 밀어 걷고, 오른쪽을 끌어 둘러봐요',
+                                          _ => '바닥을 눌러 걷고, 끌어 둘러봐요',
+                                        },
                                   style: const TextStyle(
                                     color: Color(0xff62503f),
                                     fontSize: 14,

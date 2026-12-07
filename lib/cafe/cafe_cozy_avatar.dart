@@ -181,7 +181,12 @@ extension _CozyAvatar on CafeAvatar {
     final moving = skeleton.moving;
     final cycle = skeleton._cycle;
     final shoulderSwing = CafeRecordedMotion.wrist(cycle, s) * .12 * moving;
-    final wristSwing = CafeRecordedMotion.wrist(cycle - .032, s) * .66;
+    final freeArms = use == null;
+    final wristSwing =
+        CafeRecordedMotion.wrist(cycle - .032, s) * (freeArms ? .99 : .66);
+    final elbowLift = freeArms
+        ? .017 * CafeBody.ease((-wristSwing / .067).clamp(0.0, 1.0)) * moving
+        : 0.0;
     final swing = wristSwing * moving;
     final shoulder =
         skeleton.torsoPoint(CafePoint(s * .163, .815, shoulderSwing)) -
@@ -189,7 +194,7 @@ extension _CozyAvatar on CafeAvatar {
     var wrist = skeleton.torsoPoint(
       CafePoint(
         s * (.188 - .012 * moving),
-        .484 + (-.016 + 1.6 * wristSwing * wristSwing) * moving,
+        .484 + (-.016 + 1.6 * wristSwing * wristSwing) * moving + elbowLift,
         -.012 + swing,
       ),
     );

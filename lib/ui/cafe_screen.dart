@@ -278,8 +278,11 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         widget.saveFailed) {
       return;
     }
-    if (visit.notebook case final notebook? when view.seat != null) {
-      await widget.onResumeNotebook?.call(view.seat!, notebook);
+    if (visit.notebook case final notebook?) {
+      await widget.onResumeNotebook?.call(
+        view.seat ?? _favoriteWritingSeat,
+        notebook,
+      );
     } else if (visit.reading case final reading?) {
       await _resumeRecommendedBook(reading);
     } else if (visit.deskReader) {

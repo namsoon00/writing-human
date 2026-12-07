@@ -1378,6 +1378,7 @@ class _CafeSceneState extends State<CafeScene>
           height: 40,
           child: Semantics(
             key: ValueKey('cafe-item-action-$id'),
+            identifier: 'cafe-geometry-action-$id',
             button: true,
             label: widget.controller.world.objects[id]!.useLabel(
               widget.controller.space,

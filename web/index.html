@@ -61,6 +61,13 @@
     .paper-touch-input flutter-view [flt-semantics-identifier="writing-page-body"] textarea {
       pointer-events: none !important;
     }
+    /* Keep 3D prop actions in the accessibility tree. Physical pointers
+       belong to the scene so Safari and Chrome cannot turn a drag into a
+       DOM click on the semantic proxy. */
+    flutter-view [flt-semantics-identifier^="cafe-geometry-action-"],
+    flutter-view [flt-semantics-identifier^="cafe-geometry-action-"] * {
+      pointer-events: none !important;
+    }
   </style>
 </head>
 <body style="margin:0;background:#f8f5ef">

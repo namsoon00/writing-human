@@ -29,6 +29,25 @@ SIMULATOR_RELEASE = ROOT.parent / "writing_app-ios-simulator-release"
 BUNDLE_ID = "com.writinghuman.writingHuman"
 
 
+ONNX_PODS = (("onnxruntime-c", "3/a/a"), ("onnxruntime-objc", "8/2/b"))
+
+
+def installed_onnx_pods(lock):
+    # The clean main worktree may not have Pods yet. Other registered worktrees
+    # share this repository, but only a byte-identical installed lock qualifies.
+    registered = run("git", "worktree", "list", "--porcelain", "-z", capture=True)
+    roots = [ROOT, *(Path(row[9:]) for row in registered.split("\0")
+                     if row.startswith("worktree "))]
+    for root in dict.fromkeys(roots):
+        pods = root / "ios/Pods"
+        manifest = pods / "Manifest.lock"
+        if (manifest.is_file() and manifest.read_bytes() == lock
+                and (pods / "onnxruntime-c/onnxruntime.xcframework/Info.plist").is_file()
+                and (pods / "onnxruntime-objc/objectivec").is_dir()):
+            return pods
+    return None
+
+
 def prepare_ios(checkout, commit):
     prepare_native_hook(checkout)
     info = checkout / "ios/Runner/Info.plist"
@@ -37,11 +56,7 @@ def prepare_ios(checkout, commit):
         data["WritingHumanSourceRevision"] = commit
         info.write_bytes(plistlib.dumps(data, sort_keys=False))
     # Reuse the locked ONNX pod already installed on this Mac, if available.
-    source = ROOT / "ios"
     target = checkout / "ios"
-    manifest = source / "Pods/Manifest.lock"
-    if not manifest.is_file() or manifest.read_bytes() != (target / "Podfile.lock").read_bytes():
-        return
     target_podfile = target / "Podfile"
     podfile = target_podfile.read_text()
     if ":path => '../../locked-onnxruntime-c-" in podfile:
@@ -49,10 +64,14 @@ def prepare_ios(checkout, commit):
     runner = "target 'Runner' do\n"
     if podfile.count(runner) != 1:
         return
+    lock = (target / "Podfile.lock").read_bytes()
+    source = installed_onnx_pods(lock)
+    if source is None:
+        return
     local_pods = []
-    for name, shard in (("onnxruntime-c", "3/a/a"), ("onnxruntime-objc", "8/2/b")):
-        package = source / "Pods" / name
-        version = re.search(rf"^  - {name} \(([\d.]+)\)", manifest.read_text(), re.MULTILINE)
+    for name, shard in ONNX_PODS:
+        package = source / name
+        version = re.search(rf"^  - {name} \(([\d.]+)\)", lock.decode(), re.MULTILINE)
         if not version or not package.is_dir():
             return
         spec = Path.home() / ".cocoapods/repos/trunk/Specs" / shard / name / version[1] / f"{name}.podspec.json"

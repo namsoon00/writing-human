@@ -9,6 +9,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../cafe/cafe_camera.dart';
 import '../cafe/cafe_home.dart';
+import '../cafe/cafe_frame_budget.dart';
 import '../cafe/cafe_atmosphere.dart';
 import '../cafe/cafe_materials.dart';
 import '../cafe/cafe_object_preview.dart';
@@ -91,6 +92,7 @@ class _CafeSceneState extends State<CafeScene>
     with TickerProviderStateMixin, WidgetsBindingObserver {
   bool get _reducedDetail =>
       widget.controller.reducedDetail || cafeReducedDetail;
+  final _frameBudget = CafeFrameBudget();
   final focus = FocusNode(debugLabel: '카페 둘러보기');
   late final AnimationController travel;
   late final AnimationController useAnimation;
@@ -261,13 +263,11 @@ class _CafeSceneState extends State<CafeScene>
       _stopKeys();
       return;
     }
-    final now = elapsed.inMicroseconds / 1000000,
-        // Account for ordinary slow frames. Limit a suspension to one short
-        // step so resuming cannot jump across the room.
-        dt = (now - keyElapsed).clamp(
-          0.0,
-          .125,
-        );
+    final now = elapsed.inMicroseconds / 1000000;
+    final interval = now - keyElapsed;
+    // Account for ordinary slow frames. Limit a suspension to one short
+    // step so resuming cannot jump across the room.
+    final dt = interval.clamp(0.0, .125);
     keyElapsed = now;
     if (dt == 0) return;
 
@@ -288,6 +288,7 @@ class _CafeSceneState extends State<CafeScene>
     final length = math.sqrt(side * side + ahead * ahead);
     final targetSpeed = CafeBody.walkSpeed * math.min(1.0, length);
     if (length > 0) {
+      _frameBudget.sample(interval);
       // Integrate the ramp up to the instant it reaches the desired speed.
       final previous = keySpeed;
       final rate = targetSpeed >= previous ? 1.15 : 3.5;
@@ -323,9 +324,33 @@ class _CafeSceneState extends State<CafeScene>
   Offset? markerPoint;
   void _looking(bool value) {
     if (looking == value) return;
-    if (value) _cancelEdgeWork();
+    if (value) {
+      _cancelEdgeWork();
+      SchedulerBinding.instance.addTimingsCallback(_sampleOrbitFrames);
+    } else {
+      SchedulerBinding.instance.removeTimingsCallback(_sampleOrbitFrames);
+    }
     setState(() => looking = value);
     _syncCalm();
+  }
+
+  void _sampleOrbitFrames(List<ui.FrameTiming> timings) {
+    if (!mounted ||
+        !appActive ||
+        !looking ||
+        keyboard.isActive ||
+        travel.isAnimating) {
+      return;
+    }
+    final before = _frameBudget.economy;
+    for (final timing in timings) {
+      final cost = math.max(
+        timing.buildDuration.inMicroseconds,
+        timing.rasterDuration.inMicroseconds,
+      );
+      _frameBudget.sample(cost / 1000000);
+    }
+    if (_frameBudget.economy != before) setState(() {});
   }
 
   int? _lookFrame;
@@ -379,7 +404,11 @@ class _CafeSceneState extends State<CafeScene>
             controller.world.weather != CafeWeather.clear &&
             controller.space.atmosphere.weatherMotion;
         _scheduleAmbientFrame(
-          Duration(milliseconds: weather ? (_reducedDetail ? 90 : 45) : 180),
+          Duration(
+            milliseconds: _frameBudget.economy
+                ? (weather ? 160 : 240)
+                : (weather ? (_reducedDetail ? 90 : 45) : 180),
+          ),
         );
       });
     });
@@ -855,23 +884,61 @@ class _CafeSceneState extends State<CafeScene>
     return image;
   }
 
+  bool _entryMaterialsReady = false;
+  Timer? _materialTimer;
+
   Future<void> _loadMaterials() async {
     final images = await Future.wait([
       _paintedWood(),
       _makeSign(),
-      _paintedWood(walnut: true),
       CafeWatercolor.stone(),
+      _texture(
+        'cafe-watercolor-tree.webp',
+      ).then<ui.Image?>((image) async => image ?? await CafeWatercolor.tree()),
+      _texture('cafe-watercolor-flowers.webp').then<ui.Image?>(
+        (image) async => image ?? await CafeWatercolor.flowers(),
+      ),
+    ]);
+    if (!mounted) {
+      for (final image in images) {
+        image?.dispose();
+      }
+      return;
+    }
+    setState(() {
+      wood = images[0];
+      sign = images[1];
+      limestone = images[2];
+      tree = images[3];
+      flowers = images[4];
+      _entryMaterialsReady = true;
+    });
+    // Noninteractive previews also need their materials. The live scene
+    // starts this pass after presenting the entrance, with a time fallback.
+    _scheduleAccentMaterials(
+      Duration(milliseconds: widget.interactive ? 700 : 0),
+    );
+  }
+
+  bool _accentsStarted = false;
+  void _scheduleAccentMaterials(Duration delay) {
+    if (!_entryMaterialsReady || _accentsStarted) return;
+    _materialTimer?.cancel();
+    _materialTimer = Timer(delay, () {
+      _materialTimer = null;
+      if (!mounted || _accentsStarted) return;
+      _accentsStarted = true;
+      unawaited(_loadAccentMaterials());
+    });
+  }
+
+  Future<void> _loadAccentMaterials() async {
+    final images = await Future.wait([
+      _paintedWood(walnut: true),
       CafeWatercolor.linen(),
       CafeWatercolor.plaster(),
       CafeMaterials.artwork(),
       CafeWatercolor.gravel(),
-      _texture(
-        'cafe-watercolor-tree.webp',
-        width: 768,
-      ).then<ui.Image?>((image) async => image ?? await CafeWatercolor.tree()),
-      _texture('cafe-watercolor-flowers.webp', width: 768).then<ui.Image?>(
-        (image) async => image ?? await CafeWatercolor.flowers(),
-      ),
       _texture('cafe-art-botanical.webp', width: 1024),
       _texture('cafe-art-pond.webp', width: 1024),
       _texture('cafe-art-book.webp', width: 1024),
@@ -888,22 +955,17 @@ class _CafeSceneState extends State<CafeScene>
       return;
     }
     setState(() {
-      wood = images[0];
-      sign = images[1];
-      walnut = images[2];
-      limestone = images[3];
-      woven = images[4];
-      plaster = images[5];
-      artwork = images[6];
-      gravel = images[7];
-      tree = images[8];
-      flowers = images[9];
-      framedArt = images.skip(10).take(3).toList();
-      blossom = images[13];
-      lawn = images[14];
-      knit = images[15];
-      earth = images[16];
-      fieldstone = images[17];
+      walnut = images[0];
+      woven = images[1];
+      plaster = images[2];
+      artwork = images[3];
+      gravel = images[4];
+      framedArt = images.sublist(5, 8);
+      blossom = images[8];
+      lawn = images[9];
+      knit = images[10];
+      earth = images[11];
+      fieldstone = images[12];
     });
   }
 
@@ -1047,6 +1109,7 @@ class _CafeSceneState extends State<CafeScene>
         _scenePresented = true;
         if (welcome) _deskWelcomeShown = true;
       });
+      _scheduleAccentMaterials(const Duration(milliseconds: 120));
       if (welcome) _flashEdge(null, welcome: true);
     });
     SchedulerBinding.instance.ensureVisualUpdate();
@@ -1206,7 +1269,12 @@ class _CafeSceneState extends State<CafeScene>
         });
       }
     }
-    _movingHintTimer = Timer(CafeMovingHint.interval, _sampleMovingHint);
+    _movingHintTimer = Timer(
+      _frameBudget.economy
+          ? const Duration(milliseconds: 240)
+          : CafeMovingHint.interval,
+      _sampleMovingHint,
+    );
   }
 
   String? _movingActionLabel(Object action) {
@@ -1461,13 +1529,15 @@ class _CafeSceneState extends State<CafeScene>
     // A new destination may reset the animation at its same starting point.
     // Wait for elapsed time so that this sample keeps the incoming gait.
     if (seconds <= lastTravelTime && !travel.isCompleted) return;
-    final dt = (seconds - lastTravelTime).clamp(.001, .2);
+    final interval = seconds - lastTravelTime;
+    final dt = interval.clamp(.001, .2);
     lastTravelTime = seconds;
     if (!MediaQuery.disableAnimationsOf(context)) {
       sceneTime += dt;
       widget.controller.effectTime = sceneTime;
     }
     final frame = motion.at(seconds);
+    if (frame.walking) _frameBudget.sample(interval);
     widget.controller.advanceCamera(
       frame.camera,
       dt: dt,
@@ -1608,7 +1678,11 @@ class _CafeSceneState extends State<CafeScene>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (looking) {
+      SchedulerBinding.instance.removeTimingsCallback(_sampleOrbitFrames);
+    }
     _ambientTimer?.cancel();
+    _materialTimer?.cancel();
     if (_lookFrame case final frame?) {
       SchedulerBinding.instance.cancelFrameCallbackWithId(frame);
     }
@@ -2046,6 +2120,7 @@ class _CafeSceneState extends State<CafeScene>
                               cacheGeometry: widget.cacheGeometry,
                               detailCulling: widget.detailCulling,
                               reducedDetail: _reducedDetail,
+                              economy: _frameBudget.economy,
                               movingView: !still && !c.using,
                               letterAtlas: letterAtlas,
                               world: c.world,

@@ -173,7 +173,7 @@
     canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();lost=true;});
     // Flutter replaces this surface with its native Canvas fallback on context loss.
     const remove=list=>{for(const b of list){gl.deleteBuffer(b.buffer);gl.deleteVertexArray(b.vao);}list.length=0;};
-    const batch=(list,key,data,room,alpha,cutout)=>{
+    const batch=(list,key,data,room,alpha,cutout,detail)=>{
       let b=list.find(x=>x.key===key);
       if(!b){
         b={key,textureKey:key.split(':',1)[0],buffer:gl.createBuffer(),vao:gl.createVertexArray()};
@@ -184,7 +184,7 @@
         }
         gl.bindVertexArray(null);
       }
-      b.room=room;b.alpha=alpha;b.cutout=cutout;b.count=data.length/16;
+      b.room=room;b.alpha=alpha;b.cutout=cutout;b.detail=detail;b.count=data.length/16;
       // Stationary avatar batches keep their typed array across camera turns.
       if(b.data===data)return;
       b.data=data;
@@ -209,10 +209,10 @@
       },
       keepTextures(ids){for(const [key,t] of textures){if(!ids.includes(key)){gl.deleteTexture(t);textures.delete(key);}}},
       clear(){remove(statics);remove(dynamics);},
-      batch(key,data,room,alpha,cutout){batch(statics,key,data,room,alpha,cutout);},
+      batch(key,data,room,alpha,cutout,detail){batch(statics,key,data,room,alpha,cutout,detail);},
       begin(){for(const b of dynamics)b.count=0;},
       dynamic(key,data,room,alpha,cutout){batch(dynamics,key,data,room,alpha,cutout);},
-      draw(camera,width,height,ratio,rooms,omit,buildMs){
+      draw(camera,width,height,ratio,rooms,omit,buildMs,visibleRooms=3,economy=false){
         if(disposed||lost)return;
         const started=performance.now();
         const w=Math.max(1,Math.round(width*Math.min(ratio,1.75))),h=Math.max(1,Math.round(height*Math.min(ratio,1.75)));
@@ -237,16 +237,27 @@
         }
         gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.useProgram(program);
         const set3=(n,v)=>gl.uniform3fv(uniform[n],v);
-        set3('eye',camera.slice(0,3));set3('right',camera.slice(3,6));set3('up',camera.slice(6,9));set3('forward',camera.slice(9,12));
+        set3('eye',camera.subarray(0,3));set3('right',camera.subarray(3,6));
+        set3('up',camera.subarray(6,9));set3('forward',camera.subarray(9,12));
         gl.uniform2f(uniform.focal,camera[12],camera[13]);gl.uniform1f(uniform.omit,omit);gl.uniform1i(uniform.image,0);
-        let selected=-1;
+        let selected=-1, drawCalls=0, vertices=0;
+        const xPad=Math.hypot(camera[12],1), yPad=Math.hypot(camera[13],1);
         const draw=b=>{
-          if(!b.count)return;
+          if(!b.count || !(visibleRooms & (1<<b.room)))return;
+          if(b.detail){
+            const [cx,cy,cz,r,range]=b.detail;
+            const x=cx-camera[0],y=cy-camera[1],z=cz-camera[2];
+            if(economy && x*x+z*z>(range+r)**2)return;
+            const depth=x*camera[9]+y*camera[10]+z*camera[11];
+            if(depth < -r ||
+              Math.abs(x*camera[3]+y*camera[4]+z*camera[5])*camera[12] > depth+r*xPad ||
+              Math.abs(x*camera[6]+y*camera[7]+z*camera[8])*camera[13] > depth+r*yPad)return;
+          }
           const cfg=rooms[b.room];
           if(selected!==b.room){
             selected=b.room;gl.uniform1i(uniform.outside,cfg.outside);gl.uniform1i(uniform.mood,cfg.mood);
-            gl.uniform1i(uniform.lampCount,cfg.lamps.length/4);if(cfg.lamps.length)gl.uniform4fv(uniform.lamps,new Float32Array(cfg.lamps));
-            gl.uniform1i(uniform.wallCount,cfg.walls.length/4);if(cfg.walls.length)gl.uniform4fv(uniform.walls,new Float32Array(cfg.walls));
+            gl.uniform1i(uniform.lampCount,cfg.lamps.length/4);if(cfg.lamps.length)gl.uniform4fv(uniform.lamps,cfg.packedLamps??=new Float32Array(cfg.lamps));
+            gl.uniform1i(uniform.wallCount,cfg.walls.length/4);if(cfg.walls.length)gl.uniform4fv(uniform.walls,cfg.packedWalls??=new Float32Array(cfg.walls));
             set3('tint',cfg.tint);set3('daylight',cfg.daylight);
             gl.uniform2fv(uniform.windowZ,cfg.windowZ);
             gl.uniform1f(uniform.windowBreeze,cfg.windowBreeze);
@@ -259,16 +270,24 @@
           gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex||null);
           gl.uniform1i(uniform.textured,!!tex);gl.uniform1i(uniform.cutout,b.cutout);
           gl.bindVertexArray(b.vao);gl.drawArrays(gl.TRIANGLES,0,b.count);
+          drawCalls++;vertices+=b.count;
         };
-        const all=[...statics,...dynamics];
         gl.disable(gl.BLEND);gl.depthMask(true);
-        for(const b of all)if(!b.alpha)draw(b);
+        for(const b of statics)if(!b.alpha)draw(b);
+        for(const b of dynamics)if(!b.alpha)draw(b);
         gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-        for(const b of all)if(b.alpha)draw(b);
+        for(const b of statics)if(b.alpha)draw(b);
+        for(const b of dynamics)if(b.alpha)draw(b);
         gl.depthMask(true);gl.bindVertexArray(null);
         canvas.dataset.cafeRenderer='webgl2';canvas.dataset.cafeFrame=String(++frameNumber);
         canvas.dataset.cafeSubmitMs=(performance.now()-started).toFixed(2);
         canvas.dataset.cafeBuildMs=Number(buildMs).toFixed(2);
+        if(frameNumber===1 || frameNumber%30===0){
+          canvas.dataset.cafeDrawCalls=String(drawCalls);
+          canvas.dataset.cafeVertices=String(vertices);
+          canvas.dataset.cafeRooms=String(visibleRooms);
+          canvas.dataset.cafeQuality=economy?'economy':'normal';
+        }
         // Reading GL errors may synchronize the driver. Sample for diagnostics.
         if(frameNumber===1 || frameNumber%120===0){
           const error=gl.getError();if(error!==gl.NO_ERROR)canvas.dataset.cafeGlError=String(error);

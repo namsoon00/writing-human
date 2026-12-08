@@ -120,6 +120,9 @@ double _softBoom(
   // over a low bench that is already safely below the ascending camera.
   const verticalClearance = .16;
   final r = block.bounds;
+  if (delta.y >= 0 && start.y >= block.height + .08 + verticalClearance) {
+    return limit;
+  }
   for (var d = step; d < limit + step; d += step) {
     final height = start.y + delta.y * d - block.height - .08;
     if (height >= verticalClearance) continue;
@@ -210,16 +213,17 @@ CafeCamera cafeChaseCamera(
   // Either room can contain the observer while the actor passes the door.
   // Use the same nearby geometry on both sides of that change of coordinates.
   List<_CameraBlock> nearby(CafeWorld room, CafePoint origin) {
+    final margin = standingInYard ? reach + _yardClearance : reach;
     final start = Offset(origin.x, origin.z);
-    return _blocks(room)
-        .where(
-          (block) =>
-              block.bounds
-                  .inflate(standingInYard ? reach + _yardClearance : reach)
-                  .contains(start) &&
-              !block.bounds.contains(start),
-        )
-        .toList();
+    return [
+      for (final block in _blocks(room))
+        if (origin.x >= block.bounds.left - margin &&
+            origin.x < block.bounds.right + margin &&
+            origin.z >= block.bounds.top - margin &&
+            origin.z < block.bounds.bottom + margin &&
+            !block.bounds.contains(start))
+          block,
+    ];
   }
 
   final obstacles = nearby(world, focus);

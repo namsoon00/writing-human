@@ -1,45 +1,59 @@
 part of 'cafe_world.dart';
 
+final _yardWeatherAnchors = (() {
+  final random = math.Random(612);
+  final region = CafeYard.bounds.deflate(.25);
+  return [
+    for (var i = 0; i < 240; i++)
+      (
+        x: region.left + random.nextDouble() * region.width,
+        z: region.top + random.nextDouble() * region.height,
+        phase: random.nextDouble() * math.pi * 2,
+      ),
+  ];
+})();
+
 /// Weather belongs to the yard, including when seen through the cafe bay.
 extension CafeSeasons on CafeWorld {
   CafeWeather get weather =>
       space.atmosphere.weather ??
       (space.home.mood == 2 ? CafeWeather.rain : CafeWeather.clear);
 
-  Iterable<CafeFace> weatherFaces(CafeCamera camera, double seconds) sync* {
+  Iterable<CafeFace> weatherFaces(
+    CafeCamera camera,
+    double seconds, {
+    bool sparse = false,
+  }) sync* {
     if (weather == CafeWeather.clear) return;
     final time = space.atmosphere.weatherMotion ? seconds : 0.0;
     if (!courtyard) {
       if (weather == CafeWeather.rain) yield* _rainWindowFaces(camera, time);
       return;
     }
-    final random = math.Random(612);
     final region = walkBounds.deflate(.25);
+    final eye = camera.position, right = camera.right, up = camera.up;
+    final speed = weather == CafeWeather.rain
+        ? 2.4
+        : weather == CafeWeather.snow
+        ? .30
+        : .16;
     final count = switch (weather) {
       CafeWeather.rain => 240,
       CafeWeather.snow => 180,
       _ => 55,
     };
     for (var i = 0; i < count; i++) {
-      var x = region.left + random.nextDouble() * region.width;
-      var z = region.top + random.nextDouble() * region.height;
-      final phase = random.nextDouble() * math.pi * 2;
+      var (:x, :z, :phase) = _yardWeatherAnchors[i];
       if (weather == CafeWeather.autumn && i < 18) {
         x = -3.4 + (i % 6) * 1.3;
         z = -.4 - (i ~/ 6) * 2.4;
       }
+      // Keep anchors shared when switching detail.
+      if (sparse && i.isOdd) continue;
       // The roof keeps the veranda dry. World anchors never follow the camera.
       if (z > 1.9 && x.abs() < 4.7) continue;
-      if ((Offset(x, z) - Offset(camera.position.x, camera.position.z))
-              .distance >
-          13) {
-        continue;
-      }
-      final speed = weather == CafeWeather.rain
-          ? 2.4
-          : weather == CafeWeather.snow
-          ? .30
-          : .16;
+      final dx = x - eye.x, dz = z - eye.z;
+      if (dx * dx + dz * dz > 13 * 13) continue;
       final y = .04 + (phase * .5 - time * speed) % 4.1;
       final p = CafePoint(
         x +
@@ -50,7 +64,7 @@ extension CafeSeasons on CafeWorld {
         z,
       );
       if (weather == CafeWeather.rain) {
-        final side = camera.right * .003;
+        final side = right * .003;
         final end = p + const CafePoint(.018, .16, 0);
         yield CafeFace(
           [p - side, p + side, end + side, end - side],
@@ -64,8 +78,8 @@ extension CafeSeasons on CafeWorld {
           [
             for (var n = 0; n < 6; n++)
               p +
-                  camera.right * (math.cos(n * math.pi / 3) * r) +
-                  camera.up * (math.sin(n * math.pi / 3) * r),
+                  right * (math.cos(n * math.pi / 3) * r) +
+                  up * (math.sin(n * math.pi / 3) * r),
           ],
           const Color(0xe6fffaf1),
           unlit: true,
@@ -76,6 +90,7 @@ extension CafeSeasons on CafeWorld {
       }
     }
     if (weather == CafeWeather.rain) {
+      if (sparse && (CafeLayout.pond - eye).length > 9) return;
       // A few pond ripples; no mirror or screen-wide blur pass.
       for (var i = 0; i < 5; i++) {
         final phase = (time * .55 + i * .21) % 1;

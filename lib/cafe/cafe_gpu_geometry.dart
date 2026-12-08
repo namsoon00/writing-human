@@ -7,11 +7,33 @@ class CafeGpuBatch {
   final String key;
   final int room;
   final bool alpha, cutout;
+  double detailRange = 0;
+  late final List<double> detailBounds = _bounds();
   static const _stride = 16;
   Float32List _buffer = Float32List(0);
   int _length = 0;
   List<double> get values => data;
   late final Float32List data = Float32List.sublistView(_buffer, 0, _length);
+
+  List<double> _bounds() {
+    var x = double.infinity, y = x, z = x;
+    var xx = -x, yy = -y, zz = -z;
+    for (var i = 0; i < data.length; i += _stride) {
+      x = math.min(x, data[i]);
+      y = math.min(y, data[i + 1]);
+      z = math.min(z, data[i + 2]);
+      xx = math.max(xx, data[i]);
+      yy = math.max(yy, data[i + 1]);
+      zz = math.max(zz, data[i + 2]);
+    }
+    return [
+      (x + xx) / 2,
+      (y + yy) / 2,
+      (z + zz) / 2,
+      CafePoint(xx - x, yy - y, zz - z).length / 2,
+      detailRange,
+    ];
+  }
 
   void _appendFace(Float32List vertices, int length) {
     final end = _length + (length - 2) * 3 * _stride;
@@ -180,29 +202,73 @@ class CafeGpuGeometry {
     return groups.values.toList();
   }
 
-  List<CafeGpuBatch> staticBatches() => [
+  List<CafeGpuBatch> staticBatches() {
+    final result = <CafeGpuBatch>[];
     for (final (room, world) in [
       (0, painter.world),
       (1, painter.world.linkedWorld),
-    ]) ...[
-      ...batches(world.faces, room),
-      ...batches(
-        world.plantFaces(
-          painter.camera,
-          perspectiveTexture: true,
-          fixedPlanes: true,
-        ),
-        room,
-        // Keep the painted canopies visible during a trunk/flower watering action.
-        moving: true,
-        namespace: 'plants',
-      ),
-    ],
-  ];
+    ]) {
+      final base = <CafeFace>[];
+      final detail = <(int, int, bool), List<CafeFace>>{};
+      void include(
+        CafeFace face, {
+        bool decoration = false,
+        bool grass = false,
+      }) {
+        if (!decoration) {
+          base.add(face);
+          return;
+        }
+        final center = face.center;
+        (detail[((center.x / 5).floor(), (center.z / 5).floor(), grass)] ??= [])
+            .add(face);
+      }
+
+      for (final face in world.faces) {
+        final grass = world.courtyard && face.part == 'yard.grass.blade';
+        include(face, decoration: grass, grass: grass);
+      }
+      result.addAll(batches(base, room));
+      base.clear();
+      for (final face in world.plantFaces(
+        painter.camera,
+        perspectiveTexture: true,
+        fixedPlanes: true,
+      )) {
+        include(
+          face,
+          decoration: world.courtyard && face.surface == CafeSurface.flowers,
+        );
+      }
+      // Foliage remains visible when the underlying object is held or watered.
+      result.addAll(batches(base, room, moving: true, namespace: 'plants'));
+      for (final entry in detail.entries) {
+        final (x, z, grass) = entry.key;
+        final zone = batches(
+          entry.value,
+          room,
+          moving: !grass,
+          namespace: '${grass ? 'grass' : 'flowers'}:$x:$z',
+        );
+        for (final batch in zone) {
+          batch.detailRange = grass ? 6.5 : 12;
+        }
+        result.addAll(zone);
+      }
+    }
+    return result;
+  }
+
+  int visibleRooms(CafeRenderer p, Size size) => p.linkedRoomVisible(size)
+      ? 3
+      : identical(p.world, painter.world)
+      ? 1
+      : 2;
+
   CafeCamera cameraFor(CafeRenderer p) => identical(p.world, painter.world)
       ? p.camera
       : p.world.linkedCamera(p.camera);
-  List<CafeGpuBatch> moving(CafeRenderer p) {
+  List<CafeGpuBatch> moving(CafeRenderer p, {int visibleRooms = 3}) {
     final result = <CafeGpuBatch>[];
     final activeRoom = identical(p.world, painter.world) ? 0 : 1;
     if (!identical(_avatarFaces, p.avatar) || _avatarRoom != activeRoom) {
@@ -218,10 +284,17 @@ class CafeGpuGeometry {
     result.addAll(_avatarBatches);
     // Keep camera and avatar on every frame. Decorative water, weather and
     // light meshes can reuse the same buffers during short walking intervals.
-    final effectRate = p.reducedDetail ? 8 : 12;
-    final effectTick = p.movingView ? (p.time * effectRate).floor() : null;
+    final effectRate = p.economy
+        ? 5
+        : p.reducedDetail
+        ? 8
+        : 12;
+    final effectTick = p.movingView || p.economy
+        ? (p.time * effectRate).floor()
+        : null;
     final effectTime = effectTick == null ? p.time : effectTick / effectRate;
     for (final room in [0, 1]) {
+      if (visibleRooms & (1 << room) == 0) continue;
       final world = room == 0 ? painter.world : painter.world.linkedWorld;
       final camera = identical(p.world, world)
           ? p.camera
@@ -262,7 +335,7 @@ class CafeGpuGeometry {
           [
             ...world.lightFaces(camera),
             ...world.pondLightFaces(camera, p._lightFrame.night, effectTime),
-            ...world.weatherFaces(camera, effectTime),
+            ...world.weatherFaces(camera, effectTime, sparse: p.economy),
           ],
           room,
           moving: true,
@@ -288,6 +361,36 @@ class CafeGpuGeometry {
     return result;
   }
 
+  late final _lamps = [
+    for (final (room, world) in [
+      (0, painter.world),
+      (1, painter.world.linkedWorld),
+    ])
+      (
+        pendants: _packedLights(
+          room,
+          world.pendantLights,
+          world.pendantGains,
+          32,
+        ),
+        walls: _packedLights(room, world.wallLights, world.wallGains, 12),
+      ),
+  ];
+
+  List<double> _packedLights(
+    int room,
+    List<CafePoint> points,
+    List<double> gains,
+    int limit,
+  ) {
+    final result = <double>[];
+    for (var i = 0; i < math.min(points.length, limit); i++) {
+      final point = transform(points[i], room);
+      result.addAll([point.x, point.y, point.z, gains[i]]);
+    }
+    return result;
+  }
+
   List<Map<String, Object>> rooms(CafeRenderer p) => [
     for (var room = 0; room < 2; room++) _room(p, room),
   ];
@@ -299,15 +402,6 @@ class CafeGpuGeometry {
       room,
       normal: true,
     );
-    List<double> lamps(List<CafePoint> points, List<double> gains, int limit) =>
-        [
-          for (var i = 0; i < math.min(points.length, limit); i++) ...[
-            transform(points[i], room).x,
-            transform(points[i], room).y,
-            transform(points[i], room).z,
-            gains[i],
-          ],
-        ];
     List<double> rgb(Color color) => [color.r, color.g, color.b];
     final skyWorld = p.world.courtyard ? p.world : p.world.linkedWorld;
     final skyCamera = p.world.courtyard
@@ -317,8 +411,8 @@ class CafeGpuGeometry {
       'outside': world.courtyard,
       'mood': world.space.home.mood,
       'night': p._lightFrame.night,
-      'lamps': lamps(world.pendantLights, world.pendantGains, 32),
-      'walls': lamps(world.wallLights, world.wallGains, 12),
+      'lamps': _lamps[room].pendants,
+      'walls': _lamps[room].walls,
       'tint': [t.x, t.y, t.z],
       'daylight': [daylight.x, daylight.y, daylight.z],
       'windowZ': room == 0 ? [0.0, 1.0] : [-1.0, 0.0],

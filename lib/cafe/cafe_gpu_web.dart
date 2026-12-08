@@ -31,6 +31,7 @@ extension type _Gpu(JSObject _) implements JSObject {
     JSNumber room,
     JSBoolean alpha,
     JSBoolean cutout,
+    JSAny? detail,
   );
   external void begin();
   external void dynamic(
@@ -48,6 +49,8 @@ extension type _Gpu(JSObject _) implements JSObject {
     JSAny? rooms,
     JSNumber omit,
     JSNumber buildMs,
+    JSNumber visibleRooms,
+    JSBoolean economy,
   );
   external void dispose();
 }
@@ -67,6 +70,7 @@ class _SurfaceState extends State<_Surface> {
   _Gpu? gpu;
   CafeGpuGeometry? geometry;
   CafeWorld? world;
+  (int, int)? staticRevision;
   List<ui.Image?> textures = [];
   final _batchData = Expando<JSFloat32Array>();
   final uploaded = <ui.Image>{};
@@ -103,14 +107,21 @@ class _SurfaceState extends State<_Surface> {
   Future<void> sync() async {
     if (!mounted || gpu == null || failed || size.isEmpty || busy) return;
     final p = widget.painter, images = imageList(p);
+    final anchor = world != null && world!.linkedWorld == p.world
+        ? world!
+        : p.world;
+    final revision = (anchor.faces.revision, anchor.linkedWorld.faces.revision);
     bool latest() {
       final current = widget.painter;
       return (current.world == p.world ||
               current.world == p.world.linkedWorld) &&
+          anchor.faces.revision == revision.$1 &&
+          anchor.linkedWorld.faces.revision == revision.$2 &&
           listEquals(imageList(current), images);
     }
 
-    if ((world != p.world && world?.linkedWorld != p.world) ||
+    if (world != anchor ||
+        staticRevision != revision ||
         !listEquals(images, textures)) {
       busy = true;
       final g = CafeGpuGeometry(p);
@@ -160,11 +171,16 @@ class _SurfaceState extends State<_Surface> {
               b.room.toJS,
               b.alpha.toJS,
               b.cutout.toJS,
+              b.detailRange > 0 ? b.detailBounds.jsify() : null,
             );
           }
           gpu!.keepTextures(pending.map(g.imageId).toList().jsify());
           uploaded.retainAll(pending);
           world = p.world;
+          staticRevision = (
+            p.world.faces.revision,
+            p.world.linkedWorld.faces.revision,
+          );
           textures = images;
           geometry = g;
           if (!ready) setState(() => ready = true);
@@ -187,8 +203,9 @@ class _SurfaceState extends State<_Surface> {
     if (!ready || gpu == null || geometry == null || !mounted || failed) return;
     final watch = Stopwatch()..start();
     final p = widget.painter, g = geometry!, camera = g.cameraFor(p);
+    final rooms = g.visibleRooms(p, size);
     gpu!.begin();
-    for (final b in g.moving(p)) {
+    for (final b in g.moving(p, visibleRooms: rooms)) {
       gpu!.dynamic(
         b.key.toJS,
         _batchData[b] ??= b.data.toJS,
@@ -219,12 +236,17 @@ class _SurfaceState extends State<_Surface> {
       size.width.toJS,
       size.height.toJS,
       (p.reducedDetail
-              ? math.min(MediaQuery.devicePixelRatioOf(context), 1.15)
+              ? math.min(
+                  MediaQuery.devicePixelRatioOf(context),
+                  p.economy ? .95 : 1.15,
+                )
               : MediaQuery.devicePixelRatioOf(context))
           .toJS,
       g.rooms(p).jsify(),
       g.id(p.use?.id).toJS,
       (watch.elapsedMicroseconds / 1000).toJS,
+      rooms.toJS,
+      p.economy.toJS,
     );
     p.onPresented?.call();
   }

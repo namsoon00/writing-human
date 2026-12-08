@@ -318,13 +318,13 @@ List<_SceneFace> _sceneTriangles(Iterable<CafeFace> source) {
 
 class _SceneMesh {
   _SceneMesh(
-    List<CafeFace> source, {
+    this.originals, {
     Set<String> omit = const {},
     this.omitGrass = false,
-  }) : originals = List.of(source),
+  }) : revision = originals.revision,
        omitted = Set.unmodifiable(omit) {
     final layers = <int, List<CafeFace>>{};
-    for (final face in source) {
+    for (final face in originals) {
       // Reduced detail always uses the painted plants. At full detail the
       // same tree retains both near and distant solids as the camera moves.
       if (omitted.contains(face.objectId) ||
@@ -341,22 +341,19 @@ class _SceneMesh {
       roots[entry.key] = _sceneTree(_sceneTriangles(entry.value));
     }
   }
-  final List<CafeFace> originals, portals = [];
+  final CafeFaces originals;
+  final int revision;
+  final List<CafeFace> portals = [];
   final bool omitGrass;
   final Set<String> omitted;
   final roots = <int, _SceneNode?>{};
   Object? orderKey;
   List<CafeFace>? order;
-  bool matches(List<CafeFace> source, Set<String> exclude) {
-    if (exclude.length != omitted.length || !omitted.containsAll(exclude)) {
-      return false;
-    }
-    if (source.length != originals.length) return false;
-    for (var i = 0; i < source.length; i++) {
-      if (!identical(source[i], originals[i])) return false;
-    }
-    return true;
-  }
+  bool matches(CafeFaces source, Set<String> exclude) =>
+      identical(source, originals) &&
+      source.revision == revision &&
+      exclude.length == omitted.length &&
+      omitted.containsAll(exclude);
 
   List<CafeFace> ordered(
     CafeCamera camera,

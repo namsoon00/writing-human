@@ -1,12 +1,74 @@
 import 'dart:math' as math;
+import 'dart:ui' show Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
+import 'package:writing_human/cafe/cafe_frame_budget.dart';
 import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_view_controller.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/cafe/cafe_world.dart';
 
 void main() {
+  test('Sustained work reduces scenery and steady frames restore detail', () {
+    final budget = CafeFrameBudget();
+    budget.sample(.35);
+    expect(budget.economy, isFalse);
+    for (var i = 0; i < 9; i++) {
+      budget.sample(.12);
+    }
+    expect(budget.economy, isTrue);
+    for (var i = 0; i < 200; i++) {
+      budget.sample(.026);
+    }
+    expect(budget.economy, isTrue);
+    for (var i = 0; i < 140; i++) {
+      budget.sample(.026);
+    }
+    expect(budget.economy, isFalse);
+  });
+
+  test('A turn out of view skips the linked room and its animated water', () {
+    final world = CafeWorld();
+    const size = Size(390, 844);
+    CafeRenderer frame(double yaw) => CafeRenderer(
+      world: world,
+      camera: CafeCamera(position: const CafePoint(-1, 1.62, 0), yaw: yaw),
+    );
+    final kitchen = frame(math.pi / 2);
+    final window = frame(-math.pi / 2);
+    final geometry = CafeGpuGeometry(kitchen);
+    final mask = geometry.visibleRooms(kitchen, size);
+    expect(mask, 1);
+    expect(
+      geometry.moving(kitchen, visibleRooms: mask).every((b) => b.room == 0),
+      isTrue,
+    );
+    expect(geometry.visibleRooms(window, size), 3);
+    expect(geometry.moving(window).any((b) => b.room == 1), isTrue);
+    final crossing = CafeRenderer(
+      world: world,
+      camera: const CafeCamera(
+        position: CafePoint(-4.6, 1.62, 0),
+        yaw: math.pi / 2,
+      ),
+    );
+    expect(geometry.visibleRooms(crossing, size), 3);
+  });
+
+  test('Yard grass is grouped by position apart from structural geometry', () {
+    final room = CafeWorld(courtyard: true);
+    final batches = CafeGpuGeometry(
+      CafeRenderer(world: room, camera: CafeCamera.courtyardEntrance),
+    ).staticBatches();
+    final grass = batches.where((b) => b.key.contains(':grass:'));
+    expect(grass.length, greaterThan(4));
+    for (final chunk in grass) {
+      expect(chunk.detailBounds[3], lessThan(4));
+      expect(chunk.detailRange, greaterThan(0));
+    }
+    expect(batches.where((b) => b.detailRange == 0), isNotEmpty);
+  });
+
   test('Orbit reuses stationary avatar buffers but walking updates them', () {
     final c = CafeViewController();
     addTearDown(c.dispose);

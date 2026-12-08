@@ -11,7 +11,8 @@ bool _isPickable(CafeFace face) =>
         face.surface == CafeSurface.water);
 
 class _CafePickIndex {
-  _CafePickIndex(this.length);
+  _CafePickIndex(this.length, this.revision);
+  final int revision;
 
   final int length;
   final _buckets = <(int, int, int), _CafePickBucket>{};

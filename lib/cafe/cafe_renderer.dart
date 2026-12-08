@@ -151,6 +151,7 @@ class CafeRenderer extends CustomPainter {
     this.cacheGeometry = true,
     this.detailCulling = true,
     this.reducedDetail = false,
+    this.economy = false,
     this.movingView = false,
     this.viewportClip,
   });
@@ -181,7 +182,7 @@ class CafeRenderer extends CustomPainter {
   final bool allowPortal;
   final bool cacheGeometry;
   final bool detailCulling;
-  final bool reducedDetail;
+  final bool reducedDetail, economy;
   final ui.Image? blossom, lawn;
   final Rect? viewportClip;
   final void Function(CafeRenderTiming)? onTiming;
@@ -289,12 +290,66 @@ class CafeRenderer extends CustomPainter {
     return observerSide * actorSide < -1e-7;
   }
 
+  static final _openings = Expando<({int revision, _SceneBounds? bounds})>();
+
+  /// Check the view of every open window and doorway conservatively. A chase
+  /// camera across the threshold still needs geometry from both rooms.
+  bool linkedRoomVisible(Size size) {
+    if (!allowPortal || size.isEmpty) return false;
+    if (world.doorDistance(camera.position) >= 0 ||
+        world.doorWithinReach(camera.position, 1.2)) {
+      return true;
+    }
+    var opening = _openings[world];
+    if (opening?.revision != world.faces.revision) {
+      CafePoint? low, high;
+      for (final face in world.faces) {
+        if (!face.garden) continue;
+        for (final p in face.points) {
+          low = low == null
+              ? p
+              : CafePoint(
+                  math.min(low.x, p.x),
+                  math.min(low.y, p.y),
+                  math.min(low.z, p.z),
+                );
+          high = high == null
+              ? p
+              : CafePoint(
+                  math.max(high.x, p.x),
+                  math.max(high.y, p.y),
+                  math.max(high.z, p.z),
+                );
+        }
+      }
+      opening = (
+        revision: world.faces.revision,
+        bounds: low == null ? null : _SceneBounds(low, high!),
+      );
+      _openings[world] = opening;
+    }
+    final focal = focalLength(size) * camera.lens;
+    final forward = camera.forward, eye = camera.position;
+    _FacePlane plane(CafePoint n) => _FacePlane(n, n.dot(eye));
+    return opening!.bounds?.visible([
+          plane(forward),
+          plane(camera.right * focal + forward * (size.width / 2 + 2)),
+          plane(camera.right * -focal + forward * (size.width / 2 + 2)),
+          plane(camera.up * focal + forward * (size.height / 2 + 2)),
+          plane(camera.up * -focal + forward * (size.height / 2 + 2)),
+        ]) ??
+        false;
+  }
+
   static _CafePickIndex _pickIndex(CafeWorld world) {
     final previous = _pickIndexes[world];
-    if (previous != null && previous.length == world.faces.length) {
+    if (previous != null && previous.revision == world.faces.revision) {
       return previous;
     }
-    return _pickIndexes[world] = _CafePickIndex(world.faces.length);
+    return _pickIndexes[world] = _CafePickIndex(
+      world.faces.length,
+      world.faces.revision,
+    );
   }
 
   /// Warm a cold room without building its entire picking index on a walk.
@@ -674,10 +729,12 @@ class CafeRenderer extends CustomPainter {
 
   List<CafeFace> _effects() {
     final tea = teaFilled && use?.id != 'garden.cup';
-    final limited = reducedDetail && movingView;
-    final tick = (time * 8).floor();
+    final limited = (reducedDetail && movingView) || economy;
+    final rate = economy ? 5 : 8;
+    final tick = (time * rate).floor();
     final key = (
       tick,
+      rate,
       _lightFrame.night,
       tea,
       bellAt,
@@ -690,9 +747,9 @@ class CafeRenderer extends CustomPainter {
     );
     final previous = limited ? _walkingEffects[world] : null;
     if (previous?.key == key) return previous!.faces;
-    final moment = limited ? tick / 8 : time;
+    final moment = limited ? tick / rate : time;
     final faces = [
-      ...world.weatherFaces(camera, moment),
+      ...world.weatherFaces(camera, moment, sparse: economy),
       ...world.lightFaces(camera),
       ...world.pondLightFaces(camera, _lightFrame.night, moment),
       ...world.animatedFaces(
@@ -782,6 +839,11 @@ class CafeRenderer extends CustomPainter {
     final topSlope = (size.height / 2 - clip.top + 2) / focal;
     final bottomSlope = (clip.bottom - size.height / 2 + 2) / focal;
     bool plantInView(CafePlant plant) {
+      if (economy && plant.surface == CafeSurface.flowers) {
+        final dx = plant.base.x - camera.position.x;
+        final dz = plant.base.z - camera.position.z;
+        if (dx * dx + dz * dz > 12 * 12) return false;
+      }
       final middle = toView(plant.base + CafePoint(0, plant.height / 2, 0));
       // The cards face the camera. Their height affects projected depth only
       // when looking up or down. Leave room for the loading silhouettes.
@@ -852,6 +914,7 @@ class CafeRenderer extends CustomPainter {
       useCamera?.pitch,
       world.courtyard || world.space.home.mood == 2 ? time : 0.0,
       world.courtyard ? _lightFrame.night : 0.0,
+      economy,
       teaFilled,
       bellAt,
       teaAt,
@@ -1225,6 +1288,8 @@ class CafeRenderer extends CustomPainter {
         cacheGeometry: cacheGeometry,
         detailCulling: detailCulling,
         reducedDetail: reducedDetail,
+        economy: economy,
+        movingView: movingView,
         viewportClip: cacheGeometry ? portal.getBounds().intersect(clip) : null,
         letterAtlas: letterAtlas,
         camera: world.linkedCamera(camera),
@@ -1331,6 +1396,7 @@ class CafeRenderer extends CustomPainter {
       oldDelegate.cacheGeometry != cacheGeometry ||
       oldDelegate.detailCulling != detailCulling ||
       oldDelegate.reducedDetail != reducedDetail ||
+      oldDelegate.economy != economy ||
       oldDelegate.movingView != movingView ||
       oldDelegate.viewportClip != viewportClip ||
       oldDelegate.time != time ||

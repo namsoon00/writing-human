@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -25,6 +26,43 @@ part 'cafe_items.dart';
 part 'cafe_use.dart';
 part 'cafe_home_geometry.dart';
 part 'cafe_seasons.dart';
+
+/// Geometry edits invalidate renderer and picking caches in constant time.
+final class CafeFaces extends ListBase<CafeFace> {
+  final _items = <CafeFace?>[];
+  int _revision = 0;
+  int get revision => _revision;
+
+  @override
+  int get length => _items.length;
+  @override
+  set length(int value) {
+    if (value == _items.length) return;
+    _items.length = value;
+    _revision++;
+  }
+
+  @override
+  CafeFace operator [](int index) => _items[index]!;
+  @override
+  void operator []=(int index, CafeFace value) {
+    if (identical(_items[index], value)) return;
+    _items[index] = value;
+    _revision++;
+  }
+
+  @override
+  void add(CafeFace element) {
+    _items.add(element);
+    _revision++;
+  }
+
+  @override
+  void addAll(Iterable<CafeFace> iterable) {
+    _items.addAll(iterable);
+    _revision++;
+  }
+}
 
 enum CafeSurface {
   plain,
@@ -253,7 +291,7 @@ class CafeWorld {
   final bool courtyard;
   Iterable<CafeTarget> get targets =>
       CafeTarget.values.where((t) => t.inCourtyard == courtyard);
-  final List<CafeFace> faces = [];
+  final faces = CafeFaces();
   final Map<String, List<CafeFace>> _useBooks = {};
   List<CafeFace>? _deskTeapot;
   late final Map<String, List<CafeFace>> _facesByObject = () {
@@ -552,7 +590,13 @@ class CafeWorld {
               p.z > walkBounds.top &&
               p.z < walkBounds.bottom) ||
           (inDoorway(p) && doorDistance(p) <= 1e-9)) &&
-      !obstacles.any((r) => r.inflate(.22).contains(Offset(p.x, p.z)));
+      !obstacles.any(
+        (r) =>
+            p.x >= r.left - .22 &&
+            p.x < r.right + .22 &&
+            p.z >= r.top - .22 &&
+            p.z < r.bottom + .22,
+      );
 
   bool clearSegment(CafePoint from, CafePoint to) {
     final steps = ((to - from).length / .09).ceil().clamp(1, 2000);

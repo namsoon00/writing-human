@@ -113,6 +113,68 @@ void attachArchivedSource(
 }
 
 void main() {
+  test('Completion follows only continuations of the same source copy', () {
+    const start = '바람이 창을 두드렸다.';
+    const ending = '잠시 밖을 바라보았다.';
+    const source = RegisteredOriginal('original', '$start\n$ending');
+    const firstLink = PagePassage(
+      id: 'first',
+      start: 0,
+      original: source,
+      attached: true,
+    );
+    final nextLink = PagePassage(
+      id: 'next',
+      start: 0,
+      original: source,
+      sourceOffset: start.length + 1,
+      continued: true,
+      attached: true,
+    );
+    const before = WritingPage(
+      id: 'before',
+      recordId: 'record',
+      number: 1,
+      text: start,
+      passages: [firstLink],
+    );
+    final after = WritingPage(
+      id: 'after',
+      recordId: 'record',
+      number: 2,
+      text: '$ending\n\n내 문장을 이어 썼다.',
+      passages: [nextLink],
+    );
+    expect(
+      transcriptionCompleteAt(before, firstLink, [before, after], [source]),
+      isTrue,
+    );
+    expect(
+      transcriptionCompleteAt(after, nextLink, [before, after], [source]),
+      isTrue,
+    );
+    final separate = nextLink.copy(sourceOffset: 0, continued: false);
+    expect(
+      transcriptionCompleteAt(
+        after.withDetails(passages: [separate]),
+        separate,
+        [before, after],
+        [source],
+      ),
+      isFalse,
+    );
+    final incomplete = after.edited(text: '잠시', base: 0, extent: 0, scroll: 0);
+    expect(
+      transcriptionCompleteAt(
+        before,
+        firstLink,
+        [before, incomplete],
+        [source],
+      ),
+      isFalse,
+    );
+  });
+
   test(
     'the reviewed edition accepts the Korean reading and exact Han text',
     () {

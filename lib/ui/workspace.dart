@@ -2652,6 +2652,17 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         activeLink,
         available,
       );
+      final writingOriginalId =
+          guideMatch != null &&
+              activeLink != null &&
+              !transcriptionCompleteAt(
+                selectedPage,
+                activeLink,
+                owner.library.volumePages(recordId: selectedPage.recordId),
+                available,
+              )
+          ? guideMatch.original.id
+          : null;
       final match = bookDetails == null
           ? guideMatch ??
                 matchOriginal(available, selectedPage.text, selectedPage.extent)
@@ -2666,11 +2677,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             originals: originals(),
             bookTitle: selectedBook?.title,
             transcribeLabel: _transcribeLabel(bookId, selectedPage),
-            previousCitations: bookDetails == null
-                ? selectedPage.originalCitations
-                : const [],
             revealOriginalId: revealOriginalId,
-            writingOriginalId: guideMatch?.original.id,
+            writingOriginalId: writingOriginalId,
             match: match,
             style: _paperStyle(selectedBook),
             onRegister: owner.saveError != null

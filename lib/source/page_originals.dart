@@ -150,6 +150,64 @@ int passageEnd(List<PagePassage> passages, PagePassage passage, int length) {
       : passages[index + 1].start;
 }
 
+/// Checks the written passage, including adjacent continuations of the same
+/// copy. The cursor and manually chosen guide position are not progress.
+bool transcriptionCompleteAt(
+  WritingPage page,
+  PagePassage active,
+  List<WritingPage> recordPages,
+  List<RegisteredOriginal> originals,
+) {
+  final source = passageOriginal(active);
+  if (active.referenceOnly || source == null || !source.canTranscribe) {
+    return false;
+  }
+  final segments = <({WritingPage page, PagePassage link, int end})>[];
+  final pages = recordPages.any((item) => item.id == page.id)
+      ? recordPages
+      : [page];
+  for (final item in pages) {
+    final current = item.id == page.id ? page : item;
+    final links = pageOriginals(current, originals);
+    for (var i = 0; i < links.length; i++) {
+      segments.add((
+        page: current,
+        link: links[i],
+        end: i + 1 == links.length ? current.text.length : links[i + 1].start,
+      ));
+    }
+  }
+  final index = segments.indexWhere(
+    (item) => item.page.id == page.id && item.link.id == active.id,
+  );
+  if (index < 0) return false;
+
+  bool sameSource(int index) {
+    final link = segments[index].link;
+    final other = passageOriginal(link);
+    return !link.referenceOnly &&
+        other != null &&
+        sameOriginalCopy(source, other);
+  }
+
+  var first = index;
+  while (first > 0 && segments[first].link.continued && sameSource(first - 1)) {
+    first--;
+  }
+  if (segments[first].link.sourceOffset != 0) return false;
+  var last = index;
+  while (last + 1 < segments.length &&
+      segments[last + 1].link.continued &&
+      sameSource(last + 1)) {
+    last++;
+  }
+  final written = segments
+      .getRange(first, last + 1)
+      .map((item) => item.page.text.substring(item.link.start, item.end))
+      .join('\n');
+  return TranscriptionComparison(source).progressFor(written).complete;
+}
+
 /// An inserted source must not adopt text that was already after the caret.
 PagePassage resumeAfterInsertion(
   WritingPage page,

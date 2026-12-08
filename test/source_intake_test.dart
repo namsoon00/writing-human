@@ -2303,7 +2303,7 @@ void main() {
   );
 
   testWidgets(
-    'The current source is marked in the list and keeps its label on return',
+    'The linked original is in progress until its text is fully transcribed',
     (tester) async {
       const current = RegisteredOriginal(
         'current',
@@ -2332,6 +2332,7 @@ void main() {
               base: written.length,
               extent: written.length,
               guidedOriginalId: current.id,
+              originalCitations: const ['이전 출처 기록'],
             ),
           ],
           activePageId: 'p',
@@ -2346,6 +2347,7 @@ void main() {
 
       await tester.tap(place);
       await tester.pumpAndSettle();
+      expect(find.text('이 쪽에 남긴 출처'), findsNothing);
       final linkedRow = find.widgetWithText(OriginalListItem, current.text);
       final otherRow = find.widgetWithText(OriginalListItem, another.text);
       final label = find.text('쓰는 중');
@@ -2372,6 +2374,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(store.data.activePage!.toJson(), before);
       expect(store.data.pages, hasLength(1));
+
+      final completed = current.text.replaceAll('.', '');
+      await tester.enterText(bodyField, completed);
+      tester.testTextInput.updateEditingValue(
+        TextEditingValue(
+          text: completed,
+          selection: const TextSelection.collapsed(offset: 1),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(place);
+      await tester.pumpAndSettle();
+      expect(linkedRow, findsOneWidget);
+      expect(label, findsNothing);
+      expect(find.text('이 쪽에 남긴 출처'), findsNothing);
+      expect(store.data.activePage!.originalCitations, ['이전 출처 기록']);
+      expect(store.data.activePage!.text, completed);
     },
   );
 

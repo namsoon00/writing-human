@@ -37,7 +37,6 @@ class SourceReading extends StatefulWidget {
     this.revealOriginalId,
     this.writingOriginalId,
     this.bookTitle,
-    this.previousCitations = const [],
     this.style = const WritingStyle(),
     this.onRegister,
     this.writingLocations = const {},
@@ -62,7 +61,6 @@ class SourceReading extends StatefulWidget {
       revealOriginalId,
       writingOriginalId,
       bookTitle;
-  final List<String> previousCitations;
   final WritingStyle style;
   final Future<RegisteredOriginal?> Function()? onRegister;
   final Map<String, ({Passage passage, bool marked})> writingLocations;
@@ -414,22 +412,6 @@ class _SourceReadingState extends State<SourceReading> {
 
   Future<void> _showPhoto(RegisteredOriginal original) =>
       showOriginalPhoto(context, original.photoId!, color: originalPanelColor);
-
-  Future<void> _showCitations() => showDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('이 쪽에 남긴 출처'),
-      content: SingleChildScrollView(
-        child: SelectableText(widget.previousCitations.join('\n\n')),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('닫기'),
-        ),
-      ],
-    ),
-  );
 
   Widget _saveNotice(String message, VoidCallback? onRetry) => Row(
     children: [
@@ -871,14 +853,6 @@ class _SourceReadingState extends State<SourceReading> {
                   const Divider(),
                 if (widget.onRetry != null && !editing && !_choosingPosition)
                   _saveNotice('원문을 저장하지 못했어요.', widget.onRetry),
-                if (original == null && widget.previousCitations.isNotEmpty)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton(
-                      onPressed: _showCitations,
-                      child: const Text('이 쪽에 남긴 출처'),
-                    ),
-                  ),
                 Expanded(
                   key: const ValueKey('source-reading-content'),
                   child: original != null

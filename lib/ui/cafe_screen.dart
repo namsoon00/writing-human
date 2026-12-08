@@ -535,6 +535,8 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     });
   }
 
+  static const _roomDecorationIcon = Icons.chair_outlined;
+
   bool get _canEditRoom =>
       !opening && _deskReady && !view.travelling && !view.using;
 
@@ -2771,7 +2773,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     const roomEdit = CafeGuideAction(
       'desk-edit',
       '공간 꾸미기',
-      icon: Icons.brush_outlined,
+      icon: _roomDecorationIcon,
     );
     final settings = [
       const CafeGuideAction('home:arrival', '나의 자리'),
@@ -3092,7 +3094,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                                           ? _editRoom
                                           : null,
                                       color: brandInk,
-                                      icon: const Icon(Icons.brush_outlined),
+                                      icon: const Icon(_roomDecorationIcon),
                                     ),
                                   if (!editing)
                                     IconButton(

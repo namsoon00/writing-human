@@ -263,6 +263,10 @@ void main() {
       expect(tester.getSize(edit).width, greaterThanOrEqualTo(48));
       expect(tester.getSize(edit).height, greaterThanOrEqualTo(48));
       expect(find.byTooltip('공간 꾸미기'), findsOneWidget);
+      expect(
+        find.descendant(of: edit, matching: find.byIcon(Icons.chair_outlined)),
+        findsOneWidget,
+      );
       await tester.tap(edit);
       await tester.pumpAndSettle();
       expect(find.text('공간 꾸미기'), findsOneWidget);

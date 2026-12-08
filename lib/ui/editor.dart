@@ -596,6 +596,10 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
     focus.unfocus();
   }
 
+  void _startWritingOnBlankPaper() {
+    if (text.text.isEmpty && !_composing) _editable?.requestKeyboard();
+  }
+
   Widget _dismissGutter() => TextFieldTapRegion(
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -719,6 +723,11 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         final active = _activePassage;
         final source = active == null ? null : passageOriginal(active);
         final value = text.value;
+        final startOnBlankPaper =
+            widget.cafeFocus &&
+            !marking &&
+            savedThought == null &&
+            value.text.isEmpty;
         final caret = _composing
             ? value.composing.start
             : value.selection.extentOffset;
@@ -1044,20 +1053,22 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                       stroke(widget.page.id, range.start, range.end),
                 ),
               ),
-            Positioned(
-              top: 0,
-              bottom: 0,
-              left: 0,
-              width: padding.left,
-              child: _dismissGutter(),
-            ),
-            Positioned(
-              top: 0,
-              bottom: 0,
-              right: 0,
-              width: padding.right,
-              child: _dismissGutter(),
-            ),
+            if (!startOnBlankPaper) ...[
+              Positioned(
+                top: 0,
+                bottom: 0,
+                left: 0,
+                width: padding.left,
+                child: _dismissGutter(),
+              ),
+              Positioned(
+                top: 0,
+                bottom: 0,
+                right: 0,
+                width: padding.right,
+                child: _dismissGutter(),
+              ),
+            ],
             if (guide != null)
               Positioned.fill(
                 child: IgnorePointer(
@@ -1222,7 +1233,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         } else {
           sourceBook = null;
         }
-        return Padding(
+        final paper = Padding(
           padding: EdgeInsets.only(
             bottom: math.min(overlap, constraints.maxHeight),
           ),
@@ -1324,6 +1335,14 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                 ),
             ],
           ),
+        );
+        return GestureDetector(
+          behavior: startOnBlankPaper
+              ? HitTestBehavior.opaque
+              : HitTestBehavior.deferToChild,
+          excludeFromSemantics: true,
+          onTap: startOnBlankPaper ? _startWritingOnBlankPaper : null,
+          child: paper,
         );
       },
     );

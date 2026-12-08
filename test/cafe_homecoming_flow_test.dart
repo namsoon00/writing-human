@@ -19,6 +19,7 @@ import 'package:writing_human/ui/cafe_desk.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
 import 'package:writing_human/ui/cafe_guide.dart';
+import 'package:writing_human/ui/editor.dart';
 import 'package:writing_human/ui/catalog_full_work_page.dart';
 import 'package:writing_human/ui/pages_sheet.dart';
 import 'package:writing_human/ui/paper.dart';
@@ -1494,7 +1495,21 @@ void main() {
 
       await tester.tap(findOriginal);
       await tester.pumpAndSettle();
-      await tester.enterText(query, '앨리스');
+      final poem = find.byKey(const ValueKey('wikisource-work-1515'));
+      for (final terms in ['윤동주 서시', '서시 윤동주']) {
+        await tester.enterText(query, terms);
+        await tester.pumpAndSettle();
+        expect(poem, findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('wikisource-work-1508')),
+          findsNothing,
+        );
+      }
+      await tester.enterText(query, '윤동주 진달래꽃');
+      await tester.pumpAndSettle();
+      expect(find.text('다른 제목이나 작가로 찾아보세요.'), findsOneWidget);
+
+      await tester.enterText(query, '앨리스 루이스 캐럴');
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('translated-novel-23000')));
       await tester.pumpAndSettle();
@@ -1515,7 +1530,30 @@ void main() {
       expect(original.citation, contains('앨리스'));
       expect((await store.load()).records.length, before.records.length);
 
-      await tester.enterText(editor, '오늘 읽은 앨리스의 첫 구절');
+      final reference = find.byType(TranscriptionReference);
+      await tester.tap(reference);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('cafe-reading-original')),
+        findsOneWidget,
+      );
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      final paper = tester.getRect(find.byType(PageEditor));
+      final blank = Offset(paper.center.dx, paper.top + paper.height * .75);
+      expect(blank.dy, greaterThan(tester.getBottomLeft(reference).dy));
+      expect(tester.widget<TextField>(editor).focusNode!.hasFocus, isFalse);
+      await tester.tapAt(blank);
+      await tester.pumpAndSettle();
+      final field = tester.widget<TextField>(editor);
+      expect(field.focusNode!.hasFocus, isTrue);
+      expect(
+        field.controller!.selection,
+        const TextSelection.collapsed(offset: 0),
+      );
+      expect((await store.load()).records.length, before.records.length);
+      tester.testTextInput.enterText('오늘 읽은 앨리스의 첫 구절');
       await tester.pumpAndSettle();
       final after = await store.load();
       expect(after.records.length, before.records.length + 1);

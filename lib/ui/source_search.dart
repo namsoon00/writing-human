@@ -1376,10 +1376,18 @@ class _SourceSearchState extends State<_SourceSearch> {
   );
 
   Widget _catalog() {
-    final query = _compact(_catalogText);
+    final query = _words(_catalogText);
+    final terms = query.split(' ');
     final genre = _catalogGenre;
-    bool matches(String title, String author) =>
-        _compact(title).contains(query) || _compact(author).contains(query);
+    bool matches(String title, String author) {
+      final searchableTitle = _compact(title);
+      final searchableAuthor = _compact(author);
+      return terms.every(
+        (term) =>
+            searchableTitle.contains(term) || searchableAuthor.contains(term),
+      );
+    }
+
     final koreanWorks = <WikisourceWork>[
       if (genre != _ShelfGenre.world)
         for (final work in representativeKoreanWorks)

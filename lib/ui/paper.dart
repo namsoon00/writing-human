@@ -197,7 +197,6 @@ class _DeskPaper extends StatelessWidget {
       final layout = _DeskPhotoLayout(constraints.biggest);
       final cover = coverIndex;
       if (cover == null) {
-        final margins = layout.writingMargins;
         return DecoratedBox(
           decoration: const BoxDecoration(
             color: Color(0xff654831),
@@ -208,12 +207,7 @@ class _DeskPaper extends StatelessWidget {
             ),
           ),
           child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              15,
-              margins.top - 18,
-              15,
-              margins.bottom - 17,
-            ),
+            padding: layout.looseSheetMargins,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: color,
@@ -365,12 +359,42 @@ class _DeskPhotoLayout {
     size.height,
   );
 
+  EdgeInsets get looseSheetMargins {
+    final margins = writingMargins;
+    return EdgeInsets.fromLTRB(15, margins.top - 18, 15, margins.bottom - 17);
+  }
+
   EdgeInsets get writingMargins => EdgeInsets.fromLTRB(
     size.width < 350 ? 25 : 32,
     y(161) + (size.height < 350 ? 12 : 18),
     size.width - x(866) + 9,
     size.height - y(1480) + 10,
   );
+}
+
+/// The photographed sheet in the editor's coordinates. The desk and cover
+/// stay behind this outline while the writing layer turns.
+class CafeNotebookLeafClipper extends CustomClipper<Path> {
+  const CafeNotebookLeafClipper({required this.bound, required this.closeUp});
+
+  final bool bound, closeUp;
+
+  @override
+  Path getClip(Size size) {
+    final crop = closeUp ? _deskCrop : 0.0;
+    final deskSize = Size(size.width + 24, size.height + crop * 2);
+    final layout = _DeskPhotoLayout(deskSize);
+    final leaf = bound
+        ? _DeskMaterialClipper(layout).getClip(deskSize)
+        : (Path()..addRect(
+            layout.looseSheetMargins.deflateRect(Offset.zero & deskSize),
+          ));
+    return leaf.shift(Offset(-12, -crop));
+  }
+
+  @override
+  bool shouldReclip(CafeNotebookLeafClipper old) =>
+      bound != old.bound || closeUp != old.closeUp;
 }
 
 class _DeskMaterialClipper extends CustomClipper<Path> {

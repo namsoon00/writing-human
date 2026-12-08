@@ -24,6 +24,7 @@ import 'package:writing_human/ui/cafe_guide.dart';
 import 'package:writing_human/ui/editor.dart';
 import 'package:writing_human/ui/catalog_full_work_page.dart';
 import 'package:writing_human/ui/pages_sheet.dart';
+import 'package:writing_human/ui/page_turn.dart';
 import 'package:writing_human/ui/paper.dart';
 import 'package:writing_human/ui/paper_swipe.dart';
 import 'package:writing_human/ui/writing_pen.dart';
@@ -440,6 +441,8 @@ void main() {
   testWidgets(
     'Turn the cafe notebook in book order and add a sheet at the end',
     (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures();
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -494,10 +497,45 @@ void main() {
         greaterThanOrEqualTo(tester.getRect(header).bottom),
       );
 
+      final desk = find.byKey(_deskKey);
+      final deskRect = tester.getRect(desk);
+      final leafRect =
+          const CafeNotebookLeafClipper(bound: true, closeUp: false)
+              .getClip(tester.getSize(paper))
+              .getBounds()
+              .shift(tester.getTopLeft(paper))
+              .intersect(tester.getRect(paper));
+      expect(deskRect.top, lessThan(leafRect.top));
+      expect(deskRect.bottom, greaterThan(leafRect.bottom));
+      final deskElement = tester.element(desk);
+      final swipeRegion = find.byKey(const ValueKey('cafe-paper-swipe'));
+      final turnView = find.descendant(
+        of: swipeRegion,
+        matching: find.byType(PageTurnView),
+      );
+      expect(find.descendant(of: turnView, matching: desk), findsNothing);
+
+      final gesture = await tester.startGesture(const Offset(196, 300));
+      await gesture.moveBy(const Offset(24, 0));
+      await tester.pump();
+      await gesture.moveBy(const Offset(86, 0));
+      await tester.pump();
+      expect(
+        tester.getRect(find.byKey(const ValueKey('page-turn-fold'))),
+        leafRect,
+      );
+      expect(desk, findsOneWidget);
+      expect(tester.element(desk), same(deskElement));
+      expect(tester.getRect(desk), deskRect);
+      expect(editor().text, '둘째 쪽');
+      await gesture.cancel();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('page-turn-fold')), findsNothing);
+
       Future<void> swipe(double dx) async {
         await tester.dragFrom(const Offset(196, 300), Offset(dx, 0));
         await tester.pumpAndSettle();
-        expect(find.byKey(_deskKey), findsOneWidget);
+        expect(desk, findsOneWidget);
       }
 
       await swipe(168);
@@ -539,7 +577,6 @@ void main() {
       tester.testTextInput.updateEditingValue(composing);
       await tester.pump();
       expect(editor().value.composing, composing.composing);
-      final swipeRegion = find.byKey(const ValueKey('cafe-paper-swipe'));
       expect(tester.widget<PaperSwipe>(swipeRegion).onNext, isNull);
       await swipe(-168);
       expect((await store.load()).activePageId, added.activePage!.id);

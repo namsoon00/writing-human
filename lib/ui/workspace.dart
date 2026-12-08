@@ -1604,7 +1604,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   : null,
               onCafeNext: !blocked ? () => turn(true) : null,
               deskPen: pen,
-              turnPaper: (paper) => PaperSwipe(
+              turnPaper: (paper, outline) => PaperSwipe(
                 key: const ValueKey('cafe-paper-swipe'),
                 touchOnly: true,
                 onPrevious: canSwipe && previous != null
@@ -1640,6 +1640,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                       isBlank(next) ||
                       _needsDirectTurn(next, from: current),
                   directIncoming: isBlank(current) || _needsDirectTurn(current),
+                  paperOutline: outline,
                   child: paper,
                 ),
               ),
@@ -3517,7 +3518,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     VoidCallback? onChooseCafeNotebook,
     VoidCallback? onCafePrevious,
     VoidCallback? onCafeNext,
-    Widget Function(Widget paper)? turnPaper,
+    Widget Function(Widget paper, CafeNotebookLeafClipper outline)? turnPaper,
     CafeDeskPen deskPen = CafeDeskPen.fountain,
   }) {
     final context = surfaceContext ?? this.context;
@@ -3638,16 +3639,16 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             ),
           )
         : backdrop(child);
+    Widget desk() => Positioned.fill(
+      left: -12,
+      right: -12,
+      child: backdrop(const SizedBox.expand(), atDesk: true),
+    );
     final body = Stack(
       fit: StackFit.expand,
       clipBehavior: focus ? Clip.none : Clip.hardEdge,
       children: [
-        if (focus)
-          Positioned.fill(
-            left: -12,
-            right: -12,
-            child: backdrop(const SizedBox.expand(), atDesk: true),
-          ),
+        if (focus && !cafePreview && turnPaper == null) desk(),
         if (preview)
           PageReadPreview(
             key: ValueKey((currentPage.id, previewFromTop)),
@@ -3860,7 +3861,22 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 ),
               Expanded(
                 key: const ValueKey('writing-surface'),
-                child: turnPaper?.call(body) ?? body,
+                child: turnPaper == null
+                    ? body
+                    : Stack(
+                        fit: StackFit.expand,
+                        clipBehavior: Clip.none,
+                        children: [
+                          desk(),
+                          turnPaper(
+                            body,
+                            CafeNotebookLeafClipper(
+                              bound: book != null,
+                              closeUp: cafeCloseUp,
+                            ),
+                          ),
+                        ],
+                      ),
               ),
               if (showBindAction)
                 Center(

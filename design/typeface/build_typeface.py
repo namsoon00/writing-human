@@ -7,6 +7,7 @@ read: Hangul uses project jamo, Latin/punctuation use authored SVG centerlines.
 import argparse
 import hashlib
 import json
+import unicodedata
 from pathlib import Path
 from string import ascii_lowercase, ascii_uppercase, digits
 
@@ -24,7 +25,8 @@ ROOT = Path(__file__).resolve().parent
 APP = ROOT.parents[1] / "assets/fonts"
 OUT = ROOT / "release"
 LATIN = ROOT / "source/latin-v006.json"
-PROFILE = ROOT / "source/reading-v009.json"
+ACCENTS = ROOT / "source/latin-accents-v010.json"
+PROFILE = ROOT / "source/reading-v010.json"
 READING = json.loads(PROFILE.read_text())
 REVISION = READING["revision"]
 FILENAME = "WritingHumanDevelopment-Regular.ttf"
@@ -53,6 +55,12 @@ class DenseFinal(Designer):
     """Keep a wider opening between two consonants at the bottom of a syllable."""
 
     cluster_gap = READING["double_final_gap"]
+
+    def __init__(self, source):
+        super().__init__({
+            **source,
+            "jamo": {**source["jamo"], **READING["final_shapes"]},
+        })
 
 
 def optical_transform(glyph, glyphs, final):
@@ -95,6 +103,75 @@ def latin_path(svg, char):
         scale = READING["lowercase_height_scale"]
     # Latin source Y is top-down. Scale around the shared baseline at 820.
     return path.transform(1, 0, 0, (34 / 62) * scale, 0, 820 * (1 - scale))
+
+
+def latin_accents(latin):
+    source = json.loads(ACCENTS.read_text())
+    marks = {}
+    for side in ("above", "below"):
+        for code, svg in source[side].items():
+            path = latin_path(svg, "")
+            left, top, right, bottom = path.bounds
+            # Center the mark on its base anchor. The TrueType Y flip is at 920.
+            path = path.transform(1, 0, 0, 1, -(left + right) / 2,
+                                  920 - (bottom if side == "above" else top))
+            marks[chr(int(code, 16))] = (path, side)
+
+    compositions = {}
+    for code in range(0x00C0, 0x0180):
+        parts = unicodedata.normalize("NFD", chr(code))
+        if len(parts) != 2 or parts[0] not in ascii_uppercase + ascii_lowercase:
+            continue
+        base, mark = parts
+        if mark not in marks:
+            continue
+        mark_path, side = marks[mark]
+        width, svg = latin["glyphs"][base]
+        if side == "above":
+            svg = source["dotless_bases"].get(base, svg)
+        body = latin_path(svg, base)
+        left, top, right, bottom = body.bounds
+        ml, _, mr, _ = mark_path.bounds
+        center = max(10 - ml, min(width - 10 - mr, (left + right) / 2))
+        anchor = top - 28 if side == "above" else bottom + 7
+        mark_bottom = mark_path.bounds[3]
+        if anchor + mark_bottom - 920 > 1114:
+            # Keep the shared descent for letters that already descend below
+            # the baseline. Their unsupported compositions use fallback.
+            continue
+        body.addPath(mark_path.transform(1, 0, 0, 1, center, anchor - 920))
+        compositions[base, mark] = (code, body, width)
+    return marks, compositions
+
+
+def latin_mark_features(latin, marks, compositions):
+    classes = []
+    positions = []
+    for side in ("above", "below"):
+        classes.extend(
+            f"markClass {name_for(ord(mark))} <anchor 0 0> @accent_{side};"
+            for mark, (_, anchor) in marks.items() if side == anchor
+        )
+        anchors = []
+        for base in ascii_uppercase + ascii_lowercase:
+            _, svg = latin["glyphs"][base]
+            l, t, r, b = latin_path(svg, base).bounds
+            y = t - 28 if side == "above" else b + 7
+            anchors.append(
+                f"pos base {name_for(ord(base))} "
+                f"<anchor {round((l + r)/2)} {round(920 - y)}> mark @accent_{side};"
+            )
+        positions.extend(anchors)
+    # Precomposed and decomposed forms share the same authored outlines.
+    compose = [
+        f"sub {name_for(ord(base))} {name_for(ord(mark))} by {name_for(code)};"
+        for (base, mark), (code, _, _) in compositions.items()
+    ]
+    return (
+        "lookup ComposeLatin {\n" + "\n".join(compose)
+        + "\n} ComposeLatin;\nfeature ccmp { lookup ComposeLatin; } ccmp;\n"
+        + "\n".join(classes) + "\nfeature mark {\n" + "\n".join(positions) + "\n} mark;\n"
+    )
 
 
 def standalone(source, jamo):
@@ -185,6 +262,11 @@ def build(install=False):
         add(cp, width=width)
     for char, (width, svg) in {**latin["glyphs"], **punctuation()}.items():
         add(ord(char), latin_path(svg, char), width)
+    marks, compositions = latin_accents(latin)
+    for mark, (path, _) in marks.items():
+        add(ord(mark), path, width=0)
+    for code, path, width in compositions.values():
+        add(code, path, width)
     # U+318D archaic araea is punctuation only, not general Old Hangul shaping.
     for cp in range(0x3131, 0x3164):
         add(cp, standalone(source, chr(cp)))
@@ -206,12 +288,18 @@ def build(install=False):
             spec = (jamo, box, weight, dense_final)
             if spec not in parts:
                 part = DenseFinal(source) if dense_final else Designer(source)
-                if dense_final and jamo in CLUSTERS:
-                    x, y, right, bottom = box
-                    box = (x, y + READING["double_final_top_inset"], right, bottom)
+                expansion = READING["outline_expansion"]
+                if dense_final:
+                    expansion = READING["dense_final_expansion"]
+                    if jamo in CLUSTERS:
+                        x, y, right, bottom = box
+                        box = (x, y + READING["double_final_top_inset"], right, bottom)
+                        expansion = READING["double_final_expansion"]
+                    elif jamo == "ㅌ":
+                        x, y, right, bottom = box
+                        box = (x, y + READING["tee_final_top_inset"], right, bottom)
                 part.component(jamo, box, weight)
                 part_name = f"part{len(parts):04d}"
-                expansion = READING["dense_final_expansion"] if dense_final else READING["outline_expansion"]
                 glyphs[part_name] = to_glyph(part.path, expansion)[0]
                 metrics[part_name] = (920, 0)
                 parts[spec] = part_name
@@ -250,7 +338,8 @@ def build(install=False):
         fb.font["name"].setName(value, name_id, 3, 1, 0x0412)
     fb.setupPost()
     fb.setupMaxp()
-    features = shaping_features() + "\nfeature kern {\n"
+    features = shaping_features() + "\n"
+    features += latin_mark_features(latin, marks, compositions) + "feature kern {\n"
     for pair, adjustment in latin["kerning"].items():
         left, right = pair
         features += f"pos {name_for(ord(left))} {name_for(ord(right))} {adjustment};\n"
@@ -273,22 +362,26 @@ def build(install=False):
         if cp in blanks:
             continue
         assert g.numberOfContours > 0 or g.isComposite(), hex(cp)
-        assert 0 <= g.xMin < g.xMax <= metrics[name][0], (hex(cp), g.xMin, g.xMax, metrics[name])
+        if chr(cp) in marks:
+            assert metrics[name][0] == 0 and -200 <= g.xMin < g.xMax <= 200, hex(cp)
+        else:
+            assert 0 <= g.xMin < g.xMax <= metrics[name][0], (hex(cp), g.xMin, g.xMax, metrics[name])
         assert -200 <= g.yMin < g.yMax <= 1060, (hex(cp), g.yMin, g.yMax)
         bounds.append([g.xMin, g.yMin, g.xMax, g.yMax])
     manifest = {
         "status": "development-full-coverage", "revision": REVISION,
         "flutter_family": "WritingHumanDevelopment", "hangul_syllables": 11172,
         "compatibility_jamo": 51, "conjoining_jamo": 67,
-        "ascii_printable": 95, "cmap_entries": len(cmap),
+        "ascii_printable": 95, "accented_latin": len(compositions),
+        "combining_latin_marks": len(marks), "cmap_entries": len(cmap),
         "shared_hangul_parts": len(parts),
         "reading_profile": READING,
         "characters": "".join(chr(cp) for cp in sorted(cmap)),
         "blank_codepoints": sorted(blanks), "layouts": layouts,
         "font_sha256": hashlib.sha256(target.read_bytes()).hexdigest(),
         "source_sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
-                          for p in [SOURCE, LATIN, PROFILE, Path(__file__), ROOT / "build_vector_proof.py"]},
-        "fallback": ["NanumMyeongjo", "NanumGothic"],
+                          for p in [SOURCE, LATIN, ACCENTS, PROFILE, Path(__file__), ROOT / "build_vector_proof.py"]},
+        "fallback": ["NanumMyeongjo", "NanumGothic", "WritingHumanHanja", "WritingHumanReadingFallback"],
         "source": "Original project-authored vector jamo and Latin; design/typeface/build_typeface.py",
         "not_implemented": ["Old Hangul shaping", "Hanja", "extended Latin", "instruction-based hinting", "final optical approval", "physical iOS/Android readability review"],
     }

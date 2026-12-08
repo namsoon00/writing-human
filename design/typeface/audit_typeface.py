@@ -32,7 +32,10 @@ def audit(path, reference=None):
         assert (g.numberOfContours == 0) == (cp in expected_blank), hex(cp)
         if cp in expected_blank:
             continue
-        assert 0 <= g.xMin < g.xMax <= advance, (hex(cp), g.xMin, g.xMax)
+        if unicodedata.category(chr(cp)) == "Mn":
+            assert advance == 0 and -200 <= g.xMin < g.xMax <= 200, hex(cp)
+        else:
+            assert 0 <= g.xMin < g.xMax <= advance, (hex(cp), g.xMin, g.xMax)
         assert -200 <= g.yMin < g.yMax <= 1060, (hex(cp), g.yMin, g.yMax)
         assert lsb == g.xMin
         if 0xAC00 <= cp <= 0xD7A3:
@@ -56,6 +59,13 @@ def audit(path, reference=None):
         expected = [(font.getGlyphID(cmap[cp]), 920, 0, 0)]
         assert shape(chr(cp)) == expected, hex(cp)
         assert shape(unicodedata.normalize("NFD", chr(cp))) == expected, hex(cp)
+    accented = [
+        cp for cp in cmap if 0xC0 <= cp < 0x180
+        and unicodedata.normalize("NFD", chr(cp)) != chr(cp)
+    ]
+    assert len(accented) == manifest.get("accented_latin", 0)
+    for cp in accented:
+        assert shape(unicodedata.normalize("NFD", chr(cp))) == shape(chr(cp)), hex(cp)
     sample = "똠뷁힣 꽃잎 값싼 닭 흙 읊다 괜찮다 2026 Writing Human ‘쉼’…"
     assert all(g[0] != 0 for g in shape(sample))
     kerned = shape("AV")
@@ -83,6 +93,8 @@ def audit(path, reference=None):
         "font": str(path), "sha256": hashlib.sha256(raw).hexdigest(),
         "cmap_entries": len(cmap), "unique_hangul_outlines": len(outlines),
         "nfc_nfd_syllables_checked": 11172, "explicit_composition_rules": len(rules),
+        "explicit_hangul_composition_rules": 11172,
+        "latin_nfc_nfd_checked": len(accented),
         "geometry": "pass", "shaping": "pass", "harfbuzz": hb.version_string(),
         "scope": "Font tables and HarfBuzz; not physical device or optical approval",
     }

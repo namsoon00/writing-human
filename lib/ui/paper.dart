@@ -29,7 +29,7 @@ TextStyle writingTextStyle(
       : serif,
   fontFamilyFallback: useDevelopmentTypeface
       ? appFontFallback
-      : const [hanjaFallback],
+      : bundledReadingFallback,
   fontWeight: !useDevelopmentTypeface && font == 1
       ? FontWeight.w700
       : FontWeight.w400,

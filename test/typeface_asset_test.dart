@@ -6,13 +6,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/ui/paper.dart';
 
-Future<Uint8List> pixels(String family, String text) async {
+Future<Uint8List> pixels(
+  String family,
+  String text, {
+  List<String> fallback = const [serif],
+}) async {
   final painter = TextPainter(
     text: TextSpan(
       text: text,
       style: TextStyle(
         fontFamily: family,
-        fontFamilyFallback: const [serif],
+        fontFamilyFallback: fallback,
         fontSize: 32,
         color: Colors.black,
       ),
@@ -40,7 +44,7 @@ Future<Uint8List> pixels(String family, String text) async {
 
 void main() {
   testWidgets(
-    'Full Hangul asset shapes NFC and NFD and preserves Nanum fallback',
+    'Full Hangul asset shapes NFC and NFD and uses bundled reading fallbacks',
     (tester) async {
       await tester.runAsync(() async {
         final bytes = await rootBundle.load(
@@ -55,7 +59,10 @@ void main() {
                 as Map<String, dynamic>;
         expect(info['status'], 'development-full-coverage');
         expect(info['hangul_syllables'], 11172);
+        expect(info['revision'], '0.010');
+        expect(info['accented_latin'], greaterThan(100));
         final covered = (info['characters'] as String).runes.toSet();
+        expect(covered, containsAll('éëàš'.runes));
         for (var rune = 0xAC00; rune <= 0xD7A3; rune++) {
           expect(covered, contains(rune));
         }
@@ -80,6 +87,32 @@ void main() {
               rootBundle.load('assets/fonts/NanumMyeongjo-Regular.ttf'),
             ))
             .load();
+        await (FontLoader(readingFallback)..addFont(
+              rootBundle.load(
+                'assets/fonts/WritingHumanReadingFallback-Regular.otf',
+              ),
+            ))
+            .load();
+        // The same local face supplies these glyphs through the normal stack.
+        for (final text in ['吾輩は猫', 'あいうカナ']) {
+          expect(
+            await pixels(
+              developmentSerif,
+              text,
+              fallback: japaneseReadingFallback,
+            ),
+            orderedEquals(
+              await pixels(readingFallback, text, fallback: const []),
+            ),
+            reason: text,
+          );
+        }
+        expect(
+          await pixels(developmentSerif, 'Café', fallback: appFontFallback),
+          orderedEquals(
+            await pixels(developmentSerif, 'Café', fallback: appFontFallback),
+          ),
+        );
         // Present in Nanum, outside this font's declared coverage.
         const unsupported = '©™←';
         expect(unsupported.runes.any(covered.contains), isFalse);

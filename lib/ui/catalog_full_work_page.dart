@@ -845,6 +845,13 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     return '$value장';
   }
 
+  TextStyle _editionStyle(TextStyle style) => widget.work.language == '일본어'
+      ? style.copyWith(
+          locale: const Locale('ja'),
+          fontFamilyFallback: japaneseReadingFallback,
+        )
+      : style;
+
   Widget _chapterControl(List<FullWorkChapter> chapters) => chapters.length == 1
       ? Text(
           widget.author,
@@ -860,9 +867,11 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
             isExpanded: true,
             menuMaxHeight: 320,
             menuWidth: math.min(360, MediaQuery.sizeOf(context).width - 48),
-            style: DefaultTextStyle.of(
-              context,
-            ).style.copyWith(color: brandInk, fontSize: 14),
+            style: _editionStyle(
+              DefaultTextStyle.of(
+                context,
+              ).style.copyWith(color: brandInk, fontSize: 14),
+            ),
             selectedItemBuilder: (context) => [
               for (final chapter in chapters)
                 Align(
@@ -1006,9 +1015,11 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
   Widget _reader(List<FullWorkChapter> chapters) {
     final chapter = chapters[_chapter];
     final theme = Theme.of(context).textTheme;
-    final style = DefaultTextStyle.of(context).style
-        .merge(theme.bodyLarge)
-        .copyWith(color: ink, fontSize: _fontSize, height: 1.75);
+    final style = _editionStyle(
+      DefaultTextStyle.of(context).style
+          .merge(theme.bodyLarge)
+          .copyWith(color: ink, fontSize: _fontSize, height: 1.75),
+    );
     return Padding(
       padding: widget.cafeCover == null
           ? const EdgeInsets.symmetric(horizontal: PaperLayout.pageGutter)

@@ -856,20 +856,23 @@ OS TextScaler에 전달하며, 그 외 크기를 일괄 확대하지 않는다. 
 
 ## 개발 중 서체 연결
 
-현재 0.009는 `source/reading-v009.json`의 범위로 완성 음절의 획 외곽 크기와 아래선을
-보정한다. 공유 자모의 윤곽을 음절마다 하나의 affine 변환으로 배치하고, 문자 advance와
-기존 cmap/GSUB/GPOS/줄 메트릭은 유지한다. 실제 입력 문자열·조합 상태·커서·글꼴 선택·
-크기 설정에는 별도 마이그레이션을 적용하지 않는다. 대체 서체 체인도 그대로 사용한다.
-`review_balance.py`가 이전 TTF와 전 글자 폭·조판/커닝/비한글 윤곽의 동일성을 비교하고
-크기 편차 및 실제 14–42px 견본을 기록한다. 경계 수치 검사는 최종 광학 승인을 대신하지 않는다.
+0.010은 `source/reading-v010.json`으로 ㅌ 받침의 가운데 획을 짧게 그리고 겹받침의
+여백을 넓힌다. 공유 자모를 음절 단위로 변환하는 기존 방식과 글자 폭, 기존 문자, 한글 조판,
+영문 커닝, 줄 메트릭을 유지한다. 자체 영문에 악센트 윤곽·조합 규칙·앵커를 더한다. 실제 입력 문자열·조합 상태·커서·글꼴 선택·크기
+설정에 별도 마이그레이션을 적용하지 않는다.
 
-WritingHumanDevelopment family를 pubspec.yaml에 등록했다. 0.007부터 현대 한글 11,172자·자모·ASCII·문장부호를 담은 실제 TTF이며 반복 자모를 TrueType composite으로 공유한다. OpenType ccmp는 현대 초성+중성 및 받침을 완성형과 같은 윤곽으로 조합한다. 본문은 기존
-TextField와 TextEditingController를 유지하고 TextStyle의 family/fallback만
-바꾼다. 개발 TTF의 미지원 글자는 NanumMyeongjo → NanumGothic → 플랫폼
-대체 글꼴로 표시한다. 문자열·선택 영역·composing을 나누거나 다시 설정하지 않는다.
+WritingHumanDevelopment family는 현대 한글 11,172자·자모·ASCII·문장부호를 담은
+TTF다. 반복 자모를 TrueType composite으로 공유하며 OpenType ccmp가 현대 자모를
+완성형과 같은 윤곽으로 조합한다. 본문은 기존 TextField와 TextEditingController에
+글꼴과 대체 글꼴을 지정한다. 문자열·선택 영역·composing을 나누거나 다시 설정하지 않는다.
+
+기본 대체 순서는 나눔명조, 나눔고딕, 번들 한자, 번들 읽기 대체 글꼴이다. 전용 읽기
+글꼴은 일본어 가나·내장 일본어 전문·자주 쓰는 악센트 라틴을 포함한다. 일본어 전문의
+본문과 목차는 일본어 로케일을 쓰고 전용 읽기 글꼴을 번들 한자보다 먼저 적용한다.
+읽기 본문과 쪽 분할은 같은 TextStyle을 사용한다.
 
 WritingStyle.useDevelopmentTypeface는 기본 true다. 전체 TextTheme와 명시적 UI 제목도
-WritingHumanDevelopment + NanumMyeongjo/NanumGothic 대체 체인을 사용한다.
+WritingHumanDevelopment와 같은 대체 체인을 쓴다.
 기존 설정은 typefaceDefaultsVersion이 없으면 쓰는 인간체로 한 번 전환한다.
 새 저장에는 typefaceDefaultsVersion: 1을 기록해 이후 명시적으로 선택한 다른 본문
 글꼴도 저장·복원한다. 본문·선택·스크롤·종이·잉크와 fontIndex 0–2, DB 버전은 유지한다.

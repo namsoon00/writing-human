@@ -608,6 +608,7 @@ class ShelfBookSpine extends StatelessWidget {
     this.artwork,
     this.compactTitle = false,
     this.rotateTitle = false,
+    this.fullVerticalTitle = false,
   });
 
   final String title;
@@ -616,10 +617,11 @@ class ShelfBookSpine extends StatelessWidget {
   final int variant;
   final BookDetailsStyle details;
   final Widget? artwork;
-  final bool compactTitle, rotateTitle;
+  final bool compactTitle, rotateTitle, fullVerticalTitle;
 
   @override
   Widget build(BuildContext context) {
+    final fitTitle = fullVerticalTitle && vertical && !rotateTitle;
     final letters = title.characters.where(
       (letter) => letter.trim().isNotEmpty,
     );
@@ -678,9 +680,13 @@ class ShelfBookSpine extends StatelessWidget {
             if (lines.length > visibleLetters) '⋮',
           ].join('\n')
         : title;
-    return SizedBox(
-      width: width,
-      height: height,
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        minWidth: width,
+        maxWidth: width,
+        minHeight: height,
+        maxHeight: fitTitle ? double.infinity : height,
+      ),
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(4),
@@ -695,22 +701,27 @@ class ShelfBookSpine extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(4),
           child: Stack(
-            fit: StackFit.expand,
+            alignment: Alignment.center,
+            fit: fitTitle ? StackFit.loose : StackFit.expand,
             children: [
-              BookCoverMaterial(
-                variant: variant,
-                back: false,
-                binding: details.binding,
+              Positioned.fill(
+                child: BookCoverMaterial(
+                  variant: variant,
+                  back: false,
+                  binding: details.binding,
+                ),
               ),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Color(0x24000000),
-                      Color(0x0dffffff),
-                      Color(0x26000000),
-                    ],
-                    stops: [0, .35, 1],
+              const Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Color(0x24000000),
+                        Color(0x0dffffff),
+                        Color(0x26000000),
+                      ],
+                      stops: [0, .35, 1],
+                    ),
                   ),
                 ),
               ),
@@ -733,6 +744,23 @@ class ShelfBookSpine extends StatelessWidget {
                         ),
                       ),
                     ),
+                  ),
+                )
+              else if (fitTitle)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(5, 12, 5, 12 + artInset),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 5,
+                    children: [
+                      for (final word in title.trim().split(RegExp(r'\s+')))
+                        Text(
+                          word.characters.join('\n'),
+                          textAlign: TextAlign.center,
+                          softWrap: false,
+                          style: style,
+                        ),
+                    ],
                   ),
                 )
               else

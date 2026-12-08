@@ -269,7 +269,7 @@ class _CafeRecommendationShelfState extends State<_CafeRecommendationShelf> {
                     variant: book.cover,
                     details: const BookDetailsStyle(),
                     active: false,
-                    rotateTitle: true,
+                    fullVerticalTitle: true,
                   ),
                 ),
               ),

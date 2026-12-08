@@ -14,9 +14,11 @@ import 'package:writing_human/data/demo_store.dart';
 import 'package:writing_human/data/library_controller.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/main.dart';
+import 'package:writing_human/source/cafe_recommended_books.dart';
 import 'package:writing_human/source/wikisource_preview.dart';
 import 'package:writing_human/ui/cafe_desk.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
+import 'package:writing_human/ui/cafe_recommendation_shelf.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
 import 'package:writing_human/ui/cafe_guide.dart';
 import 'package:writing_human/ui/editor.dart';
@@ -110,6 +112,75 @@ Future<void> _revealFullWorkTools(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('Cafe spines fit upright titles at phone and large text sizes', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    const openShelf = ValueKey('test-open-cafe-shelf');
+    final scroll = find.byKey(const ValueKey('cafe-recommendation-shelf'));
+    for (final (width, scale) in [(390.0, 1.0), (320.0, 2.0)]) {
+      tester.view.physicalSize = Size(width, 844);
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: Builder(
+            builder: (context) => TextButton(
+              key: openShelf,
+              onPressed: () => showCafeRecommendationShelf(
+                context,
+                dailyBook: cafeRecommendedBooks.first,
+              ),
+              child: const Text('서가 열기'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(openShelf));
+      await tester.pumpAndSettle();
+
+      for (final book in cafeRecommendedBooks) {
+        final spine = find.byKey(ValueKey('cafe-recommended-${book.key}'));
+        await tester.scrollUntilVisible(
+          spine,
+          140,
+          scrollable: find.descendant(
+            of: scroll,
+            matching: find.byType(Scrollable),
+          ),
+        );
+        final title = find.descendant(of: spine, matching: find.byType(Text));
+        final titleWords = book.title.split(' ');
+        expect(title, findsNWidgets(titleWords.length));
+        expect(
+          tester.widgetList<Text>(title).map((text) => text.data),
+          titleWords.map((word) => word.characters.join('\n')),
+        );
+        expect(
+          find.descendant(of: spine, matching: find.byType(RotatedBox)),
+          findsNothing,
+        );
+        final spineRect = tester.getRect(spine);
+        for (var i = 0; i < titleWords.length; i++) {
+          final textRect = tester.getRect(title.at(i));
+          expect(textRect.top, greaterThan(spineRect.top));
+          expect(textRect.bottom, lessThan(spineRect.bottom));
+          expect(textRect.left, greaterThan(spineRect.left));
+          expect(textRect.right, lessThan(spineRect.right));
+        }
+      }
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    }
+  });
+
   testWidgets(
     'Window desk groups the writing controls and opens decor from the guide',
     (tester) async {

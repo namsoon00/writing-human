@@ -80,11 +80,49 @@ CafePoint _joint(
       perpendicular * math.sqrt(math.max(0, upper * upper - along * along));
 }
 
+// Adjacent faces share these posed vertices. Keep the local values for
+// winding and the original texture coordinates for every frame of the rig.
+typedef _AvatarVertex = ({
+  CafePoint local,
+  CafePoint outward,
+  CafePoint position,
+  CafePoint normal,
+  Offset uv,
+});
+
 class _AvatarMesh {
   _AvatarMesh(this.at, this.normal, {this.normalAt});
   final CafePoint Function(CafePoint point, CafePoint normal)? normalAt;
   final CafePoint Function(CafePoint) at, normal;
   final faces = <CafeFace>[];
+  static final _sphereDirections = <(int, int), List<List<CafePoint>>>{};
+  static final _circleDirections = <int, List<({double cos, double sin})>>{};
+
+  static List<({double cos, double sin})> _circle(int sides) =>
+      _circleDirections.putIfAbsent(
+        sides,
+        () => [
+          for (var j = 0; j <= sides; j++)
+            (
+              cos: math.cos(j * 2 * math.pi / sides),
+              sin: math.sin(j * 2 * math.pi / sides),
+            ),
+        ],
+      );
+
+  static List<List<CafePoint>> _sphere(int slices, int rings) =>
+      _sphereDirections.putIfAbsent((slices, rings), () {
+        final columns = _circle(slices);
+        return List.generate(rings + 1, (i) {
+          final v = math.pi * (i + .001) / (rings + .002);
+          final latitude = math.sin(v), y = math.cos(v);
+          return [
+            for (final d in columns)
+              CafePoint(latitude * d.cos, y, latitude * d.sin),
+          ];
+        });
+      });
+
   void patch(
     List<CafePoint> points,
     Color color,
@@ -92,22 +130,44 @@ class _AvatarMesh {
     List<CafePoint>? normals,
     List<Color>? shades,
   }) {
-    final outward =
-        normals ?? List.filled(points.length, const CafePoint(0, 0, -1));
-    if ((points[1] - points[0]).cross(points[2] - points[0]).dot(outward[0]) <
-        0) {
-      points = points.reversed.toList();
-      normals = outward.reversed.toList();
+    final knit = part.startsWith('knit');
+    final vertices = [
+      for (var i = 0; i < points.length; i++)
+        _vertex(points[i], normals?[i] ?? const CafePoint(0, 0, -1), knit),
+    ];
+    _patch(vertices, color, part, shades: shades);
+  }
+
+  _AvatarVertex _vertex(CafePoint point, CafePoint outward, bool knit) => (
+    local: point,
+    outward: outward,
+    position: at(point),
+    normal: (normalAt?.call(point, outward) ?? normal(outward)).normalized,
+    uv: knit
+        ? Offset(point.x * 1.2 + point.z * .4, point.y * 2)
+        : Offset(point.x * 5 + point.z * 2, point.y * 5),
+  );
+
+  void _patch(
+    List<_AvatarVertex> vertices,
+    Color color,
+    String part, {
+    List<Color>? shades,
+  }) {
+    CafePoint cross() => (vertices[1].local - vertices[0].local).cross(
+      vertices[2].local - vertices[0].local,
+    );
+
+    var perpendicular = cross();
+    if (perpendicular.dot(vertices.first.outward) < 0) {
+      vertices = vertices.reversed.toList();
       shades = shades?.reversed.toList();
-    } else {
-      normals = outward;
+      perpendicular = cross();
     }
-    if ((points[1] - points[0]).cross(points[2] - points[0]).length < 1e-10) {
-      return;
-    }
+    if (perpendicular.length < 1e-10) return;
     faces.add(
       CafeFace(
-        points.map(at).toList(),
+        [for (final v in vertices) v.position],
         color,
         objectId: CafeAvatar.id,
         doubleSided: part.startsWith('hair'),
@@ -116,23 +176,21 @@ class _AvatarMesh {
             ? CafeSurface.cord
             : CafeSurface.plain,
         materialTint: color,
-        vertexNormals: normalAt == null
-            ? normals.map((n) => normal(n).normalized).toList()
-            : [
-                for (var i = 0; i < points.length; i++)
-                  normalAt!(points[i], normals[i]).normalized,
-              ],
+        vertexNormals: [for (final v in vertices) v.normal],
         vertexColors: shades,
         litVertexColors: shades != null,
-        textureCoordinates: points
-            .map(
-              (p) => part.startsWith('knit')
-                  ? Offset(p.x * 1.2 + p.z * .4, p.y * 2)
-                  : Offset(p.x * 5 + p.z * 2, p.y * 5),
-            )
-            .toList(),
+        textureCoordinates: [for (final v in vertices) v.uv],
       ),
     );
+  }
+
+  void _bands(List<List<_AvatarVertex>> rows, Color color, String part) {
+    for (var i = 0; i < rows.length - 1; i++) {
+      final near = rows[i], far = rows[i + 1];
+      for (var j = 0; j < near.length - 1; j++) {
+        _patch([near[j], far[j], far[j + 1], near[j + 1]], color, part);
+      }
+    }
   }
 
   void ellipsoid(
@@ -171,39 +229,31 @@ class _AvatarMesh {
     rings = budget.$2;
     CafePoint orient(CafePoint q) =>
         axes == null ? q : axes[0] * q.x + axes[1] * q.y + axes[2] * q.z;
-    CafePoint n(int i, int j) {
-      final v = math.pi * (i + .001) / (rings + .002),
-          u = 2 * math.pi * j / slices;
-      return CafePoint(
-        math.sin(v) * math.cos(u),
-        math.cos(v),
-        math.sin(v) * math.sin(u),
-      );
-    }
-
-    CafePoint p(CafePoint q) =>
-        center + orient(CafePoint(q.x * radii.x, q.y * radii.y, q.z * radii.z));
-    for (var i = 0; i < rings; i++) {
-      for (var j = 0; j < slices; j++) {
-        final ns = [n(i, j), n(i + 1, j), n(i + 1, j + 1), n(i, j + 1)];
-        patch(
-          ns.map(p).toList(),
-          color,
-          part,
-          normals: ns
-              .map(
-                (q) => orient(
+    final knit = part.startsWith('knit');
+    _bands(
+      [
+        for (final row in _sphere(slices, rings))
+          [
+            for (final q in row)
+              _vertex(
+                center +
+                    orient(
+                      CafePoint(q.x * radii.x, q.y * radii.y, q.z * radii.z),
+                    ),
+                orient(
                   CafePoint(
                     q.x / radii.x,
                     q.y / radii.y,
                     q.z / radii.z,
                   ).normalized,
                 ),
-              )
-              .toList(),
-        );
-      }
-    }
+                knit,
+              ),
+          ],
+      ],
+      color,
+      part,
+    );
   }
 
   void loft(
@@ -212,35 +262,31 @@ class _AvatarMesh {
     String part, {
     int sides = 12,
   }) {
-    for (var i = 0; i < rings.length - 1; i++) {
-      CafePoint p(int k, int j) {
-        final (c, rx, rz) = rings[k];
-        final t = j * 2 * math.pi / sides;
-        return c + CafePoint(rx * math.cos(t), 0, rz * math.sin(t));
-      }
-
-      CafePoint n(int k, int j) {
-        final t = j * 2 * math.pi / sides;
-        final previous = math.max(0, k - 1),
-            next = math.min(rings.length - 1, k + 1);
-        final tangent = CafePoint(
-          -rings[k].$2 * math.sin(t),
-          0,
-          rings[k].$3 * math.cos(t),
-        );
-        final axial = p(next, j) - p(previous, j);
-        return axial.cross(tangent).normalized;
-      }
-
-      for (var j = 0; j < sides; j++) {
-        patch(
-          [p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1)],
-          color,
-          part,
-          normals: [n(i, j), n(i + 1, j), n(i + 1, j + 1), n(i, j + 1)],
-        );
-      }
-    }
+    final circle = _circle(sides);
+    final points = [
+      for (final (c, rx, rz) in rings)
+        [for (final d in circle) c + CafePoint(rx * d.cos, 0, rz * d.sin)],
+    ];
+    final knit = part.startsWith('knit');
+    _bands(
+      List.generate(rings.length, (i) {
+        final previous = points[math.max(0, i - 1)];
+        final next = points[math.min(rings.length - 1, i + 1)];
+        final (_, rx, rz) = rings[i];
+        return [
+          for (var j = 0; j <= sides; j++)
+            _vertex(
+              points[i][j],
+              (next[j] - previous[j])
+                  .cross(CafePoint(-rx * circle[j].sin, 0, rz * circle[j].cos))
+                  .normalized,
+              knit,
+            ),
+        ];
+      }),
+      color,
+      part,
+    );
   }
 
   void tube(
@@ -270,45 +316,40 @@ class _AvatarMesh {
           : (reference - direction * reference.dot(direction)).normalized;
       axes.add((u, direction.cross(u).normalized));
     }
-    CafePoint n(int i, int j) {
-      final t = j * 2 * math.pi / sides;
-      return axes[i].$1 * math.cos(t) + axes[i].$2 * (math.sin(t) * flatten);
-    }
-
-    for (var i = 0; i < centers.length - 1; i++) {
-      for (var j = 0; j < sides; j++) {
-        final ns = [n(i, j), n(i + 1, j), n(i + 1, j + 1), n(i, j + 1)];
-        patch(
-          [
-            centers[i] + ns[0] * radii[i],
-            centers[i + 1] + ns[1] * radii[i + 1],
-            centers[i + 1] + ns[2] * radii[i + 1],
-            centers[i] + ns[3] * radii[i],
-          ],
-          color,
-          part,
-          normals: ns,
-        );
-      }
-    }
-    for (final end in caps ? [0, centers.length - 1] : <int>[]) {
+    final circle = _circle(sides);
+    final knit = part.startsWith('knit');
+    final rows = List.generate(centers.length, (i) {
+      final (u, v) = axes[i];
+      return [
+        for (final d in circle)
+          _tubeVertex(
+            centers[i],
+            radii[i],
+            u * d.cos + v * (d.sin * flatten),
+            knit,
+          ),
+      ];
+    });
+    _bands(rows, color, part);
+    if (!caps) return;
+    for (final end in [0, centers.length - 1]) {
       final ns = end == 0
           ? (centers[0] - centers[1]).normalized
           : (centers.last - centers[centers.length - 2]).normalized;
+      final center = _vertex(centers[end], ns, knit);
+      final edge = [for (final v in rows[end]) _vertex(v.local, ns, knit)];
       for (var j = 0; j < sides; j++) {
-        patch(
-          [
-            centers[end],
-            centers[end] + n(end, j) * radii[end],
-            centers[end] + n(end, j + 1) * radii[end],
-          ],
-          color,
-          part,
-          normals: List.filled(3, ns),
-        );
+        _patch([center, edge[j], edge[j + 1]], color, part);
       }
     }
   }
+
+  _AvatarVertex _tubeVertex(
+    CafePoint center,
+    double radius,
+    CafePoint normal,
+    bool knit,
+  ) => _vertex(center + normal * radius, normal, knit);
 
   void hairCap(CafePoint center, Color color) {
     const slices = 20, rings = 6;

@@ -162,7 +162,7 @@ void main() {
     },
   );
   testWidgets(
-    'The thumb stays down when the room changes at the central doorway',
+    'The held thumb crosses the central doorway in both directions on slow frames',
     (tester) async {
       final c = CafeViewController();
       addTearDown(c.dispose);
@@ -182,17 +182,17 @@ void main() {
       final left = await tester.startGesture(const Offset(100, 480));
       await left.moveBy(const Offset(0, -40));
       await tester.pump();
-      for (var i = 0; i < 10; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
       }
       expect(c.inCourtyard, isTrue);
       expect(ring, findsOneWidget);
       final z = c.camera.position.z;
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 200));
       expect(c.camera.position.z, lessThan(z));
       await left.moveTo(const Offset(100, 520));
-      for (var i = 0; i < 10; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
       }
       expect(c.inCourtyard, isFalse);
       expect(ring, findsOneWidget);
@@ -450,7 +450,9 @@ void main() {
         }
         final distance = (start.position - c.camera.position).length;
         await left.up();
-        await tester.pump();
+        final stopped = c.camera.position;
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(c.camera.position, stopped);
         c.updateCamera(start);
         await tester.pump();
         return distance;
@@ -460,8 +462,14 @@ void main() {
       final uneven = await walk([
         for (var i = 0; i < 5; i++) ...[120, 80],
       ]);
+      final slow = await walk([
+        for (var i = 0; i < 5; i++) ...[180, 20],
+      ]);
+      final suspended = await walk([1000]);
       expect(regular, greaterThan(.4));
       expect(uneven, closeTo(regular, .003));
+      expect(slow, closeTo(regular, .003));
+      expect(suspended, lessThan(.08));
       await tester.pumpWidget(const SizedBox());
     },
   );

@@ -265,11 +265,11 @@ class _CafeSceneState extends State<CafeScene>
     }
     final now = elapsed.inMicroseconds / 1000000;
     final interval = now - keyElapsed;
-    // Account for ordinary slow frames. Limit a suspension to one short
-    // step so resuming cannot jump across the room.
-    final dt = interval.clamp(0.0, .125);
     keyElapsed = now;
-    if (dt == 0) return;
+    if (interval <= 0) return;
+    // Count a slow frame in full while steering. A longer interruption only
+    // advances one short step so the character cannot jump on resuming.
+    final dt = interval <= .24 ? interval : .125;
 
     bool held(LogicalKeyboardKey a, [LogicalKeyboardKey? b]) =>
         heldKeys.contains(a) || (b != null && heldKeys.contains(b));

@@ -83,6 +83,33 @@ class _ArchiveSheetState extends State<ArchiveSheet> {
   Future<String?> _backup() async {
     final now = DateTime.now();
     final backup = await LibraryBackup.collect(_controller.library, now);
+    final missing = backup.omittedPhotoIds.length;
+    if (missing > 0) {
+      if (!mounted || !widget.canAccess()) return null;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          title: const Text('사진이 빠진 백업'),
+          content: Text(
+            '이 기기에 원본 사진 $missing장이 없어요.\n'
+            '글과 있는 사진만 내보낼 수 있어요.\n'
+            '사진까지 옮기려면 원본이 보이는 기기에서 백업해 주세요.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('취소'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('있는 기록 내보내기'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !_available) return null;
+    }
     final bytes = utf8.encode(backup.encode());
     if (bytes.length > maxBackupBytes) {
       throw const FormatException('백업 파일이 32MB를 넘습니다.');
@@ -91,14 +118,19 @@ class _ArchiveSheetState extends State<ArchiveSheet> {
         .toIso8601String()
         .substring(0, 19)
         .replaceAll(':', '-');
-    if (!await _save('writing-human-$timestamp.json', bytes)) {
+    if (!await _save(
+      'writing-human-${missing > 0 ? 'partial-' : ''}$timestamp.json',
+      bytes,
+    )) {
       return null;
     }
-    if (_available) {
+    if (_available && missing == 0) {
       _controller.recordBackupExport(now);
       await _controller.settled;
     }
-    return _savedMessage;
+    return missing == 0
+        ? _savedMessage
+        : '원본 사진 $missing장이 빠진 백업이에요.\n$_savedMessage';
   }
 
   Future<String?> _restore() async {
@@ -128,6 +160,9 @@ class _ArchiveSheetState extends State<ArchiveSheet> {
       throw const FormatException('이 백업 파일을 읽을 수 없습니다.');
     }
     if (!mounted || !widget.canAccess()) return null;
+    final missing = (await backup.unavailablePhotoIds()).length;
+    if (!mounted || !widget.canAccess()) return null;
+    final retained = backup.omittedPhotoIds.length - missing;
     final library = backup.library;
     final date = MaterialLocalizations.of(
       context,
@@ -141,7 +176,9 @@ class _ArchiveSheetState extends State<ArchiveSheet> {
           '$date\n${library.books.length}권 · ${library.records.length}편 · ${library.pages.length}쪽'
           '${backup.photos.isEmpty ? '' : ' · 사진 ${backup.photos.length}장'}'
           '${library.trashedPages.isEmpty ? '' : '\n휴지통 ${library.trashedPages.length}쪽'}\n\n'
-          '지금 기록에 합칩니다. 내용이 다른 기록은 따로 보관합니다.',
+          '지금 기록에 합칩니다. 내용이 다른 기록은 따로 보관합니다.'
+          '${retained == 0 ? '' : '\n\n이 기기에 있는 사진 $retained장은 그대로 사용해요.'}'
+          '${missing == 0 ? '' : '\n\n원본 사진 $missing장은 파일과 이 기기에 없어요.\n글과 있는 사진을 먼저 가져와요.\n사진이 포함된 백업을 다시 가져오면 이어서 복구할 수 있어요.'}',
         ),
         actions: [
           TextButton(
@@ -150,7 +187,7 @@ class _ArchiveSheetState extends State<ArchiveSheet> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('가져오기'),
+            child: Text(missing == 0 ? '가져오기' : '있는 기록 가져오기'),
           ),
         ],
       ),
@@ -165,7 +202,10 @@ class _ArchiveSheetState extends State<ArchiveSheet> {
     if (!await _controller.restoreBackup(library)) {
       throw const FormatException('가져온 기록을 저장하지 못했어요. 다시 저장해 주세요.');
     }
-    return '백업을 가져왔어요.';
+    final remaining = (await backup.unavailablePhotoIds()).length;
+    return remaining == 0
+        ? '백업을 가져왔어요.'
+        : '글과 있는 사진을 가져왔어요. 원본 사진 $remaining장은 없어요.\n사진이 포함된 백업을 다시 가져와 주세요.';
   }
 
   String _fileName(String title, String extension) {

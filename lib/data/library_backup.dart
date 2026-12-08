@@ -16,6 +16,20 @@ class LibraryBackup {
   final DateTime createdAt;
   final Map<String, String> photos;
 
+  Set<String> get omittedPhotoIds =>
+      photoIds(library).difference(photos.keys.toSet());
+
+  Future<Set<String>> unavailablePhotoIds() async {
+    final missing = <String>{};
+    for (final id in omittedPhotoIds) {
+      final bytes = await const OriginalPhotoStore().load(id);
+      if (bytes == null || sha256.convert(bytes).toString() != id) {
+        missing.add(id);
+      }
+    }
+    return missing;
+  }
+
   static Set<String> photoIds(Library library) => {
     for (final book in library.books)
       for (final original in book.originals) ?original.photoId,

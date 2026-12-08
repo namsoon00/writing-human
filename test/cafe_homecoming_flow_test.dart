@@ -104,6 +104,11 @@ Future<void> _waitForRecommendedBook(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _revealFullWorkTools(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('full-work-page')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets(
     'Window desk groups the writing controls and opens decor from the guide',
@@ -267,13 +272,14 @@ void main() {
         tester.getRect(find.byType(CafeReadingTable)),
       );
       expect(cafe, findsNothing);
-      await tester.tap(find.byTooltip('판본과 출처'));
+      await _revealFullWorkTools(tester);
+      await tester.tap(find.byTooltip('읽기 도구').hitTestable());
       await tester.pumpAndSettle();
       expect(find.text('출처 열기'), findsNothing);
       await tester.tap(find.text('출처 링크 복사'));
       await tester.pumpAndSettle();
       expect(copied, contains('wikisource.org'));
-      await tester.tap(find.byTooltip('판본과 출처'));
+      await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
       await tester.pumpAndSettle();
       await tester.tap(find.text('구절 긋기'));
       await tester.pumpAndSettle();
@@ -322,6 +328,7 @@ void main() {
       'shelf.recommendations.0.0',
     );
     await _waitForRecommendedBook(tester);
+    await _revealFullWorkTools(tester);
 
     await tester.tap(find.text('구절 긋기'));
     await tester.pumpAndSettle();
@@ -894,6 +901,7 @@ void main() {
             .openSpread,
         isTrue,
       );
+      await _revealFullWorkTools(tester);
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
       await tester.pumpAndSettle();
       expect(seoSi, findsOneWidget);
@@ -916,6 +924,7 @@ void main() {
       );
       await _waitForRecommendedBook(tester);
       expect(find.textContaining('나 보기가 역겨워'), findsOneWidget);
+      await _revealFullWorkTools(tester);
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
       await tester.pumpAndSettle();
       expect(scene.viewCamera, same(shelfCamera));

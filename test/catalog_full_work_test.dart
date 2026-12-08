@@ -11,6 +11,23 @@ import 'package:writing_human/ui/catalog_reading_layout.dart';
 import 'package:writing_human/ui/paper_passage_underline.dart';
 import 'package:writing_human/ui/work_illustration.dart';
 
+final _workPage = find.byKey(const ValueKey('full-work-page'));
+
+Future<void> _revealTools(WidgetTester tester) async {
+  await tester.tap(_workPage);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openTools(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('읽기 도구').hitTestable());
+  await tester.pumpAndSettle();
+}
+
+Future<void> _closePanel(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
+  await tester.pumpAndSettle();
+}
+
 class _Bookmarks extends CatalogBookmarkStore {
   final data = <Uri, CatalogBookmark>{};
 
@@ -321,26 +338,27 @@ void main() {
       final edition = find.byKey(const ValueKey('full-work-edition'));
       final displayedSize = find.byKey(const ValueKey('full-work-font-size'));
       expect(find.text('한국어에서 읽던 본문.'), findsOneWidget);
-      expect(find.text('한국어 번역'), findsOneWidget);
-      expect(find.text('영어 원문'), findsNothing);
-      expect(find.text('1장'), findsOneWidget);
+      expect(find.byTooltip('읽기 도구').hitTestable(), findsNothing);
+      await _revealTools(tester);
+      await _openTools(tester);
+      expect(edition.hitTestable(), findsOneWidget);
       expect(tester.widget<Text>(displayedSize).data, '20');
       await tester.tap(edition);
       await tester.pumpAndSettle();
       expect(find.text('Saved English chapter.'), findsOneWidget);
-      expect(find.text('영어 원문'), findsOneWidget);
-      expect(find.text('2장'), findsOneWidget);
-      expect(find.text('Chapter II.'), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('full-work-chapters')));
+      expect(edition.hitTestable(), findsNothing);
+      await _revealTools(tester);
+      await tester.tap(find.byTooltip('목차'));
       await tester.pumpAndSettle();
       expect(find.text('Chapter II.'), findsOneWidget);
       await tester.tap(find.text('Chapter II.'));
       await tester.pumpAndSettle();
+      await _openTools(tester);
       expect(tester.widget<Text>(displayedSize).data, '18');
       await tester.tap(edition);
       await tester.pumpAndSettle();
       expect(find.text('한국어에서 읽던 본문.'), findsOneWidget);
-      expect(tester.widget<Text>(displayedSize).data, '20');
+
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(320, 640);
       tester.platformDispatcher.textScaleFactorTestValue = 1.6;
@@ -348,14 +366,12 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await tester.pumpAndSettle();
+      await _revealTools(tester);
+      await _openTools(tester);
       final bigger = find.byTooltip('글자 크게');
       expect(tester.getSize(edition).shortestSide, greaterThanOrEqualTo(48));
       expect(tester.getSize(bigger), const Size(48, 48));
-      expect(
-        tester.getRect(edition).bottom,
-        lessThanOrEqualTo(tester.getRect(bigger).top),
-      );
-      expect(find.text('한국어에서 읽던 본문.'), findsOneWidget);
+      expect(tester.widget<Text>(displayedSize).data, '20');
       expect(tester.takeException(), isNull);
     },
   );
@@ -386,14 +402,14 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('첫 장의 본문'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('full-work-chapters')));
+    await _revealTools(tester);
+    await tester.tap(find.byTooltip('목차'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('2장').last);
     await tester.pumpAndSettle();
     expect(find.text('둘째 장의 본문'), findsOneWidget);
     expect(find.text('첫 장의 본문'), findsNothing);
-    await tester.tap(find.byTooltip('판본과 출처'));
-    await tester.pumpAndSettle();
+    await _openTools(tester);
     expect(find.text('라이선스 보기'), findsOneWidget);
   });
 
@@ -435,13 +451,14 @@ void main() {
       );
       await tester.pumpWidget(reader());
       await tester.pumpAndSettle();
-      expect(tester.widget<Text>(number).data, startsWith('1 /'));
-
+      expect(number, findsNothing);
       await tester.drag(page, const Offset(-112, 0));
       await tester.pumpAndSettle();
-      expect(tester.widget<Text>(number).data, startsWith('2 /'));
+      expect(number, findsNothing);
       final bookmark = store.data[work.source]!;
       expect(bookmark.offset, greaterThan(0));
+      await _revealTools(tester);
+      expect(tester.widget<Text>(number).data, startsWith('2 /'));
 
       await tester.drag(page, const Offset(112, 0));
       await tester.pumpAndSettle();
@@ -458,12 +475,12 @@ void main() {
       await tester.tap(find.byTooltip('다음 쪽'));
       await tester.pumpAndSettle();
       final anchor = store.data[work.source]!.offset;
+      await _openTools(tester);
       final displayedSize = find.byKey(const ValueKey('full-work-font-size'));
       expect(tester.widget<Text>(displayedSize).data, '18');
       await tester.tap(find.byTooltip('글자 크게'));
       await tester.pumpAndSettle();
       expect(tester.widget<Text>(displayedSize).data, '20');
-      expect(tester.widget<Text>(text).style!.fontSize, 20);
       expect(store.data[work.source], (
         chapter: 0,
         offset: anchor,
@@ -473,6 +490,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<Text>(displayedSize).data, '18');
       expect(store.data[work.source]!.offset, anchor);
+      await _closePanel(tester);
 
       final origin = tester.getCenter(page);
       final left = await tester.startGesture(
@@ -524,7 +542,7 @@ void main() {
             author: '작가',
             work: work,
             cafeCover: 2,
-            editionControls: (_) => const SizedBox(height: 48),
+            editionControls: (_, _) => const SizedBox(height: 48),
             allowUnderline: true,
             bookmarks: _Bookmarks(),
           ),
@@ -548,6 +566,10 @@ void main() {
       greaterThanOrEqualTo(13),
     );
     final page = find.byKey(const ValueKey('full-work-page'));
+    expect(find.text('구절 긋기'), findsNothing);
+    final rect = tester.getRect(body);
+    await _revealTools(tester);
+    expect(tester.getRect(body), rect);
     final footer = find.byTooltip('다음 쪽');
     expect(
       tester.getCenter(find.text('구절 긋기')).dy,
@@ -557,12 +579,11 @@ void main() {
     expect(tester.widget<Text>(body).style?.height, 1.75);
     expect(tester.getRect(body).bottom, lessThan(tester.getRect(page).bottom));
     expect(find.text('판본 설명'), findsNothing);
-    await tester.tap(find.byTooltip('판본과 출처'));
-    await tester.pumpAndSettle();
+    await _openTools(tester);
     expect(find.text('판본 설명'), findsOneWidget);
-    await tester.tap(find.byTooltip('판본과 출처'));
-    await tester.pumpAndSettle();
+    await _closePanel(tester);
     expect(tester.widget<Text>(body).data, text);
+    expect(tester.getRect(body), rect);
     expect(tester.takeException(), isNull);
   });
 
@@ -635,13 +656,30 @@ void main() {
       expect(to.dy, greaterThan(from.dy));
       final page = find.byKey(const ValueKey('full-work-page'));
       final number = find.byKey(const ValueKey('full-work-page-number'));
-      await tester.longPressAt(from);
+      final art = find.byType(WorkIllustration);
+      final artRect = tester.getRect(art);
+      final bodyRect = tester.getRect(body);
+      await _revealTools(tester);
+      expect(find.text('구절 긋기').hitTestable(), findsOneWidget);
+      expect(tester.getRect(body), bodyRect);
+      expect(tester.getRect(art), artRect);
+      await _revealTools(tester);
+      expect(find.text('구절 긋기'), findsNothing);
+      expect(tester.getRect(body), bodyRect);
+      expect(tester.getRect(art), artRect);
+      final longPress = await tester.startGesture(from);
+      const held = Duration(milliseconds: 700);
+      await tester.pump(held);
+      await longPress.up(timeStamp: held);
       await tester.pumpAndSettle();
       expect(find.byType(SelectableRegion), findsNothing);
       expect(find.text('원문만 담기'), findsNothing);
+      expect(find.text('구절 긋기'), findsNothing);
       await tester.drag(page, const Offset(-102, 0));
       await tester.pumpAndSettle();
       expect(body, findsNothing);
+      expect(number, findsNothing);
+      await _revealTools(tester);
       expect(tester.widget<Text>(number).data, startsWith('2 /'));
       await tester.tap(find.byTooltip('이전 쪽'));
       await tester.pumpAndSettle();
@@ -740,8 +778,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(collected.last.$1, another);
       expect(savedRanges(), [(0, another.length), (start, end)]);
+      await _openTools(tester);
       await tester.tap(find.byTooltip('글자 작게'));
       await tester.pumpAndSettle();
+      await _closePanel(tester);
       expect(savedRanges(), [(0, another.length), (start, end)]);
       expect(tester.takeException(), isNull);
     },

@@ -53,7 +53,7 @@ Future<CafeBookChoice?> openCafeRecommendedBook(
       return true;
     }
 
-    Widget reader(CatalogFullWork work, [Widget Function(bool)? controls]) =>
+    Widget reader(CatalogFullWork work, [CatalogEditionControls? controls]) =>
         CatalogFullWorkPage(
           title: book.title,
           author: book.author,

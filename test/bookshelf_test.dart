@@ -55,6 +55,16 @@ void main() {
     expect(paragraph, findsOneWidget);
   }
 
+  Future<void> revealReaderControls(WidgetTester tester) async {
+    await tester.tap(find.byKey(const ValueKey('full-work-page')));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openReaderTools(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('읽기 도구').hitTestable());
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('A full shelf keeps a working book beside the daily slip', (
     tester,
   ) async {
@@ -230,6 +240,7 @@ void main() {
       find.byKey(const ValueKey('world-happy-prince')),
       '도시 높은 곳',
     );
+    await revealReaderControls(tester);
     await tester.tap(find.text('구절 긋기'));
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
@@ -241,12 +252,14 @@ void main() {
     expect(original.citation, contains('행복한 왕자'));
     expect(find.text('원문을 담았어요.'), findsOneWidget);
     expect(find.textContaining('도시 높은 곳'), findsOneWidget);
+    await openReaderTools(tester);
     await openEdition(
       tester,
       find.byKey(const ValueKey('full-work-edition')),
       'High above the city',
     );
 
+    await revealReaderControls(tester);
     await tester.tap(find.byTooltip('작품'));
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(query).controller?.text, '행복한 왕자');
@@ -337,6 +350,8 @@ void main() {
       find.byKey(const ValueKey('wikisource-work-1508')),
       '나 보기가 역겨워',
     );
+    await revealReaderControls(tester);
+    await openReaderTools(tester);
     final size = find.byKey(const ValueKey('full-work-font-size'));
     final before = int.parse(tester.widget<Text>(size).data!);
     final bigger = find.byTooltip('글자 크게');
@@ -344,6 +359,8 @@ void main() {
     await tester.tap(bigger);
     await tester.pumpAndSettle();
     expect(tester.widget<Text>(size).data, '${before + 2}');
+    await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
+    await tester.pumpAndSettle();
     expect(find.textContaining('나 보기가 역겨워'), findsOneWidget);
     await tester.tap(find.text('구절 긋기'));
     await tester.pumpAndSettle();

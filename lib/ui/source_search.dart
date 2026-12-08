@@ -647,7 +647,7 @@ class _SourceSearchState extends State<_SourceSearch> {
 
       Widget reader(
         CatalogFullWork edition, [
-        Widget Function(bool)? controls,
+        CatalogEditionControls? controls,
       ]) => CatalogFullWorkPage(
         title: novel.title,
         author: novel.author,

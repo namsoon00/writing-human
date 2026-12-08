@@ -3007,9 +3007,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                 child: SafeArea(
                   bottom: false,
                   child: Padding(
-                    padding: compactDesk
-                        ? PaperLayout.headerInsets(context, top: 6)
-                        : const EdgeInsets.fromLTRB(16, 6, 8, 0),
+                    padding: PaperLayout.headerInsets(context, top: 6),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -3042,7 +3040,9 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 6,
                               ),
-                              child: Row(
+                              child: PaperHeaderRow(
+                                actionExtent:
+                                    PaperLayout.minTarget * (editing ? 1 : 2),
                                 children: [
                                   IconButton(
                                     tooltip: editing
@@ -3076,7 +3076,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                                           ? '고요한 뜰'
                                           : '필사 카페',
                                       textAlign: TextAlign.center,
-                                      maxLines: 1,
+                                      maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
                                         color: brandInk,
@@ -3084,6 +3084,16 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                                       ),
                                     ),
                                   ),
+                                  if (!editing && !view.travelling)
+                                    IconButton(
+                                      key: const ValueKey('room-edit'),
+                                      tooltip: '공간 꾸미기',
+                                      onPressed: _canEditRoom
+                                          ? _editRoom
+                                          : null,
+                                      color: brandInk,
+                                      icon: const Icon(Icons.brush_outlined),
+                                    ),
                                   if (!editing)
                                     IconButton(
                                       tooltip: '공간 안내',
@@ -3092,27 +3102,15 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                                         Icons.explore_outlined,
                                         color: brandInk,
                                       ),
-                                    )
-                                  else
-                                    const SizedBox(
-                                      width: PaperLayout.minTarget,
                                     ),
                                 ],
                               ),
                             ),
                           ),
-                          if (!editing && !view.travelling)
+                          if (!editing &&
+                              !view.travelling &&
+                              (savedOriginals != null || showStand))
                             PaperActionBar(
-                              primary: TextButton.icon(
-                                key: const ValueKey('room-edit'),
-                                onPressed: _canEditRoom ? _editRoom : null,
-                                style: _sceneActionStyle,
-                                icon: const Icon(
-                                  Icons.brush_outlined,
-                                  size: 17,
-                                ),
-                                label: const Text('공간 꾸미기'),
-                              ),
                               children: [
                                 ?savedOriginals,
                                 if (showStand)

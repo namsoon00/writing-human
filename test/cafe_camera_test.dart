@@ -10,11 +10,17 @@ import 'package:writing_human/cafe/cafe_world.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
 
-Future<void> _enter(WidgetTester tester) async {
+Future<void> _enter(WidgetTester tester, {TextScaler? textScaler}) async {
   final navigator = GlobalKey<NavigatorState>();
   await tester.pumpWidget(
     MaterialApp(
       navigatorKey: navigator,
+      builder: textScaler == null
+          ? null
+          : (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+              child: child!,
+            ),
       home: const Scaffold(body: Text('Previous screen')),
     ),
   );
@@ -39,7 +45,7 @@ Future<void> _enter(WidgetTester tester) async {
     await tester.pump(const Duration(milliseconds: 100));
     final edit = find.byKey(const ValueKey('room-edit'));
     if (edit.evaluate().isNotEmpty &&
-        tester.widget<TextButton>(edit).onPressed != null) {
+        tester.widget<IconButton>(edit).onPressed != null) {
       await tester.pump(const Duration(milliseconds: 400));
       return;
     }
@@ -236,13 +242,34 @@ void main() {
   });
 
   testWidgets(
-    'Entrance keeps the room clear of bottom controls and can close',
+    'Narrow cafe entrance keeps the decorate and guide buttons in the header',
     (tester) async {
-      await _enter(tester);
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await _enter(tester, textScaler: const TextScaler.linear(1.6));
       expect(find.byType(ChoiceChip), findsNothing);
       expect(find.byTooltip('앞으로 걷기'), findsNothing);
       expect(find.byKey(const ValueKey('cafe-start-writing')), findsNothing);
-      expect(find.byTooltip('공간 안내'), findsOneWidget);
+      final edit = find.byKey(const ValueKey('room-edit'));
+      final guide = find.byTooltip('공간 안내');
+      final title = find.text('필사 카페');
+      expect(edit, findsOneWidget);
+      expect(guide, findsOneWidget);
+      expect(tester.getCenter(edit).dy, tester.getCenter(guide).dy);
+      expect(tester.getCenter(edit).dx, lessThan(tester.getCenter(guide).dx));
+      expect(tester.getCenter(title).dx, 160);
+      expect(tester.getSize(edit).width, greaterThanOrEqualTo(48));
+      expect(tester.getSize(edit).height, greaterThanOrEqualTo(48));
+      expect(find.byTooltip('공간 꾸미기'), findsOneWidget);
+      await tester.tap(edit);
+      await tester.pumpAndSettle();
+      expect(find.text('공간 꾸미기'), findsOneWidget);
+      expect(edit, findsNothing);
+      await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
+      await tester.pumpAndSettle();
+      expect(edit, findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
       await tester.pumpAndSettle();
       expect(find.byType(CafeScreen), findsNothing);

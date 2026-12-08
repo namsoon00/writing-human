@@ -262,7 +262,11 @@ void main() {
       expect(tester.getRect(scene).height, 672);
       expect(tester.getTopLeft(write).dy, greaterThan(580));
       expect(find.text('장면에는 원문 카드가 겹치지 않아요.'), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('room-edit')));
+      final edit = find.byKey(const ValueKey('room-edit'));
+      final guide = find.byTooltip('공간 안내');
+      expect(tester.getCenter(edit).dy, tester.getCenter(guide).dy);
+      expect(tester.getCenter(edit).dx, lessThan(tester.getCenter(guide).dx));
+      await tester.tap(edit);
       await tester.pumpAndSettle();
       final standing = c.camera;
       await tester.tap(find.byKey(const ValueKey('room-find-object')));
@@ -408,7 +412,7 @@ void main() {
       expect(find.byKey(const ValueKey('room-error')), findsOneWidget);
       expect(
         tester
-            .widget<TextButton>(find.byKey(const ValueKey('room-edit')))
+            .widget<IconButton>(find.byKey(const ValueKey('room-edit')))
             .onPressed,
         isNull,
       );

@@ -1,5 +1,24 @@
 # 검증 기록
 
+## 《이상한 나라의 앨리스》 전문 대조 · 2026-12-09
+
+- Dart 포맷과 `flutter analyze --no-pub`를 통과했다.
+  `flutter test --no-pub test/catalog_full_work_test.dart`에서 21개 테스트가
+  통과했다. 머리시와 12장 798문단, CC BY 4.0 출처, 한국어 책갈피가 장 안의 같은
+  문단을 여는 동작을 확인했다. 영어 원문과 한국어판의 책갈피는 따로 저장된다.
+- `dart run tool/export_catalog_editions.dart`로 새 한국어판의 파일 지문을
+  확인했다. 독립 감수와 iOS·Android 설치는 미검증이다.
+  [대조 범위와 교정 내용](catalog-translation-review.md)
+
+## 첫 7편 공개 웹 확인 · 2026-12-09
+
+- [첫 6편 배포](https://github.com/namsoon00/writing-human/actions/runs/48258798603)의
+  공개 번들은 `6b4e6305790feae4`였다. 공개 한국어 JSON 여섯 개의 SHA-256이
+  GitHub `f5956cb`의 파일 해시와 각각 일치했다.
+- [《눈의 여왕》 배포](https://github.com/namsoon00/writing-human/actions/runs/48260260720)의
+  공개 번들은 `1e9e613d1efd2d1b`였다. 공개 한국어와 덴마크어 JSON 각각의
+  SHA-256이 GitHub `a4cab07`의 파일 해시와 일치했다.
+
 ## 《변신》 전문 교체 · 2026-12-09
 
 - Dart 포맷과 `flutter analyze --no-pub`,

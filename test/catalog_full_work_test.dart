@@ -325,6 +325,56 @@ void main() {
     },
   );
 
+  test(
+    'Alice preserves the licensed edition and revised reading position',
+    () async {
+      const key = 'translated-novel-23000';
+      final translation = CatalogFullWork.translation(key)!;
+      final chapters = await translation.load();
+      final bookmarks = _Bookmarks();
+
+      expect(translation.citation, contains('Dao Consulting (lib.txid.uk)'));
+      expect(translation.citation, contains('머리시와 열두 장을 원문과 대조'));
+      expect(
+        translation.license.toString(),
+        'https://creativecommons.org/licenses/by/4.0/deed.ko',
+      );
+      expect(chapters, hasLength(13));
+      expect(chapters.expand((chapter) => chapter.paragraphs), hasLength(798));
+      expect(chapters[0].paragraphs[2], contains('일 분에 한 번보다 더 자주'));
+      expect(chapters[3].paragraphs[3], contains('영국인들은 곧 그에게 굴복하였다'));
+      expect(chapters[8].paragraphs[19], contains('아직 어린아이잖소'));
+      expect(chapters[12].paragraphs[56], contains('형을 먼저 선고하고, 평결은 나중이다'));
+
+      await bookmarks.save(translation.bookmarkKey, (
+        chapter: 8,
+        offset: 2306,
+        fontSize: 20,
+      ));
+      final restored = await bookmarks.loadPosition(
+        translation.bookmarkKey,
+        translation.textRevisions,
+      );
+      expect(restored, (
+        chapter: 8,
+        offset: chapters[8].paragraphs
+            .join('\n\n')
+            .indexOf(chapters[8].paragraphs[22]),
+        fontSize: 20,
+      ));
+      expect(restored!.offset, 2314);
+      final original = CatalogFullWork.original(key)!;
+      expect(original.textRevisions.currentVersion, 1);
+      expect(
+        await bookmarks.loadPosition(
+          original.bookmarkKey,
+          original.textRevisions,
+        ),
+        isNull,
+      );
+    },
+  );
+
   test('A retranslated chapter restores the same reading paragraph', () async {
     final work = CatalogFullWork.translation('world-what-men-live-by')!;
     final bookmarks = _Bookmarks();

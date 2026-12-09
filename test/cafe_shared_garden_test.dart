@@ -61,7 +61,6 @@ void main() {
         )) {
           expect(face.normal.y, closeTo(1, 1e-10));
           expect(face.surface, CafeSurface.limestone);
-          expect(face.litVertexColors, isTrue);
           for (final (i, point) in face.points.indexed) {
             expect(room.doorDistance(point), lessThanOrEqualTo(1e-9));
             expect(point.y, inInclusiveRange(0, .025));
@@ -70,8 +69,14 @@ void main() {
             final uv = face.textureCoordinates![i];
             expect(yardPoint.x, closeTo(uv.dx * 1.8, 1e-10));
             expect(yardPoint.z, closeTo(uv.dy * 1.8, 1e-10));
-            expect(room.verandaLight(point).weight, 1);
-            edge[ui.Offset(uv.dx, point.y)] = face.vertexColors![i];
+            expect(
+              room.verandaLight(point).weight,
+              closeTo(
+                room.linkedWorld.verandaLight(room.linkedPoint(point)).weight,
+                1e-9,
+              ),
+            );
+            edge[ui.Offset(uv.dx, point.y)] = face.color;
           }
         }
         return edge;
@@ -113,6 +118,34 @@ void main() {
       );
     },
   );
+
+  test('The eave and stone landing make one open threshold', () {
+    final yard = CafeWorld(courtyard: true);
+    final cafe = yard.linkedWorld;
+    final landing = yard.faces.where((f) => f.part == CafeWorld.verandaPaving);
+    final eave = yard.faces.where((f) => f.part == 'veranda.eave');
+    final fascia = eave
+        .expand((f) => f.points)
+        .map((p) => p.z)
+        .reduce((a, b) => a < b ? a : b);
+    final edge = landing
+        .expand((f) => f.points)
+        .where((p) => (p.z - fascia).abs() < 1e-9);
+    expect(edge.any((p) => (p.x - 2.30).abs() < 1e-9), isTrue);
+    expect(edge.any((p) => (p.x + 2.30).abs() < 1e-9), isTrue);
+    expect(cafe.faces.any((f) => f.part == 'veranda.frame'), isTrue);
+    expect(cafe.faces.any((f) => f.part == 'veranda.eave'), isFalse);
+    for (final offset in [-.35, 0.0, .35]) {
+      expect(
+        yard.clearWalkingSegment(
+          CafePoint(offset, 1.62, 2.77),
+          CafePoint(offset, 1.62, 3.35),
+        ),
+        isTrue,
+        reason: 'The opening should stay clear at offset $offset',
+      );
+    }
+  });
 
   test('Bay light spans the paving and the floor on both sides', () {
     final yard = CafeWorld(courtyard: true);

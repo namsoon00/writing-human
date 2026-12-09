@@ -256,6 +256,7 @@ class CafeWorld {
     } else {
       _build();
     }
+    _verandaStructure();
     _verandaPaving();
     _subdividePrints();
   }
@@ -264,8 +265,10 @@ class CafeWorld {
   static const _doorX = -4.2;
   static const _yardDoorZ = _yardOffset + _doorX;
   static const verandaPaving = 'veranda.paving';
-  static const _verandaOuterDepth = -1.8, _verandaInnerDepth = 1.26;
+  static const _verandaOuterDepth = -1.8;
   static const _verandaOuterZ = _yardDoorZ + _verandaOuterDepth;
+  static const _verandaEaveDepth = -1.42;
+  static const _verandaStone = Color(0xffc6baaa);
   // Leave shoulder clearance inside the 4.2 m opening.
   static const _doorHalfWidth = 1.88;
   double doorDistance(CafePoint p) =>
@@ -2136,10 +2139,6 @@ class CafeWorld {
       support: const Rect.fromLTWH(-.71, -4.925, 3.32, .91),
     );
     _target = CafeTarget.courtyard;
-    for (final z in [-2.16, 2.16]) {
-      box(-4.15, 1.37, z, .12, 2.74, .07, dark, wood: true);
-    }
-    box(-4.15, 2.79, 0, .12, .10, 4.42, dark, wood: true);
     faces.add(
       CafeFace(
         const [

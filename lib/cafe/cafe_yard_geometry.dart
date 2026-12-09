@@ -1,33 +1,106 @@
 part of 'cafe_world.dart';
 
 extension _FrontYardGeometry on CafeWorld {
-  void _verandaPaving() {
-    // Yard-space rows taper to the garden path. The room boundary cuts
-    // through a row of stones, so it never lines up with a grout joint.
-    const rows = [
-      (CafeWorld._verandaOuterDepth, .675),
-      (-1.30, .90),
-      (-.80, 1.45),
-      (-.33, 2.08),
-      (.33, 2.08),
-      (.81, 1.90),
-      (CafeWorld._verandaInnerDepth, 1.62),
-    ];
-    const mortar = .007;
-    CafePoint local(double width, double depth, double height) {
-      final point = CafePoint(width, height, CafeWorld._yardDoorZ + depth);
-      return courtyard ? point : CafeWorld._fromYard(point);
+  CafePoint _verandaPoint(double x, double y, double z) {
+    final point = CafePoint(x, y, z);
+    return courtyard ? point : CafeWorld._fromYard(point);
+  }
+
+  void _verandaStructure() {
+    const seam = CafeWorld._yardDoorZ;
+    const fascia = seam + CafeWorld._verandaEaveDepth;
+    const depth = .24;
+    void timber(
+      double x,
+      double y,
+      double z,
+      double width,
+      double height,
+      double length, {
+      bool trim = false,
+    }) {
+      final center = _verandaPoint(x, y, z);
+      box(
+        center.x,
+        center.y,
+        center.z,
+        courtyard ? width : length,
+        height,
+        courtyard ? length : width,
+        trim ? CafeWorld.oak : CafeWorld.dark,
+        wood: true,
+        layer: 1,
+      );
     }
 
-    for (var row = 0; row < rows.length - 1; row++) {
-      final (near, nearWidth) = rows[row];
-      final (far, farWidth) = rows[row + 1];
-      double across(double fraction, double depth) {
-        final width =
-            nearWidth + (farWidth - nearWidth) * (depth - near) / (far - near);
-        return fraction * width;
-      }
+    final frameStart = faces.length;
+    final previousTarget = _target;
+    _target = courtyard ? CafeTarget.cafeReturn : CafeTarget.courtyard;
+    final z = seam + (courtyard ? -depth / 2 : depth / 2);
+    for (final x in [-2.21, 2.21]) {
+      timber(x, 1.38, z, .22, 2.76, depth);
+      timber(x * .955, 1.38, z, .035, 2.76, depth, trim: true);
+    }
+    timber(0, 2.85, z, 4.64, .20, depth);
+    timber(0, 2.74, z, 4.24, .035, depth, trim: true);
+    for (var i = frameStart; i < faces.length; i++) {
+      faces[i].part = 'veranda.frame';
+    }
+    _target = previousTarget;
 
+    if (!courtyard) return;
+    final eaveStart = faces.length;
+    timber(0, 2.80, fascia + .07, 4.68, .16, .14);
+    timber(0, 2.91, (fascia + seam) / 2, 4.64, .11, seam - fascia);
+    const boards = 12;
+    const boardDepth = (seam - fascia) / boards;
+    for (var i = 0; i < boards; i++) {
+      timber(
+        0,
+        2.837,
+        fascia + (i + .5) * boardDepth,
+        4.62,
+        .036,
+        boardDepth - .006,
+        trim: true,
+      );
+    }
+    for (final x in [-2.25, 2.25]) {
+      const postZ = 2.03;
+      timber(x, 1.485, postZ, .18, 2.75, .18);
+      box(
+        x,
+        .056,
+        postZ,
+        .23,
+        .112,
+        .23,
+        const Color(0xff968a79),
+        surface: CafeSurface.fieldstone,
+        layer: 1,
+      );
+      obstacles.add(
+        Rect.fromCenter(center: Offset(x, postZ), width: .21, height: .21),
+      );
+    }
+    for (var i = eaveStart; i < faces.length; i++) {
+      faces[i].part = 'veranda.eave';
+    }
+  }
+
+  void _verandaPaving() {
+    // A narrow path meets a straight landing under the outer edge of the roof.
+    // At the house the room boundary still cuts through the same row of stone.
+    const width = 2.30;
+    const edge = CafeWorld._verandaEaveDepth;
+    const rows = [
+      (CafeWorld._verandaOuterDepth, edge, .675),
+      (edge, -.95, width),
+      (-.95, -.47, width),
+      (-.47, .15, width),
+    ];
+    const mortar = .007;
+    for (final (row, (near, far, halfWidth)) in rows.indexed) {
       void stone(
         double left,
         double right, {
@@ -39,34 +112,22 @@ extension _FrontYardGeometry on CafeWorld {
         final end = courtyard ? math.min(0.0, far - inset) : far - inset;
         if (end <= start) return;
         final corners = [
-          (across(left, start), start),
-          (across(left, end), end),
-          (across(right, end), end),
-          (across(right, start), start),
+          (left * halfWidth, start),
+          (left * halfWidth, end),
+          (right * halfWidth, end),
+          (right * halfWidth, start),
         ];
-        Color color(double depth) {
-          const inside = CafeWorld._verandaInnerDepth;
-          const outside = CafeWorld._verandaOuterDepth;
-          final t = ((inside - depth) / (inside - outside)).clamp(0.0, 1.0);
-          final grain = ((depth - outside) / .45).clamp(0.0, 1.0);
-          final stone = Color.lerp(
-            CafeWorld.mochaFloor,
-            const Color(0xffeee4cf),
-            t * t * (3 - 2 * t),
-          )!;
-          return Color.lerp(
-            stone,
-            CafeWorld.dark,
-            (joint ? .20 : tone) * grain,
-          )!;
-        }
-
         faces.add(
           CafeFace(
-            [for (final (x, z) in corners) local(x, z, joint ? .012 : .018)],
-            color((start + end) / 2),
-            vertexColors: [for (final (_, depth) in corners) color(depth)],
-            litVertexColors: true,
+            [
+              for (final (x, z) in corners)
+                _verandaPoint(x, joint ? .012 : .018, CafeWorld._yardDoorZ + z),
+            ],
+            Color.lerp(
+              CafeWorld._verandaStone,
+              CafeWorld.dark,
+              joint ? .15 : tone,
+            )!,
             surface: CafeSurface.limestone,
             part: CafeWorld.verandaPaving,
             layer: 0,
@@ -79,7 +140,9 @@ extension _FrontYardGeometry on CafeWorld {
       }
 
       stone(-1, 1, joint: true);
-      final joints = row.isEven
+      final joints = row == 0
+          ? const [-1.0, 0.0, 1.0]
+          : row.isEven
           ? const [-1.0, -.60, -.20, .20, .60, 1.0]
           : const [-1.0, -.80, -.40, 0.0, .40, .80, 1.0];
       for (var tile = 0; tile < joints.length - 1; tile++) {
@@ -602,8 +665,6 @@ extension _FrontYardGeometry on CafeWorld {
         layer: 1,
       ),
     );
-    // The existing rafters support a timber eave over the open crossing.
-    box(0, 3.025, 2.63, 4.45, .053, 1.23, CafeWorld.dark, wood: true);
     box(0, 2.85, 3.10, 1.8, .42, .08, CafeWorld.dark, wood: true);
     faces.add(
       CafeFace(
@@ -753,7 +814,7 @@ extension _FrontYardGeometry on CafeWorld {
         const CafePoint(0, 0, CafeWorld._verandaOuterZ),
       ],
       1.35,
-      const Color(0xffeee4cf),
+      CafeWorld._verandaStone,
       'yard.stone',
       squareEnd: true,
       height: .023,

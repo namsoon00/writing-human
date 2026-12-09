@@ -371,7 +371,7 @@ extension _CourtyardGeometry on CafeWorld {
         thickness: .028,
         radius: .085,
         surface: CafeSurface.limestone,
-        color: const Color(0xffe9dfca),
+        color: const Color(0xffd1c6b5),
       );
     }
     // A restrained climbing branch gives the far plaster wall a human scale.
@@ -510,6 +510,18 @@ extension _CourtyardGeometry on CafeWorld {
     _target = null;
     _tree(-3.15, -1.55, 2.55, 18);
     _tree(3.25, -2.05, 2.30, 29);
+    void flowerBesideVeranda(double x, double z, Color color) {
+      // Keep saved plant placements with their original origin. New visits
+      // see the lower flowers on the garden side of the roof and stone edge.
+      if (x > -2.45 &&
+          z > CafeWorld._yardDoorZ + CafeWorld._verandaEaveDepth - .18 &&
+          !space.poses.containsKey('garden.flowers.$_flowerCount')) {
+        _flower(.94 + (x + 2.45) * .27, 1.47 - (z - 1.6) * .33, color);
+        return;
+      }
+      _flower(x, z, color);
+    }
+
     for (var i = 0; i < 18; i++) {
       final x = -3.7 + random.nextDouble() * 3.2,
           z = -1.3 + random.nextDouble() * 3.7;
@@ -519,12 +531,12 @@ extension _CourtyardGeometry on CafeWorld {
           1) {
         continue;
       }
-      _flower(
+      flowerBesideVeranda(
         x,
         z,
         i % 4 == 0 ? const Color(0xffd6b5c2) : const Color(0xfff0eee0),
       );
-      _flower(x + .07, z + .04, const Color(0xfff0eee0));
+      flowerBesideVeranda(x + .07, z + .04, const Color(0xfff0eee0));
     }
     _buildFrontYard();
     // Separate plant groups keep the same quiet border, with real petals in 3D.
@@ -589,10 +601,6 @@ extension _CourtyardGeometry on CafeWorld {
     _pendant(3.28, .62, radius: .17);
     // The same open veranda bay, seen from the garden side.
     _target = CafeTarget.cafeReturn;
-    for (final x in [-2.16, 2.16]) {
-      box(x, 1.37, 3.17, .07, 2.74, .12, CafeWorld.dark, wood: true);
-    }
-    box(0, 2.79, 3.17, 4.42, .10, .12, CafeWorld.dark, wood: true);
     faces.add(
       CafeFace(
         const [
@@ -608,37 +616,6 @@ extension _CourtyardGeometry on CafeWorld {
         target: _target,
       ),
     );
-    for (final x in [-2.25, 2.25]) {
-      _rod(
-        CafePoint(x, 0, 2.03),
-        CafePoint(x, 2.86, 2.03),
-        .078,
-        CafeWorld.dark,
-        sides: 4,
-        surface: CafeSurface.walnut,
-      );
-      obstacles.add(
-        Rect.fromCenter(center: Offset(x, 2.03), width: .11, height: .11),
-      );
-    }
-    _rod(
-      const CafePoint(-2.31, 2.86, 2.03),
-      const CafePoint(2.31, 2.86, 2.03),
-      .085,
-      CafeWorld.oak,
-      sides: 4,
-      surface: CafeSurface.oak,
-    );
-    for (var i = 0; i < 14; i++) {
-      _rod(
-        CafePoint(-2.15 + i * .33, 2.96, 1.95),
-        CafePoint(-2.15 + i * .33, 2.96, 3.29),
-        .047,
-        CafeWorld.oak,
-        sides: 4,
-        surface: CafeSurface.oak,
-      );
-    }
     // Only the upright opening is a destination. The shared paving stays walkable.
     _target = CafeTarget.bell;
     box(2.53, 1.9, 3.05, .30, .08, .22, CafeWorld.dark, wood: true);

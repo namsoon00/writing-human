@@ -169,6 +169,9 @@ class CatalogWorkEdition {
           'world-treasure-island' =>
             'Dao Consulting (lib.txid.uk) 한국어판 · CC BY 4.0\n'
                 '쓰는 인간에서 머리시, 헌사, 서른네 장과 각주를 원문과 대조해 교정했습니다.',
+          'world-anne-of-green-gables' =>
+            'Dao Consulting (lib.txid.uk) 한국어판 · CC BY 4.0\n'
+                '쓰는 인간에서 서른여덟 장을 원문과 대조해 교정했습니다.',
           'shorts-novel-christmas-carol' =>
             'Dao Consulting (lib.txid.uk) 한국어판 · CC BY 4.0\n'
                 '쓰는 인간에서 다섯 악장을 원문과 대조해 교정했습니다.',

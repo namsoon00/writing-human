@@ -488,6 +488,47 @@ void main() {
     },
   );
 
+  test(
+    'Anne preserves its licensed edition and existing reading position',
+    () async {
+      const key = 'world-anne-of-green-gables';
+      final original = CatalogFullWork.original(key)!;
+      final translation = CatalogFullWork.translation(key)!;
+      final korean = await translation.load();
+
+      expect(korean, hasLength(38));
+      expect(korean.expand((chapter) => chapter.paragraphs), hasLength(1802));
+      expect(original.textRevisions.currentVersion, 1);
+      expect(translation.license?.path, '/licenses/by/4.0/deed.ko');
+      expect(
+        translation.bookmarkKey.toString(),
+        'https://lib.txid.uk/book/23625',
+      );
+      expect(translation.citation, contains('서른여덟 장을 원문과 대조'));
+      expect(korean[14].paragraphs[48], contains('앤 셜리(Ann Shirley)'));
+      expect(korean[16].paragraphs[39], contains('주목!'));
+      expect(korean.last.title, 'XXXVIII · 길이 굽는 곳');
+
+      final bookmarks = _Bookmarks();
+      await bookmarks.save(translation.bookmarkKey, (
+        chapter: 14,
+        offset: 8383,
+        fontSize: 20,
+      ));
+      expect(
+        await bookmarks.loadPosition(
+          translation.bookmarkKey,
+          translation.textRevisions,
+        ),
+        (
+          chapter: 14,
+          offset: korean[14].paragraphs.take(48).join('\n\n').length + 2,
+          fontSize: 20,
+        ),
+      );
+    },
+  );
+
   test('The Wizard of Oz retains credit and bookmarks after review', () async {
     const key = 'shorts-novel-wizard-of-oz';
     final original = CatalogFullWork.original(key)!;

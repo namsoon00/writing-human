@@ -103,6 +103,25 @@ void main() {
     expect(passageIllustration('빛이 전혀 들지 않는다.', '쓰는 인간 · 오늘의 문장'), isNull);
   });
 
+  test('Previously saved translations retain their scene after an edit', () {
+    const text =
+        '신들이 그대 마음이 바라는 것을 주기를, 남편과 집과 서로 마음을 같이하는 행복을 주기를 바랍니다. '
+        '남자와 여자가 한마음으로 집을 꾸리는 일보다 더 좋고 든든한 것은 없으니까요.';
+    final work = representativeWorldWorks.singleWhere(
+      (work) => work.key == 'world-odyssey',
+    );
+    final passage = worldShelfPassages(
+      work,
+    ).singleWhere((passage) => passage.label == '한마음으로 집을 꾸릴 때');
+    final oldCitation = shelfPassageCitation(
+      work.citation,
+      passage,
+    ).replaceFirst('180–185행', '180–184행');
+    expect(passage.text, isNot(text));
+    expect(additionalWorldScene(text, oldCitation)?.scene, passage.scene);
+    expect(additionalWorldScene('$text 다른 문장', oldCitation), isNull);
+  });
+
   test(
     'World works keep their featured scene and use the selected edition',
     () {

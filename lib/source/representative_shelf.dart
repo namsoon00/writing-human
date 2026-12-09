@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+
 import 'novel_passages.dart';
 import 'shorts_excerpts.dart';
 import 'wikisource_preview.dart';
@@ -220,10 +224,24 @@ ShelfWorldWork? addedWorldWorkForPassage(String text, String citation) =>
         .where(
           (work) =>
               work.illustration != null &&
-              work.passage.text == text &&
-              work.passageCitation == citation,
+              _matchesWorldPassage(work, work.passage, text, citation),
         )
         .firstOrNull;
+
+bool _matchesWorldPassage(
+  ShelfWorldWork work,
+  NovelPassage passage,
+  String text,
+  String citation,
+) {
+  final currentCitation = shelfPassageCitation(work.citation, passage);
+  if (currentCitation == citation && passage.text == text) return true;
+  final previous = _previousClassicPassages[(work.key, passage.label)];
+  if (previous == null || (previous.$2 ?? currentCitation) != citation) {
+    return false;
+  }
+  return sha256.convert(utf8.encode(text)).toString() == previous.$1;
+}
 
 const _translatedShelfIds = {
   'translated-novel-23000': 23000,
@@ -280,9 +298,8 @@ Iterable<NovelPassage> _buildWorldPassages(ShelfWorldWork work) {
 ) {
   for (final work in representativeWorldWorks) {
     for (final passage in worldShelfPassages(work).skip(1)) {
-      if (passage.text == text &&
-          shelfPassageCitation(work.citation, passage) == citation &&
-          passage.scene != null) {
+      if (passage.scene != null &&
+          _matchesWorldPassage(work, passage, text, citation)) {
         return (title: work.title, scene: passage.scene!);
       }
     }

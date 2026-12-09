@@ -1,4 +1,4 @@
-part of 'catalog_full_work.dart';
+part of 'catalog_work_edition.dart';
 
 typedef _OriginalEdition = ({
   String asset,

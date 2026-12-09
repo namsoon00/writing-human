@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
@@ -226,6 +228,52 @@ void main() {
     expect(diary.map((chapter) => chapter.title.split('년').first), [
       for (var year = 1592; year <= 1598; year++) '$year',
     ]);
+  });
+
+  test(
+    'Edition identity and chapter order survive a different content reader',
+    () async {
+      final bundled = CatalogFullWork.original('world-don-quixote')!;
+      final edition = bundled.edition!;
+      final responses = {
+        for (final part in edition.parts) part.key: Completer<String>(),
+      };
+      final requested = <String>[];
+      final replacement = CatalogFullWork.fromEdition(
+        edition,
+        readPart: (requestedEdition, part) {
+          expect(requestedEdition.key, 'world-don-quixote/original');
+          requested.add(part.key);
+          return responses[part.key]!.future;
+        },
+      );
+      final loading = replacement.load();
+      expect(requested, ['original-don-quixote-1', 'original-don-quixote-2']);
+      responses['original-don-quixote-2']!.complete(
+        '[{"title":"2부","paragraphs":["다음 장"]}]',
+      );
+      responses['original-don-quixote-1']!.complete(
+        '[{"title":"1부","paragraphs":["첫 장"],"illustrations":{"0":"world-shelf-don-quixote.webp"}}]',
+      );
+      final chapters = await loading;
+      expect(chapters.map((chapter) => chapter.title), ['1부', '2부']);
+      expect(chapters.first.illustrations, {
+        0: 'assets/images/world-shelf-don-quixote.webp',
+      });
+      expect(replacement.bookmarkKey, bundled.bookmarkKey);
+      expect(replacement.citation, bundled.citation);
+    },
+  );
+
+  test('An invalid volume fails the complete edition read', () async {
+    final edition = CatalogWorkEdition.original('world-don-quixote')!;
+    final work = CatalogFullWork.fromEdition(
+      edition,
+      readPart: (edition, part) async => part == edition.parts.first
+          ? '[{"title":"1부","paragraphs":["첫 장"]}]'
+          : '[]',
+    );
+    await expectLater(work.load(), throwsFormatException);
   });
 
   test('Bilingual world works keep both complete editions', () async {

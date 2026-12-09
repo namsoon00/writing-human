@@ -1,0 +1,240 @@
+import 'dart:convert';
+
+part 'catalog_original_editions.dart';
+part 'catalog_bilingual_editions.dart';
+
+class FullWorkChapter {
+  const FullWorkChapter(
+    this.title,
+    this.paragraphs, {
+    this.illustrations = const {},
+  });
+
+  final String title;
+  final List<String> paragraphs;
+  // Zero-based paragraph indices. The illustration follows the text.
+  final Map<int, String> illustrations;
+}
+
+enum CatalogEditionKind { original, licensed, editorial, automatic }
+
+/// A section of an edition. The part key identifies the same text in a bundle
+/// or a downloaded release. The installation path is only a bundle locator.
+class CatalogEditionPart {
+  const CatalogEditionPart(this.key);
+
+  final String key;
+
+  String get bundledAsset => 'assets/full_works/$key.json';
+
+  List<FullWorkChapter> decode(String body) {
+    final payload = jsonDecode(body);
+    if (payload is! List || payload.isEmpty) {
+      throw const FormatException('Expected a non-empty chapter list.');
+    }
+    final scenes = _worldScenes[key] ?? const <(int, int, String)>[];
+    return [
+      for (final (index, item) in payload.indexed)
+        _decodeChapter(item as Map<String, dynamic>, index, scenes),
+    ];
+  }
+
+  FullWorkChapter _decodeChapter(
+    Map<String, dynamic> chapter,
+    int index,
+    List<(int, int, String)> scenes,
+  ) {
+    final paragraphs = List<String>.from(chapter['paragraphs'] as List);
+    final illustrations = <int, String>{
+      for (final (chapter, paragraph, art) in scenes)
+        if (chapter == index) paragraph: 'assets/images/$art.webp',
+      for (final MapEntry(:key, :value)
+          in (chapter['illustrations'] as Map<String, dynamic>? ?? {}).entries)
+        int.parse(key): 'assets/images/${value as String}',
+    };
+    if (paragraphs.isEmpty ||
+        illustrations.keys.any(
+          (index) => index < 0 || index >= paragraphs.length,
+        )) {
+      throw const FormatException(
+        'Invalid chapter paragraphs or illustration position.',
+      );
+    }
+    return FullWorkChapter(
+      chapter['title'] as String,
+      paragraphs,
+      illustrations: illustrations,
+    );
+  }
+}
+
+/// A catalog edition stores citation and edition identity independently of
+/// where its ordered text parts are loaded from.
+class CatalogWorkEdition {
+  const CatalogWorkEdition._({
+    required this.workKey,
+    required this.citation,
+    required this.source,
+    required this.kind,
+    required this.parts,
+    required this.bookmarkKey,
+    this.license,
+    this.language,
+    this.otherVolumes = const [],
+  });
+
+  static const schemaVersion = 1;
+
+  final String workKey, citation;
+  final CatalogEditionKind kind;
+  final Uri source, bookmarkKey;
+  final Uri? license;
+  final String? language;
+  final List<CatalogEditionPart> parts;
+  final List<(String, Uri)> otherVolumes;
+
+  String get key =>
+      '$workKey/${kind == CatalogEditionKind.original ? 'original' : 'ko'}';
+
+  static Iterable<String> get bundledWorkKeys sync* {
+    yield* _originalEditions.keys;
+    yield* _companionOriginals.keys;
+  }
+
+  static String? originalLanguage(String key) =>
+      (_originalEditions[key] ?? _companionOriginals[key])?.language;
+
+  static bool prefersTranslation(String key) =>
+      _worldEditions.containsKey(key) || key == 'world-last-leaf';
+
+  static CatalogWorkEdition? original(String key) {
+    final edition = _originalEditions[key] ?? _companionOriginals[key];
+    if (edition == null) return null;
+    final source = Uri.parse(edition.link);
+    return CatalogWorkEdition._(
+      workKey: key,
+      citation: '${edition.language} 원문 · ${edition.credit}',
+      source: source,
+      kind: CatalogEditionKind.original,
+      parts: List.unmodifiable(
+        (_originalEditionVolumes[key] ?? ['original-${edition.asset}']).map(
+          CatalogEditionPart.new,
+        ),
+      ),
+      bookmarkKey: key == 'world-last-leaf'
+          ? source.replace(fragment: 'original')
+          : source,
+      license: _originalEditionLicenses.contains(key)
+          ? Uri.https('creativecommons.org', '/licenses/by-sa/4.0/deed.ko')
+          : null,
+      language: edition.language,
+      otherVolumes: [
+        if (key == 'world-heidi')
+          ('2부 판본 열기', Uri.https('www.gutenberg.org', '/ebooks/7512')),
+      ],
+    );
+  }
+
+  static CatalogWorkEdition? translation(String key) {
+    if (key == 'world-last-leaf') {
+      final source = Uri.https(
+        'standardebooks.org',
+        '/ebooks/o-henry/short-fiction/text/the-last-leaf',
+      );
+      return CatalogWorkEdition._(
+        workKey: key,
+        citation: '쓰는 인간 한국어 번역 · Standard Ebooks 영문 판본',
+        source: source,
+        kind: CatalogEditionKind.editorial,
+        parts: const [CatalogEditionPart('last-leaf')],
+        bookmarkKey: source,
+      );
+    }
+    final original = _originalEditions[key];
+    final licensedId = _newKoreanEditions[key] ?? _worldEditions[key];
+    if (licensedId != null) {
+      final source = Uri.https('lib.txid.uk', '/book/$licensedId');
+      return CatalogWorkEdition._(
+        workKey: key,
+        citation:
+            'Dao Consulting (lib.txid.uk) 한국어판 · CC BY 4.0\nEPUB의 본문을 앱 읽기 형식으로 옮겼습니다.',
+        source: source,
+        kind: CatalogEditionKind.licensed,
+        parts: [
+          CatalogEditionPart(
+            _newKoreanEditions.containsKey(key)
+                ? 'ko-${original!.asset}'
+                : '$licensedId',
+          ),
+        ],
+        bookmarkKey: source,
+        license: Uri.https('creativecommons.org', '/licenses/by/4.0/deed.ko'),
+      );
+    }
+    final automatic = _automaticTranslations.contains(key);
+    if (original == null ||
+        (!automatic && !_directTranslations.contains(key))) {
+      return null;
+    }
+    final source = Uri.parse(original.link);
+    final method = automatic ? '자동 번역' : '번역';
+    return CatalogWorkEdition._(
+      workKey: key,
+      citation: '쓰는 인간 한국어 $method · ${original.credit}',
+      source: source,
+      kind: automatic
+          ? CatalogEditionKind.automatic
+          : CatalogEditionKind.editorial,
+      parts: List.unmodifiable([CatalogEditionPart('ko-${original.asset}')]),
+      bookmarkKey: source.replace(fragment: 'korean-translation'),
+    );
+  }
+}
+
+const _worldEditions = {
+  'translated-novel-23000': 23000,
+  'shorts-novel-wizard-of-oz': 23178,
+  'translated-novel-23022': 23022,
+  'shorts-novel-christmas-carol': 22996,
+  'shorts-novel-little-women': 23115,
+  'shorts-novel-pride-and-prejudice': 23101,
+  'world-treasure-island': 23053,
+  'world-jane-eyre': 23113,
+};
+
+// The chapter and paragraph coordinates refer to the bundled editions above.
+const _worldScenes = {
+  '23000': [
+    (1, 2, 'catalog-novel-23000-0'),
+    (1, 14, 'catalog-novel-23000-1'),
+    (6, 50, 'catalog-novel-23000-2'),
+    (7, 0, 'catalog-novel-23000-3'),
+    (8, 40, 'catalog-novel-23000-4'),
+  ],
+  '23178': [
+    (1, 13, 'catalog-novel-23178-0'),
+    (4, 5, 'catalog-novel-23178-1'),
+    (5, 48, 'catalog-novel-23178-2'),
+    (15, 81, 'catalog-novel-23178-3'),
+    (23, 24, 'catalog-novel-23178-4'),
+  ],
+  '23022': [
+    (0, 1, 'catalog-novel-23022-0'),
+    (0, 14, 'catalog-novel-23022-1'),
+    (1, 28, 'catalog-novel-23022-2'),
+    (6, 0, 'catalog-novel-23022-3'),
+    (7, 194, 'catalog-novel-23022-4'),
+  ],
+  '22996': [
+    (0, 0, 'catalog-novel-22996-0'),
+    (0, 14, 'catalog-novel-22996-1'),
+    (2, 5, 'catalog-novel-22996-2'),
+    (4, 1, 'catalog-novel-22996-3'),
+    (4, 67, 'catalog-novel-22996-4'),
+  ],
+  '23115': [(44, 5, 'shorts-scene-little-women')],
+  '23101': [(57, 22, 'shorts-scene-pride-and-prejudice')],
+  '23053': [(5, 17, 'world-shelf-treasure-island')],
+  '23113': [(24, 66, 'world-shelf-jane-eyre')],
+  'last-leaf': [(0, 39, 'world-shelf-last-leaf')],
+};

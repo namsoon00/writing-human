@@ -1,4 +1,4 @@
-part of 'catalog_full_work.dart';
+part of 'catalog_work_edition.dart';
 
 const _newKoreanEditions = {
   'world-anne-of-green-gables': 23625,

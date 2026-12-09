@@ -129,24 +129,34 @@ void main() {
     );
     expect(
       tester.getCenter(source).dx,
-      greaterThan(tester.getCenter(cover('b')).dx),
+      lessThan(tester.getCenter(cover('b')).dx),
+    );
+
+    final princeCover = find.descendant(
+      of: source,
+      matching: find.byType(BookCover),
+    );
+    expect(tester.widget<BookCover>(princeCover).illustration, isA<Image>());
+    expect(
+      (tester.widget<BookCover>(princeCover).illustration as Image).image,
+      const AssetImage('assets/images/world-shelf-happy-prince.webp'),
     );
 
     await tester.tap(find.byTooltip('책장 정리'));
     await tester.pumpAndSettle();
     await tester.tap(source.hitTestable());
     await tester.pumpAndSettle();
-    final moveEarlier = find.byWidgetPredicate(
-      (widget) => widget is IconButton && widget.tooltip == '앞으로 옮기기',
+    final moveLater = find.byWidgetPredicate(
+      (widget) => widget is IconButton && widget.tooltip == '뒤로 옮기기',
     );
-    await tester.ensureVisible(moveEarlier);
+    await tester.ensureVisible(moveLater);
     await tester.pumpAndSettle();
-    expect(tester.widget<IconButton>(moveEarlier).onPressed, isNotNull);
+    expect(tester.widget<IconButton>(moveLater).onPressed, isNotNull);
     await tester.runAsync(() async {
-      await tester.tap(moveEarlier.hitTestable());
+      await tester.tap(moveLater.hitTestable());
       for (
         var frame = 0;
-        frame < 100 && store.data.sourceBooks.single.placement?.order != 0;
+        frame < 100 && store.data.sourceBooks.single.placement?.order != 1;
         frame++
       ) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
@@ -154,8 +164,8 @@ void main() {
       }
     });
     await tester.pumpAndSettle();
-    expect(store.data.sourceBooks.single.placement?.order, 0);
-    expect(store.data.books.single.shelfPlacement?.order, 1);
+    expect(store.data.sourceBooks.single.placement?.order, 1);
+    expect(store.data.books.single.shelfPlacement?.order, 0);
     await tester.tap(find.byTooltip('책장').hitTestable());
     await tester.pumpAndSettle();
 

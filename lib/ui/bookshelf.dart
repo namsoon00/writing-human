@@ -351,6 +351,20 @@ class _BookshelfState extends State<Bookshelf>
             widget.fallbackCoverIndex?.call(book) ??
             book.coverIndex ??
             math.max(0, library.books.indexOf(book)) % 3;
+        Widget? sourceIllustration(String id, {bool cover = false}) {
+          final source = sources[id];
+          final asset = source == null
+              ? null
+              : sourceBookArtwork(source.key, cover: cover);
+          return asset == null
+              ? null
+              : Image.asset(
+                  asset,
+                  fit: BoxFit.contain,
+                  excludeFromSemantics: true,
+                );
+        }
+
         Widget coverFor(Book book, double width) => BookCover(
           title: book.title,
           width: width,
@@ -359,6 +373,7 @@ class _BookshelfState extends State<Bookshelf>
           pageCount: pageCounts[book.id] ?? 0,
           materialPreview: true,
           bookmarked: activeBook?.id == book.id,
+          illustration: sourceIllustration(book.id, cover: true),
         );
 
         Widget bookTile(
@@ -370,6 +385,9 @@ class _BookshelfState extends State<Bookshelf>
           final active = activeBook?.id == id;
           final selected = widget.selectedBookId == id;
           final pulling = !featuredCopy && _pull?.id == id;
+          final spineArt = item.display == ShelfDisplay.cover
+              ? null
+              : sourceIllustration(id);
           final tile = switch (item.display) {
             ShelfDisplay.cover => Transform.translate(
               offset: Offset(0, item.width * .035),
@@ -386,10 +404,8 @@ class _BookshelfState extends State<Bookshelf>
               variant: variantFor(book),
               details: detailsFor(book),
               active: active,
-              artwork: switch (sourceBookSpine(sources[id]?.key)) {
-                final asset? => Image.asset(asset, fit: BoxFit.contain),
-                null => null,
-              },
+              artwork: spineArt,
+              reserveArtwork: spineArt != null,
               compactTitle: sources.containsKey(id),
               rotateTitle:
                   widget.selecting && item.display == ShelfDisplay.spine,
@@ -644,6 +660,7 @@ class ShelfBookSpine extends StatelessWidget {
     required this.details,
     required this.active,
     this.artwork,
+    this.reserveArtwork = false,
     this.compactTitle = false,
     this.rotateTitle = false,
     this.fullVerticalTitle = false,
@@ -655,7 +672,7 @@ class ShelfBookSpine extends StatelessWidget {
   final int variant;
   final BookDetailsStyle details;
   final Widget? artwork;
-  final bool compactTitle, rotateTitle, fullVerticalTitle;
+  final bool compactTitle, rotateTitle, fullVerticalTitle, reserveArtwork;
 
   @override
   Widget build(BuildContext context) {
@@ -671,7 +688,10 @@ class ShelfBookSpine extends StatelessWidget {
       fontWeight: FontWeight.w700,
       color: variant % 3 == 1 ? ink : const Color(0xffffefcc),
     );
-    final artSize = math.min(26.0, width * .54);
+    final sideArtwork = reserveArtwork && !vertical;
+    final artSize = reserveArtwork
+        ? math.min(32.0, width * .63)
+        : math.min(26.0, width * .54);
     final linesWithArt = (height - artSize - 34) ~/ (15 * scale);
     int? wrappedTitleLines;
     if (artwork != null &&
@@ -694,8 +714,10 @@ class ShelfBookSpine extends StatelessWidget {
     final wrapTitleWithArtwork = wrappedTitleLines != null;
     final showArtwork =
         artwork != null &&
-        (letters.length <= linesWithArt || wrapTitleWithArtwork);
-    final artInset = showArtwork ? artSize + 10 : 0.0;
+        (reserveArtwork ||
+            letters.length <= linesWithArt ||
+            wrapTitleWithArtwork);
+    final artInset = showArtwork && !sideArtwork ? artSize + 10 : 0.0;
     final visibleLetters = math.max(
       1,
       (height - 24 - artInset) ~/ (15 * scale),
@@ -807,7 +829,9 @@ class ShelfBookSpine extends StatelessWidget {
                     padding: EdgeInsets.fromLTRB(
                       vertical ? 3 : 10,
                       0,
-                      vertical ? 3 : 10,
+                      sideArtwork && showArtwork
+                          ? artSize + 12
+                          : (vertical ? 3 : 10),
                       artInset,
                     ),
                     child: Text(
@@ -816,7 +840,9 @@ class ShelfBookSpine extends StatelessWidget {
                       softWrap: wrapTitleWithArtwork ? true : null,
                       maxLines:
                           wrappedTitleLines ??
-                          (vertical ? visibleLetters + 1 : 1),
+                          (vertical
+                              ? visibleLetters + (reserveArtwork ? 0 : 1)
+                              : 1),
                       overflow: TextOverflow.ellipsis,
                       style: style,
                     ),
@@ -824,8 +850,9 @@ class ShelfBookSpine extends StatelessWidget {
                 ),
               if (showArtwork)
                 Positioned(
-                  bottom: 7,
-                  left: (width - artSize) / 2,
+                  bottom: sideArtwork ? (height - artSize) / 2 : 7,
+                  left: sideArtwork ? null : (width - artSize) / 2,
+                  right: sideArtwork ? 7 : null,
                   width: artSize,
                   height: artSize,
                   child: artwork!,

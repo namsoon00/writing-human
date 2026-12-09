@@ -563,12 +563,14 @@ class BookCover extends StatelessWidget {
     this.back = false,
     this.materialPreview = false,
     this.details = const BookDetailsStyle(),
+    this.illustration,
   });
   final String title;
   final double width;
   final int variant, pageCount;
   final bool bookmarked, back, materialPreview;
   final BookDetailsStyle details;
+  final Widget? illustration;
 
   @override
   Widget build(BuildContext context) => Transform.flip(
@@ -680,7 +682,7 @@ class BookCover extends StatelessWidget {
             face.left + face.width * .13,
             face.top + face.height * .20,
             face.right - face.width * .10,
-            face.top + face.height * .65,
+            face.top + face.height * (illustration == null ? .65 : .48),
           ),
           child: LayoutBuilder(
             builder: (context, box) => Center(
@@ -707,7 +709,17 @@ class BookCover extends StatelessWidget {
             ),
           ),
         ),
-      if (!back && details.pressedFlower.enabled)
+      if (!back && illustration != null)
+        Positioned.fromRect(
+          rect: Rect.fromLTRB(
+            face.left + face.width * .17,
+            face.top + face.height * .51,
+            face.right - face.width * .14,
+            face.bottom - face.height * .10,
+          ),
+          child: illustration!,
+        )
+      else if (!back && details.pressedFlower.enabled)
         Positioned.fromRect(
           rect: Rect.fromLTRB(
             face.left + face.width * .13,

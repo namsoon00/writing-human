@@ -682,7 +682,7 @@ class LibraryController extends ChangeNotifier {
     ],
     sourceBooks: [
       for (final book in snapshot.sourceBooks)
-        book.copy(placement: placements[book.id]),
+        book.copy(placement: placements[book.id], usesLegacyShelfOrder: false),
     ],
   );
 
@@ -710,8 +710,10 @@ class LibraryController extends ChangeNotifier {
         if (saved) book,
       ],
     );
+    final placements = resolveShelfPlacements(library);
+    if (saved) placeSourceBooksFirst(placements, [book.id]);
     return _saveBeforePublishing(
-      saved ? _withShelfPlacements(next, resolveShelfPlacements(next)) : next,
+      _withShelfPlacements(next, placements),
       error: _sourceShelfError,
     );
   }

@@ -1595,19 +1595,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                     title: work.title,
                     author: work.author,
                     editions: _worldShelfEditions(work),
-                    artwork: switch (work.key) {
-                      'world-happy-prince' =>
-                        'assets/images/spine-swallow.webp',
-                      'shorts-novel-secret-garden' =>
-                        'assets/images/spine-garden-door.webp',
-                      'world-last-leaf' => 'assets/images/spine-ivy-leaf.webp',
-                      'world-treasure-island' =>
-                        'assets/images/spine-sailboat.webp',
-                      _ => passageIllustration(
-                        work.passage.text,
-                        work.passageCitation,
-                      ),
-                    },
+                    artwork: sourceBookArtwork(work.key),
                     coverIndex: representativeWorldWorks.indexOf(work),
                     onTap: _importing ? null : () => _openWorldWork(work),
                   ),
@@ -1616,12 +1604,9 @@ class _SourceSearchState extends State<_SourceSearch> {
                     title: work.title,
                     author: work.author,
                     editions: '한국어 원문',
-                    artwork: switch (work.pageId) {
-                      1866 => 'assets/images/spine-counting-stars.webp',
-                      1508 => 'assets/images/spine-azalea.webp',
-                      1923 => 'assets/images/spine-camellia.webp',
-                      _ => reviewedWorkIllustration(work),
-                    },
+                    artwork: sourceBookArtwork(
+                      koreanShelfSourceKey(work.pageId),
+                    ),
                     coverIndex: representativeKoreanWorks.indexOf(work),
                     onTap: _importing ? null : () => _selectCatalogWork(work),
                   ),

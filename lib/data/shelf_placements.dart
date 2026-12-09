@@ -6,13 +6,38 @@ Map<String, ShelfPlacement> resolveShelfPlacements(
   Library library, {
   bool includeSources = true,
 }) {
-  final books = library.books;
   final sources = includeSources
       ? library.sourceBooks
       : const <ShelfSourceBook>[];
+  final placements = _resolvePlacements(library, sources);
+  final legacy = sources.where((book) => book.usesLegacyShelfOrder);
+  if (legacy.isNotEmpty) {
+    final appended = _resolvePlacements(
+      library,
+      sources,
+      useSourcePlacements: false,
+    );
+    // Old versions assigned spine positions at the end. Move the entries that
+    // still match those positions and respect other placements in older data.
+    placeSourceBooksFirst(placements, [
+      for (final book in legacy.toList().reversed)
+        if (book.placement == null || book.placement == appended[book.id])
+          book.id,
+    ]);
+  }
+  return placements;
+}
+
+Map<String, ShelfPlacement> _resolvePlacements(
+  Library library,
+  List<ShelfSourceBook> sources, {
+  bool useSourcePlacements = true,
+}) {
+  final books = library.books;
   final placements = {
     for (final book in books) book.id: ?book.shelfPlacement,
-    for (final book in sources) book.id: ?book.placement,
+    if (useSourcePlacements)
+      for (final book in sources) book.id: ?book.placement,
   };
   final recent = library.activeBook ?? books.lastOrNull;
   if (recent != null && books.every((book) => book.shelfPlacement == null)) {
@@ -55,6 +80,31 @@ Map<String, ShelfPlacement> resolveShelfPlacements(
     used++;
   }
   return placements;
+}
+
+/// Insert after the writing shortcut, allowing the shelf to wrap at its
+/// existing viewport-dependent width.
+void placeSourceBooksFirst(
+  Map<String, ShelfPlacement> placements,
+  List<String> ids,
+) {
+  if (ids.isEmpty) return;
+  const row = 1;
+  for (final id in ids) {
+    placements.remove(id);
+  }
+  for (final entry in placements.entries.toList()) {
+    final placement = entry.value;
+    if (placement.row != row) continue;
+    placements[entry.key] = (
+      row: row,
+      order: placement.order + ids.length,
+      display: placement.display,
+    );
+  }
+  for (final (order, id) in ids.indexed) {
+    placements[id] = (row: row, order: order, display: ShelfDisplay.cover);
+  }
 }
 
 int _shelfUnits(ShelfDisplay display) => switch (display) {

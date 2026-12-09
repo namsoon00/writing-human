@@ -315,28 +315,35 @@ class ShelfSourceBook {
     required this.author,
     this.edition,
     this.placement,
+    this.usesLegacyShelfOrder = false,
   });
 
   final String key, title, author;
   final String? edition;
   final ShelfPlacement? placement;
+  final bool usesLegacyShelfOrder;
 
   String get id => 'catalog:$key';
 
-  ShelfSourceBook copy({String? edition, ShelfPlacement? placement}) =>
-      ShelfSourceBook(
-        key: key,
-        title: title,
-        author: author,
-        edition: edition ?? this.edition,
-        placement: placement ?? this.placement,
-      );
+  ShelfSourceBook copy({
+    String? edition,
+    ShelfPlacement? placement,
+    bool? usesLegacyShelfOrder,
+  }) => ShelfSourceBook(
+    key: key,
+    title: title,
+    author: author,
+    edition: edition ?? this.edition,
+    placement: placement ?? this.placement,
+    usesLegacyShelfOrder: usesLegacyShelfOrder ?? this.usesLegacyShelfOrder,
+  );
 
   Json toJson() => {
     'key': key,
     'title': title,
     'author': author,
     if (edition != null) 'edition': edition,
+    if (!usesLegacyShelfOrder) 'shelfOrderVersion': 2,
     if (placement != null) 'placement': shelfPlacementJson(placement!),
   };
 
@@ -348,6 +355,7 @@ class ShelfSourceBook {
         author: entry['author'] as String,
         edition: entry['edition'] as String?,
         placement: readShelfPlacement(entry['placement']),
+        usesLegacyShelfOrder: entry['shelfOrderVersion'] != 2,
       ),
   ];
 

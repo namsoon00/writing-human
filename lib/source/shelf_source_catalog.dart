@@ -2,6 +2,8 @@ import 'package:http/http.dart' as http;
 
 import 'cafe_recommended_books.dart';
 import 'catalog_full_work.dart';
+import 'representative_shelf.dart';
+import 'work_illustrations.dart';
 import 'wikisource_preview.dart';
 
 String koreanShelfSourceKey(int id) => 'wikisource-$id';
@@ -54,13 +56,32 @@ int sourceBookCover(String key) => (switch (key) {
   _ => key.codeUnits.fold(0, (sum, unit) => sum + unit) % 3,
 });
 
-String? sourceBookSpine(String? key) => switch (key) {
-  'world-happy-prince' => 'assets/images/spine-swallow.webp',
-  'world-last-leaf' => 'assets/images/spine-ivy-leaf.webp',
-  'world-treasure-island' => 'assets/images/spine-sailboat.webp',
-  'shorts-novel-secret-garden' => 'assets/images/spine-garden-door.webp',
-  'wikisource-1866' => 'assets/images/spine-counting-stars.webp',
-  'wikisource-1508' => 'assets/images/spine-azalea.webp',
-  'wikisource-1923' => 'assets/images/spine-camellia.webp',
-  _ => null,
+final _worldShelfWorks = {
+  for (final work in representativeWorldWorks) work.key: work,
 };
+
+String? sourceBookArtwork(String key, {bool cover = false}) {
+  final mark = switch (key) {
+    'world-happy-prince' => 'assets/images/spine-swallow.webp',
+    'world-last-leaf' => 'assets/images/spine-ivy-leaf.webp',
+    'world-treasure-island' => 'assets/images/spine-sailboat.webp',
+    'shorts-novel-secret-garden' => 'assets/images/spine-garden-door.webp',
+    'wikisource-1866' => 'assets/images/spine-counting-stars.webp',
+    'wikisource-1508' => 'assets/images/spine-azalea.webp',
+    'wikisource-1923' => 'assets/images/spine-camellia.webp',
+    _ => null,
+  };
+  if (!cover && mark != null) return mark;
+  const prefix = 'wikisource-';
+  if (key.startsWith(prefix)) {
+    final id = int.tryParse(key.substring(prefix.length));
+    final work = WikisourceWork.reviewed[id];
+    return work == null ? mark : reviewedWorkIllustration(work) ?? mark;
+  }
+  final work = _worldShelfWorks[key];
+  return work == null
+      ? mark
+      : work.illustration ??
+            passageIllustration(work.passage.text, work.passageCitation) ??
+            mark;
+}

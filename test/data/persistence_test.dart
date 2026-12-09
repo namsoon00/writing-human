@@ -5,6 +5,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:writing_human/data/sqlite_store.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/data/library_controller.dart';
+import 'package:writing_human/data/shelf_placements.dart';
 import 'package:writing_human/data/library_backup.dart';
 import 'package:writing_human/source/originals.dart';
 import 'package:writing_human/sync/merge.dart';
@@ -18,6 +19,77 @@ void main() {
   tearDown(() async {
     await dir.delete(recursive: true);
   });
+
+  test(
+    'Old automatic placements and new source books appear newest first',
+    () async {
+      const first = ShelfSourceBook(key: 'first', title: '첫 원문', author: '');
+      const second = ShelfSourceBook(key: 'second', title: '둘째 원문', author: '');
+      const moved = ShelfSourceBook(key: 'moved', title: '옮긴 원문', author: '');
+      const third = ShelfSourceBook(key: 'third', title: '셋째 원문', author: '');
+      final legacy = Library.decode(
+        jsonEncode({
+          'version': 1,
+          'writing': false,
+          'records': [],
+          'pages': [],
+          'books': [
+            const Book(
+              id: 'note',
+              title: '노트',
+              shelfPlacement: (row: 1, order: 0, display: ShelfDisplay.spine),
+            ).toJson(),
+          ],
+          'sourceBooks': [
+            for (final (book, row, order, display) in [
+              (first, 1, 1, ShelfDisplay.spine),
+              (second, 1, 2, ShelfDisplay.spine),
+              (moved, 4, 0, ShelfDisplay.stack),
+            ])
+              book.toJson()
+                ..remove('shelfOrderVersion')
+                ..['placement'] = shelfPlacementJson((
+                  row: row,
+                  order: order,
+                  display: display,
+                )),
+          ],
+        }),
+      );
+      final positions = resolveShelfPlacements(legacy);
+      expect(positions[second.id], (
+        row: 1,
+        order: 0,
+        display: ShelfDisplay.cover,
+      ));
+      expect(positions[first.id], (
+        row: 1,
+        order: 1,
+        display: ShelfDisplay.cover,
+      ));
+      expect(positions[moved.id], legacy.sourceBooks.last.placement);
+      expect(positions['note']?.order, 2);
+
+      final store = await SqliteLibraryStore.open(
+        '${dir.path}/source-book-order.db',
+        factory: databaseFactoryFfi,
+      );
+      final controller = LibraryController(store, legacy);
+      expect(await controller.setShelfSourceBook(third, saved: true), isTrue);
+      final saved = await store.load();
+      final updated = resolveShelfPlacements(saved);
+      expect(updated[third.id]?.order, 0);
+      expect(updated[second.id]?.order, 1);
+      expect(updated[first.id]?.order, 2);
+      expect(updated[moved.id], legacy.sourceBooks.last.placement);
+      expect(
+        saved.sourceBooks.every((book) => !book.usesLegacyShelfOrder),
+        isTrue,
+      );
+      controller.dispose();
+      await store.close();
+    },
+  );
 
   test(
     'Pinned works persist on disk and stay independent of writing',
@@ -71,7 +143,7 @@ void main() {
       );
       final loaded = await reopened.load();
       final pinned = loaded.sourceBooks.single;
-      expect(pinned.placement?.display, ShelfDisplay.spine);
+      expect(pinned.placement?.display, ShelfDisplay.cover);
       expect(pinned.edition, 'https://example.com/other');
       expect(mergeBackup(before, loaded).sourceBooks.single.key, source.key);
       expect(

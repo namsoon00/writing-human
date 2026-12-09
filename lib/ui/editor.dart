@@ -856,23 +856,27 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             !complete &&
             (progress?.total ?? 0) > 0 &&
             spaceBelowWriting - referenceHeight >= progressHeight;
-        final sceneBudget = math.min(
-          scaler.scale(90),
-          spaceBelowWriting -
-              referenceHeight -
-              (showProgress ? progressHeight : 0),
-        );
+        final spaceForScene =
+            spaceBelowWriting -
+            referenceHeight -
+            (showProgress ? progressHeight : 0);
         final scene =
             !keyboardVisible &&
                 !_composing &&
                 !complete &&
                 source != null &&
                 !photoGuide &&
-                sceneBudget >= 54
+                spaceForScene >= 54
             ? _contextFor(source)
             : null;
         final showScene =
             scene != null && (scene.hasContext || scene.illustration != null);
+        final hasSceneContext = scene?.hasContext == true;
+        final sceneGap = hasSceneContext ? 10.0 : 0.0;
+        final sceneBudget = math.min(
+          scaler.scale(hasSceneContext ? 108 : 90) + sceneGap,
+          spaceForScene,
+        );
         final canCenter =
             !widget.cafeFocus &&
             savedThought == null &&
@@ -1211,9 +1215,12 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                       constraints: BoxConstraints(maxHeight: sceneBudget),
                       child: SingleChildScrollView(
                         primary: false,
-                        child: TranscriptionSceneNote(
-                          scene: scene,
-                          showHeading: false,
+                        child: Padding(
+                          padding: EdgeInsets.only(top: sceneGap),
+                          child: TranscriptionSceneNote(
+                            scene: scene,
+                            heading: '글의 상황',
+                          ),
                         ),
                       ),
                     ),

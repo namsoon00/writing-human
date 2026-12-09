@@ -17,10 +17,13 @@ class CatalogBookmarkStore {
   String _key(Uri edition) =>
       sha256.convert(utf8.encode('$edition')).toString();
 
-  Future<CatalogBookmark?> load(Uri edition) async {
-    final key = _key(edition);
+  Future<String?> _read(String key) async {
     await _pending[key]?.catchError((Object _) {});
-    final raw = await platform.readBookmark(key);
+    return platform.readBookmark(key);
+  }
+
+  Future<CatalogBookmark?> load(Uri edition) async {
+    final raw = await _read(_key(edition));
     if (raw == null) return null;
     final value = jsonDecode(raw);
     if (value case {
@@ -33,21 +36,32 @@ class CatalogBookmarkStore {
     throw const FormatException('Invalid catalog bookmark');
   }
 
-  Future<void> save(Uri edition, CatalogBookmark bookmark) async {
-    final key = _key(edition);
+  Future<void> save(Uri edition, CatalogBookmark bookmark) => _write(
+    _key(edition),
+    jsonEncode({
+      'chapter': bookmark.chapter,
+      'offset': bookmark.offset,
+      'fontSize': bookmark.fontSize,
+    }),
+  );
+
+  Future<bool> loadHangulReading(Uri edition) async {
+    final raw = await _read('hangul-${_key(edition)}');
+    return switch (raw) {
+      null || 'false' => false,
+      'true' => true,
+      _ => throw const FormatException('Invalid Hangul reading preference'),
+    };
+  }
+
+  Future<void> saveHangulReading(Uri edition, bool showReading) =>
+      _write('hangul-${_key(edition)}', jsonEncode(showReading));
+
+  Future<void> _write(String key, String data) async {
     final previous = _pending[key] ?? Future<void>.value();
     final write = previous
         .catchError((Object _) {})
-        .then(
-          (_) => platform.writeBookmark(
-            key,
-            jsonEncode({
-              'chapter': bookmark.chapter,
-              'offset': bookmark.offset,
-              'fontSize': bookmark.fontSize,
-            }),
-          ),
-        );
+        .then((_) => platform.writeBookmark(key, data));
     _pending[key] = write;
     try {
       await write;

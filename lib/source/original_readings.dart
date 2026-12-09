@@ -31,13 +31,21 @@ const _starryNightReadings = {
 
 final _reviewedHanja = RegExp('[${_starryNightReadings.keys.join()}]');
 
+const _starryNightUrl = 'https://ko.wikisource.org/w/index.php?oldid=387769';
+final _starryNightEdition = Uri.parse(_starryNightUrl);
+
+/// Identifies the reviewed edition even when a saved excerpt adds a label.
+Uri? originalReadingEdition(String citation) {
+  if (!citation.contains(_starryNightUrl)) return null;
+  return citation.trimRight().endsWith(_starryNightUrl) ||
+          citation.split(' · ').any((field) => field.trim() == _starryNightUrl)
+      ? _starryNightEdition
+      : null;
+}
+
 /// Keeps the same UTF-16 offsets as the saved edition, including line breaks.
 String originalHangulReading(String text, String citation) {
-  if (!citation.endsWith(
-    'https://ko.wikisource.org/w/index.php?oldid=387769',
-  )) {
-    return text;
-  }
+  if (originalReadingEdition(citation) == null) return text;
   return text.replaceAllMapped(
     _reviewedHanja,
     (match) => _starryNightReadings[match[0]]!,

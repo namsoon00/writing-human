@@ -62,12 +62,19 @@ void main() {
     final scene = find.byKey(const ValueKey('notebook-passage-scene'));
     expect(transcriptionGuide, findsOneWidget);
     expect(scene, findsOneWidget);
+    final heading = find.descendant(of: scene, matching: find.text('글의 상황'));
+    final description = find.text('일하던 논에서 배가 아프다고 드러눕자 장인님이 달려와요.');
+    expect(heading, findsOneWidget);
+    expect(
+      tester.getTopLeft(heading).dy,
+      lessThan(tester.getTopLeft(description).dy),
+    );
     expect(
       tester.getBottomLeft(scene).dy,
       lessThan(tester.getBottomLeft(place).dy),
     );
     expect(tester.getTopLeft(scene).dy, greaterThan(422));
-    expect(find.text('일하던 논에서 배가 아프다고 드러눕자 장인님이 달려와요.'), findsOneWidget);
+    expect(description, findsOneWidget);
     expect(
       tester
           .widget<WorkIllustration>(

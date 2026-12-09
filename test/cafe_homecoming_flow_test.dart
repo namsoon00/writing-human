@@ -704,7 +704,14 @@ void main() {
       find.descendant(of: context, matching: find.byType(WorkIllustration)),
       findsOneWidget,
     );
-    expect(find.byType(TranscriptionReference), findsOneWidget);
+    final reference = find.byType(TranscriptionReference);
+    expect(reference, findsOneWidget);
+    final heading = find.descendant(of: context, matching: find.text('글의 상황'));
+    expect(heading, findsOneWidget);
+    expect(
+      tester.getTopLeft(heading).dy,
+      greaterThan(tester.getBottomLeft(reference).dy),
+    );
     expect((await store.room.load()).selectedBookId, 'day');
     final initialValue = selected.controller!.value;
 

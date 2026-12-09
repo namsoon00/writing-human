@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../data/model.dart';
 import '../data/writing_title.dart';
+import '../source/catalog_bookmark.dart';
 import '../source/original_scene.dart';
 import '../source/original_readings.dart';
 import 'cafe_desk.dart';
@@ -36,10 +37,13 @@ Future<void> copyCafeReadingLink(BuildContext context, Uri url) async {
   } on Object {
     message = '링크를 복사하지 못했어요. 다시 눌러 주세요.';
   }
-  if (!context.mounted) return;
-  final messenger = ScaffoldMessenger.of(context);
-  messenger.hideCurrentSnackBar();
-  messenger.showSnackBar(
+  if (context.mounted) _showReadingMessage(context, message);
+}
+
+void _showReadingMessage(BuildContext context, String message) {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  messenger?.hideCurrentSnackBar();
+  messenger?.showSnackBar(
     SnackBar(
       content: Text(message),
       behavior: SnackBarBehavior.floating,
@@ -139,39 +143,108 @@ const cafeReadingText = TextStyle(
   color: Color(0xff3d2c21),
 );
 
-class CafeEditionText extends StatefulWidget {
-  const CafeEditionText(this.text, this.citation, {super.key, this.textKey});
+class CafeEditionText extends StatelessWidget {
+  const CafeEditionText(
+    this.text,
+    this.citation, {
+    super.key,
+    this.textKey,
+    this.bookmarks = const CatalogBookmarkStore(),
+  });
 
   final String text, citation;
   final Key? textKey;
-
-  @override
-  State<CafeEditionText> createState() => _CafeEditionTextState();
-}
-
-class _CafeEditionTextState extends State<CafeEditionText> {
-  bool _showReading = false;
+  final CatalogBookmarkStore bookmarks;
 
   @override
   Widget build(BuildContext context) {
-    final reading = originalHangulReading(widget.text, widget.citation);
-    final hasReading = reading != widget.text;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (hasReading)
-          TextButton(
-            onPressed: () => setState(() => _showReading = !_showReading),
-            child: Text(_showReading ? '원래 표기' : '한글 독음'),
-          ),
-        Text(
-          hasReading && _showReading ? reading : widget.text,
-          key: widget.textKey,
-          style: cafeReadingText,
-        ),
-      ],
+    final edition = originalReadingEdition(citation);
+    final reading = originalHangulReading(text, citation);
+    if (edition == null || reading == text) {
+      return Text(text, key: textKey, style: cafeReadingText);
+    }
+    return _CafeEditionToggle(
+      key: ValueKey((edition, bookmarks)),
+      edition: edition,
+      bookmarks: bookmarks,
+      original: text,
+      reading: reading,
+      textKey: textKey,
     );
   }
+}
+
+class _CafeEditionToggle extends StatefulWidget {
+  const _CafeEditionToggle({
+    super.key,
+    required this.edition,
+    required this.bookmarks,
+    required this.original,
+    required this.reading,
+    this.textKey,
+  });
+
+  final Uri edition;
+  final CatalogBookmarkStore bookmarks;
+  final String original, reading;
+  final Key? textKey;
+
+  @override
+  State<_CafeEditionToggle> createState() => _CafeEditionToggleState();
+}
+
+class _CafeEditionToggleState extends State<_CafeEditionToggle> {
+  late var _preference = _load();
+
+  Future<bool> _load() => widget.bookmarks.loadHangulReading(widget.edition);
+
+  Future<bool> _save(bool showReading) async {
+    try {
+      await widget.bookmarks.saveHangulReading(widget.edition, showReading);
+      return showReading;
+    } on Object {
+      if (mounted) _showReadingMessage(context, '표기를 저장하지 못했어요. 다시 눌러 주세요.');
+      return !showReading;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<bool>(
+    future: _preference,
+    builder: (context, snapshot) {
+      final busy = snapshot.connectionState != ConnectionState.done;
+      if (busy && !snapshot.hasData && !snapshot.hasError) {
+        return const SizedBox.shrink();
+      }
+      final showReading = snapshot.data ?? false;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextButton(
+            onPressed: busy
+                ? null
+                : () => setState(() {
+                    _preference = snapshot.hasError
+                        ? _load()
+                        : _save(!showReading);
+                  }),
+            child: Text(
+              snapshot.hasError
+                  ? '표기 다시 불러오기'
+                  : showReading
+                  ? '원래 표기'
+                  : '한글 독음',
+            ),
+          ),
+          Text(
+            showReading ? widget.reading : widget.original,
+            key: widget.textKey,
+            style: cafeReadingText,
+          ),
+        ],
+      );
+    },
+  );
 }
 
 ({String title, String author})? _cafeWorkCredit(RegisteredOriginal original) {

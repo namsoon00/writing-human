@@ -10,10 +10,12 @@ class TranscriptionSceneNote extends StatelessWidget {
     super.key,
     required this.scene,
     this.showHeading = true,
+    this.heading,
   });
 
   final OriginalScene scene;
   final bool showHeading;
+  final String? heading;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -25,7 +27,7 @@ class TranscriptionSceneNote extends StatelessWidget {
           children: [
             if (showHeading) ...[
               Text(
-                scene.heading,
+                heading ?? scene.heading,
                 style: const TextStyle(
                   fontSize: 11,
                   height: 1.25,

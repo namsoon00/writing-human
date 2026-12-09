@@ -510,18 +510,6 @@ extension _CourtyardGeometry on CafeWorld {
     _target = null;
     _tree(-3.15, -1.55, 2.55, 18);
     _tree(3.25, -2.05, 2.30, 29);
-    void flowerBesideVeranda(double x, double z, Color color) {
-      // Keep saved plant placements with their original origin. New visits
-      // see the lower flowers on the garden side of the roof and stone edge.
-      if (x > -2.45 &&
-          z > CafeWorld._yardDoorZ + CafeWorld._verandaEaveDepth - .18 &&
-          !space.poses.containsKey('garden.flowers.$_flowerCount')) {
-        _flower(.94 + (x + 2.45) * .27, 1.47 - (z - 1.6) * .33, color);
-        return;
-      }
-      _flower(x, z, color);
-    }
-
     for (var i = 0; i < 18; i++) {
       final x = -3.7 + random.nextDouble() * 3.2,
           z = -1.3 + random.nextDouble() * 3.7;
@@ -531,12 +519,12 @@ extension _CourtyardGeometry on CafeWorld {
           1) {
         continue;
       }
-      flowerBesideVeranda(
+      _flower(
         x,
         z,
         i % 4 == 0 ? const Color(0xffd6b5c2) : const Color(0xfff0eee0),
       );
-      flowerBesideVeranda(x + .07, z + .04, const Color(0xfff0eee0));
+      _flower(x + .07, z + .04, const Color(0xfff0eee0));
     }
     _buildFrontYard();
     // Separate plant groups keep the same quiet border, with real petals in 3D.

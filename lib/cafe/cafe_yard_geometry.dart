@@ -665,14 +665,15 @@ extension _FrontYardGeometry on CafeWorld {
         layer: 1,
       ),
     );
-    box(0, 2.85, 3.10, 1.8, .42, .08, CafeWorld.dark, wood: true);
+    const fascia = CafeWorld._yardDoorZ + CafeWorld._verandaEaveDepth;
+    box(0, 2.80, fascia - .018, 1.44, .19, .04, CafeWorld.dark, wood: true);
     faces.add(
       CafeFace(
         const [
-          CafePoint(.83, 2.70, 3.04),
-          CafePoint(-.83, 2.70, 3.04),
-          CafePoint(-.83, 3.01, 3.04),
-          CafePoint(.83, 3.01, 3.04),
+          CafePoint(.67, 2.723, fascia - .041),
+          CafePoint(-.67, 2.723, fascia - .041),
+          CafePoint(-.67, 2.877, fascia - .041),
+          CafePoint(.67, 2.877, fascia - .041),
         ],
         CafeWorld.cream,
         sign: true,

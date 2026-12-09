@@ -109,16 +109,6 @@ void main() {
       final excerpts = representativeWorldWorks.where(
         (work) => !work.readingNote,
       );
-      for (final work in excerpts) {
-        final passages = worldShelfPassages(work);
-        expect(passages.length, inInclusiveRange(4, 6), reason: work.title);
-        expect(passages.first, same(work.passage));
-        expect(
-          passages.map((p) => p.label).toSet(),
-          hasLength(passages.length),
-        );
-        expect(passages.map((p) => p.text).toSet(), hasLength(passages.length));
-      }
       final newWorks = {
         '동방박사의 선물': 4,
         '키다리 아저씨': 5,
@@ -128,7 +118,27 @@ void main() {
         '고향': 4,
         '피노키오의 모험': 4,
         '마지막 수업': 4,
+        '돈키호테': 8,
+        '장자': 8,
+        '맹자': 8,
+        '오디세이아': 8,
+        '난중일기': 8,
       };
+      for (final work in excerpts) {
+        final passages = worldShelfPassages(work);
+        final count = newWorks[work.title];
+        expect(
+          passages,
+          hasLength(count ?? inInclusiveRange(4, 6)),
+          reason: work.title,
+        );
+        expect(passages.first, same(work.passage));
+        expect(
+          passages.map((p) => p.label).toSet(),
+          hasLength(passages.length),
+        );
+        expect(passages.map((p) => p.text).toSet(), hasLength(passages.length));
+      }
       for (final MapEntry(key: title, value: count) in newWorks.entries) {
         final work = excerpts.singleWhere((work) => work.title == title);
         final passages = worldShelfPassages(work);

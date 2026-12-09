@@ -344,6 +344,7 @@ class _BookshelfState extends State<Bookshelf>
         final slipShelfCount = dailySlip != null && !shareShelf ? 1 : 0;
         final emptyRowCount = dailySlip != null && rows.isEmpty ? 1 : 0;
         final shelfCount = slipShelfCount + rows.length + emptyRowCount;
+        final activeBook = library.activeBook;
 
         Widget note() => SizedBox(width: slipWidth, child: dailySlip);
 
@@ -365,7 +366,7 @@ class _BookshelfState extends State<Bookshelf>
           details: detailsFor(book),
           pageCount: pageCounts[book.id] ?? 0,
           materialPreview: true,
-          bookmarked: library.activeBook?.id == book.id,
+          bookmarked: activeBook?.id == book.id,
         );
 
         Widget bookTile(
@@ -374,7 +375,7 @@ class _BookshelfState extends State<Bookshelf>
           bool featuredCopy = false,
         }) {
           final book = books[id]!;
-          final active = library.activeBook?.id == id;
+          final active = activeBook?.id == id;
           final selected = widget.selectedBookId == id;
           final pulling = !featuredCopy && _pull?.id == id;
           final tile = switch (item.display) {
@@ -451,7 +452,30 @@ class _BookshelfState extends State<Bookshelf>
           );
         }
 
-        final featuredBook = library.activeBook ?? library.books.lastOrNull;
+        Widget labeledCover(_ShelfItem item, {bool featuredCopy = false}) {
+          final id = item.ids.single;
+          return SizedBox(
+            width: item.width,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ExcludeSemantics(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      activeBook?.id == id ? '쓰던 책' : '내 책',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: brandInk, fontSize: 12),
+                    ),
+                  ),
+                ),
+                bookTile(id, item, featuredCopy: featuredCopy),
+              ],
+            ),
+          );
+        }
+
+        final featuredBook = activeBook ?? library.books.lastOrNull;
         final featuredWithSlip =
             slipShelfCount == 1 && featuredBook != null && slipBesideCover;
         final featuredWidth = math.min(158.0, inside - slipWidth - gap);
@@ -482,7 +506,7 @@ class _BookshelfState extends State<Bookshelf>
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
-                                    bookTile(featuredBook.id, (
+                                    labeledCover((
                                       ids: [featuredBook.id],
                                       display: ShelfDisplay.cover,
                                       width: featuredWidth,
@@ -538,6 +562,10 @@ class _BookshelfState extends State<Bookshelf>
                                       bookTile(id, item),
                                   ],
                                 )
+                              else if (showSlip &&
+                                  row.items.length == 1 &&
+                                  item.display == ShelfDisplay.cover)
+                                labeledCover(item)
                               else
                                 bookTile(item.ids.single, item),
                             if (showSlip) note(),

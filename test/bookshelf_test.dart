@@ -81,8 +81,16 @@ void main() {
             shelfPlacement: (row: 1, order: index, display: ShelfDisplay.spine),
           ),
       ],
-      records: [WritingRecord(id: 'current', bookId: 'book-0', title: '쓰던 글')],
-      pages: const [WritingPage(id: 'page', recordId: 'current', number: 1)],
+      records: const [
+        WritingRecord(id: 'current', bookId: 'book-0', title: '쓰던 글'),
+        WritingRecord(id: 'other', bookId: 'book-1', title: '읽던 글'),
+        WritingRecord(id: 'loose', title: '책에 담기 전', keepWithoutBook: true),
+      ],
+      pages: const [
+        WritingPage(id: 'page', recordId: 'current', number: 1),
+        WritingPage(id: 'other-page', recordId: 'other', number: 1),
+        WritingPage(id: 'loose-page', recordId: 'loose', number: 1),
+      ],
       activePageId: 'page',
     );
     final controller = LibraryController(MemoryStore(), library);
@@ -91,17 +99,27 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: Bookshelf(
-            controller: controller,
-            query: '',
-            dailySlip: const SizedBox(height: 120, child: Text('오늘의 필사')),
-            onOpen: (book) => opened = book.id,
+          body: ListenableBuilder(
+            listenable: controller,
+            builder: (context, child) => Bookshelf(
+              controller: controller,
+              query: '',
+              dailySlip: const SizedBox(height: 120, child: Text('오늘의 필사')),
+              onOpen: (book) => opened = book.id,
+            ),
           ),
         ),
       ),
     );
     final featured = find.byKey(const ValueKey('shelf-featured-book-0'));
+    final writingLabel = find.text('쓰던 책');
     expect(featured, findsOneWidget);
+    expect(writingLabel, findsOneWidget);
+    expect(tester.getCenter(writingLabel).dx, tester.getCenter(featured).dx);
+    expect(
+      tester.getBottomLeft(writingLabel).dy,
+      lessThan(tester.getTopLeft(featured).dy),
+    );
     expect(
       tester.getTopLeft(featured).dy,
       lessThan(tester.getTopLeft(cover('book-0')).dy),
@@ -116,6 +134,60 @@ void main() {
       controller.library.books.first.shelfPlacement,
       library.books.first.shelfPlacement,
     );
+
+    tester.view.physicalSize = const Size(320, 640);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    controller.openPage('other-page');
+    await tester.pumpAndSettle();
+    final next = find.byKey(const ValueKey('shelf-featured-book-1'));
+    expect(next, findsOneWidget);
+    expect(writingLabel, findsOneWidget);
+    expect(tester.getCenter(writingLabel).dx, tester.getCenter(next).dx);
+
+    controller.openPage('loose-page');
+    await tester.pumpAndSettle();
+    final fallback = find.byKey(const ValueKey('shelf-featured-book-5'));
+    final myBook = find.text('내 책');
+    expect(fallback, findsOneWidget);
+    expect(writingLabel, findsNothing);
+    expect(myBook, findsOneWidget);
+    expect(tester.getCenter(myBook).dx, tester.getCenter(fallback).dx);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('A cover already on the daily shelf gets one caption', (
+    tester,
+  ) async {
+    const library = Library(
+      books: [
+        Book(
+          id: 'book',
+          title: '필사 노트',
+          shelfPlacement: (row: 0, order: 0, display: ShelfDisplay.cover),
+        ),
+      ],
+      records: [WritingRecord(id: 'record', bookId: 'book', title: '쓰던 글')],
+      pages: [WritingPage(id: 'page', recordId: 'record', number: 1)],
+      activePageId: 'page',
+    );
+    final controller = LibraryController(MemoryStore(), library);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Bookshelf(
+            controller: controller,
+            query: '',
+            dailySlip: const SizedBox(height: 120, child: Text('오늘의 필사')),
+            onOpen: (_) {},
+          ),
+        ),
+      ),
+    );
+    expect(cover('book'), findsOneWidget);
+    expect(find.byKey(const ValueKey('shelf-featured-book')), findsNothing);
+    expect(find.text('쓰던 책'), findsOneWidget);
   });
 
   testWidgets('Works opens from the footer and restores both shelves', (

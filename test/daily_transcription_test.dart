@@ -134,6 +134,106 @@ void main() {
     },
   );
 
+  for (final bookless in [false, true]) {
+    testWidgets(
+      'Shelf identifies the daily destination across books (bookless: $bookless)',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final source = RegisteredOriginal(
+          DailyTranscription.idFor(DateTime.now()),
+          '정원에 작은 꽃이 피었다. 천천히 오늘의 문장을 옮겨 쓴다.',
+          citation: '검수 원문',
+        );
+        final originalPage = WritingPage(
+          id: 'daily',
+          recordId: 'daily-record',
+          number: 1,
+          text: '정원',
+          base: 1,
+          extent: 1,
+          guidedOriginalId: source.id,
+          passages: [
+            PagePassage(
+              id: 'daily-link',
+              start: 0,
+              source: source.text,
+              attached: true,
+              original: source,
+            ),
+          ],
+        );
+        final store = MemoryStore()
+          ..data = Library(
+            books: const [
+              Book(id: 'a', title: '저녁 노트'),
+              Book(id: 'c', title: '정원 노트'),
+            ],
+            records: [
+              const WritingRecord(
+                id: 'active-record',
+                bookId: 'a',
+                title: '기존 글',
+              ),
+              WritingRecord(
+                id: 'daily-record',
+                bookId: bookless ? null : 'c',
+                keepWithoutBook: bookless,
+                title: '오늘의 필사',
+                originals: [source],
+              ),
+            ],
+            pages: [
+              const WritingPage(
+                id: 'active',
+                recordId: 'active-record',
+                number: 1,
+                text: '이 글은 그대로',
+              ),
+              originalPage,
+            ],
+            activePageId: 'active',
+            writing: true,
+          );
+        await tester.pumpWidget(WritingHumanApp(store: store));
+        await tester.pumpAndSettle();
+        final before = store.data.pages
+            .map((p) => p.toJson())
+            .toList()
+            .toString();
+        await tester.tap(find.byKey(openShelf));
+        await tester.pumpAndSettle();
+        final destination = find.byKey(
+          const ValueKey('daily-shelf-destination'),
+        );
+        await tester.ensureVisible(destination);
+        expect(
+          tester.widget<Text>(destination).data,
+          bookless ? '책에 담기 전의 글' : '정원 노트',
+        );
+        expect(store.data.activePageId, 'active');
+        expect(
+          store.data.pages.map((p) => p.toJson()).toList().toString(),
+          before,
+        );
+        await tester.ensureVisible(find.byKey(write));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(write));
+        await tester.pumpAndSettle();
+        expect(store.data.activePageId, 'daily');
+        expect(store.data.pages.length, 2);
+        expect(store.data.activePage!.text, originalPage.text);
+        expect(store.data.activePage!.base, 1);
+        expect(store.data.activePage!.extent, 1);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets(
     'Only the shelf shows today’s passage and resumes the same page',
     (tester) async {

@@ -10,11 +10,13 @@ class DailyTranscriptionSlip extends StatelessWidget {
     super.key,
     required this.entry,
     required this.onWrite,
+    this.destinationLabel,
     this.onAnother,
     this.onBrowse,
   });
 
   final DailyTranscription entry;
+  final String? destinationLabel;
   final VoidCallback? onWrite, onAnother, onBrowse;
 
   @override
@@ -78,6 +80,18 @@ class DailyTranscriptionSlip extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: muted, fontSize: 11),
+            ),
+          ],
+          if (destinationLabel != null) ...[
+            const SizedBox(height: 10),
+            const Text('이어 쓸 곳', style: TextStyle(color: muted, fontSize: 11)),
+            const SizedBox(height: 3),
+            Text(
+              destinationLabel!,
+              key: const ValueKey('daily-shelf-destination'),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: brandInk, fontSize: 13),
             ),
           ],
           const SizedBox(height: 3),

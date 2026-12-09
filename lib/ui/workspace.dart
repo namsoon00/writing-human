@@ -753,8 +753,20 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     builder: (context, _) {
       if (c != owner || _accountLocked) return const SizedBox.shrink();
       final entry = _todayTranscription;
+      final resumePage = owner.library.pages
+          .where((page) => page.id == entry.pageId)
+          .firstOrNull;
+      final record = owner.library.records
+          .where((record) => record.id == resumePage?.recordId)
+          .firstOrNull;
+      final destination = owner.library.books
+          .where((book) => book.id == record?.bookId)
+          .firstOrNull;
       final enabled = !owner.saving && owner.saveError == null;
       return DailyTranscriptionSlip(
+        destinationLabel: resumePage == null
+            ? null
+            : destination?.title ?? '책에 담기 전의 글',
         entry: entry,
         onWrite: enabled ? () => unawaited(_startDailyTranscription()) : null,
         onAnother: enabled && entry.hasAnother ? _anotherDaily : null,

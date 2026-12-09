@@ -2204,3 +2204,7 @@ CafeCheckpoint 버전 1에 비필수 recentReading을 더한다. 열린 읽기�
 ## 사진이 없는 백업
 
 LibraryBackup.omittedPhotoIds는 참조와 파일에 포함된 사진의 차이다. 가져오기는 unavailablePhotoIds로 이 기기의 원본도 대조한다. 부분 내보내기는 날짜를 갱신하지 않고, 기존 파일 형식과 사진 해시 검증·기록 병합 규칙을 유지한다.
+
+## 책장 쪽지의 이어 쓸 곳
+
+DailyTranscriptionSlip의 destinationLabel은 추천 구절의 pageId에서 실제 WritingRecord와 Book을 찾아 읽는다. 현재 activeBook으로 대체하지 않으며, 책이 없는 기록도 별도로 표시한다. 이 표시는 페이지·글·선택·저장 구조를 변경하지 않는다.

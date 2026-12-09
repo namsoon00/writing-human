@@ -1,5 +1,15 @@
 # 검증 기록
 
+## 《변신》 전문 교체 · 2026-12-09
+
+- Dart 포맷과 `flutter analyze --no-pub`,
+  `flutter test --no-pub test/catalog_full_work_test.dart` 20개를 통과했다.
+  세 장의 97개 문단, 첫 장의 시각과 마지막 장의 기존 책갈피 위치를 확인했다.
+  `dart run tool/export_catalog_editions.dart`로 새 판본의 지문을 생성했다.
+- 독일어 원어 파일의 낱말 순서를 출처 판본 본문과 대조했다. 한국어는 첫 문장부터
+  끝까지 직접 대조해 다시 옮겼다. [검토 결과와 교정 사항](catalog-translation-review.md)
+- 여기까지는 로컬 검사이며 독립 감수와 기기 설치는 진행하지 않았다.
+
 ## 《은하철도의 밤》 전문 교체 · 2026-12-09
 
 - 변경한 Dart 세 파일의 포맷, `flutter analyze --no-pub`,

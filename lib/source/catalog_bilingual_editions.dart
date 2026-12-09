@@ -13,6 +13,7 @@ const _directTranslations = {
   'world-what-men-live-by',
   'world-snow-queen',
   'world-night-on-the-galactic-railroad',
+  'world-metamorphosis',
 };
 
 const _automaticTranslations = {
@@ -20,7 +21,6 @@ const _automaticTranslations = {
   'world-daddy-long-legs',
   'world-heidi',
   'world-i-am-a-cat',
-  'world-metamorphosis',
   'world-pinocchio',
 };
 

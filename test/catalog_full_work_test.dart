@@ -421,6 +421,37 @@ void main() {
     },
   );
 
+  test(
+    'Metamorphosis restores the reading position after retranslation',
+    () async {
+      final work = CatalogFullWork.translation('world-metamorphosis')!;
+      final text = await work.load();
+      expect(work.isAutomaticTranslation, isFalse);
+      expect(text, hasLength(3));
+      expect(text.expand((chapter) => chapter.paragraphs), hasLength(97));
+      expect(text[0].paragraphs[6], contains('여섯 시 사십오 분'));
+      expect(text[1].paragraphs[11], contains('음악원에 보내려는'));
+      final lastNight = text.last.paragraphs[28];
+      expect(lastNight, contains('새벽 세 시'));
+
+      final bookmarks = _Bookmarks();
+      await bookmarks.save(work.bookmarkKey, (
+        chapter: 2,
+        offset: 11872,
+        fontSize: 20,
+      ));
+      final restored = await bookmarks.loadPosition(
+        work.bookmarkKey,
+        work.textRevisions,
+      );
+      expect(restored, (
+        chapter: 2,
+        offset: text.last.paragraphs.join('\n\n').indexOf(lastNight),
+        fontSize: 20,
+      ));
+    },
+  );
+
   test('Bilingual world works keep both complete editions', () async {
     final works = representativeWorldWorks.where(
       (work) => !work.readingNote && !classicEndings.containsKey(work.key),
@@ -464,7 +495,7 @@ void main() {
         );
       }
     }
-    expect(automaticEditions, 6);
+    expect(automaticEditions, 5);
     expect(CatalogFullWork.original('world-the-little-prince'), isNull);
     expect(CatalogFullWork.translation('world-the-little-prince'), isNull);
   });

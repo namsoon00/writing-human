@@ -163,6 +163,9 @@ class CatalogWorkEdition {
           'translated-novel-23000' =>
             'Dao Consulting (lib.txid.uk) 한국어판 · CC BY 4.0\n'
                 '쓰는 인간에서 머리시와 열두 장을 원문과 대조해 교정했습니다.',
+          'shorts-novel-wizard-of-oz' =>
+            'Dao Consulting (lib.txid.uk) 한국어판 · CC BY 4.0\n'
+                '쓰는 인간에서 서문과 스물네 장을 원문과 대조해 교정했습니다.',
           'shorts-novel-christmas-carol' =>
             'Dao Consulting (lib.txid.uk) 한국어판 · CC BY 4.0\n'
                 '쓰는 인간에서 다섯 악장을 원문과 대조해 교정했습니다.',

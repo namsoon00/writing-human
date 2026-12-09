@@ -425,6 +425,46 @@ void main() {
     },
   );
 
+  test('The Wizard of Oz retains credit and bookmarks after review', () async {
+    const key = 'shorts-novel-wizard-of-oz';
+    final original = CatalogFullWork.original(key)!;
+    final translation = CatalogFullWork.translation(key)!;
+    final korean = await translation.load();
+
+    expect(korean, hasLength(25));
+    expect(korean.expand((chapter) => chapter.paragraphs), hasLength(1109));
+    expect(original.textRevisions.currentVersion, 1);
+    expect(translation.citation, contains('서문과 스물네 장을 원문과 대조'));
+    expect(
+      translation.license.toString(),
+      'https://creativecommons.org/licenses/by/4.0/deed.ko',
+    );
+    expect(korean[11].paragraphs.first, contains('초록 대리석을 깐 보도를 걸었는데'));
+    expect(korean[12].paragraphs[52], startsWith('하지만 원숭이들은 도로시에게'));
+    expect(korean[21].paragraphs.first, contains('진흙 구덩이가 보이지 않아'));
+    expect(korean.last.paragraphs.last, contains('다시 집에 오게 되어서 정말 기뻐요'));
+
+    final bookmarks = _Bookmarks();
+    await bookmarks.save(translation.bookmarkKey, (
+      chapter: 11,
+      offset: 1992,
+      fontSize: 21,
+    ));
+    expect(
+      await bookmarks.loadPosition(
+        translation.bookmarkKey,
+        translation.textRevisions,
+      ),
+      (
+        chapter: 11,
+        offset: korean[11].paragraphs
+            .join('\n\n')
+            .indexOf(korean[11].paragraphs[16]),
+        fontSize: 21,
+      ),
+    );
+  });
+
   test(
     'Christmas Carol restores its song and both reading positions',
     () async {

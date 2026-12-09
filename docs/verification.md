@@ -1,5 +1,16 @@
 # 검증 기록
 
+## 《오즈의 마법사》 전문 대조 · 2026-12-09
+
+- Dart 포맷과 `flutter analyze --no-pub`를 통과했다. 전문 읽기 테스트
+  `flutter test --no-pub test/catalog_full_work_test.dart`의 24개 검사가 통과했다.
+- 한국어 서문과 24장 1,109문단, 11·12·21장의 교정 구절과 마지막 문단을
+  확인했다. 에메랄드 시의 같은 문단으로 돌아가는 기존 책갈피와 CC BY 4.0
+  출처를 확인했다. 영어판은 본문과 책갈피 버전을 유지했다.
+- `dart run tool/export_catalog_editions.dart`로 판본 지문을 확인했다.
+  독립 감수와 iOS·Android 설치는 미검증이다.
+  [원문 및 대조 기록](catalog-translation-review.md#오즈의-마법사-서문과-스물네-장-교정--2026-12-09)
+
 ## 《키다리 아저씨》 전문 교체 · 2026-12-09
 
 - Dart 포맷과 `flutter analyze --no-pub`, `flutter test --no-pub test/catalog_full_work_test.dart`

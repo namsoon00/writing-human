@@ -634,6 +634,58 @@ void main() {
     }
   });
 
+  test(
+    'Pinocchio restores the circus poster and both reading positions',
+    () async {
+      const key = 'world-pinocchio';
+      final original = CatalogFullWork.original(key)!;
+      final translation = CatalogFullWork.translation(key)!;
+      final italian = await original.load();
+      final korean = await translation.load();
+
+      expect(italian, hasLength(36));
+      expect(korean, hasLength(36));
+      expect(italian.expand((chapter) => chapter.paragraphs), hasLength(1749));
+      expect(korean.expand((chapter) => chapter.paragraphs), hasLength(1749));
+      expect(translation.isAutomaticTranslation, isFalse);
+      expect(translation.citation, contains('쓰는 인간 한국어 번역'));
+      expect(translation.citation, contains('Project Gutenberg 52484'));
+      expect(
+        translation.bookmarkKey,
+        original.source.replace(fragment: 'korean-translation'),
+      );
+      expect(korean[1].title, contains('공중제비'));
+      expect(korean[22].paragraphs[3].split('\n'), hasLength(5));
+      expect(italian[32].paragraphs[26], contains('LA STELLA DELLA DANZA'));
+      expect(korean[32].paragraphs[26], contains('춤의 별'));
+      expect(korean[35].paragraphs[124], contains('금화 마흔 닢'));
+      expect(korean.last.paragraphs.last, contains('반듯한 아이가 되어'));
+
+      final bookmarks = _Bookmarks();
+      for (final (edition, chapters, previousOffset) in [
+        (original, italian, 5045),
+        (translation, korean, 2514),
+      ]) {
+        await bookmarks.save(edition.bookmarkKey, (
+          chapter: 32,
+          offset: previousOffset,
+          fontSize: 20,
+        ));
+        expect(
+          await bookmarks.loadPosition(
+            edition.bookmarkKey,
+            edition.textRevisions,
+          ),
+          (
+            chapter: 32,
+            offset: chapters[32].paragraphs.take(27).join('\n\n').length + 2,
+            fontSize: 20,
+          ),
+        );
+      }
+    },
+  );
+
   test('The Wizard of Oz retains credit and bookmarks after review', () async {
     const key = 'shorts-novel-wizard-of-oz';
     final original = CatalogFullWork.original(key)!;
@@ -958,7 +1010,7 @@ void main() {
         );
       }
     }
-    expect(automaticEditions, 2);
+    expect(automaticEditions, 1);
     expect(CatalogFullWork.original('world-the-little-prince'), isNull);
     expect(CatalogFullWork.translation('world-the-little-prince'), isNull);
     expect(CatalogFullWork.original('world-demian'), isNull);

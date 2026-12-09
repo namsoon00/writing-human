@@ -1,5 +1,22 @@
 # 검증 기록
 
+## 《키다리 아저씨》 전문 교체 · 2026-12-09
+
+- Dart 포맷과 `flutter analyze --no-pub`, `flutter test --no-pub test/catalog_full_work_test.dart`
+  23개를 통과했다. 두 판본의 89개 읽기 단위를 끝까지 열어 각 장 문단 수를
+  확인했다. 네잎클로버와 마지막 편지의 복원된 대사를 검사했다.
+- 한국어판을 교체하기 전에 마지막 편지의 중간에 저장한 책갈피가 교체 후 같은
+  문단을 여는지 확인했다. 영어판의 기존 책갈피 키를 유지했고 두 판본을 구분한다.
+  `dart run tool/export_catalog_editions.dart`로 두 판본의 지문을 확인했다.
+  독립 감수와 iOS·Android 설치는 미검증이다.
+  [원문 및 대조 기록](catalog-translation-review.md#키다리-아저씨-첫-장면과-편지-전문-교체--2026-12-09)
+
+## 첫 9편 공개 웹 확인 · 2026-12-09
+
+- [아홉 편을 포함한 배포](https://github.com/namsoon00/writing-human/actions/runs/48264381345)의
+  공개 번들은 `376ceb040abc160b`였다. 《은하철도의 밤》과 《변신》을 포함한
+  변경 본문 JSON 10개의 SHA-256이 GitHub `3191b18`의 파일 해시와 각각 일치했다.
+
 ## 《크리스마스 캐럴》 전문 대조 · 2026-12-09
 
 - Dart 포맷과 `flutter analyze --no-pub`를 통과했다. 전문 읽기 테스트

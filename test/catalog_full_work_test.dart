@@ -376,6 +376,56 @@ void main() {
   );
 
   test(
+    'Daddy-Long-Legs preserves all letters and their reading position',
+    () async {
+      const key = 'world-daddy-long-legs';
+      final translation = CatalogFullWork.translation(key)!;
+      final original = CatalogFullWork.original(key)!;
+      final korean = await translation.load();
+      final english = await original.load();
+
+      expect(translation.isAutomaticTranslation, isFalse);
+      expect(translation.citation, '쓰는 인간 한국어 번역 · Project Gutenberg 157');
+      expect(
+        translation.bookmarkKey,
+        original.source.replace(fragment: 'korean-translation'),
+      );
+      expect(original.textRevisions.currentVersion, 1);
+      expect(korean, hasLength(89));
+      for (var index = 0; index < korean.length; index++) {
+        expect(
+          korean[index].paragraphs,
+          hasLength(english[index].paragraphs.length),
+        );
+      }
+      expect(korean.first.paragraphs[1], contains('고아원에서 제일 나이가 많다는'));
+      expect(korean[74].paragraphs.last, contains('맥브라이드 야영지에서 주워 온 네잎클로버'));
+      expect(korean.last.paragraphs[12], contains('내가 키다리 아저씨라는 걸 정말 몰랐니?'));
+      expect(korean.last.paragraphs.last, contains('제가 쓴 첫 연애편지예요'));
+
+      final bookmarks = _Bookmarks();
+      await bookmarks.save(translation.bookmarkKey, (
+        chapter: 88,
+        offset: 2793,
+        fontSize: 20,
+      ));
+      expect(
+        await bookmarks.loadPosition(
+          translation.bookmarkKey,
+          translation.textRevisions,
+        ),
+        (
+          chapter: 88,
+          offset: korean.last.paragraphs
+              .join('\n\n')
+              .indexOf(korean.last.paragraphs[13]),
+          fontSize: 20,
+        ),
+      );
+    },
+  );
+
+  test(
     'Christmas Carol restores its song and both reading positions',
     () async {
       const key = 'shorts-novel-christmas-carol';
@@ -610,7 +660,7 @@ void main() {
         );
       }
     }
-    expect(automaticEditions, 5);
+    expect(automaticEditions, 4);
     expect(CatalogFullWork.original('world-the-little-prince'), isNull);
     expect(CatalogFullWork.translation('world-the-little-prince'), isNull);
   });

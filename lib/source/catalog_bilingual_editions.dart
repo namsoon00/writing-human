@@ -14,11 +14,11 @@ const _directTranslations = {
   'world-snow-queen',
   'world-night-on-the-galactic-railroad',
   'world-metamorphosis',
+  'world-daddy-long-legs',
 };
 
 const _automaticTranslations = {
   'shorts-novel-secret-garden',
-  'world-daddy-long-legs',
   'world-heidi',
   'world-i-am-a-cat',
   'world-pinocchio',

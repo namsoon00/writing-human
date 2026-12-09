@@ -20,7 +20,7 @@ import 'widget_test.dart' show MemoryStore;
 
 void main() {
   test(
-    'The 54 representative works have distinct bundled illustrations',
+    'The 55 representative works have distinct bundled illustrations',
     () async {
       TestWidgetsFlutterBinding.ensureInitialized();
       expect(
@@ -33,7 +33,7 @@ void main() {
       );
       expect(
         representativeWorldWorks.map((work) => work.title).toSet(),
-        hasLength(30),
+        hasLength(31),
       );
       final illustrations = [
         for (final work in representativeKoreanWorks)
@@ -41,7 +41,7 @@ void main() {
         for (final work in representativeWorldWorks)
           passageIllustration(work.passage.text, work.passageCitation),
       ];
-      expect(illustrations.toSet(), hasLength(54));
+      expect(illustrations.toSet(), hasLength(55));
       for (final asset in illustrations) {
         expect(asset, isNotNull);
         expect((await rootBundle.load(asset!)).lengthInBytes, greaterThan(0));
@@ -53,10 +53,10 @@ void main() {
     final editions = representativeWorldWorks
         .where((work) => work.illustration != null)
         .toList();
-    expect(editions, hasLength(23));
+    expect(editions, hasLength(24));
     expect(
       editions.where((work) => work.readingNote).map((work) => work.title),
-      ['어린 왕자'],
+      ['어린 왕자', '데미안'],
     );
 
     for (final work in editions) {
@@ -183,10 +183,11 @@ void main() {
       expect(credit, contains('/chapter-1 · 선물이 없는 크리스마스'));
       expect(additionalWorldScene(passage.text, credit)?.scene, passage.scene);
       expect(additionalWorldScene(passage.text, women.passageCitation), isNull);
-      final note = representativeWorldWorks.singleWhere(
+      for (final note in representativeWorldWorks.where(
         (work) => work.readingNote,
-      );
-      expect(worldShelfPassages(note), hasLength(1));
+      )) {
+        expect(worldShelfPassages(note), hasLength(1));
+      }
     },
   );
 

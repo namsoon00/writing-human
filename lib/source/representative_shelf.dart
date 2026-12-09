@@ -144,6 +144,15 @@ NovelPassage? _fromKoreanEdition(_KoreanScene scene, List<String> paragraphs) {
   );
 }
 
+class ShelfEditionLink {
+  const ShelfEditionLink(this.label, this.credit, this.url, {this.copyLabel});
+
+  final String label, credit, url;
+  final String? copyLabel;
+}
+
+typedef ShelfExternalEditions = ({String label, List<ShelfEditionLink> links});
+
 class ShelfWorldWork {
   const ShelfWorldWork(
     this.key,
@@ -152,13 +161,14 @@ class ShelfWorldWork {
     this.citation,
     this.passage, {
     this.illustration,
-    this.readingNote = false,
+    this.externalEditions,
   });
 
   final String key, title, author, citation;
   final NovelPassage passage;
   final String? illustration;
-  final bool readingNote;
+  final ShelfExternalEditions? externalEditions;
+  bool get readingNote => externalEditions != null;
 
   String get passageCitation => shelfPassageCitation(citation, passage);
 }
@@ -206,17 +216,17 @@ ShelfWorldWork _shelfEdition(
   String author,
   String source,
   NovelPassage passage, {
-  bool readingNote = false,
+  ShelfExternalEditions? externalEditions,
 }) => ShelfWorldWork(
   'world-$id',
   title,
   author,
-  readingNote
+  externalEditions != null
       ? '$title · $author · 쓰는 인간 감상 글 · $source'
       : '$title · $author · 직접 번역 · $source',
   passage,
   illustration: 'assets/images/world-shelf-$id.webp',
-  readingNote: readingNote,
+  externalEditions: externalEditions,
 );
 
 ShelfWorldWork? addedWorldWorkForPassage(String text, String citation) =>
@@ -318,4 +328,32 @@ final representativeWorldWorks = List<ShelfWorldWork>.unmodifiable([
   ..._additionalWorldWorks,
   ..._newWorldTranslations.keys,
   ..._classicWorldTranslations.keys,
+  const ShelfWorldWork(
+    'world-demian',
+    '데미안',
+    '헤르만 헤세',
+    '데미안 · 헤르만 헤세 · 민음사 한국어판',
+    NovelPassage(
+      '작품 소개',
+      '소년 싱클레어는 데미안을 만나 어른들이 가르쳐 준 선과 악을 스스로 다시 생각한다.',
+      scene: '싱클레어가 자라면서 믿어 온 기준을 돌아보는 이야기예요.',
+    ),
+    illustration: 'assets/images/world-shelf-demian.webp',
+    externalEditions: (
+      label: '외부 판본 안내',
+      links: [
+        ShelfEditionLink(
+          '한국어판 소개',
+          '민음사 · 전영애 옮김',
+          'https://app.minumsa.com/books/9788937460449',
+        ),
+        ShelfEditionLink(
+          '독일어 원문 읽기',
+          '프로젝트 구텐베르크 · 독일어 전문',
+          'https://www.gutenberg.org/ebooks/41907',
+          copyLabel: '독일어 원문 링크 복사',
+        ),
+      ],
+    ),
+  ),
 ]);

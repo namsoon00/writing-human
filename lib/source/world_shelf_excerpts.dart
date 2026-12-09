@@ -77,7 +77,27 @@ final _additionalWorldWorks = [
       '낯선 존재와 가까워지고 싶을 때, 먼저 할 수 있는 일은 그가 편히 있을 만큼 거리를 두는 일인지도 모른다. 오늘 건네지 못한 인사를 내일 건넬 수 있다면, 그사이의 기다림도 헛되지 않다. 우리는 서로의 속도를 배우는 동안 조금씩 가까워진다.',
       scene: '작품 속 어린 왕자와 여우의 만남을 읽고, 서로에게 익숙해지는 시간을 생각하며 쓴 감상 글이에요.',
     ),
-    readingNote: true,
+    externalEditions: const (
+      label: '프랑스어 판본 안내',
+      links: [
+        ShelfEditionLink(
+          '프랑스어 원문 미리 읽기',
+          '갈리마르 전자책 · Google Books',
+          'https://books.google.com/books/about/Le_Petit_Prince.html?id=OYNOgPTtXF4C',
+          copyLabel: '프랑스어 원문 링크 복사',
+        ),
+        ShelfEditionLink(
+          '프랑스어 원고와 삽화',
+          '모건 도서관 · 작가가 남긴 초고와 그림',
+          'https://www.themorgan.org/collection/little-prince?page=1',
+        ),
+        ShelfEditionLink(
+          '한국어판 소장 정보',
+          '국립중앙도서관 · 황현산 옮김',
+          'https://www.nl.go.kr/NL/search/marc_view.do?viewKey=260500884&viewType=AH1',
+        ),
+      ],
+    ),
   ),
   _shelfEdition(
     'eighty-days',

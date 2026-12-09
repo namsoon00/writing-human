@@ -590,6 +590,41 @@ void main() {
     expect(store.writes, writes + 1);
   });
 
+  testWidgets('Demian opens external edition links from its title and author', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final store = MemoryStore();
+    await tester.pumpWidget(WritingHumanApp(store: store));
+    await tester.pumpAndSettle();
+    await shelf(tester);
+    await tester.tap(openWorks);
+    await tester.pumpAndSettle();
+
+    final query = find.byKey(const ValueKey('source-catalog-query'));
+    final entry = find.byKey(const ValueKey('world-demian'));
+    for (final text in ['데미안', '헤르만 헤세']) {
+      await tester.enterText(query, text);
+      await tester.pumpAndSettle();
+      expect(entry.hitTestable(), findsOneWidget);
+    }
+    final before = store.data.encode();
+    await tester.tap(entry);
+    await tester.pumpAndSettle();
+    expect(find.text('한국어판 소개').hitTestable(), findsOneWidget);
+    expect(find.text('민음사 · 전영애 옮김'), findsOneWidget);
+    expect(find.text('독일어 원문 읽기').hitTestable(), findsOneWidget);
+    expect(find.byKey(const ValueKey('full-work-page')), findsNothing);
+    await tester.tap(find.byTooltip('작품'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(query).controller!.text, '헤르만 헤세');
+    expect(entry.hitTestable(), findsOneWidget);
+    expect(store.data.encode(), before);
+  });
+
   testWidgets('The narrow works shelf reads poems and saves to a first book', (
     tester,
   ) async {

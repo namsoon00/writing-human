@@ -856,6 +856,8 @@ void main() {
     expect(automaticEditions, 3);
     expect(CatalogFullWork.original('world-the-little-prince'), isNull);
     expect(CatalogFullWork.translation('world-the-little-prince'), isNull);
+    expect(CatalogFullWork.original('world-demian'), isNull);
+    expect(CatalogFullWork.translation('world-demian'), isNull);
   });
 
   test('The illustration keeps the end of its scene on the same page', () {

@@ -409,28 +409,13 @@ typedef _CatalogNovel = ({
   CatalogFullWork? fullWork,
   CatalogFullWork? alternate,
   Uri? outsideFullText,
-  bool opensExternalEdition,
+  ShelfExternalEditions? externalEditions,
 });
 
-final _littlePrinceEdition = Uri.https(
-  'books.google.com',
-  '/books/about/Le_Petit_Prince.html',
-  {'id': 'OYNOgPTtXF4C'},
-);
 final _chisukEdition = Uri.https(
   'gongu.copyright.or.kr',
   '/gongu/wrt/wrt/view.do',
   {'wrtSn': '9001399', 'menuNo': '200150'},
-);
-final _littlePrinceKoreanEdition = Uri.https(
-  'www.nl.go.kr',
-  '/NL/search/marc_view.do',
-  {'viewKey': '260500884', 'viewType': 'AH1'},
-);
-final _littlePrinceManuscript = Uri.https(
-  'www.themorgan.org',
-  '/collection/little-prince',
-  {'page': '1'},
 );
 
 enum _ShelfGenre {
@@ -657,7 +642,7 @@ class _SourceSearchState extends State<_SourceSearch> {
     _catalogFocus.unfocus();
     setState(() {
       _novel = novel;
-      _passages = novel.opensExternalEdition ? null : novel.load();
+      _passages = novel.externalEditions == null ? novel.load() : null;
       _passageIndex = 0;
       _passageSaveFailed = false;
       _workSaveError = null;
@@ -974,7 +959,7 @@ class _SourceSearchState extends State<_SourceSearch> {
       fullWork: translation ?? original,
       alternate: translation == null ? null : original,
       outsideFullText: null,
-      opensExternalEdition: work.readingNote,
+      externalEditions: work.externalEditions,
     );
     if (novel.fullWork case final fullWork? when widget.readOnlyShelf) {
       _catalogFocus.unfocus();
@@ -1006,26 +991,22 @@ class _SourceSearchState extends State<_SourceSearch> {
     }
   }
 
-  Widget _littlePrinceReading(_CatalogNovel novel) => ListView(
+  Widget _externalReading(
+    _CatalogNovel novel,
+    ShelfExternalEditions editions,
+  ) => ListView(
     padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
     children: [
       Text(novel.author, style: const TextStyle(color: muted)),
       const SizedBox(height: 16),
-      CatalogWorkRow(
-        title: widget.forDesk ? '프랑스어 원문 링크 복사' : '프랑스어 원문 미리 읽기',
-        subtitle: '갈리마르 전자책 · Google Books',
-        onTap: () => _openEditionLink(_littlePrinceEdition),
-      ),
-      CatalogWorkRow(
-        title: widget.forDesk ? '프랑스어 원고와 삽화 링크 복사' : '프랑스어 원고와 삽화',
-        subtitle: '모건 도서관 · 작가가 남긴 초고와 그림',
-        onTap: () => _openEditionLink(_littlePrinceManuscript),
-      ),
-      CatalogWorkRow(
-        title: widget.forDesk ? '한국어판 소장 정보 링크 복사' : '한국어판 소장 정보',
-        subtitle: '국립중앙도서관 · 황현산 옮김',
-        onTap: () => _openEditionLink(_littlePrinceKoreanEdition),
-      ),
+      for (final link in editions.links)
+        CatalogWorkRow(
+          title: widget.forDesk
+              ? link.copyLabel ?? '${link.label} 링크 복사'
+              : link.label,
+          subtitle: link.credit,
+          onTap: () => _openEditionLink(Uri.parse(link.url)),
+        ),
     ],
   );
 
@@ -1051,7 +1032,7 @@ class _SourceSearchState extends State<_SourceSearch> {
         },
         alternate: null,
         outsideFullText: work.pageId == 17185 ? _chisukEdition : null,
-        opensExternalEdition: false,
+        externalEditions: null,
         load: () async {
           final paragraphs = await loadParagraphs();
           return paragraphs == null
@@ -1622,6 +1603,7 @@ class _SourceSearchState extends State<_SourceSearch> {
               itemBuilder: (_, index) {
                 final entry = entries[index];
                 if (entry is ShelfWorldWork) {
+                  final external = entry.externalEditions;
                   final language = CatalogFullWork.originalLanguage(entry.key);
                   final hasTranslation =
                       CatalogFullWork.translation(entry.key) != null;
@@ -1633,8 +1615,8 @@ class _SourceSearchState extends State<_SourceSearch> {
                       entry.passage.text,
                       entry.passageCitation,
                     ),
-                    subtitle: entry.readingNote
-                        ? '${entry.author} · 프랑스어 판본'
+                    subtitle: external != null
+                        ? '${entry.author} · ${external.label}'
                         : '${entry.author} · ${hasTranslation && language != null
                               ? '원어 · 한국어 전문'
                               : language == null
@@ -1697,7 +1679,7 @@ class _SourceSearchState extends State<_SourceSearch> {
   }
 
   String _worldShelfEditions(ShelfWorldWork work) {
-    if (work.readingNote) return '프랑스어 판본 안내';
+    if (work.externalEditions case final editions?) return editions.label;
     final language = CatalogFullWork.originalLanguage(work.key);
     final translation = CatalogFullWork.translation(work.key);
     if (language != null && translation == null) {
@@ -1756,7 +1738,8 @@ class _SourceSearchState extends State<_SourceSearch> {
     final preview = _preview;
     final hasHits = _results.any((entry) => entry.$2?.isNotEmpty ?? false);
     final atDetails = selected != null || novel != null;
-    final externalEdition = novel?.opensExternalEdition ?? false;
+    final externalEditions = novel?.externalEditions;
+    final externalEdition = externalEditions != null;
     final passagePage =
         !widget.forDesk &&
         ((novel != null && !externalEdition) ||
@@ -1854,9 +1837,9 @@ class _SourceSearchState extends State<_SourceSearch> {
                 ),
               if (novel != null)
                 Expanded(
-                  child: externalEdition
-                      ? _littlePrinceReading(novel)
-                      : _novelReading(novel),
+                  child: externalEditions == null
+                      ? _novelReading(novel)
+                      : _externalReading(novel, externalEditions),
                 )
               else if (selected != null)
                 Expanded(

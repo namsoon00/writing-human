@@ -80,6 +80,17 @@ void main() {
       final inside = edge(cafe);
       expect(inside.length, greaterThan(8));
       expect(edge(yard), inside);
+      List<double> widths(String part) =>
+          yard.faces
+              .where((face) => face.part == part)
+              .expand((face) => face.points)
+              .where((p) => (p.z - 1.4).abs() < 1e-9)
+              .map((p) => p.x)
+              .toSet()
+              .toList()
+            ..sort();
+      expect(widths('yard.stone'), [-.675, .675]);
+      expect(widths(CafeWorld.verandaPaving), [-.675, .675]);
       expect(yard.verandaLight(const CafePoint(0, 0, 1.4)), closeTo(0, 1e-9));
       expect(cafe.verandaLight(const CafePoint(-2.94, 0, 0)), closeTo(0, 1e-9));
       const size = ui.Size(390, 810);

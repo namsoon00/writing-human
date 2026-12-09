@@ -99,11 +99,14 @@ extension _FrontYardGeometry on CafeWorld {
     Color color,
     String part, {
     bool closed = false,
+    bool squareEnd = false,
     double height = .014,
     CafeSurface surface = CafeSurface.plain,
   }) {
     final n = points.length - (closed ? 1 : 0);
     CafePoint side(int i) {
+      // The stone path ends against the veranda's straight edge.
+      if (squareEnd && i == n - 1) return CafePoint(width / 2, 0, 0);
       final a = points[closed ? (i - 1) % n : math.max(0, i - 1)];
       final b = points[closed ? (i + 1) % n : math.min(n - 1, i + 1)];
       final d = (b - a).normalized;
@@ -752,6 +755,7 @@ extension _FrontYardGeometry on CafeWorld {
       1.35,
       const Color(0xffeee4cf),
       'yard.stone',
+      squareEnd: true,
       height: .023,
       surface: CafeSurface.limestone,
     );

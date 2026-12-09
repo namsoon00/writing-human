@@ -121,6 +121,19 @@
   [수정 전](../output/cafe-light-transition-20261209/before-day/04-from-the-garden.png) ·
   [로컬 수정 후](../output/cafe-light-transition-20261209/final-day/04-from-the-garden.png) ·
   [표본 위치와 밝기](../output/cafe-light-transition-20261209/render-comparison.json)
+- 로컬 Chrome에서 WebGL을 끈 상태로도 입구 양쪽을 열었다. 낮의 같은 표본에서
+  밝기 차이는 47.74에서 34.10으로 줄었다. 이 방식에서 문 아래로 보이는 얇은
+  가로줄은 수정 전·후 모두 나타났다.
+  [Canvas 수정 전](../output/cafe-light-transition-20261209/before-canvas/04-from-the-garden.png) ·
+  [Canvas 수정 후](../output/cafe-light-transition-20261209/final-canvas/04-from-the-garden.png)
+- `cc7c498`의 전체 Flutter 테스트와 배포 전 Chrome 검사가 통과했다. 공개 웹에서
+  앱 번들 `f80d6af1a468a6ac`와 조명 셰이더 `4cc5c1817f4316cb`를 확인했다.
+  390×810 Chrome WebGL에서 양쪽 방향의 낮·밤 장면과 카페에서 뜰로 나갔다가
+  들어오는 안내 이동을 확인했다. 공개 검수는 브라우저에서 진행했다.
+  [공개 배포](https://github.com/namsoon00/writing-human/actions/runs/48232796227) ·
+  [낮 화면](../output/cafe-light-transition-20261209/published/day/04-from-the-garden.png) ·
+  [밤 화면](../output/cafe-light-transition-20261209/published/night/01-cafe-before-door.png) ·
+  [양방향 이동](../output/cafe-light-transition-20261209/published/crossing/browser-result.json)
 
 ## 카페와 뜰 사이의 석재 통로 · 2026-12-09
 

@@ -11,6 +11,8 @@ import 'search_completions.dart';
 import 'book_details.dart';
 import 'book_appearance.dart';
 import 'bookshelf.dart';
+import 'browser_motion_stub.dart'
+    if (dart.library.js_interop) 'browser_motion_web.dart';
 import 'shelf_organizer.dart';
 import 'reading_details.dart';
 import 'read_aloud_screen.dart';
@@ -73,6 +75,50 @@ class _CollectionSheetState extends State<CollectionSheet> {
   final searchField = TextEditingController();
   final searchFocus = FocusNode(debugLabel: 'collection search');
   final shelfScroll = ScrollController();
+  bool shelfHasMore = false;
+
+  @override
+  void initState() {
+    super.initState();
+    shelfScroll.addListener(_updateShelfHasMore);
+  }
+
+  void _updateShelfHasMore() {
+    final hasMore =
+        shelfScroll.hasClients &&
+        shelfScroll.position.hasContentDimensions &&
+        shelfScroll.position.extentAfter > Bookshelf.trailingPadding + 1;
+    if (hasMore != shelfHasMore) {
+      setState(() => shelfHasMore = hasMore);
+    }
+  }
+
+  void _scrollToMoreBooks() {
+    if (showSearch ||
+        !shelfHasMore ||
+        !shelfScroll.hasClients ||
+        ModalRoute.isCurrentOf(context) != true) {
+      return;
+    }
+    final position = shelfScroll.position;
+    // Keep part of the current view in sight as the next shelves appear.
+    final distance = position.viewportDimension * .8;
+    final target = (position.pixels + distance).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if (MediaQuery.disableAnimationsOf(context) ||
+        browserRequestsReducedMotion()) {
+      shelfScroll.jumpTo(target);
+    } else {
+      shelfScroll.animateTo(
+        target,
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
   final scrollStorage = PageStorageBucket();
   LibraryController get c => widget.controller;
 
@@ -87,6 +133,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
   void dispose() {
     searchFocus.dispose();
     searchField.dispose();
+    shelfScroll.removeListener(_updateShelfHasMore);
     shelfScroll.dispose();
     super.dispose();
   }
@@ -624,28 +671,36 @@ class _CollectionSheetState extends State<CollectionSheet> {
           Expanded(
             key: const ValueKey('collection-results'),
             child: topLevel
-                ? Bookshelf(
-                    key: query.trim().isEmpty
-                        ? const PageStorageKey('books')
-                        : ValueKey(query.trim().toLowerCase()),
-                    controller: c,
-                    scrollController: query.trim().isEmpty ? shelfScroll : null,
-                    query: query,
-                    animateOpening: !showSearch,
-                    dailySlip: showSearch ? null : widget.dailySlip,
-                    writingMatches: results.isEmpty
-                        ? null
-                        : (
-                            count: results.length,
-                            builder: (_, i) => _passageTile(results[i]),
-                          ),
-                    onOpen: widget.onResumeBook,
-                    onOpenSourceBook: widget.onOpenSourceBook == null
-                        ? null
-                        : (book) {
-                            searchFocus.unfocus();
-                            widget.onOpenSourceBook!(context, book);
-                          },
+                ? NotificationListener<ScrollMetricsNotification>(
+                    onNotification: (_) {
+                      _updateShelfHasMore();
+                      return false;
+                    },
+                    child: Bookshelf(
+                      key: query.trim().isEmpty
+                          ? const PageStorageKey('books')
+                          : ValueKey(query.trim().toLowerCase()),
+                      controller: c,
+                      scrollController: query.trim().isEmpty
+                          ? shelfScroll
+                          : null,
+                      query: query,
+                      animateOpening: !showSearch,
+                      dailySlip: showSearch ? null : widget.dailySlip,
+                      writingMatches: results.isEmpty
+                          ? null
+                          : (
+                              count: results.length,
+                              builder: (_, i) => _passageTile(results[i]),
+                            ),
+                      onOpen: widget.onResumeBook,
+                      onOpenSourceBook: widget.onOpenSourceBook == null
+                          ? null
+                          : (book) {
+                              searchFocus.unfocus();
+                              widget.onOpenSourceBook!(context, book);
+                            },
+                    ),
                   )
                 : searching
                 ? _results(results)
@@ -733,18 +788,45 @@ class _CollectionSheetState extends State<CollectionSheet> {
                 padding: const EdgeInsets.symmetric(
                   horizontal: PaperLayout.pageGutter,
                 ),
-                child: Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: TextButton.icon(
-                    key: const ValueKey('bookshelf-open-works'),
-                    onPressed: () {
-                      if (ModalRoute.isCurrentOf(context) != true) return;
-                      FocusScope.of(context).unfocus();
-                      openWorks(context);
-                    },
-                    iconAlignment: IconAlignment.end,
-                    icon: const Icon(CupertinoIcons.arrow_right),
-                    label: const Text('작품 보기'),
+                child: LayoutBuilder(
+                  builder: (context, constraints) => Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Padding(
+                        padding: EdgeInsetsDirectional.only(
+                          start: constraints.maxWidth / 2 + 24,
+                        ),
+                        child: Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: TextButton.icon(
+                            key: const ValueKey('bookshelf-open-works'),
+                            onPressed: () {
+                              if (ModalRoute.isCurrentOf(context) != true) {
+                                return;
+                              }
+                              FocusScope.of(context).unfocus();
+                              openWorks(context);
+                            },
+                            iconAlignment: IconAlignment.end,
+                            icon: const Icon(CupertinoIcons.arrow_right),
+                            label: const Text('작품 보기'),
+                          ),
+                        ),
+                      ),
+                      if (!showSearch &&
+                          (c.library.books.isNotEmpty ||
+                              c.library.sourceBooks.isNotEmpty) &&
+                          shelfHasMore)
+                        IconButton(
+                          key: const ValueKey('bookshelf-scroll-more'),
+                          tooltip: '아래 책 더 보기',
+                          onPressed: _scrollToMoreBooks,
+                          icon: const Icon(
+                            CupertinoIcons.chevron_down,
+                            size: 16,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),

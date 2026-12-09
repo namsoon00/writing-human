@@ -330,6 +330,87 @@ void main() {
     expect(find.text('쓰던 책'), findsOneWidget);
   });
 
+  testWidgets('The footer chevron follows the shelf and shares the works row', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final store = MemoryStore()
+      ..data = Library(
+        books: [
+          for (var row = 1; row <= 8; row++)
+            Book(
+              id: 'b$row',
+              title: '노트 $row',
+              shelfPlacement: (row: row, order: 0, display: ShelfDisplay.spine),
+            ),
+        ],
+        records: const [WritingRecord(id: 'r', bookId: 'b1', title: '내 글')],
+        pages: const [
+          WritingPage(
+            id: 'p',
+            recordId: 'r',
+            number: 1,
+            text: '쓰던 문장',
+            base: 2,
+            extent: 2,
+          ),
+        ],
+        writing: true,
+        activePageId: 'p',
+      );
+    await tester.pumpWidget(WritingHumanApp(store: store));
+    await tester.pumpAndSettle();
+    await shelf(tester);
+
+    const chevronKey = ValueKey('bookshelf-scroll-more');
+    final chevron = find.byKey(chevronKey);
+    final works = tester.getRect(openWorks);
+    final arrow = tester.getRect(chevron);
+    expect(find.byTooltip('아래 책 더 보기'), findsOneWidget);
+    expect(arrow.center.dx, closeTo(160, 1));
+    expect(arrow.center.dy, closeTo(works.center.dy, 1));
+    expect(arrow.width, greaterThanOrEqualTo(48));
+    expect(arrow.height, greaterThanOrEqualTo(48));
+    expect(arrow.right, lessThanOrEqualTo(works.left));
+
+    final position = tester.state<ScrollableState>(scroll).position;
+    final initial = position.pixels;
+    await tester.tap(chevron);
+    await tester.pumpAndSettle();
+    expect(position.pixels, greaterThan(initial));
+    expect(store.data.activePageId, 'p');
+    expect(store.data.activePage!.extent, 2);
+
+    while (chevron.evaluate().isNotEmpty) {
+      final previous = position.pixels;
+      await tester.tap(chevron);
+      await tester.pumpAndSettle();
+      expect(position.pixels, greaterThan(previous));
+    }
+    expect(position.extentAfter, lessThanOrEqualTo(25));
+    expect(tester.getRect(openWorks), works);
+    await tester.drag(scroll, const Offset(0, 280));
+    await tester.pumpAndSettle();
+    expect(chevron, findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byTooltip('책장 검색'));
+    await tester.pumpAndSettle();
+    expect(chevron, findsNothing);
+    await tester.tap(find.byTooltip('책장 검색 닫기'));
+    await tester.pumpAndSettle();
+    expect(chevron, findsOneWidget);
+
+    tester.view.physicalSize = const Size(550, 2600);
+    await tester.pumpAndSettle();
+    expect(chevron, findsNothing);
+  });
+
   testWidgets('Works opens from the footer and restores both shelves', (
     tester,
   ) async {

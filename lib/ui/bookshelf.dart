@@ -14,6 +14,8 @@ import 'browser_motion_stub.dart'
 import 'paper.dart';
 
 class Bookshelf extends StatefulWidget {
+  static const trailingPadding = 24.0;
+
   const Bookshelf({
     super.key,
     required LibraryController this.controller,
@@ -516,7 +518,10 @@ class _BookshelfState extends State<Bookshelf>
                 controller: widget.scrollController,
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.only(top: 11, bottom: 24),
+                padding: const EdgeInsets.only(
+                  top: 11,
+                  bottom: Bookshelf.trailingPadding,
+                ),
                 itemCount: shelfCount + (writingMatches?.count ?? 0),
                 itemBuilder: (context, index) {
                   if (index == 0 && slipShelfCount == 1) {

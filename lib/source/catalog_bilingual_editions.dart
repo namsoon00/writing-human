@@ -15,10 +15,10 @@ const _directTranslations = {
   'world-night-on-the-galactic-railroad',
   'world-metamorphosis',
   'world-daddy-long-legs',
+  'shorts-novel-secret-garden',
 };
 
 const _automaticTranslations = {
-  'shorts-novel-secret-garden',
   'world-heidi',
   'world-i-am-a-cat',
   'world-pinocchio',

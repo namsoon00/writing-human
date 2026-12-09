@@ -352,7 +352,7 @@ void main() {
     await tester.pumpAndSettle();
     final edition = find.byKey(const ValueKey('full-work-edition'));
     expect(
-      find.descendant(of: edition, matching: find.text('한국어 자동 번역')),
+      find.descendant(of: edition, matching: find.text('한국어 번역')),
       findsOneWidget,
     );
     await tester.runAsync(() async {

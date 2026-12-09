@@ -425,6 +425,69 @@ void main() {
     },
   );
 
+  test(
+    'The Secret Garden restores both letters and reading positions',
+    () async {
+      const key = 'shorts-novel-secret-garden';
+      final translation = CatalogFullWork.translation(key)!;
+      final original = CatalogFullWork.original(key)!;
+      final korean = await translation.load();
+      final english = await original.load();
+
+      expect(translation.isAutomaticTranslation, isFalse);
+      expect(
+        translation.citation,
+        startsWith('쓰는 인간 한국어 번역 · Project Gutenberg 17396'),
+      );
+      expect(
+        translation.bookmarkKey,
+        original.source.replace(fragment: 'korean-translation'),
+      );
+      expect(english, hasLength(27));
+      expect(korean, hasLength(27));
+      expect(korean.expand((chapter) => chapter.paragraphs), hasLength(2130));
+      for (var index = 0; index < korean.length; index++) {
+        expect(
+          korean[index].paragraphs,
+          hasLength(english[index].paragraphs.length),
+        );
+      }
+
+      expect(english[8].paragraphs[57], contains('My Dear Dickon:'));
+      expect(english[8].paragraphs[57], contains('Martha Phœbe Sowerby'));
+      expect(english[26].paragraphs[24], contains('Dear Sir:'));
+      expect(english[26].paragraphs[24], contains('Your obedient servant,'));
+      expect(korean[8].paragraphs[57], contains('마사 피비 사워비'));
+      expect(korean[26].paragraphs[24], contains('크레이븐 어른께'));
+      expect(korean[26].paragraphs[24], contains('수전 사워비'));
+      expect(korean.last.paragraphs.last, endsWith('바로 콜린 도련님이었다!'));
+
+      final bookmarks = _Bookmarks();
+      for (final (edition, chapters, offset) in [
+        (original, english, 13641),
+        (translation, korean, 6859),
+      ]) {
+        final paragraphs = chapters[8].paragraphs;
+        await bookmarks.save(edition.bookmarkKey, (
+          chapter: 8,
+          offset: offset,
+          fontSize: 20,
+        ));
+        expect(
+          await bookmarks.loadPosition(
+            edition.bookmarkKey,
+            edition.textRevisions,
+          ),
+          (
+            chapter: 8,
+            offset: paragraphs.take(58).join('\n\n').length + 2,
+            fontSize: 20,
+          ),
+        );
+      }
+    },
+  );
+
   test('The Wizard of Oz retains credit and bookmarks after review', () async {
     const key = 'shorts-novel-wizard-of-oz';
     final original = CatalogFullWork.original(key)!;
@@ -749,7 +812,7 @@ void main() {
         );
       }
     }
-    expect(automaticEditions, 4);
+    expect(automaticEditions, 3);
     expect(CatalogFullWork.original('world-the-little-prince'), isNull);
     expect(CatalogFullWork.translation('world-the-little-prince'), isNull);
   });

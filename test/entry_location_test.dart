@@ -160,7 +160,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('이 책의 내지'), findsNothing);
       expect(find.text('크림지'), findsNothing);
-      expect(find.text('책 꾸미기'), findsNothing);
+      expect(find.text('책 꾸미기').hitTestable(), findsOneWidget);
+      expect(find.byType(BookAppearance), findsNothing);
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('open-bookshelf')));

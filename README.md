@@ -113,6 +113,7 @@ node --test server/http.integration.mjs
 
 ## 문서
 
+- [페르소나 팀과 새 역할 입사](docs/personas/README.md)
 - [제품 원칙과 후속 단계](docs/product.md)
 - [구현 구조와 저장 한계](docs/architecture.md)
 - [PC·모바일 동기화와 충돌 처리](docs/sync.md)

@@ -39,7 +39,7 @@ class SourceIntakeHome extends StatelessWidget {
             side: const BorderSide(color: line),
           ),
           title: Text('작품 둘러보기', style: titleStyle),
-          subtitle: const Text('앱에 있는 시와 소설 구절'),
+          subtitle: const Text('시와 소설, 고전의 구절'),
           trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
           onTap: enabled ? onBrowse : null,
         ),

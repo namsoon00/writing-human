@@ -395,7 +395,7 @@ iOS에서 Flutter가 짧은 탭을 받으면 실제 글자 좌표에서 커서�
 ID로 출처 링크를 만든다. 미리보기는 공개 저작물 표시를 확인한 한국어 위키문헌의
 판본을 페이지 ID와 판본 ID로 지정한다. 웹 검색의 제목 일치 보완에는 검토 판본
 목록을 사용한다. ‘작품 둘러보기’는 `representative_shelf.dart`에서 한국 작품 24편과
-세계문학 25편을 고른다. 한국 시는 전문을 읽고, 소설은 고정 판본의 시작과 끝
+세계문학·고전 30편을 고른다. 한국 시는 전문을 읽고, 소설은 고정 판본의 시작과 끝
 문단을 지정한 여러 대목을 한 번에 불러온다. 대표 대목의 문단 경계와 출처는
 이전에 담은 사본과 이어지도록 보존한다. 기준 문단을 못 찾으면 같은 판본 읽기를 재시도한다.
 세계문학은 기존 Dao Consulting [CC BY 4.0 한국어판](https://lib.txid.uk/about/license),
@@ -416,6 +416,11 @@ ID로 출처 링크를 만든다. 미리보기는 공개 저작물 표시를 확
 〈치숙〉의 전문은 배포 지역 검토가 남아 있어 [공유마당](https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=9001399&menuNo=200150)의
 공개 판본으로 연결한다. 세계문학 24편의 원어와 한국어 전문은 책별 판본 JSON을
 `assets/full_works/`에 두고 사용자가 작품을 열 때 불러온다. 장 순서와 문단, 시·편지의 줄바꿈을 보존한다.
+고전 다섯 편은 원어 전문 JSON과 `world_shelf_classics.dart`의 한국어 발췌 40개를
+같은 작품 키로 연결한다. 《돈키호테》는 두 파일로 나눈 1·2부를 한 목차와 책갈피로
+읽는다. 《맹자》는 상·하 편과 장 번호를 보존하고, 《오디세이아》는 그리스어 시의
+행갈이를 보존한다. 《난중일기》는 1795년 《이충무공전서》 권5–8의 일기 기록을
+1592~1598년의 일곱 연도로 나눈다. 을미일기와 판본에 남은 결락 표기를 보존한다.
 책장의 ‘작품 보기’는 `CollectionSheet` 위에 공통 전체 화면 경로로 열리며 작품 둘러보기의
 목록과 검색을 공유한다. 책장 경로가 살아 있는 동안 `WorksShelfPosition`이 작품 검색어,
 갈래와 `PageStorageBucket`의 선반 위치를 보관한다. 작품 화면은 검색창을 제목 아래에
@@ -485,6 +490,27 @@ localStorage, 설치형은 지원 디렉터리의 원자적 JSON 파일 교체�
 쓰며 외자 이미지는 대응 문자를 사용한다. 장면 삽화에 더해 〈비밀의 화원〉은
 M. L. Kirk, 〈행복한 왕자〉는 Charles Robinson, 〈80일간의 세계 일주〉는
 Alphonse de Neuville·Léon Benett의 해당 판본 삽화를 함께 넣었다.
+
+### 고전 다섯 편의 판본과 삽화
+
+| 작품 | 전문 판본 | 범위 |
+| --- | --- | --- |
+| 돈키호테 | [Project Gutenberg 2000](https://www.gutenberg.org/ebooks/2000) | 스페인어 1부 52장과 2부 74장, 각 부의 머리말 |
+| 장자 | [중국어 위키문헌](https://zh.wikisource.org/wiki/莊子) | 한문 내편·외편·잡편 33편 |
+| 맹자 | [중국어 위키문헌 2636978](https://zh.wikisource.org/w/index.php?oldid=2636978) | 한문 7편의 상·하 |
+| 오디세이아 | [Perseus Digital Library](https://github.com/PerseusDL/canonical-greekLit/blob/6d5136fa5a7b50578a054e2217be0cab6badc935/data/tlg0012/tlg002/tlg0012.tlg002.perseus-grc2.xml) · A. T. Murray 1919년판 | 고대 그리스어 24권 |
+| 난중일기 | [이충무공전서 권5](https://zh.wikisource.org/w/index.php?oldid=2409809) · [권6](https://zh.wikisource.org/w/index.php?oldid=2409810) · [권7](https://zh.wikisource.org/w/index.php?oldid=2409811) · [권8](https://zh.wikisource.org/w/index.php?oldid=2409812) | 한문 1592–1598년 기록 |
+
+위키문헌과 Perseus 전사본을 앱 문단 구조로 옮긴 JSON은 같은
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.ko)으로 제공한다.
+본문의 문자를 지원하기 위해 기존 한자 글꼴에 HanaMinA·B의 필요한 글자와 Noto Serif의
+그리스어 부분 글꼴을 더했다. 두 글꼴의 OFL을 함께 번들한다.
+작품 그림은 내장 ImageGen으로 만들고 투명 WebP로 변환했다.
+`assets/images/world-shelf-{don-quixote,zhuangzi,mencius,odyssey,nanjung-ilgi}.webp`에
+보관한다. 생성 지시문은 투명한 가장자리, 글자 없는 4:3 종이 수채화, 옅은 황토·이끼색과
+회청색을 공통으로 사용했다. 작품마다 라만차의 기사와 풍차, 나비 꿈을 꾸는 장주,
+대화하는 맹자와 죽간, 새벽 바다의 고대 그리스 배, 섬을 바라보며 붓으로 일기를 쓰는
+조선 수군 지휘관을 그렸다.
 
 | 원어 전문 | 판본 | 장 또는 본문 단위 |
 | --- | --- | ---: |

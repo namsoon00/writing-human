@@ -91,7 +91,17 @@ class CatalogFullWork {
     return CatalogFullWork(
       '${edition.language} 원문 · ${edition.credit}',
       Uri.parse(edition.link),
-      () => _loadEdition('original-${edition.asset}'),
+      () async {
+        final volumes = _originalEditionVolumes[key];
+        if (volumes == null) return _loadEdition('original-${edition.asset}');
+        return [
+          for (final volume in await Future.wait(volumes.map(_loadEdition)))
+            ...volume,
+        ];
+      },
+      license: _originalEditionLicenses.contains(key)
+          ? Uri.parse('https://creativecommons.org/licenses/by-sa/4.0/deed.ko')
+          : null,
       language: edition.language,
       bookmarkId: key == 'world-last-leaf'
           ? Uri.parse(edition.link).replace(fragment: 'original')

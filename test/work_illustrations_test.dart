@@ -20,7 +20,7 @@ import 'widget_test.dart' show MemoryStore;
 
 void main() {
   test(
-    'The 49 representative works have distinct bundled illustrations',
+    'The 54 representative works have distinct bundled illustrations',
     () async {
       TestWidgetsFlutterBinding.ensureInitialized();
       expect(
@@ -33,7 +33,7 @@ void main() {
       );
       expect(
         representativeWorldWorks.map((work) => work.title).toSet(),
-        hasLength(25),
+        hasLength(30),
       );
       final illustrations = [
         for (final work in representativeKoreanWorks)
@@ -41,7 +41,7 @@ void main() {
         for (final work in representativeWorldWorks)
           passageIllustration(work.passage.text, work.passageCitation),
       ];
-      expect(illustrations.toSet(), hasLength(49));
+      expect(illustrations.toSet(), hasLength(54));
       for (final asset in illustrations) {
         expect(asset, isNotNull);
         expect((await rootBundle.load(asset!)).lengthInBytes, greaterThan(0));
@@ -53,7 +53,7 @@ void main() {
     final editions = representativeWorldWorks
         .where((work) => work.illustration != null)
         .toList();
-    expect(editions, hasLength(18));
+    expect(editions, hasLength(23));
     expect(
       editions.where((work) => work.readingNote).map((work) => work.title),
       ['어린 왕자'],

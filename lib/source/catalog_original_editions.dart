@@ -99,4 +99,47 @@ const _originalEditions = <String, _OriginalEdition>{
     link:
         'https://fr.wikisource.org/wiki/Les_Contes_du_lundi/La_Dernière_classe',
   ),
+  'world-don-quixote': (
+    asset: 'don-quixote',
+    language: '스페인어',
+    credit: '미겔 데 세르반테스 · Project Gutenberg 2000 · 1605년 1부와 1615년 2부',
+    link: 'https://www.gutenberg.org/ebooks/2000',
+  ),
+  'world-zhuangzi': (
+    asset: 'zhuangzi',
+    language: '한문',
+    credit: '장자 · 중국어 위키문헌 전사본 · 내편·외편·잡편 33편 · 문단 정리',
+    link: 'https://zh.wikisource.org/wiki/莊子',
+  ),
+  'world-mencius': (
+    asset: 'mencius',
+    language: '한문',
+    credit: '맹자 · 중국어 위키문헌 전사본 · 7편 상·하 · 문단과 장 번호 정리',
+    link: 'https://zh.wikisource.org/w/index.php?oldid=2636978',
+  ),
+  'world-odyssey': (
+    asset: 'odyssey',
+    language: '고대 그리스어',
+    credit:
+        '호메로스 · A. T. Murray 1919년판 · Perseus Digital Library 전사본 · 행과 문단 정리',
+    link:
+        'https://github.com/PerseusDL/canonical-greekLit/blob/6d5136fa5a7b50578a054e2217be0cab6badc935/data/tlg0012/tlg002/tlg0012.tlg002.perseus-grc2.xml',
+  ),
+  'world-nanjung-ilgi': (
+    asset: 'nanjung-ilgi',
+    language: '한문',
+    credit: '이순신 · 1795년 이충무공전서 권5–8 · 중국어 위키문헌 전사본 · 연도별 정리',
+    link: 'https://zh.wikisource.org/wiki/李忠武公全書',
+  ),
+};
+
+const _originalEditionLicenses = {
+  'world-zhuangzi',
+  'world-mencius',
+  'world-odyssey',
+  'world-nanjung-ilgi',
+};
+
+const _originalEditionVolumes = {
+  'world-don-quixote': ['original-don-quixote-1', 'original-don-quixote-2'],
 };

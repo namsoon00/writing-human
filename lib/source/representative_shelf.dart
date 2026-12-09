@@ -3,6 +3,7 @@ import 'shorts_excerpts.dart';
 import 'wikisource_preview.dart';
 
 part 'world_shelf_excerpts.dart';
+part 'world_shelf_classics.dart';
 part 'world_shelf_new_translations.dart';
 part 'world_shelf_additional_passages.dart';
 part 'korean_shelf_additional_passages.dart';
@@ -262,6 +263,7 @@ Iterable<NovelPassage> _buildWorldPassages(ShelfWorldWork work) {
     for (final scene in [
       ...?_additionalWorldPassages[work.key],
       ...?_newWorldTranslations[work],
+      ...?_classicWorldTranslations[work],
     ])
       NovelPassage(
         scene.passage.label,
@@ -298,4 +300,5 @@ final representativeWorldWorks = List<ShelfWorldWork>.unmodifiable([
   _shorts('pride-and-prejudice'),
   ..._additionalWorldWorks,
   ..._newWorldTranslations.keys,
+  ..._classicWorldTranslations.keys,
 ]);

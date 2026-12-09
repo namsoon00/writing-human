@@ -1556,7 +1556,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                               ? '원어 · 한국어 전문'
                               : language == null
                               ? '세계문학'
-                              : '$language 원문'}',
+                              : '$language 전문 · 한국어 구절'}',
                     onTap: _importing ? null : () => _openWorldWork(entry),
                   );
                 }
@@ -1616,10 +1616,13 @@ class _SourceSearchState extends State<_SourceSearch> {
   String _worldShelfEditions(ShelfWorldWork work) {
     if (work.readingNote) return '프랑스어 판본 안내';
     final language = CatalogFullWork.originalLanguage(work.key);
+    final translation = CatalogFullWork.translation(work.key);
+    if (language != null && translation == null) {
+      return '$language 전문 · 한국어 구절';
+    }
     return [
       if (language != null) '$language 원문',
-      if (CatalogFullWork.translation(work.key) case final translation?)
-        translation.editionLabel,
+      if (translation != null) translation.editionLabel,
     ].join(' · ');
   }
 

@@ -140,6 +140,8 @@ flutter:
     - assets/fonts/cafe-ink-paths.json
     - assets/fonts/NanumPenScript-OFL.txt
     - assets/fonts/NotoSerifCJK-Hanja-OFL.txt
+    - assets/fonts/Hanazono-Rare-Hanja-OFL.txt
+    - assets/fonts/NotoSerif-Greek-OFL.txt
     - assets/fonts/NotoSerifCJK-ReadingFallback-OFL.txt
 
   fonts:
@@ -160,6 +162,15 @@ flutter:
     - family: WritingHumanHanja
       fonts:
         - asset: assets/fonts/WritingHumanHanja-Regular.otf
+    - family: WritingHumanClassicHanja
+      fonts:
+        - asset: assets/fonts/WritingHumanClassicHanja-Regular.ttf
+    - family: WritingHumanRareHanja
+      fonts:
+        - asset: assets/fonts/WritingHumanRareHanja-Regular.ttf
+    - family: WritingHumanGreek
+      fonts:
+        - asset: assets/fonts/WritingHumanGreek-Regular.ttf
     - family: WritingHumanReadingFallback
       fonts:
         - asset: assets/fonts/WritingHumanReadingFallback-Regular.otf

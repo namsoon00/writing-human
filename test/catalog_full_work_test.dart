@@ -43,6 +43,14 @@ class _Bookmarks extends CatalogBookmarkStore {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  const classicEndings = {
+    'world-don-quixote': (128, 'Fin'),
+    'world-zhuangzi': (33, '悲夫！'),
+    'world-mencius': (14, '則亦無有乎爾'),
+    'world-odyssey': (24, 'Μέντορι εἰδομένη'),
+    'world-nanjung-ilgi': (7, '空手來告'),
+  };
+
   test(
     'All recommended café editions include their full bundled text',
     () async {
@@ -132,6 +140,7 @@ void main() {
         'world-treasure-island': (34, 'Pieces of eight'),
         'world-jane-eyre': (40, 'Amen; even so come, Lord Jesus'),
         'world-last-leaf': (1, 'the last leaf fell'),
+        ...classicEndings,
       };
       expect(
         representativeWorldWorks
@@ -187,8 +196,42 @@ void main() {
     },
   );
 
-  test('Every redistributable world work has both complete editions', () async {
-    final works = representativeWorldWorks.where((work) => !work.readingNote);
+  test('The five classics have separately credited Korean excerpts', () async {
+    final korean = RegExp(r'[가-힣]');
+    final works = representativeWorldWorks.where(
+      (work) => classicEndings.containsKey(work.key),
+    );
+    expect(works, hasLength(5));
+    for (final work in works) {
+      final passages = worldShelfPassages(work);
+      expect(passages, hasLength(8), reason: work.title);
+      expect(passages.map((passage) => passage.text).toSet(), hasLength(8));
+      for (final passage in passages) {
+        expect(passage.text, matches(korean));
+        expect(passage.scene, isNotEmpty);
+        expect(
+          shelfPassageCitation(work.citation, passage),
+          contains('직접 번역 · https://'),
+        );
+      }
+      expect(CatalogFullWork.world(work.key)?.language, isNotNull);
+      expect(CatalogFullWork.translation(work.key), isNull);
+    }
+
+    final quixote = await CatalogFullWork.original('world-don-quixote')!.load();
+    expect(quixote[52].title, startsWith('1부 52장'));
+    expect(quixote[53].title, '2부 머리말');
+    expect(quixote.last.title, startsWith('2부 74장'));
+    final diary = await CatalogFullWork.original('world-nanjung-ilgi')!.load();
+    expect(diary.map((chapter) => chapter.title.split('년').first), [
+      for (var year = 1592; year <= 1598; year++) '$year',
+    ]);
+  });
+
+  test('Bilingual world works keep both complete editions', () async {
+    final works = representativeWorldWorks.where(
+      (work) => !work.readingNote && !classicEndings.containsKey(work.key),
+    );
     expect(works, hasLength(24));
     final korean = RegExp(r'[가-힣]');
     var automaticEditions = 0;

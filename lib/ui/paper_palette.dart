@@ -15,7 +15,13 @@ const developmentFontLabel = '쓰는 인간체';
 const appFontFamily = developmentSerif;
 const hanjaFallback = 'WritingHumanHanja';
 const readingFallback = 'WritingHumanReadingFallback';
-const bundledReadingFallback = [hanjaFallback, readingFallback];
+const bundledReadingFallback = [
+  hanjaFallback,
+  readingFallback,
+  'WritingHumanClassicHanja',
+  'WritingHumanRareHanja',
+  'WritingHumanGreek',
+];
 const appFontFallback = [serif, 'NanumGothic', ...bundledReadingFallback];
 const japaneseReadingFallback = [
   serif,

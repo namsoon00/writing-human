@@ -169,6 +169,116 @@ void main() {
     }
   });
 
+  test('A distant destination is quicker and still comes to a full stop', () {
+    final world = CafeWorld(courtyard: true);
+    const start = CafeCamera(position: CafePoint(0, 1.62, -5));
+    const goal = CafeCamera(position: CafePoint(0, 1.62, -15));
+    const rest = CafePoint(0, 0, 0);
+    final walk = CafeWalkJourney(
+      [start, goal],
+      speed: CafeBody.walkSpeed,
+      velocity: rest,
+    );
+    final faster = CafeWalkJourney(
+      [start, goal],
+      speed: CafeBody.walkSpeed,
+      velocity: rest,
+      destinationWorld: world,
+    );
+    expect(walk.seconds, inInclusiveRange(15.5, 16.5));
+    expect(faster.seconds, inInclusiveRange(10.4, 11.8));
+    expect(faster.at(faster.seconds / 2).paced, isTrue);
+    expect(faster.at(faster.seconds).camera.position.z, closeTo(-15, 1e-7));
+    const interval = .01;
+    final last = faster.at(faster.seconds - interval).camera.position;
+    expect((last - goal.position).length / interval, lessThan(.025));
+
+    const nearby = CafeCamera(position: CafePoint(0, 1.62, -8));
+    final short = CafeWalkJourney(
+      [start, nearby],
+      speed: CafeBody.walkSpeed,
+      velocity: rest,
+      destinationWorld: world,
+    );
+    expect(short.seconds, CafeWalkTiming(3).seconds);
+    expect(short.at(.5).paced, isFalse);
+    final stroll = CafeWalkJourney(
+      [start, goal],
+      speed: CafeBody.strollSpeed,
+      velocity: rest,
+    );
+    expect(stroll.at(.5).paced, isFalse);
+    expect(stroll.seconds, greaterThan(walk.seconds));
+
+    final redirect = CafeWalkJourney(
+      [start, nearby],
+      speed: CafeBody.walkSpeed,
+      velocity: const CafePoint(0, 0, -.95),
+      destinationWorld: world,
+    );
+    expect(redirect.at(.04).paced, isTrue);
+    expect(
+      (redirect.at(.04).camera.position - start.position).length / .04,
+      inInclusiveRange(.89, .97),
+    );
+  });
+
+  test(
+    'A long walk eases around turns and uses the regular pace in the doorway',
+    () {
+      final world = CafeWorld(courtyard: true);
+      const corner = CafePoint(0, 1.62, -5);
+      final route = cafeWalkRoute(const [
+        CafeCamera(position: CafePoint(-3, 1.62, -5)),
+        CafeCamera(position: corner),
+        CafeCamera(position: CafePoint(0, 1.62, -3)),
+        CafeCamera(position: CafePoint(0, 1.62, 4.3)),
+      ], world);
+      final walk = CafeWalkJourney(
+        route,
+        speed: CafeBody.walkSpeed,
+        velocity: const CafePoint(0, 0, 0),
+        destinationWorld: world,
+      );
+      var fastest = 0.0, doorway = 0.0, bend = 0.0;
+      for (var t = .02; t < walk.seconds; t += .02) {
+        final b = walk.at(t).camera.position;
+        final a = walk.at(t - .02).camera.position;
+        final speed = (b - a).length / .02;
+        fastest = math.max(fastest, speed);
+        if (world.doorDistance(b).abs() < .25) {
+          doorway = math.max(doorway, speed);
+        }
+        if ((b - corner).length < .25) bend = math.max(bend, speed);
+      }
+      expect(fastest, inInclusiveRange(.95, 1.001));
+      expect(doorway, inInclusiveRange(.55, .66));
+      expect(bend, inInclusiveRange(.50, .73));
+    },
+  );
+
+  test(
+    'Faster navigation increases the stride used by timing and the avatar',
+    () {
+      final controller = CafeViewController();
+      addTearDown(controller.dispose);
+      final start = controller.camera;
+      const seconds = .1, distance = .1;
+      controller.advanceCamera(
+        CafeCamera(position: start.position + const CafePoint(0, 0, -distance)),
+        dt: seconds,
+        walking: true,
+        paced: true,
+      );
+      final stride = controller.avatar.gaitLength;
+      expect(stride, closeTo(.70, 1e-7));
+      expect(
+        controller.walkPhase,
+        closeTo(distance * 2 * math.pi / stride, 1e-7),
+      );
+    },
+  );
+
   test('The last footfall slows down before the seated motion starts', () {
     const start = CafeCamera(position: CafePoint(0, 1.62, 0));
     const front = CafeCamera(position: CafePoint(0, 1.62, -1));

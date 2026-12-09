@@ -1067,6 +1067,7 @@ class _CafeSceneState extends State<CafeScene>
             route,
             speed: c.targetWalkSpeed,
             velocity: velocity,
+            destinationWorld: c.strolling ? null : c.world,
           );
           travelMotion = motion;
           travel.duration = Duration(
@@ -1542,6 +1543,7 @@ class _CafeSceneState extends State<CafeScene>
       frame.camera,
       dt: dt,
       walking: frame.walking,
+      paced: frame.paced,
     );
     if (travel.isCompleted) {
       travelMotion = null;

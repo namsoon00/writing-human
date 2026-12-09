@@ -3146,7 +3146,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                                       : view.travelling
                                       ? (view.strolling
                                             ? '황토길을 천천히 걷는 중'
-                                            : '천천히 걸어가는 중')
+                                            : '걸어가는 중')
                                       : view.resting
                                       ? (view.meditating
                                             ? '명상 자리 · 편하게 숨을 쉬어요.'

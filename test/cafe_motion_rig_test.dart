@@ -118,19 +118,23 @@ void main() {
 
   test('A planted shoe holds its world position through a steady step', () {
     const revolution = 2 * math.pi;
-    CafePoint ankle(double cycle) {
+    CafePoint ankle(double cycle, double gaitLength) {
       final a = CafeAvatar(
-        eye: CafeCamera(
-          position: CafePoint(0, 1.62, -cycle * CafeBody.gaitLength),
-        ),
+        eye: CafeCamera(position: CafePoint(0, 1.62, -cycle * gaitLength)),
         yaw: 0,
         phase: cycle * revolution,
         stride: 1,
+        gaitLength: gaitLength,
       );
       return a.origin + a.skeleton.legs[1].ankle;
     }
 
-    expect(ankle(.19).z, closeTo(ankle(.39).z, .002));
+    for (final length in [
+      CafeBody.gaitLength,
+      CafeBody.destinationGaitLength(CafeBody.destinationSpeed),
+    ]) {
+      expect(ankle(.19, length).z, closeTo(ankle(.39, length).z, .002));
+    }
   });
 
   test('Swing joins the ground with continuous foot and hip velocity', () {

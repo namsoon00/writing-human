@@ -192,6 +192,7 @@ class CafeViewController extends ChangeNotifier {
       _travelDone?.future ?? Future.value(!travelling);
   Future<void> roomReady = Future<void>.value();
   double walkSpeed = 0, _gait = 0;
+  double _gaitLength = CafeBody.gaitLength;
   CafePoint _walkVelocity = const CafePoint(0, 0, 0);
   CafePoint get walkVelocity => _walkVelocity;
   double get targetWalkSpeed =>
@@ -234,6 +235,7 @@ class CafeViewController extends ChangeNotifier {
     walkSpeed = 0;
     _walkVelocity = const CafePoint(0, 0, 0);
     _gait = 0;
+    _gaitLength = CafeBody.gaitLength;
     settleFrom = recover ? before : 0;
     settleProgress = recover ? 0 : 1;
     if (recover) settleRequest++;
@@ -340,6 +342,7 @@ class CafeViewController extends ChangeNotifier {
         previous.object == world.objects[frame?.id] &&
         previous.phase == walkPhase &&
         previous.stride == visualStride &&
+        previous.gaitLength == _gaitLength &&
         previous.settleFrom == settleFrom &&
         previous.settleProgress == settleProgress &&
         previous.transitionSteps == _transitionSteps &&
@@ -365,6 +368,7 @@ class CafeViewController extends ChangeNotifier {
       yaw: eye.yaw,
       phase: walkPhase,
       stride: visualStride,
+      gaitLength: _gaitLength,
       settleFrom: settleFrom,
       settleProgress: settleProgress,
       transitionSteps: _transitionSteps,
@@ -407,6 +411,7 @@ class CafeViewController extends ChangeNotifier {
     CafeCamera value, {
     required double dt,
     required bool walking,
+    bool paced = false,
   }) {
     if (!value.isFinite || !dt.isFinite || dt <= 0) return;
     if (!walking && (_gait > .001 || _transitionSteps != null)) {
@@ -463,7 +468,10 @@ class CafeViewController extends ChangeNotifier {
       }
       _turnPhase = math.min(1, _turnPhase + dt / .72);
       final halfCycleBefore = (walkPhase / math.pi).floor();
-      walkPhase += horizontal * 2 * math.pi / CafeBody.gaitLength;
+      _gaitLength = paced
+          ? CafeBody.destinationGaitLength(walkSpeed)
+          : CafeBody.gaitLength;
+      walkPhase += horizontal * 2 * math.pi / _gaitLength;
       // Each half cycle plants one heel in CafeSkeleton. Skip the stone path
       // crossing and the walk from elsewhere in the yard to the clay loop.
       if (strolling &&

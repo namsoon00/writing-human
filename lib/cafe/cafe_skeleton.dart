@@ -217,7 +217,7 @@ class CafeSkeleton {
     final pitch = _walkingPitch(side, cycle, stance, swing) * weight;
     final rollTravel = _rollTravel(pitch);
     final z =
-        CafeBody.gaitLength *
+        avatar.gaitLength *
             (cycle - stance / 2 - CafeRecordedMotion.swingTravel(side, swing)) *
             weight +
         rollTravel;

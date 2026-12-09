@@ -19,6 +19,7 @@ class CafeAvatar {
     this.character = CafeCharacter.man,
     this.phase = 0,
     this.stride = 0,
+    this.gaitLength = CafeBody.gaitLength,
     this.use,
     this.object,
     this.stoneInHand,
@@ -37,7 +38,7 @@ class CafeAvatar {
   static const id = 'cafe.avatar';
   final CafeCamera eye;
   final CafeCharacter character;
-  final double yaw, phase, stride;
+  final double yaw, phase, stride, gaitLength;
   final CafeUseFrame? use;
   final CafeObject? object;
   final CafePoint? stoneInHand;

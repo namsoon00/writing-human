@@ -4,8 +4,13 @@ import 'cafe_world.dart';
 import 'cafe_body.dart';
 import 'cafe_recorded_motion.dart';
 
+abstract interface class _WalkTiming {
+  double get seconds;
+  double at(double progress);
+}
+
 /// Captured acceleration ramps join the current speed to a full stop.
-class CafeWalkTiming {
+class CafeWalkTiming implements _WalkTiming {
   factory CafeWalkTiming(
     double distance, {
     double speed = CafeBody.walkSpeed,
@@ -41,8 +46,10 @@ class CafeWalkTiming {
   );
 
   final double distance, _from, _peak, _start, _cruise, _stop;
+  @override
   double get seconds => _start + _cruise + _stop;
 
+  @override
   double at(double progress) {
     if (progress <= 0) return 0;
     if (progress >= 1) return distance;
@@ -66,6 +73,89 @@ class CafeWalkTiming {
   }
 }
 
+int _segmentAt(List<double> knots, double value) {
+  var low = 0, high = knots.length - 1;
+  while (high - low > 1) {
+    final middle = (low + high) ~/ 2;
+    if (knots[middle] <= value) {
+      low = middle;
+    } else {
+      high = middle;
+    }
+  }
+  return low;
+}
+
+/// Apply a speed limit along the collision-tested route, then work backwards
+/// from the slow sections to give the avatar time to brake before them.
+class _DestinationTiming implements _WalkTiming {
+  _DestinationTiming({
+    required double distance,
+    required CafePoint Function(double) pointAt,
+    required CafeWorld world,
+    required double baseSpeed,
+    required double initialSpeed,
+  }) {
+    final segments = (distance / .12).ceil().clamp(2, 2048);
+    _step = distance / segments;
+    const acceleration = .87, braking = 1.15;
+    final starting = initialSpeed.clamp(0.0, CafeBody.destinationSpeed);
+    final pace = CafeBody.ease((distance - minimumDistance) / 2.5);
+    final peak = baseSpeed + (CafeBody.destinationSpeed - baseSpeed) * pace;
+    final limits = List.generate(segments + 1, (i) {
+      final along = i * _step;
+      final point = pointAt(along);
+      final ahead = pointAt(math.min(distance, along + .34)) - point;
+      final behind = point - pointAt(math.max(0, along - .34));
+      final turn = i == 0 || i == segments
+          ? 0.0
+          : CafeBody.ease(
+              (.992 - ahead.normalized.dot(behind.normalized)) / .14,
+            );
+      final door = world.doorWithinReach(point, 1.25)
+          ? 1 - CafeBody.ease((world.doorDistance(point).abs() - .38) / .87)
+          : 0.0;
+      final approach = CafeBody.ease((distance - along - .42) / .80);
+      final limit =
+          baseSpeed +
+          (peak - baseSpeed) * approach * (1 - math.max(turn, door));
+      // Redirecting into a short straight route still has to shed momentum.
+      final carry = starting * starting - 2 * braking * along;
+      return math.max(limit * limit, carry);
+    });
+    limits.first = starting * starting;
+    limits.last = 0;
+    for (var i = 1; i <= segments; i++) {
+      limits[i] = math.min(limits[i], limits[i - 1] + 2 * acceleration * _step);
+    }
+    for (var i = segments - 1; i >= 0; i--) {
+      limits[i] = math.min(limits[i], limits[i + 1] + 2 * braking * _step);
+    }
+    _speeds = limits.map(math.sqrt).toList();
+    _times = [0];
+    for (var i = 1; i <= segments; i++) {
+      _times.add(_times.last + 2 * _step / (_speeds[i - 1] + _speeds[i]));
+    }
+  }
+
+  static const minimumDistance = 6.0;
+  late final double _step;
+  late final List<double> _speeds, _times;
+
+  @override
+  double get seconds => _times.last;
+
+  @override
+  double at(double progress) {
+    final elapsed = progress.clamp(0.0, 1.0) * seconds;
+    final i = _segmentAt(_times, elapsed);
+    final time = elapsed - _times[i];
+    final fraction = time / (_times[i + 1] - _times[i]);
+    return i * _step +
+        time * (_speeds[i] + (_speeds[i + 1] - _speeds[i]) * fraction / 2);
+  }
+}
+
 bool _onFoot(CafeCamera a, CafeCamera b) =>
     (a.position.y - 1.62).abs() < .01 &&
     (b.position.y - 1.62).abs() < .01 &&
@@ -78,38 +168,64 @@ class CafeWalkJourney {
     this.route, {
     required double speed,
     required CafePoint velocity,
+    CafeWorld? destinationWorld,
   }) {
     assert(route.isNotEmpty);
     final initialSpeed = route.length > 1
         ? velocity.dot((route[1].position - route[0].position).normalized)
         : 0.0;
     var first = 0, distance = 0.0;
+    var distances = [0.0];
     for (var i = 0; i + 1 < route.length; i++) {
       final a = route[i], b = route[i + 1];
       final delta = b.position - a.position;
       final length = delta.length > 1e-5 ? delta.length : .24;
       _lengths.add(length);
       distance += length;
+      distances.add(distance);
       final walking = _onFoot(a, b);
       if (i + 2 < route.length && walking == _onFoot(b, route[i + 2])) {
         continue;
       }
-      final timing = CafeWalkTiming(
-        distance,
-        speed: walking ? speed : .55,
-        rampSeconds: walking ? .46 : .65,
-        initialSpeed: first == 0 && walking ? initialSpeed : 0,
-      );
+      final fromSpeed = first == 0 && walking ? initialSpeed : 0.0;
+      final paced =
+          walking &&
+          destinationWorld != null &&
+          (distance >= _DestinationTiming.minimumDistance ||
+              fromSpeed > speed + .02);
+      final timing = paced
+          ? _DestinationTiming(
+              distance: distance,
+              pointAt: (along) {
+                final leg = _segmentAt(distances, along);
+                return CafePoint.lerp(
+                  route[first + leg].position,
+                  route[first + leg + 1].position,
+                  (along - distances[leg]) / _lengths[first + leg],
+                );
+              },
+              world: destinationWorld,
+              baseSpeed: speed,
+              initialSpeed: fromSpeed,
+            )
+          : CafeWalkTiming(
+              distance,
+              speed: walking ? speed : .55,
+              rampSeconds: walking ? .46 : .65,
+              initialSpeed: fromSpeed,
+            );
       _stages.add((
         first: first,
         last: i,
         start: seconds,
         timing: timing,
         walking: walking,
+        paced: paced,
       ));
       _seconds += timing.seconds;
       first = i + 1;
       distance = 0;
+      distances = [0.0];
     }
   }
 
@@ -121,15 +237,18 @@ class CafeWalkJourney {
           int first,
           int last,
           double start,
-          CafeWalkTiming timing,
+          _WalkTiming timing,
           bool walking,
+          bool paced,
         })
       >[];
   double _seconds = 0;
   double get seconds => _seconds;
 
-  ({CafeCamera camera, bool walking}) at(double elapsed) {
-    if (_stages.isEmpty) return (camera: route.last, walking: false);
+  ({CafeCamera camera, bool walking, bool paced}) at(double elapsed) {
+    if (_stages.isEmpty) {
+      return (camera: route.last, walking: false, paced: false);
+    }
     final stage = _stages.firstWhere(
       (s) => elapsed <= s.start + s.timing.seconds,
       orElse: () => _stages.last,
@@ -147,6 +266,7 @@ class CafeWalkJourney {
     return (
       camera: CafeCamera.interpolate(a, b, posture ? CafeBody.ease(p) : p),
       walking: stage.walking,
+      paced: stage.paced,
     );
   }
 }

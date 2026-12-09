@@ -27,11 +27,10 @@ void main(List<String> args) {
 
   final works = <String, Object>{};
   for (final key in CatalogWorkEdition.bundledWorkKeys) {
+    final original = CatalogWorkEdition.original(key)!;
+    final translation = CatalogWorkEdition.translation(key);
     final editions = <Map<String, Object>>[];
-    for (final edition in [
-      CatalogWorkEdition.original(key)!,
-      ?CatalogWorkEdition.translation(key),
-    ]) {
+    for (final edition in [original, ?translation]) {
       final parts = <Map<String, Object>>[];
       for (final part in edition.parts) {
         final bytes = File(part.bundledAsset).readAsBytesSync();
@@ -74,9 +73,7 @@ void main(List<String> args) {
       });
     }
     works[key] = {
-      'initialEdition': CatalogWorkEdition.prefersTranslation(key)
-          ? '$key/ko'
-          : '$key/original',
+      'initialEdition': (translation ?? original).key,
       'editions': editions,
     };
   }

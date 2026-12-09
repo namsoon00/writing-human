@@ -172,6 +172,9 @@ class CatalogWorkEdition {
           'world-anne-of-green-gables' =>
             'Dao Consulting (lib.txid.uk) 한국어판 · CC BY 4.0\n'
                 '쓰는 인간에서 서른여덟 장을 원문과 대조해 교정했습니다.',
+          'world-eighty-days' =>
+            'Dao Consulting (lib.txid.uk) 한국어판 · CC BY 4.0\n'
+                '쓰는 인간에서 서른일곱 장을 프랑스어 원문과 대조해 교정했습니다.',
           'shorts-novel-christmas-carol' =>
             'Dao Consulting (lib.txid.uk) 한국어판 · CC BY 4.0\n'
                 '쓰는 인간에서 다섯 악장을 원문과 대조해 교정했습니다.',

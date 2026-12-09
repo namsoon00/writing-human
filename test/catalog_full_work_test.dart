@@ -582,6 +582,58 @@ void main() {
     },
   );
 
+  test('Eighty Days preserves both editions and Korean bookmarks', () async {
+    const key = 'world-eighty-days';
+    final original = CatalogFullWork.original(key)!;
+    final translation = CatalogFullWork.translation(key)!;
+    final french = await original.load();
+    final korean = await translation.load();
+
+    expect(french, hasLength(37));
+    expect(korean, hasLength(37));
+    expect(french.expand((chapter) => chapter.paragraphs), hasLength(1985));
+    expect(korean.expand((chapter) => chapter.paragraphs), hasLength(1651));
+    expect(original.textRevisions.currentVersion, 1);
+    expect(
+      translation.bookmarkKey.toString(),
+      'https://lib.txid.uk/book/23054',
+    );
+    expect(translation.license?.path, '/licenses/by/4.0/deed.ko');
+    expect(translation.citation, contains('프랑스어 원문과 대조해 교정'));
+    expect(korean[2].paragraphs[59], contains('1,920'));
+    expect(korean[6].paragraphs[39], allOf(contains('수요일'), contains('리버풀')));
+    expect(korean[16].paragraphs[10], contains('망고스틴'));
+    expect(korean[25].paragraphs[19], contains('오후 세 시'));
+    expect(korean[32].paragraphs[29], contains('770해리'));
+    expect(korean[33].paragraphs[10], contains('2분 빠른'));
+    expect(korean[35].paragraphs[7], contains('여덟 시 25분'));
+
+    final bookmarks = _Bookmarks();
+    for (final (chapter, paragraph, oldOffset) in [
+      (6, 39, 1791),
+      (25, 19, 3246),
+    ]) {
+      await bookmarks.save(translation.bookmarkKey, (
+        chapter: chapter,
+        offset: oldOffset,
+        fontSize: 20,
+      ));
+      expect(
+        await bookmarks.loadPosition(
+          translation.bookmarkKey,
+          translation.textRevisions,
+        ),
+        (
+          chapter: chapter,
+          offset:
+              korean[chapter].paragraphs.take(paragraph).join('\n\n').length +
+              2,
+          fontSize: 20,
+        ),
+      );
+    }
+  });
+
   test('The Wizard of Oz retains credit and bookmarks after review', () async {
     const key = 'shorts-novel-wizard-of-oz';
     final original = CatalogFullWork.original(key)!;

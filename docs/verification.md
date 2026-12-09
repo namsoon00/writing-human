@@ -1,5 +1,35 @@
 # 검증 기록
 
+## 2026-12-09 · 작품 서가의 《데미안》과 한국어 전문 범위
+
+- 변경 전 공개 목록의 세계문학·고전은 30편이다. 24편에 한국어 전문이 있고,
+  《돈키호테》·《장자》·《맹자》·《오디세이아》·《난중일기》 5편은 원어 전문과
+  한국어 발췌를 제공한다. 〈어린 왕자〉는 외부 판본을 안내한다. 《데미안》은 작품
+  목록에 없었다. 추가 후 31편이며 외부 판본 안내는 두 작품이다.
+- 《데미안》을 제목과 작가명으로 찾고 판본 안내를 연 뒤 검색어를 복원했다.
+  민음사 한국어판 소개와 프로젝트 구텐베르크 독일어판을 각각 외부 브라우저로 연다.
+  구텐베르크의 퍼블릭 도메인 표시는 미국 기준이며 앱과 공개 웹에는 전문 파일을 싣지
+  않는다. 국내 출판 번역은 출판사 판본 소개로 연결한다.
+  [민음사 한국어판](https://app.minumsa.com/books/9788937460449) ·
+  [구텐베르크 독일어판](https://www.gutenberg.org/ebooks/41907) ·
+  [독일 저작권법 §64](https://www.gesetze-im-internet.de/urhg/__64.html)
+- Dart 포맷, Flutter 정적 분석, 책장·전문·삽화·오늘의 필사 테스트 58개를 통과했다.
+  로컬과 공개 Chrome의 390×844 화면에서 ‘책장 → 작품 보기 → 데미안’을 열고
+  외부 링크 두 개와 돌아온 검색 위치를 확인했다. 테스트 쪽의 본문과 커서를 유지했다.
+  네이티브 실기기와 시뮬레이터는 이번 변경에서 조작하지 않았다.
+  [검색 화면](../output/demian-works-catalog-20261209/public-390/01-demian-search.png) ·
+  [판본 안내](../output/demian-works-catalog-20261209/public-390/02-demian-editions.png) ·
+  [브라우저 결과](../output/demian-works-catalog-20261209/public-390/catalog-evidence.json)
+- 기본 이미지 생성 도구로 책등 삽화를 만들고 448×299 투명 WebP로 저장했다.
+  [책등 삽화](../assets/images/world-shelf-demian.webp)
+- GitHub의 전체 Flutter 테스트와 Chrome 검사를 통과했다. 공개 소스 `309e32f`를 확인하고 공개 JavaScript와 삽화 해시를 대조했다.
+  [GitHub Pages 배포](https://github.com/namsoon00/writing-human/actions/runs/48290886447) ·
+  [공개 번들 해시](../output/demian-works-catalog-20261209/published-bundle.json)
+
+```text
+Use case: illustration-story. Create an original 3:2 landscape watercolor vignette for the tiny book-spine artwork of Hermann Hesse’s Demian in a paper-textured reading app. A single brown sparrowhawk with partly opened wings rises from a pale broken eggshell, with a small soft wash of muted olive and warm gray behind it. One clear centered silhouette that remains readable at thumbnail size. Antique watercolor on paper, small areas of dry brush and softly feathered irregular outer edges fading into genuine transparency, ample transparent margin. Warm sepia, faded olive and ivory. No lettering, typography, signatures, borders or existing book-cover design.
+```
+
 ## 2026-12-09 · 카페 의자 착석
 
 - 카페 책상에 앉을 때 좌판 앞으로 옆걸음하는 동안 책상을 향하고 그대로 자세를 낮춘다.

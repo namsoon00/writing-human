@@ -529,6 +529,59 @@ void main() {
     },
   );
 
+  test(
+    'Heidi preserves both volumes and the Korean reading position',
+    () async {
+      const key = 'world-heidi';
+      final original = CatalogFullWork.original(key)!;
+      final translation = CatalogFullWork.translation(key)!;
+      final german = await original.load();
+      final korean = await translation.load();
+
+      expect(translation.isAutomaticTranslation, isFalse);
+      expect(
+        translation.citation,
+        '쓰는 인간 한국어 번역 · Project Gutenberg 7511·7512 · 1부와 2부',
+      );
+      expect(
+        translation.bookmarkKey,
+        original.source.replace(fragment: 'korean-translation'),
+      );
+      expect(original.textRevisions.currentVersion, 1);
+      expect(korean, hasLength(23));
+      expect(korean.expand((chapter) => chapter.paragraphs), hasLength(1541));
+      for (var index = 0; index < korean.length; index++) {
+        expect(
+          korean[index].paragraphs,
+          hasLength(german[index].paragraphs.length),
+        );
+      }
+      expect(korean.first.paragraphs[4], contains('더워요'));
+      expect(korean[13].paragraphs[13].split('\n'), hasLength(5));
+      expect(korean[13].paragraphs[13], startsWith('“금빛 해는'));
+      expect(korean[14].title, '2부 · 여행 채비');
+      expect(korean.last.paragraphs.last, contains('찬양하고 감사하는 노래'));
+
+      final bookmarks = _Bookmarks();
+      await bookmarks.save(translation.bookmarkKey, (
+        chapter: 13,
+        offset: 2474,
+        fontSize: 20,
+      ));
+      expect(
+        await bookmarks.loadPosition(
+          translation.bookmarkKey,
+          translation.textRevisions,
+        ),
+        (
+          chapter: 13,
+          offset: korean[13].paragraphs.take(26).join('\n\n').length + 2,
+          fontSize: 20,
+        ),
+      );
+    },
+  );
+
   test('The Wizard of Oz retains credit and bookmarks after review', () async {
     const key = 'shorts-novel-wizard-of-oz';
     final original = CatalogFullWork.original(key)!;
@@ -853,7 +906,7 @@ void main() {
         );
       }
     }
-    expect(automaticEditions, 3);
+    expect(automaticEditions, 2);
     expect(CatalogFullWork.original('world-the-little-prince'), isNull);
     expect(CatalogFullWork.translation('world-the-little-prince'), isNull);
     expect(CatalogFullWork.original('world-demian'), isNull);

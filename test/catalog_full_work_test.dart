@@ -375,6 +375,71 @@ void main() {
     },
   );
 
+  test(
+    'Christmas Carol restores its song and both reading positions',
+    () async {
+      const key = 'shorts-novel-christmas-carol';
+      final original = CatalogFullWork.original(key)!;
+      final translation = CatalogFullWork.translation(key)!;
+      final bookmarks = _Bookmarks();
+
+      final english = await original.load();
+      final korean = await translation.load();
+      expect(english, hasLength(6));
+      expect(korean, hasLength(5));
+      expect(korean.expand((chapter) => chapter.paragraphs), hasLength(712));
+      expect(
+        english[1].paragraphs[66],
+        contains('God bless you, merry gentleman!\nMay nothing you dismay!'),
+      );
+      expect(korean[0].paragraphs[68], contains('아무것도 당신을 슬프게 하지 않기를'));
+      expect(korean[3].paragraphs[32], contains('악마가 마침내 제 사람을 데려갔다지'));
+      expect(korean[4].paragraphs.last, contains('유령과의 교제만큼은 일절 삼가며'));
+      expect(translation.citation, contains('다섯 악장을 원문과 대조'));
+      expect(
+        translation.license.toString(),
+        'https://creativecommons.org/licenses/by/4.0/deed.ko',
+      );
+
+      await bookmarks.save(original.bookmarkKey, (
+        chapter: 1,
+        offset: 15178,
+        fontSize: 19,
+      ));
+      await bookmarks.save(translation.bookmarkKey, (
+        chapter: 3,
+        offset: 2562,
+        fontSize: 20,
+      ));
+      expect(
+        await bookmarks.loadPosition(
+          original.bookmarkKey,
+          original.textRevisions,
+        ),
+        (
+          chapter: 1,
+          offset: english[1].paragraphs
+              .join('\n\n')
+              .indexOf(english[1].paragraphs[67]),
+          fontSize: 19,
+        ),
+      );
+      expect(
+        await bookmarks.loadPosition(
+          translation.bookmarkKey,
+          translation.textRevisions,
+        ),
+        (
+          chapter: 3,
+          offset: korean[3].paragraphs
+              .join('\n\n')
+              .indexOf(korean[3].paragraphs[33]),
+          fontSize: 20,
+        ),
+      );
+    },
+  );
+
   test('A retranslated chapter restores the same reading paragraph', () async {
     final work = CatalogFullWork.translation('world-what-men-live-by')!;
     final bookmarks = _Bookmarks();

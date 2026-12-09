@@ -1,5 +1,15 @@
 # 검증 기록
 
+## 《크리스마스 캐럴》 전문 대조 · 2026-12-09
+
+- Dart 포맷과 `flutter analyze --no-pub`를 통과했다. 전문 읽기 테스트
+  `flutter test --no-pub test/catalog_full_work_test.dart`의 22개 검사가 통과했다.
+  1악장의 두 판본에서 소년이 부르는 노래와 한국어판 5악장 712문단을 확인했다.
+- 영어는 복원한 노래 다음, 한국어는 4악장의 교정 문단 다음에 저장했던 예전
+  책갈피가 같은 문단을 다시 여는지 확인했다. 두 판본의 출처와 읽기 위치도 구분했다.
+- `dart run tool/export_catalog_editions.dart`로 두 판본의 지문을 재생성했다.
+  독립 감수와 iOS·Android 설치는 미검증이다. [대조 범위와 교정 내용](catalog-translation-review.md)
+
 ## 《이상한 나라의 앨리스》 전문 대조 · 2026-12-09
 
 - Dart 포맷과 `flutter analyze --no-pub`를 통과했다.

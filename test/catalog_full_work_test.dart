@@ -350,6 +350,43 @@ void main() {
     expect(restored!.offset, 350);
   });
 
+  test('Snow Queen restores the recurring verse in both editions', () async {
+    const key = 'world-snow-queen';
+    final original = CatalogFullWork.original(key)!;
+    final translation = CatalogFullWork.translation(key)!;
+    final bookmarks = _Bookmarks();
+    for (final (work, verse) in [
+      (original, 'Roserne voxe i Dale,\nDer faae vi Barn-Jesus i Tale'),
+      (translation, '골짜기엔 장미가 자라네.\n거기서 아기 예수와 이야기하네'),
+    ]) {
+      final chapters = await work.load();
+      expect(chapters, hasLength(7));
+      expect(chapters.expand((chapter) => chapter.paragraphs), hasLength(187));
+      expect(chapters[1].paragraphs[12], contains(verse));
+      expect(chapters[6].paragraphs[4], contains(verse));
+      expect(chapters[6].paragraphs[16], contains(verse));
+      expect(work.isAutomaticTranslation, isFalse);
+    }
+
+    await bookmarks.save(original.bookmarkKey, (
+      chapter: 6,
+      offset: 6857,
+      fontSize: 20,
+    ));
+    final restored = await bookmarks.loadPosition(
+      original.bookmarkKey,
+      original.textRevisions,
+    );
+    expect(restored, (chapter: 6, offset: 6965, fontSize: 20));
+    expect(
+      await bookmarks.loadPosition(
+        translation.bookmarkKey,
+        translation.textRevisions,
+      ),
+      isNull,
+    );
+  });
+
   test('Bilingual world works keep both complete editions', () async {
     final works = representativeWorldWorks.where(
       (work) => !work.readingNote && !classicEndings.containsKey(work.key),
@@ -393,7 +430,7 @@ void main() {
         );
       }
     }
-    expect(automaticEditions, 8);
+    expect(automaticEditions, 7);
     expect(CatalogFullWork.original('world-the-little-prince'), isNull);
     expect(CatalogFullWork.translation('world-the-little-prince'), isNull);
   });

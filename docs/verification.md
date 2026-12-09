@@ -1,5 +1,17 @@
 # 검증 기록
 
+## 《눈의 여왕》 전문과 찬송 복원 · 2026-12-09
+
+- Dart 포맷, `flutter analyze --no-pub`,
+  `flutter test --no-pub test/catalog_full_work_test.dart` 18개를 통과했다.
+  두 판본에서 찬송이 2번째 이야기 한 곳, 7번째 이야기 두 곳에 나오고 줄바꿈이
+  보존되는 것을 확인했다. 덴마크어판 7번째 이야기의 기존 책갈피가 두 찬송 뒤에
+  있던 같은 문단을 열었으며 한국어판의 책갈피와도 분리됐다.
+- 덴마크어 출처 판본과 앱의 원어 파일을 비교해 새로 복원한 찬송 세 곳 외에는
+  낱말의 순서가 같음을 확인했다. `dart run tool/export_catalog_editions.dart`로
+  두 판본의 파일 지문을 재생성했다. [대조 기록과 판본 지문](catalog-translation-review.md)
+- 여기까지는 로컬 검사이며 독립 감수와 기기 설치 검증은 진행하지 않았다.
+
 ## 한국어 전문 6편 교정과 이전 책갈피 · 2026-12-09
 
 - 변경한 Dart 8개 파일의 포맷, `flutter analyze --no-pub`,

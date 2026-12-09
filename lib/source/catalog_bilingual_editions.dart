@@ -11,6 +11,7 @@ const _directTranslations = {
   'world-hometown-lu-xun',
   'world-the-last-lesson',
   'world-what-men-live-by',
+  'world-snow-queen',
 };
 
 const _automaticTranslations = {
@@ -21,7 +22,6 @@ const _automaticTranslations = {
   'world-metamorphosis',
   'world-night-on-the-galactic-railroad',
   'world-pinocchio',
-  'world-snow-queen',
 };
 
 const _companionOriginals = <String, _OriginalEdition>{

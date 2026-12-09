@@ -55,6 +55,24 @@ void main() {
     expect(geometry.visibleRooms(crossing, size), 3);
   });
 
+  test('Veranda lighting is shared by both room batches by day and night', () {
+    final cafe = CafeWorld();
+    List<double> light(int hour) {
+      final renderer = CafeRenderer(
+        world: cafe,
+        camera: CafeCamera.entrance,
+        localTime: DateTime(2026, 12, 9, hour),
+      );
+      final rooms = CafeGpuGeometry(renderer).rooms(renderer);
+      expect(rooms.first['veranda'], rooms.last['veranda']);
+      return rooms.first['veranda']! as List<double>;
+    }
+
+    final day = light(12), night = light(22);
+    expect(night[0], lessThan(day[0]));
+    expect(night[0] - night[2], greaterThan(day[0] - day[2]));
+  });
+
   test('Yard grass is grouped by position apart from structural geometry', () {
     final room = CafeWorld(courtyard: true);
     final batches = CafeGpuGeometry(

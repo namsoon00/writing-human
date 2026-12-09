@@ -49,6 +49,59 @@ void main() {
     },
   );
 
+  test(
+    'Veranda stones and joints meet on the same plane and keep their grain',
+    () {
+      final cafe = CafeWorld();
+      final yard = cafe.linkedWorld;
+      Map<ui.Offset, ui.Color> edge(CafeWorld room) {
+        final edge = <ui.Offset, ui.Color>{};
+        for (final face in room.faces.where(
+          (face) => face.part == CafeWorld.verandaPaving,
+        )) {
+          expect(face.normal.y, closeTo(1, 1e-10));
+          expect(face.surface, CafeSurface.limestone);
+          expect(face.litVertexColors, isTrue);
+          for (final (i, point) in face.points.indexed) {
+            expect(room.doorDistance(point), lessThanOrEqualTo(1e-9));
+            expect(point.y, inInclusiveRange(0, .025));
+            if (room.doorDistance(point).abs() > 1e-9) continue;
+            final yardPoint = room.courtyard ? point : room.linkedPoint(point);
+            final uv = face.textureCoordinates![i];
+            expect(yardPoint.x, closeTo(uv.dx * 1.2, 1e-10));
+            expect(uv.dy, closeTo(0, 1e-10));
+            edge[ui.Offset(uv.dx, point.y)] = face.vertexColors![i];
+          }
+        }
+        return edge;
+      }
+
+      final inside = edge(cafe);
+      expect(inside.length, greaterThan(8));
+      expect(edge(yard), inside);
+      const size = ui.Size(390, 810);
+      const above = CafeCamera(
+        position: CafePoint(.25, 1.62, 2.61),
+        pitch: -1.35,
+      );
+      final paving = CafeRenderer.project(
+        const CafePoint(.25, .018, 2.63),
+        above,
+        size,
+      )!;
+      final hit = CafeRenderer.pick(paving, above, size, yard);
+      expect(hit?.face?.part, CafeWorld.verandaPaving);
+      expect(hit?.floor, isTrue);
+      expect(
+        cafe.clearWalkingSegment(
+          const CafePoint(-3.94, 1.62, 0),
+          const CafePoint(-4.46, 1.62, 0),
+        ),
+        isTrue,
+      );
+    },
+  );
+
   TestWidgetsFlutterBinding.ensureInitialized();
   test(
     'Entering the garden visits the exact world seen through the windows',

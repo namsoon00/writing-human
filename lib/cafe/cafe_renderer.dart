@@ -268,8 +268,11 @@ class CafeRenderer extends CustomPainter {
           face.points.map(world.linkedWorld.linkedPoint).toList(),
           face.color,
           layer: face.layer,
+          part: face.part,
           surface: face.surface,
           materialTint: face.materialTint,
+          vertexColors: face.vertexColors,
+          litVertexColors: face.litVertexColors,
           textureCoordinates:
               face.textureCoordinates ??
               face.points.map(face.materialUv).toList(),
@@ -620,6 +623,16 @@ class CafeRenderer extends CustomPainter {
   }
 
   Color _light(CafeFace face, int i, bool textured, double specular) {
+    if (face.part == CafeWorld.verandaPaving) {
+      final color = face.vertexColors![i];
+      final tint = _lightFrame.veranda;
+      return color.withValues(
+        red: color.r * tint.x,
+        green: color.g * tint.y,
+        blue: color.b * tint.z,
+      );
+    }
+
     if (face.hasUnlitVertexColors) return face.vertexColors![i];
 
     if (face.plantImage && _lightFrame.night > 0) {

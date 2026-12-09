@@ -35,7 +35,7 @@
   uniform bool textured, cutout, outside;
   uniform int mood, lampCount, wallCount;
   uniform vec4 lamps[32], walls[12];
-  uniform vec3 tint, daylight;
+  uniform vec3 tint, daylight, veranda;
   uniform vec2 windowZ;
   uniform float lampScale, brightness, warmth, night, dusk, windowBreeze;
   out vec4 result;
@@ -58,7 +58,8 @@
     vec4 c=shade*(textured?texture(image,texcoord):vec4(1.));
     if(cutout && c.a<.34) discard;
     if(c.a<.008) discard;
-    if(lightMode>5.5) c.rgb=mix(c.rgb,vec3(.929,.714,.471),night);
+    if(lightMode>6.5) c.rgb*=veranda;
+    else if(lightMode>5.5) c.rgb=mix(c.rgb,vec3(.929,.714,.471),night);
     else if(lightMode>4.5) c.rgb=mix(c.rgb,vec3(1.,.800,.502),night);
     else if(lightMode>3.5) c.rgb=mix(c.rgb,vec3(.510,.600,.667),night);
     else if(lightMode>2.5) c.rgb*=tint;
@@ -167,7 +168,7 @@
     const uniform={};
     for(const n of ['eye','right','up','forward','focal','omit','image','textured','cutout','outside',
       'mood','lampCount','wallCount','lamps','walls','tint','lampScale','brightness','warmth','night',
-      'daylight','windowZ','windowBreeze','dusk']) uniform[n]=gl.getUniformLocation(program,n);
+      'daylight','windowZ','windowBreeze','dusk','veranda']) uniform[n]=gl.getUniformLocation(program,n);
     const textures=new Map(), statics=[], dynamics=[];
     let disposed=false, lost=false, frameNumber=0;
     canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();lost=true;});
@@ -258,7 +259,7 @@
             selected=b.room;gl.uniform1i(uniform.outside,cfg.outside);gl.uniform1i(uniform.mood,cfg.mood);
             gl.uniform1i(uniform.lampCount,cfg.lamps.length/4);if(cfg.lamps.length)gl.uniform4fv(uniform.lamps,cfg.packedLamps??=new Float32Array(cfg.lamps));
             gl.uniform1i(uniform.wallCount,cfg.walls.length/4);if(cfg.walls.length)gl.uniform4fv(uniform.walls,cfg.packedWalls??=new Float32Array(cfg.walls));
-            set3('tint',cfg.tint);set3('daylight',cfg.daylight);
+            set3('tint',cfg.tint);set3('daylight',cfg.daylight);set3('veranda',cfg.veranda);
             gl.uniform2fv(uniform.windowZ,cfg.windowZ);
             gl.uniform1f(uniform.windowBreeze,cfg.windowBreeze);
             gl.uniform1f(uniform.dusk,cfg.dusk);

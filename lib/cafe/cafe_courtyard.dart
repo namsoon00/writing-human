@@ -356,8 +356,6 @@ extension _CourtyardGeometry on CafeWorld {
     box(4.45, 1.45, 2.4, .12, 2.9, .12, CafeWorld.dark, wood: true);
     // Low stone steps through fine gravel, shared by the window and garden view.
     for (final point in [
-      (0.0, 2.35),
-      (0.0, 1.65),
       (0.0, .95),
       (.08, .25),
       (.25, -.45),
@@ -641,19 +639,7 @@ extension _CourtyardGeometry on CafeWorld {
         surface: CafeSurface.oak,
       );
     }
-    // Arrival ground remains walkable; only the upright bay is a return target.
-    _target = null;
-    _roundedSlab(
-      0,
-      2.6,
-      4.5,
-      1.1,
-      top: .018,
-      thickness: .018,
-      radius: .04,
-      surface: CafeSurface.limestone,
-      color: const Color(0xffeee3cb),
-    );
+    // Only the upright opening is a destination. The shared paving stays walkable.
     _target = CafeTarget.bell;
     box(2.53, 1.9, 3.05, .30, .08, .22, CafeWorld.dark, wood: true);
     cylinder(

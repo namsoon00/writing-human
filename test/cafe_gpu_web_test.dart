@@ -132,6 +132,7 @@ void main() {
             'tint': [1.0, 1.0, 1.0],
             'daylight': [0.0, 1.0, 0.0],
             'windowZ': [0.0, 1.0],
+            'veranda': [.91, .87, .81],
             'windowBreeze': 0.0,
             'dusk': 0.0,
             'lampScale': 1.0,

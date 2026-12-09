@@ -155,6 +155,7 @@ class CafeGpuGeometry {
       }
 
       final mode = switch (f.part) {
+        CafeWorld.verandaPaving => 7.0,
         'city.window' => 2.0,
         'city.window.cool' => 4.0,
         'yard.lantern.glass' => 5.0,
@@ -397,6 +398,7 @@ class CafeGpuGeometry {
   Map<String, Object> _room(CafeRenderer p, int room) {
     final world = room == 0 ? painter.world : painter.world.linkedWorld;
     final t = world.courtyard ? p._lightFrame.outdoor : p._lightFrame.indoor;
+    final veranda = p._lightFrame.veranda;
     final daylight = transform(
       CafeRenderer._daylightDirection,
       room,
@@ -414,6 +416,7 @@ class CafeGpuGeometry {
       'lamps': _lamps[room].pendants,
       'walls': _lamps[room].walls,
       'tint': [t.x, t.y, t.z],
+      'veranda': [veranda.x, veranda.y, veranda.z],
       'daylight': [daylight.x, daylight.y, daylight.z],
       'windowZ': room == 0 ? [0.0, 1.0] : [-1.0, 0.0],
       'windowBreeze': world.space.atmosphere.flow ? p.time : 0.0,

@@ -252,15 +252,18 @@ class CafeWorld {
     } else {
       _build();
     }
+    _verandaPaving();
     _subdividePrints();
   }
 
   static const _yardOffset = 7.4;
   static const _doorX = -4.2;
+  static const _yardDoorZ = _yardOffset + _doorX;
+  static const verandaPaving = 'veranda.paving';
   // Leave shoulder clearance inside the 4.2 m opening.
   static const _doorHalfWidth = 1.88;
   double doorDistance(CafePoint p) =>
-      courtyard ? p.z - (_yardOffset + _doorX) : _doorX - p.x;
+      courtyard ? p.z - _yardDoorZ : _doorX - p.x;
   double _acrossDoor(CafePoint p) => courtyard ? p.x : p.z;
   bool doorWithinReach(CafePoint p, double reach) =>
       doorDistance(p).abs() <= reach &&
@@ -269,8 +272,10 @@ class CafeWorld {
       doorDistance(p).abs() <= .6 && _acrossDoor(p).abs() <= _doorHalfWidth;
 
   double get linkedYawOffset => courtyard ? -math.pi / 2 : math.pi / 2;
+  static CafePoint _fromYard(CafePoint point) =>
+      CafePoint(point.z - _yardOffset, point.y, -point.x);
   CafePoint linkedPoint(CafePoint point) => courtyard
-      ? CafePoint(point.z - _yardOffset, point.y, -point.x)
+      ? _fromYard(point)
       : CafePoint(-point.z, point.y, point.x + _yardOffset);
 
   CafeCamera linkedCamera(CafeCamera camera) => CafeCamera(

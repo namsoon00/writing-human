@@ -136,6 +136,18 @@
   각각 검사했다. 입구와 모퉁이에서 감속하고 마지막에 완전히 멈추는지 확인했다.
 - 가속 구간에서 보폭과 발의 위상이 함께 바뀌고, 디딘 신발의 위치가 유지되는지
   검사했다. Dart 포맷, Flutter 정적 분석과 카페 보행·발동작 테스트를 실행했다.
+- 390×810 Chrome WebGL에서 뜰 입구부터 공간 안내의 ‘명상 자리’를 선택해 ‘일어나기’가
+  표시될 때까지 쟀다. 수정 전 웹에서는 21.291초, 수정 후 로컬 웹에서는 15.696초가
+  걸렸다. 로컬에서 입구를 통해 카페를 나갔다가 돌아오는 동작도 확인했다.
+  [수정 전](../output/cafe-destination-pace-20261209/before-verified/browser-result.json) ·
+  [로컬 수정 후](../output/cafe-destination-pace-20261209/after-verified/browser-result.json) ·
+  [양방향 이동](../output/cafe-destination-pace-20261209/crossing/browser-result.json)
+- `f084993`의 전체 Flutter 테스트와 배포 전 Chrome 검사가 통과했다. 공개 번들
+  `cef7b5c7676aab45`에서 같은 명상 자리 이동은 15.741초가 걸렸다. 공개 웹에서
+  양방향 입구 이동과 도착을 휴대폰 크기의 Chrome으로 확인했다.
+  [공개 배포](https://github.com/namsoon00/writing-human/actions/runs/48245521221) ·
+  [공개 이동 시간](../output/cafe-destination-pace-20261209/published/target/browser-result.json) ·
+  [공개 양방향 이동](../output/cafe-destination-pace-20261209/published/crossing/browser-result.json)
 
 ## 카페와 뜰의 열린 베란다 · 2026-12-09
 

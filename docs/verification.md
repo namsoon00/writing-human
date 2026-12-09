@@ -1,5 +1,17 @@
 # 검증 기록
 
+## 《은하철도의 밤》 전문 교체 · 2026-12-09
+
+- 변경한 Dart 세 파일의 포맷, `flutter analyze --no-pub`,
+  `flutter test --no-pub test/catalog_full_work_test.dart` 19개를 통과했다.
+  아홉 장의 449개 문단, 원고의 공백 표시, 마지막 장의 구조 장면과 과거 책갈피의
+  대응 문단을 확인했다. `dart run tool/export_catalog_editions.dart`로
+  새 한국어판의 지문을 생성했다.
+- 원어 파일을 아오조라 문고의 비교 대상 판본과 확인했다. 독음과 외자 주석을
+  제외한 본문을 1장 첫 문장부터 9장 끝까지 대조했다. 전체 검토 범위와 판본
+  지문은 [번역 검토](catalog-translation-review.md)에 있다.
+- 여기까지는 로컬 검사이며 독립 감수와 기기 설치는 진행하지 않았다.
+
 ## 《눈의 여왕》 전문과 찬송 복원 · 2026-12-09
 
 - Dart 포맷, `flutter analyze --no-pub`,

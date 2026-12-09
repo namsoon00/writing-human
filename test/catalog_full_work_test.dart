@@ -387,6 +387,40 @@ void main() {
     );
   });
 
+  test(
+    'Galactic Railroad preserves manuscript gaps and the rescue scene',
+    () async {
+      const key = 'world-night-on-the-galactic-railroad';
+      final work = CatalogFullWork.translation(key)!;
+      final text = await work.load();
+      expect(work.isAutomaticTranslation, isFalse);
+      expect(text, hasLength(9));
+      expect(text.expand((chapter) => chapter.paragraphs), hasLength(449));
+      expect(text[1].title, '2. 인쇄소');
+      expect(text[2].paragraphs[18], contains('〔이하 몇 글자 공백〕'));
+      expect(text[8].paragraphs[138], contains('원고 한 장가량이 빠져 있음'));
+      final rescue = text.last.paragraphs[201];
+      expect(rescue, contains('캄파넬라가 곧바로 뛰어들었어'));
+      expect(rescue, contains('자네리는 가토를 붙잡았어'));
+
+      final bookmarks = _Bookmarks();
+      await bookmarks.save(work.bookmarkKey, (
+        chapter: 8,
+        offset: 17790,
+        fontSize: 20,
+      ));
+      final restored = await bookmarks.loadPosition(
+        work.bookmarkKey,
+        work.textRevisions,
+      );
+      expect(restored, (
+        chapter: 8,
+        offset: text.last.paragraphs.join('\n\n').indexOf(rescue),
+        fontSize: 20,
+      ));
+    },
+  );
+
   test('Bilingual world works keep both complete editions', () async {
     final works = representativeWorldWorks.where(
       (work) => !work.readingNote && !classicEndings.containsKey(work.key),
@@ -430,7 +464,7 @@ void main() {
         );
       }
     }
-    expect(automaticEditions, 7);
+    expect(automaticEditions, 6);
     expect(CatalogFullWork.original('world-the-little-prince'), isNull);
     expect(CatalogFullWork.translation('world-the-little-prince'), isNull);
   });

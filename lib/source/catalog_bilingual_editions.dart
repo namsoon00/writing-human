@@ -12,6 +12,7 @@ const _directTranslations = {
   'world-the-last-lesson',
   'world-what-men-live-by',
   'world-snow-queen',
+  'world-night-on-the-galactic-railroad',
 };
 
 const _automaticTranslations = {
@@ -20,7 +21,6 @@ const _automaticTranslations = {
   'world-heidi',
   'world-i-am-a-cat',
   'world-metamorphosis',
-  'world-night-on-the-galactic-railroad',
   'world-pinocchio',
 };
 

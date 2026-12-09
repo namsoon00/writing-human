@@ -466,6 +466,55 @@ void main() {
   });
 
   test(
+    'Treasure Island preserves its full edition and old bookmarks',
+    () async {
+      const key = 'world-treasure-island';
+      final original = CatalogFullWork.original(key)!;
+      final translation = CatalogFullWork.translation(key)!;
+      final korean = await translation.load();
+
+      expect(korean, hasLength(37));
+      expect(korean.expand((chapter) => chapter.paragraphs), hasLength(1401));
+      expect(original.textRevisions.currentVersion, 1);
+      expect(
+        translation.bookmarkKey.toString(),
+        'https://lib.txid.uk/book/23053',
+      );
+      expect(original.bookmarkKey, isNot(translation.bookmarkKey));
+      expect(translation.citation, contains('서른네 장과 각주를 원문과 대조'));
+      expect(translation.license?.path, '/licenses/by/4.0/deed.ko');
+      expect(korean[5].paragraphs[16], contains('항해용 사분의 한 점'));
+      expect(korean[11].paragraphs[20], contains('8레알 은화'));
+      expect(korean[28].title, '제27장 · 8레알 은화');
+      expect(
+        RegExp('8레알 은화').allMatches(korean[28].paragraphs[27]),
+        hasLength(5),
+      );
+      expect(korean[35].paragraphs.last, endsWith('“8레알 은화! 8레알 은화!”'));
+
+      final bookmarks = _Bookmarks();
+      await bookmarks.save(translation.bookmarkKey, (
+        chapter: 5,
+        offset: 4349,
+        fontSize: 21.0,
+      ));
+      expect(
+        await bookmarks.loadPosition(
+          translation.bookmarkKey,
+          translation.textRevisions,
+        ),
+        (
+          chapter: 5,
+          offset: korean[5].paragraphs
+              .take(20)
+              .fold(0, (offset, paragraph) => offset + paragraph.length + 2),
+          fontSize: 21.0,
+        ),
+      );
+    },
+  );
+
+  test(
     'Christmas Carol restores its song and both reading positions',
     () async {
       const key = 'shorts-novel-christmas-carol';

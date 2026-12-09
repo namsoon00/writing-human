@@ -1,5 +1,21 @@
 # 검증 기록
 
+## 《보물섬》 전문 대조 · 2026-12-09
+
+- Dart 포맷과 `flutter analyze --no-pub`를 통과했다. 전문 읽기 테스트
+  `flutter test --no-pub test/catalog_full_work_test.dart`의 25개 검사가 통과했다.
+- 머리시, 헌사, 서른네 장과 각주를 포함하는 37개 단위, 1,401문단을 확인했다.
+  항해용 사분의와 마지막 장까지 반복되는 8레알 은화, 한국어 책갈피가 같은
+  문단을 여는 동작, CC BY 4.0 출처와 판본 지문을 확인했다.
+  독립 감수와 iOS·Android 설치는 미검증이다. [대조 기록](catalog-translation-review.md)
+
+## 첫 11편 공개 웹 확인 · 2026-12-09
+
+- [열한 편을 포함한 배포](https://github.com/namsoon00/writing-human/actions/runs/48266469227)의
+  공개 번들은 `a81a33514bab8252`였다. 공개 본문 JSON 13개의 SHA-256이
+  《이상한 나라의 앨리스》와 《크리스마스 캐럴》 교정을 담은 GitHub
+  `4f84c4d`의 파일 해시와 각각 일치했다.
+
 ## 《오즈의 마법사》 전문 대조 · 2026-12-09
 
 - Dart 포맷과 `flutter analyze --no-pub`를 통과했다. 전문 읽기 테스트

@@ -1,5 +1,32 @@
 # 검증 기록
 
+## 2026-12-09 · 쓰기 도구에서 현재 책 꾸미기
+
+- 책에 담긴 글의 쓰기 도구에서 문장 견본과 도구 설정 사이에 ‘책 꾸미기’를 표시한다.
+  현재 책의 꾸미기를 열고, 뒤로 가면 보던 쓰기 도구로 돌아온다. 한 번 더 뒤로 가면
+  쓰던 쪽, 본문, 커서와 선택한 도구가 유지된다. 책에 담기 전의 글에서는 항목을 숨긴다.
+- Dart 포맷과 Flutter 정적 분석을 통과했다. 이동·쓰기 도구 테스트 15개와
+  진입 테스트 7개에서 현재 책의 내지 저장, 다른 책 보존, 쓰던 쪽과 선택 영역 복귀,
+  낱장의 꾸미기 항목 숨김을 확인했다.
+- 로컬 및 공개 Chrome 390×844·320×640에서 테스트용 책 두 권으로 실제 화면을 조작했다.
+  ‘책 꾸미기’로 저녁 노트의 내지만 바꾸고, 상단 뒤로로 쓰기 도구에 돌아온 뒤
+  왼쪽 가장자리 스와이프로 같은 쪽을 열었다. 저장된 본문과 커서는 유지됐다.
+  공개 Chrome 320×640에서 책에 담기 전 글은 쓰기 도구에 꾸미기 항목이 없었다.
+  [공개 쓰기 도구](../output/writing-tools-book-entry-20261209/public-390/01-writing-tools.png) ·
+  [공개 책 꾸미기](../output/writing-tools-book-entry-20261209/public-320/02-book-appearance.png) ·
+  [공개 조작 결과](../output/writing-tools-book-entry-20261209/public-browser-summary.json)
+- iOS 26.4.1의 iPhone 17 Pro 시뮬레이터에서 공개 소스 빌드 `0ddcdc9`를
+  설치하고 XCUITest로 같은 동선을 조작했다. SQLite에서 현재 책의 내지만 바뀌고 두 쪽의
+  본문·커서와 활성 쪽이 유지됐음을 읽어 확인했다. 검수용 시뮬레이터는 종료 상태를
+  확인한 뒤 정리했다. iOS 실기기, 모바일 Safari, Android에서는 조작하지 않았다.
+  [iOS 화면](../output/writing-tools-book-entry-20261209/ios-published/captures/01-writing-tools.png) ·
+  [저장 검수](../output/writing-tools-book-entry-20261209/ios-published/interaction.json) ·
+  [시뮬레이터 종료](../output/writing-tools-book-entry-20261209/ios-published/simulator-state.json)
+- GitHub의 전체 Flutter 테스트와 Chrome 검사, Pages 빌드·배포를 통과했다.
+  공개 스크립트 해시와 실제 브라우저가 받은 스크립트를 대조했다.
+  [GitHub Pages 배포](https://github.com/namsoon00/writing-human/actions/runs/48283387958) ·
+  [공개 번들 해시](../output/writing-tools-book-entry-20261209/published-bundle.json)
+
 ## 《빨간 머리 앤》 전문 대조 · 2026-12-09
 
 - 한국어 제공처가 연결한 영어판의 서른여덟 장을 처음부터 끝까지 대조해

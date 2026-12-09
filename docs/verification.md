@@ -1,5 +1,35 @@
 # 검증 기록
 
+## 2026-12-09 · 책장 첫 선반의 표지와 오늘의 필사 구분
+
+- ‘오늘의 필사’ 옆 표지 위에는 열어 둔 쪽이 담긴 책이면 ‘쓰던 책’, 그 밖의
+  표지는 ‘내 책’으로 표시한다. 옆 쪽지에는 ‘이어 쓸 곳’이 보인다. 큰 표지의
+  책을 열고 쪽지의 ‘이어서 쓰기’로 구절을 쓰던 다른 책에 들어가는 동선을 확인했다.
+- Dart 포맷과 Flutter 정적 분석을 통과했다. 책장·오늘의 필사 테스트 19개,
+  Chrome에서 표지 표시를 검사하는 테스트 2개가 통과했다. 320px에서 큰 글씨로
+  책을 바꾸고 책에 담기 전 글로 돌아왔을 때도 표지의 표시가 실제 상태와 맞았다.
+- 320×640·390×844의 공개 Chrome에서 ‘쓰던 책’으로 가리킨 저녁 노트의
+  표지를 눌러 기존 쪽을 열었다. ‘이어 쓸 곳’이 정원 노트인 쪽지에서는
+  ‘이어서 쓰기’로 정원 노트의 기존 쪽을 열었다. 본문은 보존됐다. 책에 담기
+  전의 글에서는 마지막 표지가 ‘내 책’으로 보이고 글은 같은 상태를 유지했다.
+  [320px 화면](../output/first-shelf-label-20261209/public-320/02-opened-B.png) ·
+  [책에 담기 전의 글](../output/first-shelf-label-20261209/public-bookless-390/04-bookless.png)
+- iOS 26.2의 별도 iPhone 17 Pro 시뮬레이터에서 표지 표시 변경이 들어간
+  `09068cf` 빌드로 같은 동선을 확인했다. SQLite의 세 쪽 본문과 커서가
+  유지됐고 마지막 활성 쪽은 정원 노트였다. 공개 배포와 같은 `a0c9e28`
+  빌드도 설치하고 실행했다. 해당 빌드의 화면 조작 검수는 XCTest가
+  접근성 초기화에서 멈춰 마치지 못했다. 두 빌드의 책장 코드가 같음을
+  확인했으며, 별도 검수 기기를 종료하고 정리했다.
+  [iOS 화면](../output/first-shelf-label-20261209/ios/02-opened-B.png) ·
+  [iOS 결과](../output/first-shelf-label-20261209/ios-result.json) ·
+  [종료 확인](../output/first-shelf-label-20261209/ios-simulator-state.json) ·
+  [최종 빌드의 종료 확인](../output/first-shelf-label-20261209/integrated-native/ios-simulator-state.json)
+- 공개 Pages 배포는 `a0c9e28`의 빌드와 배포 단계 성공 및 공개
+  JavaScript 버전 `8ccc796cb396d760`에서 확인했다. iOS 실기기·모바일
+  Safari와 Android의 조작은 이번 검수 범위에 포함하지 않았다.
+  [GitHub Pages 배포](https://github.com/namsoon00/writing-human/actions/runs/48209725550) ·
+  [공개 번들 해시](../output/first-shelf-label-20261209/published-bundle.json)
+
 ## 카페와 뜰 사이의 석재 통로 · 2026-12-09
 
 - Dart 포맷, Flutter 정적 분석, 관련 검사 28개를 통과했다. 카페와 뜰의

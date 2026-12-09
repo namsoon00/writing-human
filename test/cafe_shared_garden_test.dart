@@ -70,7 +70,7 @@ void main() {
             final uv = face.textureCoordinates![i];
             expect(yardPoint.x, closeTo(uv.dx * 1.8, 1e-10));
             expect(yardPoint.z, closeTo(uv.dy * 1.8, 1e-10));
-            expect(room.verandaLight(point), 1);
+            expect(room.verandaLight(point).weight, 1);
             edge[ui.Offset(uv.dx, point.y)] = face.vertexColors![i];
           }
         }
@@ -91,8 +91,6 @@ void main() {
             ..sort();
       expect(widths('yard.stone'), [-.675, .675]);
       expect(widths(CafeWorld.verandaPaving), [-.675, .675]);
-      expect(yard.verandaLight(const CafePoint(0, 0, 1.4)), closeTo(0, 1e-9));
-      expect(cafe.verandaLight(const CafePoint(-2.94, 0, 0)), closeTo(0, 1e-9));
       const size = ui.Size(390, 810);
       const above = CafeCamera(
         position: CafePoint(.25, 1.62, 2.61),
@@ -115,6 +113,51 @@ void main() {
       );
     },
   );
+
+  test('Bay light spans the paving and the floor on both sides', () {
+    final yard = CafeWorld(courtyard: true);
+    final cafe = yard.linkedWorld;
+    for (final room in [yard, cafe]) {
+      for (final surface in [
+        CafeSurface.limestone,
+        if (room.courtyard) CafeSurface.gravel,
+      ]) {
+        expect(
+          room.faces.any(
+            (face) =>
+                face.surface == surface &&
+                face.part != CafeWorld.verandaPaving &&
+                face.receivesVerandaLight &&
+                room.verandaLight(face.center).weight > .5,
+          ),
+          isTrue,
+        );
+      }
+    }
+    for (final x in [0.0, 2.08, 2.8, 4.05]) {
+      for (final z in [-1.4, -.2, 1.4, 2.6, 3.2, 3.8, 5.4, 6.5]) {
+        final point = CafePoint(x, 0, z);
+        final outside = yard.verandaLight(point);
+        final inside = cafe.verandaLight(yard.linkedPoint(point));
+        expect(outside.weight, closeTo(inside.weight, 1e-9));
+        expect(outside.bounce, closeTo(inside.bounce, 1e-9));
+      }
+    }
+    final outsideJoin = yard.verandaLight(const CafePoint(0, 0, 1.4));
+    final insideJoin = cafe.verandaLight(const CafePoint(-2.94, 0, 0));
+    expect(outsideJoin.weight, inInclusiveRange(.55, .8));
+    expect(insideJoin.weight, inInclusiveRange(.55, .8));
+    final doorway = yard.verandaLight(const CafePoint(0, 0, 3.2));
+    expect(insideJoin.bounce, greaterThan(doorway.bounce));
+    expect(doorway.bounce, greaterThan(outsideJoin.bounce));
+    expect(
+      yard.verandaLight(const CafePoint(2.8, 0, 2.6)).weight,
+      inInclusiveRange(.6, .9),
+    );
+    expect(yard.verandaLight(const CafePoint(0, 0, -1.4)).weight, 0);
+    expect(yard.verandaLight(const CafePoint(4.05, 0, 3.2)).weight, 0);
+    expect(cafe.verandaLight(const CafePoint(0, 0, 0)).weight, 0);
+  });
 
   TestWidgetsFlutterBinding.ensureInitialized();
   test(

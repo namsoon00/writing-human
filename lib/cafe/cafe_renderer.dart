@@ -87,9 +87,15 @@ class _ProjectedFace {
 }
 
 class _Illumination {
-  const _Illumination(this.ambient, this.lamp, {this.outdoorGlow = 0});
+  const _Illumination(
+    this.ambient,
+    this.lamp, {
+    this.outdoorGlow = 0,
+    this.bayLight = 0,
+    this.bayBounce = 0,
+  });
   final CafePoint ambient, lamp;
-  final double outdoorGlow;
+  final double outdoorGlow, bayLight, bayBounce;
 }
 
 /// Optional CPU measurements; no record or room state is changed.
@@ -254,6 +260,7 @@ class CafeRenderer extends CustomPainter {
   /// Nearest physical surface wins: objects behind shelves or a table cannot
   /// be selected through them. The same geometry drives rendering and picking.
   static final _bayFloors = Expando<List<CafeFace>>();
+  static final _bayFloorSources = Expando<CafeFace>();
 
   // In a crossing view the near edge of the frame is still over the previous
   // room. Keep its actual floor materials under the camera in the Canvas pass.
@@ -264,20 +271,25 @@ class CafeRenderer extends CustomPainter {
           face.normal.y > .9 &&
           face.points.every((p) => p.y >= -.015 && p.y <= .025) &&
           face.points.any((p) => world.courtyard ? p.x < -1.5 : p.z > .8))
-        CafeFace(
-          face.points.map(world.linkedWorld.linkedPoint).toList(),
-          face.color,
-          layer: face.layer,
-          part: face.part,
-          surface: face.surface,
-          materialTint: face.materialTint,
-          vertexColors: face.vertexColors,
-          litVertexColors: face.litVertexColors,
-          textureCoordinates:
-              face.textureCoordinates ??
-              face.points.map(face.materialUv).toList(),
-        ),
+        _copyBayFloor(face),
   ];
+
+  CafeFace _copyBayFloor(CafeFace face) {
+    final copy = CafeFace(
+      face.points.map(world.linkedWorld.linkedPoint).toList(),
+      face.color,
+      layer: face.layer,
+      part: face.part,
+      surface: face.surface,
+      materialTint: face.materialTint,
+      vertexColors: face.vertexColors,
+      litVertexColors: face.litVertexColors,
+      textureCoordinates:
+          face.textureCoordinates ?? face.points.map(face.materialUv).toList(),
+    );
+    _bayFloorSources[copy] = face;
+    return copy;
+  }
 
   /// At the open bay the chase camera can still be in the room just left.
   /// The portal is then in front of the camera, and a view of the other room
@@ -520,9 +532,12 @@ class CafeRenderer extends CustomPainter {
   static Offset materialUv(CafeFace face, CafePoint p) => face.materialUv(p);
 
   static final _illumination = Expando<List<_Illumination>>();
-  List<_Illumination> _diffuse(CafeFace face) =>
+  List<_Illumination> _diffuse(CafeFace face, CafeWorld world) =>
       _illumination[face] ??= List.generate(face.points.length, (i) {
         final p = face.points[i], n = face.vertexNormals?[i] ?? face.normal;
+        final bay = face.receivesVerandaLight
+            ? world.verandaLight(p)
+            : (weight: 0.0, bounce: 0.0);
         if (world.courtyard) {
           final fill =
               (world.space.home.mood == 0 ? .80 : .49) +
@@ -554,6 +569,8 @@ class CafeRenderer extends CustomPainter {
             ),
             CafePoint(glow, glow * .76, glow * .43),
             outdoorGlow: pathLight,
+            bayLight: bay.weight,
+            bayBounce: bay.bounce,
           );
         }
         final window = math.exp(-(p.x + 4.4).clamp(0, 12) / 4.5);
@@ -611,6 +628,8 @@ class CafeRenderer extends CustomPainter {
             warm * (.86 - world.space.warmth * .08) * gain,
             warm * (.69 - world.space.warmth * .16) * gain,
           ),
+          bayLight: bay.weight,
+          bayBounce: bay.bounce,
         );
       });
 
@@ -646,19 +665,22 @@ class CafeRenderer extends CustomPainter {
       }
       return face.color;
     }
-    final cached = _diffuse(face)[i];
-    final tint = world.courtyard ? _lightFrame.outdoor : _lightFrame.indoor;
-    final paving = face.part == CafeWorld.verandaPaving;
-    final shade = world.courtyard || paving
+    final source = _bayFloorSources[face];
+    final litFace = source ?? face;
+    final litWorld = source == null ? world : world.linkedWorld;
+    final cached = _diffuse(litFace, litWorld)[i];
+    final tint = litWorld.courtyard ? _lightFrame.outdoor : _lightFrame.indoor;
+    final bayLight = cached.bayLight;
+    final shade = litWorld.courtyard
         ? 1.0
         : _lightFrame.shadow(
-            face.points[i],
-            face.vertexNormals?[i] ?? face.normal,
-            world.space.atmosphere.flow ? time : 0,
+            litFace.points[i],
+            litFace.vertexNormals?[i] ?? litFace.normal,
+            litWorld.space.atmosphere.flow ? time : 0,
           );
     // Matte notebook stock keeps its color under the close desk lamp.
     final pathLight = cached.outdoorGlow * _lightFrame.night;
-    final lampScale = world.courtyard
+    final lampScale = litWorld.courtyard
         ? _lightFrame.gardenLamps
         : _lightFrame.lamps;
     double lit(double ambient, double hue, double lamp, double warmth) {
@@ -671,13 +693,14 @@ class CafeRenderer extends CustomPainter {
       lit(cached.ambient.y, tint.y, cached.lamp.y, .76),
       lit(cached.ambient.z, tint.z, cached.lamp.z, .43),
     );
-    final light = paving
-        ? CafePoint.lerp(
+    final bounce = cached.bayBounce * (1 - _lightFrame.dusk);
+    final light = bayLight == 0
+        ? roomLight
+        : CafePoint.lerp(
             roomLight,
-            _lightFrame.veranda,
-            world.verandaLight(face.points[i]),
-          )
-        : roomLight;
+            _lightFrame.veranda + CafePoint(bounce, bounce, bounce),
+            bayLight,
+          );
     final base =
         face.vertexColors?[i] ??
         (textured &&
@@ -692,8 +715,9 @@ class CafeRenderer extends CustomPainter {
             : face.color);
     // Apply the watercolor leaf wash after limiting the light range, so a
     // bright desk lamp cannot clip the entire shadow back to uniform white.
+    final leafShade = shade + (1 - shade) * bayLight;
     int channel(double value, double factor) =>
-        (((value * factor + specular) * 255).clamp(0, 255) * shade).round();
+        (((value * factor + specular) * 255).clamp(0, 255) * leafShade).round();
     return Color.fromARGB(
       (base.a * 255).round(),
       channel(base.r, light.x),

@@ -92,7 +92,6 @@ class CafeGpuGeometry {
     final groups = <(String, bool, bool), CafeGpuBatch>{};
     const stride = CafeGpuBatch._stride;
     var vertices = Float32List(stride * 6);
-    final world = room == 0 ? painter.world : painter.world.linkedWorld;
     for (final f in faces) {
       if (f.garden || f.points.length < 3) continue;
       final image = texture(f);
@@ -155,9 +154,7 @@ class CafeGpuGeometry {
         return f.materialUv(f.points[i]);
       }
 
-      final paving = f.part == CafeWorld.verandaPaving;
       final mode = switch (f.part) {
-        CafeWorld.verandaPaving => 7.0,
         'city.window' => 2.0,
         'city.window.cool' => 4.0,
         'yard.lantern.glass' => 5.0,
@@ -165,6 +162,7 @@ class CafeGpuGeometry {
         _ when f.plantImage => 3.0,
         _ when f.unlit || f.hasUnlitVertexColors => 1.0,
         _ when f.surface == CafeSurface.paper => -1.0,
+        _ when f.receivesVerandaLight => 7.0,
         _ => 0.0,
       };
       final object = moving ? 0.0 : id(f.objectId).toDouble();
@@ -198,7 +196,7 @@ class CafeGpuGeometry {
         vertices[offset + 12] = mode;
         vertices[offset + 13] = object;
         vertices[offset + 14] = layer;
-        vertices[offset + 15] = paving ? world.verandaLight(point) : point.x;
+        vertices[offset + 15] = point.x;
       }
       b._appendFace(vertices, length);
     }
@@ -401,6 +399,11 @@ class CafeGpuGeometry {
     final world = room == 0 ? painter.world : painter.world.linkedWorld;
     final t = world.courtyard ? p._lightFrame.outdoor : p._lightFrame.indoor;
     final veranda = p._lightFrame.veranda;
+    // Static GPU batches keep their first coordinate space during crossings.
+    final bay = painter.world.verandaOrigin;
+    final outward = painter.world.verandaOutward;
+    const extent = CafeWorld.verandaLightExtent;
+    const bounce = CafeWorld.verandaDaylight;
     final daylight = transform(
       CafeRenderer._daylightDirection,
       room,
@@ -427,6 +430,14 @@ class CafeGpuGeometry {
           ? p._lightFrame.gardenLamps
           : p._lightFrame.lamps,
       if (room == 0) ...{
+        'verandaBay': [bay.x, bay.z, outward.x, outward.z],
+        'verandaExtent': [
+          extent.inside,
+          extent.outside,
+          extent.core,
+          extent.edge,
+        ],
+        'verandaBounce': [bounce.inside, bounce.outside, bounce.gain],
         'skyTop': rgb(
           p._lightFrame.weatherSky(p._lightFrame.skyTop, skyWorld.weather),
         ),

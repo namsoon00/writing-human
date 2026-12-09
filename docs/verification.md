@@ -111,6 +111,17 @@
   [GitHub Pages 배포](https://github.com/namsoon00/writing-human/actions/runs/48209725550) ·
   [공개 번들 해시](../output/first-shelf-label-20261209/published-bundle.json)
 
+## 카페와 뜰 사이의 빛 · 2026-12-09
+
+- 입구의 낮 조도를 완만하게 이었다. 입구의 석판과 옆 자갈, 실내 쪽 석재에
+  같은 위치 기준의 조명을 적용했다. 낮에는 안쪽으로 반사광이 닿고, 밤에는
+  따뜻한 빛이 뜰 쪽으로 옅어진다. 포맷, 정적 분석과 관련 테스트 47개를 통과했다.
+- 390×810 Chrome WebGL에서 낮의 같은 뜰 시점을 비교했다. 석판과 옆 자갈의
+  밝기 표본 차이는 8비트 화면 기준 14.01에서 4.86으로 줄었다.
+  [수정 전](../output/cafe-light-transition-20261209/before-day/04-from-the-garden.png) ·
+  [로컬 수정 후](../output/cafe-light-transition-20261209/final-day/04-from-the-garden.png) ·
+  [표본 위치와 밝기](../output/cafe-light-transition-20261209/render-comparison.json)
+
 ## 카페와 뜰 사이의 석재 통로 · 2026-12-09
 
 - Dart 포맷, Flutter 정적 분석, 관련 검사 28개를 통과했다. 카페와 뜰의

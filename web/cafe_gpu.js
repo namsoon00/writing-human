@@ -36,6 +36,8 @@
   uniform int mood, lampCount, wallCount;
   uniform vec4 lamps[32], walls[12];
   uniform vec3 tint, daylight, veranda;
+  uniform vec4 verandaBay, verandaExtent;
+  uniform vec3 verandaBounce;
   uniform vec2 windowZ;
   uniform float lampScale, brightness, warmth, night, dusk, windowBreeze;
   out vec4 result;
@@ -54,25 +56,33 @@
     }
     return 1.-shadeAmount*(mood==0?.30:.09)*(1.-dusk*.6);
   }
+  vec2 verandaLighting() {
+    vec2 offset=point.xz-verandaBay.xy, outward=verandaBay.zw;
+    float depth=dot(offset,outward);
+    float across=abs(dot(offset,vec2(-outward.y,outward.x)));
+    float reach=depth<0.?verandaExtent.x:verandaExtent.y;
+    float weight=(1.-smoothstep(0.,reach,abs(depth)))*
+      (1.-smoothstep(verandaExtent.z,verandaExtent.w,across));
+    float bounce=(1.-smoothstep(verandaBounce.x,verandaBounce.y,depth))*verandaBounce.z;
+    return vec2(weight,bounce);
+  }
   void main() {
     vec4 c=shade*(textured?texture(image,texcoord):vec4(1.));
     if(cutout && c.a<.34) discard;
     if(c.a<.008) discard;
-    bool paving=lightMode>6.5;
-    // Paving uses the last vertex attribute for its shared light weight.
-    if(!paving) {
+    bool ground=lightMode>6.5;
+    if(!ground) {
       if(lightMode>5.5) c.rgb=mix(c.rgb,vec3(.929,.714,.471),night);
       else if(lightMode>4.5) c.rgb=mix(c.rgb,vec3(1.,.800,.502),night);
       else if(lightMode>3.5) c.rgb=mix(c.rgb,vec3(.510,.600,.667),night);
       else if(lightMode>2.5) c.rgb*=tint;
       else if(lightMode>1.5) c.rgb=mix(c.rgb,vec3(.686,.549,.384),night);
     }
-    if(lightMode<.5 || paving) {
+    if(lightMode<.5 || ground) {
       vec3 n=normalize(norm);
-      float localX=paving?-4.2:roomX;
       float sun=max(0.,dot(n,daylight));
       float fill=outside?((mood==0?.80:.49)+.18*sun+.08*max(0.,n.y)):
-        ((mood==0?.76:(mood==1?.58:.52))+.11*sun*exp(-max(0.,localX+4.4)/4.5)+.035*max(0.,n.y));
+        ((mood==0?.76:(mood==1?.58:.52))+.11*sun*exp(-max(0.,roomX+4.4)/4.5)+.035*max(0.,n.y));
       float warm=0.;
       for(int i=0;i<32;i++) {
         if(i>=lampCount) break;
@@ -109,8 +119,9 @@
       vec3 localLight=vec3(1.,.76,.43)*pathLight*night;
       vec3 light=clamp(ambient*tint+glow*lampScale+localLight,0.,1.45)*(outside?1.:brightness);
       light=lightMode<-.5?min(light,vec3(1.)):light;
-      if(paving) light=mix(light,veranda,roomX);
-      c.rgb=min(c.rgb*light,vec3(1.))*(paving?1.:windowShadow(n));
+      vec2 bayLight=ground?verandaLighting():vec2(0.);
+      light=mix(light,veranda+vec3(bayLight.y*(1.-dusk)),bayLight.x);
+      c.rgb=min(c.rgb*light,vec3(1.))*mix(windowShadow(n),1.,bayLight.x);
     }
     result=c;
   }`;
@@ -173,7 +184,7 @@
     const uniform={};
     for(const n of ['eye','right','up','forward','focal','omit','image','textured','cutout','outside',
       'mood','lampCount','wallCount','lamps','walls','tint','lampScale','brightness','warmth','night',
-      'daylight','windowZ','windowBreeze','dusk','veranda']) uniform[n]=gl.getUniformLocation(program,n);
+      'daylight','windowZ','windowBreeze','dusk','veranda','verandaBay','verandaExtent','verandaBounce']) uniform[n]=gl.getUniformLocation(program,n);
     const textures=new Map(), statics=[], dynamics=[];
     let disposed=false, lost=false, frameNumber=0;
     canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();lost=true;});
@@ -245,6 +256,9 @@
         const set3=(n,v)=>gl.uniform3fv(uniform[n],v);
         set3('eye',camera.subarray(0,3));set3('right',camera.subarray(3,6));
         set3('up',camera.subarray(6,9));set3('forward',camera.subarray(9,12));
+        gl.uniform4fv(uniform.verandaBay,sky.verandaBay);
+        gl.uniform4fv(uniform.verandaExtent,sky.verandaExtent);
+        set3('verandaBounce',sky.verandaBounce);
         gl.uniform2f(uniform.focal,camera[12],camera[13]);gl.uniform1f(uniform.omit,omit);gl.uniform1i(uniform.image,0);
         let selected=-1, drawCalls=0, vertices=0;
         const xPad=Math.hypot(camera[12],1), yPad=Math.hypot(camera[13],1);

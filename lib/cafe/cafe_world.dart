@@ -153,6 +153,10 @@ class CafeFace {
   late final CafePoint normal = (points[1] - points[0])
       .cross(points[2] - points[0])
       .normalized;
+  late final bool receivesVerandaLight =
+      !unlit &&
+      normal.y > .9 &&
+      points.every((p) => p.y >= -.015 && p.y <= .065);
 
   Offset materialUv(CafePoint p) {
     final n = normal;
@@ -273,13 +277,36 @@ class CafeWorld {
   bool inDoorway(CafePoint p) =>
       doorDistance(p).abs() <= .6 && _acrossDoor(p).abs() <= _doorHalfWidth;
 
-  /// Full porch light in the opening, with a gradual falloff onto either floor.
-  double verandaLight(CafePoint point) {
-    final depth = courtyard ? point.z - _yardDoorZ : point.x - _doorX;
-    final edge = depth < 0
-        ? (depth - _verandaOuterDepth) / .95
-        : (_verandaInnerDepth - depth) / .70;
-    final t = edge.clamp(0.0, 1.0);
+  // The two rooms share one lighting field centred on the open bay.
+  CafePoint get verandaOrigin => courtyard
+      ? const CafePoint(0, 0, _yardDoorZ)
+      : const CafePoint(_doorX, 0, 0);
+  CafePoint get verandaOutward =>
+      courtyard ? const CafePoint(0, 0, -1) : const CafePoint(-1, 0, 0);
+  static const verandaLightExtent = (
+    inside: 3.2,
+    outside: 4.5,
+    core: 2.12,
+    edge: 4.0,
+  );
+  static const verandaDaylight = (inside: -1.5, outside: 1.25, gain: .23);
+
+  ({double weight, double bounce}) verandaLight(CafePoint point) {
+    final depth = (point - verandaOrigin).dot(verandaOutward);
+    const extent = verandaLightExtent;
+    const daylight = verandaDaylight;
+    final reach = depth < 0 ? extent.inside : extent.outside;
+    final weight =
+        (1 - _smoothstep(0, reach, depth.abs())) *
+        (1 - _smoothstep(extent.core, extent.edge, _acrossDoor(point).abs()));
+    final bounce =
+        (1 - _smoothstep(daylight.inside, daylight.outside, depth)) *
+        daylight.gain;
+    return (weight: weight, bounce: bounce);
+  }
+
+  static double _smoothstep(double start, double end, double value) {
+    final t = ((value - start) / (end - start)).clamp(0.0, 1.0);
     return t * t * (3 - 2 * t);
   }
 

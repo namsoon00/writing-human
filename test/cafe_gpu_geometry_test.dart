@@ -57,18 +57,36 @@ void main() {
 
   test('Veranda lighting is shared by both room batches by day and night', () {
     final cafe = CafeWorld();
-    List<double> light(int hour) {
+    List<double> light(CafeWorld world, int hour) {
       final renderer = CafeRenderer(
-        world: cafe,
+        world: world,
         camera: CafeCamera.entrance,
         localTime: DateTime(2026, 12, 9, hour),
       );
-      final rooms = CafeGpuGeometry(renderer).rooms(renderer);
+      final geometry = CafeGpuGeometry(renderer);
+      final rooms = geometry.rooms(renderer);
       expect(rooms.first['veranda'], rooms.last['veranda']);
+      expect(rooms.first['verandaBay'], [
+        world.verandaOrigin.x,
+        world.verandaOrigin.z,
+        world.verandaOutward.x,
+        world.verandaOutward.z,
+      ]);
+      final crossed = CafeRenderer(
+        world: world.linkedWorld,
+        camera: world.linkedCamera(renderer.camera),
+        localTime: renderer.localTime,
+      );
+      expect(
+        geometry.rooms(crossed).first['verandaBay'],
+        rooms.first['verandaBay'],
+      );
       return rooms.first['veranda']! as List<double>;
     }
 
-    final day = light(12), night = light(22);
+    final day = light(cafe, 12), night = light(cafe, 22);
+    expect(light(cafe.linkedWorld, 12), day);
+    expect(light(cafe.linkedWorld, 22), night);
     expect(night[0], lessThan(day[0]));
     expect(night[0] - night[2], greaterThan(day[0] - day[2]));
   });

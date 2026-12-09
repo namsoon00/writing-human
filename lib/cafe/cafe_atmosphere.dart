@@ -184,9 +184,9 @@ class CafeLightFrame {
   CafePoint get outdoor => localTime == null
       ? CafePoint(1 - dusk * .32, 1 - dusk * .30, 1 - dusk * .18)
       : CafePoint(1 - night * .72, 1 - night * .68, 1 - night * .49);
-  // One warm floor light under the eave, sampled from either side of the bay.
+  // Diffuse shade in daylight and warm reflected light at night.
   CafePoint get veranda =>
-      CafePoint(.91 - dusk * .30, .87 - dusk * .36, .81 - dusk * .39);
+      CafePoint(.82 - dusk * .29, .815 - dusk * .36, .80 - dusk * .40);
   double get lamps =>
       1 + dusk * (localTime == null ? (mood == 0 ? .18 : .08) : .36);
 

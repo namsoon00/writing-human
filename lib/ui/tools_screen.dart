@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../data/library_controller.dart';
 import '../data/model.dart';
+import 'book_appearance.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
 import 'paper_tool.dart';
@@ -93,6 +94,28 @@ class _ToolsScreenState extends State<ToolsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (book != null)
+              Material(
+                color: panelSelectedColor(panel),
+                shape: const Border(
+                  top: BorderSide(color: line),
+                  bottom: BorderSide(color: line),
+                ),
+                child: ListTile(
+                  key: const ValueKey('tools-book-appearance'),
+                  minTileHeight: PaperLayout.minTarget,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                  minLeadingWidth: 18,
+                  horizontalTitleGap: 10,
+                  textColor: brandInk,
+                  iconColor: brandInk,
+                  leading: const Icon(CupertinoIcons.book, size: 18),
+                  title: const Text('책 꾸미기', style: TextStyle(fontSize: 16)),
+                  trailing: const Icon(CupertinoIcons.chevron_right, size: 14),
+                  enabled: controller.saveError == null,
+                  onTap: () => showBookAppearance(context, controller, book.id),
+                ),
+              ),
             if (!wash.enabled)
               Align(
                 alignment: Alignment.centerLeft,

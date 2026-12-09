@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/main.dart';
+import 'package:writing_human/ui/book_appearance.dart';
 import 'package:writing_human/ui/collection_sheet.dart';
 import 'package:writing_human/ui/original_edit.dart';
 import 'package:writing_human/ui/original_list_item.dart';
 import 'package:writing_human/ui/paper.dart';
+import 'package:writing_human/ui/paper_choice.dart';
 import 'package:writing_human/ui/paper_panel.dart';
 import 'package:writing_human/ui/source_reading.dart';
 import 'package:writing_human/ui/tools_screen.dart';
@@ -84,12 +86,15 @@ const backKey = ValueKey('paper-back');
 const editorKey = ValueKey('page-text');
 
 void main() {
-  Future<MemoryStore> open(WidgetTester tester) async {
+  Future<MemoryStore> open(
+    WidgetTester tester, {
+    Library library = fixture,
+  }) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final store = MemoryStore()..data = fixture;
+    final store = MemoryStore()..data = library;
     await tester.pumpWidget(WritingHumanApp(store: store));
     await tester.pumpAndSettle();
     return store;
@@ -243,6 +248,86 @@ void main() {
       expect(store.data.activePage!.toJson(), before);
       expect(find.byKey(const ValueKey('active-paper-tool')), findsOneWidget);
       expect(find.text('지우개'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Book appearance from tools edits the current book and returns through tools to the same editor',
+    (tester) async {
+      final store = await open(tester);
+      final before = store.data.activePage!.toJson();
+      final editor = tester
+          .widget<TextField>(find.byKey(editorKey))
+          .controller!;
+      final editingValue = editor.value;
+      await tester.tap(find.text('쓰기 도구'));
+      await tester.pumpAndSettle();
+
+      final link = find.byKey(const ValueKey('tools-book-appearance'));
+      final specimen = find.byKey(const ValueKey('tool-paper-specimen'));
+      expect(link.hitTestable(), findsOneWidget);
+      expect(tester.getSize(link).height, greaterThanOrEqualTo(48));
+      expect(
+        tester.getRect(link).top,
+        greaterThan(tester.getRect(specimen).bottom),
+      );
+      expect(
+        tester.getRect(link).bottom,
+        lessThan(tester.getRect(find.text('잉크')).top),
+      );
+
+      await tester.tap(find.byKey(const ValueKey('choose-paper-tool-eraser')));
+      await tester.pumpAndSettle();
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      final appearance = find.byType(BookAppearance);
+      expect(tester.widget<BookAppearance>(appearance).book.id, 'a');
+      expect(find.byTooltip('쓰기 도구'), findsOneWidget);
+      final paper = find.widgetWithText(PaperChoice, paperNames[2]);
+      await tester.ensureVisible(paper);
+      await tester.tap(paper);
+      await tester.pumpAndSettle();
+      expect(store.data.books.first.paperIndex, 2);
+      expect(store.data.books.last.paperIndex, isNull);
+
+      await tester.tap(find.byKey(backKey));
+      await tester.pumpAndSettle();
+      expect(find.byType(BookAppearance), findsNothing);
+      expect(link.hitTestable(), findsOneWidget);
+      expect(find.text('잉크'), findsNothing);
+      await tester.dragFrom(const Offset(5, 300), const Offset(220, 0));
+      await tester.pumpAndSettle();
+      expect(find.byType(ToolsScreen), findsNothing);
+      expect(store.data.activePage!.toJson(), before);
+      expect(
+        tester.widget<TextField>(find.byKey(editorKey)).controller,
+        same(editor),
+      );
+      expect(editor.value, editingValue);
+      expect(find.text('지우개'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Tools hide book appearance for unbound writing even when the shelf has books',
+    (tester) async {
+      await open(
+        tester,
+        library: Library(
+          books: fixture.books,
+          records: const [WritingRecord(id: 'ra', title: '쓰던 글')],
+          pages: [fixture.pages.first],
+          activePageId: 'pa',
+          writing: true,
+        ),
+      );
+      await tester.tap(find.text('쓰기 도구'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ToolsScreen), findsOneWidget);
+      expect(find.byKey(const ValueKey('tools-book-appearance')), findsNothing);
+      expect(find.text('잉크').hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

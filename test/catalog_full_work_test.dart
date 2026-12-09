@@ -276,6 +276,80 @@ void main() {
     await expectLater(work.load(), throwsFormatException);
   });
 
+  test('A corrected translation restores the older bookmark once', () async {
+    final work = CatalogFullWork.translation('world-hometown-lu-xun')!;
+    final bookmarks = _Bookmarks();
+    final revisions = work.textRevisions;
+    final old = (chapter: 0, offset: 8400, fontSize: 21.0);
+    await bookmarks.save(work.bookmarkKey, old);
+
+    final restored = await bookmarks.loadPosition(work.bookmarkKey, revisions);
+    final updatedText = (await work.load()).single.paragraphs.join('\n\n');
+    expect(restored, (
+      chapter: 0,
+      offset: updatedText.indexOf('나는 누워 배 밑으로 흐르는 물소리를 들었다.'),
+      fontSize: 21.0,
+    ));
+    expect(restored!.offset, 8406);
+
+    await bookmarks.save(
+      revisions.positionKey(work.bookmarkKey, revisions.currentVersion),
+      restored,
+    );
+    expect(await bookmarks.loadPosition(work.bookmarkKey, revisions), restored);
+    expect(await bookmarks.load(work.bookmarkKey), old);
+    expect(
+      await bookmarks.loadPosition(
+        CatalogFullWork.original('world-hometown-lu-xun')!.bookmarkKey,
+        CatalogFullWork.original('world-hometown-lu-xun')!.textRevisions,
+      ),
+      isNull,
+    );
+  });
+
+  test(
+    'A revised outside translation retains its credit and license',
+    () async {
+      final work = CatalogFullWork.translation('world-happy-prince')!;
+      final text = (await work.load()).single.paragraphs;
+
+      expect(work.source.toString(), 'https://lib.txid.uk/book/24259');
+      expect(work.citation, contains('서원득(다오컨설팅)'));
+      expect(work.citation, contains('두 대목을 교정'));
+      expect(
+        work.license.toString(),
+        'https://creativecommons.org/licenses/by/4.0/deed.ko',
+      );
+      expect(text[10], contains('집에 있는 걸 좋아하는 건 알겠어'));
+      expect(text[34], contains('궁정 무도회'));
+    },
+  );
+
+  test('A retranslated chapter restores the same reading paragraph', () async {
+    final work = CatalogFullWork.translation('world-what-men-live-by')!;
+    final bookmarks = _Bookmarks();
+    final chapters = await work.load();
+    await bookmarks.save(work.bookmarkKey, (
+      chapter: 8,
+      offset: 265,
+      fontSize: 21,
+    ));
+
+    expect(work.isAutomaticTranslation, isFalse);
+    expect(chapters.expand((chapter) => chapter.paragraphs), hasLength(262));
+    expect(chapters.first.paragraphs[7], contains('제 형제를 미워하는 이는 거짓말쟁이다'));
+    final restored = await bookmarks.loadPosition(
+      work.bookmarkKey,
+      work.textRevisions,
+    );
+    expect(restored, (
+      chapter: 8,
+      offset: chapters[8].paragraphs.join('\n\n').indexOf('이튿날 아침 이웃을 보러'),
+      fontSize: 21,
+    ));
+    expect(restored!.offset, 350);
+  });
+
   test('Bilingual world works keep both complete editions', () async {
     final works = representativeWorldWorks.where(
       (work) => !work.readingNote && !classicEndings.containsKey(work.key),
@@ -319,7 +393,7 @@ void main() {
         );
       }
     }
-    expect(automaticEditions, 9);
+    expect(automaticEditions, 8);
     expect(CatalogFullWork.original('world-the-little-prince'), isNull);
     expect(CatalogFullWork.translation('world-the-little-prince'), isNull);
   });

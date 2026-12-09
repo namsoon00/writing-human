@@ -156,8 +156,11 @@ class CatalogWorkEdition {
       final source = Uri.https('lib.txid.uk', '/book/$licensedId');
       return CatalogWorkEdition._(
         workKey: key,
-        citation:
-            'Dao Consulting (lib.txid.uk) 한국어판 · CC BY 4.0\nEPUB의 본문을 앱 읽기 형식으로 옮겼습니다.',
+        citation: key == 'world-happy-prince'
+            ? '서원득(다오컨설팅), lib.txid.uk 한국어판 · CC BY 4.0\n'
+                  'EPUB에서 본문을 옮기고 쓰는 인간에서 두 대목을 교정했습니다.'
+            : 'Dao Consulting (lib.txid.uk) 한국어판 · CC BY 4.0\n'
+                  'EPUB의 본문을 앱 읽기 형식으로 옮겼습니다.',
         source: source,
         kind: CatalogEditionKind.licensed,
         parts: [

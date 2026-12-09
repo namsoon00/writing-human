@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 import 'catalog_work_edition.dart';
+import 'catalog_text_revisions.dart';
 import 'wikisource_preview.dart';
 import 'work_illustrations.dart';
 
@@ -33,6 +34,13 @@ class CatalogFullWork {
   final CatalogWorkEdition? edition;
 
   Uri get bookmarkKey => bookmarkId ?? source;
+  CatalogTextRevisions get textRevisions {
+    final parts = edition?.parts;
+    return parts != null && parts.length == 1
+        ? CatalogTextRevisions.forPart(parts.single.key)
+        : const CatalogTextRevisions.none();
+  }
+
   final String? language;
   final List<(String, Uri)> otherVolumes;
 

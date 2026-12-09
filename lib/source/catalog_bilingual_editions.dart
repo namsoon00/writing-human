@@ -10,6 +10,7 @@ const _directTranslations = {
   'world-gift-of-the-magi',
   'world-hometown-lu-xun',
   'world-the-last-lesson',
+  'world-what-men-live-by',
 };
 
 const _automaticTranslations = {
@@ -21,7 +22,6 @@ const _automaticTranslations = {
   'world-night-on-the-galactic-railroad',
   'world-pinocchio',
   'world-snow-queen',
-  'world-what-men-live-by',
 };
 
 const _companionOriginals = <String, _OriginalEdition>{

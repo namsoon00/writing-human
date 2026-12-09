@@ -187,7 +187,10 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     final chapters = await widget.work.load();
     if (chapters.isEmpty || !mounted) return chapters;
     try {
-      final saved = await widget.bookmarks.load(widget.work.bookmarkKey);
+      final saved = await widget.bookmarks.loadPosition(
+        widget.work.bookmarkKey,
+        widget.work.textRevisions,
+      );
       if (mounted && saved != null) {
         _chapter = saved.chapter.clamp(0, chapters.length - 1);
         _offset = saved.offset.clamp(
@@ -224,11 +227,14 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     }
     final request = ++_bookmarkRequest;
     try {
-      await widget.bookmarks.save(widget.work.bookmarkKey, (
-        chapter: _chapter,
-        offset: _offset,
-        fontSize: _fontSize,
-      ));
+      final revisions = widget.work.textRevisions;
+      await widget.bookmarks.save(
+        revisions.positionKey(
+          widget.work.bookmarkKey,
+          revisions.currentVersion,
+        ),
+        (chapter: _chapter, offset: _offset, fontSize: _fontSize),
+      );
     } on Object {
       if (request == _bookmarkRequest) {
         _notify(

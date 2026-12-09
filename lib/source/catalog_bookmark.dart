@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
+import 'catalog_text_revisions.dart';
 import 'catalog_bookmark_native.dart'
     if (dart.library.js_interop) 'catalog_bookmark_web.dart'
     as platform;
@@ -34,6 +35,26 @@ class CatalogBookmarkStore {
       return (chapter: chapter, offset: offset, fontSize: fontSize.toDouble());
     }
     throw const FormatException('Invalid catalog bookmark');
+  }
+
+  Future<CatalogBookmark?> loadPosition(
+    Uri edition,
+    CatalogTextRevisions revisions,
+  ) async {
+    for (var version = revisions.currentVersion; version >= 1; version--) {
+      final previous = await load(revisions.positionKey(edition, version));
+      if (previous == null) continue;
+      return (
+        chapter: previous.chapter,
+        offset: revisions.migrateOffset(
+          previous.offset,
+          chapter: previous.chapter,
+          from: version,
+        ),
+        fontSize: previous.fontSize,
+      );
+    }
+    return null;
   }
 
   Future<void> save(Uri edition, CatalogBookmark bookmark) => _write(

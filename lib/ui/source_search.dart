@@ -9,12 +9,14 @@ import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/library_search.dart';
+import '../data/library_controller.dart';
 import '../data/model.dart';
 
 import '../source/catalog_full_work.dart';
 import '../source/source_intake.dart';
 import '../source/novel_passages.dart';
 import '../source/representative_shelf.dart';
+import '../source/shelf_source_catalog.dart';
 import '../source/wikisource_preview.dart';
 import '../source/work_illustrations.dart';
 import 'cafe_reading.dart';
@@ -260,6 +262,7 @@ Future<SourceSearchChoice?> showSourceSearch(
   bool readOnlyShelf = false,
   WorksShelfPosition? worksPosition,
   CatalogTranscription? onShelfPassage,
+  LibraryController? shelfLibrary,
   String? catalogSelectionLabel,
 }) async {
   Widget screen(BuildContext context) {
@@ -269,6 +272,7 @@ Future<SourceSearchChoice?> showSourceSearch(
       onCatalogTranscription: onCatalogTranscription,
       onCatalogSave: onCatalogSave,
       onShelfPassage: onShelfPassage,
+      shelfLibrary: shelfLibrary,
       initialWork: initialWork,
       initialWorldWork: initialWorldWork,
       forDesk: forDesk,
@@ -290,6 +294,78 @@ Future<SourceSearchChoice?> showSourceSearch(
   return result;
 }
 
+Future<SourceSearchChoice?> openShelfSourceBook(
+  BuildContext context,
+  ShelfSourceBook book,
+  LibraryController owner, {
+  required CatalogTranscription onCollect,
+}) async {
+  final shelf = (owner: owner, book: book);
+  final editions = shelfSourceEditions(book.key);
+  final route = paperPanelRoute<SourceSearchChoice>((readerContext) {
+    if (editions == null) {
+      return PaperPanel(
+        header: PaperPanelHeader(
+          book.title,
+          backLabel: '책장',
+          allowWritingReturn: false,
+        ),
+        child: Center(
+          child: TextButton(
+            onPressed: () async {
+              final removed = await owner.setShelfSourceBook(
+                book,
+                saved: false,
+              );
+              if (!readerContext.mounted) return;
+              if (removed) {
+                Navigator.of(readerContext).pop();
+              } else {
+                ScaffoldMessenger.of(readerContext).showSnackBar(
+                  const SnackBar(content: Text('책장에서 빼지 못했어요. 다시 눌러 주세요.')),
+                );
+              }
+            },
+            child: const Text('책장에서 빼기'),
+          ),
+        ),
+      );
+    }
+
+    Future<bool?> transcribe(String text, String citation) async {
+      if (!readerContext.mounted ||
+          ModalRoute.isCurrentOf(readerContext) != true) {
+        return null;
+      }
+      Navigator.of(
+        readerContext,
+      ).pop(SourceSearchChoice(text: text, citation: citation));
+      return true;
+    }
+
+    return catalogEditionReader(
+      initial: editions.initial,
+      alternate: editions.alternate,
+      shelf: shelf,
+      reader: (work, controls) => CatalogFullWorkPage(
+        title: book.title,
+        author: book.author,
+        work: work,
+        editionControls: controls,
+        shelf: shelf,
+        backLabel: '책장',
+        allowUnderline: true,
+        onCollect: onCollect,
+        collectLabel: '원문 담기',
+        onTranscribe: transcribe,
+      ),
+    );
+  }, color: originalPanelColor);
+  final result = await Navigator.of(context).push(route);
+  await route.completed;
+  return result;
+}
+
 class _SourceSearch extends StatefulWidget {
   const _SourceSearch({
     required this.style,
@@ -297,6 +373,7 @@ class _SourceSearch extends StatefulWidget {
     this.onCatalogTranscription,
     this.onCatalogSave,
     this.onShelfPassage,
+    this.shelfLibrary,
     this.initialWork,
     this.initialWorldWork,
     required this.forDesk,
@@ -315,6 +392,7 @@ class _SourceSearch extends StatefulWidget {
   final ShelfWorldWork? initialWorldWork;
   final bool forDesk, showCafeRoom, readOnlyShelf;
   final WorksShelfPosition? worksPosition;
+  final LibraryController? shelfLibrary;
   bool get isWorksShelf => worksPosition != null;
   final String? catalogSelectionLabel;
 
@@ -323,6 +401,7 @@ class _SourceSearch extends StatefulWidget {
 }
 
 typedef _CatalogNovel = ({
+  String key,
   String title,
   String author,
   String citation,
@@ -633,6 +712,17 @@ class _SourceSearchState extends State<_SourceSearch> {
     if (ModalRoute.isCurrentOf(context) != true) return;
     final parent = ModalRoute.of(context);
     final save = widget.onCatalogSave;
+    final owner = widget.shelfLibrary;
+    final shelf = owner == null
+        ? null
+        : (
+            owner: owner,
+            book: ShelfSourceBook(
+              key: novel.key,
+              title: novel.title,
+              author: novel.author,
+            ),
+          );
     Widget buildReader(BuildContext readerContext) {
       Future<bool?> choose(String text, String citation) async {
         if (!readerContext.mounted ||
@@ -653,6 +743,7 @@ class _SourceSearchState extends State<_SourceSearch> {
         author: novel.author,
         work: edition,
         editionControls: controls,
+        shelf: shelf,
         allowUnderline: widget.readOnlyShelf,
         cafeCover: widget.forDesk ? 1 : null,
         backLabel: widget.readOnlyShelf ? '작품' : '읽던 대목으로 돌아가기',
@@ -668,12 +759,11 @@ class _SourceSearchState extends State<_SourceSearch> {
             ? '책상에 펼치기'
             : widget.catalogSelectionLabel ?? '구절 가져오기',
       );
-      final alternate = novel.alternate;
-      if (alternate == null) return reader(work);
-      return CatalogEditionReader(
+      return catalogEditionReader(
         initial: work,
-        alternate: alternate,
+        alternate: novel.alternate,
         reader: reader,
+        shelf: shelf,
       );
     }
 
@@ -876,6 +966,7 @@ class _SourceSearchState extends State<_SourceSearch> {
     final translation = CatalogFullWork.translation(work.key);
     final original = CatalogFullWork.original(work.key);
     final _CatalogNovel novel = (
+      key: work.key,
       title: work.title,
       author: work.author,
       citation: work.citation,
@@ -908,6 +999,7 @@ class _SourceSearchState extends State<_SourceSearch> {
       initialWorldWork: world,
       readOnlyShelf: true,
       onShelfPassage: widget.onShelfPassage,
+      shelfLibrary: widget.shelfLibrary,
     );
     if (choice != null && mounted && ModalRoute.isCurrentOf(context) == true) {
       Navigator.pop(context, choice);
@@ -947,10 +1039,16 @@ class _SourceSearchState extends State<_SourceSearch> {
             return result;
           });
       final _CatalogNovel novel = (
+        key: koreanShelfSourceKey(work.pageId),
         title: work.title,
         author: work.author,
         citation: '${work.citation} · 발췌',
-        fullWork: CatalogFullWork.korean(work, loadParagraphs),
+        fullWork: switch (work.pageId) {
+          1515 || featuredSourcePageId => shelfSourceEditions(
+            koreanShelfSourceKey(work.pageId),
+          )?.initial,
+          _ => CatalogFullWork.korean(work, loadParagraphs),
+        },
         alternate: null,
         outsideFullText: work.pageId == 17185 ? _chisukEdition : null,
         opensExternalEdition: false,

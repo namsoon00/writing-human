@@ -32,6 +32,7 @@ class CollectionSheet extends StatefulWidget {
     this.onSettings,
     this.onCafe,
     this.onOpenWorks,
+    this.onOpenSourceBook,
     this.dailySlip,
   });
   final LibraryController controller;
@@ -42,6 +43,8 @@ class CollectionSheet extends StatefulWidget {
   final VoidCallback onNewBook;
   final VoidCallback? onSettings;
   final void Function(BuildContext context)? onOpenWorks;
+  final void Function(BuildContext context, ShelfSourceBook book)?
+  onOpenSourceBook;
   final Future<void> Function()? onCafe;
   final Widget? dailySlip;
   final ValueChanged<Passage>? onPassage;
@@ -608,6 +611,10 @@ class _CollectionSheetState extends State<CollectionSheet> {
                   if (topLevel)
                     ...searchCompletions(query, [
                       for (final book in c.library.books) book.title,
+                      for (final book in c.library.sourceBooks) ...[
+                        book.title,
+                        book.author,
+                      ],
                     ]),
                   ...?passages?.completions(query, bookId: bookId),
                 },
@@ -633,6 +640,12 @@ class _CollectionSheetState extends State<CollectionSheet> {
                             builder: (_, i) => _passageTile(results[i]),
                           ),
                     onOpen: widget.onResumeBook,
+                    onOpenSourceBook: widget.onOpenSourceBook == null
+                        ? null
+                        : (book) {
+                            searchFocus.unfocus();
+                            widget.onOpenSourceBook!(context, book);
+                          },
                   )
                 : searching
                 ? _results(results)

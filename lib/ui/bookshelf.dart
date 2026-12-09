@@ -6,52 +6,12 @@ import 'package:flutter/material.dart';
 
 import '../data/library_controller.dart';
 import '../data/model.dart';
+import '../data/shelf_placements.dart';
+import '../source/shelf_source_catalog.dart';
 import 'book_details.dart';
 import 'browser_motion_stub.dart'
     if (dart.library.js_interop) 'browser_motion_web.dart';
 import 'paper.dart';
-
-Map<String, ShelfPlacement> resolveShelfPlacements(
-  LibraryController controller,
-) => _resolveShelfPlacements(controller.library);
-
-Map<String, ShelfPlacement> _resolveShelfPlacements(Library library) {
-  final books = library.books;
-  final placements = {for (final book in books) book.id: ?book.shelfPlacement};
-  final recent = library.activeBook ?? books.lastOrNull;
-  if (placements.isEmpty && recent != null) {
-    placements[recent.id] = (row: 0, order: 0, display: ShelfDisplay.cover);
-  }
-  var row = placements.values.fold(1, (last, item) => math.max(last, item.row));
-  var order = 0;
-  var used = 0;
-  for (final placement in placements.values.where((item) => item.row == row)) {
-    order = math.max(order, placement.order + 1);
-    used += _shelfUnits(placement.display);
-  }
-  final largeCollection = books.length > 5;
-  for (final book in books) {
-    if (placements.containsKey(book.id)) continue;
-    final display = largeCollection && book.id != recent?.id
-        ? ShelfDisplay.spine
-        : ShelfDisplay.cover;
-    final units = _shelfUnits(display);
-    if (used + units > 6) {
-      row++;
-      order = 0;
-      used = 0;
-    }
-    placements[book.id] = (row: row, order: order++, display: display);
-    used += units;
-  }
-  return placements;
-}
-
-int _shelfUnits(ShelfDisplay display) => switch (display) {
-  ShelfDisplay.cover => 2,
-  ShelfDisplay.spine => 1,
-  ShelfDisplay.stack => 3,
-};
 
 class Bookshelf extends StatefulWidget {
   const Bookshelf({
@@ -65,6 +25,8 @@ class Bookshelf extends StatefulWidget {
     this.selectedBookId,
     this.organizing = false,
     this.animateOpening = true,
+    this.onOpenSourceBook,
+    this.onShelfBookId,
   }) : selecting = false,
        fallbackBooks = const [],
        fallbackCoverIndex = null,
@@ -84,12 +46,16 @@ class Bookshelf extends StatefulWidget {
        writingMatches = null,
        dailySlip = null,
        organizing = false,
-       animateOpening = false;
+       animateOpening = false,
+       onOpenSourceBook = null,
+       onShelfBookId = null;
 
   final LibraryController? controller;
   final List<Book> fallbackBooks;
   final int Function(Book?)? fallbackCoverIndex;
   final ValueChanged<Book> onOpen;
+  final ValueChanged<ShelfSourceBook>? onOpenSourceBook;
+  final ValueChanged<String>? onShelfBookId;
   final String query;
   final ScrollController? scrollController;
   final ({int count, IndexedWidgetBuilder builder})? writingMatches;
@@ -149,7 +115,12 @@ class _BookshelfState extends State<Bookshelf>
     super.dispose();
   }
 
-  Future<void> _open(BuildContext tileContext, Book book, Widget tile) async {
+  Future<void> _open(
+    BuildContext tileContext,
+    String id,
+    Widget tile,
+    VoidCallback onOpen,
+  ) async {
     if (_pull != null) return;
     final controller = widget.controller;
     if (widget.organizing ||
@@ -161,7 +132,7 @@ class _BookshelfState extends State<Bookshelf>
         (!kIsWeb && MediaQuery.accessibleNavigationOf(context)) ||
         browserRequestsReducedMotion() ||
         !TickerMode.valuesOf(context).enabled) {
-      widget.onOpen(book);
+      onOpen();
       return;
     }
 
@@ -171,7 +142,7 @@ class _BookshelfState extends State<Bookshelf>
         source is! RenderBox ||
         !stage.hasSize ||
         !source.hasSize) {
-      widget.onOpen(book);
+      onOpen();
       return;
     }
 
@@ -182,7 +153,7 @@ class _BookshelfState extends State<Bookshelf>
     final scale = math.min(1.045, 1 + 4 / origin.width);
     final lift = (origin.height * .065).clamp(8.0, 14.0);
     final pull = (
-      id: book.id,
+      id: id,
       source: origin,
       destination: Rect.fromCenter(
         center: origin.center.translate(0, -lift),
@@ -200,10 +171,10 @@ class _BookshelfState extends State<Bookshelf>
     if (!mounted || _pull != pull) return;
     setState(() => _pull = null);
     if (ModalRoute.isCurrentOf(context) == false) return;
-    final current = controller.library.books
-        .where((candidate) => candidate.id == book.id)
-        .firstOrNull;
-    if (current != null) widget.onOpen(current);
+    if (controller.library.books.any((book) => book.id == id) ||
+        controller.library.sourceBooks.any((book) => book.id == id)) {
+      onOpen();
+    }
   }
 
   Widget _liftedBook(_BookPull pull) => AnimatedBuilder(
@@ -239,20 +210,40 @@ class _BookshelfState extends State<Bookshelf>
   Widget build(BuildContext context) {
     final controller = widget.controller;
     final library = controller?.library ?? Library(books: widget.fallbackBooks);
-    final books = {for (final book in library.books) book.id: book};
-    final placements = _resolveShelfPlacements(library);
+    final includeSources =
+        widget.onOpenSourceBook != null || widget.onShelfBookId != null;
+    final sources = {
+      if (includeSources)
+        for (final book in library.sourceBooks) book.id: book,
+    };
+    final books = {
+      for (final book in library.books) book.id: book,
+      for (final book in sources.values)
+        book.id: Book(
+          id: book.id,
+          title: book.title,
+          author: book.author,
+          coverIndex: sourceBookCover(book.key),
+        ),
+    };
+    final placements = resolveShelfPlacements(
+      library,
+      includeSources: includeSources,
+    );
     final term = widget.query.trim().toLowerCase();
     final ids =
-        placements.keys
-            .where((id) => books[id]!.title.toLowerCase().contains(term))
-            .toList()
-          ..sort((left, right) {
-            final a = placements[left]!, b = placements[right]!;
-            final row = a.row.compareTo(b.row);
-            if (row != 0) return row;
-            final order = a.order.compareTo(b.order);
-            return order == 0 ? left.compareTo(right) : order;
-          });
+        placements.keys.where((id) {
+          final book = books[id]!;
+          return book.title.toLowerCase().contains(term) ||
+              (sources.containsKey(id) &&
+                  book.author.toLowerCase().contains(term));
+        }).toList()..sort((left, right) {
+          final a = placements[left]!, b = placements[right]!;
+          final row = a.row.compareTo(b.row);
+          if (row != 0) return row;
+          final order = a.order.compareTo(b.order);
+          return order == 0 ? left.compareTo(right) : order;
+        });
     final writingMatches = widget.writingMatches;
     final dailySlip = term.isEmpty ? widget.dailySlip : null;
     if (ids.isEmpty && writingMatches == null && dailySlip == null) {
@@ -289,6 +280,7 @@ class _BookshelfState extends State<Bookshelf>
           final featured =
               entry.key == 0 &&
               entry.value.length == 1 &&
+              !sources.containsKey(entry.value.single) &&
               placements[entry.value.single]!.display == ShelfDisplay.cover;
           final items = <_ShelfItem>[];
           for (final id in entry.value) {
@@ -394,17 +386,35 @@ class _BookshelfState extends State<Bookshelf>
               variant: variantFor(book),
               details: detailsFor(book),
               active: active,
+              artwork: switch (sourceBookSpine(sources[id]?.key)) {
+                final asset? => Image.asset(asset, fit: BoxFit.contain),
+                null => null,
+              },
+              compactTitle: sources.containsKey(id),
               rotateTitle:
                   widget.selecting && item.display == ShelfDisplay.spine,
             ),
           };
           return Builder(
             builder: (context) {
+              void open() {
+                if (widget.onShelfBookId case final select?) {
+                  select(id);
+                } else if (sources[id] case final source?) {
+                  widget.onOpenSourceBook?.call(source);
+                } else {
+                  final current = controller?.library.books
+                      .where((candidate) => candidate.id == id)
+                      .firstOrNull;
+                  widget.onOpen(current ?? book);
+                }
+              }
+
               void onTap() {
                 if (featuredCopy) {
-                  widget.onOpen(book);
+                  open();
                 } else {
-                  unawaited(_open(context, book, tile));
+                  unawaited(_open(context, id, tile, open));
                 }
               }
 

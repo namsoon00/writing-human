@@ -401,6 +401,12 @@ void main() {
     );
     await _waitForRecommendedBook(tester);
     await _revealFullWorkTools(tester);
+    await tester.tap(find.byKey(const ValueKey('catalog-shelf-pin')));
+    await tester.pumpAndSettle();
+    final pinned = await store.load();
+    expect(pinned.sourceBooks.single.key, 'wikisource-1515');
+    expect(pinned.books.length, before.books.length);
+    expect(pinned.activePageId, before.activePageId);
 
     await tester.tap(find.text('구절 긋기'));
     await tester.pumpAndSettle();

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import 'model.dart';
 import 'store.dart';
+import 'shelf_placements.dart';
 import 'library_backup.dart';
 import 'original_removals.dart';
 import 'writing_title.dart';
@@ -671,13 +672,61 @@ class LibraryController extends ChangeNotifier {
     );
   }
 
+  Library _withShelfPlacements(
+    Library snapshot,
+    Map<String, ShelfPlacement> placements,
+  ) => snapshot.copy(
+    books: [
+      for (final book in snapshot.books)
+        book.copy(shelfPlacement: placements[book.id]),
+    ],
+    sourceBooks: [
+      for (final book in snapshot.sourceBooks)
+        book.copy(placement: placements[book.id]),
+    ],
+  );
+
   void saveShelfPlacements(Map<String, ShelfPlacement> placements) {
     if (_disposed || placements.isEmpty) return;
+    _publish(_withShelfPlacements(library, placements));
+  }
+
+  static const _sourceShelfError = '책장에 변경을 저장하지 못했어요.';
+
+  Future<bool> setShelfSourceBook(ShelfSourceBook book, {required bool saved}) {
+    if (_disposed ||
+        composing ||
+        saving ||
+        !book.isValid ||
+        (saveError != null && saveError != _sourceShelfError)) {
+      return Future.value(false);
+    }
+    final exists = library.sourceBooks.any((entry) => entry.key == book.key);
+    if (exists == saved) return Future.value(true);
+    final next = library.copy(
+      sourceBooks: [
+        for (final entry in library.sourceBooks)
+          if (entry.key != book.key) entry,
+        if (saved) book,
+      ],
+    );
+    return _saveBeforePublishing(
+      saved ? _withShelfPlacements(next, resolveShelfPlacements(next)) : next,
+      error: _sourceShelfError,
+    );
+  }
+
+  void rememberShelfSourceEdition(String key, String edition) {
+    if (_disposed || saveError != null) return;
+    final saved = library.sourceBooks
+        .where((book) => book.key == key)
+        .firstOrNull;
+    if (saved == null || saved.edition == edition) return;
     _publish(
       library.copy(
-        books: [
-          for (final book in library.books)
-            book.copy(shelfPlacement: placements[book.id]),
+        sourceBooks: [
+          for (final book in library.sourceBooks)
+            if (book.key == key) book.copy(edition: edition) else book,
         ],
       ),
     );

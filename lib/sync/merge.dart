@@ -231,11 +231,9 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
         owner: _field(old.owner, b.owner, r.owner),
         coverIndex: _field(old.coverIndex, b.coverIndex, r.coverIndex),
         paperIndex: _field(old.paperIndex, b.paperIndex, r.paperIndex),
-        shelfPlacement: _field(
-          old.shelfPlacement,
-          b.shelfPlacement,
-          r.shelfPlacement,
-        ),
+        shelfPlacement: b.shelfPlacement == old.shelfPlacement
+            ? r.shelfPlacement
+            : b.shelfPlacement,
         detailOverrides: _mergeDetailOverrides(
           old.detailOverrides,
           b.detailOverrides,
@@ -617,6 +615,7 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
   }
   final merged = applyOriginalRemovals(
     Library(
+      sourceBooks: local.sourceBooks,
       books: books.values.toList()..sort((a, b) => a.id.compareTo(b.id)),
       records: records.values.toList()..sort((a, b) => a.id.compareTo(b.id)),
       pages: normalized.where((p) => !trash.containsKey(p.id)).toList(),

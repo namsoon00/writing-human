@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../data/library_controller.dart';
 import '../data/model.dart';
+import '../data/shelf_placements.dart';
 import 'bookshelf.dart';
 import 'paper_panel.dart';
 
@@ -76,12 +77,18 @@ class _ShelfOrganizerState extends State<_ShelfOrganizer> {
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _controller,
     builder: (context, _) {
-      final placements = resolveShelfPlacements(_controller);
+      final placements = resolveShelfPlacements(_controller.library);
       final placement = placements[_selected];
       final locked = _controller.saving || _controller.saveError != null;
-      final book = _controller.library.books
+      final source = _controller.library.sourceBooks
           .where((book) => book.id == _selected)
           .firstOrNull;
+      final title =
+          source?.title ??
+          _controller.library.books
+              .where((book) => book.id == _selected)
+              .firstOrNull
+              ?.title;
       final rows = placements.values.map((item) => item.row).toSet().toList()
         ..sort();
       final rowBooks =
@@ -114,7 +121,8 @@ class _ShelfOrganizerState extends State<_ShelfOrganizer> {
                   query: '',
                   organizing: true,
                   selectedBookId: _selected,
-                  onOpen: (book) => setState(() => _selected = book.id),
+                  onOpen: (_) {},
+                  onShelfBookId: (id) => setState(() => _selected = id),
                 ),
               ),
               if (_controller.saveError != null)
@@ -130,7 +138,7 @@ class _ShelfOrganizerState extends State<_ShelfOrganizer> {
                     ),
                   ],
                 )
-              else if (book == null || placement == null)
+              else if (title == null || placement == null)
                 const Padding(
                   padding: EdgeInsets.fromLTRB(16, 10, 16, 18),
                   child: Text('정리할 책을 눌러 주세요.'),
@@ -142,7 +150,7 @@ class _ShelfOrganizerState extends State<_ShelfOrganizer> {
                     child: Column(
                       children: [
                         Text(
-                          book.title,
+                          title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.titleMedium,

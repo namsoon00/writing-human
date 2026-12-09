@@ -65,6 +65,136 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('A saved work stays beside notebooks and reopens its edition', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final store = MemoryStore()
+      ..data = const Library(
+        books: [
+          Book(
+            id: 'b',
+            title: '필사 노트',
+            originals: [RegisteredOriginal('o', '먼저 담은 구절')],
+            shelfPlacement: (row: 1, order: 0, display: ShelfDisplay.spine),
+          ),
+        ],
+        records: [WritingRecord(id: 'r', bookId: 'b', title: '내 글')],
+        pages: [WritingPage(id: 'p', recordId: 'r', number: 1, text: '쓰던 글')],
+        activePageId: 'p',
+        writing: true,
+        style: WritingStyle(pageMotion: false),
+      );
+    await tester.pumpWidget(WritingHumanApp(store: store));
+    await tester.pumpAndSettle();
+    await shelf(tester);
+    await tester.tap(openWorks);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('source-catalog-query')),
+      '행복한 왕자',
+    );
+    await tester.pumpAndSettle();
+    await openEdition(
+      tester,
+      find.byKey(const ValueKey('world-happy-prince')),
+      '도시 높은 곳',
+    );
+    await revealReaderControls(tester);
+    await tester.tap(find.byKey(const ValueKey('catalog-shelf-pin')));
+    await tester.pumpAndSettle();
+    expect(find.text('책장에 꽂은 책'), findsOneWidget);
+    expect(store.data.sourceBooks.single.key, 'world-happy-prince');
+    expect(store.data.books.single.id, 'b');
+
+    await openReaderTools(tester);
+    await openEdition(
+      tester,
+      find.byKey(const ValueKey('full-work-edition')),
+      'High above the city',
+    );
+    await revealReaderControls(tester);
+    await tester.tap(find.byTooltip('작품').hitTestable());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('책장').hitTestable());
+    await tester.pumpAndSettle();
+
+    final source = cover('catalog:world-happy-prince');
+    expect(
+      tester.getBottomLeft(source).dy,
+      tester.getBottomLeft(cover('b')).dy,
+    );
+    expect(
+      tester.getCenter(source).dx,
+      greaterThan(tester.getCenter(cover('b')).dx),
+    );
+
+    await tester.tap(find.byTooltip('책장 정리'));
+    await tester.pumpAndSettle();
+    await tester.tap(source.hitTestable());
+    await tester.pumpAndSettle();
+    final moveEarlier = find.byWidgetPredicate(
+      (widget) => widget is IconButton && widget.tooltip == '앞으로 옮기기',
+    );
+    await tester.ensureVisible(moveEarlier);
+    await tester.pumpAndSettle();
+    expect(tester.widget<IconButton>(moveEarlier).onPressed, isNotNull);
+    await tester.runAsync(() async {
+      await tester.tap(moveEarlier.hitTestable());
+      for (
+        var frame = 0;
+        frame < 100 && store.data.sourceBooks.single.placement?.order != 0;
+        frame++
+      ) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+    });
+    await tester.pumpAndSettle();
+    expect(store.data.sourceBooks.single.placement?.order, 0);
+    expect(store.data.books.single.shelfPlacement?.order, 1);
+    await tester.tap(find.byTooltip('책장').hitTestable());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('책장 검색'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('shelf-title-search')),
+      '오스카 와일드',
+    );
+    await tester.pumpAndSettle();
+    expect(cover('b'), findsNothing);
+    await openEdition(tester, source, 'High above the city');
+    await revealReaderControls(tester);
+    await openReaderTools(tester);
+    await tester.runAsync(() async {
+      await tester.tap(find.text('책장에서 빼기'));
+      for (
+        var frame = 0;
+        frame < 100 && store.data.sourceBooks.isNotEmpty;
+        frame++
+      ) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+    });
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('catalog-shelf-pin')).hitTestable(),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('책장').hitTestable());
+    await tester.pumpAndSettle();
+    expect(source, findsNothing);
+    expect(store.data.sourceBooks, isEmpty);
+    expect(store.data.activeBook!.originals.single.text, '먼저 담은 구절');
+    expect(store.data.activePage!.text, '쓰던 글');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('A full shelf keeps a working book beside the daily slip', (
     tester,
   ) async {

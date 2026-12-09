@@ -307,6 +307,58 @@ Json shelfPlacementJson(ShelfPlacement placement) => {
   'display': placement.display.name,
 };
 
+/// A catalog work placed beside notebooks, without creating a writing book.
+class ShelfSourceBook {
+  const ShelfSourceBook({
+    required this.key,
+    required this.title,
+    required this.author,
+    this.edition,
+    this.placement,
+  });
+
+  final String key, title, author;
+  final String? edition;
+  final ShelfPlacement? placement;
+
+  String get id => 'catalog:$key';
+
+  ShelfSourceBook copy({String? edition, ShelfPlacement? placement}) =>
+      ShelfSourceBook(
+        key: key,
+        title: title,
+        author: author,
+        edition: edition ?? this.edition,
+        placement: placement ?? this.placement,
+      );
+
+  Json toJson() => {
+    'key': key,
+    'title': title,
+    'author': author,
+    if (edition != null) 'edition': edition,
+    if (placement != null) 'placement': shelfPlacementJson(placement!),
+  };
+
+  static List<ShelfSourceBook> read(Object? value) => [
+    for (final entry in value as List? ?? const [])
+      ShelfSourceBook(
+        key: entry['key'] as String,
+        title: entry['title'] as String,
+        author: entry['author'] as String,
+        edition: entry['edition'] as String?,
+        placement: readShelfPlacement(entry['placement']),
+      ),
+  ];
+
+  bool get isValid =>
+      RegExp(r'^[a-z0-9-]{1,120}$').hasMatch(key) &&
+      title.trim().isNotEmpty &&
+      title.length <= 250 &&
+      author.length <= 250 &&
+      (edition?.length ?? 0) <= 1000;
+}
+
 class Book {
   const Book({
     required this.id,
@@ -1043,6 +1095,7 @@ List<List<Object>> originalRemovalsJson(List<OriginalRemoval> values) => [
 class Library {
   const Library({
     this.books = const [],
+    this.sourceBooks = const [],
     this.records = const [],
     this.pages = const [],
     this.trashedPages = const [],
@@ -1056,6 +1109,7 @@ class Library {
     this.lastBackupAt,
   });
   final List<Book> books;
+  final List<ShelfSourceBook> sourceBooks;
   final List<WritingRecord> records;
   final List<WritingPage> pages, trashedPages;
   final List<String> purgedPageIds;
@@ -1088,6 +1142,7 @@ class Library {
 
   Library copy({
     List<Book>? books,
+    List<ShelfSourceBook>? sourceBooks,
     List<WritingRecord>? records,
     List<WritingPage>? pages,
     List<WritingPage>? trashedPages,
@@ -1102,6 +1157,7 @@ class Library {
     bool clearActive = false,
   }) => Library(
     books: books ?? this.books,
+    sourceBooks: sourceBooks ?? this.sourceBooks,
     records: records ?? this.records,
     pages: pages ?? this.pages,
     trashedPages: trashedPages ?? this.trashedPages,
@@ -1120,6 +1176,8 @@ class Library {
     if (lastBackupAt != null) 'lastBackupAt': lastBackupAt!.toIso8601String(),
     'style': style.toJson(),
     'books': books.map((b) => b.toJson()).toList(),
+    if (sourceBooks.isNotEmpty)
+      'sourceBooks': sourceBooks.map((book) => book.toJson()).toList(),
     'records': records.map((r) => r.toJson()).toList(),
     'pages': pages.map((p) => p.toJson()).toList(),
     if (trashedPages.isNotEmpty)
@@ -1133,7 +1191,8 @@ class Library {
   };
   Json toCloudJson() => toJson()
     ..remove('sync')
-    ..remove('lastBackupAt');
+    ..remove('lastBackupAt')
+    ..remove('sourceBooks');
   String encode() => jsonEncode(toJson());
   factory Library.decode(String raw) {
     final j = jsonDecode(raw) as Json;
@@ -1142,6 +1201,7 @@ class Library {
     }
     final result = Library(
       books: (j['books'] as List).map((v) => Book.fromJson(v as Json)).toList(),
+      sourceBooks: ShelfSourceBook.read(j['sourceBooks']),
       records: (j['records'] as List)
           .map((v) => WritingRecord.fromJson(v as Json))
           .toList(),
@@ -1207,6 +1267,9 @@ class Library {
     final purged = purgedPageIds.toSet();
     final numbers = allPages.map((p) => '${p.recordId}::${p.number}').toSet();
     if (bookIds.length != books.length ||
+        sourceBooks.map((book) => book.key).toSet().length !=
+            sourceBooks.length ||
+        sourceBooks.any((book) => !book.isValid || bookIds.contains(book.id)) ||
         recordIds.length != records.length ||
         allIds.length != allPages.length ||
         numbers.length != allPages.length ||

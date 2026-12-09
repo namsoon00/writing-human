@@ -1014,6 +1014,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             ? (context) =>
                   unawaited(_browseWorks(context, owner, worksPosition))
             : null,
+        onOpenSourceBook: initialBookId == null
+            ? (context, book) => unawaited(
+                _browseWorks(context, owner, worksPosition, shelfBook: book),
+              )
+            : null,
         dailySlip: _dailyShelfSlip(c),
       ),
     );
@@ -1022,20 +1027,35 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   Future<void> _browseWorks(
     BuildContext shelfContext,
     LibraryController owner,
-    WorksShelfPosition position,
-  ) async {
+    WorksShelfPosition position, {
+    ShelfSourceBook? shelfBook,
+  }) async {
     final route = _activePanel;
-    if (route?.isCurrent != true || !_canLeaveInput()) return;
+    if (!shelfContext.mounted ||
+        route?.isCurrent != true ||
+        !_canLeaveInput()) {
+      return;
+    }
     final sourceBook = book;
     final origin = page.id;
-    final choice = await showSourceSearch(
-      shelfContext,
-      _paperStyle(sourceBook),
-      _intake,
-      worksPosition: position,
-      onShelfPassage: (text, citation) =>
-          _saveShelfPassage(owner, sourceBook?.id, text, citation),
-    );
+    Future<bool?> savePassage(String text, String citation) =>
+        _saveShelfPassage(owner, sourceBook?.id, text, citation);
+    final request = shelfBook == null
+        ? showSourceSearch(
+            shelfContext,
+            _paperStyle(sourceBook),
+            _intake,
+            worksPosition: position,
+            onShelfPassage: savePassage,
+            shelfLibrary: owner,
+          )
+        : openShelfSourceBook(
+            shelfContext,
+            shelfBook,
+            owner,
+            onCollect: savePassage,
+          );
+    final choice = await request;
     final text = choice?.text;
     if (!mounted ||
         c != owner ||
@@ -1475,6 +1495,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 _intake,
                 forDesk: true,
                 showCafeRoom: true,
+                shelfLibrary: owner,
               );
               final text = source?.text?.trim();
               return !roomCurrent() || text == null || text.isEmpty
@@ -1897,6 +1918,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         _intake,
         forDesk: true,
         showCafeRoom: true,
+        shelfLibrary: owner,
       );
       final text = source?.text?.trim();
       if (text == null || text.isEmpty || !notebookCurrent()) {

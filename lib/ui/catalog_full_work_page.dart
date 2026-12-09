@@ -7,7 +7,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../data/model.dart' show PencilMark;
+import '../data/library_controller.dart';
+import '../data/model.dart' show PencilMark, ShelfSourceBook;
 import '../source/catalog_bookmark.dart';
 import '../source/catalog_full_work.dart';
 import 'cafe_reading.dart';
@@ -36,6 +37,7 @@ class CatalogFullWorkPage extends StatefulWidget {
     this.backLabel = '읽던 대목으로 돌아가기',
     this.cafeCover,
     this.editionControls,
+    this.shelf,
   });
 
   final String title, author, collectLabel, backLabel;
@@ -44,12 +46,47 @@ class CatalogFullWorkPage extends StatefulWidget {
   final CatalogFullWork work;
   final CatalogEditionControls? editionControls;
   final CatalogBookmarkStore bookmarks;
+  final CatalogShelfLink? shelf;
   final Future<bool?> Function(String text, String citation)? onCollect,
       onTranscribe,
       onPlaceOnDesk;
 
   @override
   State<CatalogFullWorkPage> createState() => _CatalogFullWorkPageState();
+}
+
+typedef CatalogShelfLink = ({LibraryController owner, ShelfSourceBook book});
+
+Widget catalogEditionReader({
+  required CatalogFullWork initial,
+  required CatalogFullWork? alternate,
+  required Widget Function(CatalogFullWork, CatalogEditionControls?) reader,
+  CatalogShelfLink? shelf,
+  ValueChanged<CatalogFullWork>? onEditionChanged,
+  bool useShelfEdition = true,
+}) {
+  if (alternate == null || alternate.bookmarkKey == initial.bookmarkKey) {
+    return reader(initial, null);
+  }
+  final saved = shelf?.owner.library.sourceBooks
+      .where((book) => book.key == shelf.book.key)
+      .firstOrNull;
+  final preferAlternate =
+      useShelfEdition && saved?.edition == alternate.bookmarkKey.toString();
+  return CatalogEditionReader(
+    initial: preferAlternate ? alternate : initial,
+    alternate: preferAlternate ? initial : alternate,
+    reader: (work, controls) => reader(work, controls),
+    onEditionChanged: (work) {
+      if (shelf != null) {
+        shelf.owner.rememberShelfSourceEdition(
+          shelf.book.key,
+          work.bookmarkKey.toString(),
+        );
+      }
+      onEditionChanged?.call(work);
+    },
+  );
 }
 
 /// Lets each edition keep its own reader state and persisted bookmark.
@@ -124,6 +161,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
   late var _edition = _loadEdition();
   var _chapter = 0, _offset = 0;
   var _fontSize = 18.0;
+  bool _savingShelf = false;
   var _saving = false, _bookmarkReadFailed = false, _pinching = false;
   var _underlining = false, _nativeSelection = false;
   bool _toolsVisible = false;
@@ -921,6 +959,94 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     ],
   );
 
+  bool get _onShelf {
+    final shelf = widget.shelf;
+    return shelf != null &&
+        shelf.owner.library.sourceBooks.any(
+          (book) => book.key == shelf.book.key,
+        );
+  }
+
+  Future<void> _changeShelf({
+    required bool saved,
+    BuildContext? toolsContext,
+  }) async {
+    final shelf = widget.shelf;
+    if (shelf == null || _savingShelf || _saving || shelf.owner.saving) return;
+    final request = shelf.book.copy(
+      edition: widget.work.bookmarkKey.toString(),
+    );
+    setState(() => _savingShelf = true);
+    final success = await shelf.owner.setShelfSourceBook(request, saved: saved);
+    if (!mounted) return;
+    setState(() => _savingShelf = false);
+    if (success &&
+        toolsContext != null &&
+        toolsContext.mounted &&
+        ModalRoute.isCurrentOf(toolsContext) == true) {
+      Navigator.of(toolsContext).pop();
+    }
+    if (!success) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('책장에 저장하지 못했어요. 다시 눌러 주세요.')),
+      );
+    }
+  }
+
+  Widget _shelfControl({BuildContext? toolsContext}) {
+    final shelf = widget.shelf!;
+    return ListenableBuilder(
+      listenable: shelf.owner,
+      builder: (_, _) {
+        final onShelf = _onShelf;
+        final enabled = !_saving && !shelf.owner.saving;
+        final action = onShelf ? '책장에서 빼기' : '책장에 꽂기';
+        final icon = onShelf ? Icons.bookmark : Icons.bookmark_border;
+        if (toolsContext != null) {
+          return Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: enabled
+                  ? () => _changeShelf(
+                      saved: !onShelf,
+                      toolsContext: toolsContext,
+                    )
+                  : null,
+              icon: Icon(icon, size: 19),
+              label: Text(action),
+            ),
+          );
+        }
+        return Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: onShelf
+              ? SizedBox(
+                  height: PaperLayout.minTarget,
+                  child: Align(
+                    widthFactor: 1,
+                    child: Semantics(
+                      liveRegion: true,
+                      child: const Text(
+                        '책장에 꽂은 책',
+                        style: TextStyle(color: muted),
+                      ),
+                    ),
+                  ),
+                )
+              : TextButton.icon(
+                  key: const ValueKey('catalog-shelf-pin'),
+                  onPressed: enabled ? () => _changeShelf(saved: true) : null,
+                  icon: Icon(icon, size: 19),
+                  label: const Text('책장에 꽂기'),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, PaperLayout.minTarget),
+                  ),
+                ),
+        );
+      },
+    );
+  }
+
   Future<void> _showReadingTools() => Navigator.of(context).push<void>(
     paperPanelRoute(
       (context) => StatefulBuilder(
@@ -944,6 +1070,10 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                 24,
               ),
               children: [
+                if (widget.shelf != null) ...[
+                  _shelfControl(toolsContext: context),
+                  const Divider(),
+                ],
                 const Text('글자 크기'),
                 Align(
                   alignment: AlignmentDirectional.centerStart,
@@ -990,7 +1120,10 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
   Widget _readingHeader() => PaperHeaderRow(
     compactActions: true,
     children: [
-      PaperBackButton(label: widget.backLabel, enabled: !_saving),
+      PaperBackButton(
+        label: widget.backLabel,
+        enabled: !_saving && !_savingShelf,
+      ),
       Expanded(
         child: PaperPanelTitle(
           widget.title,
@@ -1003,6 +1136,11 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
         icon: const Icon(Icons.more_horiz),
       ),
     ],
+  );
+
+  Widget _readingTop() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [_readingHeader(), if (widget.shelf != null) _shelfControl()],
   );
 
   Widget _reader(List<FullWorkChapter> chapters) {
@@ -1025,7 +1163,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
             maintainState: true,
             maintainAnimation: true,
             maintainSize: true,
-            child: _readingHeader(),
+            child: _readingTop(),
           ),
           Expanded(
             child: LayoutBuilder(
@@ -1237,7 +1375,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
         }
         return Column(
           children: [
-            _readingHeader(),
+            _readingTop(),
             Expanded(
               child: loading
                   ? const Center(child: CircularProgressIndicator())
@@ -1261,7 +1399,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     );
     final cover = widget.cafeCover;
     return PopScope(
-      canPop: !_saving,
+      canPop: !_saving && !_savingShelf,
       child: cover == null
           ? PaperPanel(child: reader)
           : CafeReadingTable(

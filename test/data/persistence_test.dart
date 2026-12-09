@@ -20,6 +20,77 @@ void main() {
   });
 
   test(
+    'Pinned works persist on disk and stay independent of writing',
+    () async {
+      const original = RegisteredOriginal('o', '담아 둔 구절');
+      const before = Library(
+        books: [
+          Book(id: 'notebook', title: '노트', originals: [original]),
+        ],
+        records: [WritingRecord(id: 'r', bookId: 'notebook', title: '내 글')],
+        pages: [
+          WritingPage(
+            id: 'p',
+            recordId: 'r',
+            number: 1,
+            text: '본문',
+            base: 1,
+            extent: 1,
+          ),
+        ],
+        activePageId: 'p',
+        writing: true,
+      );
+      const source = ShelfSourceBook(
+        key: 'world-last-leaf',
+        title: '마지막 잎새',
+        author: '오 헨리',
+        edition: 'https://example.com/edition',
+      );
+      final path = '${dir.path}/source-books.db';
+      final store = await SqliteLibraryStore.open(
+        path,
+        factory: databaseFactoryFfi,
+      );
+      await store.save(before);
+      final controller = LibraryController(store, before);
+      expect(await controller.setShelfSourceBook(source, saved: true), isTrue);
+      expect(await controller.setShelfSourceBook(source, saved: true), isTrue);
+      expect(controller.library.sourceBooks, hasLength(1));
+      controller.rememberShelfSourceEdition(
+        source.key,
+        'https://example.com/other',
+      );
+      await controller.settled;
+      controller.dispose();
+      await store.close();
+
+      final reopened = await SqliteLibraryStore.open(
+        path,
+        factory: databaseFactoryFfi,
+      );
+      final loaded = await reopened.load();
+      final pinned = loaded.sourceBooks.single;
+      expect(pinned.placement?.display, ShelfDisplay.spine);
+      expect(pinned.edition, 'https://example.com/other');
+      expect(mergeBackup(before, loaded).sourceBooks.single.key, source.key);
+      expect(
+        mergeLibraries(before, loaded, before).library.sourceBooks.single.key,
+        source.key,
+      );
+      expect(loaded.toCloudJson(), isNot(contains('sourceBooks')));
+      final removal = LibraryController(reopened, loaded);
+      expect(await removal.setShelfSourceBook(pinned, saved: false), isTrue);
+      final after = await reopened.load();
+      expect(after.sourceBooks, isEmpty);
+      expect(after.books.single.originals.single.toJson(), original.toJson());
+      expect(after.activePage?.toJson(), before.activePage?.toJson());
+      removal.dispose();
+      await reopened.close();
+    },
+  );
+
+  test(
     'A clipped excerpt survives SQLite and merges independently of writing',
     () async {
       const original = RegisteredOriginal(

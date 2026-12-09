@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import '../cafe/cafe_home.dart';
 import '../cafe/cafe_checkpoint.dart';
 import '../data/model.dart';
+import '../data/library_controller.dart';
 import '../source/cafe_recommended_books.dart';
 import '../source/catalog_full_work.dart';
+import '../source/shelf_source_catalog.dart';
+import '../source/wikisource_preview.dart';
 import 'bookshelf.dart';
 import 'cafe_reading.dart';
 import 'cafe_shelf.dart';
@@ -21,12 +24,34 @@ Future<CafeBookChoice?> openCafeRecommendedBook(
   required String backLabel,
   CatalogTranscription? onSavePassage,
   ValueChanged<CafeReadingVisit?>? onReading,
-  bool preferOriginal = false,
+  bool? preferOriginal,
+  LibraryController? shelfLibrary,
 }) async {
   final standard = book.edition;
   final original = CatalogFullWork.original(book.key);
-  final initial = preferOriginal ? original ?? standard : standard;
-  final alternate = preferOriginal ? standard : original;
+  final shelf = shelfLibrary == null
+      ? null
+      : (
+          owner: shelfLibrary,
+          book: ShelfSourceBook(
+            key: switch (book.key) {
+              'seo-si' => koreanShelfSourceKey(1515),
+              'azaleas' => koreanShelfSourceKey(featuredSourcePageId),
+              _ => book.key,
+            },
+            title: book.title,
+            author: book.author,
+          ),
+        );
+  final pinnedEdition = shelfLibrary?.library.sourceBooks
+      .where((saved) => saved.key == shelf?.book.key)
+      .firstOrNull
+      ?.edition;
+  final useOriginal =
+      preferOriginal ??
+      (original != null && pinnedEdition == original.bookmarkKey.toString());
+  final initial = useOriginal ? original ?? standard : standard;
+  final alternate = useOriginal ? standard : original;
   void remember(CatalogFullWork work) => onReading?.call((
     key: book.key,
     original: original != null && work.bookmarkKey == original.bookmarkKey,
@@ -59,6 +84,7 @@ Future<CafeBookChoice?> openCafeRecommendedBook(
           author: book.author,
           work: work,
           editionControls: controls,
+          shelf: shelf,
           cafeCover: book.cover,
           backLabel: backLabel,
           collectLabel: onSavePassage == null ? '책상에 펼치기' : '원문 담기',
@@ -72,16 +98,21 @@ Future<CafeBookChoice?> openCafeRecommendedBook(
               ? null
               : (text, citation) => openAtDesk(text, citation, write: false),
         );
-    if (alternate == null || alternate.bookmarkKey == initial.bookmarkKey) {
-      return reader(initial);
-    }
-    return CatalogEditionReader(
+    return catalogEditionReader(
       initial: initial,
       alternate: alternate,
       reader: reader,
+      shelf: shelf,
+      useShelfEdition: false,
       onEditionChanged: remember,
     );
   }, showRoom: false);
+  if (shelf != null) {
+    shelf.owner.rememberShelfSourceEdition(
+      shelf.book.key,
+      initial.bookmarkKey.toString(),
+    );
+  }
   remember(initial);
   try {
     final chosen = await Navigator.of(context).push(route);
@@ -97,12 +128,14 @@ Future<CafeBookChoice?> showCafeRecommendationShelf(
   required CafeRecommendedBook dailyBook,
   CatalogTranscription? onSavePassage,
   ValueChanged<CafeReadingVisit?>? onReading,
+  LibraryController? shelfLibrary,
 }) async {
   final route = cafeReadingRoute<CafeBookChoice>(
     (_) => _CafeRecommendationShelf(
       dailyBook: dailyBook,
       onSavePassage: onSavePassage,
       onReading: onReading,
+      shelfLibrary: shelfLibrary,
     ),
     showRoom: true,
   );
@@ -116,11 +149,13 @@ class _CafeRecommendationShelf extends StatefulWidget {
     required this.dailyBook,
     this.onSavePassage,
     this.onReading,
+    this.shelfLibrary,
   });
 
   final CafeRecommendedBook dailyBook;
   final CatalogTranscription? onSavePassage;
   final ValueChanged<CafeReadingVisit?>? onReading;
+  final LibraryController? shelfLibrary;
 
   @override
   State<_CafeRecommendationShelf> createState() =>
@@ -144,6 +179,7 @@ class _CafeRecommendationShelfState extends State<_CafeRecommendationShelf> {
         backLabel: '추천 서가',
         onSavePassage: widget.onSavePassage,
         onReading: widget.onReading,
+        shelfLibrary: widget.shelfLibrary,
       );
       if (choice != null &&
           mounted &&

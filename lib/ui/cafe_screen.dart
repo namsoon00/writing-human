@@ -2577,7 +2577,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
 
   Future<void> _recommendations({
     CafeRecommendedBook? book,
-    bool preferOriginal = false,
+    bool? preferOriginal,
   }) async {
     final roomContext = context;
     final roomRoute = ModalRoute.of(roomContext);
@@ -2604,6 +2604,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
               dailyBook: _dailyBook,
               onSavePassage: onSavePassage,
               onReading: _rememberReading,
+              shelfLibrary: widget.notebookLibrary,
             )
           : openCafeRecommendedBook(
               roomContext,
@@ -2612,6 +2613,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
               preferOriginal: preferOriginal,
               onSavePassage: onSavePassage,
               onReading: _rememberReading,
+              shelfLibrary: widget.notebookLibrary,
             );
       chosen = await reading;
       if (chosen == null || !mounted || roomRoute?.isCurrent != true) return;

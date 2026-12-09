@@ -238,6 +238,10 @@ Library mergeBackup(Library current, Library backup) {
   final merged = applyOriginalRemovals(
     current.copy(
       books: books.values.toList(),
+      sourceBooks: {
+        for (final book in backup.sourceBooks) book.key: book,
+        for (final book in current.sourceBooks) book.key: book,
+      }.values.toList(),
       records: records.values.toList(),
       pages: pages.values.toList(),
       trashedPages: trash.values.toList(),

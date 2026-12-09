@@ -403,6 +403,60 @@ void main() {
     expect(c.walkSpeed, 0);
     expect(c.walkTo(const CafePoint(2.3, 0, 2)), isTrue);
   });
+
+  test('The last side step faces the desk before the avatar lowers', () {
+    for (final id in [
+      'desk.window.chair',
+      'quiet.chair',
+      'shared.chair.right.1',
+    ]) {
+      final c = CafeViewController();
+      addTearDown(c.dispose);
+      expect(c.visitChair(id), isTrue);
+      final end = c.destination!;
+      final route = cafeWalkRoute([c.camera, ...c.journey], c.world);
+      final front = route[route.length - 2];
+      expect(front.chairTransfer, isTrue);
+      expect(
+        (front.position - route[route.length - 3].position).length,
+        greaterThan(.02),
+      );
+      final motion = CafeWalkJourney(
+        route,
+        speed: CafeBody.walkSpeed,
+        velocity: c.walkVelocity,
+        destinationWorld: c.world,
+      );
+      var sideSteps = 0, lowering = 0;
+      const dt = 1 / 60;
+      for (var time = dt; time < motion.seconds; time += dt) {
+        final frame = motion.at(time);
+        c.advanceCamera(
+          frame.camera,
+          dt: dt,
+          walking: frame.walking,
+          paced: frame.paced,
+        );
+        final turn = (c.bodyYaw - end.yaw + math.pi) % (2 * math.pi) - math.pi;
+        if (frame.walking &&
+            frame.camera.chairTransfer &&
+            (frame.camera.position - front.position).length < .12) {
+          sideSteps++;
+          expect(turn.abs(), lessThan(.32), reason: id);
+        }
+        if (frame.camera.position.y < 1.60) {
+          lowering++;
+          expect(turn.abs(), lessThan(.30), reason: id);
+        }
+      }
+      expect(sideSteps, greaterThan(0));
+      expect(lowering, greaterThan(0));
+      c.advanceCamera(end, dt: dt, walking: false);
+      c.finishTravel();
+      expect(c.firstPerson, isTrue);
+      expect(c.camera.yaw, end.yaw);
+    }
+  });
   testWidgets(
     'Third-person direct controls and clicking or holding W walks without writing',
     (tester) async {

@@ -155,6 +155,7 @@ CafeCamera cafeChaseCamera(
   CafeWorld world, {
   double hands = 0,
   CafeCamera? bench,
+  bool deskTransfer = false,
 }) {
   final seated = CafeBody.seated(actor);
   final floor = CafeBody.meditation(actor);
@@ -180,7 +181,7 @@ CafeCamera cafeChaseCamera(
   var yaw =
       actor.yaw -
       hands * .85 +
-      seated * (1 - floor) * .42 +
+      (deskTransfer ? 0 : seated * (1 - floor) * .42) +
       (math.pi - .63) * CafeBody.ease(floor);
   // Standing and walking share a higher view so stopping doesn't move
   // the camera. Settle into the closer framing when sitting or holding an item.

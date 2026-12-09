@@ -138,6 +138,7 @@ class CafeCamera {
       lens: a.lens + (b.lens - a.lens) * t,
       yaw: a.yaw + turn * t,
       pitch: a.pitch + (b.pitch - a.pitch) * t,
+      chairTransfer: b.chairTransfer,
     );
   }
 }

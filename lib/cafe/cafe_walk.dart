@@ -357,6 +357,7 @@ List<CafeCamera> cafeWalkRoute(
           position: p,
           yaw: CafeCamera.interpolate(a, c, t).yaw,
           pitch: b.pitch,
+          chairTransfer: c.chairTransfer && _onFoot(b, c),
         ),
       );
     }

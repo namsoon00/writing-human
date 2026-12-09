@@ -258,6 +258,7 @@ class CafeViewController extends ChangeNotifier {
   CafeWorld? _viewWorld;
   double _viewHands = -1;
   CafeCamera? _viewBench;
+  bool _viewDeskTransfer = false;
   final bool focusWindowDesk, reducedDetail;
   bool deskBookmark;
   bool get firstPerson => seat != null;
@@ -305,15 +306,24 @@ class CafeViewController extends ChangeNotifier {
         ? 1.0
         : 0.0;
     final bench = CafeBody.seated(camera) > 0 ? _benchPose : null;
+    final deskTransfer = arrival?.seat != null || _departure?.seat != null;
     if (!identical(_viewSource, camera) ||
         !identical(_viewWorld, room) ||
         _viewHands != hands ||
-        _viewBench != bench) {
+        _viewBench != bench ||
+        _viewDeskTransfer != deskTransfer) {
       _viewSource = camera;
       _viewWorld = room;
       _viewHands = hands;
       _viewBench = bench;
-      _view = cafeChaseCamera(camera, room, hands: hands, bench: bench);
+      _viewDeskTransfer = deskTransfer;
+      _view = cafeChaseCamera(
+        camera,
+        room,
+        hands: hands,
+        bench: bench,
+        deskTransfer: deskTransfer,
+      );
     }
     return _view!;
   }
@@ -452,7 +462,9 @@ class CafeViewController extends ChangeNotifier {
     final target = (walkSpeed / targetWalkSpeed).clamp(0.0, 1.0);
     final previousCycle = walkPhase / (2 * math.pi);
     if (walking && horizontal > .00001) {
-      final targetYaw = math.atan2(delta.x, -delta.z);
+      final targetYaw = sample.chairTransfer && arrival?.seat != null
+          ? sample.yaw
+          : math.atan2(delta.x, -delta.z);
       final turn = (targetYaw - bodyYaw + math.pi) % (2 * math.pi) - math.pi;
       // Short turning steps bring the body around during the speed ramp.
       final atLowSpeed = 1 - target;
@@ -790,9 +802,14 @@ class CafeViewController extends ChangeNotifier {
       ...exit,
       if (seat != null && exit.isEmpty) _facing(origin, gaze),
       for (final p in path) _facing(p, gaze),
-      for (final p in entry.skip(1)) _facing(p, gaze),
-      if (sitting != null && entry.isNotEmpty)
-        CafeCamera(position: entry.last, yaw: sitting.yaw, pitch: -.10),
+      if (sitting != null)
+        for (final p in entry.skip(1))
+          CafeCamera(
+            position: p,
+            yaw: sitting.yaw,
+            pitch: -.10,
+            chairTransfer: p == entry.last,
+          ),
       if (sitting != null)
         CafeCamera(
           position: sitting.position,

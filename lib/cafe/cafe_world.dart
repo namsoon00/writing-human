@@ -260,6 +260,8 @@ class CafeWorld {
   static const _doorX = -4.2;
   static const _yardDoorZ = _yardOffset + _doorX;
   static const verandaPaving = 'veranda.paving';
+  static const _verandaOuterDepth = -1.8, _verandaInnerDepth = 1.26;
+  static const _verandaOuterZ = _yardDoorZ + _verandaOuterDepth;
   // Leave shoulder clearance inside the 4.2 m opening.
   static const _doorHalfWidth = 1.88;
   double doorDistance(CafePoint p) =>
@@ -270,6 +272,16 @@ class CafeWorld {
       _acrossDoor(p).abs() <= _doorHalfWidth + reach;
   bool inDoorway(CafePoint p) =>
       doorDistance(p).abs() <= .6 && _acrossDoor(p).abs() <= _doorHalfWidth;
+
+  /// Full porch light in the opening, with a gradual falloff onto either floor.
+  double verandaLight(CafePoint point) {
+    final depth = courtyard ? point.z - _yardDoorZ : point.x - _doorX;
+    final edge = depth < 0
+        ? (depth - _verandaOuterDepth) / .95
+        : (_verandaInnerDepth - depth) / .70;
+    final t = edge.clamp(0.0, 1.0);
+    return t * t * (3 - 2 * t);
+  }
 
   double get linkedYawOffset => courtyard ? -math.pi / 2 : math.pi / 2;
   static CafePoint _fromYard(CafePoint point) =>

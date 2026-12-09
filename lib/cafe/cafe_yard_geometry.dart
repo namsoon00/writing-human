@@ -5,13 +5,13 @@ extension _FrontYardGeometry on CafeWorld {
     // Yard-space rows taper to the garden path. The room boundary cuts
     // through a row of stones, so it never lines up with a grout joint.
     const rows = [
-      (-1.80, .68),
+      (CafeWorld._verandaOuterDepth, .675),
       (-1.30, .90),
       (-.80, 1.45),
       (-.33, 2.08),
       (.33, 2.08),
       (.81, 1.90),
-      (1.26, 1.62),
+      (CafeWorld._verandaInnerDepth, 1.62),
     ];
     const mortar = .007;
     CafePoint local(double width, double depth, double height) {
@@ -45,13 +45,20 @@ extension _FrontYardGeometry on CafeWorld {
           (across(right, start), start),
         ];
         Color color(double depth) {
-          final t = ((1.26 - depth) / 3.06).clamp(0.0, 1.0);
+          const inside = CafeWorld._verandaInnerDepth;
+          const outside = CafeWorld._verandaOuterDepth;
+          final t = ((inside - depth) / (inside - outside)).clamp(0.0, 1.0);
+          final grain = ((depth - outside) / .45).clamp(0.0, 1.0);
           final stone = Color.lerp(
             CafeWorld.mochaFloor,
-            const Color(0xffe4d8bd),
+            const Color(0xffeee4cf),
             t * t * (3 - 2 * t),
           )!;
-          return Color.lerp(stone, CafeWorld.dark, joint ? .20 : tone)!;
+          return Color.lerp(
+            stone,
+            CafeWorld.dark,
+            (joint ? .20 : tone) * grain,
+          )!;
         }
 
         faces.add(
@@ -64,7 +71,8 @@ extension _FrontYardGeometry on CafeWorld {
             part: CafeWorld.verandaPaving,
             layer: 0,
             textureCoordinates: [
-              for (final (x, z) in corners) Offset(x / 1.2, z / 1.2),
+              for (final (x, z) in corners)
+                Offset(x / 1.8, (CafeWorld._yardDoorZ + z) / 1.8),
             ],
           ),
         );
@@ -737,7 +745,10 @@ extension _FrontYardGeometry on CafeWorld {
       closed: true,
     );
     _yardRibbon(
-      CafeYard.stone,
+      [
+        ...CafeYard.stone.takeWhile((p) => p.z < CafeWorld._verandaOuterZ),
+        const CafePoint(0, 0, CafeWorld._verandaOuterZ),
+      ],
       1.35,
       const Color(0xffeee4cf),
       'yard.stone',

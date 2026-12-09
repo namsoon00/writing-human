@@ -623,16 +623,6 @@ class CafeRenderer extends CustomPainter {
   }
 
   Color _light(CafeFace face, int i, bool textured, double specular) {
-    if (face.part == CafeWorld.verandaPaving) {
-      final color = face.vertexColors![i];
-      final tint = _lightFrame.veranda;
-      return color.withValues(
-        red: color.r * tint.x,
-        green: color.g * tint.y,
-        blue: color.b * tint.z,
-      );
-    }
-
     if (face.hasUnlitVertexColors) return face.vertexColors![i];
 
     if (face.plantImage && _lightFrame.night > 0) {
@@ -658,7 +648,8 @@ class CafeRenderer extends CustomPainter {
     }
     final cached = _diffuse(face)[i];
     final tint = world.courtyard ? _lightFrame.outdoor : _lightFrame.indoor;
-    final shade = world.courtyard
+    final paving = face.part == CafeWorld.verandaPaving;
+    final shade = world.courtyard || paving
         ? 1.0
         : _lightFrame.shadow(
             face.points[i],
@@ -675,11 +666,18 @@ class CafeRenderer extends CustomPainter {
       return face.surface == CafeSurface.paper ? math.min(1, light) : light;
     }
 
-    final light = CafePoint(
+    final roomLight = CafePoint(
       lit(cached.ambient.x, tint.x, cached.lamp.x, 1),
       lit(cached.ambient.y, tint.y, cached.lamp.y, .76),
       lit(cached.ambient.z, tint.z, cached.lamp.z, .43),
     );
+    final light = paving
+        ? CafePoint.lerp(
+            roomLight,
+            _lightFrame.veranda,
+            world.verandaLight(face.points[i]),
+          )
+        : roomLight;
     final base =
         face.vertexColors?[i] ??
         (textured &&

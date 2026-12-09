@@ -58,17 +58,21 @@
     vec4 c=shade*(textured?texture(image,texcoord):vec4(1.));
     if(cutout && c.a<.34) discard;
     if(c.a<.008) discard;
-    if(lightMode>6.5) c.rgb*=veranda;
-    else if(lightMode>5.5) c.rgb=mix(c.rgb,vec3(.929,.714,.471),night);
-    else if(lightMode>4.5) c.rgb=mix(c.rgb,vec3(1.,.800,.502),night);
-    else if(lightMode>3.5) c.rgb=mix(c.rgb,vec3(.510,.600,.667),night);
-    else if(lightMode>2.5) c.rgb*=tint;
-    else if(lightMode>1.5) c.rgb=mix(c.rgb,vec3(.686,.549,.384),night);
-    if(lightMode<.5) {
+    bool paving=lightMode>6.5;
+    // Paving uses the last vertex attribute for its shared light weight.
+    if(!paving) {
+      if(lightMode>5.5) c.rgb=mix(c.rgb,vec3(.929,.714,.471),night);
+      else if(lightMode>4.5) c.rgb=mix(c.rgb,vec3(1.,.800,.502),night);
+      else if(lightMode>3.5) c.rgb=mix(c.rgb,vec3(.510,.600,.667),night);
+      else if(lightMode>2.5) c.rgb*=tint;
+      else if(lightMode>1.5) c.rgb=mix(c.rgb,vec3(.686,.549,.384),night);
+    }
+    if(lightMode<.5 || paving) {
       vec3 n=normalize(norm);
+      float localX=paving?-4.2:roomX;
       float sun=max(0.,dot(n,daylight));
       float fill=outside?((mood==0?.80:.49)+.18*sun+.08*max(0.,n.y)):
-        ((mood==0?.76:(mood==1?.58:.52))+.11*sun*exp(-max(0.,roomX+4.4)/4.5)+.035*max(0.,n.y));
+        ((mood==0?.76:(mood==1?.58:.52))+.11*sun*exp(-max(0.,localX+4.4)/4.5)+.035*max(0.,n.y));
       float warm=0.;
       for(int i=0;i<32;i++) {
         if(i>=lampCount) break;
@@ -105,7 +109,8 @@
       vec3 localLight=vec3(1.,.76,.43)*pathLight*night;
       vec3 light=clamp(ambient*tint+glow*lampScale+localLight,0.,1.45)*(outside?1.:brightness);
       light=lightMode<-.5?min(light,vec3(1.)):light;
-      c.rgb=min(c.rgb*light,vec3(1.))*windowShadow(n);
+      if(paving) light=mix(light,veranda,roomX);
+      c.rgb=min(c.rgb*light,vec3(1.))*(paving?1.:windowShadow(n));
     }
     result=c;
   }`;

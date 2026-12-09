@@ -92,6 +92,7 @@ class CafeGpuGeometry {
     final groups = <(String, bool, bool), CafeGpuBatch>{};
     const stride = CafeGpuBatch._stride;
     var vertices = Float32List(stride * 6);
+    final world = room == 0 ? painter.world : painter.world.linkedWorld;
     for (final f in faces) {
       if (f.garden || f.points.length < 3) continue;
       final image = texture(f);
@@ -154,6 +155,7 @@ class CafeGpuGeometry {
         return f.materialUv(f.points[i]);
       }
 
+      final paving = f.part == CafeWorld.verandaPaving;
       final mode = switch (f.part) {
         CafeWorld.verandaPaving => 7.0,
         'city.window' => 2.0,
@@ -196,7 +198,7 @@ class CafeGpuGeometry {
         vertices[offset + 12] = mode;
         vertices[offset + 13] = object;
         vertices[offset + 14] = layer;
-        vertices[offset + 15] = point.x;
+        vertices[offset + 15] = paving ? world.verandaLight(point) : point.x;
       }
       b._appendFace(vertices, length);
     }

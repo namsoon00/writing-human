@@ -68,8 +68,9 @@ void main() {
             if (room.doorDistance(point).abs() > 1e-9) continue;
             final yardPoint = room.courtyard ? point : room.linkedPoint(point);
             final uv = face.textureCoordinates![i];
-            expect(yardPoint.x, closeTo(uv.dx * 1.2, 1e-10));
-            expect(uv.dy, closeTo(0, 1e-10));
+            expect(yardPoint.x, closeTo(uv.dx * 1.8, 1e-10));
+            expect(yardPoint.z, closeTo(uv.dy * 1.8, 1e-10));
+            expect(room.verandaLight(point), 1);
             edge[ui.Offset(uv.dx, point.y)] = face.vertexColors![i];
           }
         }
@@ -79,6 +80,8 @@ void main() {
       final inside = edge(cafe);
       expect(inside.length, greaterThan(8));
       expect(edge(yard), inside);
+      expect(yard.verandaLight(const CafePoint(0, 0, 1.4)), closeTo(0, 1e-9));
+      expect(cafe.verandaLight(const CafePoint(-2.94, 0, 0)), closeTo(0, 1e-9));
       const size = ui.Size(390, 810);
       const above = CafeCamera(
         position: CafePoint(.25, 1.62, 2.61),

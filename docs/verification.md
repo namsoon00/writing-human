@@ -7,6 +7,18 @@
 - Dart 포맷과 Flutter 정적 분석을 통과했다. 카페 보행, 물건, 재방문, 공간과 뜰 테스트
   53개를 통과했다. 창가·안쪽·큰 책상에서 마지막 옆걸음과 착석 중 몸의 방향을 확인했다.
 - 조이콘을 밀 때 뒤에서 조금 더 높게 보는 구도는 뜰의 같은 위치와 방향에서 비교 시안으로 검토했다.
+  [조이콘 이동 구도 비교](../output/cafe-chair-and-camera-20261209/joystick-camera-comparison.png)
+- 로컬 웹과 공개 Chrome의 모바일 뷰포트에서 창가 의자에서 일어난 뒤 다시 앉았다.
+  390×844에서는 공간 안내의 ‘창가에서 쓰기’를 골랐고, 320×640에서는 ‘창가 자리 의자’를 직접 눌렀다.
+  창가에서 1인칭으로 전환하기 직전, 기존 웹의 카메라는 착석 방향과 약 24도 차이가 났다.
+  공개 수정 빌드는 두 동선 모두 1인칭으로 전환하기 전 마지막 1초 동안 같은 방향을 유지했다.
+  두 경로에서 1인칭 노트가 보였고 브라우저 런타임 예외는 없었다. iOS와 Android 실기기는 미검증이다.
+  [카메라 방향 대조](../output/cafe-chair-and-camera-20261209/published/seating-motion.json) ·
+  [공개 착석 화면](../output/cafe-chair-and-camera-20261209/published/direct-320/03-reseated-first-person.png)
+- 변경 `df07593`을 포함한 `309e32f`의 전체 Flutter 테스트와 Chrome 검사를 통과했다.
+  GitHub Pages 배포 뒤 공개 로더와 앱 번들 해시를 확인하고 실제 브라우저가 받은 버전을 대조했다.
+  [배포 기록](https://github.com/namsoon00/writing-human/actions/runs/48290886447) ·
+  [공개 번들 해시](../output/cafe-chair-and-camera-20261209/published/published-bundle.json)
 
 ## 2026-12-09 · 책장 하단의 아래 화살표
 

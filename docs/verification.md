@@ -119,6 +119,19 @@
 - 이전에 다듬은 입구 조명은 실내 바닥과 석재, 뜰 바닥에 함께 적용된다. 꽃의 기본
   위치와 꾸미기에서 저장한 상대 좌표는 같은 기준점을 쓴다. Dart 포맷, Flutter 정적
   분석과 연결 공간, 보행, 조명 관련 테스트를 실행했다.
+- 로컬 웹 번들 `1be1bf28f1f074c3`을 390×810 Chrome에서 열었다. WebGL로 낮과
+  밤의 양쪽 시점과 안내를 눌렀을 때의 양방향 이동을 확인했다. Canvas에서도 낮의
+  양쪽 시점을 확인했다.
+  [카페 안쪽](../output/cafe-open-veranda-20261209/publication-day/05-from-inside-at-an-angle.png) ·
+  [뜰 쪽](../output/cafe-open-veranda-20261209/publication-day/06-eave-from-the-garden.png) ·
+  [Canvas](../output/cafe-open-veranda-20261209/publication-canvas/04-from-the-garden.png)
+- `b0121b8`의 전체 Flutter 테스트와 배포 전 Chrome 검사가 통과했다. 공개 번들
+  `1be1bf28f1f074c3`을 390×810 Chrome에서 열어 낮과 밤의 양쪽 시점과 안내를
+  눌렀을 때의 양방향 이동을 확인했다. 검수는 브라우저에서 진행했다.
+  [공개 배포](https://github.com/namsoon00/writing-human/actions/runs/48239476497) ·
+  [카페에서 본 뜰](../output/cafe-open-veranda-20261209/published/day/05-from-inside-at-an-angle.png) ·
+  [뜰에서 본 카페](../output/cafe-open-veranda-20261209/published/day/06-eave-from-the-garden.png) ·
+  [양방향 이동](../output/cafe-open-veranda-20261209/published/crossing/browser-result.json)
 
 ## 카페와 뜰 사이의 빛 · 2026-12-09
 

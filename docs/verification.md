@@ -1,5 +1,14 @@
 # 검증 기록
 
+## 2026-12-11 · 첫 사용자 모바일 사용성 실험 준비
+
+- 처음 온 독자 5명을 관찰하기 위한 실험 계획, 과제 카드, 기록지, 결과 집계 양식을 만들었다. 첫 종이의 예시와 실제 입력, 원문·사진에서 같은 쪽으로 복귀하는 조건, 책장의 두 목적지를 제품·이동 기준과 대조했다.
+  [실험 계획](usability/2026-12-mobile-first-use-plan.md) · [참여자 과제 카드](usability/participant-tasks.md) · [관찰 기록지](usability/observation-template.md)
+- 새 문서 네 개, 상대 링크 23개, 표 열 수, 과제 카드의 조작 단서 제외, 계획과 집계표의 합격 수치를 점검했다. 문서 변경의 기준 소스는 `8aca915`다.
+- `dart format --output=none --set-exit-if-changed lib test`에서 314개 파일에 변경이 없었다. `flutter analyze --no-pub`와 `flutter test --no-pub --concurrency=3 --reporter expanded`를 실행해 분석 오류 없이 전체 테스트 626개가 통과했다.
+- 실제 독자 관찰과 iOS·Android 실기기 실험은 미실시다. 웹 출시 검수는 실험 범위에 포함하지 않았다.
+  [결과 집계 양식](usability/2026-12-mobile-first-use-results.md)
+
 ## 2026-12-10 · 브랜드 판단을 다시 쓰는 사례 목록
 
 - 원본 사진과 쓰던 줄, 읽은 뒤 복귀, 첫 사용의 예시 필사를 초기 사례로 연결했다.

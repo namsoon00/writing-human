@@ -693,7 +693,11 @@ class _SourceSearchState extends State<_SourceSearch> {
     }
   }
 
-  Future<void> _openFullWork(_CatalogNovel novel, CatalogFullWork work) async {
+  Future<void> _openFullWork(
+    _CatalogNovel novel,
+    CatalogFullWork work, [
+    NovelPassage? passage,
+  ]) async {
     if (ModalRoute.isCurrentOf(context) != true) return;
     final parent = ModalRoute.of(context);
     final save = widget.onCatalogSave;
@@ -727,6 +731,12 @@ class _SourceSearchState extends State<_SourceSearch> {
         title: novel.title,
         author: novel.author,
         work: edition,
+        openingPassage: passage == null
+            ? null
+            : (
+                text: passage.text,
+                citation: shelfPassageCitation(novel.citation, passage),
+              ),
         editionControls: controls,
         shelf: shelf,
         allowUnderline: widget.readOnlyShelf,
@@ -765,14 +775,34 @@ class _SourceSearchState extends State<_SourceSearch> {
     }
   }
 
-  Widget _fullWorkButton(_CatalogNovel novel, CatalogFullWork work) =>
-      TextButton(
-        onPressed: _importing ? null : () => _openFullWork(novel, work),
-        child: Text(switch (work.language) {
-          final language? => '$language 원문 전체 보기',
-          null => '작품 전체 보기',
-        }),
-      );
+  Widget _fullWorkButton(
+    _CatalogNovel novel,
+    CatalogFullWork work, [
+    NovelPassage? passage,
+  ]) => TextButton(
+    onPressed: _importing ? null : () => _openFullWork(novel, work, passage),
+    child: Text(switch (work.language) {
+      final language? => '$language 원문 전체 보기',
+      null => '작품 전체 보기',
+    }),
+  );
+
+  Widget _editionDisclosure(String citation, {Uri? copyLink}) => ExpansionTile(
+    title: const Text('판본과 출처'),
+    tilePadding: EdgeInsets.zero,
+    expandedCrossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: SelectableText(citation, style: const TextStyle(color: muted)),
+      ),
+      if (copyLink != null)
+        TextButton(
+          onPressed: () => _openEditionLink(copyLink),
+          child: const Text('출처 링크 복사'),
+        ),
+    ],
+  );
 
   Widget _outsideFullTextButton(Uri url) => TextButton(
     onPressed: _importing ? null : () => _openEditionLink(url),
@@ -842,19 +872,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                       text: passage.text,
                       readingLines: passage.readingLines,
                       illustration: artwork,
-                      attribution: ExpansionTile(
-                        title: const Text('판본과 출처'),
-                        tilePadding: EdgeInsets.zero,
-                        children: [
-                          Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: SelectableText(
-                              citation,
-                              style: const TextStyle(color: muted),
-                            ),
-                          ),
-                        ],
-                      ),
+                      attribution: _editionDisclosure(citation),
                     )
                   : ListView(
                       key: const ValueKey('catalog-novel-passages'),
@@ -883,9 +901,13 @@ class _SourceSearchState extends State<_SourceSearch> {
                         Text(passage.text, style: cafeReadingText),
                         Padding(
                           padding: const EdgeInsets.only(top: 16),
-                          child: Text(
+                          child: _editionDisclosure(
                             citation,
-                            style: const TextStyle(color: muted),
+                            copyLink: citation
+                                .split(' · ')
+                                .map(RegisteredOriginal.webLink)
+                                .nonNulls
+                                .firstOrNull,
                           ),
                         ),
                       ],
@@ -907,7 +929,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                   alignment: WrapAlignment.end,
                   children: [
                     if (novel.fullWork case final work?)
-                      _fullWorkButton(novel, work)
+                      _fullWorkButton(novel, work, passage)
                     else if (novel.outsideFullText case final url?)
                       _outsideFullTextButton(url),
                     if (widget.onCatalogSave != null)
@@ -1285,21 +1307,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                 else
                   Text(stanzas.join('\n\n')),
                 if (widget.forDesk)
-                  ExpansionTile(
-                    title: const Text('판본과 출처'),
-                    tilePadding: EdgeInsets.zero,
-                    expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SelectableText(
-                        work.citation,
-                        style: const TextStyle(color: muted),
-                      ),
-                      TextButton(
-                        onPressed: () => _openEdition(work),
-                        child: const Text('출처 링크 복사'),
-                      ),
-                    ],
-                  )
+                  _editionDisclosure(work.citation, copyLink: work.url)
                 else
                   Align(
                     alignment: Alignment.centerLeft,

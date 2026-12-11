@@ -1644,6 +1644,20 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('translated-novel-23000')));
       await tester.pumpAndSettle();
       expect(find.text('필사할 구절'), findsOneWidget);
+      final attribution = find.text('판본과 출처');
+      final passages = find.byKey(const ValueKey('catalog-novel-passages'));
+      await tester.scrollUntilVisible(
+        attribution,
+        180,
+        scrollable: find
+            .descendant(of: passages, matching: find.byType(Scrollable))
+            .first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('출처 링크 복사'), findsNothing);
+      await tester.tap(attribution);
+      await tester.pumpAndSettle();
+      expect(find.text('출처 링크 복사'), findsOneWidget);
       final choose = find.descendant(
         of: find.byKey(const ValueKey('catalog-passage-1')),
         matching: find.text('책상에 펼치기'),

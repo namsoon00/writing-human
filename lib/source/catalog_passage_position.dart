@@ -1,0 +1,161 @@
+import '../data/model.dart' show RegisteredOriginal;
+import 'catalog_full_work.dart';
+import 'work_illustrations.dart';
+
+typedef CatalogOpeningPassage = ({String text, String citation});
+
+final _spaces = RegExp(r'\s+');
+final _numberedTitle = RegExp(
+  r'^(?:chapter\s+|stave\s+|제\s*)?([0-9]+|[IVXLCDM]+)(?:[ .:·、]|[장악권편]|$)',
+  caseSensitive: false,
+);
+final _numberedSource = RegExp(
+  r'^(?:chapter[-_]|capitolo_|letter_)([0-9]+|[IVXLCDM]+)$',
+  caseSensitive: false,
+);
+
+// These citations point to the complete original, so the reviewed chapter
+// comes from the passage's source location in the bundled editions.
+const _reviewedChapters = {
+  ('world-i-am-a-cat', '인간의 얼굴을 처음 보다'): 1,
+  ('world-i-am-a-cat', '고양이가 본 선생님'): 1,
+  ('world-i-am-a-cat', '뜻밖에 찾아온 평온'): 11,
+  ('world-what-men-live-by', '첫 번째로 깨달은 말'): 11,
+  ('world-what-men-live-by', '일 년을 신을 장화'): 11,
+  ('world-what-men-live-by', '사람을 살게 하는 것'): 12,
+  ('world-metamorphosis', '날이면 날마다 출장'): 1,
+  ('world-metamorphosis', '바이올린이 들릴 때'): 3,
+  ('world-metamorphosis', '새벽 세 시가 울릴 때'): 3,
+  ('world-snow-queen', '얼음 궁전에서 만난 카이'): 7,
+  ('world-snow-queen', '산산이 부서진 거울'): 1,
+  ('world-snow-queen', '강에 띄운 빨간 구두'): 3,
+  ('world-snow-queen', '게르다가 이미 가진 힘'): 6,
+  ('world-snow-queen', '장미가 피어 있는 집'): 7,
+};
+
+int? _number(String? value) {
+  if (value == null) return null;
+  final decimal = int.tryParse(value);
+  if (decimal != null) return decimal;
+  const digits = {
+    'I': 1,
+    'V': 5,
+    'X': 10,
+    'L': 50,
+    'C': 100,
+    'D': 500,
+    'M': 1000,
+  };
+  var total = 0, next = 0;
+  for (final character in value.toUpperCase().split('').reversed) {
+    final digit = digits[character];
+    if (digit == null) return null;
+    total += digit < next ? -digit : digit;
+    next = digit;
+  }
+  return total > 0 ? total : null;
+}
+
+int? _uniqueChapter(
+  List<FullWorkChapter> chapters,
+  bool Function(FullWorkChapter) matches,
+) {
+  int? found;
+  for (final (index, chapter) in chapters.indexed) {
+    if (!matches(chapter)) continue;
+    if (found != null) return null;
+    found = index;
+  }
+  return found;
+}
+
+/// The cited chapter can be shared by different translations of the passage.
+int? catalogOpeningChapter(
+  CatalogFullWork work,
+  List<FullWorkChapter> chapters,
+  CatalogOpeningPassage passage,
+) {
+  final workKey = work.edition?.workKey;
+  final fields = passage.citation.split(' · ');
+  final link = fields.map(RegisteredOriginal.webLink).nonNulls.firstOrNull;
+  final file = link?.pathSegments.lastOrNull;
+  final reviewed = _reviewedChapters[(workKey, fields.last)];
+  final number =
+      reviewed ??
+      _number(switch (workKey) {
+        'world-eighty-days' => link?.fragment,
+        'world-heidi' when link?.host == 'akfoerster.de' => RegExp(
+          r'^([0-9]+)\.html$',
+        ).firstMatch(file ?? '')?.group(1),
+        'world-night-on-the-galactic-railroad' => RegExp(
+          r'^midashi([1-9])0$',
+        ).firstMatch(link?.fragment ?? '')?.group(1),
+        _ => _numberedSource.firstMatch(file ?? '')?.group(1),
+      });
+  if (number != null && number >= 1) {
+    final named = _uniqueChapter(
+      chapters,
+      (chapter) => chapter.title
+          .split(' · ')
+          .any(
+            (part) =>
+                _number(_numberedTitle.firstMatch(part)?.group(1)) == number,
+          ),
+    );
+    if (named != null) return named;
+    if (number <= chapters.length &&
+        (reviewed != null ||
+            workKey == 'world-heidi' ||
+            workKey == 'world-night-on-the-galactic-railroad' ||
+            (workKey == 'shorts-novel-little-women' &&
+                chapters.length == 47))) {
+      return number - 1;
+    }
+    if (workKey == 'shorts-novel-christmas-carol' && chapters.length == 6) {
+      // The English edition starts with a preface before the five staves.
+      if (number <= 5) return number;
+    }
+  }
+
+  if (fields.length > 1) {
+    final section = fields[fields.length - 2];
+    final heading = switch (workKey) {
+      'world-don-quixote' => RegExp(r'^[12]부 [0-9]+장$').stringMatch(section),
+      'world-odyssey' => RegExp(r'^[0-9]+권(?= )').stringMatch(section),
+      'world-nanjung-ilgi' => RegExp(r'^[0-9]{4}년(?= )').stringMatch(section),
+      'world-zhuangzi' => section,
+      'world-mencius' => RegExp(
+        r'^(.+? [상하]) [0-9]+장$',
+      ).firstMatch(section)?.group(1)?.replaceAll(' ', ''),
+      _ => null,
+    };
+    if (heading != null) {
+      final named = _uniqueChapter(chapters, (chapter) {
+        final parts = chapter.title.split(' · ');
+        return parts.first == heading ||
+            (parts.length > 1 && parts[1].split(' ').first == heading);
+      });
+      if (named != null) return named;
+    }
+  }
+
+  final firstParagraph = passage.text.trim().split('\n\n').first;
+  final phrase = firstParagraph.replaceAll(_spaces, '');
+  if (phrase.length >= 16) {
+    final exact = _uniqueChapter(
+      chapters,
+      (chapter) => chapter.paragraphs.any(
+        (paragraph) => paragraph.replaceAll(_spaces, '').contains(phrase),
+      ),
+    );
+    if (exact != null) return exact;
+  }
+
+  final artwork = passageIllustration(passage.text, passage.citation);
+  return artwork == null
+      ? null
+      : _uniqueChapter(
+          chapters,
+          (chapter) => chapter.illustrations.containsValue(artwork),
+        );
+}

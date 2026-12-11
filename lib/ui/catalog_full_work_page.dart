@@ -11,6 +11,7 @@ import '../data/library_controller.dart';
 import '../data/model.dart' show PencilMark, ShelfSourceBook;
 import '../source/catalog_bookmark.dart';
 import '../source/catalog_full_work.dart';
+import '../source/catalog_passage_position.dart';
 import 'cafe_reading.dart';
 import 'catalog_reading_layout.dart';
 import 'paper.dart';
@@ -29,6 +30,7 @@ class CatalogFullWorkPage extends StatefulWidget {
     required this.author,
     required this.work,
     this.bookmarks = const CatalogBookmarkStore(),
+    this.openingPassage,
     this.onCollect,
     this.onTranscribe,
     this.onPlaceOnDesk,
@@ -46,6 +48,7 @@ class CatalogFullWorkPage extends StatefulWidget {
   final CatalogFullWork work;
   final CatalogEditionControls? editionControls;
   final CatalogBookmarkStore bookmarks;
+  final CatalogOpeningPassage? openingPassage;
   final CatalogShelfLink? shelf;
   final Future<bool?> Function(String text, String citation)? onCollect,
       onTranscribe,
@@ -191,13 +194,16 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
         widget.work.bookmarkKey,
         widget.work.textRevisions,
       );
-      if (mounted && saved != null) {
+      if (!mounted) return chapters;
+      if (saved != null) {
         _chapter = saved.chapter.clamp(0, chapters.length - 1);
         _offset = saved.offset.clamp(
           0,
           chapters[_chapter].paragraphs.join('\n\n').length,
         );
         _fontSize = saved.fontSize.clamp(_minSize, _maxSize);
+      } else if (widget.openingPassage case final passage?) {
+        _chapter = catalogOpeningChapter(widget.work, chapters, passage) ?? 0;
       }
       _bookmarkReadFailed = false;
     } on Object {

@@ -78,6 +78,25 @@ class CatalogBookmarkStore {
   Future<void> saveHangulReading(Uri edition, bool showReading) =>
       _write('hangul-${_key(edition)}', jsonEncode(showReading));
 
+  String _originalKey(String text, String citation) =>
+      'cafe-original-${sha256.convert(utf8.encode(jsonEncode([citation, text])))}';
+
+  Future<int?> loadCafeOriginalOffset(String text, String citation) async {
+    final raw = await _read(_originalKey(text, citation));
+    if (raw == null) return null;
+    final offset = int.tryParse(raw);
+    if (offset == null || offset < 0 || offset > text.length) {
+      throw const FormatException('Invalid café original bookmark');
+    }
+    return offset;
+  }
+
+  Future<void> saveCafeOriginalOffset(
+    String text,
+    String citation,
+    int offset,
+  ) => _write(_originalKey(text, citation), offset.toString());
+
   Future<void> _write(String key, String data) async {
     final previous = _pending[key] ?? Future<void>.value();
     final write = previous

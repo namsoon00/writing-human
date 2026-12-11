@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/source/cafe_recommended_books.dart';
 import 'package:writing_human/source/catalog_bookmark.dart';
 import 'package:writing_human/source/catalog_full_work.dart';
+import 'package:writing_human/source/catalog_passage_position.dart';
 import 'package:writing_human/source/representative_shelf.dart';
 import 'package:writing_human/ui/catalog_full_work_page.dart';
 import 'package:writing_human/ui/catalog_reading_layout.dart';
@@ -52,6 +53,90 @@ void main() {
     'world-odyssey': (24, 'Μέντορι εἰδομένη'),
     'world-nanjung-ilgi': (7, '空手來告'),
   };
+
+  test(
+    'The published excerpts resolve to the matching edition chapter',
+    () async {
+      for (final (key, chapter) in [
+        ('world-pinocchio', 2),
+        ('world-eighty-days', 2),
+        ('world-heidi', 12),
+      ]) {
+        final work = representativeWorldWorks.singleWhere(
+          (work) => work.key == key,
+        );
+        final passage = (
+          text: work.passage.text,
+          citation: work.passageCitation,
+        );
+        for (final edition in [
+          CatalogFullWork.translation(key)!,
+          CatalogFullWork.original(key)!,
+        ]) {
+          expect(
+            catalogOpeningChapter(edition, await edition.load(), passage),
+            chapter,
+            reason: key,
+          );
+        }
+      }
+      final pinocchio = representativeWorldWorks.singleWhere(
+        (work) => work.key == 'world-pinocchio',
+      );
+      final late = worldShelfPassages(pinocchio).last;
+      final translation = CatalogFullWork.translation(pinocchio.key)!;
+      expect(
+        catalogOpeningChapter(translation, await translation.load(), (
+          text: late.text,
+          citation: shelfPassageCitation(pinocchio.citation, late),
+        )),
+        34,
+      );
+    },
+  );
+
+  testWidgets('A saved bookmark takes precedence over the opening passage', (
+    tester,
+  ) async {
+    final source = Uri.https('example.com', 'book');
+    const first = '처음부터 열린 첫 번째 장의 문장입니다.';
+    const excerpt = '고른 대목을 찾아서 두 번째 장에서 시작합니다.';
+    const saved = '이전에 읽던 세 번째 장이 여기에 있습니다.';
+    final book = CatalogFullWork(
+      '판본',
+      source,
+      () async => const [
+        FullWorkChapter('첫 장', [first]),
+        FullWorkChapter('두 번째 장', [excerpt]),
+        FullWorkChapter('세 번째 장', [saved]),
+      ],
+    );
+    final bookmarks = _Bookmarks();
+
+    Future<void> open() async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CatalogFullWorkPage(
+            title: '작품',
+            author: '작가',
+            work: book,
+            bookmarks: bookmarks,
+            openingPassage: (text: excerpt, citation: '판본'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await open();
+    expect(find.text(excerpt), findsOneWidget);
+    expect(find.text(first), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await bookmarks.save(source, (chapter: 2, offset: 0, fontSize: 18));
+    await open();
+    expect(find.text(saved), findsOneWidget);
+    expect(find.text(excerpt), findsNothing);
+  });
 
   test(
     'All recommended café editions include their full bundled text',

@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../data/model.dart';
@@ -273,6 +276,7 @@ Future<bool> showCafeOriginal(
   String backLabel = '책상',
   bool canWrite = false,
   String writeLabel = '필사하기',
+  CatalogBookmarkStore bookmarks = const CatalogBookmarkStore(),
 }) async {
   final text = original.text;
   final citation = original.citation;
@@ -292,26 +296,12 @@ Future<bool> showCafeOriginal(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: SelectionArea(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 24, 17, 20),
-                children: [
-                  CafeEditionText(
-                    text,
-                    citation,
-                    textKey: const ValueKey('cafe-desk-source'),
-                  ),
-                  if (scene != null &&
-                      (scene.hasContext || scene.illustration != null))
-                    Padding(
-                      padding: const EdgeInsets.only(top: 16),
-                      child: TranscriptionSceneNote(
-                        scene: scene,
-                        showHeading: scene.heading != heading,
-                      ),
-                    ),
-                ],
-              ),
+            child: _CafeOriginalBody(
+              text: text,
+              citation: citation,
+              scene: scene,
+              heading: heading,
+              bookmarks: bookmarks,
             ),
           ),
           if (canWrite)
@@ -334,6 +324,193 @@ Future<bool> showCafeOriginal(
   final write = await Navigator.of(context).push(route);
   await route.completed;
   return write ?? false;
+}
+
+class _CafeOriginalBody extends StatefulWidget {
+  const _CafeOriginalBody({
+    required this.text,
+    required this.citation,
+    required this.scene,
+    required this.heading,
+    required this.bookmarks,
+  });
+
+  final String text, citation, heading;
+  final OriginalScene? scene;
+  final CatalogBookmarkStore bookmarks;
+
+  @override
+  State<_CafeOriginalBody> createState() => _CafeOriginalBodyState();
+}
+
+class _CafeOriginalBodyState extends State<_CafeOriginalBody> {
+  final _scroll = ScrollController(keepScrollOffset: false);
+  final _text = GlobalKey();
+  final _viewport = GlobalKey();
+  int? _restoreOffset;
+  int _lastOffset = 0;
+  bool _loading = true, _readFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    try {
+      final offset = await widget.bookmarks.loadCafeOriginalOffset(
+        widget.text,
+        widget.citation,
+      );
+      if (!mounted) return;
+      _lastOffset = offset ?? 0;
+      if (_lastOffset > 0) _restoreOffset = _lastOffset;
+    } on Object {
+      if (!mounted) return;
+      _readFailed = true;
+    }
+    _loading = false;
+    if (_restoreOffset != null) _scheduleRestore();
+  }
+
+  RenderParagraph? get _paragraph {
+    RenderParagraph? paragraph;
+    void visit(RenderObject render) {
+      if (paragraph != null) return;
+      if (render is RenderParagraph && render.hasSize) {
+        paragraph = render;
+      } else {
+        render.visitChildren(visit);
+      }
+    }
+
+    final render = _text.currentContext?.findRenderObject();
+    if (render != null) visit(render);
+    return paragraph;
+  }
+
+  void _scheduleRestore() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final offset = _restoreOffset;
+      if (!mounted || offset == null || !_scroll.hasClients) return;
+      final text = _paragraph;
+      final viewport = _viewport.currentContext?.findRenderObject();
+      final scroll = _scroll.position;
+      if (text == null ||
+          viewport is! RenderBox ||
+          !scroll.hasContentDimensions) {
+        return;
+      }
+      final caret = text.getOffsetForCaret(
+        TextPosition(offset: offset),
+        Rect.zero,
+      );
+      final delta =
+          text.localToGlobal(caret).dy - viewport.localToGlobal(Offset.zero).dy;
+      _scroll.jumpTo(
+        (scroll.pixels + delta).clamp(
+          scroll.minScrollExtent,
+          scroll.maxScrollExtent,
+        ),
+      );
+      _restoreOffset = null;
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  Future<void> _remember() async {
+    if (_loading || _restoreOffset != null) return;
+    final text = _paragraph;
+    final viewport = _viewport.currentContext?.findRenderObject();
+    if (text == null || viewport is! RenderBox) return;
+    final top = text.globalToLocal(viewport.localToGlobal(Offset.zero)).dy;
+    final offset = top <= 0
+        ? 0
+        : text.getPositionForOffset(Offset(0, top + 1)).offset;
+    if (offset == _lastOffset) return;
+    if (_readFailed) {
+      _showReadingMessage(context, '읽던 위치를 불러오지 못했어요. 원문을 다시 열어 주세요.');
+      return;
+    }
+    final previous = _lastOffset;
+    _lastOffset = offset;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      await widget.bookmarks.saveCafeOriginalOffset(
+        widget.text,
+        widget.citation,
+        offset,
+      );
+    } on Object {
+      if (_lastOffset != offset) return;
+      _lastOffset = previous;
+      if (messenger?.mounted ?? false) {
+        messenger!.showSnackBar(
+          const SnackBar(content: Text('읽던 위치를 저장하지 못했어요.')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scene = widget.scene;
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) unawaited(_remember());
+      },
+      child: SelectionArea(
+        child: NotificationListener<ScrollMetricsNotification>(
+          onNotification: (_) {
+            if (_restoreOffset != null) _scheduleRestore();
+            return false;
+          },
+          child: NotificationListener<ScrollEndNotification>(
+            onNotification: (notification) {
+              if (notification.depth == 0 && _restoreOffset == null) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) unawaited(_remember());
+                });
+              }
+              return false;
+            },
+            child: ListView(
+              key: _viewport,
+              controller: _scroll,
+              padding: const EdgeInsets.fromLTRB(16, 24, 17, 20),
+              children: [
+                KeyedSubtree(
+                  key: const ValueKey('cafe-desk-source'),
+                  child: CafeEditionText(
+                    widget.text,
+                    widget.citation,
+                    textKey: _text,
+                    bookmarks: widget.bookmarks,
+                  ),
+                ),
+                if (scene != null &&
+                    (scene.hasContext || scene.illustration != null))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: TranscriptionSceneNote(
+                      scene: scene,
+                      showHeading: scene.heading != widget.heading,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 }
 
 class CafeShelfWork extends StatelessWidget {

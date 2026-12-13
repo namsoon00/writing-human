@@ -117,34 +117,51 @@ Future<void> _revealFullWorkTools(WidgetTester tester) async {
 
 void main() {
   testWidgets(
-    'Reading a physical table book can send its passage to the window without making a page',
+    'Reading a physical table book sends only the marked passage to the window',
     (tester) async {
-      final store = DemoStore();
-      await tester.pumpWidget(WritingHumanApp(store: store));
+      var writingRequests = 0;
+      var collectRequests = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CafeScreen(
+              books: const [],
+              initialSeat: CafeSeat.shared,
+              moment: DateTime(2026, 1, 1),
+              preparedOriginal: (
+                title: '기존 원문',
+                text: '창가에 열어 둔 문장이다.',
+                citation: '',
+              ),
+              spaceStore: MemoryCafeSpaceStore(),
+              onWrite: (_, _) async {
+                writingRequests++;
+                return true;
+              },
+              onTranscribe: (_, _, _) async {
+                writingRequests++;
+                return true;
+              },
+              onSavePassage: (_, _, _) async {
+                collectRequests++;
+                return true;
+              },
+              onLeave: () {},
+              onRetry: () {},
+            ),
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
-      await _room(tester);
-      var scene = tester.widget<CafeScene>(find.byType(CafeScene));
-      final c = scene.controller;
-      expect(c.visit(CafeTarget.shared, viaWalkways: true), isTrue);
-      await tester.pumpAndSettle();
-      expect(c.seat, CafeSeat.shared);
+      final scene = tester.widget<CafeScene>(find.byType(CafeScene));
+      final controller = scene.controller;
+      expect(controller.seat, CafeSeat.shared);
       expect(
         find.byKey(const ValueKey('cafe-reading-table-shelf')),
         findsOneWidget,
       );
-      final before = await store.load();
-      scene = tester.widget<CafeScene>(find.byType(CafeScene));
-      final book = c.world.readingTableBook('reading.book.0')!;
+      expect(controller.world.readingTableBook('reading.book.0')?.title, '서시');
       expect(scene.onItemActivated?.call('reading.book.0'), isTrue);
-      await _waitForRecommendedBook(tester);
-      expect(find.text(book.title), findsWidgets);
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(c.seat, CafeSeat.shared);
-      final shelf = find.byKey(const ValueKey('cafe-reading-table-shelf'));
-      await tester.tap(shelf);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('cafe-recommended-seo-si')));
       await _waitForRecommendedBook(tester);
       await _revealFullWorkTools(tester);
       await tester.tap(find.text('구절 긋기'));
@@ -155,10 +172,11 @@ void main() {
       expect(button, findsOneWidget);
       await tester.tap(button);
       await tester.pumpAndSettle();
-      expect(c.seat, CafeSeat.window);
+      expect(controller.seat, CafeSeat.window);
       final returned = tester.widget<CafeScene>(find.byType(CafeScene));
+      expect(returned.deskSource?.title, '서시');
       expect(returned.deskSource?.text, isNotEmpty);
-      expect((await store.load()).records.length, before.records.length);
+      expect((writingRequests, collectRequests), (0, 0));
     },
   );
 

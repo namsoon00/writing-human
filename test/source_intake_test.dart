@@ -2950,6 +2950,104 @@ void main() {
   );
 
   testWidgets(
+    'A photo paragraph can narrow to one sentence and extend into another paragraph',
+    (tester) async {
+      await preparePhotoStorage(tester);
+      final store = MemoryStore()..data = existing();
+      final intake = FakeIntake()
+        ..blocks = ['먼저 읽는 문장. 3.5를 적었다. “좋았다!”', '옮겨 쓰고 싶은 글.'];
+      await open(tester, store, intake);
+      await openRegistration(tester);
+      await takePhoto(tester);
+
+      final paper = find.byType(PhotoExcerptPaper);
+      TextRange? selection() => tester.widget<PhotoExcerptPaper>(paper).range;
+      final draft = photoDraft(tester);
+      final sentenceStart = draft.indexOf('3.5');
+      final sentenceEnd = draft.indexOf(' “');
+      final nextParagraph = draft.indexOf('옮겨');
+      final middle = photoCharacter(tester, sentenceStart + 2);
+      await tester.tapAt(middle);
+      await tester.pumpAndSettle();
+      expect(selection(), TextRange(start: 0, end: nextParagraph - 2));
+      expect(photoCharacter(tester, sentenceStart + 2), middle);
+      await tester.tapAt(middle);
+      await tester.pumpAndSettle();
+      expect(selection(), TextRange(start: sentenceStart, end: sentenceEnd));
+
+      final quoted = photoCharacter(tester, draft.indexOf('좋았다'));
+      await tester.tapAt(quoted);
+      await tester.pumpAndSettle();
+      expect(selection()!.textInside(draft), '“좋았다!”');
+      await tester.tapAt(middle);
+      await tester.pumpAndSettle();
+      expect(selection()!.textInside(draft), '3.5를 적었다.');
+
+      final paragraph = tester.renderObject<RenderParagraph>(photoPaper);
+      final lastCharacter = paragraph
+          .getBoxesForSelection(
+            TextSelection(
+              baseOffset: sentenceEnd - 1,
+              extentOffset: sentenceEnd,
+            ),
+          )
+          .first
+          .toRect();
+      final endHandle = paragraph.localToGlobal(
+        Offset(lastCharacter.right - 2, lastCharacter.bottom + 3),
+      );
+      final lastGlyph = paragraph.localToGlobal(lastCharacter.center);
+      final through = nextParagraph + '옮겨 쓰고'.length;
+      final target =
+          photoCharacter(tester, through - 1) + endHandle - lastGlyph;
+      final gesture = await tester.startGesture(endHandle);
+      await gesture.moveTo(target);
+      await tester.pump();
+      expect(selection()!.end, sentenceEnd);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(selection(), TextRange(start: sentenceStart, end: through));
+
+      final firstCharacter = paragraph
+          .getBoxesForSelection(
+            TextSelection(
+              baseOffset: sentenceStart,
+              extentOffset: sentenceStart + 1,
+            ),
+          )
+          .first
+          .toRect();
+      final startHandle = paragraph.localToGlobal(
+        Offset(firstCharacter.left + 2, firstCharacter.top - 3),
+      );
+      final firstGlyph = paragraph.localToGlobal(firstCharacter.center);
+      final shortenedStart = draft.indexOf('적었다');
+      final inward =
+          photoCharacter(tester, shortenedStart) + startHandle - firstGlyph;
+      final cancelled = await tester.startGesture(startHandle);
+      await cancelled.moveTo(inward);
+      await tester.pump();
+      await cancelled.cancel();
+      await tester.pumpAndSettle();
+      expect(selection(), TextRange(start: sentenceStart, end: through));
+
+      final shrink = await tester.startGesture(startHandle);
+      await shrink.moveTo(inward);
+      await shrink.up();
+      await tester.pumpAndSettle();
+      expect(selection(), TextRange(start: shortenedStart, end: through));
+      expect(tester.testTextInput.isVisible, isFalse);
+      await saveWithPhoto(tester, action: confirm);
+      await settleSourceSheets(tester);
+      expect(store.data.activePage!.text, isEmpty);
+      expect(
+        store.data.activeRecord!.originals.single.text,
+        draft.substring(shortenedStart, through),
+      );
+    },
+  );
+
+  testWidgets(
     'Photo range can be selected backwards and a cancelled drag keeps the range',
     (tester) async {
       final intake = FakeIntake()

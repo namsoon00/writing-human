@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 
+enum _PhotoEndpoint { start, end }
+
 /// Selects a passage directly on the paper without focusing a text input.
 class PhotoExcerptPaper extends StatefulWidget {
   const PhotoExcerptPaper({
@@ -30,11 +32,17 @@ class PhotoExcerptPaper extends StatefulWidget {
 class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
   static const _hold = Duration(milliseconds: 300);
   static final _paragraphBreak = RegExp(r'\n[^\S\n]*\n(?:[^\S\n]*\n)*');
+  static final _sentenceEnd = RegExp(
+    r"""([.!?…。！？]+[”’"'」』）》〉)\]]*)(?:\s+|(?=[가-힣]|$))""",
+  );
   final _textKey = GlobalKey();
+  final _dragging = ValueNotifier(false);
   late final _highlight = ValueNotifier<TextRange?>(widget.range);
   late List<TextRange> _paragraphs = _paragraphRanges();
   late List<int> _boundaries = _graphemeOffsets();
   TextRange? _anchor;
+  _PhotoEndpoint? _draggedEndpoint;
+  Offset _handleOffset = Offset.zero;
   Offset? _dragPoint;
   EdgeDraggingAutoScroller? _autoScroll;
 
@@ -84,18 +92,54 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
   void dispose() {
     _endDrag();
     _highlight.dispose();
+    _dragging.dispose();
     super.dispose();
   }
 
-  void _selectParagraph(Offset point) {
-    final text = _paragraph();
-    if (text == null || _paragraphs.isEmpty) return;
-    final offset = text.getPositionForOffset(text.globalToLocal(point)).offset;
-    final range = _paragraphs.firstWhere(
-      (range) => offset <= range.end,
+  void _selectAt(Offset point) {
+    final hit = _characterAt(point);
+    if (hit == null || _paragraphs.isEmpty) return;
+    final paragraph = _paragraphs.firstWhere(
+      (range) => hit.start < range.end,
       orElse: () => _paragraphs.last,
     );
-    widget.onSelected?.call(range);
+    final current = widget.range;
+    if (current == null || !_containsRange(paragraph, current)) {
+      widget.onSelected?.call(paragraph);
+      return;
+    }
+    final sentences = _sentences(paragraph);
+    var sentence = sentences.first;
+    for (final candidate in sentences.skip(1)) {
+      if (hit.start < candidate.start) break;
+      sentence = candidate;
+    }
+    widget.onSelected?.call(current == sentence ? paragraph : sentence);
+  }
+
+  bool _containsRange(TextRange outer, TextRange inner) =>
+      outer.start <= inner.start && outer.end >= inner.end;
+
+  List<TextRange> _sentences(TextRange paragraph) {
+    final content = paragraph.textInside(widget.text);
+    final sentences = <TextRange>[];
+    var start = paragraph.start;
+    for (final match in _sentenceEnd.allMatches(content)) {
+      final end = paragraph.start + match.start + match.group(1)!.length;
+      sentences.add(TextRange(start: start, end: end));
+      start = paragraph.start + match.end;
+    }
+    if (start < paragraph.end) {
+      sentences.add(TextRange(start: start, end: paragraph.end));
+    }
+    return sentences;
+  }
+
+  List<TextRange> _sentencesForSelection(TextRange selection) {
+    for (final paragraph in _paragraphs) {
+      if (_containsRange(paragraph, selection)) return _sentences(paragraph);
+    }
+    return const [];
   }
 
   // Find the first grapheme boundary at or after Flutter's UTF-16 offset.
@@ -138,13 +182,87 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
     );
   }
 
+  static Offset _handleCenter(Rect character, _PhotoEndpoint endpoint) =>
+      endpoint == _PhotoEndpoint.start
+      ? Offset(character.left + 2, character.top - 3)
+      : Offset(character.right - 2, character.bottom + 3);
+
+  Rect? _endpointBox(TextRange range, _PhotoEndpoint endpoint) {
+    final text = _paragraph();
+    if (text == null) return null;
+    final start = endpoint == _PhotoEndpoint.start;
+    var index = _boundaryIndex(start ? range.start : range.end);
+    if (!start) index--;
+    final limit = _boundaryIndex(start ? range.end : range.start);
+    // A newline has no glyph to attach to. Use the nearest selected glyph.
+    while (start ? index < limit : index >= limit) {
+      if (index < 0 || index + 1 >= _boundaries.length) return null;
+      final boxes = text.getBoxesForSelection(
+        TextSelection(
+          baseOffset: _boundaries[index],
+          extentOffset: _boundaries[index + 1],
+        ),
+      );
+      for (final box in boxes) {
+        final rect = box.toRect();
+        if (rect.width > 0 && rect.height > 0) return rect;
+      }
+      index += start ? 1 : -1;
+    }
+    return null;
+  }
+
+  _PhotoEndpoint? _handleAt(Offset globalPosition) {
+    final text = _paragraph();
+    final range = widget.range;
+    if (text == null || range == null || _dragging.value) return null;
+    final point = text.globalToLocal(globalPosition);
+    _PhotoEndpoint? hit;
+    var distance = double.infinity;
+    for (final endpoint in _PhotoEndpoint.values) {
+      final box = _endpointBox(range, endpoint);
+      if (box == null) continue;
+      final center = _handleCenter(box, endpoint);
+      if (!Rect.fromCenter(
+        center: center,
+        width: 44,
+        height: 44,
+      ).contains(point)) {
+        continue;
+      }
+      final candidate = (center - point).distanceSquared;
+      if (candidate < distance) {
+        hit = endpoint;
+        distance = candidate;
+      }
+    }
+    return hit;
+  }
+
+  void _beginHandle(DragStartDetails details) {
+    final point = details.globalPosition;
+    final endpoint = _handleAt(point);
+    final range = widget.range;
+    final text = _paragraph();
+    if (endpoint == null || range == null || text == null) return;
+    final box = _endpointBox(range, endpoint);
+    if (box == null) return;
+    _draggedEndpoint = endpoint;
+    _handleOffset = text.localToGlobal(box.center) - point;
+    _startDrag(range, point);
+  }
+
   void _beginDrag(LongPressStartDetails details) {
     final point = details.globalPosition;
     final anchor = _characterAt(point);
-    if (anchor == null) return;
+    if (anchor != null) _startDrag(anchor, point);
+  }
+
+  void _startDrag(TextRange anchor, Offset point) {
     _anchor = anchor;
     _dragPoint = point;
     _highlight.value = anchor;
+    _dragging.value = true;
     final scrollable = Scrollable.maybeOf(context);
     if (scrollable != null) {
       _autoScroll = EdgeDraggingAutoScroller(
@@ -164,9 +282,9 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
     final anchor = _anchor, point = _dragPoint;
     if (!mounted || anchor == null || point == null) return;
     final viewport = _viewport;
-    var hit = point;
+    var hit = point + _handleOffset;
     if (viewport != null) {
-      final local = viewport.globalToLocal(point);
+      final local = viewport.globalToLocal(hit);
       hit = viewport.localToGlobal(
         Offset(
           local.dx,
@@ -174,17 +292,33 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
         ),
       );
     }
-    final end = _characterAt(hit);
-    if (end == null) return;
-    _highlight.value = TextRange(
-      start: math.min(anchor.start, end.start),
-      end: math.max(anchor.end, end.end),
-    );
+    final character = _characterAt(hit);
+    if (character == null) return;
+    _highlight.value = switch (_draggedEndpoint) {
+      _PhotoEndpoint.start => TextRange(
+        start: math.min(
+          character.start,
+          _boundaries[_boundaryIndex(anchor.end) - 1],
+        ),
+        end: anchor.end,
+      ),
+      _PhotoEndpoint.end => TextRange(
+        start: anchor.start,
+        end: math.max(
+          character.end,
+          _boundaries[_boundaryIndex(anchor.start) + 1],
+        ),
+      ),
+      null => TextRange(
+        start: math.min(anchor.start, character.start),
+        end: math.max(anchor.end, character.end),
+      ),
+    };
   }
 
-  void _moveDrag(LongPressMoveUpdateDetails details) {
+  void _moveDrag(Offset point) {
     if (_anchor == null) return;
-    _dragPoint = details.globalPosition;
+    _dragPoint = point;
     _updateDrag();
   }
 
@@ -205,12 +339,11 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
     }
   }
 
-  void _finishDrag(LongPressEndDetails details) {
+  void _finishDrag(Offset point) {
     if (_anchor == null) return;
     // Keep the exact first character when the finger stays in place.
-    if (_dragPoint != details.globalPosition ||
-        _autoScroll?.scrolling == true) {
-      _dragPoint = details.globalPosition;
+    if (_dragPoint != point || _autoScroll?.scrolling == true) {
+      _dragPoint = point;
       _updateHighlight();
     }
     final selection = _highlight.value!;
@@ -223,6 +356,9 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
     final wasScrolling = scroller?.scrolling ?? false;
     _anchor = null;
     _dragPoint = null;
+    _draggedEndpoint = null;
+    _handleOffset = Offset.zero;
+    _dragging.value = false;
     _autoScroll = null;
     scroller?.stopAutoScroll();
     if (stopMotion && wasScrolling && scroller!.scrollable.mounted) {
@@ -231,8 +367,8 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
     }
   }
 
-  void _cancelDrag() {
-    if (_anchor == null) return;
+  void _cancelDrag({required bool fromHandle}) {
+    if (_anchor == null || fromHandle != (_draggedEndpoint != null)) return;
     _endDrag(stopMotion: true);
     _highlight.value = widget.range;
   }
@@ -251,53 +387,84 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 24),
-    child: RawGestureDetector(
-      behavior: HitTestBehavior.opaque,
-      excludeFromSemantics: true,
-      gestures: {
-        if (widget.onSelected != null) ...{
-          TapGestureRecognizer:
-              GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
-                TapGestureRecognizer.new,
-                (recognizer) =>
-                    recognizer.onTapUp = (details) =>
-                        _selectParagraph(details.globalPosition),
-              ),
-          LongPressGestureRecognizer:
-              GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
-                () => LongPressGestureRecognizer(duration: _hold),
-                (recognizer) => recognizer
-                  ..onLongPressStart = _beginDrag
-                  ..onLongPressMoveUpdate = _moveDrag
-                  ..onLongPressEnd = _finishDrag
-                  ..onLongPressCancel = _cancelDrag,
-              ),
-        },
-      },
-      child: Semantics(
-        identifier: 'photo-excerpt-paper',
-        container: true,
-        customSemanticsActions: widget.onSelected == null
-            ? null
-            : {
-                for (final (index, paragraph) in _paragraphs.indexed)
-                  CustomSemanticsAction(label: '${index + 1}번째 문단 선택'): () =>
-                      widget.onSelected?.call(paragraph),
-                if (widget.range != null) ...{
-                  const CustomSemanticsAction(label: '시작을 한 글자 앞으로'): () =>
-                      _stepBoundary(start: true, step: -1),
-                  const CustomSemanticsAction(label: '시작을 한 글자 뒤로'): () =>
-                      _stepBoundary(start: true, step: 1),
-                  const CustomSemanticsAction(label: '끝을 한 글자 앞으로'): () =>
-                      _stepBoundary(start: false, step: -1),
-                  const CustomSemanticsAction(label: '끝을 한 글자 뒤로'): () =>
-                      _stepBoundary(start: false, step: 1),
-                },
+  Widget build(BuildContext context) => RawGestureDetector(
+    behavior: HitTestBehavior.opaque,
+    excludeFromSemantics: true,
+    gestures: {
+      if (widget.onSelected != null) ...{
+        _PhotoHandleDragRecognizer:
+            GestureRecognizerFactoryWithHandlers<_PhotoHandleDragRecognizer>(
+              _PhotoHandleDragRecognizer.new,
+              (recognizer) {
+                recognizer.acceptsPointer = (point) => _handleAt(point) != null;
+                recognizer.dragStartBehavior = DragStartBehavior.down;
+                recognizer.onStart = _beginHandle;
+                recognizer.onUpdate = (details) =>
+                    _moveDrag(details.globalPosition);
+                recognizer.onEnd = (details) =>
+                    _finishDrag(details.globalPosition);
+                recognizer.onCancel = () => _cancelDrag(fromHandle: true);
+                recognizer.onPointerCancelled = recognizer.onCancel;
               },
+            ),
+        TapGestureRecognizer:
+            GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
+              TapGestureRecognizer.new,
+              (recognizer) =>
+                  recognizer.onTapUp = (details) =>
+                      _selectAt(details.globalPosition),
+            ),
+        LongPressGestureRecognizer:
+            GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+              () => LongPressGestureRecognizer(duration: _hold),
+              (recognizer) {
+                recognizer.onLongPressStart = _beginDrag;
+                recognizer.onLongPressMoveUpdate = (details) =>
+                    _moveDrag(details.globalPosition);
+                recognizer.onLongPressEnd = (details) =>
+                    _finishDrag(details.globalPosition);
+                recognizer.onLongPressCancel = () =>
+                    _cancelDrag(fromHandle: false);
+              },
+            ),
+      },
+    },
+    child: Semantics(
+      identifier: 'photo-excerpt-paper',
+      container: true,
+      customSemanticsActions: widget.onSelected == null
+          ? null
+          : {
+              for (final (index, paragraph) in _paragraphs.indexed)
+                CustomSemanticsAction(label: '${index + 1}번째 문단 선택'): () =>
+                    widget.onSelected?.call(paragraph),
+              if (widget.range case final selection?) ...{
+                for (final (index, sentence) in _sentencesForSelection(
+                  selection,
+                ).indexed)
+                  CustomSemanticsAction(label: '${index + 1}번째 문장 선택'): () =>
+                      widget.onSelected?.call(sentence),
+                const CustomSemanticsAction(label: '시작을 한 글자 앞으로'): () =>
+                    _stepBoundary(start: true, step: -1),
+                const CustomSemanticsAction(label: '시작을 한 글자 뒤로'): () =>
+                    _stepBoundary(start: true, step: 1),
+                const CustomSemanticsAction(label: '끝을 한 글자 앞으로'): () =>
+                    _stepBoundary(start: false, step: -1),
+                const CustomSemanticsAction(label: '끝을 한 글자 뒤로'): () =>
+                    _stepBoundary(start: false, step: 1),
+              },
+            },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 24),
         child: CustomPaint(
           painter: _PhotoExcerptHighlight(_highlight, _paragraph, widget.ink),
+          foregroundPainter: _PhotoExcerptHandles(
+            _highlight,
+            _dragging,
+            _endpointBox,
+            widget.ink,
+            enabled: widget.onSelected != null,
+          ),
           child: KeyedSubtree(
             key: _textKey,
             child: Text(
@@ -310,6 +477,63 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
       ),
     ),
   );
+}
+
+class _PhotoHandleDragRecognizer extends PanGestureRecognizer {
+  bool Function(Offset point)? acceptsPointer;
+  VoidCallback? onPointerCancelled;
+
+  @override
+  void handleEvent(PointerEvent event) {
+    // An accepted pan can report onEnd when the platform cancels its pointer.
+    if (event is PointerCancelEvent) onPointerCancelled?.call();
+    super.handleEvent(event);
+  }
+
+  @override
+  bool isPointerAllowed(PointerEvent event) =>
+      acceptsPointer?.call(event.position) == true &&
+      super.isPointerAllowed(event);
+}
+
+class _PhotoExcerptHandles extends CustomPainter {
+  _PhotoExcerptHandles(
+    this.range,
+    this.dragging,
+    this.endpointBox,
+    this.ink, {
+    required this.enabled,
+  }) : super(repaint: Listenable.merge([range, dragging]));
+
+  final ValueListenable<TextRange?> range;
+  final ValueListenable<bool> dragging;
+  final Rect? Function(TextRange range, _PhotoEndpoint endpoint) endpointBox;
+  final Color ink;
+  final bool enabled;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final selected = range.value;
+    if (!enabled || dragging.value || selected == null) return;
+    final mark = Paint()
+      ..color = ink.withValues(alpha: .72)
+      ..strokeWidth = 1.2
+      ..strokeCap = StrokeCap.round;
+    for (final endpoint in _PhotoEndpoint.values) {
+      final box = endpointBox(selected, endpoint);
+      if (box == null) continue;
+      final isStart = endpoint == _PhotoEndpoint.start;
+      final tip = _PhotoExcerptPaperState._handleCenter(box, endpoint);
+      canvas.drawLine(tip, Offset(tip.dx, tip.dy + (isStart ? 10 : -10)), mark);
+      canvas.drawCircle(tip, 3.6, mark);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PhotoExcerptHandles oldDelegate) =>
+      oldDelegate.ink != ink ||
+      oldDelegate.range != range ||
+      oldDelegate.enabled != enabled;
 }
 
 class _PhotoExcerptHighlight extends CustomPainter {

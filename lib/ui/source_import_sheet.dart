@@ -1727,6 +1727,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
                         ],
                       ],
                       if (!intakeHome &&
+                          !_reviewing &&
                           !_extractionOnly &&
                           _originalPhoto != null)
                         TextButton.icon(
@@ -1736,7 +1737,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
                           icon: const Icon(Icons.photo_outlined),
                           label: const Text('사진 보며 필사하기'),
                         ),
-                      if (text.length > sourceLengthLimit)
+                      if (savingText.length > sourceLengthLimit)
                         const Text('원문이 너무 길어요. 글을 줄여 주세요.'),
                       if (!intakeHome &&
                           (widget.registration || widget.shared)) ...[

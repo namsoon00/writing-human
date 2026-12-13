@@ -2831,6 +2831,7 @@ void main() {
     await openRegistration(tester);
     await takePhoto(tester);
 
+    expect(find.text('사진 보며 필사하기'), findsNothing);
     expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
     final paragraph = tester.renderObject<RenderParagraph>(photoPaper);
     final start = photoDraft(tester).indexOf(chosen);

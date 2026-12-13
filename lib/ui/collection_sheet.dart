@@ -609,33 +609,31 @@ class _CollectionSheetState extends State<CollectionSheet> {
               padding: const EdgeInsets.symmetric(
                 horizontal: PaperLayout.pageGutter,
               ),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: PaperMenuGroup(
-                  color: panelMenuColor(bookPaper),
-                  children: [
-                    if (widget.onCafe != null)
-                      TextButton.icon(
-                        key: const ValueKey('open-cafe'),
-                        onPressed: openingCafe ? null : _openCafe,
-                        icon: Icon(
-                          openingCafe
-                              ? Icons.hourglass_empty
-                              : Icons.local_cafe_outlined,
-                          size: 17,
-                        ),
-                        label: Text(
-                          openingCafe ? '카페 여는 중' : '필사 카페',
-                          semanticsLabel: openingCafe ? '필사 카페 여는 중' : null,
-                        ),
-                      ),
+              child: PaperMenuGroup(
+                color: panelMenuColor(bookPaper),
+                fillWidth: true,
+                children: [
+                  if (widget.onCafe != null)
                     TextButton.icon(
-                      onPressed: widget.onNewBook,
-                      icon: const Icon(CupertinoIcons.plus, size: 15),
-                      label: const Text('새 책'),
+                      key: const ValueKey('open-cafe'),
+                      onPressed: openingCafe ? null : _openCafe,
+                      icon: Icon(
+                        openingCafe
+                            ? Icons.hourglass_empty
+                            : Icons.local_cafe_outlined,
+                        size: 17,
+                      ),
+                      label: Text(
+                        openingCafe ? '카페 여는 중' : '필사 카페',
+                        semanticsLabel: openingCafe ? '필사 카페 여는 중' : null,
+                      ),
                     ),
-                  ],
-                ),
+                  TextButton.icon(
+                    onPressed: widget.onNewBook,
+                    icon: const Icon(CupertinoIcons.plus, size: 15),
+                    label: const Text('새 책'),
+                  ),
+                ],
               ),
             ),
           if (canSearch && showSearch)

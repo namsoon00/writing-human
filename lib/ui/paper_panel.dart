@@ -387,10 +387,16 @@ class PaperMenuSurface extends StatelessWidget {
 /// Related actions share the surface and keep separate tap targets. Labels can
 /// wrap inside a segment when the screen is narrow or text is enlarged.
 class PaperMenuGroup extends StatelessWidget {
-  const PaperMenuGroup({super.key, required this.children, this.color = paper});
+  const PaperMenuGroup({
+    super.key,
+    required this.children,
+    this.color = paper,
+    this.fillWidth = false,
+  });
 
   final List<Widget> children;
   final Color color;
+  final bool fillWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -409,7 +415,12 @@ class PaperMenuGroup extends StatelessWidget {
           style: TextButtonTheme.of(context).style?.merge(buttons) ?? buttons,
         ),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisSize: fillWidth ? MainAxisSize.max : MainAxisSize.min,
+          mainAxisAlignment: !fillWidth
+              ? MainAxisAlignment.start
+              : children.length == 1
+              ? MainAxisAlignment.end
+              : MainAxisAlignment.spaceBetween,
           children: [
             for (final (index, child) in children.indexed) ...[
               if (index > 0)

@@ -1913,19 +1913,18 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
           ),
         ],
         if (object != null) ...[
-          if (object.id != CafeWorld.readingChairId &&
-              [
-                CafeItemType.cup,
-                CafeItemType.notebook,
-                CafeItemType.pencil,
-                CafeItemType.vase,
-                CafeItemType.plant,
-                CafeItemType.table,
-                CafeItemType.chair,
-                CafeItemType.volume,
-                CafeItemType.cloth,
-                CafeItemType.stack,
-              ].contains(object.type))
+          if ([
+            CafeItemType.cup,
+            CafeItemType.notebook,
+            CafeItemType.pencil,
+            CafeItemType.vase,
+            CafeItemType.plant,
+            CafeItemType.table,
+            CafeItemType.chair,
+            CafeItemType.volume,
+            CafeItemType.cloth,
+            CafeItemType.stack,
+          ].contains(object.type))
             options(
               switch (object.type) {
                 CafeItemType.table || CafeItemType.chair => '원목',
@@ -1987,6 +1986,8 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                   ? '담을 차'
                   : object.type == CafeItemType.vase
                   ? '잎의 색'
+                  : object.id == CafeWorld.readingChairId
+                  ? '천 색'
                   : '방석',
               space.accent(
                 object.id,
@@ -1997,14 +1998,15 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                   : ['올리브', '흙빛', '미색'],
               (v) => _changeRoom(space.withAccent(object.id, v)),
             ),
-          if ([
-            CafeItemType.cup,
-            CafeItemType.notebook,
-            CafeItemType.vase,
-            CafeItemType.chair,
-            CafeItemType.volume,
-            CafeItemType.lamp,
-          ].contains(object.type))
+          if (object.id != CafeWorld.readingChairId &&
+              [
+                CafeItemType.cup,
+                CafeItemType.notebook,
+                CafeItemType.vase,
+                CafeItemType.chair,
+                CafeItemType.volume,
+                CafeItemType.lamp,
+              ].contains(object.type))
             SwitchListTile(
               key: const ValueKey('room-item-state'),
               contentPadding: EdgeInsets.zero,

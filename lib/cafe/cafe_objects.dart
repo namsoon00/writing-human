@@ -283,6 +283,7 @@ extension CafePersonalObjects on CafeWorld {
   }
 
   CafePoint targetApproach(CafeTarget t) {
+    if (t == CafeTarget.stationery) return targetApproach(CafeTarget.window);
     if (t == CafeTarget.shared &&
         objects.containsKey(CafeWorld.readingChairId)) {
       final entry = chairAccess(CafeWorld.readingChairId).firstOrNull?.first;

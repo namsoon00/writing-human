@@ -9,7 +9,7 @@ import shutil
 import tempfile
 from zipfile import ZipFile
 
-from build_published_ios import prepare_ios
+from build_published_ios import prepare_ios, verified_revision, verify_signatures
 from published_source import ROOT, prepare_native_hook, run
 
 
@@ -25,6 +25,7 @@ IMAGE_NAMES = {
 DEFINE = "--dart-define=WRITING_HUMAN_KOREAN_DEMIAN=true"
 BUILDS = {
     "ios-simulator": (["ios", "--simulator", "--debug"], "ios/iphonesimulator/Runner.app"),
+    "ios-device": (["ios", "--release"], "ios/iphoneos/Runner.app"),
     "ios-unsigned": (["ios", "--no-codesign", "--release"], "ios/iphoneos/Runner.app"),
     "android-apk": (["apk", "--debug"], "app/outputs/flutter-apk/app-debug.apk"),
 }
@@ -181,6 +182,10 @@ def main():
             flags, relative = BUILDS[target]
             run("flutter", "build", *flags, DEFINE, cwd=checkout)
             artifact = checkout / "build" / relative
+            if target == "ios-device":
+                verify_signatures(artifact, scratch)
+                if not verified_revision(artifact, revision):
+                    raise RuntimeError("The iPhone app has an expired provisioning profile")
             verify_build(artifact, hashes)
             destination = output / target
             destination.mkdir()

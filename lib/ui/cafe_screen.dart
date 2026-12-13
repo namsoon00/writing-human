@@ -2912,6 +2912,8 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
     final compactDesk = view.atWindowDesk && !editing;
     final size = MediaQuery.sizeOf(context);
+    final narrowDeskMenu = size.width < 360;
+    final largeDeskLabels = MediaQuery.textScalerOf(context).scale(14) > 18;
     final dockHeight = editing
         ? math.min(size.height * .51, (size.height * .30).clamp(180.0, 248.0)) +
               MediaQuery.paddingOf(context).bottom
@@ -3023,6 +3025,42 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                             onGuide: canGuide ? _guide : null,
                             onBrowse: showStand && !opening ? _standUp : null,
                             savedOriginals: savedOriginals,
+                            openShelf: widget.onChooseDeskBook == null
+                                ? null
+                                : TextButton(
+                                    key: const ValueKey('cafe-desk-open-shelf'),
+                                    onPressed:
+                                        canGuide && _deskReady && !dialogOpen
+                                        ? () => _chooseDeskItem(book: true)
+                                        : null,
+                                    style: TextButton.styleFrom(
+                                      backgroundColor: panelSelectedColor(
+                                        paper,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (!narrowDeskMenu &&
+                                            !largeDeskLabels) ...[
+                                          const Icon(
+                                            Icons.menu_book_outlined,
+                                            size: 14,
+                                          ),
+                                          const SizedBox(width: 4),
+                                        ],
+                                        Flexible(
+                                          child: Text(
+                                            narrowDeskMenu && largeDeskLabels
+                                                ? '카페\n서가'
+                                                : '카페 서가',
+                                            semanticsLabel: '카페 서가',
+                                            textAlign: TextAlign.center,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                             chooseNotebook: TextButton(
                               key: const ValueKey('cafe-desk-choose-notebook'),
                               onPressed: canGuide && _deskReady
@@ -3035,11 +3073,8 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                             ),
                           )
                         else ...[
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: const Color(0xeefaf5eb),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
+                          PaperMenuSurface(
+                            color: const Color(0xeefaf5eb),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 6,
@@ -3384,14 +3419,14 @@ class _CafeDeskHeader extends StatelessWidget {
     required this.onBrowse,
     required this.savedOriginals,
     required this.chooseNotebook,
+    required this.openShelf,
   });
 
   final VoidCallback? onBack, onGuide, onBrowse;
-  final Widget? savedOriginals;
+  final Widget? savedOriginals, openShelf;
   final Widget chooseNotebook;
 
   static const _paper = Color(0xeefaf5eb);
-  static const _corners = BorderRadius.all(Radius.circular(8));
 
   @override
   Widget build(BuildContext context) => TextButtonTheme(
@@ -3407,9 +3442,8 @@ class _CafeDeskHeader extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Material(
+        PaperMenuSurface(
           color: _paper,
-          borderRadius: _corners,
           child: PaperHeaderRow(
             actionExtent: 2 * PaperLayout.minTarget,
             children: [
@@ -3442,24 +3476,10 @@ class _CafeDeskHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(height: PaperLayout.actionGap),
-        Material(
+        PaperMenuGroup(
           key: const ValueKey('cafe-desk-quick-actions'),
           color: _paper,
-          borderRadius: _corners,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (savedOriginals case final originals?) ...[
-                Flexible(child: originals),
-                const SizedBox(
-                  width: 1,
-                  height: 20,
-                  child: ColoredBox(color: Color(0x40634c3c)),
-                ),
-              ],
-              Flexible(child: chooseNotebook),
-            ],
-          ),
+          children: [?savedOriginals, chooseNotebook, ?openShelf],
         ),
       ],
     ),

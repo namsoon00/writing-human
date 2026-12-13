@@ -196,6 +196,7 @@ void main() {
       );
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       CafeSeat? openedFrom;
+      var shelfOpens = 0;
       await tester.pumpWidget(
         MaterialApp(
           home: CafeScreen(
@@ -204,6 +205,10 @@ void main() {
             preparedOriginal: (title: '원문', text: '창가에 앉았다.', citation: ''),
             onSavedOriginals: (seat, _) async {
               openedFrom = seat;
+            },
+            onChooseDeskBook: (_) async {
+              shelfOpens++;
+              return null;
             },
             onWrite: (_, _) async => true,
             onLeave: () {},
@@ -219,6 +224,7 @@ void main() {
       final group = find.byKey(const ValueKey('cafe-desk-quick-actions'));
       final originals = find.byKey(const ValueKey('cafe-saved-originals'));
       final notebook = find.byKey(const ValueKey('cafe-desk-choose-notebook'));
+      final shelf = find.byKey(const ValueKey('cafe-desk-open-shelf'));
       expect(find.byKey(const ValueKey('room-edit')), findsNothing);
       expect(tester.getCenter(title).dx, closeTo(195, .1));
       expect(
@@ -236,6 +242,14 @@ void main() {
         tester.getCenter(originals).dx,
         lessThan(tester.getCenter(notebook).dx),
       );
+      expect(
+        tester.getCenter(notebook).dx,
+        lessThan(tester.getCenter(shelf).dx),
+      );
+      expect(
+        tester.getCenter(notebook).dy,
+        closeTo(tester.getCenter(shelf).dy, .1),
+      );
       await tester.tap(originals);
       expect(openedFrom, CafeSeat.window);
 
@@ -246,9 +260,13 @@ void main() {
       expect(tester.getCenter(back).dy, closeTo(tester.getCenter(more).dy, .1));
       expect(tester.getTopLeft(group).dx, 10);
       expect(tester.getBottomRight(group).dx, lessThanOrEqualTo(310));
-      for (final button in [back, more, browse, originals, notebook]) {
+      for (final button in [back, more, browse, originals, notebook, shelf]) {
         expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
       }
+      await tester.tap(shelf);
+      await tester.pumpAndSettle();
+      expect(shelfOpens, 1);
+      expect(shelf.hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tester.tap(more);

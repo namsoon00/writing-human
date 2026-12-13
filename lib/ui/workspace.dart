@@ -737,11 +737,32 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                     : null,
                 child: const Text('예시로 필사해 보기'),
               ),
-              TextButton(
-                onPressed: _chooseWritingBook,
-                child: const Text('새 책 만들기'),
+              TextButton.icon(
+                key: const ValueKey('first-example-own-original'),
+                onPressed: c.saveError == null && !c.saving
+                    ? () => _source()
+                    : null,
+                iconAlignment: IconAlignment.end,
+                icon: const Icon(CupertinoIcons.chevron_right, size: 13),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  minimumSize: const Size.square(PaperLayout.minTarget),
+                ),
+                label: const Text(
+                  '내 원문으로 필사',
+                  style: TextStyle(decoration: TextDecoration.underline),
+                ),
               ),
             ],
+          ),
+          const SizedBox(height: 4),
+          TextButton(
+            onPressed: _chooseWritingBook,
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              minimumSize: const Size.square(PaperLayout.minTarget),
+            ),
+            child: const Text('새 책 만들기'),
           ),
         ],
       ),
@@ -3821,6 +3842,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               else
                 WritingHeader(
                   ribbon: style.bookDetails.ribbon,
+                  menuColor: panelMenuColor(paperColors[style.paperIndex]),
                   bookmarked: book != null && record != null,
                   useDevelopmentTypeface:
                       c.library.style.useDevelopmentTypeface,

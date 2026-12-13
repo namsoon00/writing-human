@@ -84,20 +84,24 @@ class PagesSheet extends StatelessWidget {
             PaperLayout.pageGutter,
             12,
           ),
-          child: PaperActionBar(
-            children: [
-              TextButton.icon(
-                onPressed: onReadAloud,
-                icon: const Icon(CupertinoIcons.speaker_2, size: 17),
-                label: const Text('이 쪽 낭독'),
-              ),
-              if (onBind != null)
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: PaperMenuGroup(
+              color: panelMenuColor(paperColors[style.paperIndex]),
+              children: [
                 TextButton.icon(
-                  onPressed: onBind,
-                  icon: const Icon(CupertinoIcons.book, size: 17),
-                  label: Text(title == null ? '책에 넣기' : '다른 책으로 옮기기'),
+                  onPressed: onReadAloud,
+                  icon: const Icon(CupertinoIcons.speaker_2, size: 17),
+                  label: const Text('이 쪽 낭독'),
                 ),
-            ],
+                if (onBind != null)
+                  TextButton.icon(
+                    onPressed: onBind,
+                    icon: const Icon(CupertinoIcons.book, size: 17),
+                    label: Text(title == null ? '책에 넣기' : '다른 책으로 옮기기'),
+                  ),
+              ],
+            ),
           ),
         ),
         Expanded(

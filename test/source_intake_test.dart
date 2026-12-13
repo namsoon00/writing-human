@@ -334,6 +334,61 @@ Future<void> takePhoto(WidgetTester tester) async {
 
 void main() {
   testWidgets(
+    'The first paper can import and transcribe an original without a book',
+    (tester) async {
+      final store = MemoryStore();
+      final intake = FakeIntake()..cancelPicker = true;
+      const passage = '내가 가져온 첫 문장입니다.';
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async =>
+            call.method == 'Clipboard.getData' ? {'text': passage} : null,
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await open(tester, store, intake);
+
+      final myOriginal = find.byKey(
+        const ValueKey('first-example-own-original'),
+      );
+      await tester.tap(myOriginal);
+      await tester.pumpAndSettle();
+      final intakeSheet = find.byType(SourceImportSheet);
+      final photo = find.byKey(const ValueKey('source-photo-direct'));
+      expect(photo.hitTestable(), findsOneWidget);
+      await tester.tap(photo);
+      await tester.pumpAndSettle();
+      expect(intake.photos, 1);
+      expect(intake.pickedWithCamera, isFalse);
+      expect(store.data.pages, isEmpty);
+
+      await tester.tap(closeIn(intakeSheet));
+      await tester.pumpAndSettle();
+      expect(myOriginal.hitTestable(), findsOneWidget);
+      expect(store.writes, 0);
+
+      await tester.tap(myOriginal);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('source-paste')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(sourceField).controller!.text, passage);
+      expect(store.data.pages, isEmpty);
+      await tester.tap(find.byKey(const ValueKey('source-save-and-write')));
+      await settleSourceSheets(tester);
+      expect(intakeSheet, findsNothing);
+      expect(store.data.books, isEmpty);
+      expect(store.data.activeRecord!.bookId, isNull);
+      expect(store.data.activeRecord!.originals.single.text, passage);
+      expect(store.data.activePage!.text, isEmpty);
+      expect(tester.widget<TextField>(bodyField).focusNode!.hasFocus, isTrue);
+    },
+  );
+
+  testWidgets(
     'Different originals use separate pages while previous writing stays intact',
     (tester) async {
       final store = MemoryStore()

@@ -126,7 +126,7 @@ extension _IndividualCafeItems on CafeWorld {
     ][space.finish('desk.window.sourceBook')];
     _object(
       'desk.window.sourceBook',
-      '책 고르기',
+      '책상 위 작은 책',
       CafeObjectKind.prop,
       CafePoint(x, .761, side),
       () {

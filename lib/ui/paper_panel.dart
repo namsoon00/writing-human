@@ -367,3 +367,62 @@ class PaperHeaderRow extends StatelessWidget {
     },
   );
 }
+
+/// The same quiet paper surface can sit over a page or a café scene.
+class PaperMenuSurface extends StatelessWidget {
+  const PaperMenuSurface({super.key, required this.color, required this.child});
+
+  final Color color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: color,
+    borderRadius: const BorderRadius.all(Radius.circular(8)),
+    clipBehavior: Clip.antiAlias,
+    child: child,
+  );
+}
+
+/// Related actions share the surface and keep separate tap targets. Labels can
+/// wrap inside a segment when the screen is narrow or text is enlarged.
+class PaperMenuGroup extends StatelessWidget {
+  const PaperMenuGroup({super.key, required this.children, this.color = paper});
+
+  final List<Widget> children;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final buttons = TextButton.styleFrom(
+      foregroundColor: brandInk,
+      minimumSize: const Size.square(PaperLayout.minTarget),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      visualDensity: VisualDensity.standard,
+      tapTargetSize: MaterialTapTargetSize.padded,
+      shape: const RoundedRectangleBorder(),
+    );
+    return PaperMenuSurface(
+      color: color,
+      child: TextButtonTheme(
+        data: TextButtonThemeData(
+          style: TextButtonTheme.of(context).style?.merge(buttons) ?? buttons,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (index, child) in children.indexed) ...[
+              if (index > 0)
+                SizedBox(
+                  width: 1,
+                  height: 20,
+                  child: ColoredBox(color: brandInk.withValues(alpha: .22)),
+                ),
+              Flexible(child: child),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

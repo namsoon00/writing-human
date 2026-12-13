@@ -247,7 +247,8 @@ class _CollectionSheetState extends State<CollectionSheet> {
     );
   }
 
-  Widget _bookActions(Book book) => PaperActionBar(
+  Widget _bookActions(Book book) => PaperMenuGroup(
+    color: panelMenuColor(paperColors[c.styleFor(book).paperIndex]),
     children: [
       TextButton.icon(
         onPressed: () => showReadAloud(
@@ -608,29 +609,33 @@ class _CollectionSheetState extends State<CollectionSheet> {
               padding: const EdgeInsets.symmetric(
                 horizontal: PaperLayout.pageGutter,
               ),
-              child: PaperActionBar(
-                primary: TextButton.icon(
-                  onPressed: widget.onNewBook,
-                  icon: const Icon(CupertinoIcons.plus, size: 15),
-                  label: const Text('새 책'),
-                ),
-                children: [
-                  if (widget.onCafe != null)
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: PaperMenuGroup(
+                  color: panelMenuColor(bookPaper),
+                  children: [
+                    if (widget.onCafe != null)
+                      TextButton.icon(
+                        key: const ValueKey('open-cafe'),
+                        onPressed: openingCafe ? null : _openCafe,
+                        icon: Icon(
+                          openingCafe
+                              ? Icons.hourglass_empty
+                              : Icons.local_cafe_outlined,
+                          size: 17,
+                        ),
+                        label: Text(
+                          openingCafe ? '카페 여는 중' : '필사 카페',
+                          semanticsLabel: openingCafe ? '필사 카페 여는 중' : null,
+                        ),
+                      ),
                     TextButton.icon(
-                      key: const ValueKey('open-cafe'),
-                      onPressed: openingCafe ? null : _openCafe,
-                      icon: Icon(
-                        openingCafe
-                            ? Icons.hourglass_empty
-                            : Icons.local_cafe_outlined,
-                        size: 17,
-                      ),
-                      label: Text(
-                        openingCafe ? '카페 여는 중' : '필사 카페',
-                        semanticsLabel: openingCafe ? '필사 카페 여는 중' : null,
-                      ),
+                      onPressed: widget.onNewBook,
+                      icon: const Icon(CupertinoIcons.plus, size: 15),
+                      label: const Text('새 책'),
                     ),
-                ],
+                  ],
+                ),
               ),
             ),
           if (canSearch && showSearch)
@@ -714,58 +719,64 @@ class _CollectionSheetState extends State<CollectionSheet> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-            child: PaperHeaderRow(
-              children: [
-                const PaperBackButton(),
-                if (topLevel) ...[
-                  if (!showSearch)
+            child: PaperMenuSurface(
+              color: panelMenuColor(bookPaper),
+              child: PaperHeaderRow(
+                children: [
+                  const PaperBackButton(),
+                  if (topLevel) ...[
+                    if (!showSearch)
+                      IconButton(
+                        tooltip: '책장 정리',
+                        onPressed: () => showShelfOrganizer(context, c),
+                        icon: const Icon(
+                          CupertinoIcons.slider_horizontal_3,
+                          size: 19,
+                        ),
+                      ),
+                    const Expanded(child: PaperPanelTitle('책장')),
+                    if (!showSearch && widget.onSettings != null)
+                      IconButton(
+                        tooltip: '설정',
+                        onPressed: widget.onSettings,
+                        icon: const Icon(CupertinoIcons.gear, size: 20),
+                      ),
+                  ] else if (book != null) ...[
+                    const Spacer(),
+                    if (showSearch)
+                      IconButton(
+                        tooltip: '이 책에서 찾기 닫기',
+                        onPressed: _toggleSearch,
+                        icon: const Icon(CupertinoIcons.xmark_circle, size: 19),
+                      )
+                    else ...[
+                      if (widget.onBookOriginals != null)
+                        TextButton.icon(
+                          onPressed: () => widget.onBookOriginals!(book),
+                          icon: const Icon(
+                            CupertinoIcons.quote_bubble,
+                            size: 16,
+                          ),
+                          label: const Text('원문'),
+                        ),
+                      _bookMenu(book, summary, canSearch),
+                    ],
+                  ],
+                  if (topLevel && canSearch)
                     IconButton(
-                      tooltip: '책장 정리',
-                      onPressed: () => showShelfOrganizer(context, c),
-                      icon: const Icon(
-                        CupertinoIcons.slider_horizontal_3,
+                      tooltip: showSearch ? '$searchLabel 닫기' : searchLabel,
+                      onPressed: _toggleSearch,
+                      icon: Icon(
+                        showSearch
+                            ? CupertinoIcons.xmark_circle
+                            : CupertinoIcons.search,
                         size: 19,
                       ),
                     ),
-                  const Expanded(child: PaperPanelTitle('책장')),
-                  if (!showSearch && widget.onSettings != null)
-                    IconButton(
-                      tooltip: '설정',
-                      onPressed: widget.onSettings,
-                      icon: const Icon(CupertinoIcons.gear, size: 20),
-                    ),
-                ] else if (book != null) ...[
-                  const Spacer(),
-                  if (showSearch)
-                    IconButton(
-                      tooltip: '이 책에서 찾기 닫기',
-                      onPressed: _toggleSearch,
-                      icon: const Icon(CupertinoIcons.xmark_circle, size: 19),
-                    )
-                  else ...[
-                    if (widget.onBookOriginals != null)
-                      TextButton.icon(
-                        onPressed: () => widget.onBookOriginals!(book),
-                        icon: const Icon(CupertinoIcons.quote_bubble, size: 16),
-                        label: const Text('원문'),
-                      ),
-                    _bookMenu(book, summary, canSearch),
-                  ],
+                  if (!volume.any((p) => p.id == c.library.activePageId))
+                    const PaperWritingReturn(),
                 ],
-                if (topLevel && canSearch)
-                  IconButton(
-                    tooltip: showSearch ? '$searchLabel 닫기' : searchLabel,
-                    onPressed: _toggleSearch,
-                    icon: Icon(
-                      showSearch
-                          ? CupertinoIcons.xmark_circle
-                          : CupertinoIcons.search,
-                      size: 19,
-                    ),
-                  ),
-                if (!volume.any((p) => p.id == c.library.activePageId))
-                  const PaperWritingReturn(),
-              ],
+              ),
             ),
           ),
           if (openWorks == null)

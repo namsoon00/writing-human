@@ -1222,6 +1222,7 @@ void main() {
       expect(scene.viewCamera, same(scene.camera));
       await goTo('cafe-seat-window');
       expect(scene.atWindowDesk, isTrue);
+      final deskCamera = scene.viewCamera;
       await _begin(tester);
       expect(find.byKey(const ValueKey('cafe-focus-music')), findsOneWidget);
       expect((await store.load()).records.length, earlier.records.length);
@@ -1296,8 +1297,14 @@ void main() {
         tester.widget<CafeScene>(find.byType(CafeScene)).deskWriting,
         saved.text,
       );
-      expect(returned.seat, CafeSeat.window);
-      expect(returned.viewCamera, same(returned.camera));
+      expect(returned.atWindowDesk, isTrue);
+      expect(returned.firstPerson, isTrue);
+      expect(
+        (returned.viewCamera.position - deskCamera.position).length,
+        lessThan(1e-8),
+      );
+      expect(returned.viewCamera.yaw, closeTo(deskCamera.yaw, 1e-8));
+      expect(returned.viewCamera.pitch, closeTo(deskCamera.pitch, 1e-8));
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
       await tester.pumpAndSettle();
       expect(find.text('책장'), findsOneWidget);

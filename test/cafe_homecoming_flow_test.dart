@@ -17,6 +17,7 @@ import 'package:writing_human/main.dart';
 import 'package:writing_human/source/cafe_recommended_books.dart';
 import 'package:writing_human/source/wikisource_preview.dart';
 import 'package:writing_human/ui/cafe_desk.dart';
+import 'package:writing_human/ui/cafe_tea.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
 import 'package:writing_human/ui/cafe_recommendation_shelf.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
@@ -115,6 +116,88 @@ Future<void> _revealFullWorkTools(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+    'Reading a physical table book can send its passage to the window without making a page',
+    (tester) async {
+      final store = DemoStore();
+      await tester.pumpWidget(WritingHumanApp(store: store));
+      await tester.pumpAndSettle();
+      await _room(tester);
+      var scene = tester.widget<CafeScene>(find.byType(CafeScene));
+      final c = scene.controller;
+      expect(c.visit(CafeTarget.shared, viaWalkways: true), isTrue);
+      await tester.pumpAndSettle();
+      expect(c.seat, CafeSeat.shared);
+      expect(
+        find.byKey(const ValueKey('cafe-reading-table-shelf')),
+        findsOneWidget,
+      );
+      final before = await store.load();
+      scene = tester.widget<CafeScene>(find.byType(CafeScene));
+      final book = c.world.readingTableBook('reading.book.0')!;
+      expect(scene.onItemActivated?.call('reading.book.0'), isTrue);
+      await _waitForRecommendedBook(tester);
+      expect(find.text(book.title), findsWidgets);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(c.seat, CafeSeat.shared);
+      final shelf = find.byKey(const ValueKey('cafe-reading-table-shelf'));
+      await tester.tap(shelf);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('cafe-recommended-seo-si')));
+      await _waitForRecommendedBook(tester);
+      await _revealFullWorkTools(tester);
+      await tester.tap(find.text('구절 긋기'));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      final button = find.text('창가에 펼치기');
+      expect(button, findsOneWidget);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(c.seat, CafeSeat.window);
+      final returned = tester.widget<CafeScene>(find.byType(CafeScene));
+      expect(returned.deskSource?.text, isNotEmpty);
+      expect((await store.load()).records.length, before.records.length);
+    },
+  );
+
+  testWidgets('Tea is only brought to the window after steeping and serving', (
+    tester,
+  ) async {
+    CafeTea? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            return TextButton(
+              onPressed: () async {
+                result = await Navigator.of(context).push(
+                  MaterialPageRoute<CafeTea>(
+                    builder: (_) => const CafeTeaCounter(),
+                  ),
+                );
+              },
+              child: const Text('차 선반'),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.tap(find.text('차 선반'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('숙보이차'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('윈난'), findsOneWidget);
+    expect(find.text('창가로 가져가기'), findsNothing);
+    for (final action in ['찻잎 넣기', '물 붓기', '잔에 따르기', '창가로 가져가기']) {
+      await tester.tap(find.text(action));
+      await tester.pumpAndSettle();
+    }
+    expect(result, CafeTea.puer);
+    expect(find.byType(CafeTeaCounter), findsNothing);
+  });
+
   testWidgets('Cafe spines fit upright titles at phone and large text sizes', (
     tester,
   ) async {
@@ -304,7 +387,7 @@ void main() {
       MaterialApp(
         home: CafeScreen(
           books: const [],
-          initialSeat: CafeSeat.quiet,
+          initialSeat: CafeSeat.shared,
           onSavedOriginals: (seat, _) async {
             openedFrom = seat;
           },
@@ -336,7 +419,7 @@ void main() {
     }
     await tester.tap(saved);
     await tester.pumpAndSettle();
-    expect(openedFrom, CafeSeat.quiet);
+    expect(openedFrom, CafeSeat.shared);
     await tester.tap(stand);
     await tester.pumpAndSettle();
     expect(group, findsNothing);
@@ -1137,6 +1220,8 @@ void main() {
       await goTo('cafe-seat-shared');
       expect(scene.seat, CafeSeat.shared);
       expect(scene.viewCamera, same(scene.camera));
+      await goTo('cafe-seat-window');
+      expect(scene.atWindowDesk, isTrue);
       await _begin(tester);
       expect(find.byKey(const ValueKey('cafe-focus-music')), findsOneWidget);
       expect((await store.load()).records.length, earlier.records.length);
@@ -1211,7 +1296,7 @@ void main() {
         tester.widget<CafeScene>(find.byType(CafeScene)).deskWriting,
         saved.text,
       );
-      expect(returned.seat, CafeSeat.shared);
+      expect(returned.seat, CafeSeat.window);
       expect(returned.viewCamera, same(returned.camera));
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
       await tester.pumpAndSettle();
@@ -1431,6 +1516,22 @@ void main() {
       final blue = find.byKey(const ValueKey('cafe-desk-pen-2'));
       await tester.ensureVisible(blue);
       await tester.tap(blue);
+      final paper = find.byKey(const ValueKey('cafe-pen-sample-paper'));
+      await tester.scrollUntilVisible(paper, 135);
+      await tester.ensureVisible(paper);
+      await tester.pumpAndSettle();
+      expect(find.text('가는 선이 또렷하게 남아요.'), findsOneWidget);
+      final sample = await tester.startGesture(tester.getCenter(paper));
+      await sample.moveBy(const Offset(28, 3));
+      await sample.moveBy(const Offset(32, 8));
+      await sample.up();
+      await tester.pump();
+      final erase = find.widgetWithText(TextButton, '지우기');
+      expect(tester.widget<TextButton>(erase).onPressed, isNotNull);
+      expect((await store.load()).records.length, before.records.length);
+      await tester.tap(erase);
+      await tester.pump();
+      expect(tester.widget<TextButton>(erase).onPressed, isNull);
       await tester.tap(find.byKey(const ValueKey('cafe-desk-pen-confirm')));
       await tester.pumpAndSettle();
       expect((await store.load()).style.penIndex, 2);

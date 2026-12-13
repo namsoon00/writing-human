@@ -1,11 +1,16 @@
 /// Local room state. It is deliberately separate from books and saved writing.
 enum CafeSeat {
   window('창가 자리', '창밖을 보며 천천히 써요.'),
-  shared('큰 책상', '넓은 책상에 책을 펼쳐요.'),
+  shared('작은 읽기 자리', '차를 마시며 책을 펼쳐요.'),
   quiet('안쪽 자리', '책장 곁에서 차분히 써요.'),
   windowMiddle('가운데 창가', '정원 가까이 책을 펼쳐요.'),
   windowRear('안쪽 창가', '조용한 창가에서 써요.'),
   garden('뜰의 책상', '나무와 연못 곁에서 천천히 써요.');
+
+  CafeSeat get availableSeat => switch (this) {
+    quiet || windowMiddle || windowRear => window,
+    _ => this,
+  };
 
   const CafeSeat(this.label, this.description);
   final String label, description;
@@ -14,11 +19,12 @@ enum CafeSeat {
 /// Real objects in the room, shared by ray picking and accessible exploration.
 enum CafeTarget {
   window('창가 자리', '앉기'),
-  shared('큰 책상', '앉기'),
+  shared('작은 읽기 자리', '책 읽기'),
   quiet('안쪽 자리', '앉기'),
   bookshelf('나의 책장', '펼칠 책 고르기'),
   recommendations('추천 서가', '책 펼쳐 읽기'),
   stationery('펜과 노트', '쓰기 도구 살펴보기'),
+  brew('차 선반', '차 우리기'),
   windowMiddle('가운데 창가', '앉기'),
   windowRear('안쪽 창가', '앉기'),
   courtyard('고요한 뜰', '뜰로 걷기'),

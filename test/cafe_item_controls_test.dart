@@ -430,7 +430,7 @@ void main() {
       expect(tapped.last, id);
     }
 
-    await checkEdge('frame.entry.botanical', const CafePoint(.72, 1.62, 2.0));
+    await checkEdge('frame.entry.botanical', const CafePoint(-1.65, 1.62, 2.1));
     controller.inCourtyard = true;
     await checkEdge('lamp.yard.pond', const CafePoint(.05, 1.62, .7));
     await checkEdge(CafeWorld.stonePagodaId, const CafePoint(1, 1.62, -9.45));

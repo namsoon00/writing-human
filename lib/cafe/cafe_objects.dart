@@ -303,7 +303,7 @@ extension CafePersonalObjects on CafeWorld {
   }
 
   CafeCamera seatedCamera(CafeSeat s, {String? chairId}) {
-    final chair = objects[chairId];
+    final chair = objects[chairId ?? defaultChairId(s)];
     if (chair?.type == CafeItemType.chair) {
       return CafeCamera(
         position: chair!.pivot + const CafePoint(0, 1.18, 0),
@@ -314,8 +314,6 @@ extension CafePersonalObjects on CafeWorld {
     }
     final base = CafeCamera.seated(s), t = CafeTarget.forSeat(s);
     final id = _group(t);
-    final defaultChair = id == 'shared' ? null : objects['$id.chair'];
-    if (defaultChair != null) return seatedCamera(s, chairId: defaultChair.id);
     return CafeCamera(
       position: _targetPoint(base.position, t),
       yaw: base.yaw + space.pose(id ?? '').turn,
@@ -459,13 +457,14 @@ extension CafePersonalObjects on CafeWorld {
     )) {
       final b = obj.footprint;
       if (b == null || !_itemChanged(obj.id)) continue;
-      if (b.left < -4.12 ||
-          b.right > 4.12 ||
-          b.top < -4.72 ||
-          b.bottom > 4.72) {
+      if (b.left < walkBounds.left ||
+          b.right > walkBounds.right ||
+          b.top < walkBounds.top ||
+          b.bottom > walkBounds.bottom) {
         return 'boundary';
       }
-      if (b.overlaps(const Rect.fromLTWH(-4.35, -2.1, 1.8, 4.2))) {
+      if (b.overlaps(const Rect.fromLTRB(-4.35, -2.1, -3.94, 2.1)) ||
+          b.overlaps(const Rect.fromLTRB(-3.94, -.75, .65, .75))) {
         return 'door';
       }
       final owned = objects.values

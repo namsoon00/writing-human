@@ -25,6 +25,7 @@ Future<CafeBookChoice?> openCafeRecommendedBook(
   CatalogTranscription? onSavePassage,
   ValueChanged<CafeReadingVisit?>? onReading,
   bool? preferOriginal,
+  bool forWindow = false,
   LibraryController? shelfLibrary,
 }) async {
   final standard = book.edition;
@@ -87,7 +88,10 @@ Future<CafeBookChoice?> openCafeRecommendedBook(
           shelf: shelf,
           cafeCover: book.cover,
           backLabel: backLabel,
-          collectLabel: onSavePassage == null ? '책상에 펼치기' : '원문 담기',
+          collectLabel: onSavePassage == null
+              ? (forWindow ? '창가에 펼치기' : '책상에 펼치기')
+              : '원문 담기',
+          placeOnDeskLabel: forWindow ? '창가에 펼치기' : '책상에 펼치기',
           onCollect:
               onSavePassage ??
               (text, citation) => openAtDesk(text, citation, write: false),
@@ -126,6 +130,7 @@ Future<CafeBookChoice?> openCafeRecommendedBook(
 Future<CafeBookChoice?> showCafeRecommendationShelf(
   BuildContext context, {
   required CafeRecommendedBook dailyBook,
+  bool forWindow = false,
   CatalogTranscription? onSavePassage,
   ValueChanged<CafeReadingVisit?>? onReading,
   LibraryController? shelfLibrary,
@@ -133,6 +138,7 @@ Future<CafeBookChoice?> showCafeRecommendationShelf(
   final route = cafeReadingRoute<CafeBookChoice>(
     (_) => _CafeRecommendationShelf(
       dailyBook: dailyBook,
+      forWindow: forWindow,
       onSavePassage: onSavePassage,
       onReading: onReading,
       shelfLibrary: shelfLibrary,
@@ -147,12 +153,14 @@ Future<CafeBookChoice?> showCafeRecommendationShelf(
 class _CafeRecommendationShelf extends StatefulWidget {
   const _CafeRecommendationShelf({
     required this.dailyBook,
+    required this.forWindow,
     this.onSavePassage,
     this.onReading,
     this.shelfLibrary,
   });
 
   final CafeRecommendedBook dailyBook;
+  final bool forWindow;
   final CatalogTranscription? onSavePassage;
   final ValueChanged<CafeReadingVisit?>? onReading;
   final LibraryController? shelfLibrary;
@@ -177,6 +185,7 @@ class _CafeRecommendationShelfState extends State<_CafeRecommendationShelf> {
         context,
         book,
         backLabel: '추천 서가',
+        forWindow: widget.forWindow,
         onSavePassage: widget.onSavePassage,
         onReading: widget.onReading,
         shelfLibrary: widget.shelfLibrary,

@@ -66,180 +66,39 @@ extension _CafeInterior on CafeWorld {
     }
   }
 
-  // All additions stay inside existing furniture or within the wall reveal.
-  // Furniture collision bounds and every approach point remain unchanged.
-  void _interiorDetails() {
-    _target = null;
-    _wallFinishes();
-    _counterDetails();
-    _entranceDetails();
-
-    // Window hardware, recessed seals and a narrow rail above the glazing.
-    for (final z in [-3.35, 3.35]) {
-      box(-4.185, 1.37, z + .07, .025, .14, .018, CafeWorld.brass);
-      box(-4.17, 1.43, z + .105, .025, .025, .08, CafeWorld.brass);
-      box(-4.31, 2.90, z, .15, .07, 2.26, CafeWorld.dark, wood: true);
-      box(-4.15, .595, z, .20, .014, 2.14, const Color(0xff765d42));
+  void _compactWallFinishes() {
+    const left = CafeLayout.gardenWall, right = CafeLayout.shelfWall;
+    const span = CafeLayout.halfSpan;
+    const mid = (left + right) / 2, length = right - left - .03;
+    for (final x in [left + .025, right - .025]) {
+      box(x, 2.905, 0, .035, .028, span * 2 - .04, const Color(0xffb5a48b));
     }
-    // Each low stack belongs to a shelf slot, with the same parent selection
-    // and support rules as the upright volumes.
-    for (final z in [-2.25, .3]) {
-      for (var row = 0; row < 3; row++) {
-        final y = .64 + row * .55, id = 'shelf.stack.${z}_$row';
-        _target = z < 0 ? CafeTarget.recommendations : CafeTarget.bookshelf;
-        _object(
-          id,
-          '${z < 0 ? '추천 서가' : '책장'} ${row + 1}단의 포개 둔 책',
-          CafeObjectKind.prop,
-          CafePoint(3.85, y + .03, z + .78),
-          () {
-            for (var book = 0; book < 3; book++) {
-              box(
-                3.85,
-                y + .065 + book * .035,
-                z + .78,
-                .24,
-                .029,
-                .16,
-                [
-                  CafeWorld.cream,
-                  const Color(0xff9c715b),
-                  CafeWorld.sage,
-                ][(book + space.finish(id, fallback: 1) + 1) % 3],
-              );
-              box(
-                3.718,
-                y + .065 + book * .035,
-                z + .78,
-                .006,
-                .016,
-                .13,
-                CafeWorld.cream,
-              );
-            }
-          },
-          support: Rect.fromLTWH(3.71, z - 1.08, .43, 2.16),
-          footprint: Rect.fromCenter(
-            center: Offset(3.85, z + .78),
-            width: .26,
-            height: .16,
-          ),
-          type: CafeItemType.stack,
-          defaultFinish: 1,
-        );
+    for (final z in [-span + .025, span - .025]) {
+      box(mid, 2.905, z, length, .028, .035, const Color(0xffb5a48b));
+      box(mid, .46, z, length, .87, .045, CafeWorld.dark, wood: true);
+      box(mid, .92, z, length, .058, .085, CafeWorld.oak, wood: true);
+      for (var i = 0; i < 10; i++) {
+        final x = left + .29 + i * .55;
+        final face = z + (z < 0 ? .032 : -.032);
+        box(x, .45, face, .024, .66, .022, CafeWorld.oak, wood: true);
       }
     }
-    _target = null;
-    // Bench seat seams and a piped cushion, below the private bookshelf.
-    for (final z in [-.29, .29, .88]) {
-      box(3.86, .558, z, .59, .018, .012, const Color(0xff747b61));
+    for (final z in [-CafeLayout.sideWindow, CafeLayout.sideWindow]) {
+      box(
+        left + .11,
+        .36,
+        z,
+        .05,
+        .33,
+        1.42,
+        CafeWorld.wall,
+        surface: CafeSurface.plaster,
+      );
+      box(left + .14, .53, z, .07, .023, 1.44, CafeWorld.oak, wood: true);
+      box(left + .14, .18, z, .07, .023, 1.44, CafeWorld.dark, wood: true);
     }
-    box(3.81, .58, .85, .37, .07, .45, const Color(0xffb5a586));
-  }
-
-  void _wallFinishes() {
-    // A recessed perimeter joint lets ceiling and plaster read separately.
-    for (final x in [-4.375, 4.375]) {
-      box(x, 2.905, 0, .035, .028, 9.96, const Color(0xffb5a48b));
-      if (x > 0) {
-        box(x, .173, 0, .04, .012, 9.96, const Color(0xff9a7955));
-      } else {
-        for (final z in [-3.35, 3.35]) {
-          box(x, .173, z, .04, .012, 2.1, const Color(0xff9a7955));
-        }
-      }
-    }
-    for (final z in [-4.975, 4.975]) {
-      box(0, 2.905, z, 8.75, .028, .035, const Color(0xffb5a48b));
-    }
-    // Inset panels below the glazing: real shadow gaps and oak rails at the
-    // junctions, rather than a single flat strip painted the same wall colour.
-    for (final z in [-3.35, 3.35]) {
-      for (final dz in [-.53, .53]) {
-        box(
-          -4.32,
-          .36,
-          z + dz,
-          .05,
-          .32,
-          .96,
-          CafeWorld.wall,
-          surface: CafeSurface.plaster,
-        );
-        box(-4.27, .535, z + dz, .045, .022, 1.0, CafeWorld.oak, wood: true);
-        box(-4.27, .185, z + dz, .045, .022, 1.0, CafeWorld.dark, wood: true);
-      }
-    }
-    // The entrance wall has solid walnut wainscot rather than an empty plane.
-    for (final x in [-2.82, 2.82]) {
-      box(x, .46, 4.94, 2.98, .90, .07, CafeWorld.dark, wood: true);
-      box(x, .94, 4.90, 3.05, .065, .12, CafeWorld.oak, wood: true);
-      for (var i = 0; i < 5; i++) {
-        final xx = x - 1.19 + i * .595;
-        box(xx, .46, 4.893, .51, .68, .022, CafeWorld.dark, wood: true);
-        box(xx, .80, 4.874, .51, .018, .014, CafeWorld.oak, wood: true);
-        box(xx, .12, 4.874, .51, .018, .014, CafeWorld.oak, wood: true);
-      }
-    }
-    _framedPrint(-2.83, 1.94, 4.84, .69, .91, 0, front: false);
-    _framedPrint(-1.78, 1.94, 4.84, .59, .79, 2, front: false);
-    _framedPrint(2.44, 1.97, 4.84, .96, 1.04, 1, front: false);
-    _framedPrint(
-      .72,
-      1.76,
-      4.84,
-      .48,
-      .64,
-      0,
-      front: false,
-      itemId: 'frame.entry.botanical',
-      label: '풀잎 액자',
-    );
-    _sconce(-3.72, 2.06, 4.83, front: false);
-    _sconce(3.61, 2.06, 4.83, front: false);
-    // A tile splashback gives the coffee counter its own material and scale.
-    for (var i = 0; i < 16; i++) {
-      for (var j = 0; j < 3; j++) {
-        box(
-          -.53 + i * .196,
-          1.15 + j * .156,
-          -4.953,
-          .19,
-          .15,
-          .023,
-          j.isEven ? const Color(0xffa7aa91) : const Color(0xffb5b79f),
-        );
-      }
-    }
-    box(.94, 1.04, -4.91, 3.18, .035, .10, CafeWorld.cream);
-    // Sign frame, its real wall stand-off and two warm picture lights.
-    for (final x in [-.29, 1.69]) {
-      box(x, 2.235, -4.904, .035, .90, .055, CafeWorld.dark, wood: true);
-    }
-    for (final y in [1.795, 2.675]) {
-      box(.70, y, -4.904, 2.02, .035, .055, CafeWorld.dark, wood: true);
-    }
-    for (final x in [-.08, 1.48]) {
-      box(x, 2.78, -4.84, .035, .045, .19, CafeWorld.brass);
-      box(x, 2.76, -4.72, .28, .035, .055, CafeWorld.brass);
-      box(x, 2.742, -4.72, .23, .004, .04, const Color(0xffffe5b8));
-    }
-    _sconce(-3.60, 1.91, -4.86);
-    // Switch/outlet plates have separate sockets and screws, not wall stickers.
-    for (final x in [-3.42, 2.23]) {
-      box(x, .39, -4.91, .14, .085, .022, const Color(0xffd5cbb6));
-      for (final dx in [-.03, .03]) {
-        box(x + dx, .39, -4.895, .014, .027, .005, CafeWorld.dark);
-      }
-    }
-    box(.98, 1.20, 4.88, .085, .13, .03, CafeWorld.cream);
-    box(.98, 1.20, 4.858, .041, .068, .012, const Color(0xffc4b79e));
-    // Soft contact shading along wall feet; no global dark overlay.
-    for (final x in [-4.25, 4.25]) {
-      shadow(x, 0, .22, 4.95, strength: .15);
-    }
-    shadow(0, -4.88, 4.35, .22, strength: .16);
-    shadow(0, 4.88, 4.35, .22, strength: .16);
+    _sconce(-1.68, 1.98, -span + .10);
+    _sconce(-2.14, 2.03, span - .10, front: false);
   }
 
   void _framedPrint(
@@ -471,7 +330,7 @@ extension _CafeInterior on CafeWorld {
           CafePoint(
             x + math.cos(a) * .38 * radius,
             y + .17 + math.sin(a) * .56 * radius,
-            front ? -4.992 : 4.992,
+            z + (front ? -.080 : .080),
           ),
         );
       }
@@ -483,201 +342,6 @@ extension _CafeInterior on CafeWorld {
           layer: 1,
           doubleSided: true,
         ),
-      );
-    }
-  }
-
-  void _counterDetails() {
-    const metal = Color(0xffaaa79a), ink = Color(0xff333934);
-    const counter = Rect.fromLTWH(-.65, -4.89, 3.2, .86);
-    void item(
-      String id,
-      String label,
-      CafePoint pivot,
-      double w,
-      double d,
-      void Function() build, {
-      Rect support = counter,
-      CafeItemType type = CafeItemType.fixture,
-    }) {
-      _object(
-        id,
-        label,
-        CafeObjectKind.prop,
-        pivot,
-        build,
-        support: support,
-        footprint: Rect.fromCenter(
-          center: Offset(pivot.x, pivot.z),
-          width: w,
-          height: d,
-        ),
-        type: type,
-      );
-    }
-
-    _vaseItem(
-      'counter.branch.vase',
-      '카운터 도자기 화병',
-      -.38,
-      1.05,
-      -4.67,
-      support: counter,
-      defaultFinish: 1,
-    );
-    item(
-      'counter.machine',
-      '에스프레소 머신',
-      const CafePoint(1.05, 1.05, -4.44),
-      .85,
-      .66,
-      () {
-        box(1.05, 1.29, -4.52, .75, .45, .40, ink);
-        box(1.05, 1.26, -4.29, .67, .23, .04, metal);
-        box(1.05, 1.075, -4.36, .79, .035, .43, metal);
-        box(1.05, 1.26, -4.301, .64, .19, .015, ink);
-        for (final x in [.84, 1.22]) {
-          box(x, 1.27, -4.26, .09, .045, .09, metal);
-          box(x + .065, 1.24, -4.21, .18, .018, .025, CafeWorld.dark);
-        }
-        for (var i = 0; i < 12; i++) {
-          box(.70 + i * .061, 1.098, -4.19, .007, .003, .15, ink);
-        }
-        box(1.39, 1.23, -4.25, .012, .19, .012, metal);
-        box(1.42, 1.145, -4.25, .07, .012, .012, metal);
-        const tray = Rect.fromLTWH(.66, -4.72, .78, .43);
-        for (var i = 0; i < 3; i++) {
-          _cupItem(
-            'counter.machine.cup.$i',
-            '머신 위 ${i + 1}번째 잔',
-            .87 + i * .22,
-            1.515,
-            -4.55,
-            radius: .035,
-            filled: false,
-            support: tray,
-          );
-        }
-        for (var i = 0; i < 2; i++) {
-          _cupItem(
-            'counter.machine.serving.$i',
-            '추출 잔 ${i + 1}',
-            .84 + i * .38,
-            1.096,
-            -4.25,
-            radius: .032,
-            filled: false,
-            support: const Rect.fromLTWH(.66, -4.45, .78, .32),
-          );
-        }
-      },
-    );
-    item(
-      'counter.grinder',
-      '커피 그라인더',
-      const CafePoint(1.95, 1.05, -4.48),
-      .26,
-      .32,
-      () {
-        cylinder(1.95, 1.21, -4.5, .09, .32, CafeWorld.dark, sides: 20);
-        cylinder(
-          1.95,
-          1.425,
-          -4.5,
-          .11,
-          .15,
-          const Color(0xff77694f),
-          sides: 20,
-          topRadius: .085,
-        );
-        cylinder(1.95, 1.505, -4.5, .09, .018, ink, sides: 20);
-        box(1.95, 1.22, -4.36, .045, .15, .06, metal);
-      },
-    );
-    item(
-      'counter.linen',
-      '접어 둔 리넨',
-      const CafePoint(-.33, 1.05, -4.37),
-      .31,
-      .24,
-      () {
-        box(
-          -.33,
-          1.061,
-          -4.37,
-          .31,
-          .013,
-          .24,
-          [
-            const Color(0xffb0a58c),
-            const Color(0xffaa7c62),
-            CafeWorld.sage,
-          ][space.finish('counter.linen')],
-          surface: CafeSurface.cord,
-        );
-        for (var i = 0; i < 3; i++) {
-          cylinder(
-            -.28,
-            1.075 + i * .014,
-            -4.38,
-            .079,
-            .012,
-            CafeWorld.cream,
-            sides: 24,
-          );
-        }
-      },
-      type: CafeItemType.cloth,
-    );
-    item(
-      'counter.carafe',
-      '물병',
-      const CafePoint(2.25, 1.05, -4.61),
-      .16,
-      .16,
-      () {
-        _turned(2.25, -4.61, [
-          (1.06, .05),
-          (1.13, .057),
-          (1.28, .057),
-          (1.32, .035),
-          (1.35, .035),
-        ], const Color(0xffadb9a7));
-        cylinder(2.25, 1.35, -4.61, .039, .012, CafeWorld.dark, sides: 20);
-      },
-    );
-    item(
-      'counter.menus',
-      '카운터의 작은 책',
-      const CafePoint(2.28, 1.05, -4.21),
-      .25,
-      .20,
-      () {
-        for (var i = 0; i < 3; i++) {
-          box(
-            2.28,
-            1.063 + i * .009,
-            -4.21,
-            .25,
-            .007,
-            .20,
-            [CafeWorld.cream, const Color(0xffb18a70), CafeWorld.sage][space
-                .finish('counter.menus')],
-          );
-        }
-      },
-      type: CafeItemType.stack,
-    );
-    for (var i = 0; i < 4; i++) {
-      _cupItem(
-        'counter.cup.$i',
-        '카운터 ${i + 1}번째 잔',
-        .0 + i * .15,
-        1.054,
-        -4.45,
-        radius: .040,
-        filled: false,
-        support: counter,
       );
     }
   }
@@ -892,64 +556,4 @@ extension _CafeInterior on CafeWorld {
     );
     box(x - .085, y + .007, z, .027, .002, .012, CafeWorld.brass);
   }
-
-  void _sharedDetails() {
-    _target = CafeTarget.shared;
-    _object(
-      'shared.stack',
-      '큰 책상의 책 두 권',
-      CafeObjectKind.prop,
-      const CafePoint(.21, .754, -1.00),
-      () {
-        for (var i = 0; i < 2; i++) {
-          box(
-            .21,
-            .769 + i * .032,
-            -1.00,
-            .31,
-            .026,
-            .22,
-            [
-              CafeWorld.cream,
-              const Color(0xffae8166),
-              CafeWorld.sage,
-            ][(space.finish('shared.stack', fallback: 1) + 1 - i) % 3],
-          );
-          box(.21, .767 + i * .032, -.881, .275, .016, .004, CafeWorld.cream);
-        }
-        box(.29, .799, -.86, .017, .002, .08, CafeWorld.brass);
-      },
-      support: CafeWorld.tableBounds(CafeSeat.shared).deflate(.015),
-      footprint: const Rect.fromLTWH(.055, -1.11, .31, .22),
-      type: CafeItemType.stack,
-      defaultFinish: 1,
-    );
-    _object(
-      'shared.runner',
-      '큰 책상의 리넨',
-      CafeObjectKind.prop,
-      const CafePoint(0, .754, -.30),
-      () {
-        for (var i = 0; i < 9; i++) {
-          quad(
-            CafePoint(-.16, .754, -.53 + i * .052),
-            CafePoint(.16, .754, -.53 + i * .052),
-            CafePoint(.16, .754, -.48 + i * .052),
-            CafePoint(-.16, .754, -.48 + i * .052),
-            [
-              const Color(0xffc5b89b),
-              const Color(0xffaa7c62),
-              CafeWorld.sage,
-            ][space.finish('shared.runner')],
-            surface: CafeSurface.cord,
-          );
-        }
-      },
-      support: CafeWorld.tableBounds(CafeSeat.shared).deflate(.015),
-      footprint: const Rect.fromLTWH(-.16, -.53, .32, .47),
-      type: CafeItemType.cloth,
-    );
-  }
-
-  void _entranceDetails() => _clearEntrance();
 }

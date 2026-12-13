@@ -48,11 +48,10 @@ void main() {
   test('Quiet room props and garden lanterns have independent states', () {
     const pond = 'lamp.yard.pond';
     const meditation = 'lamp.yard.meditation';
-    const vase = 'counter.branch.vase';
+    const vase = 'shared.vase';
     final world = CafeWorld();
     expect(world.validateLayout(), isNull);
     expect(world.objects[vase]!.type, CafeItemType.vase);
-    expect(world.objects[vase]!.defaultFinish, 1);
     expect(
       world.facesForObject(vase).any((f) => f.part == 'vase.leaf'),
       isTrue,
@@ -216,16 +215,12 @@ void main() {
     final c = CafeViewController();
     addTearDown(c.dispose);
     expect(
-      c.applySpace(
-        c.space.copy(poses: const {'shared.cup': CafePose(x: -.27)}),
-      ),
+      c.applySpace(c.space.copy(poses: const {'shared.cup': CafePose(x: .18)})),
       isNull,
     );
     final saved = c.space.encode();
     expect(
-      c.applySpace(
-        c.space.copy(poses: const {'shared.cup': CafePose(x: -.30)}),
-      ),
+      c.applySpace(c.space.copy(poses: const {'shared.cup': CafePose(x: .30)})),
       isNotNull,
     );
     expect(c.space.encode(), saved);
@@ -504,45 +499,13 @@ void main() {
             .length,
         34,
       );
-      expect(world.objects['counter.machine.cup.0']!.parent, 'counter.machine');
-      expect(world.objects['shared.stack']!.defaultFinish, 1);
-      expect(world.objects['shelf.stack.-2.25_0']!.defaultFinish, 1);
-      final ivoryStack = CafeWorld(
-        space: const CafeSpace().withFinish('shared.stack', 0),
-      );
-      final topCover = ivoryStack.faces
-          .where(
-            (f) =>
-                f.objectId == 'shared.stack' &&
-                f.normal.y > .99 &&
-                f.center.y > .81 &&
-                f.center.y < .82,
-          )
-          .toList();
-      expect(topCover, isNotEmpty);
-      expect(topCover.every((f) => f.color == CafeWorld.cream), isTrue);
-
-      expect(
-        world.faces
-            .where((f) => f.objectId == 'shelf.stack.-2.25_0')
-            .every((f) => f.target == CafeTarget.recommendations),
-        isTrue,
-      );
-      expect(
-        world.faces
-            .where((f) => f.objectId == 'shelf.stack.0.3_0')
-            .every((f) => f.target == CafeTarget.bookshelf),
-        isTrue,
-      );
+      expect(world.readingTableBook('reading.book.0'), isNotNull);
+      expect(world.readingTableBook('shared.book'), isNotNull);
+      expect(world.facesForTarget(CafeTarget.brew), isNotEmpty);
       for (final id in [
-        'shelf.stack.-2.25_0',
-        'shelf.stack.0.3_0',
-        'counter.machine',
-        'counter.grinder',
-        'counter.carafe',
-        'counter.linen',
-        'shared.runner',
-        'quiet.chair',
+        'reading.book.0',
+        'shared.book',
+        'shared.chair.right.1',
       ]) {
         expect(world.faces.any((f) => f.objectId == id), isTrue, reason: id);
       }

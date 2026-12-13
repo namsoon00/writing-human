@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
 import 'package:writing_human/cafe/cafe_body.dart';
+import 'package:writing_human/cafe/cafe_layout.dart';
 import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_view_controller.dart';
 import 'package:writing_human/cafe/cafe_walk.dart';
@@ -14,6 +15,43 @@ import 'package:writing_human/ui/cafe_scene.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
 
 void main() {
+  test(
+    'Compact cafe keeps the middle route and both reading chairs accessible',
+    () {
+      final c = CafeViewController();
+      addTearDown(c.dispose);
+      final w = c.world;
+      expect(CafeLayout.shelfWall - CafeLayout.gardenWall, closeTo(5.6, .001));
+      expect(CafeLayout.halfSpan * 2, 7.8);
+      for (final lane in [-.75, 0.0, .75]) {
+        expect(
+          w.clearSegment(
+            CafePoint(.37, 1.62, lane),
+            CafePoint(-4.05, 1.62, lane),
+          ),
+          isTrue,
+        );
+      }
+      expect(w.canStand(w.targetApproach(CafeTarget.brew)), isTrue);
+      expect(w.targets, isNot(contains(CafeTarget.quiet)));
+      expect(
+        w.objects.values.where((item) => item.seat == CafeSeat.shared),
+        hasLength(2),
+      );
+      for (final id in ['shared.chair.right.1', 'shared.chair.right.2']) {
+        expect(c.visitChair(id), isTrue, reason: id);
+        c.updateCamera(c.destination!);
+        c.finishTravel();
+        expect(c.activeChairId, id);
+        expect(c.seat, CafeSeat.shared);
+        expect(c.visit(CafeTarget.window, viaWalkways: true), isTrue);
+        c.updateCamera(c.destination!);
+        c.finishTravel();
+        expect(c.seat, CafeSeat.window);
+      }
+    },
+  );
+
   test('Guided journeys stay close to the yard paths and reach the target', () {
     final world = CafeWorld().linkedWorld;
     final start = CafeCamera.courtyardEntrance.position;
@@ -141,8 +179,8 @@ void main() {
 
   test('A new heading rounds into the route without an interruption', () {
     final world = CafeWorld();
-    const start = CafeCamera(position: CafePoint(2.8, 1.62, 2.8));
-    const goal = CafeCamera(position: CafePoint(2.8, 1.62, 1.8));
+    const start = CafeCamera(position: CafePoint(-.25, 1.62, 1.2));
+    const goal = CafeCamera(position: CafePoint(-.25, 1.62, .2));
     const velocity = CafePoint(-.38, 0, 0);
     final route = cafeWalkRoute([start, goal], world, velocity: velocity);
     final walking = CafeWalkJourney(
@@ -340,9 +378,8 @@ void main() {
     final w = c.world;
     for (final id in [
       'desk.window.chair',
-      'desk.windowMiddle.chair',
-      'quiet.chair',
       'shared.chair.right.1',
+      'shared.chair.right.2',
     ]) {
       final chair = w.objects[id]!;
       expect(c.visitChair(id), isTrue, reason: id);
@@ -386,29 +423,29 @@ void main() {
   test('Retargeting or cancelling a seat walk uses the current position', () {
     final c = CafeViewController();
     addTearDown(c.dispose);
-    c.visit(CafeTarget.quiet);
+    c.visit(CafeTarget.window);
     c.advanceCamera(
-      const CafeCamera(position: CafePoint(1.6, 1.62, 2.6)),
+      const CafeCamera(position: CafePoint(-.70, 1.62, 1.6)),
       dt: .1,
       walking: true,
     );
     final current = c.camera.position;
     expect(c.seat, isNull);
-    expect(c.walkTo(const CafePoint(2.1, 0, 1.8)), isTrue);
+    expect(c.walkTo(const CafePoint(-.30, 0, .8)), isTrue);
     expect(c.world.clearSegment(current, c.journey.first.position), isTrue);
     c.look(.01, 0);
     expect((c.camera.position - current).length, lessThan(1e-9));
     expect(c.seat, isNull);
     expect(c.arrival, isNull);
     expect(c.walkSpeed, 0);
-    expect(c.walkTo(const CafePoint(2.3, 0, 2)), isTrue);
+    expect(c.walkTo(const CafePoint(-.40, 0, 1.2)), isTrue);
   });
 
   test('The last side step faces the desk before the avatar lowers', () {
     for (final id in [
       'desk.window.chair',
-      'quiet.chair',
       'shared.chair.right.1',
+      'shared.chair.right.2',
     ]) {
       final c = CafeViewController();
       addTearDown(c.dispose);
@@ -478,7 +515,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       final c = tester.widget<CafeScene>(find.byType(CafeScene)).controller;
-      c.updateCamera(const CafeCamera(position: CafePoint(2.8, 1.62, 2.8)));
+      c.updateCamera(const CafeCamera(position: CafePoint(-.25, 1.62, 1.2)));
       await tester.pump();
       expect(
         find.byKey(const ValueKey('cafe-toggle-perspective')),
@@ -487,15 +524,25 @@ void main() {
       expect(find.byTooltip('3인칭으로 보기'), findsNothing);
       expect(find.byTooltip('1인칭으로 보기'), findsNothing);
       expect(writes, 0);
-      // Rendering and floor picking both use the same following camera.
+      // Pick a visible point on the shorter room's floor, away from its walls.
       final surface = find.byKey(const ValueKey('cafe-third-person-view'));
       final rect = tester.getRect(surface);
-      final destination = CafeRenderer.project(
-        const CafePoint(2.8, 0, -.2),
-        c.viewCamera,
-        rect.size,
-      )!;
-      expect((Offset.zero & rect.size).contains(destination), isTrue);
+      final destination =
+          [
+            for (final y in [.75, .65, .55])
+              for (final x in [.5, .4, .6])
+                Offset(rect.width * x, rect.height * y),
+          ].firstWhere((point) {
+            final hit = CafeRenderer.pick(
+              point,
+              c.viewCamera,
+              rect.size,
+              c.world,
+            );
+            return hit?.floor == true &&
+                c.world.canStand(hit!.position) &&
+                (hit.position - c.camera.position).length > .4;
+          });
       final floorHit = CafeRenderer.pick(
         destination,
         c.viewCamera,

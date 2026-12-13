@@ -20,7 +20,7 @@ bool get cafeReducedDetail =>
 
 class CafeViewController extends ChangeNotifier {
   CafeViewController({
-    this.seat,
+    CafeSeat? seat,
     this.focusWindowDesk = false,
     this.deskBookmark = false,
     this.reducedDetail = false,
@@ -28,7 +28,10 @@ class CafeViewController extends ChangeNotifier {
     CafeSpace space = const CafeSpace(),
     CafeSeason season = CafeSeason.summer,
     int? dailyBookIndex,
-  }) : camera = seat == null ? CafeCamera.entrance : CafeCamera.seated(seat),
+  }) : seat = seat?.availableSeat,
+       camera = seat == null
+           ? CafeCamera.entrance
+           : CafeCamera.seated(seat.availableSeat),
        inCourtyard = seat == CafeSeat.garden,
        _space = space,
        _cafe = CafeWorld(
@@ -41,8 +44,8 @@ class CafeViewController extends ChangeNotifier {
        ) {
     bodyYaw = camera.yaw;
     teaFilled = space.gardenTea;
-    if (seat != null) {
-      camera = world.seatedCamera(seat!, chairId: activeChairId);
+    if (this.seat case final selected?) {
+      camera = world.seatedCamera(selected, chairId: activeChairId);
     }
     bodyYaw = camera.yaw;
   }
@@ -750,6 +753,9 @@ class CafeViewController extends ChangeNotifier {
     if (using || heldId != null || target.inCourtyard != inCourtyard) {
       return false;
     }
+    if (target.seat case final seat?) {
+      target = CafeTarget.forSeat(seat.availableSeat);
+    }
     final next = target.seat;
     final chair = chairId ?? (next == null ? null : world.defaultChairId(next));
     final exit = _seatExit();
@@ -910,7 +916,7 @@ class CafeViewController extends ChangeNotifier {
 
   bool restoreCheckpoint(CafeCheckpoint checkpoint) {
     final room = checkpoint.courtyard ? _courtyard : _cafe;
-    final selected = checkpoint.seat;
+    final selected = checkpoint.seat?.availableSeat;
     final rest = checkpoint.courtyard ? checkpoint.rest : null;
     final chair = checkpoint.chair;
     CafeCamera? placed;
@@ -944,8 +950,8 @@ class CafeViewController extends ChangeNotifier {
         position:
             placed?.position ??
             CafePoint(saved.position.x, 1.62, saved.position.z),
-        yaw: saved.yaw,
-        pitch: saved.pitch,
+        yaw: selected == checkpoint.seat ? saved.yaw : placed!.yaw,
+        pitch: selected == checkpoint.seat ? saved.pitch : placed!.pitch,
         lens: saved.lens,
       ),
       _benchFor(rest),

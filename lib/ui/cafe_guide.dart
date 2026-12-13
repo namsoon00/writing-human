@@ -60,6 +60,8 @@ class _CafeGuideState extends State<CafeGuide> {
     CafeTarget.trail,
     widget.resumeTrail ? '산책 이어가기' : '황토길 산책',
   );
+  static const _brewing = CafeGuideAction(CafeTarget.brew, '차 우리기');
+  static const _readingSeat = CafeGuideAction(CafeTarget.shared, '작은 읽기 자리');
   static const _writing = CafeGuideAction(CafeTarget.window, '창가에서 쓰기');
   static const _pond = CafeGuideAction(CafeTarget.pond, '연못 바라보기');
   static const _meditation = CafeGuideAction(CafeTarget.meditation, '명상 자리');
@@ -162,6 +164,8 @@ class _CafeGuideState extends State<CafeGuide> {
     const featured = {
       CafeTarget.recommendations,
       CafeTarget.window,
+      CafeTarget.brew,
+      CafeTarget.shared,
       CafeTarget.trail,
       CafeTarget.pond,
       CafeTarget.meditation,
@@ -169,6 +173,7 @@ class _CafeGuideState extends State<CafeGuide> {
     return [
       for (final target in CafeTarget.values)
         if (target.inCourtyard == _yard &&
+            target.seat?.availableSeat == target.seat &&
             !featured.contains(target) &&
             (currentRoom ||
                 (target != CafeTarget.courtyard &&
@@ -287,8 +292,10 @@ class _CafeGuideState extends State<CafeGuide> {
                       );
                     },
                   ),
-                  if (!_yard && widget.reading.isNotEmpty)
-                    _group('책 펼치기', [
+                  if (!_yard)
+                    _group('책과 차', [
+                      _chip(_readingSeat),
+                      _chip(_brewing),
                       for (final action in widget.reading) _chip(action),
                     ]),
                   if (nearby.isNotEmpty)

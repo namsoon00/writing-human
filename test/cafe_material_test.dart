@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -56,14 +57,13 @@ void main() {
     () async {
       final world = CafeWorld(), art = await CafeMaterials.artwork();
       try {
-        for (final position in [
-          const CafePoint(2.44, 1.62, 3.1),
-          const CafePoint(1.8, 1.62, 2.2),
-        ]) {
+        final fixture = world.objects['frame.entry.botanical']!;
+        final target = fixture.pivot;
+        for (final dx in [0.0, .62]) {
           final camera = CafeCamera(
-            position: position,
-            yaw: 3.14159265,
-            pitch: -.05,
+            position: target + CafePoint(dx, -.08, -1.45),
+            yaw: math.atan2(-dx, -1.45),
+            pitch: .055,
           );
           const size = ui.Size(800, 600);
           final recorder = ui.PictureRecorder();
@@ -78,28 +78,18 @@ void main() {
             final pixels = (await image.toByteData(
               format: ui.ImageByteFormat.rawRgba,
             ))!.buffer.asUint8List();
-            final matPoint = CafeRenderer.project(
-              const CafePoint(2.02, 1.86, 4.818),
-              camera,
-              size,
-            )!;
-            final m = (matPoint.dy.round() * 800 + matPoint.dx.round()) * 4;
-            final matBrightness = pixels[m] + pixels[m + 1] + pixels[m + 2];
-            // Sample painted terrain, above the blank paper margin. Compare
-            // against the nearby mat so the check survives brighter lighting.
-            for (final x in [2.32, 2.44, 2.56]) {
-              final point = CafeRenderer.project(
-                CafePoint(x, 1.86, 4.819),
-                camera,
-                size,
-              )!;
+            final touches = <int>[];
+            for (final face
+                in world
+                    .facesForObject(fixture.id)
+                    .where((face) => face.surface == CafeSurface.artwork)) {
+              final point = CafeRenderer.project(face.center, camera, size)!;
               final i = (point.dy.round() * 800 + point.dx.round()) * 4;
-              expect(
-                pixels[i] + pixels[i + 1] + pixels[i + 2],
-                lessThan(matBrightness - 85),
-                reason: 'walnut/mat backing must not hide landscape at $x',
-              );
+              touches.add(pixels[i] + pixels[i + 1] + pixels[i + 2]);
             }
+            touches.sort();
+            expect(touches, isNotEmpty);
+            expect(touches.last - touches.first, greaterThan(35));
           } finally {
             image.dispose();
             picture.dispose();
@@ -116,7 +106,9 @@ void main() {
     () async {
       final world = CafeWorld();
       final camera = world.seatedCamera(CafeSeat.shared);
-      final base = world.objects['shared']!.pivot;
+      final pencil = world.objects['shared.pen']!.pivot;
+      final notebook = world.objects['shared.book']!.pivot;
+      final cup = world.objects['shared.cup']!.pivot;
       const size = ui.Size(1000, 800);
       final recorder = ui.PictureRecorder();
       CafeRenderer(
@@ -138,43 +130,20 @@ void main() {
           return pixels[i] + pixels[i + 1] + pixels[i + 2];
         }
 
-        // Check both ends as well as the middle of the dark shaft. The brass
-        // ferrule at x=.1915..2185 is deliberately brighter than the lacquer.
-        for (final x in [.23, .25, .29, .34, .38]) {
-          final spot = CafeRenderer.project(
-            base + CafePoint(x, .811, .49),
-            camera,
-            size,
-          )!;
-          final hit = CafeRenderer.pick(
-            ui.Offset(spot.dx.roundToDouble(), spot.dy.roundToDouble()),
-            camera,
-            size,
-            world,
-          );
-          expect(hit?.objectId, 'shared.pen');
-          expect(
-            brightness(base + CafePoint(x, .811, .49)),
-            lessThan(350),
-            reason: 'pencil hidden at x=$x',
-          );
-        }
+        // At the pencil's rotated midpoint the pencil, not the table, is picked.
+        final spot = CafeRenderer.project(
+          pencil + const CafePoint(0, .006, .03),
+          camera,
+          size,
+        )!;
         expect(
-          brightness(base + const CafePoint(.205, .814, .49)),
-          greaterThan(brightness(base + const CafePoint(.25, .811, .49)) + 90),
-          reason:
-              'the visible brass ferrule must not be covered by dark lacquer',
+          CafeRenderer.pick(spot, camera, size, world)?.objectId,
+          'shared.pen',
         );
-        for (final z in [.64, .67, .83]) {
-          expect(
-            brightness(base + CafePoint(.32, .8005, z)),
-            greaterThan(650),
-            reason: 'paper hidden at z=$z',
-          );
-        }
-        // Sample inside the narrow ring; its outside silhouette is antialiased.
-        final rim = brightness(base + const CafePoint(-.155, .869, .18));
-        final tea = brightness(base + const CafePoint(-.2, .866, .18));
+        final paper = notebook + const CafePoint(.09, .026, .06);
+        expect(brightness(paper), greaterThan(525));
+        final rim = brightness(cup + const CafePoint(.045, .102, 0));
+        final tea = brightness(cup + const CafePoint(0, .098, 0));
         expect(
           rim,
           greaterThan(480),

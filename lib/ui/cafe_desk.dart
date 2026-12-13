@@ -262,6 +262,8 @@ class _CafeDeskPenChoiceState extends State<CafeDeskPenChoice> {
                   trailing: i == ink ? const Icon(Icons.check) : null,
                   onTap: () => setState(() => ink = i),
                 ),
+              const SizedBox(height: 12),
+              _CafePenSample(pen: pen, ink: penColors[ink]),
             ],
           ),
         ),
@@ -276,6 +278,160 @@ class _CafeDeskPenChoiceState extends State<CafeDeskPenChoice> {
       ],
     ),
   );
+}
+
+// This scrap paper is scoped to the picker, so trying a pen never makes a
+// library page or edits the reader's current Korean composition.
+class _CafePenSample extends StatefulWidget {
+  const _CafePenSample({required this.pen, required this.ink});
+  final CafeDeskPen pen;
+  final Color ink;
+
+  @override
+  State<_CafePenSample> createState() => _CafePenSampleState();
+}
+
+class _CafePenSampleState extends State<_CafePenSample> {
+  final _marks = <_CafePenStroke>[];
+  _CafePenStroke? _active;
+
+  void _start(Offset point) {
+    if (_marks.length >= 24) return;
+    setState(() {
+      final stroke = _CafePenStroke(widget.pen, widget.ink, [point]);
+      _active = stroke;
+      _marks.add(stroke);
+    });
+  }
+
+  void _extend(Offset point) {
+    final stroke = _active;
+    if (stroke == null || stroke.points.length >= 160) return;
+    setState(() => stroke.points.add(point));
+  }
+
+  void _finish() => _active = null;
+
+  void _clear() {
+    setState(() {
+      _finish();
+      _marks.clear();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hint = switch (widget.pen) {
+      CafeDeskPen.fountain => '가장자리가 부드럽게 스며들어요.',
+      CafeDeskPen.ballpoint => '가는 선이 또렷하게 남아요.',
+      CafeDeskPen.pencil => '연한 흑연 자국이 남아요.',
+    };
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xfff7edd6),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  child: Text('시험지', style: TextStyle(color: brandInk)),
+                ),
+              ),
+              TextButton(
+                onPressed: _marks.isEmpty ? null : _clear,
+                child: const Text('지우기'),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(hint, style: const TextStyle(color: muted)),
+          ),
+          Semantics(
+            key: const ValueKey('cafe-pen-sample-paper'),
+            label: '선을 그려 필기구를 시험할 수 있는 종이',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onPanStart: (details) => _start(details.localPosition),
+              onPanUpdate: (details) => _extend(details.localPosition),
+              onPanEnd: (_) => _finish(),
+              onPanCancel: _finish,
+              child: SizedBox(
+                height: 90,
+                child: CustomPaint(
+                  painter: _CafePenMarkPainter(List.of(_marks)),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CafePenStroke {
+  const _CafePenStroke(this.pen, this.ink, this.points);
+
+  final CafeDeskPen pen;
+  final Color ink;
+  final List<Offset> points;
+}
+
+class _CafePenMarkPainter extends CustomPainter {
+  const _CafePenMarkPainter(this.marks);
+
+  final List<_CafePenStroke> marks;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    final guides = Paint()..color = const Color(0x2e9d8668);
+    for (final y in [28.0, 55.0, 82.0]) {
+      canvas.drawLine(Offset(12, y), Offset(size.width - 12, y), guides);
+    }
+    for (final mark in marks) {
+      if (mark.points.length < 2) continue;
+      final path = Path()..addPolygon(mark.points, false);
+      final stroke = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = switch (mark.pen) {
+          CafeDeskPen.fountain => 2.9,
+          CafeDeskPen.ballpoint => 1.45,
+          CafeDeskPen.pencil => 2.1,
+        }
+        ..color = mark.ink.withValues(
+          alpha: mark.pen == CafeDeskPen.pencil ? .56 : .92,
+        );
+      if (mark.pen == CafeDeskPen.fountain) {
+        canvas.drawPath(
+          path,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3.9
+            ..strokeCap = StrokeCap.round
+            ..color = mark.ink.withValues(alpha: .19)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, .8),
+        );
+      }
+      canvas.drawPath(path, stroke);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_CafePenMarkPainter oldDelegate) =>
+      marks != oldDelegate.marks;
 }
 
 /// The writing surface sits against the same quiet warm timber as the café.

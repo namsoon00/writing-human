@@ -146,16 +146,16 @@ void main() {
   test('A wall corner never pushes the observer through a wall', () {
     final c = CafeViewController();
     addTearDown(c.dispose);
-    for (final x in [-4.14, 4.14]) {
-      for (final z in [-4.7, 4.7]) {
+    for (final x in [-4.14, .94]) {
+      for (final z in [-3.66, 3.66]) {
         if (!c.world.canStand(CafePoint(x, 1.62, z))) continue;
         for (final yaw in [-2.5, -1.5, 0.0, 1.5, 2.5]) {
           c.updateCamera(
             CafeCamera(position: CafePoint(x, 1.62, z), yaw: yaw, pitch: -.72),
           );
           final eye = c.viewCamera;
-          expect(eye.position.x.abs(), lessThan(CafeWorld.halfWidth - .13));
-          expect(eye.position.z.abs(), lessThan(CafeWorld.halfDepth - .13));
+          expect(eye.position.x, inInclusiveRange(-4.4 - .13, 1.2 + .13));
+          expect(eye.position.z.abs(), lessThan(3.9 + .13));
           expect(
             CafeRenderer.project(
               CafePoint(x, 1.77, z),

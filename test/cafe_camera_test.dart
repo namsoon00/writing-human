@@ -143,7 +143,9 @@ void main() {
 
   test('Every visible fixture can be hit by its own physical surface', () {
     const size = Size(390, 844);
-    for (final target in CafeTarget.values) {
+    for (final target in CafeTarget.values.where(
+      (t) => t.seat?.availableSeat == t.seat,
+    )) {
       final world = CafeWorld(courtyard: target.inCourtyard);
       final origin = world.targetApproach(target);
       final delta = world.targetAnchor(target) - origin;
@@ -168,8 +170,10 @@ void main() {
   test('Floor routes go around the table with no wall or corner cutting', () {
     final world = CafeWorld();
     final table = world.objects['shared.table']!.pivot;
-    final from = CafePoint(table.x - 2.0, 1.62, table.z),
-        to = CafePoint(table.x + 2.0, 1.62, table.z);
+    const from = CafePoint(-4.10, 1.62, -1.95),
+        to = CafePoint(-1.88, 1.62, -2.72);
+    expect(world.canStand(from), isTrue);
+    expect(world.canStand(to), isTrue);
     expect(world.clearSegment(from, to), isFalse);
     final path = world.path(from, to);
     expect(path, isNotEmpty);
@@ -188,7 +192,9 @@ void main() {
   test(
     'Every object has a walkable reachable approach, including the quiet desk',
     () {
-      for (final target in CafeTarget.values) {
+      for (final target in CafeTarget.values.where(
+        (t) => t.seat?.availableSeat == t.seat,
+      )) {
         final world = CafeWorld(courtyard: target.inCourtyard);
         final entrance = target.inCourtyard
             ? CafeCamera.courtyardEntrance
@@ -215,15 +221,15 @@ void main() {
     () {
       final c = CafeViewController();
       addTearDown(c.dispose);
-      c.sit(CafeSeat.quiet);
+      c.sit(CafeSeat.window);
       expect(c.destination!.position.y, 1.18);
       c.updateCamera(c.destination!);
       c.finishTravel();
       c.stand();
       final beside = c.destination!.position;
-      final chair = c.world.objects['quiet.chair']!;
+      final chair = c.world.objects['desk.window.chair']!;
       expect(c.world.canStand(beside), isTrue);
-      expect((beside.x - chair.pivot.x).abs(), greaterThanOrEqualTo(.39));
+      expect((beside.z - chair.pivot.z).abs(), greaterThanOrEqualTo(.39));
       expect((beside - c.world.chairApproach(chair.id)).length, lessThan(1e-9));
       c.updateCamera(c.destination!);
       c.finishTravel();
@@ -325,64 +331,54 @@ void main() {
     },
   );
 
-  testWidgets(
-    'A real table click sits, and a second notebook click opens writing',
-    (tester) async {
-      await _enter(tester);
-      final scene = find.byKey(const ValueKey('cafe-third-person-view'));
-      final c = tester.widget<CafeScene>(find.byType(CafeScene)).controller;
-      c.updateCamera(
-        CafeCamera(
-          position: c.world.targetApproach(CafeTarget.shared),
-          yaw: -math.pi / 2,
-          pitch: -.4,
-        ),
-      );
-      await tester.pump();
-      final local = CafeRenderer.project(
-        c.world.targetAnchor(CafeTarget.shared),
-        c.viewCamera,
-        tester.getSize(scene),
-      )!;
-      await tester.tapAt(tester.getTopLeft(scene) + local);
-      // The window fish keep painting while seated; wait for the route,
-      // rather than requiring the whole live scene to become idle.
-      await tester.pump();
-      for (var i = 0; i < 120 && c.travelling; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
-      }
-      expect(c.travelling, isFalse);
-      expect(c.seat, CafeSeat.shared);
-      expect(c.camera.position.y, closeTo(1.18, 1e-9));
-      expect(c.viewCamera, same(c.camera));
-      expect(
-        find.byKey(const ValueKey('cafe-start-writing')).hitTestable(),
-        findsOneWidget,
-      );
-      // Hit the actual notebook surface away from its small attached label.
-      final size = tester.getSize(scene);
-      final book = CafeRenderer.project(
-        c.world.objects['shared']!.pivot + const CafePoint(.22, .81, .65),
-        c.viewCamera,
-        size,
-      )!;
-      expect(
-        CafeRenderer.pick(book, c.viewCamera, size, c.world)?.objectId,
-        'shared.book',
-      );
-      await tester.tapAt(tester.getTopLeft(scene) + book);
-      for (
-        var i = 0;
-        i < 24 && find.byType(CafeScreen).evaluate().isNotEmpty;
-        i++
-      ) {
-        await tester.pump(const Duration(milliseconds: 100));
-      }
-      expect(find.byType(CafeScreen), findsNothing);
-      expect(find.text('Previous screen'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    },
-  );
+  testWidgets('A real table click sits and offers books in the same seat', (
+    tester,
+  ) async {
+    await _enter(tester);
+    final scene = find.byKey(const ValueKey('cafe-third-person-view'));
+    final c = tester.widget<CafeScene>(find.byType(CafeScene)).controller;
+    c.updateCamera(
+      CafeCamera(
+        position: c.world.targetApproach(CafeTarget.shared),
+        yaw: -math.pi / 2,
+        pitch: -.4,
+      ),
+    );
+    await tester.pump();
+    final size = tester.getSize(scene);
+    final centre = c.world.targetAnchor(CafeTarget.shared);
+    final local =
+        [
+          for (final x in [-.19, .19, .30])
+            for (final z in [-.11, .09, .48])
+              CafeRenderer.project(
+                centre + CafePoint(x, -.011, z),
+                c.viewCamera,
+                size,
+              ),
+        ].nonNulls.firstWhere(
+          (p) =>
+              CafeRenderer.pick(p, c.viewCamera, size, c.world)?.objectId ==
+              'shared.table',
+        );
+    await tester.tapAt(tester.getTopLeft(scene) + local);
+    // The window fish keep painting while seated; wait for the route,
+    // rather than requiring the whole live scene to become idle.
+    await tester.pump();
+    for (var i = 0; i < 120 && c.travelling; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(c.travelling, isFalse);
+    expect(c.seat, CafeSeat.shared);
+    expect(c.camera.position.y, closeTo(1.18, 1e-9));
+    expect(c.viewCamera, same(c.camera));
+    expect(
+      find.byKey(const ValueKey('cafe-reading-table-shelf')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('cafe-start-writing')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'Reduced motion finishes the full route without a walking ticker',
@@ -395,7 +391,7 @@ void main() {
       await _enter(tester);
       await tester.tap(find.byTooltip('공간 안내'));
       await tester.pumpAndSettle();
-      final choice = find.byKey(const ValueKey('cafe-seat-quiet'));
+      final choice = find.byKey(const ValueKey('cafe-seat-shared'));
       await tester.ensureVisible(choice);
       await tester.pumpAndSettle();
       await tester.tap(choice);
@@ -403,7 +399,7 @@ void main() {
       final c = tester.widget<CafeScene>(find.byType(CafeScene)).controller;
       expect(c.camera.position.y, closeTo(1.18, 1e-9));
       expect(c.travelling, isFalse);
-      expect(c.camera.position.z, CafeCamera.seated(CafeSeat.quiet).position.z);
+      expect(c.seat, CafeSeat.shared);
       expect(tester.takeException(), isNull);
     },
   );

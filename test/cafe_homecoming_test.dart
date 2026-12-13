@@ -64,11 +64,8 @@ void main() {
           rain = CafeWorld(space: const CafeSpace(home: CafeHome(mood: 2)));
       expect(day.validateLayout(), isNull);
       expect(day.linkedWorld.validateLayout(), isNull);
-      expect(
-        day.objects['ritual.windowMiddle.today']!.parent,
-        'desk.windowMiddle.table',
-      );
-      expect(day.objects['lamp.desk.windowMiddle']!.type, CafeItemType.lamp);
+      expect(day.objects['ritual.window.today']!.parent, 'desk.window.table');
+      expect(day.objects['lamp.desk.window']!.type, CafeItemType.lamp);
       expect(
         day.faces.any(
           (f) => f.objectId == 'ritual.memory' && f.part == 'ritual.print',

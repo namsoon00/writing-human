@@ -39,6 +39,7 @@ void main() {
       expect(c.world.linkedWorld.validateLayout(), isNull);
       final previousCup = c.world.objects['shared.cup']!.pivot;
       final group = c.world.objects['shared']!.pivot;
+      final originalApproach = c.world.targetApproach(CafeTarget.shared);
       final next = c.space.copy(
         poses: const {
           'shared': CafePose(x: .20, z: .10, turn: math.pi / 12),
@@ -60,7 +61,10 @@ void main() {
                 .10,
           );
       expect((cup - expected).length, lessThan(1e-8));
-      expect(c.world.targetApproach(CafeTarget.shared).x, greaterThan(1.5));
+      expect(
+        c.world.targetApproach(CafeTarget.shared).x,
+        greaterThan(originalApproach.x),
+      );
       final saved = c.space.encode();
       expect(
         c.applySpace(
@@ -74,7 +78,7 @@ void main() {
       expect(
         c.applySpace(
           c.space.copy(
-            poses: {...c.space.poses, 'quiet': const CafePose(z: -1.4)},
+            poses: {...c.space.poses, 'shared': const CafePose(z: -1.4)},
           ),
         ),
         isNotNull,
@@ -203,8 +207,8 @@ void main() {
     final world = CafeWorld(reducedDetail: true);
     const size = Size(390, 504);
     for (final (room, id) in [
-      (world, 'lamp.-3.68_-1.85'),
-      (world, 'counter.branch.vase'),
+      (world, 'lamp.desk.window'),
+      (world, 'shared.vase'),
       (world, 'shared.table'),
       (world.linkedWorld, 'garden.canopy.-140.-1170'),
     ]) {

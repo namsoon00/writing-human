@@ -57,10 +57,10 @@ void main() {
         try {
           for (final position in [
             CafeCamera.entrance.position,
-            const CafePoint(2.85, 1.62, .3),
-            CafeCamera.seated(CafeSeat.window).position,
-            CafeCamera.seated(CafeSeat.windowMiddle).position,
-            CafeCamera.seated(CafeSeat.windowRear).position,
+            world.targetApproach(CafeTarget.bookshelf),
+            world.seatedCamera(CafeSeat.window).position,
+            world.seatedCamera(CafeSeat.shared).position,
+            world.targetApproach(CafeTarget.brew),
           ]) {
             for (final pitch in [-.72, -.10, .65]) {
               for (var turn = 0; turn < 12; turn++) {

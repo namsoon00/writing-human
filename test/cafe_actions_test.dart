@@ -440,7 +440,7 @@ void main() {
   testWidgets(
     'plant care, lamp and vase actions persist separately; held pencil opens existing writer',
     (tester) async {
-      const lamp = 'lamp.desk.windowRear';
+      const lamp = 'lamp.desk.window';
       final store = MemoryCafeSpaceStore();
       await store.save(const CafeSpace().withLight(lamp, .5));
       var writes = 0;
@@ -492,9 +492,9 @@ void main() {
     (tester) async {
       final store = MemoryCafeSpaceStore();
       final c = await room(tester, store: store);
-      const id = 'shared.chair.right.0';
+      const id = 'shared.chair.right.1';
       final origin = c.world.objects[id]!.pivot;
-      final sibling = c.world.objects['shared.chair.right.1']!.pivot;
+      final sibling = c.world.objects['shared.chair.right.2']!.pivot;
       await use(tester, id);
       expect(c.activeChairId, id);
       expect(store.value.uses[id], isTrue);
@@ -507,7 +507,7 @@ void main() {
       expect(store.value.uses[id], isFalse);
       expect((c.world.objects[id]!.pivot - origin).length, lessThan(1e-8));
       expect(
-        (c.world.objects['shared.chair.right.1']!.pivot - sibling).length,
+        (c.world.objects['shared.chair.right.2']!.pivot - sibling).length,
         lessThan(1e-8),
       );
       await end(tester);

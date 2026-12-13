@@ -1,5 +1,13 @@
 # 구현 구조
 
+## 콤팩트한 필사 카페와 읽기 자리
+
+실내 모델은 7.8×5.6m이며 중앙의 4.2m 뜰 출입구와 뜰 좌표계를 유지한다. 오른쪽에 창가 자리와 개인 선반, 맞은편에 작은 읽기 자리와 차 선반을 둔다. 이전의 안쪽 자리와 추가 창가 자리는 창가로 이어진다. 책과 필사 기록의 저장 형식은 기존 값을 사용한다.
+
+작은 읽기 자리의 추천 책은 날짜에 따라 고른다. 상판의 책과 추천 서가가 기존 판본과 독서 위치를 공유한다. 고른 구절을 창가에 펼칠 때 필사 기록은 저장하지 않는다. 차는 찻잎 담기·물 붓기·따르기를 거쳐 창가 잔의 종류와 양에 기록한다. 시필은 화면을 닫을 때 사라지는 임시 종이에 그린다.
+
+실물 차의 온도·시간은 서양식 우리기 안내를 참고했다. [TeaSource 우리기 안내](https://www.teasource.com/pages/preparing-tea) · [보이차 종류와 향](https://www.teasource.com/pages/preparing-puer-tea) · [스리랑카 녹차](https://www.teasource.com/collections/shop-all-tea/products/ceylon-rainforest-green-tea) · [윈난 홍차](https://www.teasource.com/products/high-noon-yunnan-black-tea)
+
 ## 브랜드 화면 구성
 
 화면별 구성과 공통 위젯 선택 기준은 [디자인 시스템](design-system.md)에 정리한다.

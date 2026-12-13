@@ -21,7 +21,6 @@ part 'cafe_natural_yard.dart';
 part 'cafe_interior.dart';
 part 'cafe_objects.dart';
 part 'cafe_soft_geometry.dart';
-part 'cafe_entrance.dart';
 part 'cafe_items.dart';
 part 'cafe_use.dart';
 part 'cafe_home_geometry.dart';
@@ -216,6 +215,15 @@ class CafeWorld {
   static const stoneStackId = 'garden.stoneStack';
   static const stonePagodaId = 'garden.pagoda';
   static const dailyBookId = 'desk.window.dailyBook';
+  static const _readingBooks = ['reading.book.0', 'shared.book'];
+
+  CafeRecommendedBook? readingTableBook(String id) {
+    final slot = _readingBooks.indexOf(id);
+    if (slot < 0) return null;
+    final index = ((dailyBookIndex ?? 0) + slot) % cafeRecommendedBooks.length;
+    return cafeRecommendedBooks[index];
+  }
+
   final int? dailyBookIndex;
   CafeWorld({
     this.courtyard = false,
@@ -336,8 +344,9 @@ class CafeWorld {
   String? _buildingObject, layoutError;
   int _flowerCount = 0;
   final bool courtyard;
-  Iterable<CafeTarget> get targets =>
-      CafeTarget.values.where((t) => t.inCourtyard == courtyard);
+  Iterable<CafeTarget> get targets => CafeTarget.values.where(
+    (t) => t.inCourtyard == courtyard && t.seat?.availableSeat == t.seat,
+  );
   final faces = CafeFaces();
   final Map<String, List<CafeFace>> _useBooks = {};
   List<CafeFace>? _deskTeapot;
@@ -561,10 +570,10 @@ class CafeWorld {
       cream = Color(0xffeee4cf);
   CafeTarget? _target;
   static const mochaFloor = Color(0xff827163);
-  static const halfWidth = 4.4, halfDepth = 5.0, ceiling = 2.95;
+  static const ceiling = 2.95;
   static CafePoint desk(CafeSeat seat) => switch (seat) {
     CafeSeat.window => const CafePoint(-3.72, .77, 1.9),
-    CafeSeat.shared => const CafePoint(.24, .77, .75),
+    CafeSeat.shared => const CafePoint(0, .77, 0),
     CafeSeat.quiet => const CafePoint(-1.70, .77, -4.02),
     CafeSeat.windowMiddle => const CafePoint(-3.72, .77, -.3),
     CafeSeat.windowRear => const CafePoint(-3.72, .77, -1.85),
@@ -572,13 +581,14 @@ class CafeWorld {
   };
   static CafePoint anchor(CafeTarget target) => switch (target) {
     CafeTarget.window => desk(CafeSeat.window),
-    CafeTarget.shared => const CafePoint(0, .77, .3),
+    CafeTarget.shared => desk(CafeSeat.shared),
     CafeTarget.quiet => desk(CafeSeat.quiet),
     CafeTarget.windowMiddle => desk(CafeSeat.windowMiddle),
     CafeTarget.windowRear => desk(CafeSeat.windowRear),
-    CafeTarget.bookshelf => const CafePoint(3.92, 1.48, .30),
-    CafeTarget.recommendations => const CafePoint(3.92, 1.30, -2.20),
-    CafeTarget.stationery => const CafePoint(3.82, .94, 2.45),
+    CafeTarget.bookshelf => const CafePoint(.67, 1.48, .30),
+    CafeTarget.recommendations => const CafePoint(.67, 1.30, -2.20),
+    CafeTarget.stationery => const CafePoint(.57, .94, 2.45),
+    CafeTarget.brew => const CafePoint(-.91, .95, -3.58),
     CafeTarget.courtyard => const CafePoint(-4.18, 1.45, 0),
     CafeTarget.pond => const CafePoint(-2.05, .08, 1.0),
     CafeTarget.bench => const CafePoint(4.0, .65, -.7),
@@ -597,13 +607,14 @@ class CafeWorld {
   };
   static CafePoint approach(CafeTarget target) => switch (target) {
     CafeTarget.window => const CafePoint(-2.52, 1.62, 1.9),
-    CafeTarget.shared => const CafePoint(1.55, 1.62, .75),
+    CafeTarget.shared => const CafePoint(1.55, 1.62, .45),
     CafeTarget.quiet => const CafePoint(-1.70, 1.62, -2.70),
     CafeTarget.windowMiddle => const CafePoint(-2.52, 1.62, -.3),
     CafeTarget.windowRear => const CafePoint(-2.52, 1.62, -1.85),
-    CafeTarget.bookshelf => const CafePoint(2.85, 1.62, .3),
-    CafeTarget.recommendations => const CafePoint(2.85, 1.62, -2.20),
-    CafeTarget.stationery => const CafePoint(2.85, 1.62, 2.45),
+    CafeTarget.bookshelf => const CafePoint(-.53, 1.62, .3),
+    CafeTarget.recommendations => const CafePoint(-.53, 1.62, -2.20),
+    CafeTarget.stationery => const CafePoint(-.53, 1.62, 2.45),
+    CafeTarget.brew => const CafePoint(-.91, 1.62, -2.80),
     CafeTarget.courtyard => const CafePoint(-3.7, 1.62, 0),
     CafeTarget.pond => const CafePoint(-.5, 1.62, 1.0),
     CafeTarget.bench => const CafePoint(2.95, 1.62, -.7),
@@ -621,7 +632,7 @@ class CafeWorld {
   };
   static Rect tableBounds(CafeSeat seat) => switch (seat) {
     CafeSeat.window => const Rect.fromLTWH(-4.12, 1.22, .72, 1.36),
-    CafeSeat.shared => const Rect.fromLTWH(-.575, -1.2, 1.15, 2.4),
+    CafeSeat.shared => const Rect.fromLTWH(-.41, -.64, .82, 1.28),
     CafeSeat.quiet => const Rect.fromLTWH(-2.40, -4.42, 1.4, .8),
     CafeSeat.windowMiddle => const Rect.fromLTWH(-4.12, -.98, .72, 1.36),
     CafeSeat.windowRear => const Rect.fromLTWH(-4.12, -2.53, .72, 1.36),
@@ -629,7 +640,12 @@ class CafeWorld {
   };
   Rect get walkBounds => courtyard
       ? CafeYard.bounds
-      : const Rect.fromLTRB(-4.15, -4.75, 4.15, 4.75);
+      : const Rect.fromLTRB(
+          CafeLayout.gardenWall + .25,
+          -CafeLayout.halfSpan + .21,
+          CafeLayout.shelfWall - .21,
+          CafeLayout.halfSpan - .21,
+        );
   bool canStand(CafePoint p) =>
       p.isFinite &&
       ((p.x > walkBounds.left &&
@@ -1693,7 +1709,10 @@ class CafeWorld {
           if (center.x < -4.35 &&
               center.y > .66 &&
               center.y < 2.78 &&
-              [-3.35, 3.35].any((z) => (center.z - z).abs() < 1.03)) {
+              [
+                -CafeLayout.sideWindow,
+                CafeLayout.sideWindow,
+              ].any((z) => (center.z - z).abs() < .65)) {
             continue;
           }
           quad(
@@ -1709,22 +1728,25 @@ class CafeWorld {
       }
     }
 
-    const w = halfWidth, d = halfDepth, h = ceiling;
+    const left = CafeLayout.gardenWall,
+        right = CafeLayout.shelfWall,
+        d = CafeLayout.halfSpan,
+        h = ceiling;
     quad(
-      const CafePoint(-w, -.008, -d),
-      const CafePoint(-w, -.008, d),
-      const CafePoint(w, -.008, d),
-      const CafePoint(w, -.008, -d),
+      const CafePoint(left, -.008, -d),
+      const CafePoint(left, -.008, d),
+      const CafePoint(right, -.008, d),
+      const CafePoint(right, -.008, -d),
       const Color(0xff7d6b59),
       layer: -1,
     );
     for (var row = 0; row < 15; row++) {
-      final left = -w + row * .6 + .001,
-          right = math.min(w, -w + (row + 1) * .6 - .001);
+      final tileLeft = left + row * .6 + .001,
+          tileRight = math.min(right, left + (row + 1) * .6 - .001);
       for (var col = 0; col < 12; col++) {
         final back = -d + col * .9 + .001,
             front = math.min(d, -d + (col + 1) * .9 - .001);
-        if (front <= back || right <= left) continue;
+        if (front <= back || tileRight <= tileLeft) continue;
         final u = random.nextDouble(), v = random.nextDouble();
         final tone = Color.lerp(
           mochaFloor,
@@ -1734,10 +1756,10 @@ class CafeWorld {
         faces.add(
           CafeFace(
             [
-              CafePoint(left, 0, back),
-              CafePoint(left, 0, front),
-              CafePoint(right, 0, front),
-              CafePoint(right, 0, back),
+              CafePoint(tileLeft, 0, back),
+              CafePoint(tileLeft, 0, front),
+              CafePoint(tileRight, 0, front),
+              CafePoint(tileRight, 0, back),
             ],
             tone,
             surface: CafeSurface.limestone,
@@ -1745,72 +1767,69 @@ class CafeWorld {
             textureCoordinates: [
               Offset(u, v),
               Offset(u, v + (front - back) / 2.4),
-              Offset(u + (right - left) / 2.4, v + (front - back) / 2.4),
-              Offset(u + (right - left) / 2.4, v),
+              Offset(
+                u + (tileRight - tileLeft) / 2.4,
+                v + (front - back) / 2.4,
+              ),
+              Offset(u + (tileRight - tileLeft) / 2.4, v),
             ],
           ),
         );
       }
     }
     wallGrid(
-      const CafePoint(-w, 0, -d),
-      const CafePoint(w, 0, -d),
-      const CafePoint(w, h, -d),
-      const CafePoint(-w, h, -d),
+      const CafePoint(left, 0, -d),
+      const CafePoint(right, 0, -d),
+      const CafePoint(right, h, -d),
+      const CafePoint(left, h, -d),
       wall,
     );
     wallGrid(
-      const CafePoint(w, 0, -d),
-      const CafePoint(w, 0, d),
-      const CafePoint(w, h, d),
-      const CafePoint(w, h, -d),
+      const CafePoint(right, 0, -d),
+      const CafePoint(right, 0, d),
+      const CafePoint(right, h, d),
+      const CafePoint(right, h, -d),
       wall,
     );
     // The former street door is now a continuous interior plaster wall.
     wallGrid(
-      const CafePoint(w, 0, d),
-      const CafePoint(-w, 0, d),
-      const CafePoint(-w, h, d),
-      const CafePoint(w, h, d),
+      const CafePoint(right, 0, d),
+      const CafePoint(left, 0, d),
+      const CafePoint(left, h, d),
+      const CafePoint(right, h, d),
       wall,
     );
     wallGrid(
-      const CafePoint(-w, 0, d),
-      const CafePoint(-w, 0, -d),
-      const CafePoint(-w, h, -d),
-      const CafePoint(-w, h, d),
+      const CafePoint(left, 0, d),
+      const CafePoint(left, 0, -d),
+      const CafePoint(left, h, -d),
+      const CafePoint(left, h, d),
       wall,
     );
     wallGrid(
-      const CafePoint(-w, h, d),
-      const CafePoint(-w, h, -d),
-      const CafePoint(w, h, -d),
-      const CafePoint(w, h, d),
+      const CafePoint(left, h, d),
+      const CafePoint(left, h, -d),
+      const CafePoint(right, h, -d),
+      const CafePoint(right, h, d),
       const Color(0xffe9ddc8),
     );
-    box(0, .08, -4.96, 8.8, .16, .08, dark, wood: true);
-    for (final x in [-4.36, 4.36]) {
-      if (x < 0) {
-        for (final z in [-3.35, 3.35]) {
-          box(x, .08, z, .08, .16, 2.1, dark, wood: true);
-        }
-      } else {
-        box(x, .08, 0, .08, .16, 10, dark, wood: true);
-      }
+    for (final z in [-d + .04, d - .04]) {
+      box((left + right) / 2, .08, z, right - left, .16, .08, dark, wood: true);
     }
+    box(right - .04, .08, 0, .08, .16, d * 2, dark, wood: true);
     // One continuous outdoor panorama, wooden reveals and reflected daylight.
-    for (final z in [-3.35, 3.35]) {
-      for (final dz in [-1.08, 1.08]) {
+    for (final z in [-CafeLayout.sideWindow, CafeLayout.sideWindow]) {
+      for (final dz in [-.70, .70]) {
         box(-4.31, 1.72, z + dz, .12, 2.25, .07, dark, wood: true);
       }
-      box(-4.30, .61, z, .12, .07, 2.20, dark, wood: true);
-      box(-4.30, 2.83, z, .12, .07, 2.20, dark, wood: true);
+      box(-4.30, .61, z, .12, .07, 1.46, dark, wood: true);
+      box(-4.30, 2.83, z, .12, .07, 1.46, dark, wood: true);
       // The renderer samples one distant garden plane in room coordinates.
       for (var i = 0; i < 8; i++) {
         for (var j = 0; j < 8; j++) {
           final u = i / 8, v = j / 8, du = (i + 1) / 8, dv = (j + 1) / 8;
           CafePoint at(double u, double v) =>
-              CafePoint(-4.235, 2.78 - v * 2.12, z - 1.02 + u * 2.04);
+              CafePoint(-4.235, 2.78 - v * 2.12, z - .67 + u * 1.34);
           final points = [at(u, dv), at(du, dv), at(du, v), at(u, v)];
           faces.add(
             CafeFace(
@@ -1824,22 +1843,19 @@ class CafeWorld {
         }
       }
       box(-4.20, 1.70, z, .12, 2.2, .04, dark, wood: true);
-      box(-4.20, .63, z, .30, .055, 2.20, oak, wood: true);
+      box(-4.20, .63, z, .30, .055, 1.46, oak, wood: true);
       quad(
-        CafePoint(-4.1, .007, z - .9),
+        CafePoint(-4.1, .007, z - .65),
         CafePoint(-2.0, .007, z - .6),
         CafePoint(-1.65, .007, z + .6),
-        CafePoint(-4.1, .007, z + .9),
+        CafePoint(-4.1, .007, z + .65),
         const Color(0x12ffedcc),
         unlit: true,
         layer: 1,
       );
     }
-    for (final seat in [
-      CafeSeat.windowRear,
-      CafeSeat.windowMiddle,
-      CafeSeat.window,
-    ]) {
+    {
+      const seat = CafeSeat.window;
       final z = desk(seat).z, group = 'desk.${seat.name}';
       _object(
         group,
@@ -1927,217 +1943,70 @@ class CafeWorld {
     }
     _object(
       'shared',
-      '큰 책상 함께 옮기기',
+      '작은 읽기 자리 함께 옮기기',
       CafeObjectKind.group,
       const CafePoint(0, 0, 0),
       () {
-        _tableItem('shared.table', '큰 책상', CafeSeat.shared, (support) {
-          _sentenceCard('ritual.letter', -.30, .770, .96, support, row: 1);
-          _noteItem(
-            'shared.book',
-            '큰 책상 노트',
-            .24,
-            .773,
-            .75,
-            angle: math.pi / 2,
-            support: support,
-          );
-          _noteItem(
-            'shared.book.other',
-            '맞은편 노트',
-            -.23,
-            .773,
-            -.85,
-            angle: -math.pi / 2,
+        _tableItem('shared.table', '작은 읽기 자리', CafeSeat.shared, (support) {
+          for (final (slot, id) in _readingBooks.indexed) {
+            final book = readingTableBook(id)!;
+            final z = slot == 0 ? -.34 : .30;
+            _noteItem(
+              id,
+              book.title,
+              -.09,
+              .773,
+              z,
+              angle: math.pi / 2,
+              support: support,
+            );
+          }
+          _cupItem(
+            'shared.cup',
+            '읽는 자리 찻잔',
+            .11,
+            .767,
+            -.011,
             support: support,
           );
           _pencilItem(
             'shared.pen',
-            '큰 책상 연필',
-            .29,
-            .806,
-            .49,
+            '읽는 자리 연필',
+            .23,
+            .800,
+            -.34,
+            support: support,
+            angle: math.pi / 2,
+          );
+          _vaseItem(
+            'shared.vase',
+            '읽는 자리 화병',
+            -.25,
+            .754,
+            .02,
             support: support,
           );
-          _cupItem(
-            'shared.cup',
-            '큰 책상 찻잔',
-            -.2,
-            .767,
-            .18,
-            support: support,
-            filled: space.cupFull,
-          );
-          _vaseItem('shared.vase', '큰 책상 화병', 0, .754, -.30, support: support);
-          _sharedDetails();
         });
         _target = CafeTarget.shared;
-        for (var i = 0; i < 3; i++) {
-          final z = -.8 + i * .8;
+        for (final (id, z) in [
+          ('shared.chair.right.1', -.37),
+          ('shared.chair.right.2', .37),
+        ]) {
           _chairItem(
-            'shared.chair.right.$i',
-            '큰 책상 오른쪽 ${i + 1}번 의자',
-            .98,
+            id,
+            z < 0 ? '읽는 자리 안쪽 의자' : '읽는 자리 바깥 의자',
+            .90,
             z,
             angle: -math.pi / 2,
             seat: CafeSeat.shared,
           );
-          _chairItem(
-            'shared.chair.left.$i',
-            '큰 책상 왼쪽 ${i + 1}번 의자',
-            -.98,
-            z,
-            angle: math.pi / 2,
-            seat: CafeSeat.shared,
-          );
         }
         _target = null;
-        _pendant(0, -.83);
-        _pendant(0, .68);
+        _pendant(0, 0, radius: .19);
       },
     );
-    // Rear writing alcove, framed in walnut and lit like the selected concept.
-    const alcove = Color(0xff8d856c);
-    box(-1.70, .94, -4.81, 1.7, 1.82, .035, alcove);
-    for (final x in [-2.61, -.79]) {
-      box(x, .94, -4.68, .12, 1.82, .32, dark, wood: true);
-    }
-    for (var i = 0; i < 24; i++) {
-      final a = i * math.pi / 24, b = (i + 1) * math.pi / 24;
-      CafePoint arch(double angle, double radius, double z) => CafePoint(
-        -1.70 + math.cos(angle) * radius,
-        1.85 + math.sin(angle) * radius,
-        z,
-      );
-      faces.add(
-        CafeFace([
-          const CafePoint(-1.70, 1.85, -4.79),
-          arch(a, .86, -4.79),
-          arch(b, .86, -4.79),
-        ], alcove),
-      );
-      quad(
-        arch(a, .97, -4.52),
-        arch(b, .97, -4.52),
-        arch(b, .85, -4.52),
-        arch(a, .85, -4.52),
-        dark,
-        wood: true,
-        grain: CafeGrain.x,
-      );
-      quad(
-        arch(a, .85, -4.52),
-        arch(b, .85, -4.52),
-        arch(b, .85, -4.80),
-        arch(a, .85, -4.80),
-        dark,
-        wood: true,
-        grain: CafeGrain.x,
-      );
-    }
-    _object(
-      'quiet',
-      '안쪽 자리 함께 옮기기',
-      CafeObjectKind.group,
-      const CafePoint(-1.70, 0, -4.02),
-      () {
-        _tableItem('quiet.table', '안쪽 책상', CafeSeat.quiet, (support) {
-          _noteItem(
-            'quiet.book',
-            '안쪽 노트',
-            -1.70,
-            .773,
-            -4.02,
-            support: support,
-          );
-          _pencilItem(
-            'quiet.pen',
-            '안쪽 연필',
-            -1.32,
-            .806,
-            -3.94,
-            support: support,
-          );
-          _cupItem('quiet.cup', '안쪽 찻잔', -2.23, .767, -4.02, support: support);
-          _vaseItem(
-            'quiet.vase',
-            '안쪽 화병',
-            -2.23,
-            .754,
-            -4.28,
-            support: support,
-          );
-        });
-        _target = CafeTarget.quiet;
-        _chairItem(
-          'quiet.chair',
-          '안쪽 의자',
-          -1.70,
-          -3.3,
-          padded: true,
-          seat: CafeSeat.quiet,
-        );
-        _target = null;
-        _pendant(-1.70, -3.95, radius: .18);
-      },
-    );
-    // Coffee counter with narrow walnut ribs and an ivory stone top.
-    obstacles.add(const Rect.fromLTWH(-.65, -4.9, 3.2, .85));
-    box(.95, .49, -4.48, 3.2, .98, .80, dark, wood: true);
-    for (var i = 0; i < 43; i++) {
-      box(-.61 + i * .074, .48, -4.06, .029, .91, .025, oak, wood: true);
-    }
-    _roundedSlab(
-      .95,
-      -4.47,
-      3.32,
-      .91,
-      top: 1.05,
-      thickness: .07,
-      radius: .045,
-      surface: CafeSurface.limestone,
-      color: const Color(0xfff5eee2),
-    );
-    faces.add(
-      CafeFace(
-        [
-          const CafePoint(-.25, 1.82, -4.94),
-          const CafePoint(1.65, 1.82, -4.94),
-          const CafePoint(1.65, 2.65, -4.94),
-          const CafePoint(-.25, 2.65, -4.94),
-        ],
-        wall,
-        sign: true,
-        unlit: true,
-      ),
-    );
-    // An always-open veranda bay. No sliding glass or raised threshold crosses it.
-    _object(
-      'sound.musicbox',
-      '날씨 상자',
-      CafeObjectKind.prop,
-      const CafePoint(1.78, 1.05, -4.35),
-      () {
-        _roundedSlab(
-          1.78,
-          -4.35,
-          .40,
-          .27,
-          top: 1.27,
-          thickness: .20,
-          radius: .04,
-          surface: CafeSurface.walnut,
-          color: dark,
-        );
-        for (var i = 0; i < 7; i++) {
-          box(1.65 + i * .037, 1.17, -4.205, .012, .105, .008, oak, wood: true);
-        }
-        cylinder(1.94, 1.29, -4.35, .025, .018, brass, sides: 10);
-      },
-      type: CafeItemType.decoration,
-      footprint: const Rect.fromLTWH(1.58, -4.485, .40, .27),
-      support: const Rect.fromLTWH(-.71, -4.925, 3.32, .91),
-    );
+    _compactWallFinishes();
+    _compactTeaCounter();
     _target = CafeTarget.courtyard;
     faces.add(
       CafeFace(
@@ -2155,8 +2024,47 @@ class CafeWorld {
       ),
     );
     _target = null;
-    _framedPrint(3.15, 1.91, -4.91, .84, 1.12, 0);
-    _framedPrint(-3.23, 1.85, -4.91, .48, .64, 0, personal: true);
+    _framedPrint(
+      -1.96,
+      1.83,
+      3.85,
+      .54,
+      .71,
+      0,
+      front: false,
+      itemId: 'frame.entry.botanical',
+      label: '풀잎 액자',
+    );
+    _framedPrint(-.84, 1.68, 3.85, .53, .65, 0, front: false, personal: true);
+    _framedPrint(-3.12, 1.81, -3.85, .47, .58, 1, itemId: 'frame.3.15_-4.91');
+    obstacles.add(const Rect.fromLTWH(-1.56, 3.43, 1.36, .44));
+    _target = CafeTarget.bookshelf;
+    box(-.88, .42, 3.64, 1.36, .84, .40, dark, wood: true);
+    box(-.88, .84, 3.63, 1.40, .06, .43, oak, wood: true);
+    for (var i = 0; i < 5; i++) {
+      box(
+        -1.38 + i * .16,
+        1.00,
+        3.67,
+        .11,
+        .28,
+        .21,
+        [sage, cream, mochaFloor][i % 3],
+      );
+    }
+    _target = null;
+    _object(
+      'cafe.cabinet',
+      '추천 서가와 필기구 선반',
+      CafeObjectKind.architecture,
+      const CafePoint(0, 0, 0),
+      _compactCabinet,
+    );
+    _plant(.75, -3.67, height: .67);
+    _plant(-2.78, 3.59, itemId: windowFloorPlant, height: .59);
+  }
+
+  void _compactCabinet() {
     // Right wall cabinetry: face-out recommendations, private shelf, pen ledge.
     for (final section in [
       (-2.25, CafeTarget.recommendations),
@@ -2289,10 +2197,6 @@ class CafeWorld {
       );
       _target = null;
     }
-    // Olive bench beneath the private bookshelf, kept off the walking route.
-    box(3.91, .39, .30, .67, .32, 1.85, sage);
-    box(4.17, .74, .30, .12, .48, 1.85, const Color(0xff7c8368));
-    obstacles.add(const Rect.fromLTWH(3.55, -.65, .74, 1.90));
     _target = CafeTarget.stationery;
     obstacles.add(const Rect.fromLTWH(3.55, 1.58, .78, 1.75));
     box(3.98, .43, 2.45, .74, .86, 1.75, dark, wood: true);
@@ -2322,17 +2226,39 @@ class CafeWorld {
       ),
     );
     _target = null;
-    // A few plants at the perimeter rather than obstacles in the aisles.
-    _plant(3.77, -3.90, height: .9);
-    // Saved offsets are relative to the original base, so user placement
-    // continues to use that base. New rooms keep the pot beside the desk.
-    final savedPlant = space.poses.containsKey(windowFloorPlant);
-    _plant(
-      savedPlant ? -3.94 : -3.20,
-      savedPlant ? 4.10 : 4.38,
-      itemId: windowFloorPlant,
+  }
+
+  void _compactTeaCounter() {
+    _target = CafeTarget.brew;
+    obstacles.add(const Rect.fromLTWH(-1.58, -3.86, 2.06, .64));
+    box(-.55, .47, -3.55, 2.04, .93, .59, dark, wood: true);
+    _roundedSlab(
+      -.55,
+      -3.55,
+      2.12,
+      .65,
+      top: .97,
+      thickness: .065,
+      radius: .037,
+      surface: CafeSurface.limestone,
+      color: const Color(0xffefe4d4),
     );
-    _interiorDetails();
+    for (var i = 0; i < 27; i++) {
+      box(-1.53 + i * .075, .47, -3.248, .021, .83, .018, oak, wood: true);
+    }
+    for (var i = 0; i < 3; i++) {
+      final x = -1.34 + .18 * i;
+      final color = [sage, const Color(0xff8a594c), const Color(0xff465d67)][i];
+      cylinder(x, 1.035, -3.59, .060, .15, color, sides: 12);
+      cylinder(x, 1.12, -3.59, .064, .025, brass, sides: 12);
+      box(x, 1.04, -3.530, .065, .048, .004, cream);
+    }
+    _cup(-.11, .976, -3.50);
+    _cup(.19, .976, -3.52);
+    cylinder(-.50, 1.038, -3.58, .095, .105, sage, sides: 18);
+    cylinder(-.50, 1.10, -3.58, .077, .024, sage, sides: 18);
+    cylinder(-.50, 1.124, -3.58, .026, .024, brass, sides: 10);
+    _target = null;
   }
 }
 

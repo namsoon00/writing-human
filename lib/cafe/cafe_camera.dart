@@ -30,7 +30,7 @@ class CafeCamera {
     this.chairTransfer = false,
   });
   static const entrance = CafeCamera(
-    position: CafePoint(0, 1.62, 0),
+    position: CafePoint(-1.22, 1.62, 0),
     yaw: -math.pi / 2,
     pitch: -.08,
   );

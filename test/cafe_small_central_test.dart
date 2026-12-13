@@ -138,8 +138,8 @@ void main() {
       expect((zs.reduce(math.max) + zs.reduce(math.min)).abs(), lessThan(1e-9));
       expect((xs.reduce(math.max) + xs.reduce(math.min)).abs(), lessThan(1e-9));
       expect(zs.reduce(math.max) - zs.reduce(math.min), greaterThan(4));
-      for (final side in [-1.0, 0.0, 1.0]) {
-        for (var x = -3.7; x < 2.0; x += .1) {
+      for (final side in [-.75, 0.0, .75]) {
+        for (var x = -3.7; x < .36; x += .1) {
           expect(
             room.canStand(CafePoint(x, 1.62, side)),
             isTrue,

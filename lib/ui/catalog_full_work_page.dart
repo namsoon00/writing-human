@@ -36,13 +36,14 @@ class CatalogFullWorkPage extends StatefulWidget {
     this.onPlaceOnDesk,
     this.allowUnderline = false,
     this.collectLabel = '원문만 담기',
+    this.placeOnDeskLabel = '책상에 펼치기',
     this.backLabel = '읽던 대목으로 돌아가기',
     this.cafeCover,
     this.editionControls,
     this.shelf,
   });
 
-  final String title, author, collectLabel, backLabel;
+  final String title, author, collectLabel, placeOnDeskLabel, backLabel;
   final int? cafeCover;
   final bool allowUnderline;
   final CatalogFullWork work;
@@ -817,8 +818,8 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                                   horizontal: 4,
                                 ),
                               ),
-                              child: const Text(
-                                '책상에 펼치기',
+                              child: Text(
+                                widget.placeOnDeskLabel,
                                 textAlign: TextAlign.center,
                               ),
                             ),

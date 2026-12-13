@@ -323,6 +323,16 @@ CafeCamera cafeChaseCamera(
     direction = CafeCamera(position: focus, yaw: yaw, pitch: pitch).forward;
     distance = boom(direction);
   }
+  if (!world.courtyard && distance < .30) {
+    // A short boom in a furnished corner can put the avatar's head behind
+    // the near plane. Lift the observer over the same point inside the room.
+    return CafeCamera(
+      position: CafePoint(focus.x, 2.65, focus.z),
+      yaw: yaw,
+      pitch: -1.38,
+      lens: .58,
+    );
+  }
   // Widen smoothly in tight spaces so the near wall doesn't fill the phone.
   return CafeCamera(
     position: focus - direction * distance,

@@ -381,8 +381,9 @@ void main() {
   ) async {
     final c = CafeViewController(reducedDetail: true);
     addTearDown(c.dispose);
+    final desk = c.world.targetAnchor(CafeTarget.window);
     c.updateCamera(
-      const CafeCamera(position: CafePoint(.72, 1.62, 2.0), yaw: math.pi / 2),
+      CafeCamera(position: CafePoint(-2.2, 1.62, desk.z), yaw: -math.pi / 2),
     );
     c.world.obstacles.clear();
     await tester.pumpWidget(

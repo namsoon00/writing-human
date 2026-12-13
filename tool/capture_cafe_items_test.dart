@@ -107,15 +107,15 @@ void main() {
 
     for (
       var i = 0;
-      i < 100 && (sources().length < 10 || sources().any((v) => v == null));
+      i < 100 && (sources().length != 13 || sources().any((v) => v == null));
       i++
     ) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
     }
-    expect(sources().length, greaterThanOrEqualTo(10));
+    expect(sources().length, 13);
     expect(sources().every((v) => v != null && !v.debugDisposed), isTrue);
     await capture('entrance-390');
     tester.view.physicalSize = const Size(1200, 800);

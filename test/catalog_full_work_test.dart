@@ -1408,10 +1408,13 @@ void main() {
           .substring(bookmark.offset)
           .trimLeft()
           .substring(0, 8);
-      expect(tester.widget<Text>(text).data, contains(anchorText));
+      final readingText = tester.widget<Text>(text).data;
+      final readingBounds = tester.getRect(text);
+      expect(readingText, contains(anchorText));
       await _revealTools(tester);
       expect(tester.widget<Text>(number).data, startsWith('2 /'));
-      expect(tester.widget<Text>(text).data, contains(anchorText));
+      expect(tester.widget<Text>(text).data, readingText);
+      expect(tester.getRect(text), readingBounds);
       expect(store.data[work.source], bookmark);
 
       await tester.drag(page, const Offset(112, 0));
@@ -1473,85 +1476,119 @@ void main() {
     },
   );
 
-  testWidgets('A mobile cafe book gives its height to the reading lines', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(390, 668);
-    tester.view.devicePixelRatio = 1;
-    tester.view.padding = const FakeViewPadding(top: 32, bottom: 20);
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPadding);
-    final lines = List.generate(30, (index) => '이것은 ${index + 1}번째 줄입니다.');
-    final work = CatalogFullWork(
-      '판본 설명',
-      Uri.https('example.org', '/novel'),
-      () async => [
-        FullWorkChapter('작품', [lines.join('\n')]),
-      ],
-    );
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: CatalogFullWorkPage(
-            title: '작품',
-            author: '작가',
-            work: work,
-            cafeCover: 2,
-            editionControls: (_, _) => const SizedBox(height: 48),
-            allowUnderline: true,
-            bookmarks: _Bookmarks(),
+  testWidgets(
+    'Mobile reading tools leave the page and its last line in place',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 668);
+      tester.view.devicePixelRatio = 1;
+      tester.view.padding = const FakeViewPadding(top: 32, bottom: 20);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPadding);
+      final lines = List.generate(30, (index) => '이것은 ${index + 1}번째 줄입니다.');
+      final work = CatalogFullWork(
+        '판본 설명',
+        Uri.https('example.org', '/novel'),
+        () async => [
+          FullWorkChapter('작품', [lines.join('\n')]),
+        ],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CatalogFullWorkPage(
+              title: '작품',
+              author: '작가',
+              work: work,
+              cafeCover: 2,
+              editionControls: (_, _) => const SizedBox(height: 48),
+              allowUnderline: true,
+              bookmarks: _Bookmarks(),
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(
-      tester.getRect(find.byKey(const ValueKey('cafe-original-book'))),
-      Offset.zero & const Size(390, 668),
-    );
-    final body = find.textContaining(lines.first);
-    final text = tester.widget<Text>(body).data!;
-    final paragraph = tester.renderObject<RenderParagraph>(body);
-    final boxes = paragraph.getBoxesForSelection(
-      TextSelection(baseOffset: 0, extentOffset: text.length),
-    );
-    expect(
-      boxes.map((box) => box.top).toSet().length,
-      greaterThanOrEqualTo(13),
-    );
-    final page = find.byKey(const ValueKey('full-work-page'));
-    expect(find.text('구절 긋기'), findsNothing);
-    final readingArea = tester.getRect(page);
-    expect(readingArea.top, greaterThanOrEqualTo(32));
-    expect(readingArea.bottom, lessThanOrEqualTo(648));
-    await _revealTools(tester);
-    final areaWithTools = tester.getRect(page);
-    expect(readingArea.top, lessThan(areaWithTools.top));
-    expect(readingArea.bottom, greaterThan(areaWithTools.bottom));
-    final textWithTools = tester.widget<Text>(body).data!;
-    expect(text.length, greaterThan(textWithTools.length));
-    expect(text, startsWith(textWithTools));
-    final footer = find.byTooltip('다음 쪽');
-    expect(
-      tester.getCenter(find.text('구절 긋기')).dy,
-      closeTo(tester.getCenter(footer).dy, 1),
-    );
-    expect(tester.widget<Text>(body).style?.fontSize, 18);
-    expect(tester.widget<Text>(body).style?.height, 1.75);
-    expect(tester.getRect(body).bottom, lessThan(tester.getRect(page).bottom));
-    expect(find.text('판본 설명'), findsNothing);
-    await _openTools(tester);
-    expect(find.text('판본 설명'), findsOneWidget);
-    await _closePanel(tester);
-    expect(tester.widget<Text>(body).data, textWithTools);
-    expect(tester.getRect(page), areaWithTools);
-    await _revealTools(tester);
-    expect(tester.widget<Text>(body).data, text);
-    expect(tester.getRect(page), readingArea);
-    expect(tester.takeException(), isNull);
-  });
+      expect(
+        tester.getRect(find.byKey(const ValueKey('cafe-original-book'))),
+        Offset.zero & const Size(390, 668),
+      );
+      final body = find.textContaining(lines.first);
+      final text = tester.widget<Text>(body).data!;
+      final paragraph = tester.renderObject<RenderParagraph>(body);
+      final boxes = paragraph.getBoxesForSelection(
+        TextSelection(baseOffset: 0, extentOffset: text.length),
+      );
+      expect(
+        boxes.map((box) => box.top).toSet().length,
+        greaterThanOrEqualTo(13),
+      );
+      final page = find.byKey(const ValueKey('full-work-page'));
+      expect(find.text('구절 긋기'), findsNothing);
+      final readingArea = tester.getRect(page);
+      expect(readingArea.top, greaterThanOrEqualTo(32));
+      expect(readingArea.bottom, lessThanOrEqualTo(648));
+      final textArea = tester.getRect(body);
+      await _revealTools(tester);
+      expect(tester.getRect(page), readingArea);
+      expect(tester.getRect(body), textArea);
+      expect(tester.widget<Text>(body).data, text);
+      final footer = find.byTooltip('다음 쪽');
+      expect(
+        tester.getCenter(find.text('구절 긋기')).dy,
+        closeTo(tester.getCenter(footer).dy, 1),
+      );
+      expect(tester.widget<Text>(body).style?.fontSize, 18);
+      expect(tester.widget<Text>(body).style?.height, 1.75);
+      expect(
+        tester.getRect(body).bottom,
+        lessThan(tester.getRect(page).bottom),
+      );
+      expect(find.text('판본 설명'), findsNothing);
+      await _openTools(tester);
+      expect(find.text('판본 설명'), findsOneWidget);
+      await _closePanel(tester);
+      expect(tester.widget<Text>(body).data, text);
+      expect(tester.getRect(page), readingArea);
+      final pageNumber = find.byKey(const ValueKey('full-work-page-number'));
+      final number = tester.widget<Text>(pageNumber).data;
+      await _revealTools(tester);
+      expect(pageNumber, findsNothing);
+      await _revealTools(tester);
+      expect(tester.widget<Text>(pageNumber).data, number);
+      expect(tester.getRect(body), textArea);
+
+      await tester.tap(find.text('구절 긋기'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('다음 쪽'), findsNothing);
+      expect(find.byTooltip('긋기 끝내기'), findsOneWidget);
+      final reader = tester.renderObject<RenderParagraph>(body);
+      final lastLineStart = text.lastIndexOf('\n') + 1;
+      Offset under(int offset) {
+        final box = reader
+            .getBoxesForSelection(
+              TextSelection(baseOffset: offset, extentOffset: offset + 1),
+            )
+            .single;
+        return reader.localToGlobal(
+          Offset((box.left + box.right) / 2, box.bottom),
+        );
+      }
+
+      final first = under(lastLineStart);
+      final last = under(text.length - 2);
+      expect(first.dy, greaterThan(tester.getCenter(page).dy));
+      await tester.dragFrom(first, last - first);
+      await tester.pumpAndSettle();
+      expect(find.text('복사'), findsOneWidget);
+      expect(tester.getRect(body), textArea);
+      await tester.tap(find.byTooltip('긋기 끝내기'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(pageNumber).data, number);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'Saving a stroked excerpt preserves its underline without keeping it selected',
@@ -1627,8 +1664,8 @@ void main() {
       final bodyRect = tester.getRect(body);
       await _revealTools(tester);
       expect(find.text('구절 긋기').hitTestable(), findsOneWidget);
-      expect(tester.getRect(body).top, greaterThan(bodyRect.top));
-      expect(tester.getRect(art).top, greaterThan(artRect.top));
+      expect(tester.getRect(body), bodyRect);
+      expect(tester.getRect(art), artRect);
       await _revealTools(tester);
       expect(find.text('구절 긋기'), findsNothing);
       expect(tester.getRect(body), bodyRect);

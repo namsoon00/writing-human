@@ -732,9 +732,10 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                       children: [
                         Expanded(
                           flex: 2,
-                          child: _statusMessage != null || _underlining
-                              ? _readingNotice(_statusMessage ?? '문장 아래를 그어요.')
-                              : _pageNumber(chapters, index, total),
+                          child: switch (_statusMessage) {
+                            final message? => _readingNotice(message),
+                            null => _pageNumber(chapters, index, total),
+                          },
                         ),
                         Expanded(
                           flex: 3,
@@ -748,14 +749,11 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                                 horizontal: 4,
                               ),
                             ),
-                            icon: Icon(
-                              _underlining ? Icons.close : Icons.edit_outlined,
-                              size: 16,
-                            ),
-                            label: Text(
-                              _underlining ? '긋기 끝내기' : '구절 긋기',
+                            icon: const Icon(Icons.edit_outlined, size: 16),
+                            label: const Text(
+                              '구절 긋기',
                               textAlign: TextAlign.center,
-                              style: const TextStyle(fontSize: 14, height: 1.2),
+                              style: TextStyle(fontSize: 14, height: 1.2),
                             ),
                           ),
                         ),
@@ -1168,194 +1166,203 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
       padding: widget.cafeCover == null
           ? const EdgeInsets.symmetric(horizontal: PaperLayout.pageGutter)
           : const EdgeInsets.symmetric(horizontal: 13),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (_toolsVisible) _readingTop(),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, box) {
-                const pagePadding = EdgeInsets.symmetric(vertical: 8);
-                final scaler = MediaQuery.textScalerOf(context);
-                // This height stays fixed as the underline actions change, so
-                // starting a stroke never repaginates the text beneath it.
-                final controlsHeight = math.max(
-                  PaperLayout.minTarget,
-                  math.max(scaler.scale(12) * 3.6, scaler.scale(14) * 2.4 + 8),
-                );
-                final footer = _toolsVisible ? controlsHeight + 22 : 0.0;
-                final height = (box.maxHeight - footer - pagePadding.vertical)
-                    .clamp(1.0, double.infinity);
-                final direction = Directionality.of(context);
-                final layoutKey = (
-                  chapter,
-                  box.maxWidth,
-                  height,
-                  style,
-                  scaler,
-                  direction,
-                );
-                if (_layoutKey != layoutKey) {
-                  _cancelStroke();
-                  _selection = null;
-                  _statusMessage = null;
-                  _layout = CatalogReadingLayout(
-                    chapter,
-                    width: box.maxWidth,
-                    height: height,
-                    style: style,
-                    scaler: scaler,
-                    direction: direction,
-                  );
-                  _layoutKey = layoutKey;
-                }
-                final layout = _layout!;
-                final index = layout.pageAt(_offset);
-                final page = layout.pages[index];
-                final bounds = layout.pageTextRange(page);
-                final text = layout.text.substring(bounds.start, bounds.end);
-                final range = _selection;
-                final selected = range != null && range.end <= text.length
-                    ? (
-                        text: text.substring(range.start, range.end).trim(),
-                        mark: PencilMark(
-                          bounds.start + range.start,
-                          bounds.start + range.end,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          const pagePadding = EdgeInsets.symmetric(vertical: 8);
+          final scaler = MediaQuery.textScalerOf(context);
+          final controlsHeight = math.max(
+            PaperLayout.minTarget,
+            math.max(scaler.scale(12) * 3.6, scaler.scale(14) * 2.4 + 8),
+          );
+          // The reading canvas and page breaks are shared by both modes.
+          final height = math.max(1.0, box.maxHeight - pagePadding.vertical);
+          final direction = Directionality.of(context);
+          final layoutKey = (
+            chapter,
+            box.maxWidth,
+            height,
+            style,
+            scaler,
+            direction,
+          );
+          if (_layoutKey != layoutKey) {
+            _cancelStroke();
+            _selection = null;
+            _statusMessage = null;
+            _layout = CatalogReadingLayout(
+              chapter,
+              width: box.maxWidth,
+              height: height,
+              style: style,
+              scaler: scaler,
+              direction: direction,
+            );
+            _layoutKey = layoutKey;
+          }
+          final layout = _layout!;
+          final index = layout.pageAt(_offset);
+          final page = layout.pages[index];
+          final bounds = layout.pageTextRange(page);
+          final text = layout.text.substring(bounds.start, bounds.end);
+          final range = _selection;
+          final selected = range != null && range.end <= text.length
+              ? (
+                  text: text.substring(range.start, range.end).trim(),
+                  mark: PencilMark(
+                    bounds.start + range.start,
+                    bounds.start + range.end,
+                  ),
+                )
+              : null;
+          final savedMarks = [
+            for (final mark in _savedMarks[chapter] ?? const <PencilMark>[])
+              if (mark.start < bounds.end && mark.end > bounds.start)
+                PencilMark(
+                  math.max(mark.start, bounds.start) - bounds.start,
+                  math.min(mark.end, bounds.end) - bounds.start,
+                ),
+          ];
+          final showFooter =
+              _toolsVisible && (!_underlining || selected != null);
+          final controlsPaper = widget.cafeCover == null
+              ? paper
+              : const Color(0xfff7f1e6);
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(LogicalKeyboardKey.enter):
+                      _toggleReadingTools,
+                },
+                child: Focus(
+                  child: Semantics(
+                    container: true,
+                    customSemanticsActions: {
+                      CustomSemanticsAction(
+                        label: _toolsVisible ? '읽기 도구 숨기기' : '읽기 도구 보기',
+                      ): _toggleReadingTools,
+                    },
+                    child: Listener(
+                      key: const ValueKey('full-work-page'),
+                      behavior: HitTestBehavior.opaque,
+                      onPointerDown: (event) => _touchDown(event, text),
+                      onPointerMove: (event) => _touchMove(event, text),
+                      onPointerUp: (event) =>
+                          _touchEnd(event, text, chapters, layout),
+                      onPointerCancel: (event) =>
+                          _touchEnd(event, text, chapters, layout),
+                      child: SingleChildScrollView(
+                        key: ValueKey((_chapter, page.start, page.end)),
+                        padding: pagePadding,
+                        physics: _underlining
+                            ? const NeverScrollableScrollPhysics()
+                            : null,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _text(
+                              text,
+                              style,
+                              ValueKey((
+                                'full-work-text',
+                                _chapter,
+                                page.start,
+                                page.end,
+                              )),
+                              savedMarks,
+                            ),
+                            if (page.illustration case final illustration?) ...[
+                              const SizedBox(
+                                height: CatalogReadingLayout.artGap,
+                              ),
+                              Center(
+                                child: WorkIllustration(
+                                  illustration,
+                                  width: box.maxWidth,
+                                  height: layout.artHeight,
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
-                      )
-                    : null;
-                final savedMarks = [
-                  for (final mark
-                      in _savedMarks[chapter] ?? const <PencilMark>[])
-                    if (mark.start < bounds.end && mark.end > bounds.start)
-                      PencilMark(
-                        math.max(mark.start, bounds.start) - bounds.start,
-                        math.min(mark.end, bounds.end) - bounds.start,
                       ),
-                ];
-                return Column(
-                  children: [
-                    Expanded(
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          CallbackShortcuts(
-                            bindings: {
-                              const SingleActivator(LogicalKeyboardKey.enter):
-                                  _toggleReadingTools,
-                            },
-                            child: Focus(
-                              child: Semantics(
-                                container: true,
-                                customSemanticsActions: {
-                                  CustomSemanticsAction(
-                                    label: _toolsVisible
-                                        ? '읽기 도구 숨기기'
-                                        : '읽기 도구 보기',
-                                  ): _toggleReadingTools,
-                                },
-                                child: Listener(
-                                  key: const ValueKey('full-work-page'),
-                                  behavior: HitTestBehavior.opaque,
-                                  onPointerDown: (event) =>
-                                      _touchDown(event, text),
-                                  onPointerMove: (event) =>
-                                      _touchMove(event, text),
-                                  onPointerUp: (event) =>
-                                      _touchEnd(event, text, chapters, layout),
-                                  onPointerCancel: (event) =>
-                                      _touchEnd(event, text, chapters, layout),
-                                  child: SingleChildScrollView(
-                                    key: ValueKey((
-                                      _chapter,
-                                      page.start,
-                                      page.end,
-                                    )),
-                                    padding: pagePadding,
-                                    physics: _underlining
-                                        ? const NeverScrollableScrollPhysics()
-                                        : null,
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        _text(
-                                          text,
-                                          style,
-                                          ValueKey((
-                                            'full-work-text',
-                                            _chapter,
-                                            page.start,
-                                            page.end,
-                                          )),
-                                          savedMarks,
-                                        ),
-                                        if (page.illustration
-                                            case final illustration?) ...[
-                                          const SizedBox(
-                                            height: CatalogReadingLayout.artGap,
-                                          ),
-                                          Center(
-                                            child: WorkIllustration(
-                                              illustration,
-                                              width: box.maxWidth,
-                                              height: layout.artHeight,
-                                            ),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
+                    ),
+                  ),
+                ),
+              ),
+              if (_toolsVisible && !_underlining)
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: PaperMenuSurface(
+                    color: controlsPaper,
+                    child: _readingTop(),
+                  ),
+                ),
+              if (_toolsVisible && _underlining)
+                PositionedDirectional(
+                  top: 0,
+                  end: 0,
+                  child: PaperMenuSurface(
+                    color: controlsPaper,
+                    child: IconButton(
+                      tooltip: '긋기 끝내기',
+                      onPressed: _saving ? null : _toggleUnderline,
+                      icon: const Icon(Icons.close),
+                    ),
+                  ),
+                ),
+              if (showFooter)
+                Positioned(
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (selected != null)
+                        if (_statusMessage case final message?)
+                          IgnorePointer(
+                            child: Center(
+                              child: ColoredBox(
+                                color: controlsPaper,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
                                   ),
+                                  child: _readingNotice(message),
                                 ),
                               ),
                             ),
                           ),
-                          if (_saving)
-                            const Positioned(
-                              top: 0,
-                              left: 0,
-                              right: 0,
-                              child: LinearProgressIndicator(),
-                            ),
-                          if (selected != null)
-                            if (_statusMessage case final message?)
-                              Positioned(
-                                left: 0,
-                                right: 0,
-                                bottom: 4,
-                                child: IgnorePointer(
-                                  child: Center(
-                                    child: ColoredBox(
-                                      color: paper,
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 3,
-                                        ),
-                                        child: _readingNotice(message),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                        ],
+                      PaperMenuSurface(
+                        color: controlsPaper,
+                        child: _readingFooter(
+                          chapters,
+                          layout,
+                          index,
+                          chapter,
+                          selected,
+                          controlsHeight,
+                        ),
                       ),
-                    ),
-                    if (_toolsVisible)
-                      _readingFooter(
-                        chapters,
-                        layout,
-                        index,
-                        chapter,
-                        selected,
-                        controlsHeight,
-                      ),
-                  ],
-                );
-              },
-            ),
-          ),
-        ],
+                    ],
+                  ),
+                ),
+              if (_saving)
+                const Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: LinearProgressIndicator(),
+                ),
+            ],
+          );
+        },
       ),
     );
   }

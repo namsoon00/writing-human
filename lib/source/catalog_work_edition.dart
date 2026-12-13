@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 import 'restored_catalog.dart';
 
 part 'catalog_original_editions.dart';
@@ -23,11 +25,17 @@ enum CatalogEditionKind { original, licensed, editorial, automatic }
 /// A section of an edition. The part key identifies the same text in a bundle
 /// or a downloaded release. The installation path is only a bundle locator.
 class CatalogEditionPart {
-  const CatalogEditionPart(this.key);
+  const CatalogEditionPart(
+    this.key, {
+    this.assetDirectory = 'assets/full_works',
+    this.illustrationDirectory = 'assets/images',
+  });
 
   final String key;
 
-  String get bundledAsset => 'assets/full_works/$key.json';
+  final String assetDirectory, illustrationDirectory;
+
+  String get bundledAsset => '$assetDirectory/$key.json';
 
   List<FullWorkChapter> decode(String body) {
     final payload = jsonDecode(body);
@@ -52,7 +60,7 @@ class CatalogEditionPart {
         if (chapter == index) paragraph: 'assets/images/$art.webp',
       for (final MapEntry(:key, :value)
           in (chapter['illustrations'] as Map<String, dynamic>? ?? {}).entries)
-        int.parse(key): 'assets/images/${value as String}',
+        int.parse(key): '$illustrationDirectory/${value as String}',
     };
     if (paragraphs.isEmpty ||
         illustrations.keys.any(
@@ -86,6 +94,16 @@ class CatalogWorkEdition {
   });
 
   static const schemaVersion = 1;
+  static const koreanDemianWorkKey = 'world-demian';
+  static const _koreanDemianRequested = bool.fromEnvironment(
+    'WRITING_HUMAN_KOREAN_DEMIAN',
+  );
+
+  static bool get hasKoreanDemian =>
+      _koreanDemianRequested &&
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.android);
 
   final String workKey, citation;
   final CatalogEditionKind kind;
@@ -115,7 +133,8 @@ class CatalogWorkEdition {
   static bool prefersTranslation(String key) =>
       _worldEditions.containsKey(key) ||
       restoredBooks.containsKey(key) ||
-      key == 'world-last-leaf';
+      key == 'world-last-leaf' ||
+      (key == koreanDemianWorkKey && hasKoreanDemian);
 
   static CatalogWorkEdition? original(String key) {
     final edition = _originalEditions[key] ?? _companionOriginals[key];
@@ -162,6 +181,26 @@ class CatalogWorkEdition {
   }
 
   static CatalogWorkEdition? translation(String key) {
+    if (key == koreanDemianWorkKey && hasKoreanDemian) {
+      final source = Uri.https(
+        'www.gutenberg.org',
+        '/cache/epub/41907/pg41907-images.html',
+      );
+      return CatalogWorkEdition._(
+        workKey: key,
+        citation: '쓰는 인간 한국어 번역 · 헤르만 헤세 · S. Fischer 독일어판 (1921)',
+        source: source,
+        kind: CatalogEditionKind.editorial,
+        parts: const [
+          CatalogEditionPart(
+            'ko',
+            assetDirectory: 'assets/native_catalog/demian',
+            illustrationDirectory: 'assets/native_catalog/demian',
+          ),
+        ],
+        bookmarkKey: source.replace(fragment: 'writing-human-ko'),
+      );
+    }
     final restored = restoredBooks[key];
     if (restored != null) {
       final source = Uri.parse(restored.koreanSource);

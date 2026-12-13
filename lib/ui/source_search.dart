@@ -742,7 +742,11 @@ class _SourceSearchState extends State<_SourceSearch> {
         shelf: shelf,
         allowUnderline: widget.readOnlyShelf,
         cafeCover: widget.forDesk ? 1 : null,
-        backLabel: widget.readOnlyShelf ? '작품' : '읽던 대목으로 돌아가기',
+        backLabel:
+            widget.readOnlyShelf ||
+                novel.key == CatalogWorkEdition.koreanDemianWorkKey
+            ? '작품'
+            : '읽던 대목으로 돌아가기',
         onCollect: widget.readOnlyShelf
             ? widget.onShelfPassage
             : save ?? choose,
@@ -972,6 +976,9 @@ class _SourceSearchState extends State<_SourceSearch> {
 
   void _openWorldWork(ShelfWorldWork work) {
     final translation = CatalogFullWork.translation(work.key);
+    final nativeDemian =
+        work.key == CatalogWorkEdition.koreanDemianWorkKey &&
+        translation != null;
     final original = CatalogFullWork.original(work.key);
     final _CatalogNovel novel = (
       key: work.key,
@@ -982,9 +989,10 @@ class _SourceSearchState extends State<_SourceSearch> {
       fullWork: translation ?? original,
       alternate: translation == null ? null : original,
       outsideFullText: null,
-      externalEditions: work.externalEditions,
+      externalEditions: nativeDemian ? null : work.externalEditions,
     );
-    if (novel.fullWork case final fullWork? when widget.readOnlyShelf) {
+    if (novel.fullWork case final fullWork?
+        when widget.readOnlyShelf || (nativeDemian && !widget.isWorksShelf)) {
       _catalogFocus.unfocus();
       _openFullWork(novel, fullWork);
     } else if (widget.isWorksShelf) {

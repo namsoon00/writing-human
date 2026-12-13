@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/data/library_controller.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/main.dart';
+import 'package:writing_human/source/catalog_full_work.dart';
 import 'package:writing_human/ui/book_details.dart';
 import 'package:writing_human/ui/bookshelf.dart'
     show Bookshelf, ShelfBookSpine, WalnutShelf;
@@ -626,6 +627,60 @@ void main() {
     expect(entry.hitTestable(), findsOneWidget);
     expect(store.data.encode(), before);
   });
+
+  if (const bool.fromEnvironment('WRITING_HUMAN_KOREAN_DEMIAN') && !kIsWeb) {
+    testWidgets(
+      'The private Demian bundle opens the complete Korean edition',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(390, 844);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+
+        final edition = CatalogFullWork.translation('world-demian')!;
+        final chapters = (await tester.runAsync(edition.load))!;
+        expect(chapters, hasLength(9));
+        expect(chapters.first.title, contains('머리말'));
+        expect(chapters.last.paragraphs, isNotEmpty);
+        expect(
+          chapters.expand((chapter) => chapter.illustrations.values),
+          hasLength(5),
+        );
+
+        final store = MemoryStore();
+        await tester.pumpWidget(WritingHumanApp(store: store));
+        await tester.pumpAndSettle();
+        await shelf(tester);
+        await tester.tap(openWorks);
+        await tester.pumpAndSettle();
+        final query = find.byKey(const ValueKey('source-catalog-query'));
+        await tester.enterText(query, '데미안');
+        await tester.pumpAndSettle();
+        final entry = find.byKey(const ValueKey('world-demian'));
+        final firstLine = chapters.first.paragraphs.first.split(' ').first;
+        await openEdition(tester, entry.hitTestable(), firstLine);
+        expect(find.byKey(const ValueKey('full-work-page')), findsOneWidget);
+
+        await revealReaderControls(tester);
+        await tester.tap(find.byTooltip('목차').hitTestable());
+        await tester.pumpAndSettle();
+        expect(find.text(chapters.last.title).hitTestable(), findsOneWidget);
+        await tester.tap(find.text(chapters.last.title).hitTestable());
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('full-work-page')), findsOneWidget);
+
+        final back = find.byTooltip('작품').hitTestable();
+        if (back.evaluate().isEmpty) await revealReaderControls(tester);
+        await tester.tap(back);
+        await tester.pumpAndSettle();
+        expect(tester.widget<TextField>(query).controller!.text, '데미안');
+      },
+      variant: TargetPlatformVariant({
+        TargetPlatform.iOS,
+        TargetPlatform.android,
+      }),
+    );
+  }
 
   testWidgets('The narrow works shelf reads poems and saves to a first book', (
     tester,

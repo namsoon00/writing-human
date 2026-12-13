@@ -1,8 +1,11 @@
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
-import {readFileSync, writeFileSync} from 'node:fs';
+import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {prepareOcr} from './prepare_ocr.mjs';
 
+if (existsSync('assets/native_catalog')) {
+  throw new Error('Web builds require a checkout without native-only assets.');
+}
 await prepareOcr();
 
 // A separate output prevents the static preview from replacing the Sites Worker.

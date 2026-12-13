@@ -1,7 +1,10 @@
 import {spawnSync} from 'node:child_process';
-import {cpSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {prepareOcr} from './prepare_ocr.mjs';
 
+if (existsSync('assets/native_catalog')) {
+  throw new Error('Web builds require a checkout without native-only assets.');
+}
 await prepareOcr();
 
 const r = spawnSync('flutter', ['build', 'web', '--release', '--no-wasm-dry-run', '--no-web-resources-cdn', '--output', 'build/web'], {stdio: 'inherit'});

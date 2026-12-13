@@ -59,3 +59,7 @@ app.*.map.json
 
 # Pinned web OCR assets generated at build time
 /web/vendor/ocr/
+
+# Privately staged native-only catalog editions
+/assets/native_catalog/
+/output/demian-ko-*/

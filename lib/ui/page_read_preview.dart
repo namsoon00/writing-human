@@ -63,6 +63,8 @@ class _PageReadPreviewState extends State<PageReadPreview> {
                   pencilTextSpan(
                     value: TextEditingValue(text: widget.page.text),
                     marks: widget.page.pencilMarks,
+                    inkRuns: widget.page.inkRuns,
+                    inkSize: style.fontSize,
                     choice: style.bookDetails.pencil,
                   ),
                   key: ValueKey('page-preview-text:${widget.page.id}'),

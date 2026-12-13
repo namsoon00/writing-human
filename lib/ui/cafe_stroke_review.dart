@@ -2,7 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../data/writing_ink.dart';
 import 'cafe_ink_stroke.dart';
+import 'paper.dart' show writingInkDecoration;
+import 'pencil_marks.dart';
 import 'paper_panel.dart';
 
 /// A read-only replay of the first sentence on the stored page.
@@ -11,12 +14,14 @@ class CafeStrokeReview extends StatefulWidget {
     super.key,
     required this.text,
     required this.style,
+    this.inkRuns = const [],
     required this.paperColor,
     required this.useStrokePaths,
   });
 
   final String text;
   final TextStyle style;
+  final List<WritingInkRun> inkRuns;
   final Color paperColor;
   final bool useStrokePaths;
 
@@ -27,6 +32,16 @@ class CafeStrokeReview extends StatefulWidget {
 class _CafeStrokeReviewState extends State<CafeStrokeReview>
     with SingleTickerProviderStateMixin {
   late final _sample = _firstSentence(widget.text);
+  late final _start = widget.text.length - widget.text.trimLeft().length;
+  late final _runs = [
+    for (final run in widget.inkRuns)
+      if (run.end > _start && run.start < _start + _sample.length)
+        WritingInkRun(
+          math.max(run.start - _start, 0),
+          math.min(run.end - _start, _sample.length),
+          run.ink,
+        ),
+  ];
   late final _letters = _sample.characters.toList(growable: false);
   late final _progress = AnimationController(
     vsync: this,
@@ -98,6 +113,7 @@ class _CafeStrokeReviewState extends State<CafeStrokeReview>
                   text: _sample,
                   letters: _letters,
                   style: widget.style,
+                  inkRuns: _runs,
                   progress: _progress,
                   paths: _paths,
                 ),
@@ -124,12 +140,14 @@ class _StrokePreview extends StatefulWidget {
     required this.text,
     required this.letters,
     required this.style,
+    required this.inkRuns,
     required this.progress,
     required this.paths,
   });
   final String text;
   final List<String> letters;
   final TextStyle style;
+  final List<WritingInkRun> inkRuns;
   final Animation<double> progress;
   final Map<String, List<List<Offset>>> paths;
 
@@ -159,6 +177,7 @@ class _StrokePreviewState extends State<_StrokePreview> {
           text: widget.text,
           letters: widget.letters,
           style: widget.style,
+          inkRuns: widget.inkRuns,
           scaler: scaler,
           width: constraints.maxWidth,
           paths: widget.paths,
@@ -181,26 +200,44 @@ class _StrokePreviewPainter extends CustomPainter {
     required String text,
     required List<String> letters,
     required TextStyle style,
+    required List<WritingInkRun> inkRuns,
     required TextScaler scaler,
     required double width,
     required Map<String, List<List<Offset>>> paths,
     required this.progress,
   }) : paragraph = TextPainter(
-         text: TextSpan(text: text, style: style),
+         text: pencilTextSpan(
+           value: TextEditingValue(text: text),
+           marks: const [],
+           inkRuns: inkRuns,
+           inkSize: style.fontSize ?? 20,
+           style: style,
+         ),
          textDirection: TextDirection.ltr,
          textScaler: scaler,
        )..layout(maxWidth: width),
        super(repaint: progress) {
-    var offset = 0;
+    var offset = 0, runIndex = 0;
     for (final glyph in letters) {
       final boxes = paragraph.getBoxesForSelection(
         TextSelection(baseOffset: offset, extentOffset: offset + glyph.length),
       );
+      while (runIndex < inkRuns.length && inkRuns[runIndex].end <= offset) {
+        runIndex++;
+      }
+      final ink = runIndex < inkRuns.length && inkRuns[runIndex].start <= offset
+          ? inkRuns[runIndex].ink
+          : null;
+      final glyphStyle = ink == null
+          ? style
+          : style.merge(writingInkDecoration(ink, style.fontSize ?? 20));
       offset += glyph.length;
       final path = paths[glyph];
       _glyphs.add((
         rect: boxes.firstOrNull?.toRect(),
-        stroke: path == null ? null : CafeInkStroke(glyph, path, style, scaler),
+        stroke: path == null
+            ? null
+            : CafeInkStroke(glyph, path, glyphStyle, scaler),
       ));
     }
   }

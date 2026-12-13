@@ -648,7 +648,26 @@ class LibraryController extends ChangeNotifier {
     return saveError == null;
   }
 
-  void setStyle(WritingStyle style) => _publish(library.copy(style: style));
+  void setStyle(WritingStyle style) {
+    final previousInk = library.style.ink;
+    final inkChanged = style.ink != previousInk;
+    _publish(
+      library.copy(
+        style: style,
+        pages: inkChanged
+            ? library.pages
+                  .map((page) => page.rememberInk(previousInk))
+                  .toList()
+            : null,
+        trashedPages: inkChanged
+            ? library.trashedPages
+                  .map((page) => page.rememberInk(previousInk))
+                  .toList()
+            : null,
+      ),
+    );
+  }
+
   int coverIndexFor(Book? book) {
     if (book == null) return 0;
     final position = library.books.indexWhere((b) => b.id == book.id);
@@ -970,6 +989,7 @@ class LibraryController extends ChangeNotifier {
       return;
     }
     final page = old.edited(
+      ink: library.style.ink,
       text: text,
       base: base,
       extent: extent,

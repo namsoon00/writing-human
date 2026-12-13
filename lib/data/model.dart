@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'book_detail_style.dart';
+import 'writing_ink.dart';
 export 'book_detail_style.dart';
+export 'writing_ink.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -799,6 +801,7 @@ class WritingPage {
     this.scroll = 0,
     this.writtenOn,
     this.pencilMarks = const [],
+    this.inkRuns = const [],
     this.passages = const [],
     this.guidedOriginalId,
     this.referenceOnly = false,
@@ -810,6 +813,7 @@ class WritingPage {
   final double scroll;
   final String? writtenOn;
   final List<PencilMark> pencilMarks;
+  final List<WritingInkRun> inkRuns;
   final List<PagePassage> passages;
   final String? guidedOriginalId;
   final bool referenceOnly;
@@ -835,6 +839,7 @@ class WritingPage {
   WritingPage withDetails({
     String? writtenOn,
     List<PencilMark>? pencilMarks,
+    List<WritingInkRun>? inkRuns,
     List<PagePassage>? passages,
     String? guidedOriginalId,
     bool clearGuide = false,
@@ -852,6 +857,7 @@ class WritingPage {
     scroll: scroll,
     writtenOn: writtenOn ?? this.writtenOn,
     pencilMarks: pencilMarks ?? this.pencilMarks,
+    inkRuns: inkRuns ?? this.inkRuns,
     passages: passages ?? this.passages,
     guidedOriginalId: clearGuide
         ? null
@@ -860,11 +866,16 @@ class WritingPage {
     originalCitations: originalCitations ?? this.originalCitations,
     originalSlip: clearOriginalSlip ? null : originalSlip ?? this.originalSlip,
   );
+  WritingPage rememberInk(WritingInk ink) => text.isEmpty || inkRuns.isNotEmpty
+      ? this
+      : withDetails(inkRuns: [WritingInkRun(0, text.length, ink)]);
+
   WritingPage edited({
     required String text,
     required int base,
     required int extent,
     required double scroll,
+    WritingInk? ink,
   }) => WritingPage(
     id: id,
     recordId: recordId,
@@ -875,6 +886,19 @@ class WritingPage {
     scroll: scroll,
     writtenOn: writtenOn,
     pencilMarks: PencilMark.afterEdit(this.text, text, pencilMarks),
+    inkRuns: ink == null && inkRuns.isEmpty
+        ? inkRuns
+        : WritingInkRun.afterEdit(
+            this.text,
+            text,
+            ink == null ? inkRuns : rememberInk(ink).inkRuns,
+            ink ?? inkRuns.last.ink,
+            previousStart: base >= 0 && this.base >= 0 && this.extent >= 0
+                ? (this.base < this.extent ? this.base : this.extent)
+                : null,
+            previousEnd: this.base < this.extent ? this.extent : this.base,
+            caret: base == extent ? extent : null,
+          ),
     passages: PagePassage.afterEdit(
       this.text,
       text,
@@ -896,6 +920,8 @@ class WritingPage {
     'scroll': scroll,
     if (writtenOn != null) 'writtenOn': writtenOn,
     'pencilMarks': pencilMarks.map((m) => m.toJson()).toList(),
+    if (inkRuns.isNotEmpty)
+      'inkRuns': inkRuns.map((run) => run.toJson()).toList(),
     if (guidedOriginalId != null) 'guidedOriginalId': guidedOriginalId,
     if (referenceOnly) 'referenceOnly': true,
     if (originalCitations.isNotEmpty) 'originalCitations': originalCitations,
@@ -921,21 +947,13 @@ class WritingPage {
     passages: (j['passages'] as List? ?? [])
         .map((entry) => PagePassage.fromJson(entry as Json))
         .toList(),
+    inkRuns: (j['inkRuns'] as List? ?? [])
+        .map((run) => WritingInkRun.fromJson(run as Json))
+        .toList(),
     pencilMarks: (j['pencilMarks'] as List? ?? [])
         .map((m) => PencilMark.fromJson(m as Json))
         .toList(),
   );
-}
-
-enum WritingPenPreset {
-  hexagonal,
-  smooth,
-  gel,
-  fountain,
-  light;
-
-  static WritingPenPreset read(Object? value) =>
-      values.where((pen) => pen.name == value).firstOrNull ?? hexagonal;
 }
 
 class WritingStyle {
@@ -957,6 +975,7 @@ class WritingStyle {
   });
   final int paperIndex, penIndex, fontIndex;
   final WritingPenPreset penPreset;
+  WritingInk get ink => (pen: penPreset, color: penIndex);
   final double fontSize;
   static const minFontSize = 16.0;
   static const maxFontSize = 30.0;
@@ -1373,6 +1392,8 @@ class Library {
                       null => false,
                     },
               ) ||
+              (p.inkRuns.isNotEmpty &&
+                  !WritingInkRun.covers(p.text, p.inkRuns)) ||
               p.pencilMarks.any(
                 (m) => m.start < 0 || m.end <= m.start || m.end > p.text.length,
               ),

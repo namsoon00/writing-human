@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../data/model.dart';
 import 'book_detail_design.dart';
+import 'paper.dart' show writingInkDecoration;
 
 /// Paints the saved range behind the glyphs using Flutter's text layout.
 TextStyle passageWashStyle(BookDetailChoice choice) => TextStyle(
@@ -20,6 +21,8 @@ TextSpan pencilTextSpan({
   required TextEditingValue value,
   required List<PencilMark> marks,
   TextStyle? style,
+  List<WritingInkRun> inkRuns = const [],
+  double inkSize = 20,
   bool withComposing = false,
   BookDetailChoice choice = const BookDetailChoice(),
 }) {
@@ -34,30 +37,39 @@ TextSpan pencilTextSpan({
       m.start.clamp(0, value.text.length),
       m.end.clamp(0, value.text.length),
     ],
+    for (final run in inkRuns) ...[
+      run.start.clamp(0, value.text.length),
+      run.end.clamp(0, value.text.length),
+    ],
     if (composing) ...[value.composing.start, value.composing.end],
   }.toList()..sort();
-  return TextSpan(
-    style: style,
-    children: [
-      for (var i = 0; i + 1 < boundaries.length; i++)
-        TextSpan(
-          text: value.text.substring(boundaries[i], boundaries[i + 1]),
-          style:
-              composing &&
-                  boundaries[i] >= value.composing.start &&
-                  boundaries[i + 1] <= value.composing.end
-              ? const TextStyle(decoration: TextDecoration.underline)
-              : choice.enabled &&
-                    marks.any(
-                      (m) =>
-                          m.start <= boundaries[i] &&
-                          m.end >= boundaries[i + 1],
-                    )
-              ? passageWashStyle(choice)
-              : null,
-        ),
-    ],
-  );
+  var runIndex = 0;
+  final styles = <WritingInk, TextStyle>{};
+  final spans = <TextSpan>[];
+  for (var i = 0; i + 1 < boundaries.length; i++) {
+    final start = boundaries[i], end = boundaries[i + 1];
+    while (runIndex < inkRuns.length && inkRuns[runIndex].end <= start) {
+      runIndex++;
+    }
+    TextStyle? paint;
+    if (runIndex < inkRuns.length && inkRuns[runIndex].start <= start) {
+      final ink = inkRuns[runIndex].ink;
+      paint = styles.putIfAbsent(ink, () => writingInkDecoration(ink, inkSize));
+    }
+    if (composing &&
+        start >= value.composing.start &&
+        end <= value.composing.end) {
+      paint = (paint ?? const TextStyle()).copyWith(
+        decoration: TextDecoration.underline,
+      );
+    } else if (choice.enabled &&
+        marks.any((m) => m.start <= start && m.end >= end)) {
+      final wash = passageWashStyle(choice);
+      paint = paint?.merge(wash) ?? wash;
+    }
+    spans.add(TextSpan(text: value.text.substring(start, end), style: paint));
+  }
+  return TextSpan(style: style, children: spans);
 }
 
 class PencilTextController extends TextEditingController {
@@ -67,11 +79,17 @@ class PencilTextController extends TextEditingController {
     required this.marks,
     this.choice = const BookDetailChoice(),
     this.showComposingUnderline = true,
+    this.inkRuns = const [],
+    this.ink = (pen: WritingPenPreset.hexagonal, color: 0),
+    this.annotatedSelection = const TextSelection.collapsed(offset: -1),
   }) : super.fromValue(value);
   String annotatedText;
   List<PencilMark> marks;
   BookDetailChoice choice;
   bool showComposingUnderline;
+  List<WritingInkRun> inkRuns;
+  WritingInk ink;
+  TextSelection annotatedSelection;
   @override
   TextSpan buildTextSpan({
     required BuildContext context,
@@ -81,6 +99,16 @@ class PencilTextController extends TextEditingController {
     value: value,
     marks: PencilMark.afterEdit(annotatedText, text, marks),
     style: style,
+    inkRuns: WritingInkRun.afterEdit(
+      annotatedText,
+      text,
+      inkRuns,
+      ink,
+      previousStart: annotatedSelection.start,
+      previousEnd: annotatedSelection.end,
+      caret: selection.isCollapsed ? selection.extentOffset : null,
+    ),
+    inkSize: style?.fontSize ?? 20,
     withComposing: withComposing && showComposingUnderline,
     choice: choice,
   );

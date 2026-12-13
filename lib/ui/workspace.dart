@@ -883,6 +883,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       final example = _guidedDraft?.page.id == id ? _guidedDraft : null;
       if (draftBookId == null && example == null) return;
       final next = (example?.page ?? draft).edited(
+        ink: c.library.style.ink,
         text: text,
         base: base,
         extent: extent,
@@ -3537,11 +3538,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         return;
       }
       final style = _paperStyle(book);
-      final savedText = page.text;
+      final savedPage = page;
       await Navigator.of(context).push<void>(
         paperSheetRoute(
           (_) => CafeStrokeReview(
-            text: savedText,
+            text: savedPage.text,
+            inkRuns: savedPage.inkRuns,
             style: writingInkStyle(style, size: style.fontSize.clamp(18, 36)),
             paperColor: panelPaperColor(paperColors[style.paperIndex]),
             useStrokePaths: style.penMotion && style.useDevelopmentTypeface,

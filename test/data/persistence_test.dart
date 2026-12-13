@@ -60,6 +60,64 @@ void main() {
   );
 
   test(
+    'Pen history survives legacy settings, editing, backup and sync',
+    () async {
+      const prior = (pen: WritingPenPreset.hexagonal, color: 2);
+      const gel = (pen: WritingPenPreset.gel, color: 1);
+      const base = Library(
+        records: [WritingRecord(id: 'r', title: '글')],
+        pages: [
+          WritingPage(
+            id: 'p',
+            recordId: 'r',
+            number: 1,
+            text: '가가🌿',
+            base: 1,
+            extent: 1,
+          ),
+        ],
+        style: WritingStyle(penIndex: 2),
+      );
+      final store = await SqliteLibraryStore.open(
+        '${dir.path}/letter-ink.db',
+        factory: databaseFactoryFfi,
+      );
+      addTearDown(store.close);
+      final controller = LibraryController(store, base);
+      addTearDown(controller.dispose);
+      controller.setStyle(
+        base.style.copy(penPreset: gel.pen, penIndex: gel.color),
+      );
+      controller.editPage('p', '가가가🌿', 2, 2, 0);
+      controller.editPage('p', '가가가🌿', 0, 0, 0);
+      controller.editPage('p', '가가🌿', 0, 0, 0); // Delete the first, older '가'.
+      controller.editPage('p', '가가🙂', 4, 4, 0); // Replace the final emoji.
+      final library = controller.library;
+      final page = library.pages.single;
+      expect(page.inkRuns.map((run) => (run.start, run.end, run.ink)), [
+        (0, 1, gel),
+        (1, 2, prior),
+        (2, 4, gel),
+      ]);
+      await controller.settled;
+      expect(controller.saveError, isNull);
+      expect((await store.load()).pages.single.toJson(), page.toJson());
+      final backup = LibraryBackup.decode(
+        LibraryBackup(library, DateTime.utc(2026, 12, 13)).encode(),
+      );
+      expect(backup.library.pages.single.toJson(), page.toJson());
+      final remote = base.copy(style: base.style.copy(fontSize: 26));
+      final result = mergeLibraries(base, library, remote);
+      expect(result.library.style.fontSize, 26);
+      expect(result.library.pages.single.toJson(), page.toJson());
+      expect(
+        mergeLibraries(library, remote, library).library.pages.single.inkRuns,
+        isNotEmpty,
+      );
+    },
+  );
+
+  test(
     'Old automatic placements and new source books appear newest first',
     () async {
       const first = ShelfSourceBook(key: 'first', title: '첫 원문', author: '');

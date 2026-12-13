@@ -241,18 +241,21 @@ class PagesSheet extends StatelessWidget {
                                                     : excerpt,
                                               ),
                                               marks: page.pencilMarks,
+                                              inkRuns: page.inkRuns,
+                                              inkSize: 12,
                                             ),
                                             maxLines: 8,
                                             overflow: TextOverflow.clip,
-                                            style: writingTextStyle(
-                                              style.fontIndex,
-                                              size: 12,
-                                              color: excerpt.isEmpty
-                                                  ? muted
-                                                  : ink,
-                                              useDevelopmentTypeface:
-                                                  style.useDevelopmentTypeface,
-                                            ),
+                                            style: excerpt.isEmpty
+                                                ? writingTextStyle(
+                                                    style.fontIndex,
+                                                    size: 12,
+                                                    color: muted,
+                                                  )
+                                                : writingInkStyle(
+                                                    style,
+                                                    size: 12,
+                                                  ),
                                           ),
                                         ),
                                       ),

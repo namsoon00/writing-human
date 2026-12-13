@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:writing_human/data/library_controller.dart';
+import 'package:writing_human/data/model.dart';
+import 'package:writing_human/ui/paper.dart';
 import 'package:writing_human/data/sqlite_store.dart';
 import 'package:writing_human/ui/workspace.dart';
 import 'package:writing_human/ui/collection_sheet.dart';
@@ -164,6 +166,72 @@ void main() {
     await saved();
     expect(tester.widget<TextField>(field).controller, same(text));
     expect(text.value, composing);
+
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: '가가',
+        selection: TextSelection.collapsed(offset: 1),
+      ),
+    );
+    await saved();
+    await tester.tap(find.byTooltip('쓰기 도구'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('writing-pen-fountain')));
+    await saved();
+    await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).controller, same(text));
+    expect(text.selection.baseOffset, 1);
+    await tester.showKeyboard(field);
+    final middleComposing = const TextEditingValue(
+      text: '가ㄴ가',
+      selection: TextSelection.collapsed(offset: 2),
+      composing: TextRange(start: 1, end: 2),
+    );
+    tester.testTextInput.updateEditingValue(middleComposing);
+    await saved();
+    expect(text.value, middleComposing);
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: '가가가',
+        selection: TextSelection.collapsed(offset: 2),
+      ),
+    );
+    await saved();
+    final mixedPage = controller.library.activePage!;
+    expect(mixedPage.inkRuns.map((run) => run.ink.pen), [
+      WritingPenPreset.gel,
+      WritingPenPreset.fountain,
+      WritingPenPreset.gel,
+    ]);
+    final editable = find.descendant(
+      of: field,
+      matching: find.byType(EditableText),
+    );
+    final spans = text
+        .buildTextSpan(
+          context: tester.element(editable),
+          style: tester.widget<TextField>(field).style,
+          withComposing: false,
+        )
+        .children!
+        .cast<TextSpan>();
+    expect(spans.map((span) => span.text), ['가', '가', '가']);
+    expect(spans.map((span) => span.style!.shadows), [
+      for (final run in mixedPage.inkRuns)
+        writingInkDecoration(
+          run.ink,
+          controller.library.style.fontSize,
+        ).shadows,
+    ]);
+    await tester.runAsync(() async {
+      final fromDisk = (await store.load()).activePage!;
+      expect(fromDisk.text, mixedPage.text);
+      expect(
+        fromDisk.inkRuns.map((run) => run.toJson()),
+        mixedPage.inkRuns.map((run) => run.toJson()),
+      );
+    });
 
     final body = List.filled(70, '새 종이에도 온전히 남는 한글 문장. 🌿').join('\n');
     final committed = TextEditingValue(

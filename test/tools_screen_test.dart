@@ -100,7 +100,15 @@ void main() {
         expect(store.data.style.penPreset, pen);
         expect(store.data.style.penIndex, 2);
         expect(store.data.style.fontSize, 23);
-        expect(store.data.activePage!.toJson(), _library.activePage!.toJson());
+        expect(
+          store.data.activePage!.toJson(),
+          (pen == WritingPenPreset.hexagonal
+                  ? _library.activePage!
+                  : _library.activePage!.rememberInk(
+                      _library.style.copy(penIndex: 2).ink,
+                    ))
+              .toJson(),
+        );
         expect(
           tester
               .widgetList<StationeryTool>(find.byType(StationeryTool))

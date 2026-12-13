@@ -146,6 +146,15 @@ Library mergeBackup(Library current, Library backup) {
   if (current.books.isEmpty && current.records.isEmpty) {
     return backup.copy(sync: current.sync, lastBackupAt: current.lastBackupAt);
   }
+  if (backup.style.ink != current.style.ink) {
+    final ink = backup.style.ink;
+    backup = backup.copy(
+      pages: backup.pages.map((page) => page.rememberInk(ink)).toList(),
+      trashedPages: backup.trashedPages
+          .map((page) => page.rememberInk(ink))
+          .toList(),
+    );
+  }
   final books = {for (final book in current.books) book.id: book};
   final bookIds = <String, String>{};
   for (final book in backup.books) {

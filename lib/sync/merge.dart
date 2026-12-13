@@ -134,6 +134,18 @@ List<PencilMark> _mergeMarks(
   );
 }
 
+List<WritingInkRun> _mergeSameTextInk(
+  WritingPage? base,
+  WritingPage local,
+  WritingPage remote,
+) {
+  if (local.inkRuns.isEmpty) return remote.inkRuns;
+  if (remote.inkRuns.isEmpty) return local.inkRuns;
+  return sameData(local.inkRuns, base?.inkRuns)
+      ? remote.inkRuns
+      : local.inkRuns;
+}
+
 List<PagePassage> _mergePassages(
   WritingPage? base,
   WritingPage local,
@@ -287,6 +299,8 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
               'number': p.number,
               'text': p.text,
               'pencilMarks': p.pencilMarks.map((m) => m.toJson()).toList(),
+              if (p.inkRuns.isNotEmpty)
+                'inkRuns': p.inkRuns.map((run) => run.toJson()).toList(),
               'writtenOn': p.writtenOn,
               if (p.guidedOriginalId != null)
                 'guidedOriginalId': p.guidedOriginalId,
@@ -328,6 +342,7 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
         scroll: p.scroll,
         writtenOn: p.writtenOn,
         pencilMarks: p.pencilMarks,
+        inkRuns: p.inkRuns,
         passages: p.passages,
         guidedOriginalId: p.guidedOriginalId,
         referenceOnly: p.referenceOnly,
@@ -432,6 +447,7 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
       pages[l.id] = (useRemotePosition ? r : l).withDetails(
         writtenOn: b?.writtenOn ?? l.writtenOn ?? r.writtenOn,
         pencilMarks: _mergeMarks(b, l, r, l.text),
+        inkRuns: _mergeSameTextInk(b, l, r),
         passages: _mergePassages(b, l, r, l.text),
         guidedOriginalId: guide,
         referenceOnly: referenceOnly,
@@ -444,6 +460,14 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
       pages[l.id] = r.withDetails(
         writtenOn: b.writtenOn ?? l.writtenOn ?? r.writtenOn,
         pencilMarks: _mergeMarks(b, l, r, r.text),
+        inkRuns: r.inkRuns.isNotEmpty || l.inkRuns.isEmpty
+            ? r.inkRuns
+            : WritingInkRun.afterEdit(
+                l.text,
+                r.text,
+                l.inkRuns,
+                remote.style.ink,
+              ),
         passages: _mergePassages(b, l, r, r.text),
         guidedOriginalId: guide,
         referenceOnly: referenceOnly,
@@ -463,6 +487,14 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
           ? l.withDetails(
               writtenOn: b.writtenOn ?? l.writtenOn ?? r.writtenOn,
               pencilMarks: _mergeMarks(b, l, r, l.text),
+              inkRuns: l.inkRuns.isNotEmpty || r.inkRuns.isEmpty
+                  ? l.inkRuns
+                  : WritingInkRun.afterEdit(
+                      r.text,
+                      l.text,
+                      r.inkRuns,
+                      local.style.ink,
+                    ),
               passages: _mergePassages(b, l, r, l.text),
               guidedOriginalId: guide,
               referenceOnly: referenceOnly,
@@ -523,6 +555,7 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
         scroll: p.scroll,
         writtenOn: p.writtenOn,
         pencilMarks: p.pencilMarks,
+        inkRuns: p.inkRuns,
         passages: p.passages,
         guidedOriginalId: p.guidedOriginalId,
         referenceOnly: p.referenceOnly,

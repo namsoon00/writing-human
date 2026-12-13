@@ -282,6 +282,12 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
     text = PencilTextController(
       annotatedText: p.text,
       marks: p.pencilMarks,
+      inkRuns: p.rememberInk(widget.style.ink).inkRuns,
+      ink: widget.style.ink,
+      annotatedSelection: TextSelection(
+        baseOffset: p.base,
+        extentOffset: p.extent,
+      ),
       choice: widget.style.bookDetails.pencil,
       showComposingUnderline: !widget.cafeFocus,
       value: TextEditingValue(
@@ -321,6 +327,12 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
     super.didUpdateWidget(oldWidget);
     text.annotatedText = widget.page.text;
     text.marks = widget.page.pencilMarks;
+    text.ink = widget.style.ink;
+    text.inkRuns = widget.page.rememberInk(text.ink).inkRuns;
+    text.annotatedSelection = TextSelection(
+      baseOffset: widget.page.base,
+      extentOffset: widget.page.extent,
+    );
     text.choice = widget.style.bookDetails.pencil;
     text.showComposingUnderline = !widget.cafeFocus;
     if (oldWidget.style.writingSound != widget.style.writingSound ||

@@ -6,6 +6,7 @@ import 'package:writing_human/data/model.dart';
 import 'package:writing_human/source/novel_passages.dart';
 import 'package:writing_human/source/original_scene.dart';
 import 'package:writing_human/source/representative_shelf.dart';
+import 'package:writing_human/source/restored_catalog.dart';
 import 'package:writing_human/source/wikisource_preview.dart';
 import 'package:writing_human/source/work_illustrations.dart';
 import 'package:writing_human/ui/original_photo.dart';
@@ -19,41 +20,38 @@ import 'source_intake_test.dart'
 import 'widget_test.dart' show MemoryStore;
 
 void main() {
-  test(
-    'The 55 representative works have distinct bundled illustrations',
-    () async {
-      TestWidgetsFlutterBinding.ensureInitialized();
-      expect(
-        representativeKoreanWorks.where((work) => !work.prose),
-        hasLength(14),
-      );
-      expect(
-        representativeKoreanWorks.where((work) => work.prose),
-        hasLength(10),
-      );
-      expect(
-        representativeWorldWorks.map((work) => work.title).toSet(),
-        hasLength(31),
-      );
-      final illustrations = [
-        for (final work in representativeKoreanWorks)
-          reviewedWorkIllustration(work),
-        for (final work in representativeWorldWorks)
-          passageIllustration(work.passage.text, work.passageCitation),
-      ];
-      expect(illustrations.toSet(), hasLength(55));
-      for (final asset in illustrations) {
-        expect(asset, isNotNull);
-        expect((await rootBundle.load(asset!)).lengthInBytes, greaterThan(0));
-      }
-    },
-  );
+  test('Representative works have distinct bundled illustrations', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    expect(
+      representativeKoreanWorks.where((work) => !work.prose),
+      hasLength(14),
+    );
+    expect(
+      representativeKoreanWorks.where((work) => work.prose),
+      hasLength(10),
+    );
+    expect(
+      representativeWorldWorks.map((work) => work.title).toSet(),
+      hasLength(39),
+    );
+    final illustrations = [
+      for (final work in representativeKoreanWorks)
+        reviewedWorkIllustration(work),
+      for (final work in representativeWorldWorks)
+        passageIllustration(work.passage.text, work.passageCitation),
+    ];
+    expect(illustrations.toSet(), hasLength(63));
+    for (final asset in illustrations) {
+      expect(asset, isNotNull);
+      expect((await rootBundle.load(asset!)).lengthInBytes, greaterThan(0));
+    }
+  });
 
   test('New world editions restore their scene and art with exact credits', () {
     final editions = representativeWorldWorks
         .where((work) => work.illustration != null)
         .toList();
-    expect(editions, hasLength(24));
+    expect(editions, hasLength(32));
     expect(
       editions.where((work) => work.readingNote).map((work) => work.title),
       ['어린 왕자', '데미안'],
@@ -145,7 +143,11 @@ void main() {
       };
       for (final work in excerpts) {
         final passages = worldShelfPassages(work);
-        final count = newWorks[work.title];
+        final originalCount = newWorks[work.title];
+        final restored = restoredBooks[work.key];
+        final count = restored == null
+            ? originalCount
+            : (originalCount ?? 0) + restored.passages.length;
         expect(
           passages,
           hasLength(count ?? inInclusiveRange(4, 6)),
@@ -160,7 +162,7 @@ void main() {
       }
       for (final MapEntry(key: title, value: count) in newWorks.entries) {
         final work = excerpts.singleWhere((work) => work.title == title);
-        final passages = worldShelfPassages(work);
+        final passages = worldShelfPassages(work).take(count);
         expect(passages, hasLength(count), reason: title);
         for (final passage in passages) {
           final credit = shelfPassageCitation(work.citation, passage);

@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 
 import 'novel_passages.dart';
 import 'shorts_excerpts.dart';
+import 'restored_catalog.dart';
 import 'wikisource_preview.dart';
 
 part 'world_shelf_excerpts.dart';
@@ -299,6 +300,11 @@ Iterable<NovelPassage> _buildWorldPassages(ShelfWorldWork work) {
         scene: scene.passage.scene,
         citation: '${work.title} · ${work.author} · 직접 번역 · ${scene.source}',
       ),
+    if (restoredBooks[work.key] case final book?)
+      for (final part in book.passages.skip(
+        _existingClassicKeys.contains(work.key) ? 0 : 1,
+      ))
+        _restoredPassage(book, part),
   ];
 }
 
@@ -317,6 +323,21 @@ Iterable<NovelPassage> _buildWorldPassages(ShelfWorldWork work) {
   return null;
 }
 
+NovelPassage _restoredPassage(
+  RestoredBook book,
+  RestoredPassage part,
+) => NovelPassage(
+  part.label,
+  part.text,
+  scene: part.scene,
+  citation:
+      '${book.title} · ${book.author} · ${book.koreanCredit} · ${book.koreanSource}${book.license == null ? '' : ' · ${book.license}'} · ${part.location}',
+);
+
+final _existingClassicKeys = _classicWorldTranslations.keys
+    .map((work) => work.key)
+    .toSet();
+
 final representativeWorldWorks = List<ShelfWorldWork>.unmodifiable([
   _translated(23000, '흰 토끼를 따라', firstParagraph: true),
   _shorts('wizard-of-oz'),
@@ -328,6 +349,16 @@ final representativeWorldWorks = List<ShelfWorldWork>.unmodifiable([
   ..._additionalWorldWorks,
   ..._newWorldTranslations.keys,
   ..._classicWorldTranslations.keys,
+  for (final book in restoredBooks.values)
+    if (!_existingClassicKeys.contains(book.key))
+      ShelfWorldWork(
+        book.key,
+        book.title,
+        book.author,
+        book.koreanCredit,
+        _restoredPassage(book, book.passages.first),
+        illustration: 'assets/images/restored-${book.id}.webp',
+      ),
   const ShelfWorldWork(
     'world-demian',
     '데미안',

@@ -16,6 +16,7 @@ import '../source/catalog_full_work.dart';
 import '../source/source_intake.dart';
 import '../source/novel_passages.dart';
 import '../source/representative_shelf.dart';
+import '../source/restored_catalog.dart';
 import '../source/shelf_source_catalog.dart';
 import '../source/wikisource_preview.dart';
 import '../source/work_illustrations.dart';
@@ -1466,12 +1467,18 @@ class _SourceSearchState extends State<_SourceSearch> {
     final query = _words(_catalogText);
     final terms = query.split(' ');
     final genre = _catalogGenre;
-    bool matches(String title, String author) {
+    bool matches(
+      String title,
+      String author, [
+      List<String> aliases = const [],
+    ]) {
       final searchableTitle = _compact(title);
       final searchableAuthor = _compact(author);
       return terms.every(
         (term) =>
-            searchableTitle.contains(term) || searchableAuthor.contains(term),
+            searchableTitle.contains(term) ||
+            searchableAuthor.contains(term) ||
+            aliases.any((alias) => _compact(alias).contains(term)),
       );
     }
 
@@ -1483,12 +1490,23 @@ class _SourceSearchState extends State<_SourceSearch> {
             work,
     ];
     final worldWorks = <ShelfWorldWork>[
-      if (genre == null || genre == _ShelfGenre.world)
-        ...representativeWorldWorks,
+      for (final work in representativeWorldWorks)
+        if (genre == null ||
+            genre ==
+                (work.key == 'world-heosaeng'
+                    ? _ShelfGenre.fiction
+                    : _ShelfGenre.world))
+          work,
     ];
     final entries = <Object>[
       ...koreanWorks.where((work) => matches(work.title, work.author)),
-      ...worldWorks.where((work) => matches(work.title, work.author)),
+      ...worldWorks.where(
+        (work) => matches(
+          work.title,
+          work.author,
+          restoredBooks[work.key]?.searchTerms ?? const [],
+        ),
+      ),
     ];
     final shelfEntries = widget.readOnlyShelf && genre == null && query.isEmpty
         ? _bookshelfOrder(entries)
@@ -1628,7 +1646,9 @@ class _SourceSearchState extends State<_SourceSearch> {
                         : '${entry.author} · ${hasTranslation && language != null
                               ? '원어 · 한국어 전문'
                               : language == null
-                              ? '세계문학'
+                              ? hasTranslation
+                                    ? '한국어 전문'
+                                    : '세계문학'
                               : '$language 전문 · 한국어 구절'}',
                     onTap: _importing ? null : () => _openWorldWork(entry),
                   );

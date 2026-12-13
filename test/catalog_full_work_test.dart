@@ -9,6 +9,7 @@ import 'package:writing_human/source/catalog_bookmark.dart';
 import 'package:writing_human/source/catalog_full_work.dart';
 import 'package:writing_human/source/catalog_passage_position.dart';
 import 'package:writing_human/source/representative_shelf.dart';
+import 'package:writing_human/source/restored_catalog.dart';
 import 'package:writing_human/ui/catalog_full_work_page.dart';
 import 'package:writing_human/ui/catalog_reading_layout.dart';
 import 'package:writing_human/ui/paper_passage_underline.dart';
@@ -231,7 +232,12 @@ void main() {
       };
       expect(
         representativeWorldWorks
-            .where((work) => CatalogFullWork.originalLanguage(work.key) != null)
+            .where(
+              (work) =>
+                  CatalogFullWork.originalLanguage(work.key) != null &&
+                  (!restoredBooks.containsKey(work.key) ||
+                      classicEndings.containsKey(work.key)),
+            )
             .map((work) => work.key),
         unorderedEquals(endings.keys),
       );
@@ -283,6 +289,60 @@ void main() {
     },
   );
 
+  test(
+    'Restored shelf entries open their credited Korean text and selected passages',
+    () async {
+      const readingUnits = {
+        'world-bible': 1189,
+        'world-dhammapada': 26,
+        'world-analects': 20,
+        'world-daodejing': 81,
+        'world-meditations': 13,
+        'world-aesops-fables': 20,
+        'world-frankenstein': 28,
+        'world-heosaeng': 1,
+        'world-don-quixote': 133,
+        'world-odyssey': 25,
+        'world-zhuangzi': 33,
+        'world-nanjung-ilgi': 7,
+      };
+      for (final entry in readingUnits.entries) {
+        final key = entry.key;
+        final book = restoredBooks[key]!;
+        final shelf = representativeWorldWorks.singleWhere(
+          (work) => work.key == key,
+        );
+        final korean = CatalogFullWork.translation(key)!;
+        expect(korean.source, Uri.parse(book.koreanSource));
+        expect(CatalogFullWork.world(key)!.bookmarkKey, korean.bookmarkKey);
+        final chapters = await korean.load();
+        expect(chapters.length, entry.value, reason: shelf.title);
+        final paragraphs = chapters
+            .expand((chapter) => chapter.paragraphs)
+            .toList();
+        for (final excerpt in book.passages) {
+          final choice = worldShelfPassages(
+            shelf,
+          ).singleWhere((p) => p.label == excerpt.label);
+          expect(choice.text, excerpt.text);
+          expect(
+            paragraphs.any((p) => p.contains(choice.text)),
+            isTrue,
+            reason: '${book.title} · ${excerpt.label}',
+          );
+          expect(choice.citation, contains(excerpt.location));
+        }
+        if (book.language != null) {
+          final original = CatalogFullWork.original(key)!;
+          expect(original.bookmarkKey, isNot(korean.bookmarkKey));
+          expect(await original.load(), isNotEmpty);
+        }
+      }
+      final bible = CatalogFullWork.translation('world-bible')!;
+      expect(bible.otherVolumes.single.$1, '개역한글판 읽기');
+    },
+  );
+
   test('The five classics have separately credited Korean excerpts', () async {
     final korean = RegExp(r'[가-힣]');
     final works = representativeWorldWorks.where(
@@ -290,7 +350,7 @@ void main() {
     );
     expect(works, hasLength(5));
     for (final work in works) {
-      final passages = worldShelfPassages(work);
+      final passages = worldShelfPassages(work).take(8);
       expect(passages, hasLength(8), reason: work.title);
       expect(passages.map((passage) => passage.text).toSet(), hasLength(8));
       for (final passage in passages) {
@@ -301,8 +361,11 @@ void main() {
           contains('직접 번역 · https://'),
         );
       }
-      expect(CatalogFullWork.world(work.key)?.language, isNotNull);
-      expect(CatalogFullWork.translation(work.key), isNull);
+      expect(CatalogFullWork.original(work.key)?.language, isNotNull);
+      expect(
+        CatalogFullWork.translation(work.key),
+        work.key == 'world-mencius' ? isNull : isNotNull,
+      );
     }
 
     final quixote = await CatalogFullWork.original('world-don-quixote')!.load();
@@ -310,6 +373,17 @@ void main() {
     expect(quixote[53].title, '2부 머리말');
     expect(quixote.last.title, startsWith('2부 74장'));
     final diary = await CatalogFullWork.original('world-nanjung-ilgi')!.load();
+    final koreanDiary = await CatalogFullWork.translation(
+      'world-nanjung-ilgi',
+    )!.load();
+    expect(koreanDiary.map((c) => c.title), diary.map((c) => c.title));
+    expect(
+      koreanDiary.map((c) => c.paragraphs.length),
+      diary.map((c) => c.paragraphs.length),
+    );
+    for (final chapter in koreanDiary) {
+      expect(chapter.paragraphs, everyElement(matches(korean)));
+    }
     expect(diary.map((chapter) => chapter.title.split('년').first), [
       for (var year = 1592; year <= 1598; year++) '$year',
     ]);
@@ -1054,7 +1128,10 @@ void main() {
 
   test('Bilingual world works keep both complete editions', () async {
     final works = representativeWorldWorks.where(
-      (work) => !work.readingNote && !classicEndings.containsKey(work.key),
+      (work) =>
+          !work.readingNote &&
+          !classicEndings.containsKey(work.key) &&
+          !restoredBooks.containsKey(work.key),
     );
     expect(works, hasLength(24));
     final korean = RegExp(r'[가-힣]');

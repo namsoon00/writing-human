@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'restored_catalog.dart';
+
 part 'catalog_original_editions.dart';
 part 'catalog_bilingual_editions.dart';
 
@@ -99,17 +101,41 @@ class CatalogWorkEdition {
   static Iterable<String> get bundledWorkKeys sync* {
     yield* _originalEditions.keys;
     yield* _companionOriginals.keys;
+    yield* restoredBooks.keys.where(
+      (key) =>
+          !_originalEditions.containsKey(key) &&
+          !_companionOriginals.containsKey(key),
+    );
   }
 
   static String? originalLanguage(String key) =>
-      (_originalEditions[key] ?? _companionOriginals[key])?.language;
+      (_originalEditions[key] ?? _companionOriginals[key])?.language ??
+      restoredBooks[key]?.language;
 
   static bool prefersTranslation(String key) =>
-      _worldEditions.containsKey(key) || key == 'world-last-leaf';
+      _worldEditions.containsKey(key) ||
+      restoredBooks.containsKey(key) ||
+      key == 'world-last-leaf';
 
   static CatalogWorkEdition? original(String key) {
     final edition = _originalEditions[key] ?? _companionOriginals[key];
-    if (edition == null) return null;
+    if (edition == null) {
+      final restored = restoredBooks[key];
+      if (restored == null || restored.language == null) return null;
+      final source = Uri.parse(restored.source);
+      return CatalogWorkEdition._(
+        workKey: key,
+        citation: '${restored.language} 원문 · ${restored.credit}',
+        source: source,
+        language: restored.language,
+        kind: CatalogEditionKind.original,
+        bookmarkKey: source,
+        parts: [CatalogEditionPart('original-${restored.id}')],
+        license: restored.originalLicense == null
+            ? null
+            : Uri.parse(restored.originalLicense!),
+      );
+    }
     final source = Uri.parse(edition.link);
     return CatalogWorkEdition._(
       workKey: key,
@@ -136,6 +162,24 @@ class CatalogWorkEdition {
   }
 
   static CatalogWorkEdition? translation(String key) {
+    final restored = restoredBooks[key];
+    if (restored != null) {
+      final source = Uri.parse(restored.koreanSource);
+      return CatalogWorkEdition._(
+        workKey: key,
+        citation: restored.koreanCredit,
+        otherVolumes: [
+          for (final (title, url) in restored.links) (title, Uri.parse(url)),
+        ],
+        source: source,
+        kind: restored.translatedByWritingHuman
+            ? CatalogEditionKind.editorial
+            : CatalogEditionKind.licensed,
+        parts: [CatalogEditionPart('ko-${restored.id}')],
+        bookmarkKey: source.replace(fragment: 'korean-translation'),
+        license: restored.license == null ? null : Uri.parse(restored.license!),
+      );
+    }
     if (key == 'world-last-leaf') {
       final source = Uri.https(
         'standardebooks.org',

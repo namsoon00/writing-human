@@ -744,12 +744,9 @@ class _OpenBook extends StatelessWidget {
                                 fontSize: math.min(17, box.maxWidth / 8.8),
                                 height: 1.65,
                               )
-                            : writingTextStyle(
-                                writingStyle.fontIndex,
-                                color: penColors[writingStyle.penIndex],
+                            : writingInkStyle(
+                                writingStyle,
                                 size: math.min(14, box.maxWidth / 8.8),
-                                useDevelopmentTypeface:
-                                    writingStyle.useDevelopmentTypeface,
                               ),
                       ),
                     ),

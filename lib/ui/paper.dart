@@ -4,6 +4,8 @@ import 'book_details.dart';
 import 'reading_details.dart';
 import 'paper_palette.dart';
 import '../data/book_detail_style.dart';
+import '../data/model.dart' show WritingStyle;
+import 'pen_specimen.dart';
 export 'paper_palette.dart';
 export 'ink_mark.dart';
 
@@ -38,6 +40,30 @@ TextStyle writingTextStyle(
   color: color,
   letterSpacing: useDevelopmentTypeface ? -.40 : .15,
 );
+
+/// Reuse the same ink treatment in editable text, paged previews and samples.
+TextStyle writingInkStyle(WritingStyle style, {double? size}) {
+  final spec = PenSpecimen.of(style.penPreset);
+  final color = penColors[style.penIndex].withValues(alpha: spec.opacity);
+  final fontSize = size ?? style.fontSize;
+  final stroke = spec.spread * fontSize / 20;
+  return writingTextStyle(
+    style.fontIndex,
+    size: fontSize,
+    color: color,
+    useDevelopmentTypeface: style.useDevelopmentTypeface,
+  ).copyWith(
+    shadows: stroke == 0
+        ? null
+        : [
+            Shadow(color: color, offset: Offset(-stroke, 0)),
+            Shadow(
+              color: color,
+              offset: Offset(stroke, spec.downstroke * stroke),
+            ),
+          ],
+  );
+}
 
 /// A continuous interior page behind header, editable text and footer.
 /// The material is static and never participates in hit testing or semantics.

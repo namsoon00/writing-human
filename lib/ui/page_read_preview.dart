@@ -66,12 +66,7 @@ class _PageReadPreviewState extends State<PageReadPreview> {
                     choice: style.bookDetails.pencil,
                   ),
                   key: ValueKey('page-preview-text:${widget.page.id}'),
-                  style: writingTextStyle(
-                    style.fontIndex,
-                    size: style.fontSize,
-                    color: penColors[style.penIndex],
-                    useDevelopmentTypeface: style.useDevelopmentTypeface,
-                  ),
+                  style: writingInkStyle(style),
                 ),
               ),
             ),

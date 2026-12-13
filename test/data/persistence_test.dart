@@ -21,6 +21,45 @@ void main() {
   });
 
   test(
+    'Pen preset keeps its own value when old files open and settings merge',
+    () async {
+      const old = Library(style: WritingStyle(penIndex: 2, fontSize: 24));
+      final legacyStyle = old.style.toJson()..remove('penPreset');
+      final decoded = Library.decode(
+        jsonEncode({...old.toJson(), 'style': legacyStyle}),
+      );
+      expect(decoded.style.penPreset, WritingPenPreset.hexagonal);
+      expect(decoded.style.penIndex, 2);
+      final file = '${dir.path}/writing-pen.db';
+      final store = await SqliteLibraryStore.open(
+        file,
+        factory: databaseFactoryFfi,
+      );
+      final controller = LibraryController(store, decoded);
+      controller.setStyle(decoded.style.copy(penPreset: WritingPenPreset.gel));
+      await controller.settled;
+      controller.dispose();
+      await store.close();
+
+      final reopened = await SqliteLibraryStore.open(
+        file,
+        factory: databaseFactoryFfi,
+      );
+      final saved = await reopened.load();
+      await reopened.close();
+      expect(saved.style.penPreset, WritingPenPreset.gel);
+      expect(saved.style.penIndex, 2);
+      expect(saved.style.fontSize, 24);
+      final anotherDevice = decoded.copy(
+        style: decoded.style.copy(penIndex: 1),
+      );
+      final combined = mergeLibraries(decoded, saved, anotherDevice).library;
+      expect(combined.style.penPreset, WritingPenPreset.gel);
+      expect(combined.style.penIndex, 1);
+    },
+  );
+
+  test(
     'Old automatic placements and new source books appear newest first',
     () async {
       const first = ShelfSourceBook(key: 'first', title: '첫 원문', author: '');

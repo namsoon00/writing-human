@@ -3542,12 +3542,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         paperSheetRoute(
           (_) => CafeStrokeReview(
             text: savedText,
-            style: writingTextStyle(
-              style.fontIndex,
-              size: style.fontSize.clamp(18, 36),
-              color: penColors[style.penIndex],
-              useDevelopmentTypeface: style.useDevelopmentTypeface,
-            ),
+            style: writingInkStyle(style, size: style.fontSize.clamp(18, 36)),
             paperColor: panelPaperColor(paperColors[style.paperIndex]),
             useStrokePaths: style.penMotion && style.useDevelopmentTypeface,
           ),

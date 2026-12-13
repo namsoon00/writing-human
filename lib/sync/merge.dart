@@ -562,6 +562,9 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
       local.style.penIndex,
       remote.style.penIndex,
     ),
+    penPreset: local.style.penPreset == base.style.penPreset
+        ? remote.style.penPreset
+        : local.style.penPreset,
     fontIndex: fontStyle.fontIndex,
     fontSize: _field(
       base.style.fontSize,

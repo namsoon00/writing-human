@@ -8,6 +8,7 @@ import 'paper_panel.dart';
 import 'paper_tool.dart';
 import 'font_size_control.dart';
 import 'stationery_tool.dart';
+import 'pen_specimen.dart';
 import 'book_detail_tools.dart';
 import 'book_detail_design.dart';
 import 'pencil_marks.dart';
@@ -80,7 +81,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _tools(tool, penColors[style.penIndex], wash),
+            _tools(tool, style, wash),
             const SizedBox(height: 8),
             _ToolSpecimen(
               style: effectiveStyle.copy(fontSize: _previewFontSize),
@@ -138,6 +139,8 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 style: TextStyle(fontSize: 14, height: 1.6, color: muted),
               )
             else ...[
+              _penChoices(style, panel),
+              const Divider(height: 16),
               _row(
                 '잉크',
                 Wrap(
@@ -228,6 +231,52 @@ class _ToolsScreenState extends State<ToolsScreen> {
       );
       return PopScope(canPop: controller.saveError == null, child: surface);
     },
+  );
+
+  Widget _penChoices(WritingStyle style, Color panel) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const Text('펜 종류', style: TextStyle(fontSize: 14, color: muted)),
+      const SizedBox(height: 4),
+      Wrap(
+        spacing: 6,
+        runSpacing: 4,
+        children: [
+          for (final preset in WritingPenPreset.values)
+            Semantics(
+              selected: preset == style.penPreset,
+              child: OutlinedButton(
+                key: ValueKey('writing-pen-${preset.name}'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(48, PaperLayout.minTarget),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 6,
+                  ),
+                  side: BorderSide(
+                    color: preset == style.penPreset ? brandInk : line,
+                  ),
+                  backgroundColor: preset == style.penPreset
+                      ? panelSelectedColor(panel)
+                      : null,
+                ),
+                onPressed: controller.saveError != null
+                    ? null
+                    : () {
+                        final current = controller.library.style;
+                        if (current.penPreset != preset) {
+                          controller.setStyle(current.copy(penPreset: preset));
+                        }
+                      },
+                child: InkMarkedLabel(
+                  visible: preset == style.penPreset,
+                  child: Text(PenSpecimen.of(preset).label),
+                ),
+              ),
+            ),
+        ],
+      ),
+    ],
   );
 
   Widget _fontChoices(WritingStyle style) {
@@ -323,7 +372,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
 
   Widget _tools(
     PaperTool selected,
-    Color inkColor,
+    WritingStyle style,
     BookDetailChoice wash,
   ) => LayoutBuilder(
     builder: (context, box) {
@@ -378,8 +427,9 @@ class _ToolsScreenState extends State<ToolsScreen> {
                               children: [
                                 StationeryTool(
                                   tool: tool,
+                                  penPreset: style.penPreset,
                                   color: tool == PaperTool.writing
-                                      ? inkColor
+                                      ? penColors[style.penIndex]
                                       : BookDetailDesign.color(
                                           BookDetailKind.pencil,
                                           wash,
@@ -492,12 +542,7 @@ class _ToolSpecimen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = paperColors[style.paperIndex];
-    final textStyle = writingTextStyle(
-      style.fontIndex,
-      size: style.fontSize,
-      color: penColors[style.penIndex],
-      useDevelopmentTypeface: style.useDevelopmentTypeface,
-    );
+    final textStyle = writingInkStyle(style);
     final scaler = MediaQuery.textScalerOf(context);
     final maxStyle = textStyle.copyWith(fontSize: WritingStyle.maxFontSize);
     const spacing = 1.4;

@@ -137,11 +137,18 @@ void main() {
     );
     await tester.tap(find.byTooltip('쓰기 도구'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('쓰는 인간체'));
+    await tester.tap(find.byKey(const ValueKey('writing-pen-gel')));
+    await saved();
+    final typeface = find.text('쓰는 인간체');
+    await tester.ensureVisible(typeface);
+    await tester.pumpAndSettle();
+    await tester.tap(typeface);
     await saved();
     await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
     await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(field).controller, same(text));
+    final current = tester.widget<TextField>(field);
+    expect(current.controller, same(text));
+    expect(current.style!.shadows, isNotEmpty);
     expect(
       tester.widget<TextField>(field).style!.fontFamily,
       'WritingHumanDevelopment',

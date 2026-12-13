@@ -2,29 +2,38 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../data/model.dart' show WritingPenPreset;
 import 'paper_palette.dart';
+import 'pen_specimen.dart';
 import 'paper_tool.dart';
 
 /// Static stationery specimens. Interaction and names belong to the buttons.
 class StationeryTool extends StatelessWidget {
-  const StationeryTool({super.key, required this.tool, required this.color});
+  const StationeryTool({
+    super.key,
+    required this.tool,
+    required this.color,
+    this.penPreset = WritingPenPreset.fountain,
+  });
 
   final PaperTool tool;
   final Color color;
+  final WritingPenPreset penPreset;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: CustomPaint(
       size: const Size(74, 76),
-      painter: _StationeryPainter(tool, color),
+      painter: _StationeryPainter(tool, color, penPreset),
     ),
   );
 }
 
 class _StationeryPainter extends CustomPainter {
-  const _StationeryPainter(this.tool, this.color);
+  const _StationeryPainter(this.tool, this.color, this.penPreset);
   final PaperTool tool;
   final Color color;
+  final WritingPenPreset penPreset;
 
   void _body(Canvas canvas, Rect rect, Color tint, double radius) {
     final shape = RRect.fromRectAndRadius(rect, Radius.circular(radius));
@@ -57,6 +66,58 @@ class _StationeryPainter extends CustomPainter {
     );
   }
 
+  void _ballPen(Canvas canvas, Color barrel, Paint edge) {
+    final hexagonal = penPreset == WritingPenPreset.hexagonal;
+    final gel = penPreset == WritingPenPreset.gel;
+    final light = penPreset == WritingPenPreset.light;
+    final grip = hexagonal ? barrel : Color.lerp(barrel, ink, .48)!;
+    _body(
+      canvas,
+      const Rect.fromLTWH(35, 13, 100, 16),
+      barrel,
+      hexagonal ? 2 : 7,
+    );
+    _body(canvas, const Rect.fromLTWH(25, 15, 25, 12), grip, hexagonal ? 2 : 5);
+    _body(
+      canvas,
+      const Rect.fromLTWH(132, 16, 10, 10),
+      light ? const Color(0xffd4c8b8) : grip,
+      3,
+    );
+    final cone = Path()
+      ..moveTo(9, 21)
+      ..lineTo(26, 15.5)
+      ..lineTo(26, 26.5)
+      ..close();
+    canvas.drawPath(cone, Paint()..color = const Color(0xffbdb5a7));
+    canvas.drawPath(cone, edge);
+    canvas.drawCircle(const Offset(8.5, 21), 1.4, Paint()..color = color);
+    canvas.drawLine(
+      const Offset(37, 19),
+      const Offset(132, 19),
+      Paint()
+        ..strokeWidth = hexagonal ? 1.4 : .8
+        ..color = Colors.white.withValues(alpha: .30),
+    );
+    if (gel) {
+      _body(
+        canvas,
+        const Rect.fromLTWH(55, 16, 36, 9),
+        Color.lerp(barrel, paper, .45)!,
+        3,
+      );
+    }
+    if (!hexagonal) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          const Rect.fromLTWH(101, 10, 28, 3),
+          const Radius.circular(1.5),
+        ),
+        Paint()..color = Color.lerp(barrel, paper, .4)!,
+      );
+    }
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
@@ -73,7 +134,12 @@ class _StationeryPainter extends CustomPainter {
       ..strokeWidth = .65;
     switch (tool) {
       case PaperTool.writing:
-        _body(canvas, const Rect.fromLTWH(37, 13, 99, 16), color, 5);
+        final barrel = PenSpecimen.of(penPreset).barrel;
+        if (penPreset != WritingPenPreset.fountain) {
+          _ballPen(canvas, barrel, edge);
+          break;
+        }
+        _body(canvas, const Rect.fromLTWH(37, 13, 99, 16), barrel, 5);
         _body(canvas, const Rect.fromLTWH(23, 15, 16, 12), ink, 2);
         canvas.drawRect(const Rect.fromLTWH(37, 13, 2, 16), brass);
         canvas.drawRect(const Rect.fromLTWH(104, 13, 1.8, 16), brass);
@@ -130,5 +196,5 @@ class _StationeryPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_StationeryPainter old) =>
-      tool != old.tool || color != old.color;
+      tool != old.tool || color != old.color || penPreset != old.penPreset;
 }

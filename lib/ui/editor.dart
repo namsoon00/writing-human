@@ -683,12 +683,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
     final style = _zoomSize == null
         ? widget.style
         : widget.style.copy(fontSize: _zoomSize);
-    final bodyStyle = writingTextStyle(
-      style.fontIndex,
-      size: style.fontSize,
-      color: penColors[style.penIndex],
-      useDevelopmentTypeface: style.useDevelopmentTypeface,
-    );
+    final bodyStyle = writingInkStyle(style);
     final tool = widget.paperTool;
     final marking = tool != PaperTool.writing;
     final showCafeStrokes =

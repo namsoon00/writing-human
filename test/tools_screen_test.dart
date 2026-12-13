@@ -72,6 +72,49 @@ void main() {
   }
 
   testWidgets(
+    'Five pen choices update the same specimen and save independently',
+    (tester) async {
+      final store = MemoryStore()
+        ..data = _library.copy(
+          style: _library.style.copy(penIndex: 2, fontSize: 23),
+        );
+      final controller = LibraryController(store, store.data);
+      addTearDown(controller.dispose);
+      await open(tester, controller);
+      tester.view.physicalSize = const Size(320, 640);
+      await tester.pumpAndSettle();
+      final rendered = <TextStyle>{};
+      for (final pen in WritingPenPreset.values) {
+        final choice = find.byKey(ValueKey('writing-pen-${pen.name}'));
+        await tester.ensureVisible(choice);
+        await tester.pumpAndSettle();
+        expect(tester.getSize(choice).height, greaterThanOrEqualTo(48));
+        await tester.tap(choice);
+        await tester.pumpAndSettle();
+        final preview = tester.widget<Text>(
+          find.byKey(const ValueKey('tool-specimen-text')),
+        );
+        final style = preview.textSpan!.style!;
+        expect(style, writingInkStyle(store.data.style));
+        rendered.add(style);
+        expect(store.data.style.penPreset, pen);
+        expect(store.data.style.penIndex, 2);
+        expect(store.data.style.fontSize, 23);
+        expect(store.data.activePage!.toJson(), _library.activePage!.toJson());
+        expect(
+          tester
+              .widgetList<StationeryTool>(find.byType(StationeryTool))
+              .firstWhere((tool) => tool.tool == PaperTool.writing)
+              .penPreset,
+          pen,
+        );
+      }
+      expect(rendered, hasLength(5));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'Tool choices precede a compact sample and all default pen settings fit safe areas',
     (tester) async {
       tester.view.padding = const FakeViewPadding(top: 44, bottom: 34);

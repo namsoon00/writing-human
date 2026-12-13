@@ -927,10 +927,22 @@ class WritingPage {
   );
 }
 
+enum WritingPenPreset {
+  hexagonal,
+  smooth,
+  gel,
+  fountain,
+  light;
+
+  static WritingPenPreset read(Object? value) =>
+      values.where((pen) => pen.name == value).firstOrNull ?? hexagonal;
+}
+
 class WritingStyle {
   const WritingStyle({
     this.paperIndex = 0,
     this.penIndex = 0,
+    this.penPreset = WritingPenPreset.hexagonal,
     this.fontIndex = 0,
     this.fontSize = 20,
     this.useDevelopmentTypeface = true,
@@ -944,6 +956,7 @@ class WritingStyle {
     this.bookDetails = const BookDetailsStyle(),
   });
   final int paperIndex, penIndex, fontIndex;
+  final WritingPenPreset penPreset;
   final double fontSize;
   static const minFontSize = 16.0;
   static const maxFontSize = 30.0;
@@ -956,6 +969,7 @@ class WritingStyle {
   WritingStyle copy({
     int? paperIndex,
     int? penIndex,
+    WritingPenPreset? penPreset,
     int? fontIndex,
     double? fontSize,
     bool? useDevelopmentTypeface,
@@ -970,6 +984,7 @@ class WritingStyle {
   }) => WritingStyle(
     paperIndex: paperIndex ?? this.paperIndex,
     penIndex: penIndex ?? this.penIndex,
+    penPreset: penPreset ?? this.penPreset,
     fontIndex: fontIndex ?? this.fontIndex,
     fontSize: fontSize ?? this.fontSize,
     useDevelopmentTypeface:
@@ -986,6 +1001,7 @@ class WritingStyle {
   Json toJson() => {
     'paperIndex': paperIndex,
     'penIndex': penIndex,
+    'penPreset': penPreset.name,
     'fontIndex': fontIndex,
     'fontSize': fontSize,
     'useDevelopmentTypeface': useDevelopmentTypeface,
@@ -1015,6 +1031,7 @@ class WritingStyle {
     final style = WritingStyle(
       paperIndex: j['paperIndex'] as int? ?? 0,
       penIndex: j['penIndex'] as int? ?? 0,
+      penPreset: WritingPenPreset.read(j['penPreset']),
       fontIndex: j['fontIndex'] as int? ?? 1,
       fontSize: (j['fontSize'] as num?)?.toDouble() ?? 20,
       // Apply the requested app-wide font once to existing settings. Later

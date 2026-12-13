@@ -239,6 +239,7 @@ void main() {
         await old.execute('ALTER TABLE records DROP COLUMN thought');
         await old.execute('ALTER TABLE records DROP COLUMN keep_without_book');
         await old.execute('ALTER TABLE books DROP COLUMN shelf_placement');
+        await old.execute('ALTER TABLE pages DROP COLUMN ink_runs');
         await old.execute('PRAGMA user_version = 13');
         await old.close();
         final upgraded = await SqliteLibraryStore.open(

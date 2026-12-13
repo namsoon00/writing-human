@@ -1171,13 +1171,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Visibility(
-            visible: _toolsVisible,
-            maintainState: true,
-            maintainAnimation: true,
-            maintainSize: true,
-            child: _readingTop(),
-          ),
+          if (_toolsVisible) _readingTop(),
           Expanded(
             child: LayoutBuilder(
               builder: (context, box) {
@@ -1189,7 +1183,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                   PaperLayout.minTarget,
                   math.max(scaler.scale(12) * 3.6, scaler.scale(14) * 2.4 + 8),
                 );
-                final footer = controlsHeight + 22;
+                final footer = _toolsVisible ? controlsHeight + 22 : 0.0;
                 final height = (box.maxHeight - footer - pagePadding.vertical)
                     .clamp(1.0, double.infinity);
                 final direction = Directionality.of(context);
@@ -1355,9 +1349,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                         chapter,
                         selected,
                         controlsHeight,
-                      )
-                    else
-                      SizedBox(height: footer),
+                      ),
                   ],
                 );
               },

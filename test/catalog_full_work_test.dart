@@ -1403,8 +1403,16 @@ void main() {
       expect(number, findsNothing);
       final bookmark = store.data[work.source]!;
       expect(bookmark.offset, greaterThan(0));
+      final anchorText = paragraphs
+          .join('\n\n')
+          .substring(bookmark.offset)
+          .trimLeft()
+          .substring(0, 8);
+      expect(tester.widget<Text>(text).data, contains(anchorText));
       await _revealTools(tester);
       expect(tester.widget<Text>(number).data, startsWith('2 /'));
+      expect(tester.widget<Text>(text).data, contains(anchorText));
+      expect(store.data[work.source], bookmark);
 
       await tester.drag(page, const Offset(112, 0));
       await tester.pumpAndSettle();
@@ -1470,8 +1478,10 @@ void main() {
   ) async {
     tester.view.physicalSize = const Size(390, 668);
     tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 32, bottom: 20);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPadding);
     final lines = List.generate(30, (index) => '이것은 ${index + 1}번째 줄입니다.');
     final work = CatalogFullWork(
       '판본 설명',
@@ -1513,9 +1523,16 @@ void main() {
     );
     final page = find.byKey(const ValueKey('full-work-page'));
     expect(find.text('구절 긋기'), findsNothing);
-    final rect = tester.getRect(body);
+    final readingArea = tester.getRect(page);
+    expect(readingArea.top, greaterThanOrEqualTo(32));
+    expect(readingArea.bottom, lessThanOrEqualTo(648));
     await _revealTools(tester);
-    expect(tester.getRect(body), rect);
+    final areaWithTools = tester.getRect(page);
+    expect(readingArea.top, lessThan(areaWithTools.top));
+    expect(readingArea.bottom, greaterThan(areaWithTools.bottom));
+    final textWithTools = tester.widget<Text>(body).data!;
+    expect(text.length, greaterThan(textWithTools.length));
+    expect(text, startsWith(textWithTools));
     final footer = find.byTooltip('다음 쪽');
     expect(
       tester.getCenter(find.text('구절 긋기')).dy,
@@ -1528,8 +1545,11 @@ void main() {
     await _openTools(tester);
     expect(find.text('판본 설명'), findsOneWidget);
     await _closePanel(tester);
+    expect(tester.widget<Text>(body).data, textWithTools);
+    expect(tester.getRect(page), areaWithTools);
+    await _revealTools(tester);
     expect(tester.widget<Text>(body).data, text);
-    expect(tester.getRect(body), rect);
+    expect(tester.getRect(page), readingArea);
     expect(tester.takeException(), isNull);
   });
 
@@ -1607,8 +1627,8 @@ void main() {
       final bodyRect = tester.getRect(body);
       await _revealTools(tester);
       expect(find.text('구절 긋기').hitTestable(), findsOneWidget);
-      expect(tester.getRect(body), bodyRect);
-      expect(tester.getRect(art), artRect);
+      expect(tester.getRect(body).top, greaterThan(bodyRect.top));
+      expect(tester.getRect(art).top, greaterThan(artRect.top));
       await _revealTools(tester);
       expect(find.text('구절 긋기'), findsNothing);
       expect(tester.getRect(body), bodyRect);

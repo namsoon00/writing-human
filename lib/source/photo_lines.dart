@@ -87,3 +87,23 @@ List<OriginalPhotoLine> mapPhotoLines(
 
 int _coordinate(double value) =>
     (value.clamp(0.0, 1.0) * OriginalPhotoLine.coordinateScale).round();
+
+/// Keeps matching photo rows with character offsets relative to the excerpt.
+List<OriginalPhotoLine> photoLinesWithin(
+  List<OriginalPhotoLine> lines,
+  int start,
+  int length,
+) => [
+  for (final line in lines)
+    if (line.range.start < start + length && line.range.end > start)
+      OriginalPhotoLine(
+        PencilMark(
+          (line.range.start - start).clamp(0, length),
+          (line.range.end - start).clamp(0, length),
+        ),
+        line.left,
+        line.top,
+        line.right,
+        line.bottom,
+      ),
+];

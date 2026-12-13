@@ -13,6 +13,7 @@ import '../source/source_scan.dart';
 import '../source/source_recommendations.dart';
 import 'book_details.dart';
 import 'paper.dart';
+import 'photo_excerpt_paper.dart';
 import 'photo_original_paper.dart';
 import 'paper_panel.dart';
 import 'original_photo_crop.dart';
@@ -92,6 +93,8 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
   late String? _bookId = widget.bookId;
   TextEditingController? _wholeEditor;
   bool _correctingPhoto = false;
+  TextRange? _photoRange;
+  String _photoRangeText = '';
   bool _editingLongText = false;
   ({String text, String citation, bool composing})? _lastDraft;
   String? _normalizedFrom;
@@ -101,7 +104,6 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
   late List<double>? _photoRegion = widget.initialPhotoRegion;
   Rect? _scanRegion;
   CameraPage? _cameraPage;
-  SourceScan? _photoBeforeAdjustment;
   ({SourceScan scan, CameraPage? page})? _beforeAdjustment;
   bool _savingPhoto = false;
   bool _showPhotoText = false;
@@ -217,7 +219,6 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
         _cameraPage = null;
         _scanRegion = null;
         _beforeAdjustment = null;
-        _photoBeforeAdjustment = null;
         _bookId = widget.bookId;
         _error = null;
       });
@@ -248,6 +249,21 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       composing: _composing,
     );
     if (draft == _lastDraft) return;
+    if (_wholeEditor != null &&
+        !draft.composing &&
+        draft.text != _photoRangeText) {
+      final range = _photoRange;
+      if (range != null) {
+        final adjusted = PencilMark(
+          range.start,
+          range.end,
+        ).afterCorrection(_photoRangeText, draft.text);
+        _photoRange = adjusted.start < adjusted.end
+            ? TextRange(start: adjusted.start, end: adjusted.end)
+            : null;
+      }
+      _photoRangeText = draft.text;
+    }
     _lastDraft = draft;
     setState(() {});
   }
@@ -577,7 +593,6 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     _scan = null;
     _scanRegion = null;
     _beforeAdjustment = null;
-    _photoBeforeAdjustment = null;
   }
 
   Future<SourceScan?> _recognize(
@@ -667,6 +682,8 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     if (editor == null) return;
     _wholeEditor = null;
     _correctingPhoto = false;
+    _photoRange = null;
+    _photoRangeText = '';
     editor.removeListener(_changed);
     WidgetsBinding.instance.addPostFrameCallback((_) => editor.dispose());
   }
@@ -722,8 +739,15 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       _scan = scan;
       _cameraPage = cameraPage;
       _error = null;
-      _wholeEditor = TextEditingController(text: _wholeText)
-        ..addListener(_changed);
+      final text = _wholeText;
+      _wholeEditor = TextEditingController(text: text)..addListener(_changed);
+      _photoRangeText = text;
+      if (!_extractionOnly &&
+          text.isNotEmpty &&
+          text.length <= 240 &&
+          splitSourceParagraphs(text).length == 1) {
+        _photoRange = TextRange(start: 0, end: text.length);
+      }
     });
   }
 
@@ -738,7 +762,6 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     }
     final baseline = (scan: scan, page: _cameraPage);
     CameraPage? projection;
-    SourceScan? originalView;
     final adjusted = await _recognize(
       photo,
       preparePhoto: () async {
@@ -747,12 +770,6 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
           region: _scanRegion,
           preserveRegionDetail: true,
         );
-        originalView = SourceScan(
-          normalized.bytes,
-          const [],
-          width: normalized.width,
-          height: normalized.height,
-        );
         final result = await compute(adjustOcrPhoto, normalized.bytes);
         projection = result.projection;
         return SourcePhoto(photo.path, result.bytes);
@@ -760,7 +777,6 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     );
     if (!mounted || adjusted == null) return;
     _beforeAdjustment = baseline;
-    _photoBeforeAdjustment = originalView;
     _reviewScan(adjusted, cameraPage: projection);
   }
 
@@ -768,7 +784,6 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     final before = _beforeAdjustment;
     if (before == null || !_editable) return;
     _beforeAdjustment = null;
-    _photoBeforeAdjustment = null;
     _reviewScan(before.scan, cameraPage: before.page);
   }
 
@@ -779,6 +794,29 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       _normalizedText = normalizeSource(current);
     }
     return _normalizedText;
+  }
+
+  bool get _pickingPhotoExcerpt => _reviewing && !_extractionOnly;
+
+  void _selectPhotoRange(TextRange range) {
+    if (!_editable || _photoRange == range) return;
+    setState(() => _photoRange = range);
+  }
+
+  ({String text, int start})? get _photoExcerpt {
+    final range = _photoRange;
+    final raw = _wholeEditor?.text;
+    if (range == null || raw == null || range.end > raw.length) return null;
+    final inside = range.textInside(raw);
+    final text = normalizeSource(inside);
+    if (text.isEmpty) return null;
+    final start = range.start + inside.length - inside.trimLeft().length;
+    // The OCR line offsets use normalized newlines and omit leading space.
+    final prefix = raw
+        .substring(0, start)
+        .trimLeft()
+        .replaceAll(RegExp(r'\r\n?'), '\n');
+    return (text: text, start: prefix.length);
   }
 
   List<OriginalPhotoLine> _photoLines(String text) {
@@ -803,7 +841,9 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     bool photoGuide = false,
   }) async {
     if (photoOnly && (_extractionOnly || _originalPhoto == null)) return;
-    final text = photoOnly ? '' : _confirmedText;
+    final excerpt = _pickingPhotoExcerpt ? _photoExcerpt : null;
+    if (_pickingPhotoExcerpt && !photoOnly && excerpt == null) return;
+    final text = photoOnly ? '' : excerpt?.text ?? _confirmedText;
     final citation = _citation.text.trim();
     if (!_editable ||
         (!photoGuide && !photoOnly && !_hasContent(text)) ||
@@ -814,10 +854,18 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     final isFullPage = !photoOnly && _reviewing;
     final photo = _originalPhoto;
     final bookId = _bookId;
-    final photoRegion = _photoRegion;
-    final photoLines = isFullPage
-        ? _photoLines(text)
+    final fullText = _confirmedText;
+    final fullLines = isFullPage
+        ? _photoLines(fullText)
         : const <OriginalPhotoLine>[];
+    final isExcerpt = excerpt != null && text != fullText;
+    final photoLines = isExcerpt
+        ? photoLinesWithin(fullLines, excerpt.start, text.length)
+        : fullLines;
+    final photoRegion = isExcerpt
+        ? photoExcerptRegion(photoLines.map((line) => line.bounds)) ??
+              _photoRegion
+        : _photoRegion;
     var photoId = widget.existingPhotoId;
     if (photo != null && photoId == null) {
       FocusScope.of(context).unfocus();
@@ -1081,7 +1129,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     filled: false,
   );
 
-  Future<void> _showScanPhoto(SourceScan scan) => showDialog<void>(
+  Future<void> _showOriginalPhoto(SourcePhoto photo) => showDialog<void>(
     context: context,
     useSafeArea: false,
     builder: (context) => Dialog.fullscreen(
@@ -1102,8 +1150,14 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
                 builder: (context, box) => InteractiveViewer(
                   maxScale: 5,
                   child: Image.memory(
-                    scan.photo,
+                    photo.bytes,
                     key: const ValueKey('source-scan-preview'),
+                    cacheWidth:
+                        (box.maxWidth *
+                                MediaQuery.devicePixelRatioOf(context) *
+                                2)
+                            .ceil()
+                            .clamp(1, 3600),
                     width: box.maxWidth,
                     height: box.maxHeight,
                     fit: BoxFit.contain,
@@ -1195,7 +1249,6 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     _photoRegion = region;
     _scanRegion = box;
     _beforeAdjustment = null;
-    _photoBeforeAdjustment = null;
     _reviewScan(scan);
   }
 
@@ -1249,6 +1302,8 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     if (editor == null || !_editable) return;
     if (_correctingPhoto) {
       _focus.unfocus();
+    } else if (_photoRange case final range?) {
+      editor.selection = TextSelection.collapsed(offset: range.start);
     } else if (!editor.selection.isValid) {
       editor.selection = TextSelection.collapsed(offset: editor.text.length);
     }
@@ -1271,15 +1326,36 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       height: 1.65,
     );
     return [
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: TextButton.icon(
-          style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
-          onPressed: _editable ? _chooseReviewedPhotoRegion : null,
-          icon: const Icon(CupertinoIcons.crop, size: 17),
-          label: Text(_photoRegion == null ? '글자 영역 고르기' : '글자 영역 바꾸기'),
+      if (_pickingPhotoExcerpt) ...[
+        const Text('옮겨 쓸 문단을 눌러 주세요.'),
+        Wrap(
+          spacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            TextButton(
+              onPressed: _editable && editor.text.isNotEmpty
+                  ? () => _selectPhotoRange(
+                      TextRange(start: 0, end: editor.text.length),
+                    )
+                  : null,
+              child: const Text('전체 선택'),
+            ),
+            TextButton.icon(
+              onPressed: _editable ? _chooseReviewedPhotoRegion : null,
+              icon: const Icon(CupertinoIcons.crop, size: 17),
+              label: const Text('사진에서 다시 고르기'),
+            ),
+          ],
         ),
-      ),
+      ] else
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: _editable ? _chooseReviewedPhotoRegion : null,
+            icon: const Icon(CupertinoIcons.crop, size: 17),
+            label: Text(_photoRegion == null ? '글자 영역 고르기' : '글자 영역 바꾸기'),
+          ),
+        ),
       SourceSlip(
         choice: widget.style.bookDetails.sourceSlip,
         compact: true,
@@ -1293,6 +1369,14 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
                 style: style,
                 ink: theme.colorScheme.primary,
                 readOnly: _busy,
+              )
+            : _pickingPhotoExcerpt
+            ? PhotoExcerptPaper(
+                text: editor.text,
+                style: style,
+                ink: theme.colorScheme.primary,
+                range: _photoRange,
+                onSelected: _editable ? _selectPhotoRange : null,
               )
             : Padding(
                 padding: const EdgeInsets.symmetric(vertical: 22),
@@ -1423,10 +1507,12 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     final intakeHome = _showIntakeHome;
     final text = _confirmedText;
     final hasContent = _hasContent(text);
+    final savingText = _pickingPhotoExcerpt ? _photoExcerpt?.text ?? '' : text;
     final canSubmit =
         _editable &&
         hasContent &&
-        text.length <= sourceLengthLimit &&
+        (!_pickingPhotoExcerpt || savingText.isNotEmpty) &&
+        savingText.length <= sourceLengthLimit &&
         _citation.text.trim().length <= 500;
     final photoWriting =
         _originalPhoto != null &&
@@ -1500,9 +1586,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
                         IconButton(
                           tooltip: '사진 크게 보기',
                           onPressed: _editable
-                              ? () => _showScanPhoto(
-                                  _photoBeforeAdjustment ?? _scan!,
-                                )
+                              ? () => _showOriginalPhoto(_originalPhoto!)
                               : null,
                           icon: const Icon(CupertinoIcons.photo, size: 20),
                         ),

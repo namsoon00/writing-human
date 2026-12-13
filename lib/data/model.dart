@@ -486,6 +486,13 @@ class PencilMark {
     return result;
   }
 
+  /// Retains the passage when corrections replace characters within it.
+  PencilMark afterCorrection(String before, String after) {
+    if (before == after) return this;
+    if (start == 0 && end == before.length) return PencilMark(0, after.length);
+    return _TextChange.between(before, after).updatedRange(this);
+  }
+
   /// Preserve unaffected characters; freshly replaced text is left unmarked.
   static List<PencilMark> afterEdit(
     String before,

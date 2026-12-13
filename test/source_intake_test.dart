@@ -25,6 +25,7 @@ import 'package:writing_human/ui/book_details.dart';
 import 'package:writing_human/ui/book_detail_design.dart';
 import 'package:writing_human/ui/paper.dart';
 import 'package:writing_human/ui/paper_panel.dart';
+import 'package:writing_human/ui/photo_excerpt_paper.dart';
 import 'package:writing_human/ui/photo_original_paper.dart';
 import 'package:writing_human/ui/original_list_item.dart';
 import 'package:writing_human/ui/original_photo.dart';
@@ -45,7 +46,17 @@ final photoCorrection = find.descendant(
   matching: find.byType(EditableText),
 );
 
-Text photoDraft(WidgetTester tester) => tester.widget<Text>(photoPaper);
+String photoDraft(WidgetTester tester) {
+  final paper = tester.widget<Text>(photoPaper);
+  return paper.data ?? paper.textSpan!.toPlainText();
+}
+
+Future<void> chooseAllPhotoText(WidgetTester tester) async {
+  final all = find.text('전체 선택');
+  await tester.ensureVisible(all);
+  await tester.tap(all);
+  await tester.pumpAndSettle();
+}
 
 Future<void> correctPhoto(WidgetTester tester, String text) async {
   await tester.tap(find.text('글 고치기'));
@@ -475,7 +486,7 @@ void main() {
       expect(intake.scans, 1);
       expect(find.text('원문 확인'), findsOneWidget);
       expect(find.text('구절 고르기'), findsNothing);
-      expect(photoDraft(tester).data, '첫 문단입니다.\n\n둘째 문단입나다.');
+      expect(photoDraft(tester), '첫 문단입니다.\n\n둘째 문단입나다.');
       expect(photoCorrection, findsNothing);
       expect(tester.testTextInput.isVisible, isFalse);
 
@@ -493,7 +504,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('계속 편집'));
       await tester.pumpAndSettle();
-      expect(photoDraft(tester).data, '고친 첫 문단입니다.\n\n둘째 문단입나다.');
+      expect(photoDraft(tester), '고친 첫 문단입니다.\n\n둘째 문단입나다.');
     },
   );
 
@@ -528,7 +539,7 @@ void main() {
       tester.view.physicalSize = const Size(320, 640);
       await openRegistration(tester);
       await takePhoto(tester);
-      expect(photoDraft(tester).data, '$header\n\n$first\n$second\n\n$footer');
+      expect(photoDraft(tester), '$header\n\n$first\n$second\n\n$footer');
       final archive = find.widgetWithText(TextButton, '원문만 담기');
       expect(archive.hitTestable(), findsOneWidget);
       expect(store.data.records, isEmpty);
@@ -593,7 +604,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(photoCorrection, findsNothing);
       expect(tester.testTextInput.isVisible, isFalse);
-      expect(photoDraft(tester).data, corrected);
+      expect(photoDraft(tester), corrected);
+      await chooseAllPhotoText(tester);
       await saveWithPhoto(
         tester,
         action: find.widgetWithText(FilledButton, '필사하기'),
@@ -647,14 +659,14 @@ void main() {
       for (var frame = 0; frame < 40; frame++) {
         await tester.pump(const Duration(milliseconds: 30));
         if (photoPaper.evaluate().isNotEmpty &&
-            photoDraft(tester).data == intake.blocks.single) {
+            photoDraft(tester) == intake.blocks.single) {
           break;
         }
         await Future<void>.delayed(const Duration(milliseconds: 15));
       }
     });
     await tester.pumpAndSettle();
-    expect(photoDraft(tester).data, '보정 후 다시 읽은 문장');
+    expect(photoDraft(tester), '보정 후 다시 읽은 문장');
     await openPhotoMenu(tester);
     await tester.tap(find.text('보정 전 결과 보기'));
     await tester.pumpAndSettle();
@@ -1408,8 +1420,9 @@ void main() {
           expect(intake.pickedWithCamera, isFalse);
           expect(intake.scans, fromBrowser ? 2 : 1);
           expect(find.text('원문 확인'), findsOneWidget);
-          expect(photoDraft(tester).data, '캡처 첫 문단\n\n캡처 둘째 문단');
+          expect(photoDraft(tester), '캡처 첫 문단\n\n캡처 둘째 문단');
           expect(store.data.activeRecord!.originals, isEmpty);
+          await chooseAllPhotoText(tester);
           await saveWithPhoto(tester);
           final saved = store.data.activeRecord!.originals.single;
           expect(saved.text, '캡처 첫 문단\n\n캡처 둘째 문단');
@@ -2773,6 +2786,7 @@ void main() {
       await tester.ensureVisible(cleanup);
       await tester.tap(cleanup);
       await tester.pumpAndSettle();
+      await chooseAllPhotoText(tester);
       await saveWithPhoto(tester);
       expect(
         store.data.activeRecord!.originals.single.text,
@@ -2786,6 +2800,116 @@ void main() {
       expect(tester.widget<TextField>(bodyField).focusNode!.hasFocus, isFalse);
       expect(transcriptionReference, findsNothing);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('One tap picks a photo paragraph and writes only that text', (
+    tester,
+  ) async {
+    await preparePhotoStorage(tester);
+    final store = MemoryStore()..data = existing();
+    final previous = store.data.activePage!;
+    final intake = FakeIntake();
+    const first = '이쪽은 책의 머리글입니다.';
+    const chosen = '오래 간직하고 싶은 문장입니다.';
+    const last = '책의 맨 아래 적힌 글자입니다.';
+    intake.positioned = SourceScan(
+      intake.photo.bytes,
+      const [
+        ScanParagraph([
+          ScanLine(first, bounds: Rect.fromLTWH(.1, .1, .8, .05)),
+        ]),
+        ScanParagraph([
+          ScanLine(chosen, bounds: Rect.fromLTWH(.1, .4, .8, .05)),
+        ]),
+        ScanParagraph([ScanLine(last, bounds: Rect.fromLTWH(.1, .8, .8, .05))]),
+      ],
+      width: 800,
+      height: 1000,
+    );
+    await open(tester, store, intake);
+    await openRegistration(tester);
+    await takePhoto(tester);
+
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    final paragraph = tester.renderObject<RenderParagraph>(photoPaper);
+    final start = photoDraft(tester).indexOf(chosen);
+    final hit = paragraph
+        .getBoxesForSelection(
+          TextSelection(baseOffset: start + 1, extentOffset: start + 2),
+        )
+        .first
+        .toRect()
+        .center;
+    await tester.tapAt(paragraph.localToGlobal(hit));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<PhotoExcerptPaper>(find.byType(PhotoExcerptPaper)).range,
+      TextRange(start: start, end: start + chosen.length),
+    );
+    expect(tester.testTextInput.isVisible, isFalse);
+    expect(find.byKey(const ValueKey('photo-range-start')), findsOneWidget);
+    final endHandle = find.byKey(const ValueKey('photo-range-end'));
+    expect(endHandle, findsOneWidget);
+    await tester.drag(endHandle, const Offset(-55, 0));
+    await tester.pumpAndSettle();
+    final range = tester
+        .widget<PhotoExcerptPaper>(find.byType(PhotoExcerptPaper))
+        .range!;
+    expect(range.start, start);
+    expect(range.end, lessThan(start + chosen.length));
+    final selected = range.textInside(photoDraft(tester)).trim();
+
+    await saveWithPhoto(tester, action: confirm);
+    await settleSourceSheets(tester);
+    final page = store.data.activePage!;
+    final link = page.passages.single.original!;
+    expect(
+      store.data.pages.firstWhere((page) => page.id == previous.id).toJson(),
+      previous.toJson(),
+    );
+    expect(page.text, isEmpty);
+    expect(link.text, selected);
+    final original = store.data.activeRecord!.originals.single;
+    expect(original.photoLines.single.range.toJson(), {
+      'start': 0,
+      'end': selected.length,
+    });
+    expect(link.photoRegion![1], closeTo(.388, .002));
+    expect(
+      await tester.runAsync(
+        () => const OriginalPhotoStore().load(link.photoId!),
+      ),
+      intake.photo.bytes,
+    );
+    expect(remainingInline(tester), selected);
+    expect(find.byType(OriginalPhoto), findsNothing);
+  });
+
+  testWidgets(
+    'A corrected photo selection can be saved directly from the editor',
+    (tester) async {
+      await preparePhotoStorage(tester);
+      final store = MemoryStore()..data = existing();
+      final intake = FakeIntake()..blocks = ['머리말', '고처 쓰는 문장.', '마지막 줄'];
+      await open(tester, store, intake);
+      await openRegistration(tester);
+      await takePhoto(tester);
+      final paragraph = tester.renderObject<RenderParagraph>(photoPaper);
+      final start = photoDraft(tester).indexOf('고처');
+      final hit = paragraph
+          .getBoxesForSelection(
+            TextSelection(baseOffset: start + 1, extentOffset: start + 2),
+          )
+          .first
+          .toRect()
+          .center;
+      await tester.tapAt(paragraph.localToGlobal(hit));
+      await tester.pumpAndSettle();
+      await correctPhoto(tester, '머리말\n\n고쳐 쓰는 문장입니다.\n\n마지막 줄');
+      await saveWithPhoto(tester);
+      expect(store.data.activeRecord!.originals.single.text, '고쳐 쓰는 문장입니다.');
+      expect(store.data.activePage!.text, existing().activePage!.text);
     },
   );
 
@@ -2815,7 +2939,7 @@ void main() {
       await open(tester, store, intake);
       await openRegistration(tester);
       await takePhoto(tester);
-      expect(photoDraft(tester).data, '왼쪽 문단\n\n오른쪽 문단');
+      expect(photoDraft(tester), '왼쪽 문단\n\n오른쪽 문단');
       expect(intake.photos, 1);
       await tester.tap(find.byTooltip('사진 크게 보기'));
       await tester.pumpAndSettle();
@@ -2827,6 +2951,7 @@ void main() {
       await tester.ensureVisible(citation);
       await tester.enterText(citation, '12쪽');
       await tester.pumpAndSettle();
+      await chooseAllPhotoText(tester);
       await saveWithPhoto(tester);
       final original = store.data.activeRecord!.originals.single;
       expect(original.text, '왼쪽 문단\n\n오른쪽 문단');
@@ -4423,7 +4548,7 @@ void main() {
     intake.recovered = intake.photo;
     await open(tester, store, intake);
     expect(photoPaper, findsOneWidget);
-    expect(photoDraft(tester).data, '첫 문단입니다.\n\n둘째 문단입나다.');
+    expect(photoDraft(tester), '첫 문단입니다.\n\n둘째 문단입나다.');
     expect(intake.scans, 1);
     expect(intake.photos, 0);
     expect(store.writes, 0);

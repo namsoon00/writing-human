@@ -117,7 +117,7 @@ Future<void> _revealFullWorkTools(WidgetTester tester) async {
 
 void main() {
   testWidgets(
-    'Reading a physical table book sends only the marked passage to the window',
+    'Reading a physical shelf book sends only the marked passage to the window',
     (tester) async {
       var writingRequests = 0;
       var collectRequests = 0;
@@ -157,10 +157,10 @@ void main() {
       final controller = scene.controller;
       expect(controller.seat, CafeSeat.shared);
       expect(
-        find.byKey(const ValueKey('cafe-reading-table-shelf')),
+        find.byKey(const ValueKey('cafe-reading-chair-shelf')),
         findsOneWidget,
       );
-      expect(controller.world.readingTableBook('reading.book.0')?.title, '서시');
+      expect(controller.world.readingChairBook('reading.book.0')?.title, '서시');
       expect(scene.onItemActivated?.call('reading.book.0'), isTrue);
       await _waitForRecommendedBook(tester);
       await _revealFullWorkTools(tester);
@@ -1468,6 +1468,7 @@ void main() {
       await tester.pumpAndSettle();
       await _room(tester);
       final cafe = find.byType(CafeScene);
+      final desk = tester.widget<CafeScene>(cafe).controller;
 
       Future<void> touchObject(String id) async {
         final view = tester.widget<CafeScene>(cafe).controller;
@@ -1517,26 +1518,13 @@ void main() {
       expect((await store.room.load()).amount(cup, fallback: 0), 2);
       expect(find.byKey(const ValueKey('cafe-use-controls')), findsNothing);
 
-      final desk = tester.widget<CafeScene>(cafe).controller;
-      final size = tester.getSize(cafe);
-      final pen = CafeRenderer.project(
-        desk.world.objects['desk.window.pen']!.pivot,
-        desk.viewCamera,
-        size,
-      )!;
-      final besidePen = [pen + const Offset(12, 0), pen - const Offset(12, 0)]
-          .firstWhere(
-            (point) =>
-                CafeRenderer.pick(
-                  point,
-                  desk.viewCamera,
-                  size,
-                  desk.world,
-                )?.objectId ==
-                'desk.window.table',
-          );
-      await tester.tapAt(tester.getTopLeft(cafe) + besidePen);
-      await tester.pumpAndSettle();
+      final worldAtDesk = tester.widget<CafeScene>(cafe).controller.world;
+      final samples = worldAtDesk.faces.where(
+        (face) => face.objectId == CafeWorld.penTrayId,
+      );
+      expect(samples.any((face) => face.part == 'pen.ballpoint'), isTrue);
+      expect(samples.any((face) => face.part == 'pen.nib'), isTrue);
+      await touchObject(CafeWorld.penTrayId);
       expect(find.text('필기구 고르기'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('cafe-desk-kind-ballpoint')));
       final blue = find.byKey(const ValueKey('cafe-desk-pen-2'));

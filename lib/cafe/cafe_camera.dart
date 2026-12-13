@@ -107,9 +107,9 @@ class CafeCamera {
       pitch: -.50,
     ),
     CafeSeat.shared => const CafeCamera(
-      position: CafePoint(.98, 1.18, .75),
-      yaw: -math.pi / 2,
-      pitch: -.52,
+      position: CafePoint(-.88, 1.18, -2.55),
+      yaw: -2.18,
+      pitch: -.19,
     ),
     CafeSeat.quiet => const CafeCamera(
       position: CafePoint(-1.70, 1.18, -3.30),

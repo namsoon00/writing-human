@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 // Synthetic fixture rendered by Flutter tests, not a browser or device capture.
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -6,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:writing_human/cafe/cafe_world.dart';
 import 'package:writing_human/data/demo_store.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/main.dart';
@@ -158,15 +160,13 @@ void main() {
     }
     final unedited = c.space;
     expect(
-      c.applySpace(unedited.withFinish('shared.chair.right.2', 2)),
+      c.applySpace(unedited.withAccent(CafeWorld.readingChairId, 2)),
       isNull,
     );
+    final approach = c.world.targetApproach(CafeTarget.shared);
+    final chair = c.world.objects[CafeWorld.readingChairId]!;
     c.updateCamera(
-      const CafeCamera(
-        position: CafePoint(1.85, 1.30, 1.95),
-        yaw: -.769,
-        pitch: -.45,
-      ),
+      CafeCamera(position: approach, yaw: chair.yaw + math.pi, pitch: -.45),
     );
     await tester.pumpAndSettle();
     await capture('chair-finishes');

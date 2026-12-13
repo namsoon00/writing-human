@@ -61,7 +61,7 @@ class _CafeGuideState extends State<CafeGuide> {
     widget.resumeTrail ? '산책 이어가기' : '황토길 산책',
   );
   static const _brewing = CafeGuideAction(CafeTarget.brew, '차 우리기');
-  static const _readingSeat = CafeGuideAction(CafeTarget.shared, '작은 읽기 자리');
+  static const _readingSeat = CafeGuideAction(CafeTarget.shared, '독서 의자');
   static const _writing = CafeGuideAction(CafeTarget.window, '창가에서 쓰기');
   static const _pond = CafeGuideAction(CafeTarget.pond, '연못 바라보기');
   static const _meditation = CafeGuideAction(CafeTarget.meditation, '명상 자리');

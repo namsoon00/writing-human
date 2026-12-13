@@ -978,7 +978,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     if (view.seat == CafeSeat.shared) {
       return [
         TextButton(
-          key: const ValueKey('cafe-reading-table-shelf'),
+          key: const ValueKey('cafe-reading-chair-shelf'),
           onPressed: _deskReady ? _recommendations : null,
           style: _sceneActionStyle,
           child: const Text('책 고르기'),
@@ -1062,6 +1062,16 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     view.stand();
   }
 
+  Future<void> _choosePenAtDesk({required bool viaWalkways}) async {
+    if (!view.atWindowDesk &&
+        !await _goToSeat(CafeSeat.window, viaWalkways: viaWalkways)) {
+      return;
+    }
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+      await _chooseDeskItem(book: false);
+    }
+  }
+
   Future<void> _chooseDeskItem({required bool book}) async {
     if (dialogOpen || !await _putDown()) return;
     if (!mounted || dialogOpen) return;
@@ -1114,6 +1124,10 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
     final object = view.world.objects[id];
     if (object == null) return false;
+    if (id == CafeWorld.penTrayId && widget.onChooseDeskPen != null) {
+      unawaited(_choosePenAtDesk(viaWalkways: viaWalkways));
+      return true;
+    }
     if (view.atWindowDesk) {
       if (id == 'desk.window.cup' && view.heldId == null) {
         view.inspect(null);
@@ -1129,8 +1143,8 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         return true;
       }
     }
-    if (view.world.readingTableBook(id) case final book?) {
-      unawaited(_openReadingTableBook(book));
+    if (view.world.readingChairBook(id) case final book?) {
+      unawaited(_recommendations(book: book));
       return true;
     }
     if (id == CafeWorld.dailyBookId) {
@@ -1240,12 +1254,14 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     switch (obj.type) {
       case CafeItemType.chair:
-        view.inspect(id);
+        final readingChair = id == CafeWorld.readingChairId;
+        view.inspect(readingChair ? null : id);
         if (view.activeChairId == id && view.seat != null) {
           view.stand();
           return;
         }
-        if ((obj.pivot - view.camera.position).length < 2 &&
+        if (!readingChair &&
+            (obj.pivot - view.camera.position).length < 2 &&
             view.space.uses[id] != true) {
           if (!await _moveChair(id, push: false)) return;
         }
@@ -1339,7 +1355,6 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   }
 
   CafeSeat? _itemSeat(String id) {
-    if (id.startsWith('shared.')) return CafeSeat.shared;
     if (id.startsWith('quiet.')) return CafeSeat.quiet;
     if (id.startsWith('garden.')) return CafeSeat.garden;
     for (final seat in CafeSeat.values) {
@@ -1898,18 +1913,19 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
           ),
         ],
         if (object != null) ...[
-          if ([
-            CafeItemType.cup,
-            CafeItemType.notebook,
-            CafeItemType.pencil,
-            CafeItemType.vase,
-            CafeItemType.plant,
-            CafeItemType.table,
-            CafeItemType.chair,
-            CafeItemType.volume,
-            CafeItemType.cloth,
-            CafeItemType.stack,
-          ].contains(object.type))
+          if (object.id != CafeWorld.readingChairId &&
+              [
+                CafeItemType.cup,
+                CafeItemType.notebook,
+                CafeItemType.pencil,
+                CafeItemType.vase,
+                CafeItemType.plant,
+                CafeItemType.table,
+                CafeItemType.chair,
+                CafeItemType.volume,
+                CafeItemType.cloth,
+                CafeItemType.stack,
+              ].contains(object.type))
             options(
               switch (object.type) {
                 CafeItemType.table || CafeItemType.chair => '원목',
@@ -2349,7 +2365,6 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         if (target == CafeTarget.bookshelf) _chooseBook(openNotebook: true);
         if (target == CafeTarget.recommendations) _recommendations();
         if (target == CafeTarget.brew) unawaited(_openTeaCounter());
-        if (target == CafeTarget.stationery) widget.onTools?.call(bookId);
       });
     }
   }
@@ -2424,6 +2439,14 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       return;
     }
     calmHint = null;
+    if (target == CafeTarget.stationery) {
+      if (widget.onChooseDeskPen != null) {
+        unawaited(_choosePenAtDesk(viaWalkways: viaWalkways));
+      } else {
+        widget.onTools?.call(bookId);
+      }
+      return;
+    }
     if (target == CafeTarget.shared && view.seat == CafeSeat.shared) {
       unawaited(_recommendations());
       return;
@@ -2637,15 +2660,6 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _openReadingTableBook(CafeRecommendedBook book) async {
-    if (view.seat != CafeSeat.shared && !await _goToSeat(CafeSeat.shared)) {
-      return;
-    }
-    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
-      await _recommendations(book: book);
-    }
-  }
-
   Future<void> _recommendations({
     CafeRecommendedBook? book,
     bool? preferOriginal,
@@ -2657,7 +2671,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
     if (!roomContext.mounted) return;
     if (dialogOpen || roomRoute?.isCurrent != true) return;
-    final fromReadingTable = view.seat == CafeSeat.shared;
+    final fromReadingChair = view.seat == CafeSeat.shared;
     view.inspect(null);
     setState(() {
       dialogOpen = true;
@@ -2674,7 +2688,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
           ? showCafeRecommendationShelf(
               roomContext,
               dailyBook: _dailyBook,
-              forWindow: fromReadingTable,
+              forWindow: fromReadingChair,
               onSavePassage: onSavePassage,
               onReading: _rememberReading,
               shelfLibrary: widget.notebookLibrary,
@@ -2682,8 +2696,8 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
           : openCafeRecommendedBook(
               roomContext,
               book,
-              backLabel: fromReadingTable ? '읽는 자리로 돌아가기' : '카페로 돌아가기',
-              forWindow: fromReadingTable,
+              backLabel: fromReadingChair ? '읽는 자리로 돌아가기' : '카페로 돌아가기',
+              forWindow: fromReadingChair,
               preferOriginal: preferOriginal,
               onSavePassage: onSavePassage,
               onReading: _rememberReading,
@@ -2706,7 +2720,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       }
     }
     if (!mounted || roomRoute?.isCurrent != true) return;
-    if (fromReadingTable &&
+    if (fromReadingChair &&
         !await _goToSeat(CafeSeat.window, viaWalkways: true)) {
       return;
     }

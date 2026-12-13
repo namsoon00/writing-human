@@ -37,39 +37,42 @@ void main() {
       addTearDown(c.dispose);
       expect(c.world.validateLayout(), isNull);
       expect(c.world.linkedWorld.validateLayout(), isNull);
-      final previousCup = c.world.objects['shared.cup']!.pivot;
-      final group = c.world.objects['shared']!.pivot;
-      final originalApproach = c.world.targetApproach(CafeTarget.shared);
+      final previousCup = c.world.objects['desk.window.cup']!.pivot;
+      final group = c.world.objects['desk.window']!.pivot;
+      final originalApproach = c.world.targetApproach(CafeTarget.window);
       final next = c.space.copy(
         poses: const {
-          'shared': CafePose(x: .20, z: .10, turn: math.pi / 12),
-          'shared.cup': CafePose(x: .05, z: -.05),
+          'desk.window': CafePose(x: .20, z: -.19, turn: math.pi / 36),
+          'desk.window.cup': CafePose(x: -.038, z: .714),
         },
       );
       expect(c.applySpace(next), isNull);
-      final cup = c.world.objects['shared.cup']!.pivot;
-      final local = previousCup + const CafePoint(.05, 0, -.05) - group;
+      final cup = c.world.objects['desk.window.cup']!.pivot;
+      final local = previousCup + const CafePoint(.02, 0, .03) - group;
       final expected =
           group +
           CafePoint(
-            local.x * math.cos(math.pi / 12) -
-                local.z * math.sin(math.pi / 12) +
+            local.x * math.cos(math.pi / 36) -
+                local.z * math.sin(math.pi / 36) +
                 .20,
             local.y,
-            local.x * math.sin(math.pi / 12) +
-                local.z * math.cos(math.pi / 12) +
-                .10,
+            local.x * math.sin(math.pi / 36) +
+                local.z * math.cos(math.pi / 36) +
+                -.19,
           );
       expect((cup - expected).length, lessThan(1e-8));
       expect(
-        c.world.targetApproach(CafeTarget.shared).x,
+        c.world.targetApproach(CafeTarget.window).x,
         greaterThan(originalApproach.x),
       );
       final saved = c.space.encode();
       expect(
         c.applySpace(
           c.space.copy(
-            poses: {...c.space.poses, 'shared.cup': const CafePose(x: 1.4)},
+            poses: {
+              ...c.space.poses,
+              'desk.window.cup': const CafePose(x: 1.4),
+            },
           ),
         ),
         isNotNull,
@@ -78,7 +81,7 @@ void main() {
       expect(
         c.applySpace(
           c.space.copy(
-            poses: {...c.space.poses, 'shared': const CafePose(z: -1.4)},
+            poses: {...c.space.poses, 'desk.window': const CafePose(x: -1.4)},
           ),
         ),
         isNotNull,
@@ -209,7 +212,7 @@ void main() {
     for (final (room, id) in [
       (world, 'lamp.desk.window'),
       (world, 'shared.vase'),
-      (world, 'shared.table'),
+      (world, CafeWorld.readingChairId),
       (world.linkedWorld, 'garden.canopy.-140.-1170'),
     ]) {
       final camera = cafeObjectPreview(

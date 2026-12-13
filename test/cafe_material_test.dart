@@ -104,11 +104,13 @@ void main() {
   test(
     'Tabletop does not paint across the seated notebook, pencil or cup',
     () async {
-      final world = CafeWorld();
-      final camera = world.seatedCamera(CafeSeat.shared);
-      final pencil = world.objects['shared.pen']!.pivot;
-      final notebook = world.objects['shared.book']!.pivot;
-      final cup = world.objects['shared.cup']!.pivot;
+      final world = CafeWorld(
+        space: const CafeSpace().withAmount('desk.window.cup', 3),
+      );
+      final camera = world.seatedCamera(CafeSeat.window);
+      final pencil = world.objects['desk.window.pen']!.pivot;
+      final notebook = world.objects['desk.window.book']!.pivot;
+      final cup = world.objects['desk.window.cup']!.pivot;
       const size = ui.Size(1000, 800);
       final recorder = ui.PictureRecorder();
       CafeRenderer(
@@ -132,18 +134,18 @@ void main() {
 
         // At the pencil's rotated midpoint the pencil, not the table, is picked.
         final spot = CafeRenderer.project(
-          pencil + const CafePoint(0, .006, .03),
+          pencil + const CafePoint(0, .006, 0),
           camera,
           size,
         )!;
         expect(
           CafeRenderer.pick(spot, camera, size, world)?.objectId,
-          'shared.pen',
+          'desk.window.pen',
         );
         final paper = notebook + const CafePoint(.09, .026, .06);
         expect(brightness(paper), greaterThan(525));
-        final rim = brightness(cup + const CafePoint(.045, .102, 0));
-        final tea = brightness(cup + const CafePoint(0, .098, 0));
+        final rim = brightness(cup + const CafePoint(.047, .100, 0));
+        final tea = brightness(cup + const CafePoint(0, .100, 0));
         expect(
           rim,
           greaterThan(480),
@@ -163,7 +165,7 @@ void main() {
   test(
     'A charcoal chair remains visibly different with a real timber shader',
     () async {
-      const id = 'shared.chair.right.1', size = ui.Size(240, 240);
+      const id = 'desk.window.chair', size = ui.Size(240, 240);
       final worlds = [
         CafeWorld(),
         CafeWorld(space: const CafeSpace(finishes: {id: 2})),

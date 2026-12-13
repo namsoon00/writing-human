@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
 import 'package:writing_human/cafe/cafe_body.dart';
 import 'package:writing_human/cafe/cafe_layout.dart';
+import 'package:writing_human/cafe/cafe_checkpoint.dart';
 import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_view_controller.dart';
 import 'package:writing_human/cafe/cafe_walk.dart';
@@ -16,7 +17,7 @@ import 'package:writing_human/ui/cafe_screen.dart';
 
 void main() {
   test(
-    'Compact cafe keeps the middle route and both reading chairs accessible',
+    'Compact cafe keeps the middle route and the reading chair accessible',
     () {
       final c = CafeViewController();
       addTearDown(c.dispose);
@@ -35,10 +36,17 @@ void main() {
       expect(w.canStand(w.targetApproach(CafeTarget.brew)), isTrue);
       expect(w.targets, isNot(contains(CafeTarget.quiet)));
       expect(
-        w.objects.values.where((item) => item.seat == CafeSeat.shared),
-        hasLength(2),
+        w.objects.values
+            .where((item) => item.type == CafeItemType.table)
+            .map((item) => item.id),
+        ['desk.window.table'],
       );
-      for (final id in ['shared.chair.right.1', 'shared.chair.right.2']) {
+      expect(
+        w.objects.values.where((item) => item.seat == CafeSeat.shared),
+        hasLength(1),
+      );
+      const id = CafeWorld.readingChairId;
+      {
         expect(c.visitChair(id), isTrue, reason: id);
         c.updateCamera(c.destination!);
         c.finishTravel();
@@ -51,6 +59,32 @@ void main() {
       }
     },
   );
+
+  test('An old shared chair visit resumes at the new reading chair', () {
+    final c = CafeViewController();
+    addTearDown(c.dispose);
+    expect(
+      c.restoreCheckpoint(
+        const CafeCheckpoint(
+          camera: CafeCamera(
+            position: CafePoint(-2.47, 1.18, -2.34),
+            yaw: -math.pi / 2,
+          ),
+          bodyYaw: -math.pi / 2,
+          courtyard: false,
+          seat: CafeSeat.shared,
+          chair: 'shared.chair.right.2',
+        ),
+      ),
+      isTrue,
+    );
+    final chair = c.world.objects[CafeWorld.readingChairId]!;
+    expect(c.activeChairId, chair.id);
+    expect(c.camera.yaw, chair.yaw);
+    expect(c.bodyYaw, chair.yaw);
+    c.stand();
+    expect(c.world.canStand(c.destination!.position), isTrue);
+  });
 
   test('Guided journeys stay close to the yard paths and reach the target', () {
     final world = CafeWorld().linkedWorld;
@@ -376,11 +410,7 @@ void main() {
     final c = CafeViewController();
     addTearDown(c.dispose);
     final w = c.world;
-    for (final id in [
-      'desk.window.chair',
-      'shared.chair.right.1',
-      'shared.chair.right.2',
-    ]) {
+    for (final id in ['desk.window.chair']) {
       final chair = w.objects[id]!;
       expect(c.visitChair(id), isTrue, reason: id);
       final route = cafeWalkRoute([c.camera, ...c.journey], w);
@@ -442,11 +472,7 @@ void main() {
   });
 
   test('The last side step faces the desk before the avatar lowers', () {
-    for (final id in [
-      'desk.window.chair',
-      'shared.chair.right.1',
-      'shared.chair.right.2',
-    ]) {
+    for (final id in ['desk.window.chair']) {
       final c = CafeViewController();
       addTearDown(c.dispose);
       expect(c.visitChair(id), isTrue);

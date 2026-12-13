@@ -311,6 +311,58 @@ extension _IndividualCafeItems on CafeWorld {
     );
   }
 
+  void _deskPenTray(double deskZ, Rect support) {
+    const x = -3.914, width = .086, depth = .286;
+    Rect trayAt(double z) =>
+        Rect.fromCenter(center: Offset(x, z), width: width, height: depth);
+    final z = [0.0, -.046, .046].map((offset) => deskZ + offset).where((z) {
+      final bounds = trayAt(z);
+      return support.contains(bounds.topLeft) &&
+          support.contains(bounds.bottomRight) &&
+          !objects.values.any(
+            (item) =>
+                item.parent == _buildingObject &&
+                item.footprint?.overlaps(bounds) == true,
+          );
+    }).firstOrNull;
+    if (z == null) return;
+    final desk = _target;
+    _target = CafeTarget.stationery;
+    _object(
+      CafeWorld.penTrayId,
+      '필기구 고르기',
+      CafeObjectKind.prop,
+      CafePoint(x, .785, z),
+      () {
+        const wood = Color(0xff6a4831);
+        _roundedSlab(
+          x,
+          z,
+          width,
+          depth,
+          top: .77,
+          thickness: .017,
+          radius: .014,
+          surface: CafeSurface.walnut,
+          color: wood,
+        );
+        for (final side in [-1, 1]) {
+          box(x + side * .039, .775, z, .009, .013, .255, wood);
+          box(x, .775, z + side * .136, .074, .013, .010, wood);
+        }
+        final start = faces.length;
+        _fountainPen(x, .786, z + .023);
+        _ballpointPen(x, .780, z);
+        _pencil(x, .781, z - .023);
+        _rotateItemFaces(start, CafePoint(x, .785, z), math.pi / 2);
+      },
+      support: support,
+      footprint: trayAt(z),
+      type: CafeItemType.fixture,
+    );
+    _target = desk;
+  }
+
   void _pencilItem(
     String id,
     String label,

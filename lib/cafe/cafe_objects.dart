@@ -234,7 +234,6 @@ extension CafePersonalObjects on CafeWorld {
   }
 
   String? _group(CafeTarget target) => switch (target) {
-    CafeTarget.shared => 'shared',
     CafeTarget.window => 'desk.window',
     CafeTarget.windowMiddle => 'desk.windowMiddle',
     CafeTarget.windowRear => 'desk.windowRear',
@@ -245,7 +244,6 @@ extension CafePersonalObjects on CafeWorld {
     final id = _group(t);
     if (id == null) return p;
     final pivot = switch (id) {
-      'shared' => const CafePoint(0, 0, 0),
       'quiet' => const CafePoint(-1.70, 0, -4.02),
       _ => CafePoint(-3.4, 0, CafeWorld.desk(t.seat!).z),
     };
@@ -273,8 +271,23 @@ extension CafePersonalObjects on CafeWorld {
     );
   }
 
-  CafePoint targetAnchor(CafeTarget t) => _tablePoint(CafeWorld.anchor(t), t);
+  CafePoint targetAnchor(CafeTarget t) {
+    if (t == CafeTarget.shared && objects[CafeWorld.readingChairId] != null) {
+      return objects[CafeWorld.readingChairId]!.pivot +
+          const CafePoint(0, .64, 0);
+    }
+    if (t == CafeTarget.stationery && objects[CafeWorld.penTrayId] != null) {
+      return objects[CafeWorld.penTrayId]!.pivot + const CafePoint(0, -.01, 0);
+    }
+    return _tablePoint(CafeWorld.anchor(t), t);
+  }
+
   CafePoint targetApproach(CafeTarget t) {
+    if (t == CafeTarget.shared &&
+        objects.containsKey(CafeWorld.readingChairId)) {
+      final entry = chairAccess(CafeWorld.readingChairId).firstOrNull?.first;
+      if (entry != null) return entry;
+    }
     final p = _tablePoint(CafeWorld.approach(t), t);
     if (canStand(p)) return p;
     // Use a nearby clear point after an individual chair is moved.
@@ -303,13 +316,17 @@ extension CafePersonalObjects on CafeWorld {
   }
 
   CafeCamera seatedCamera(CafeSeat s, {String? chairId}) {
-    final chair = objects[chairId ?? defaultChairId(s)];
+    final chair = objects[chairId] ?? objects[defaultChairId(s)];
     if (chair?.type == CafeItemType.chair) {
       return CafeCamera(
         position: chair!.pivot + const CafePoint(0, 1.18, 0),
         yaw:
             chair.yaw + (s == CafeSeat.window && space.home.mood > 0 ? .18 : 0),
-        pitch: s == CafeSeat.window && space.home.mood > 0 ? -.32 : -.50,
+        pitch: switch (s) {
+          CafeSeat.shared => -.19,
+          CafeSeat.window when space.home.mood > 0 => -.32,
+          _ => -.50,
+        },
       );
     }
     final base = CafeCamera.seated(s), t = CafeTarget.forSeat(s);
@@ -323,7 +340,7 @@ extension CafePersonalObjects on CafeWorld {
 
   String? defaultChairId(CafeSeat seat) {
     final id = _group(CafeTarget.forSeat(seat));
-    if (id == 'shared') return 'shared.chair.right.2';
+    if (seat == CafeSeat.shared) return CafeWorld.readingChairId;
     final candidate = '$id.chair';
     return objects[candidate]?.type == CafeItemType.chair ? candidate : null;
   }
@@ -351,6 +368,18 @@ extension CafePersonalObjects on CafeWorld {
         }
       }
       return true;
+    }
+
+    // The upholstered chair has arms. Its only entry is from the open front.
+    if (id == CafeWorld.readingChairId) {
+      final front = pivot + forward * .42;
+      for (final distance in [1.00, 1.14]) {
+        for (final offset in [0.0, .16, -.16]) {
+          final entry = pivot + forward * distance + right * offset;
+          if (canStand(entry) && clear(entry, front)) yield [entry, front];
+        }
+      }
+      return;
     }
 
     for (final width in [.40, .49, .63]) {
@@ -509,6 +538,13 @@ extension CafePersonalObjects on CafeWorld {
     final start = courtyard
         ? CafeCamera.courtyardEntrance.position
         : CafeCamera.entrance.position;
+    if (!courtyard &&
+        _itemChanged(CafeWorld.readingChairId) &&
+        !chairAccess(
+          CafeWorld.readingChairId,
+        ).any((lane) => path(start, lane.first).isNotEmpty)) {
+      return 'path';
+    }
     for (final t in targets) {
       if (path(start, targetApproach(t)).isEmpty) return 'path';
     }

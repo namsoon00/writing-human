@@ -156,7 +156,11 @@ void main() {
       );
       expect(room.validateLayout(), isNull);
       expect(yard.validateLayout(), isNull);
-      expect(room.objects['shared.table']!.footprint!.bottom, lessThan(-1.3));
+      expect(room.objects['shared.table'], isNull);
+      expect(
+        room.objects[CafeWorld.readingChairId]!.footprint!.bottom,
+        lessThan(-1.8),
+      );
     },
   );
 
@@ -165,7 +169,7 @@ void main() {
     () {
       const space = CafeSpace(
         poses: {
-          'shared.cup': CafePose(x: .03),
+          'shared.cup': CafePose(x: -.03),
           'desk.window.book': CafePose(z: .02),
         },
         bookOpen: false,
@@ -179,7 +183,7 @@ void main() {
         (room.objects['shared.cup']!.pivot -
                 original.objects['shared.cup']!.pivot)
             .x,
-        closeTo(.03, 1e-9),
+        closeTo(-.03, 1e-9),
       );
       expect(room.space.encode(), before);
       expect(CafeSpace.decode(before).encode(), before);

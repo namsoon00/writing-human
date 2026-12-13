@@ -1,6 +1,88 @@
 part of 'cafe_world.dart';
 
 extension _CafeInterior on CafeWorld {
+  void _readingChair() {
+    final chair = CafeCamera.seated(CafeSeat.shared);
+    final x = chair.position.x, z = chair.position.z;
+    final origin = CafePoint(x, 0, z);
+    final yaw = chair.yaw;
+    const id = CafeWorld.readingChairId;
+    _target = CafeTarget.shared;
+    _object(
+      id,
+      CafeSeat.shared.label,
+      CafeObjectKind.floor,
+      origin,
+      () {
+        final start = faces.length;
+        final fabric = const [
+          Color(0xff797d5d),
+          Color(0xff88664e),
+          Color(0xffb3a18a),
+        ][space.accent(id)];
+        final wood = [
+          CafeWorld.dark,
+          CafeWorld.oak,
+          const Color(0xff514b41),
+        ][space.finish(id, fallback: 1)];
+        void cushion(
+          double side,
+          double depth,
+          double width,
+          double length,
+          double top,
+          double thickness,
+        ) {
+          _roundedSlab(
+            x + side,
+            z + depth,
+            width,
+            length,
+            top: top,
+            thickness: thickness,
+            radius: .051,
+            topCellSize: .15,
+            surface: CafeSurface.cord,
+            color: fabric,
+          );
+        }
+
+        for (final dx in [-.28, .28]) {
+          for (final dz in [-.26, .27]) {
+            _rod(
+              origin + CafePoint(dx * 1.10, .015, dz * 1.08),
+              origin + CafePoint(dx, .24, dz),
+              .028,
+              wood,
+              surface: CafeSurface.oak,
+              sides: 8,
+            );
+          }
+        }
+        cushion(0, 0, .72, .69, .345, .14);
+        cushion(0, -.054, .58, .48, CafeBody.chairSeatHeight, .087);
+        cushion(0, .27, .69, .21, .82, .49);
+        for (final side in [-.302, .302]) {
+          cushion(side, .011, .168, .62, .55, .244);
+        }
+        _rotateItemFaces(start, origin, yaw);
+        final c = math.cos(yaw).abs(), s = math.sin(yaw).abs();
+        obstacles.add(
+          Rect.fromCenter(
+            center: Offset(x, z),
+            width: .78 * c + .76 * s,
+            height: .78 * s + .76 * c,
+          ),
+        );
+        shadow(x, z, .45, .42, strength: .10);
+      },
+      yaw: yaw,
+      seat: CafeSeat.shared,
+      defaultFinish: 1,
+    );
+    _target = null;
+  }
+
   /// Small coplanar patches avoid an entire wall print sharing one depth key.
   /// UVs are interpolated with the mesh so signs stay intact at oblique angles.
   void _subdividePrints() {

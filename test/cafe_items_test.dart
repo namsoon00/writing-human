@@ -153,25 +153,27 @@ void main() {
     () {
       final c = CafeViewController();
       addTearDown(c.dispose);
-      final oldCup = c.world.objects['shared.cup']!.pivot;
-      final oldDesk = c.world.targetDesk(CafeSeat.shared);
-      final oldChair = c.world.objects['shared.chair.right.1']!.pivot;
+      final oldCup = c.world.objects['desk.window.cup']!.pivot;
+      final oldDesk = c.world.targetDesk(CafeSeat.window);
+      final oldChair = c.world.objects[CafeWorld.readingChairId]!.pivot;
       expect(
         c.applySpace(
-          c.space.copy(poses: const {'shared.table': CafePose(z: .15)}),
+          c.space.copy(
+            poses: const {'desk.window.table': CafePose(x: .12, z: -.12)},
+          ),
         ),
         isNull,
       );
       expect(
-        c.world.objects['shared.cup']!.pivot.z,
-        closeTo(oldCup.z + .15, 1e-8),
+        c.world.objects['desk.window.cup']!.pivot.x,
+        closeTo(oldCup.x + .12, 1e-8),
       );
       expect(
-        c.world.targetDesk(CafeSeat.shared).z,
-        closeTo(oldDesk.z + .15, 1e-8),
+        c.world.targetDesk(CafeSeat.window).x,
+        closeTo(oldDesk.x + .12, 1e-8),
       );
       expect(
-        (c.world.objects['shared.chair.right.1']!.pivot - oldChair).length,
+        (c.world.objects[CafeWorld.readingChairId]!.pivot - oldChair).length,
         0,
       );
       expect(
@@ -179,16 +181,16 @@ void main() {
           c.space.copy(
             poses: {
               ...c.space.poses,
-              'shared.chair.right.1': const CafePose(x: .12, turn: -.12),
+              CafeWorld.readingChairId: const CafePose(x: .08, turn: .05),
             },
           ),
         ),
         isNull,
       );
-      expect(c.visitChair('shared.chair.right.1'), isTrue);
+      expect(c.visitChair(CafeWorld.readingChairId), isTrue);
       c.updateCamera(c.destination!);
       c.finishTravel();
-      final chair = c.world.objects['shared.chair.right.1']!;
+      final chair = c.world.objects[CafeWorld.readingChairId]!;
       expect(c.activeChairId, chair.id);
       expect(c.camera.position.x, closeTo(chair.pivot.x, 1e-8));
       expect(c.camera.yaw, closeTo(chair.yaw, 1e-8));
@@ -201,7 +203,7 @@ void main() {
           c.space.copy(
             poses: {
               ...c.space.poses,
-              'shared.chair.right.1': const CafePose(x: -.65),
+              CafeWorld.readingChairId: const CafePose(z: -1.8),
             },
           ),
         ),
@@ -215,34 +217,44 @@ void main() {
     final c = CafeViewController();
     addTearDown(c.dispose);
     expect(
-      c.applySpace(c.space.copy(poses: const {'shared.cup': CafePose(x: .18)})),
+      c.applySpace(
+        c.space.copy(
+          poses: const {'desk.window.cup': CafePose(x: -.09, z: .684)},
+        ),
+      ),
       isNull,
     );
     final saved = c.space.encode();
     expect(
-      c.applySpace(c.space.copy(poses: const {'shared.cup': CafePose(x: .30)})),
+      c.applySpace(
+        c.space.copy(
+          poses: const {'desk.window.cup': CafePose(x: -.36, z: .684)},
+        ),
+      ),
       isNotNull,
     );
     expect(c.space.encode(), saved);
     expect(
       c.applySpace(
-        c.space.copy(poses: const {'shared.cup': CafePose(x: .44, z: .57)}),
+        c.space.copy(
+          poses: const {'desk.window.cup': CafePose(x: .44, z: .57)},
+        ),
       ),
       isNotNull,
     );
     expect(
       c.applySpace(
         const CafeSpace(
-          poses: {'shared': CafePose(x: .2, z: .1, turn: math.pi / 12)},
+          poses: {'desk.window': CafePose(x: .2, z: -.19, turn: math.pi / 36)},
         ),
       ),
       isNull,
     );
-    final old = c.world.objects['shared.cup']!.pivot;
-    final point = old + const CafePoint(.025, 0, -.025);
-    expect(c.applySpace(c.world.placed('shared.cup', point)), isNull);
+    final old = c.world.objects['desk.window.cup']!.pivot;
+    final point = old + const CafePoint(.015, 0, .032);
+    expect(c.applySpace(c.world.placed('desk.window.cup', point)), isNull);
     expect(
-      (c.world.objects['shared.cup']!.pivot - point).length,
+      (c.world.objects['desk.window.cup']!.pivot - point).length,
       lessThan(1e-8),
     );
   });
@@ -497,15 +509,14 @@ void main() {
         world.objects.values
             .where((o) => o.type == CafeItemType.volume && o.id != deskBook)
             .length,
-        34,
+        18,
       );
-      expect(world.readingTableBook('reading.book.0'), isNotNull);
-      expect(world.readingTableBook('shared.book'), isNotNull);
+      expect(world.readingChairBook(CafeWorld.readingBookId), isNotNull);
       expect(world.facesForTarget(CafeTarget.brew), isNotEmpty);
       for (final id in [
-        'reading.book.0',
-        'shared.book',
-        'shared.chair.right.1',
+        CafeWorld.readingBookId,
+        CafeWorld.penTrayId,
+        CafeWorld.readingChairId,
       ]) {
         expect(world.faces.any((f) => f.objectId == id), isTrue, reason: id);
       }

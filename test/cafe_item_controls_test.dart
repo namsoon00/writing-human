@@ -636,7 +636,7 @@ void main() {
         tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
       );
       final store = MemoryCafeSpaceStore()
-        ..value = const CafeSpace(poses: {'shared.cup': CafePose(x: -.30)});
+        ..value = const CafeSpace(poses: {'shared.cup': CafePose(x: .36)});
       await tester.pumpWidget(
         MaterialApp(
           home: CafeScreen(
@@ -650,8 +650,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       final c = tester.widget<CafeScene>(find.byType(CafeScene)).controller;
-      expect(c.space.pose('shared.cup').x, -.30);
-      expect(store.value.pose('shared.cup').x, -.30);
+      expect(c.space.pose('shared.cup').x, .36);
+      expect(store.value.pose('shared.cup').x, .36);
       await tester.tap(find.byKey(const ValueKey('room-edit')));
       await tester.pumpAndSettle();
       tester.widget<CafeScene>(find.byType(CafeScene)).onObjectSelected!(

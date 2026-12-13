@@ -215,14 +215,12 @@ class CafeWorld {
   static const stoneStackId = 'garden.stoneStack';
   static const stonePagodaId = 'garden.pagoda';
   static const dailyBookId = 'desk.window.dailyBook';
-  static const _readingBooks = ['reading.book.0', 'shared.book'];
+  static const readingChairId = 'reading.chair';
+  static const readingBookId = 'reading.book.0';
+  static const penTrayId = 'desk.window.penTray';
 
-  CafeRecommendedBook? readingTableBook(String id) {
-    final slot = _readingBooks.indexOf(id);
-    if (slot < 0) return null;
-    final index = ((dailyBookIndex ?? 0) + slot) % cafeRecommendedBooks.length;
-    return cafeRecommendedBooks[index];
-  }
+  CafeRecommendedBook? readingChairBook(String id) =>
+      id == readingBookId ? cafeRecommendedBooks[dailyBookIndex ?? 0] : null;
 
   final int? dailyBookIndex;
   CafeWorld({
@@ -573,7 +571,7 @@ class CafeWorld {
   static const ceiling = 2.95;
   static CafePoint desk(CafeSeat seat) => switch (seat) {
     CafeSeat.window => const CafePoint(-3.72, .77, 1.9),
-    CafeSeat.shared => const CafePoint(0, .77, 0),
+    CafeSeat.shared => anchor(CafeTarget.shared),
     CafeSeat.quiet => const CafePoint(-1.70, .77, -4.02),
     CafeSeat.windowMiddle => const CafePoint(-3.72, .77, -.3),
     CafeSeat.windowRear => const CafePoint(-3.72, .77, -1.85),
@@ -581,14 +579,15 @@ class CafeWorld {
   };
   static CafePoint anchor(CafeTarget target) => switch (target) {
     CafeTarget.window => desk(CafeSeat.window),
-    CafeTarget.shared => desk(CafeSeat.shared),
+    CafeTarget.shared =>
+      CafeCamera.seated(CafeSeat.shared).position + const CafePoint(0, -.54, 0),
     CafeTarget.quiet => desk(CafeSeat.quiet),
     CafeTarget.windowMiddle => desk(CafeSeat.windowMiddle),
     CafeTarget.windowRear => desk(CafeSeat.windowRear),
-    CafeTarget.bookshelf => const CafePoint(.67, 1.48, .30),
-    CafeTarget.recommendations => const CafePoint(.67, 1.30, -2.20),
-    CafeTarget.stationery => const CafePoint(.57, .94, 2.45),
-    CafeTarget.brew => const CafePoint(-.91, .95, -3.58),
+    CafeTarget.bookshelf => const CafePoint(-1.13, .90, 3.42),
+    CafeTarget.recommendations => const CafePoint(.56, 1.16, -2.20),
+    CafeTarget.stationery => const CafePoint(-3.914, .77, 3.1),
+    CafeTarget.brew => const CafePoint(-.25, .95, -3.58),
     CafeTarget.courtyard => const CafePoint(-4.18, 1.45, 0),
     CafeTarget.pond => const CafePoint(-2.05, .08, 1.0),
     CafeTarget.bench => const CafePoint(4.0, .65, -.7),
@@ -607,14 +606,14 @@ class CafeWorld {
   };
   static CafePoint approach(CafeTarget target) => switch (target) {
     CafeTarget.window => const CafePoint(-2.52, 1.62, 1.9),
-    CafeTarget.shared => const CafePoint(1.55, 1.62, .45),
+    CafeTarget.shared => const CafePoint(-1.70, 1.62, -1.98),
     CafeTarget.quiet => const CafePoint(-1.70, 1.62, -2.70),
     CafeTarget.windowMiddle => const CafePoint(-2.52, 1.62, -.3),
     CafeTarget.windowRear => const CafePoint(-2.52, 1.62, -1.85),
-    CafeTarget.bookshelf => const CafePoint(-.53, 1.62, .3),
+    CafeTarget.bookshelf => const CafePoint(-1.13, 1.62, 2.80),
     CafeTarget.recommendations => const CafePoint(-.53, 1.62, -2.20),
-    CafeTarget.stationery => const CafePoint(-.53, 1.62, 2.45),
-    CafeTarget.brew => const CafePoint(-.91, 1.62, -2.80),
+    CafeTarget.stationery => approach(CafeTarget.window),
+    CafeTarget.brew => const CafePoint(.12, 1.62, -2.82),
     CafeTarget.courtyard => const CafePoint(-3.7, 1.62, 0),
     CafeTarget.pond => const CafePoint(-.5, 1.62, 1.0),
     CafeTarget.bench => const CafePoint(2.95, 1.62, -.7),
@@ -632,7 +631,7 @@ class CafeWorld {
   };
   static Rect tableBounds(CafeSeat seat) => switch (seat) {
     CafeSeat.window => const Rect.fromLTWH(-4.12, 1.22, .72, 1.36),
-    CafeSeat.shared => const Rect.fromLTWH(-.41, -.64, .82, 1.28),
+    CafeSeat.shared => Rect.zero,
     CafeSeat.quiet => const Rect.fromLTWH(-2.40, -4.42, 1.4, .8),
     CafeSeat.windowMiddle => const Rect.fromLTWH(-4.12, -.98, .72, 1.36),
     CafeSeat.windowRear => const Rect.fromLTWH(-4.12, -2.53, .72, 1.36),
@@ -1866,7 +1865,11 @@ class CafeWorld {
           _tableItem('$group.table', '${seat.label} 책상', seat, (support) {
             _sentenceCard(
               'ritual.${seat.name}.today',
-              seat == CafeSeat.window ? -3.925 : -4.01,
+              seat == CafeSeat.window
+                  ? space.poses.containsKey('ritual.window.today')
+                        ? -3.925
+                        : -4.007
+                  : -4.01,
               .770,
               z + (seat == CafeSeat.window ? .067 : -.05),
               support,
@@ -1921,6 +1924,7 @@ class CafeWorld {
             );
             if (seat == CafeSeat.window) {
               _deskSourceBook(z, support);
+              _deskPenTray(z, support);
               if (dailyBookIndex case final index?) {
                 _deskDailyBook(z, support, index);
               }
@@ -1941,70 +1945,7 @@ class CafeWorld {
         },
       );
     }
-    _object(
-      'shared',
-      '작은 읽기 자리 함께 옮기기',
-      CafeObjectKind.group,
-      const CafePoint(0, 0, 0),
-      () {
-        _tableItem('shared.table', '작은 읽기 자리', CafeSeat.shared, (support) {
-          for (final (slot, id) in _readingBooks.indexed) {
-            final book = readingTableBook(id)!;
-            final z = slot == 0 ? -.34 : .30;
-            _noteItem(
-              id,
-              book.title,
-              -.09,
-              .773,
-              z,
-              angle: math.pi / 2,
-              support: support,
-            );
-          }
-          _cupItem(
-            'shared.cup',
-            '읽는 자리 찻잔',
-            .11,
-            .767,
-            -.011,
-            support: support,
-          );
-          _pencilItem(
-            'shared.pen',
-            '읽는 자리 연필',
-            .23,
-            .800,
-            -.34,
-            support: support,
-            angle: math.pi / 2,
-          );
-          _vaseItem(
-            'shared.vase',
-            '읽는 자리 화병',
-            -.25,
-            .754,
-            .02,
-            support: support,
-          );
-        });
-        _target = CafeTarget.shared;
-        for (final (id, z) in [
-          ('shared.chair.right.1', -.37),
-          ('shared.chair.right.2', .37),
-        ]) {
-          _chairItem(
-            id,
-            z < 0 ? '읽는 자리 안쪽 의자' : '읽는 자리 바깥 의자',
-            .90,
-            z,
-            angle: -math.pi / 2,
-            seat: CafeSeat.shared,
-          );
-        }
-        _target = null;
-        _pendant(0, 0, radius: .19);
-      },
-    );
+    _readingChair();
     _compactWallFinishes();
     _compactTeaCounter();
     _target = CafeTarget.courtyard;
@@ -2037,25 +1978,33 @@ class CafeWorld {
     );
     _framedPrint(-.84, 1.68, 3.85, .53, .65, 0, front: false, personal: true);
     _framedPrint(-3.12, 1.81, -3.85, .47, .58, 1, itemId: 'frame.3.15_-4.91');
-    obstacles.add(const Rect.fromLTWH(-1.56, 3.43, 1.36, .44));
+    obstacles.add(const Rect.fromLTWH(-1.54, 3.45, .86, .40));
     _target = CafeTarget.bookshelf;
-    box(-.88, .42, 3.64, 1.36, .84, .40, dark, wood: true);
-    box(-.88, .84, 3.63, 1.40, .06, .43, oak, wood: true);
-    for (var i = 0; i < 5; i++) {
+    for (final x in [-1.52, -.70]) {
+      box(x, .40, 3.65, .04, .80, .38, dark, wood: true);
+    }
+    for (final y in [.14, .43, .82]) {
+      box(-1.11, y, 3.64, .85, .052, .39, oak, wood: true);
+    }
+    box(-1.11, .43, 3.82, .83, .81, .035, dark, wood: true);
+    for (var i = 0; i < 4; i++) {
       box(
-        -1.38 + i * .16,
-        1.00,
-        3.67,
-        .11,
-        .28,
-        .21,
+        -1.03 + i * .065,
+        .57,
+        3.65,
+        .049,
+        .24,
+        .20,
         [sage, cream, mochaFloor][i % 3],
+        surface: CafeSurface.cord,
       );
     }
+    box(-1.32, .484, 3.65, .22, .05, .16, sage, surface: CafeSurface.cord);
+    box(-1.35, .485, 3.555, .014, .005, .041, const Color(0xff9f5141));
     _target = null;
     _object(
       'cafe.cabinet',
-      '추천 서가와 필기구 선반',
+      '추천 서가',
       CafeObjectKind.architecture,
       const CafePoint(0, 0, 0),
       _compactCabinet,
@@ -2065,165 +2014,119 @@ class CafeWorld {
   }
 
   void _compactCabinet() {
-    // Right wall cabinetry: face-out recommendations, private shelf, pen ledge.
-    for (final section in [
-      (-2.25, CafeTarget.recommendations),
-      (.30, CafeTarget.bookshelf),
-    ]) {
-      final z = section.$1;
-      _target = section.$2;
-      obstacles.add(
-        Rect.fromCenter(center: Offset(4.12, z), width: .52, height: 2.2),
-      );
-      box(4.19, 1.42, z, .36, 2.8, 2.25, dark, wood: true);
-      for (final dz in [-1.1, 1.1]) {
-        box(3.98, 1.42, z + dz, .45, 2.8, .07, dark, wood: true);
-      }
-      for (var row = 0; row < 4; row++) {
-        final y = .64 + row * .55;
-        box(3.97, y, z, .51, .055, 2.20, oak, wood: true);
-        box(3.72, y + .06, z, .025, .025, 2.05, const Color(0xffffd69b));
-        for (var i = 0; i < (row < 3 ? 4 : 5); i++) {
-          final bookId = 'shelf.${section.$2.name}.$row.$i';
-          final recommended = cafeRecommendedBookForObject(bookId);
-          final featured = recommended != null;
-          final coverZ = z - .86 + i * .41;
-          _object(
-            bookId,
-            recommended?.title ?? '책장 ${row + 1}단 ${i + 1}번째 책',
-            CafeObjectKind.prop,
-            CafePoint(3.88, y + .03, coverZ),
-            () {
-              final faceOut = space.state(bookId, fallback: featured);
-              final color =
-                  [sage, const Color(0xffa78167), const Color(0xff929d89)][space
-                      .finish(
-                        bookId,
-                        fallback: recommended?.cover ?? (row + i) % 3,
-                      )];
-              final x = faceOut ? 3.83 : 3.91;
-              box(
-                x,
-                y + .23,
-                coverZ,
-                faceOut ? .085 : .065,
-                faceOut ? .41 : .36,
-                faceOut ? .34 : .25,
-                color,
-              );
-              box(
-                x - .044,
-                y + .19,
-                coverZ,
-                .005,
-                .006,
-                faceOut ? .19 : .13,
-                brass,
-              );
-              // Recessed paper edges, rounded spine and a cover label.
-              box(
-                x,
-                y + .421,
-                coverZ,
-                .055,
-                .008,
-                faceOut ? .315 : .225,
+    const z = -2.20;
+    _target = CafeTarget.recommendations;
+    obstacles.add(const Rect.fromLTWH(3.67, -3.3, .66, 2.20));
+    box(4.18, .66, z, .19, 1.32, 2.20, dark, wood: true);
+    for (final edge in [-1.09, 1.09]) {
+      box(3.97, .66, z + edge, .57, 1.32, .05, dark, wood: true);
+    }
+    box(3.97, 1.30, z, .58, .056, 2.22, oak, wood: true);
+    for (var row = 0; row < 4; row++) {
+      final y = .15 + row * .282;
+      box(3.97, y, z, .56, .035, 2.18, oak, wood: true);
+      for (var i = 0; i < (row < 3 ? 4 : 5); i++) {
+        final id = 'shelf.recommendations.$row.$i';
+        final recommended = cafeRecommendedBookForObject(id)!;
+        final bookZ = z - .86 + i * .41;
+        _object(
+          id,
+          recommended.title,
+          CafeObjectKind.prop,
+          CafePoint(3.88, y + .03, bookZ),
+          () {
+            final faceOut = space.state(id, fallback: row == 3 && i < 2);
+            final color = [
+              sage,
+              const Color(0xffa78167),
+              const Color(0xff929d89),
+            ][space.finish(id, fallback: recommended.cover)];
+            final x = faceOut ? 3.83 : 3.91;
+            final width = faceOut ? .34 : .25;
+            box(
+              x,
+              y + .142,
+              bookZ,
+              faceOut ? .085 : .065,
+              .246,
+              width,
+              color,
+              surface: CafeSurface.cord,
+            );
+            box(x, y + .267, bookZ, .055, .006, width - .021, cream);
+            final label = CafeSignAtlas.bookLabel(
+              cafeRecommendedBookIndex(row, i),
+            ).deflate(2);
+            final halfWidth = faceOut ? .137 : .101;
+            final labelX = x - (faceOut ? .0435 : .033);
+            faces.add(
+              CafeFace(
+                [
+                  CafePoint(labelX, y + .113, bookZ - halfWidth),
+                  CafePoint(labelX, y + .113, bookZ + halfWidth),
+                  CafePoint(labelX, y + .217, bookZ + halfWidth),
+                  CafePoint(labelX, y + .217, bookZ - halfWidth),
+                ],
                 cream,
-              );
-              if (recommended != null) {
-                final label = CafeSignAtlas.bookLabel(
-                  cafeRecommendedBookIndex(row, i),
-                ).deflate(2);
-                final halfWidth = faceOut ? .137 : .101;
-                final labelX = x - (faceOut ? .0435 : .033);
-                faces.add(
-                  CafeFace(
-                    [
-                      CafePoint(labelX, y + .229, coverZ - halfWidth),
-                      CafePoint(labelX, y + .229, coverZ + halfWidth),
-                      CafePoint(labelX, y + .350, coverZ + halfWidth),
-                      CafePoint(labelX, y + .350, coverZ - halfWidth),
-                    ],
-                    cream,
-                    sign: true,
-                    target: section.$2,
-                    part: 'recommended-book-title',
-                    textureCoordinates: [
-                      for (final p in [
-                        label.bottomLeft,
-                        label.bottomRight,
-                        label.topRight,
-                        label.topLeft,
-                      ])
-                        Offset(
-                          p.dx / CafeSignAtlas.width,
-                          p.dy / CafeSignAtlas.height,
-                        ),
-                    ],
-                  ),
-                );
-              }
-              if (faceOut) {
-                box(3.777, y + .02, coverZ + .10, .008, .08, .018, sage);
-              }
-            },
-            support: Rect.fromLTWH(3.71, z - 1.08, .43, 2.16),
-            footprint: Rect.fromCenter(
-              center: Offset(3.88, coverZ),
-              width: .20,
-              height: .35,
-            ),
-            type: CafeItemType.volume,
-            defaultState: featured,
-            defaultFinish: recommended?.cover ?? (row + i) % 3,
+                sign: true,
+                target: CafeTarget.recommendations,
+                part: 'recommended-book-title',
+                textureCoordinates: [
+                  for (final p in [
+                    label.bottomLeft,
+                    label.bottomRight,
+                    label.topRight,
+                    label.topLeft,
+                  ])
+                    Offset(
+                      p.dx / CafeSignAtlas.width,
+                      p.dy / CafeSignAtlas.height,
+                    ),
+                ],
+              ),
+            );
+          },
+          support: const Rect.fromLTWH(3.69, -3.28, .47, 2.16),
+          footprint: Rect.fromCenter(
+            center: Offset(3.88, bookZ),
+            width: .20,
+            height: .35,
+          ),
+          type: CafeItemType.volume,
+          defaultState: row == 3 && i < 2,
+          defaultFinish: recommended.cover,
+        );
+      }
+    }
+    final recommended = readingChairBook(readingBookId)!;
+    _object(
+      readingBookId,
+      recommended.title,
+      CafeObjectKind.prop,
+      const CafePoint(3.86, 1.35, -1.76),
+      () {
+        box(3.86, 1.37, -1.76, .22, .028, .27, cream);
+        for (final y in [1.35, 1.388]) {
+          box(
+            3.86,
+            y,
+            -1.76,
+            .24,
+            .008,
+            .29,
+            [
+              sage,
+              const Color(0xff815b4d),
+              const Color(0xff586674),
+            ][recommended.cover],
+            surface: CafeSurface.cord,
           );
         }
-      }
-      final row = section.$2 == CafeTarget.recommendations ? 1 : 2;
-      faces.add(
-        CafeFace(
-          [
-            CafePoint(3.68, 2.35, z - .88),
-            CafePoint(3.68, 2.35, z + .88),
-            CafePoint(3.68, 2.84, z + .88),
-            CafePoint(3.68, 2.84, z - .88),
-          ],
-          cream,
-          sign: true,
-          signRow: row,
-          unlit: true,
-          target: section.$2,
-        ),
-      );
-      _target = null;
-    }
-    _target = CafeTarget.stationery;
-    obstacles.add(const Rect.fromLTWH(3.55, 1.58, .78, 1.75));
-    box(3.98, .43, 2.45, .74, .86, 1.75, dark, wood: true);
-    box(3.94, .9, 2.45, .87, .06, 1.85, oak, wood: true);
-    for (var i = 0; i < 3; i++) {
-      box(3.58, .24 + i * .23, 2.45, .012, .015, 1.58, oak);
-      cylinder(3.55, .31 + i * .23, 2.45, .018, .13, brass, sides: 6);
-    }
-    for (var i = 0; i < 4; i++) {
-      box(3.92, .95 + i * .022, 2.89, .31, .018, .28, i.isEven ? sage : cream);
-      box(3.86, .95, 1.94 + i * .10, .23, .013, .018, dark);
-    }
-    _book(3.87, .947, 2.4, angle: math.pi / 2);
-    faces.add(
-      CafeFace(
-        [
-          const CafePoint(4.25, 1.65, 1.67),
-          const CafePoint(4.25, 1.65, 3.23),
-          const CafePoint(4.25, 2.14, 3.23),
-          const CafePoint(4.25, 2.14, 1.67),
-        ],
-        cream,
-        sign: true,
-        signRow: 3,
-        unlit: true,
-        target: CafeTarget.stationery,
-      ),
+        box(3.86, 1.391, -1.76, .10, .002, .13, const Color(0xffc7aa6d));
+      },
+      support: const Rect.fromLTWH(3.69, -3.28, .47, 2.16),
+      footprint: const Rect.fromLTWH(3.74, -1.905, .24, .29),
+      type: CafeItemType.volume,
     );
     _target = null;
   }
@@ -2253,8 +2156,18 @@ class CafeWorld {
       cylinder(x, 1.12, -3.59, .064, .025, brass, sides: 12);
       box(x, 1.04, -3.530, .065, .048, .004, cream);
     }
-    _cup(-.11, .976, -3.50);
-    _cup(.19, .976, -3.52);
+    const surface = Rect.fromLTWH(-1.57, -3.85, 2.04, .60);
+    _cupItem('shared.cup', '차 선반 찻잔', .19, .976, -3.50, support: surface);
+    _cup(-.11, .976, -3.52);
+    _vaseItem(
+      'shared.vase',
+      '차 선반 화병',
+      -1.42,
+      .974,
+      -3.37,
+      support: surface,
+      compact: true,
+    );
     cylinder(-.50, 1.038, -3.58, .095, .105, sage, sides: 18);
     cylinder(-.50, 1.10, -3.58, .077, .024, sage, sides: 18);
     cylinder(-.50, 1.124, -3.58, .026, .024, brass, sides: 10);

@@ -42,16 +42,16 @@ void main() {
     final after = CafeWorld(
       space: const CafeSpace(
         poses: {
-          'shared': CafePose(x: .12, z: .10, turn: .08),
-          'shared.cup': CafePose(x: .03, z: -.02),
+          'desk.window': CafePose(x: .12, z: -.07, turn: .08),
+          'desk.window.cup': CafePose(x: -.028, z: .664),
         },
       ),
     );
     for (final id in [
-      'shared.cup',
-      'shared.pen',
-      'shared.book',
-      'shared.table',
+      'desk.window.cup',
+      'desk.window.pen',
+      'desk.window.book',
+      'desk.window.table',
     ]) {
       final a = before.faces.where((f) => f.objectId == id).toList();
       final b = after.faces.where((f) => f.objectId == id).toList();

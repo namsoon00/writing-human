@@ -297,9 +297,13 @@ void main() {
             (p) => world
                 .presentedFaces(
                   camera,
-                  CafeUseFrame('shared.book', CafeUseKind.close, progress: p),
+                  CafeUseFrame(
+                    'desk.window.book',
+                    CafeUseKind.close,
+                    progress: p,
+                  ),
                 )
-                .where((f) => f.objectId == 'shared.book')
+                .where((f) => f.objectId == 'desk.window.book')
                 .toList(),
           )
           .toList();
@@ -307,7 +311,7 @@ void main() {
         expect(frame, isNotEmpty);
         expect(frame.every((f) => f.points.every((p) => p.isFinite)), isTrue);
       }
-      final base = world.objects['shared.book']!.pivot;
+      final base = world.objects['desk.window.book']!.pivot;
       expect(
         frames[2]
             .expand((f) => f.points)
@@ -333,12 +337,12 @@ void main() {
   test('looking from a selected chair preserves its exact seated position', () {
     final c = CafeViewController();
     addTearDown(c.dispose);
-    expect(c.visitChair('shared.chair.right.1'), isTrue);
+    expect(c.visitChair('desk.window.chair'), isTrue);
     c.updateCamera(c.destination!);
     c.finishTravel();
     final point = c.camera.position;
     c.look(.12, .02);
-    expect(c.activeChairId, 'shared.chair.right.1');
+    expect(c.activeChairId, 'desk.window.chair');
     c.applySpace(c.space.withAmount('shared.cup', 2));
     expect((c.camera.position - point).length, lessThan(1e-9));
   });
@@ -472,13 +476,13 @@ void main() {
       expect(store.value.light(lamp), .5);
       await use(tester, 'shared.vase');
       expect(store.value.accent('shared.vase'), 1);
-      c.visit(CafeTarget.shared);
+      c.visit(CafeTarget.window);
       await tester.pumpAndSettle();
-      expect(c.seat, CafeSeat.shared);
+      expect(c.seat, CafeSeat.window);
       final scene = tester.widget<CafeScene>(find.byType(CafeScene));
-      scene.onItemActivated!('shared.pen');
+      scene.onItemActivated!('desk.window.pen');
       await tester.pumpAndSettle();
-      expect(c.heldId, 'shared.pen');
+      expect(c.heldId, 'desk.window.pen');
       await tester.tap(find.byKey(const ValueKey('cafe-use-write')));
       await tester.pumpAndSettle();
       expect(writes, 1);
@@ -492,9 +496,9 @@ void main() {
     (tester) async {
       final store = MemoryCafeSpaceStore();
       final c = await room(tester, store: store);
-      const id = 'shared.chair.right.1';
+      const id = 'desk.window.chair';
       final origin = c.world.objects[id]!.pivot;
-      final sibling = c.world.objects['shared.chair.right.2']!.pivot;
+      final sibling = c.world.objects['reading.chair']!.pivot;
       await use(tester, id);
       expect(c.activeChairId, id);
       expect(store.value.uses[id], isTrue);
@@ -507,7 +511,7 @@ void main() {
       expect(store.value.uses[id], isFalse);
       expect((c.world.objects[id]!.pivot - origin).length, lessThan(1e-8));
       expect(
-        (c.world.objects['shared.chair.right.2']!.pivot - sibling).length,
+        (c.world.objects['reading.chair']!.pivot - sibling).length,
         lessThan(1e-8),
       );
       await end(tester);

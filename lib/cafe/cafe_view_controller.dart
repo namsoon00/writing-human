@@ -919,6 +919,7 @@ class CafeViewController extends ChangeNotifier {
     final selected = checkpoint.seat?.availableSeat;
     final rest = checkpoint.courtyard ? checkpoint.rest : null;
     final chair = checkpoint.chair;
+    var preserveLook = selected == checkpoint.seat;
     CafeCamera? placed;
     if (selected != null) {
       if (CafeTarget.forSeat(selected).inCourtyard != checkpoint.courtyard) {
@@ -927,6 +928,9 @@ class CafeViewController extends ChangeNotifier {
       final chairId = room.objects[chair]?.seat == selected
           ? chair
           : room.defaultChairId(selected);
+      if (selected == CafeSeat.shared && chair != CafeWorld.readingChairId) {
+        preserveLook = false;
+      }
       placed = room.seatedCamera(selected, chairId: chairId);
       activeChairId = chairId;
     } else if (rest != null) {
@@ -944,14 +948,16 @@ class CafeViewController extends ChangeNotifier {
     restingTarget = rest;
     resting = rest != null;
     barefoot = checkpoint.courtyard && checkpoint.barefoot;
-    bodyYaw = _benchFor(rest)?.yaw ?? checkpoint.bodyYaw;
+    bodyYaw =
+        _benchFor(rest)?.yaw ??
+        (preserveLook ? checkpoint.bodyYaw : placed!.yaw);
     camera = _limitBenchLook(
       CafeCamera(
         position:
             placed?.position ??
             CafePoint(saved.position.x, 1.62, saved.position.z),
-        yaw: selected == checkpoint.seat ? saved.yaw : placed!.yaw,
-        pitch: selected == checkpoint.seat ? saved.pitch : placed!.pitch,
+        yaw: preserveLook ? saved.yaw : placed!.yaw,
+        pitch: preserveLook ? saved.pitch : placed!.pitch,
         lens: saved.lens,
       ),
       _benchFor(rest),

@@ -371,7 +371,14 @@ void main() {
     expect(tapped.last, 'desk.window.vase');
     final plant = controller.world.objects[CafeWorld.windowFloorPlant]!;
     expect(controller.atWindowDesk, isTrue);
-    final eye = controller.camera.position;
+    controller.stand();
+    if (controller.destination case final destination?) {
+      controller.updateCamera(destination);
+      controller.finishTravel();
+    }
+    const eye = CafePoint(-3.62, 1.62, 3.58);
+    expect(controller.world.canStand(eye), isTrue);
+    expect(plant.canUseFrom(eye), isTrue);
     final to = plant.pivot + const CafePoint(0, .28, 0) - eye;
     controller.updateCamera(
       CafeCamera(
@@ -380,7 +387,7 @@ void main() {
         pitch: math.atan2(to.y, math.sqrt(to.x * to.x + to.z * to.z)),
       ),
     );
-    await tester.pump();
+    await _waitForOutlines(tester);
     await touch(plant.id);
     expect(tapped.last, plant.id);
 
@@ -430,7 +437,7 @@ void main() {
       expect(tapped.last, id);
     }
 
-    await checkEdge('frame.entry.botanical', const CafePoint(-1.65, 1.62, 2.1));
+    await checkEdge('frame.entry.botanical', const CafePoint(-.47, 1.62, 1.74));
     controller.inCourtyard = true;
     await checkEdge('lamp.yard.pond', const CafePoint(.05, 1.62, .7));
     await checkEdge(CafeWorld.stonePagodaId, const CafePoint(1, 1.62, -9.45));

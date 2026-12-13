@@ -89,9 +89,9 @@ Future<CafeBookChoice?> openCafeRecommendedBook(
           cafeCover: book.cover,
           backLabel: backLabel,
           collectLabel: onSavePassage == null
-              ? (forWindow ? '창가에 펼치기' : '책상에 펼치기')
+              ? (forWindow ? '필사 책상에 펼치기' : '책상에 펼치기')
               : '원문 담기',
-          placeOnDeskLabel: forWindow ? '창가에 펼치기' : '책상에 펼치기',
+          placeOnDeskLabel: forWindow ? '필사 책상에 펼치기' : '책상에 펼치기',
           onCollect:
               onSavePassage ??
               (text, citation) => openAtDesk(text, citation, write: false),

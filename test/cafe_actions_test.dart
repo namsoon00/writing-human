@@ -241,7 +241,7 @@ void main() {
   );
 
   test(
-    'the saved window ribbon follows its spine and the same paper folds',
+    'The ribbon emerges at the foot of the binding and the same paper folds',
     () {
       const id = 'desk.window.book';
       final world = CafeWorld(deskBookmark: true);
@@ -251,7 +251,7 @@ void main() {
       final stationary = world.faces.where((face) => face.objectId == id);
       final ribbon = stationary.where((face) => face.part == 'desk.bookmark');
       expect(ribbon.length, greaterThan(2));
-      expect(depth(ribbon.first.points.first), greaterThan(.13));
+      expect(depth(ribbon.first.points.first), inInclusiveRange(-.135, -.09));
       expect(depth(ribbon.last.points.last), lessThan(-.18));
       expect(ribbon.last.points.last.y, lessThan(note.pivot.y));
       final segments = ribbon.toList();
@@ -268,7 +268,7 @@ void main() {
             face.part == null &&
             face.normal.y > .95 &&
             (face.center.y - note.pivot.y) > .027 &&
-            (face.center.y - note.pivot.y) < .031,
+            (face.center.y - note.pivot.y) < .042,
       );
       final opening = world.presentedObjectFaces(
         CafeCamera.entrance,

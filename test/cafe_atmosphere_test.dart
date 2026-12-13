@@ -38,7 +38,8 @@ void main() {
     expect(noon.night, 0);
     expect(dusk.night, closeTo(.5, .01));
     expect(midnight.night, 1);
-    expect(midnight.indoor.x, lessThan(noon.indoor.x));
+    expect(midnight.indoor.x, inInclusiveRange(.8, noon.indoor.x));
+    expect(midnight.veranda.y, greaterThan(.59));
     expect(midnight.outdoor.x, lessThan(midnight.indoor.x));
     expect(midnight.lamps, greaterThan(noon.lamps));
   });

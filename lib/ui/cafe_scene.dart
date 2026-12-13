@@ -1980,7 +1980,7 @@ class _CafeSceneState extends State<CafeScene>
                   : firstPerson
                   ? widget.deskSource == null
                         ? '앉은 자리. 끌어 둘러보고, 책상 위 물건을 눌러 이용해요.'
-                        : '창가 책상. ${widget.deskSource!.title}. ${widget.deskSource!.text}'
+                        : '필사 책상. ${widget.deskSource!.title}. ${widget.deskSource!.text}'
                   : '3인칭 카페. 왼쪽 아래를 밀거나 바닥을 눌러 걸어요. 오른쪽을 끌어 둘러봐요.',
               child: RawGestureDetector(
                 key: const ValueKey('cafe-third-person-view'),

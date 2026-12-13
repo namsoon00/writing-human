@@ -228,12 +228,21 @@ void main() {
     expect(
       c.applySpace(
         c.space.copy(
-          poses: const {'desk.window.cup': CafePose(x: -.36, z: .684)},
+          poses: const {'desk.window.cup': CafePose(x: -.70, z: .684)},
         ),
       ),
       isNotNull,
     );
     expect(c.space.encode(), saved);
+    expect(
+      c.applySpace(
+        c.space.copy(
+          poses: const {'desk.window.cup': CafePose(x: -.55, z: 1.37)},
+        ),
+      ),
+      'support',
+      reason: 'A rounded corner cannot support the edge of the saucer.',
+    );
     expect(
       c.applySpace(
         c.space.copy(
@@ -374,8 +383,8 @@ void main() {
     }
     expect(floorPlant.pivot.y, 0);
     final observer = CafeCamera(
-      position: floorPlant.pivot + const CafePoint(1.08, .56, 0),
-      yaw: -math.pi / 2,
+      position: floorPlant.pivot + const CafePoint(-1.10, .56, -.30),
+      yaw: math.atan2(1.10, -.30),
       pitch: -.36,
     );
     final potPoint = CafeRenderer.project(

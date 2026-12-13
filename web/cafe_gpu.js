@@ -82,7 +82,7 @@
       vec3 n=normalize(norm);
       float sun=max(0.,dot(n,daylight));
       float fill=outside?((mood==0?.80:.49)+.18*sun+.08*max(0.,n.y)):
-        ((mood==0?.76:(mood==1?.58:.52))+.11*sun*exp(-max(0.,roomX+4.4)/4.5)+.035*max(0.,n.y));
+        ((mood==0?.87:(mood==1?.74:.69))+.11*sun*exp(-max(0.,roomX+4.4)/4.5)+.035*max(0.,n.y));
       float warm=0.;
       for(int i=0;i<32;i++) {
         if(i>=lampCount) break;

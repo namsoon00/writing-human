@@ -180,13 +180,13 @@ class CafeLightFrame {
       : night;
   CafePoint get indoor => localTime == null
       ? CafePoint(1 - dusk * .18, 1 - dusk * .24, 1 - dusk * .29)
-      : CafePoint(1 - night * .46, 1 - night * .45, 1 - night * .33);
+      : CafePoint(1 - night * .12, 1 - night * .15, 1 - night * .19);
   CafePoint get outdoor => localTime == null
       ? CafePoint(1 - dusk * .32, 1 - dusk * .30, 1 - dusk * .18)
       : CafePoint(1 - night * .72, 1 - night * .68, 1 - night * .49);
   // Diffuse shade in daylight and warm reflected light at night.
   CafePoint get veranda =>
-      CafePoint(.82 - dusk * .29, .815 - dusk * .36, .80 - dusk * .40);
+      CafePoint(.84 - dusk * .17, .83 - dusk * .21, .81 - dusk * .24);
   double get lamps =>
       1 + dusk * (localTime == null ? (mood == 0 ? .18 : .08) : .36);
 

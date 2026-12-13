@@ -1254,7 +1254,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     switch (obj.type) {
       case CafeItemType.chair:
-        final readingChair = id == CafeWorld.readingChairId;
+        final readingChair = obj.seat == CafeSeat.shared;
         view.inspect(readingChair ? null : id);
         if (view.activeChairId == id && view.seat != null) {
           view.stand();
@@ -1986,19 +1986,23 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                   ? '담을 차'
                   : object.type == CafeItemType.vase
                   ? '잎의 색'
-                  : object.id == CafeWorld.readingChairId
+                  : CafeWorld.isLoungeChair(object.id)
                   ? '천 색'
                   : '방석',
               space.accent(
                 object.id,
-                fallback: object.type == CafeItemType.chair ? space.cushion : 0,
+                fallback: switch (object.id) {
+                  CafeWorld.companionChairId => 1,
+                  CafeWorld.readingChairId => 0,
+                  _ => object.type == CafeItemType.chair ? space.cushion : 0,
+                },
               ),
               object.type == CafeItemType.cup
                   ? ['홍차', '커피', '연한 차']
                   : ['올리브', '흙빛', '미색'],
               (v) => _changeRoom(space.withAccent(object.id, v)),
             ),
-          if (object.id != CafeWorld.readingChairId &&
+          if (!CafeWorld.isLoungeChair(object.id) &&
               [
                 CafeItemType.cup,
                 CafeItemType.notebook,
@@ -2658,7 +2662,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       return;
     }
     if (await _goToSeat(CafeSeat.window, viaWalkways: true) && mounted) {
-      setState(() => calmHint = '${finishedTea.label}를 창가에 놓았어요.');
+      setState(() => calmHint = '${finishedTea.label}를 책상에 놓았어요.');
     }
   }
 

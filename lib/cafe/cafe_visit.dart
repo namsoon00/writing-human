@@ -1,6 +1,6 @@
 /// Local room state. It is deliberately separate from books and saved writing.
 enum CafeSeat {
-  window('창가 자리', '창밖을 보며 천천히 써요.'),
+  window('필사 자리', '뜰을 바라보며 천천히 써요.'),
   shared('독서 의자', '서가 곁에서 책을 펼쳐요.'),
   quiet('안쪽 자리', '책장 곁에서 차분히 써요.'),
   windowMiddle('가운데 창가', '정원 가까이 책을 펼쳐요.'),
@@ -18,7 +18,7 @@ enum CafeSeat {
 
 /// Real objects in the room, shared by ray picking and accessible exploration.
 enum CafeTarget {
-  window('창가 자리', '앉기'),
+  window('필사 자리', '앉기'),
   shared('독서 의자', '앉아서 읽기'),
   quiet('안쪽 자리', '앉기'),
   bookshelf('나의 책장', '펼칠 책 고르기'),

@@ -209,11 +209,24 @@ extension CafePersonalObjects on CafeWorld {
           .map((r) => transformed[r] ?? r)
           .toList();
     }
-    if (support != null &&
-        (bounds == null ||
-            !support.inflate(.001).contains(bounds.topLeft) ||
-            !support.inflate(.001).contains(bounds.bottomRight))) {
-      layoutError = 'support';
+    if (support != null) {
+      final safe = support.inflate(.001);
+      final bool restsOnTop;
+      if (parent == 'desk.window.table' && footprint != null) {
+        final top = RRect.fromRectAndRadius(
+          safe,
+          const Radius.circular(CafeLayout.writingTableRadius - .015),
+        );
+        restsOnTop = corners(
+          footprint,
+        ).every((point) => top.contains(Offset(point.x, point.z)));
+      } else {
+        restsOnTop =
+            bounds != null &&
+            safe.contains(bounds.topLeft) &&
+            safe.contains(bounds.bottomRight);
+      }
+      if (!restsOnTop) layoutError = 'support';
     }
     objects[id] = CafeObject(
       id,
@@ -354,17 +367,38 @@ extension CafePersonalObjects on CafeWorld {
     final right = CafePoint(math.cos(chair.yaw), 0, math.sin(chair.yaw));
     final forward = CafePoint(math.sin(chair.yaw), 0, -math.cos(chair.yaw));
     final pivot = chair.pivot + const CafePoint(0, 1.62, 0);
-    final others = obstacles
-        .where((r) => !chair.ownedObstacles.contains(r))
+    final furniture = objects.values.where(
+      (item) => item.kind == CafeObjectKind.floor,
+    );
+    final owned = furniture.expand((item) => item.ownedObstacles).toSet();
+    final walls = obstacles
+        .where((r) => !owned.contains(r))
         .map((r) => r.inflate(.105))
         .toList();
+    final nearby = furniture
+        .where((item) => item.id != id && (item.pivot - chair.pivot).length < 3)
+        .expand((item) => item.collisionPolygons)
+        .toList();
+
+    bool blocks(CafePoint point, List<CafePoint> polygon) {
+      for (var i = 0; i < polygon.length; i++) {
+        final a = polygon[i], b = polygon[(i + 1) % polygon.length];
+        final edge = b - a, offset = point - a;
+        if (edge.x * offset.z - edge.z * offset.x < -.105 * edge.length) {
+          return false;
+        }
+      }
+      return true;
+    }
+
     bool clear(CafePoint a, CafePoint b) {
-      final steps = ((a - b).length / .045).ceil();
+      final steps = ((a - b).length / .045).ceil().clamp(1, 100);
       for (var i = 0; i <= steps; i++) {
         final p = CafePoint.lerp(a, b, i / steps);
         final point = Offset(p.x, p.z);
         if (!walkBounds.deflate(.105).contains(point) ||
-            others.any((r) => r.contains(point))) {
+            walls.any((r) => r.contains(point)) ||
+            nearby.any((polygon) => blocks(p, polygon))) {
           return false;
         }
       }
@@ -372,7 +406,7 @@ extension CafePersonalObjects on CafeWorld {
     }
 
     // The upholstered chair has arms. Its only entry is from the open front.
-    if (id == CafeWorld.readingChairId) {
+    if (CafeWorld.isLoungeChair(id)) {
       final front = pivot + forward * .42;
       for (final distance in [1.00, 1.14]) {
         for (final offset in [0.0, .16, -.16]) {
@@ -494,7 +528,15 @@ extension CafePersonalObjects on CafeWorld {
         return 'boundary';
       }
       if (b.overlaps(const Rect.fromLTRB(-4.35, -2.1, -3.94, 2.1)) ||
-          b.overlaps(const Rect.fromLTRB(-3.94, -.75, .65, .75))) {
+          (!courtyard &&
+              b.overlaps(
+                const Rect.fromLTRB(
+                  -3.94,
+                  CafeLayout.gardenAisle - CafeLayout.gardenAisleHalfWidth,
+                  .65,
+                  CafeLayout.gardenAisle + CafeLayout.gardenAisleHalfWidth,
+                ),
+              ))) {
         return 'door';
       }
       final owned = objects.values
@@ -540,10 +582,14 @@ extension CafePersonalObjects on CafeWorld {
         ? CafeCamera.courtyardEntrance.position
         : CafeCamera.entrance.position;
     if (!courtyard &&
-        _itemChanged(CafeWorld.readingChairId) &&
-        !chairAccess(
-          CafeWorld.readingChairId,
-        ).any((lane) => path(start, lane.first).isNotEmpty)) {
+        objects.values.any(
+          (item) =>
+              item.seat != null &&
+              _itemChanged(item.id) &&
+              !chairAccess(
+                item.id,
+              ).any((lane) => path(start, lane.first).isNotEmpty),
+        )) {
       return 'path';
     }
     for (final t in targets) {

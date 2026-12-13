@@ -168,7 +168,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
-      final button = find.text('창가에 펼치기');
+      final button = find.text('필사 책상에 펼치기');
       expect(button, findsOneWidget);
       await tester.tap(button);
       await tester.pumpAndSettle();
@@ -207,8 +207,8 @@ void main() {
     await tester.tap(find.text('숙보이차'));
     await tester.pumpAndSettle();
     expect(find.textContaining('윈난'), findsOneWidget);
-    expect(find.text('창가로 가져가기'), findsNothing);
-    for (final action in ['찻잎 넣기', '물 붓기', '잔에 따르기', '창가로 가져가기']) {
+    expect(find.text('책상으로 가져가기'), findsNothing);
+    for (final action in ['찻잎 넣기', '물 붓기', '잔에 따르기', '책상으로 가져가기']) {
       await tester.tap(find.text(action));
       await tester.pumpAndSettle();
     }

@@ -928,7 +928,7 @@ class CafeViewController extends ChangeNotifier {
       final chairId = room.objects[chair]?.seat == selected
           ? chair
           : room.defaultChairId(selected);
-      if (selected == CafeSeat.shared && chair != CafeWorld.readingChairId) {
+      if (selected == CafeSeat.shared && chair != null && chair != chairId) {
         preserveLook = false;
       }
       placed = room.seatedCamera(selected, chairId: chairId);

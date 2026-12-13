@@ -51,7 +51,7 @@ class _CafeTeaCounterState extends State<CafeTeaCounter> {
       _BrewStep.choose => '찻잎 넣기',
       _BrewStep.leaves => '물 붓기',
       _BrewStep.water => '잔에 따르기',
-      _BrewStep.ready => '창가로 가져가기',
+      _BrewStep.ready => '책상으로 가져가기',
     };
     return PaperPanel(
       header: const PaperPanelHeader(

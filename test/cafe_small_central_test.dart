@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_avatar.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
+import 'package:writing_human/cafe/cafe_layout.dart';
 import 'package:writing_human/cafe/cafe_chase_camera.dart';
 import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_space.dart';
@@ -123,7 +124,7 @@ void main() {
   });
 
   test(
-    'Wide central passage matches on both sides with a straight clear aisle',
+    'The wide garden opening lines up with a clear aisle beside the table',
     () {
       final room = CafeWorld();
       final yard = room.linkedWorld;
@@ -138,8 +139,9 @@ void main() {
       expect((zs.reduce(math.max) + zs.reduce(math.min)).abs(), lessThan(1e-9));
       expect((xs.reduce(math.max) + xs.reduce(math.min)).abs(), lessThan(1e-9));
       expect(zs.reduce(math.max) - zs.reduce(math.min), greaterThan(4));
-      for (final side in [-.75, 0.0, .75]) {
-        for (var x = -3.7; x < .36; x += .1) {
+      for (final offset in [-.5, 0.0, .5]) {
+        final side = CafeLayout.gardenAisle + offset;
+        for (var x = -3.7; x < .14; x += .1) {
           expect(
             room.canStand(CafePoint(x, 1.62, side)),
             isTrue,
@@ -159,7 +161,7 @@ void main() {
       expect(room.objects['shared.table'], isNull);
       expect(
         room.objects[CafeWorld.readingChairId]!.footprint!.bottom,
-        lessThan(-1.8),
+        inInclusiveRange(2.5, 3.2),
       );
     },
   );

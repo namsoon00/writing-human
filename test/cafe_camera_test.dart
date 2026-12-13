@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
+import 'package:writing_human/cafe/cafe_layout.dart';
 import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_view_controller.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
@@ -112,32 +113,29 @@ void main() {
   );
 
   test(
-    'Nearest physical object owns a click; a desk hides the floor beneath it',
+    'The writing desk hides the floor beneath it, but the aisle is pickable',
     () {
       final world = CafeWorld();
-      final c = world.seatedCamera(CafeSeat.shared);
+      final deskCamera = world.seatedCamera(CafeSeat.window);
       const size = Size(1200, 800);
-      final table = CafeRenderer.project(
-        world.targetAnchor(CafeTarget.shared),
-        c,
-        size,
-      )!;
-      final hit = CafeRenderer.pick(table, c, size, world)!;
-      expect(hit.target, CafeTarget.shared);
-      expect(hit.floor, isFalse);
-      final blank = CafeRenderer.project(const CafePoint(-2, 0, 0), c, size)!;
-      expect(CafeRenderer.pick(blank, c, size, world)!.floor, isTrue);
-      // A distant bookcase cannot be selected through the central table.
-      final down = world.seatedCamera(CafeSeat.shared);
       final notebook = CafeRenderer.project(
-        world.targetDesk(CafeSeat.shared),
-        down,
+        world.targetDesk(CafeSeat.window) + const CafePoint(0, .035, 0),
+        deskCamera,
         size,
       )!;
-      expect(
-        CafeRenderer.pick(notebook, down, size, world)!.target,
-        CafeTarget.shared,
+      final hit = CafeRenderer.pick(notebook, deskCamera, size, world)!;
+      expect(hit.target, CafeTarget.window);
+      expect(hit.objectId, 'desk.window.book');
+      expect(hit.floor, isFalse);
+
+      const aisleCamera = CafeCamera(
+        position: CafePoint(-.35, 1.62, CafeLayout.gardenAisle),
+        yaw: -math.pi / 2,
+        pitch: -.55,
       );
+      const aisle = CafePoint(-2.30, 0, CafeLayout.gardenAisle);
+      final blank = CafeRenderer.project(aisle, aisleCamera, size)!;
+      expect(CafeRenderer.pick(blank, aisleCamera, size, world)!.floor, isTrue);
     },
   );
 
@@ -172,8 +170,8 @@ void main() {
     () {
       final world = CafeWorld();
       final chair = world.objects[CafeWorld.readingChairId]!.pivot;
-      const from = CafePoint(-2.65, 1.62, -2.65),
-          to = CafePoint(.10, 1.62, -2.65);
+      const from = CafePoint(-3.85, 1.62, 1.95),
+          to = CafePoint(.24, 1.62, 2.88);
       expect(world.canStand(from), isTrue);
       expect(world.canStand(to), isTrue);
       expect(world.clearSegment(from, to), isFalse);

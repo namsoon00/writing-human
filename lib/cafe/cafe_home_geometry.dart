@@ -82,7 +82,7 @@ extension CafeHomeGeometry on CafeWorld {
   void _deskLamp(String id, double x, double z, Rect support) {
     _object(
       id,
-      '창가 스탠드',
+      '필사 스탠드',
       CafeObjectKind.prop,
       CafePoint(x, .77, z),
       () {

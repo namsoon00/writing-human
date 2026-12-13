@@ -216,6 +216,10 @@ class CafeWorld {
   static const stonePagodaId = 'garden.pagoda';
   static const dailyBookId = 'desk.window.dailyBook';
   static const readingChairId = 'reading.chair';
+  static const companionChairId = 'reading.chair.companion';
+
+  static bool isLoungeChair(String id) =>
+      id == readingChairId || id == companionChairId;
   static const readingBookId = 'reading.book.0';
   static const penTrayId = 'desk.window.penTray';
 
@@ -586,7 +590,8 @@ class CafeWorld {
     CafeTarget.windowRear => desk(CafeSeat.windowRear),
     CafeTarget.bookshelf => const CafePoint(-1.13, .90, 3.42),
     CafeTarget.recommendations => const CafePoint(.56, 1.16, -2.20),
-    CafeTarget.stationery => const CafePoint(-3.914, .77, 3.1),
+    CafeTarget.stationery =>
+      const CafePoint(-3.914, .77, 1.9) + CafeLayout.writingDeskOffset,
     CafeTarget.brew => const CafePoint(-.25, .95, -3.58),
     CafeTarget.courtyard => const CafePoint(-4.18, 1.45, 0),
     CafeTarget.pond => const CafePoint(-2.05, .08, 1.0),
@@ -605,16 +610,16 @@ class CafeWorld {
     CafeTarget.trailRest => const CafePoint(-11.5, .6, -8.55),
   };
   static CafePoint approach(CafeTarget target) => switch (target) {
-    CafeTarget.window => const CafePoint(-2.52, 1.62, 1.9),
-    CafeTarget.shared => const CafePoint(-1.70, 1.62, -1.98),
+    CafeTarget.window => const CafePoint(-2.45, 1.62, 1.30),
+    CafeTarget.shared => const CafePoint(-2.45, 1.62, 2.58),
     CafeTarget.quiet => const CafePoint(-1.70, 1.62, -2.70),
     CafeTarget.windowMiddle => const CafePoint(-2.52, 1.62, -.3),
     CafeTarget.windowRear => const CafePoint(-2.52, 1.62, -1.85),
-    CafeTarget.bookshelf => const CafePoint(-1.13, 1.62, 2.80),
+    CafeTarget.bookshelf => const CafePoint(-.43, 1.62, 3.05),
     CafeTarget.recommendations => const CafePoint(-.53, 1.62, -2.20),
     CafeTarget.stationery => approach(CafeTarget.window),
     CafeTarget.brew => const CafePoint(.12, 1.62, -2.82),
-    CafeTarget.courtyard => const CafePoint(-3.7, 1.62, 0),
+    CafeTarget.courtyard => const CafePoint(-3.7, 1.62, CafeLayout.gardenAisle),
     CafeTarget.pond => const CafePoint(-.5, 1.62, 1.0),
     CafeTarget.bench => const CafePoint(2.95, 1.62, -.7),
     CafeTarget.bell => const CafePoint(2.75, 1.62, 2.40),
@@ -630,7 +635,7 @@ class CafeWorld {
     CafeTarget.trailRest => CafeYard.readingApproach,
   };
   static Rect tableBounds(CafeSeat seat) => switch (seat) {
-    CafeSeat.window => const Rect.fromLTWH(-4.12, 1.22, .72, 1.36),
+    CafeSeat.window => const Rect.fromLTWH(-4.48, .84, 1.08, 2.12),
     CafeSeat.shared => Rect.zero,
     CafeSeat.quiet => const Rect.fromLTWH(-2.40, -4.42, 1.4, .8),
     CafeSeat.windowMiddle => const Rect.fromLTWH(-4.12, -.98, .72, 1.36),
@@ -1314,7 +1319,27 @@ class CafeWorld {
         )];
     final firstFace = faces.length;
     shadow(x + .012, z + .015, .29, .20, y: y - .014, layer: 2, strength: .13);
-    box(x, y, z, .43, .018, .30, cover, topFace: false);
+    if (blank) {
+      final coverStart = faces.length;
+      _roundedSlab(
+        x,
+        z,
+        .43,
+        .30,
+        top: y + .005,
+        thickness: .013,
+        radius: .018,
+        topCellSize: .15,
+        cornerSteps: reducedDetail ? 3 : 5,
+        surface: CafeSurface.cord,
+        color: cover,
+      );
+      for (final face in faces.skip(coverStart)) {
+        face.materialTint = cover;
+      }
+    } else {
+      box(x, y, z, .43, .018, .30, cover, topFace: false);
+    }
     box(
       x,
       y + .013,
@@ -1326,13 +1351,31 @@ class CafeWorld {
       surface: blank ? CafeSurface.paper : null,
       topFace: false,
     );
-    // Expose only the cover border, not an opaque full face under the pages.
-    // A full backing sorts in front of small page patches at low eye angles.
-    for (final xx in [x - .2075, x + .2075]) {
-      box(xx, y, z, .015, .018, .30, cover);
-    }
-    for (final zz in [z - .145, z + .145]) {
-      box(x, y, zz, .40, .018, .01, cover);
+    if (blank) {
+      // Thin strokes on the cut edges suggest a stack of paper in the close-up.
+      for (final side in [-1, 1]) {
+        final edge = z + side * .1404;
+        for (final line in [.0085, .0135, .0185, .0235]) {
+          final inset = .006 + line * .25;
+          quad(
+            CafePoint(x - .20 + inset, y + line, edge),
+            CafePoint(x + .20 - inset, y + line, edge),
+            CafePoint(x + .20 - inset, y + line + .0008, edge),
+            CafePoint(x - .20 + inset, y + line + .0008, edge),
+            const Color(0xffe4d8bf),
+            doubleSided: true,
+          );
+        }
+      }
+    } else {
+      // Expose only the cover border instead of sorting a full backing across
+      // smaller page patches at low eye angles.
+      for (final xx in [x - .2075, x + .2075]) {
+        box(xx, y, z, .015, .018, .30, cover);
+      }
+      for (final zz in [z - .145, z + .145]) {
+        box(x, y, zz, .40, .018, .01, cover);
+      }
     }
     for (final side in [-1, 1]) {
       final center = x + side * .104;
@@ -1356,9 +1399,14 @@ class CafeWorld {
               vv = (row + 1) / 12;
           CafePoint page(double u, double v) {
             final across = u * 2 - 1;
+            final fromBinding = side < 0 ? 1 - u : u;
+            final rise = blank
+                ? .008 * (1 - math.exp(-5 * fromBinding)) +
+                      .004 * math.sin(math.pi * fromBinding)
+                : .003 * (1 - across * across);
             return CafePoint(
               center - .095 + u * .19,
-              y + .0275 + .003 * (1 - across * across),
+              y + .0275 + rise,
               z + .138 - v * .276,
             );
           }
@@ -1381,7 +1429,11 @@ class CafeWorld {
         }
       }
     }
-    box(x, y + .027, z, .007, .009, .28, const Color(0xffbfb29b));
+    if (blank) {
+      box(x, y + .023, z, .016, .007, .274, const Color(0xffa28f71));
+    } else {
+      box(x, y + .027, z, .007, .009, .28, const Color(0xffbfb29b));
+    }
     if (bookmark) _bookmarkRibbon(x, y, z);
     if (angle != 0) {
       final c = math.cos(angle), s = math.sin(angle);
@@ -1399,18 +1451,13 @@ class CafeWorld {
   }
 
   void _bookmarkRibbon(double x, double y, double z) {
-    // The ribbon starts in the head of the spine and follows the page. Its
-    // loose end bends over the foot of the book toward the desk.
+    // Only the end emerges from the binding onto the table.
     const path = [
-      CafePoint(.005, .027, .137),
-      CafePoint(.011, .0296, .109),
-      CafePoint(.021, .0304, .055),
-      CafePoint(.029, .0310, -.028),
-      CafePoint(.026, .0308, -.102),
-      CafePoint(.023, .0298, -.137),
-      CafePoint(.024, .022, -.147),
-      CafePoint(.028, .006, -.167),
-      CafePoint(.038, -.010, -.186),
+      CafePoint(.0075, .025, -.112),
+      CafePoint(.0085, .023, -.139),
+      CafePoint(.009, .017, -.151),
+      CafePoint(.013, .003, -.166),
+      CafePoint(.021, -.011, -.186),
     ];
     CafePoint edge(int i, double side) {
       final p = path[i];
@@ -1641,39 +1688,58 @@ class CafeWorld {
     _target = target;
     obstacles.add(bounds);
     final x = bounds.center.dx, z = bounds.center.dy;
-    final finish = space.finish(
-      _buildingObject ?? '',
-      fallback: _buildingObject == 'desk.window.table' ? 1 : 0,
-    );
+    final finish = space.finish(_buildingObject ?? '', fallback: 0);
     final timberStart = faces.length;
+    final centralDesk = target == CafeTarget.window;
     _roundedSlab(
       x,
       z,
       bounds.width,
       bounds.height,
+      radius: centralDesk ? CafeLayout.writingTableRadius : .10,
+      topCellSize: centralDesk ? (reducedDetail ? .18 : .085) : .05,
       surface: finish == 1 ? CafeSurface.walnut : CafeSurface.oak,
       color: finish == 1 ? dark : oak,
     );
-    if (finish == 1 && _buildingObject == 'desk.window.table') {
+    if (centralDesk) {
+      final tint = finish == 1
+          ? const Color(0xffb5a688)
+          : const Color(0xffc5bea9);
       for (final face in faces.skip(timberStart)) {
-        face.materialTint = const Color(0xffbca98f);
+        face.materialTint = tint;
       }
     }
-    box(
-      x,
-      .682,
-      z,
-      bounds.width - .16,
-      .055,
-      bounds.height - .16,
-      dark,
-      wood: true,
-      topFace: false,
-    );
-    for (final dx in [-bounds.width / 2 + .10, bounds.width / 2 - .10]) {
-      for (final dz in [-bounds.height / 2 + .10, bounds.height / 2 - .10]) {
-        box(x + dx, .34, z + dz, .055, .68, .055, dark, wood: true);
-        shadow(x + dx, z + dz, .085, .085, strength: .20);
+    if (centralDesk) {
+      for (final dx in [-.26, .26]) {
+        for (final dz in [-.70, .70]) {
+          _rod(
+            CafePoint(x + dx * 1.18, .012, z + dz * 1.055),
+            CafePoint(x + dx, .725, z + dz),
+            .037,
+            oak,
+            surface: CafeSurface.oak,
+            sides: 8,
+          );
+          shadow(x + dx * 1.18, z + dz * 1.055, .092, .092, strength: .18);
+        }
+      }
+    } else {
+      box(
+        x,
+        .682,
+        z,
+        bounds.width - .16,
+        .055,
+        bounds.height - .16,
+        dark,
+        wood: true,
+        topFace: false,
+      );
+      for (final dx in [-bounds.width / 2 + .10, bounds.width / 2 - .10]) {
+        for (final dz in [-bounds.height / 2 + .10, bounds.height / 2 - .10]) {
+          box(x + dx, .34, z + dz, .055, .68, .055, dark, wood: true);
+          shadow(x + dx, z + dz, .085, .085, strength: .20);
+        }
       }
     }
     shadow(x, z, bounds.width * .65, bounds.height * .65);
@@ -1749,8 +1815,8 @@ class CafeWorld {
         if (front <= back || tileRight <= tileLeft) continue;
         final u = random.nextDouble(), v = random.nextDouble();
         final tone = Color.lerp(
-          mochaFloor,
-          const Color(0xff8a796a),
+          const Color(0xffa29480),
+          const Color(0xff948574),
           random.nextDouble() * .36,
         )!;
         faces.add(
@@ -1941,12 +2007,34 @@ class CafeWorld {
             padded: seat == CafeSeat.window,
             seat: seat,
           );
+          for (final (name, x, side, angle) in [
+            ('left', -3.0, .78, -math.pi / 2),
+            ('garden', -4.88, -.37, math.pi / 2),
+            ('garden.left', -4.88, .58, math.pi / 2),
+          ]) {
+            _chairItem(
+              '$group.chair.$name',
+              '테이블 옆 의자',
+              x,
+              z + side,
+              angle: angle,
+              padded: true,
+              seat: CafeSeat.shared,
+            );
+          }
           _target = null;
-          _pendant(-3.68, z, radius: .19);
+          _writingPendant('lamp.-3.68_1.9', -3.92, z - .47, radius: .245);
+          _writingPendant(
+            'lamp.writing.companion',
+            -3.92,
+            z + .47,
+            radius: .21,
+          );
         },
       );
     }
-    _readingChair();
+    _readingCorner();
+    _centralRoomLights();
     _compactWallFinishes();
     _compactTeaCounter();
     _target = CafeTarget.courtyard;
@@ -1967,7 +2055,7 @@ class CafeWorld {
     );
     _target = null;
     _framedPrint(
-      -1.96,
+      -2.63,
       1.83,
       3.85,
       .54,
@@ -1979,29 +2067,7 @@ class CafeWorld {
     );
     _framedPrint(-.84, 1.68, 3.85, .53, .65, 0, front: false, personal: true);
     _framedPrint(-3.12, 1.81, -3.85, .47, .58, 1, itemId: 'frame.3.15_-4.91');
-    obstacles.add(const Rect.fromLTWH(-1.54, 3.45, .86, .40));
-    _target = CafeTarget.bookshelf;
-    for (final x in [-1.52, -.70]) {
-      box(x, .40, 3.65, .04, .80, .38, dark, wood: true);
-    }
-    for (final y in [.14, .43, .82]) {
-      box(-1.11, y, 3.64, .85, .052, .39, oak, wood: true);
-    }
-    box(-1.11, .43, 3.82, .83, .81, .035, dark, wood: true);
-    for (var i = 0; i < 4; i++) {
-      box(
-        -1.03 + i * .065,
-        .57,
-        3.65,
-        .049,
-        .24,
-        .20,
-        [sage, cream, mochaFloor][i % 3],
-        surface: CafeSurface.cord,
-      );
-    }
-    box(-1.32, .484, 3.65, .22, .05, .16, sage, surface: CafeSurface.cord);
-    box(-1.35, .485, 3.555, .014, .005, .041, const Color(0xff9f5141));
+    _centralBookshelf();
     _target = null;
     _object(
       'cafe.cabinet',

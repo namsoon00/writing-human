@@ -10,7 +10,10 @@ abstract final class CafeLayout {
   static const sideWindow = 3.06;
   static const openingHalfWidth = 2.10;
   static const openingHeight = 2.74;
-  static const entrance = CafePoint(-1.22, 1.62, 0);
+  static const gardenAisle = -1.31;
+  static const gardenAisleHalfWidth = .60;
+  static const writingTableRadius = .38;
+  static const writingDeskOffset = CafePoint(1.86, 0, -1.16);
   static const gardenEntry = CafePoint(0, 1.62, 2.35);
   static const pond = CafePoint(-2.05, .095, 1.0);
   static const pondRadiusX = .86, pondRadiusZ = 1.12;
@@ -22,15 +25,14 @@ abstract final class CafeLayout {
   }
 
   static const guideAisles = [
-    [CafePoint(-3.85, 0, 0), CafePoint(.66, 0, 0)],
-    [CafePoint(-2.12, 0, -.15), CafePoint(-2.12, 0, 2.95)],
+    [CafePoint(-3.85, 0, gardenAisle), CafePoint(.66, 0, gardenAisle)],
+    [CafePoint(-.70, 0, gardenAisle), CafePoint(-.70, 0, 2.95)],
     [CafePoint(-1.95, 0, -1.95), CafePoint(.03, 0, -1.95)],
-    [CafePoint(-.65, 0, -.05), CafePoint(-.65, 0, 2.55)],
   ];
 
   static CafePoint offset(String id) => switch (id) {
     'cafe.cabinet' => const CafePoint(cabinetShift, 0, 0),
-    'desk.window' => const CafePoint(0, 0, 1.20),
+    'desk.window' => writingDeskOffset,
     'desk.windowMiddle' => const CafePoint(0, 0, -3.05),
     'desk.windowRear' => const CafePoint(2.6, 0, 5.45),
     _ => const CafePoint(0, 0, 0),

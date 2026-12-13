@@ -275,7 +275,7 @@ class _CafeRitualSheetState extends State<CafeRitualSheet> {
                           ),
                           const SizedBox(height: 20),
                           action(
-                            favorite == null ? '비 오는 창가에서 쉬기' : '나의 자리로 돌아가기',
+                            favorite == null ? '비를 바라보며 쉬기' : '나의 자리로 돌아가기',
                             favorite == null
                                 ? CafeRitualAction.rainWindow
                                 : CafeRitualAction.returnSeat,
@@ -292,7 +292,7 @@ class _CafeRitualSheetState extends State<CafeRitualSheet> {
                                         context,
                                         CafeRitualAction.rainWindow,
                                       ),
-                                child: const Text('비 오는 창가에서 쉬기'),
+                                child: const Text('비를 바라보며 쉬기'),
                               ),
                             ),
                           if (widget.currentSeat != null)

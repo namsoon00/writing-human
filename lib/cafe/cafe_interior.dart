@@ -1,16 +1,86 @@
 part of 'cafe_world.dart';
 
 extension _CafeInterior on CafeWorld {
-  void _readingChair() {
-    final chair = CafeCamera.seated(CafeSeat.shared);
-    final x = chair.position.x, z = chair.position.z;
+  void _readingCorner() {
+    final seat = CafeCamera.seated(CafeSeat.shared);
+    _loungeChair(
+      CafeWorld.readingChairId,
+      CafeSeat.shared.label,
+      seat.position.x,
+      seat.position.z,
+      seat.yaw,
+    );
+    _loungeChair(
+      CafeWorld.companionChairId,
+      '두 번째 독서 의자',
+      -3.25,
+      2.77,
+      1.19,
+      accent: 1,
+    );
+
+    const x = -2.39, z = 3.14, radius = .25;
+    final footprint = Rect.fromCenter(
+      center: const Offset(x, z),
+      width: radius * 2,
+      height: radius * 2,
+    );
+    _object(
+      'reading.teaTable',
+      '독서 자리의 찻상',
+      CafeObjectKind.floor,
+      const CafePoint(x, 0, z),
+      () {
+        obstacles.add(footprint);
+        _roundedSlab(
+          x,
+          z,
+          radius * 2,
+          radius * 2,
+          top: .436,
+          thickness: .040,
+          radius: .235,
+          topCellSize: .13,
+        );
+        for (final angle in [0.0, math.pi * 2 / 3, math.pi * 4 / 3]) {
+          final k = CafePoint(math.cos(angle), 0, math.sin(angle));
+          const pivot = CafePoint(x, 0, z);
+          _rod(
+            pivot + k * .19 + const CafePoint(0, .010, 0),
+            pivot + k * .12 + const CafePoint(0, .405, 0),
+            .025,
+            CafeWorld.oak,
+            surface: CafeSurface.oak,
+            sides: 7,
+          );
+        }
+        shadow(x, z, .29, .29, strength: .11);
+        _cupItem(
+          'reading.cup',
+          '독서 자리 찻잔',
+          x - .020,
+          .436,
+          z - .035,
+          support: footprint.deflate(.058),
+          filled: false,
+        );
+      },
+    );
+  }
+
+  void _loungeChair(
+    String id,
+    String label,
+    double x,
+    double z,
+    double yaw, {
+    int accent = 0,
+  }) {
     final origin = CafePoint(x, 0, z);
-    final yaw = chair.yaw;
-    const id = CafeWorld.readingChairId;
     _target = CafeTarget.shared;
     _object(
       id,
-      CafeSeat.shared.label,
+      label,
       CafeObjectKind.floor,
       origin,
       () {
@@ -19,7 +89,7 @@ extension _CafeInterior on CafeWorld {
           Color(0xff797d5d),
           Color(0xff88664e),
           Color(0xffb3a18a),
-        ][space.accent(id)];
+        ][space.accent(id, fallback: accent)];
         final wood = [
           CafeWorld.dark,
           CafeWorld.oak,
@@ -66,6 +136,9 @@ extension _CafeInterior on CafeWorld {
         for (final side in [-.302, .302]) {
           cushion(side, .011, .168, .62, .55, .244);
         }
+        for (final face in faces.skip(start)) {
+          if (face.surface == CafeSurface.cord) face.materialTint = fabric;
+        }
         _rotateItemFaces(start, origin, yaw);
         final c = math.cos(yaw).abs(), s = math.sin(yaw).abs();
         obstacles.add(
@@ -82,6 +155,160 @@ extension _CafeInterior on CafeWorld {
       defaultFinish: 1,
     );
     _target = null;
+  }
+
+  void _writingPendant(
+    String id,
+    double x,
+    double z, {
+    required double radius,
+  }) {
+    _object(id, '필사 테이블 펜던트', CafeObjectKind.light, CafePoint(x, 2.44, z), () {
+      final gain = space.light(id);
+      final finish = gain > 0
+          ? Color.lerp(
+              const Color(0xffd1b390),
+              const Color(0xffffe9c9),
+              gain.clamp(0.0, 1.0),
+            )!
+          : const Color(0xffbaaa8e);
+      pendantLights.add(CafePoint(x, 2.13, z));
+      pendantGains.add(gain * .71);
+      cylinder(x, 2.737, z, .011, .43, CafeWorld.dark, sides: 6);
+      cylinder(x, 2.923, z, .048, .032, CafeWorld.brass, sides: 10);
+      _turned(
+        x,
+        z,
+        [
+          (2.115, radius * .34),
+          (2.142, radius * .56),
+          (2.193, radius * .86),
+          (2.292, radius),
+          (2.386, radius * .90),
+          (2.477, radius * .62),
+          (2.515, radius * .24),
+        ],
+        finish,
+        sides: reducedDetail ? 12 : 20,
+        unlit: gain > 0,
+      );
+      cylinder(
+        x,
+        2.117,
+        z,
+        radius * .35,
+        .012,
+        gain > 0 ? const Color(0xfffff0d8) : finish,
+        sides: 12,
+        unlit: gain > 0,
+      );
+    });
+  }
+
+  void _centralBookshelf() {
+    const center = -1.33, z = 3.63, width = 1.57;
+    const spineColors = [
+      Color(0xffd7c8aa),
+      Color(0xff8a9279),
+      Color(0xffa07865),
+      Color(0xff667478),
+      Color(0xffc9ac84),
+    ];
+    _target = CafeTarget.bookshelf;
+    obstacles.add(
+      Rect.fromCenter(
+        center: const Offset(center, z),
+        width: width,
+        height: .42,
+      ),
+    );
+    for (final side in [-1, 1]) {
+      box(
+        center + side * .757,
+        .93,
+        z,
+        .056,
+        1.86,
+        .42,
+        CafeWorld.oak,
+        wood: true,
+      );
+    }
+    box(center, .935, 3.82, 1.51, 1.86, .036, CafeWorld.dark, wood: true);
+    box(center, .20, z, 1.50, .40, .37, CafeWorld.oak, wood: true);
+    for (final (index, y) in [.45, .90, 1.35, 1.85].indexed) {
+      box(center, y, z, 1.57, .051, .42, CafeWorld.oak, wood: true);
+      if (index == 3) break;
+      final strip = y + (index == 2 ? .466 : .416);
+      quad(
+        CafePoint(center - .68, strip, 3.48),
+        CafePoint(center + .68, strip, 3.48),
+        CafePoint(center + .68, strip, 3.51),
+        CafePoint(center - .68, strip, 3.51),
+        const Color(0xfff9d9a2),
+        unlit: true,
+        doubleSided: true,
+      );
+      for (var book = 0; book < 10; book++) {
+        if (index == 1 && book >= 4 && book <= 6) continue;
+        final x = center - .65 + .133 * book;
+        final height = .23 + .026 * ((book + index * 2) % 4);
+        box(
+          x,
+          y + .025 + height / 2,
+          3.59,
+          .085 + .008 * (book % 3),
+          height,
+          .217,
+          spineColors[(book + index * 2) % spineColors.length],
+          surface: CafeSurface.cord,
+        );
+      }
+      if (index == 1) {
+        _turned(
+          center,
+          3.65,
+          [
+            (y + .028, .068),
+            (y + .074, .090),
+            (y + .167, .086),
+            (y + .247, .045),
+            (y + .268, .045),
+          ],
+          const Color(0xffe2d0ad),
+          sides: reducedDetail ? 8 : 12,
+        );
+      }
+    }
+    _target = null;
+  }
+
+  void _centralRoomLights() {
+    // Recessed coves brighten the room beyond each lamp's pool on the table.
+    const glow = Color(0xfff7ddb8);
+    for (final side in [-1.0, 1.0]) {
+      final edge = side * 3.80;
+      final lip = side * 3.70;
+      box(-1.59, 2.825, edge, 5.32, .057, .16, CafeWorld.oak, wood: true);
+      quad(
+        CafePoint(-4.22, 2.865, lip),
+        CafePoint(1.04, 2.865, lip),
+        CafePoint(1.04, 2.865, edge),
+        CafePoint(-4.22, 2.865, edge),
+        glow,
+        unlit: true,
+        doubleSided: true,
+      );
+      for (final x in [-3.04, -1.06, .53]) {
+        wallLights.add(CafePoint(x, 2.66, side * 3.47));
+        wallGains.add(.83);
+      }
+    }
+    // A separate wall wash reveals the book spines from a standing view.
+    for (final z in [-2.83, -1.63, 3.04]) {
+      wallLights.add(CafePoint(.22, 1.88, z));
+      wallGains.add(.56);
+    }
   }
 
   /// Small coplanar patches avoid an entire wall print sharing one depth key.

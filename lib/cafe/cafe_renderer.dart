@@ -576,10 +576,10 @@ class CafeRenderer extends CustomPainter {
         final window = math.exp(-(p.x + 4.4).clamp(0, 12) / 4.5);
         final fill =
             (world.space.home.mood == 0
-                ? .76
+                ? .87
                 : world.space.home.mood == 1
-                ? .58
-                : .52) +
+                ? .74
+                : .69) +
             .11 * math.max(0, n.dot(_daylightDirection)) * window +
             .035 * math.max(0, n.y);
         var warm = 0.0;

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
+import 'package:writing_human/cafe/cafe_layout.dart';
 import 'package:writing_human/cafe/cafe_checkpoint.dart';
 import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_view_controller.dart';
@@ -610,7 +611,13 @@ void main() {
   ) async {
     final c = CafeViewController(reducedDetail: true);
     addTearDown(c.dispose);
-    c.updateCamera(const CafeCamera(position: CafePoint(-1.22, 1.62, 0)));
+    c.updateCamera(
+      const CafeCamera(
+        position: CafePoint(.05, 1.62, CafeLayout.gardenAisle),
+        yaw: -math.pi / 2,
+        pitch: -.25,
+      ),
+    );
     var floorTaps = 0;
     await tester.pumpWidget(
       MaterialApp(
@@ -625,19 +632,26 @@ void main() {
     final size = tester.getSize(scene);
     final floor =
         [
-          for (final x in [60.0, 130.0, 190.0, 235.0])
-            for (final y in [420.0, 480.0, 535.0]) Offset(x, y),
-        ].firstWhere(
-          (p) =>
-              CafeRenderer.pick(
-                p,
-                c.viewCamera,
-                size,
-                c.world,
-                useCamera: c.actorCamera,
-              )?.floor ==
-              true,
-        );
+              for (final x in [-2.7, -3.0, -3.3])
+                for (final dz in [-.38, .32])
+                  CafeRenderer.project(
+                    CafePoint(x, 0, CafeLayout.gardenAisle + dz),
+                    c.viewCamera,
+                    size,
+                  ),
+            ].nonNulls
+            .where((p) => (Offset.zero & size).contains(p))
+            .firstWhere(
+              (p) =>
+                  CafeRenderer.pick(
+                    p,
+                    c.viewCamera,
+                    size,
+                    c.world,
+                    useCamera: c.actorCamera,
+                  )?.floor ==
+                  true,
+            );
     await tester.tapAt(floor);
     expect(floorTaps, 1);
 

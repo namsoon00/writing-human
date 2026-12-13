@@ -17,17 +17,29 @@ import 'package:writing_human/ui/cafe_screen.dart';
 
 void main() {
   test(
-    'Compact cafe keeps the middle route and the reading chair accessible',
+    'The central table keeps a separate garden aisle and reachable chairs',
     () {
       final c = CafeViewController();
       addTearDown(c.dispose);
       final w = c.world;
       expect(CafeLayout.shelfWall - CafeLayout.gardenWall, closeTo(5.6, .001));
       expect(CafeLayout.halfSpan * 2, 7.8);
-      for (final lane in [-.75, 0.0, .75]) {
+      final desk = w.objects['desk.window.table']!.footprint!;
+      expect(desk.center.dx, inInclusiveRange(-2.35, -1.5));
+      expect(desk.center.dy.abs(), lessThan(1));
+      expect(desk.height, closeTo(2.12, .001));
+      expect(
+        w.clearSegment(
+          const CafePoint(.37, 1.62, 0),
+          const CafePoint(-4.05, 1.62, 0),
+        ),
+        isFalse,
+      );
+      for (final offset in [-.5, 0.0, .5]) {
+        final lane = CafeLayout.gardenAisle + offset;
         expect(
           w.clearSegment(
-            CafePoint(.37, 1.62, lane),
+            CafePoint(.08, 1.62, lane),
             CafePoint(-4.05, 1.62, lane),
           ),
           isTrue,
@@ -41,10 +53,20 @@ void main() {
             .map((item) => item.id),
         ['desk.window.table'],
       );
-      expect(
-        w.objects.values.where((item) => item.seat == CafeSeat.shared),
-        hasLength(1),
-      );
+      final chairs = w.objects.values.where((item) => item.seat != null);
+      expect(chairs, hasLength(6));
+      for (final chair in chairs) {
+        expect(
+          w
+              .chairAccess(chair.id)
+              .any(
+                (lane) =>
+                    w.path(CafeCamera.entrance.position, lane.first).isNotEmpty,
+              ),
+          isTrue,
+          reason: chair.id,
+        );
+      }
       const id = CafeWorld.readingChairId;
       {
         expect(c.visitChair(id), isTrue, reason: id);
@@ -453,22 +475,24 @@ void main() {
   test('Retargeting or cancelling a seat walk uses the current position', () {
     final c = CafeViewController();
     addTearDown(c.dispose);
-    c.visit(CafeTarget.window);
-    c.advanceCamera(
-      const CafeCamera(position: CafePoint(-.70, 1.62, 1.6)),
-      dt: .1,
-      walking: true,
+    expect(c.visit(CafeTarget.window), isTrue);
+    final approach = CafePoint.lerp(
+      c.camera.position,
+      c.journey.first.position,
+      .45,
     );
+    expect(c.world.canStand(approach), isTrue);
+    c.advanceCamera(CafeCamera(position: approach), dt: .1, walking: true);
     final current = c.camera.position;
     expect(c.seat, isNull);
-    expect(c.walkTo(const CafePoint(-.30, 0, .8)), isTrue);
+    expect(c.walkTo(const CafePoint(-.65, 0, CafeLayout.gardenAisle)), isTrue);
     expect(c.world.clearSegment(current, c.journey.first.position), isTrue);
     c.look(.01, 0);
     expect((c.camera.position - current).length, lessThan(1e-9));
     expect(c.seat, isNull);
     expect(c.arrival, isNull);
     expect(c.walkSpeed, 0);
-    expect(c.walkTo(const CafePoint(-.40, 0, 1.2)), isTrue);
+    expect(c.walkTo(const CafePoint(-1.70, 0, CafeLayout.gardenAisle)), isTrue);
   });
 
   test('The last side step faces the desk before the avatar lowers', () {

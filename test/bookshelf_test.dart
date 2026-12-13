@@ -477,7 +477,9 @@ void main() {
       () => AssetManifest.loadFromAssetBundle(rootBundle),
     );
     for (final book in books.books) {
-      expect(assets!.listAssets(), contains(book.artwork), reason: book.title);
+      if (book.artwork case final path?) {
+        expect(assets!.listAssets(), contains(path), reason: book.title);
+      }
     }
     expect(
       find.descendant(

@@ -42,6 +42,7 @@ extension _CafeInterior on CafeWorld {
             thickness: thickness,
             radius: .051,
             topCellSize: .15,
+            cornerSteps: reducedDetail ? 3 : 6,
             surface: CafeSurface.cord,
             color: fabric,
           );

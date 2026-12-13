@@ -1048,6 +1048,7 @@ class CafeWorld {
     double thickness = .035,
     double radius = .10,
     double topCellSize = .05,
+    int cornerSteps = 6,
     CafeSurface? surface = CafeSurface.oak,
     Color color = oak,
   }) {
@@ -1061,8 +1062,8 @@ class CafeWorld {
         (w - r, -d + r, 0.0),
         (-w + r, -d + r, -math.pi / 2),
       ]) {
-        for (var i = 0; i <= 6; i++) {
-          final angle = corner.$3 - i * math.pi / 12;
+        for (var i = 0; i <= cornerSteps; i++) {
+          final angle = corner.$3 - i * math.pi / (2 * cornerSteps);
           points.add(
             CafePoint(
               x + corner.$1 + math.cos(angle) * r,

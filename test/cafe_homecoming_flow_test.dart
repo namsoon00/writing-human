@@ -515,13 +515,14 @@ void main() {
       );
       await tester.tap(today);
       await _waitForRecommendedBook(tester);
-      expect(find.text('서시'), findsOneWidget);
+      expect(find.text('서시'), findsNothing);
       expect(
         tester.getRect(find.byKey(const ValueKey('cafe-original-book'))),
         tester.getRect(find.byType(CafeReadingTable)),
       );
       expect(cafe, findsNothing);
       await _revealFullWorkTools(tester);
+      expect(find.text('서시'), findsOneWidget);
       await tester.tap(find.byTooltip('읽기 도구').hitTestable());
       await tester.pumpAndSettle();
       expect(find.text('출처 열기'), findsNothing);

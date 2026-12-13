@@ -61,6 +61,12 @@
     .paper-touch-input flutter-view [flt-semantics-identifier="writing-page-body"] textarea {
       pointer-events: none !important;
     }
+    /* Flutter resolves the photo paper's held drag and vertical scroll.
+       Keep the same text and adjustment actions available to assistive tech. */
+    flutter-view [flt-semantics-identifier="photo-excerpt-paper"],
+    flutter-view [flt-semantics-identifier="photo-excerpt-paper"] * {
+      pointer-events: none !important;
+    }
     /* Keep 3D prop actions in the accessibility tree. Physical pointers
        belong to the scene so Safari and Chrome cannot turn a drag into a
        DOM click on the semantic proxy. */

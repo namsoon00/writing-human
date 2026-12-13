@@ -1327,7 +1327,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     );
     return [
       if (_pickingPhotoExcerpt) ...[
-        const Text('옮겨 쓸 문단을 눌러 주세요.'),
+        const Text('옮겨 쓸 글을 잠깐 누른 뒤 끌어 보세요.'),
         Wrap(
           spacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,

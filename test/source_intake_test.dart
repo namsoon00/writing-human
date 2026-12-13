@@ -51,6 +51,16 @@ String photoDraft(WidgetTester tester) {
   return paper.data ?? paper.textSpan!.toPlainText();
 }
 
+Offset photoCharacter(WidgetTester tester, int start, {int length = 1}) {
+  final text = tester.renderObject<RenderParagraph>(photoPaper);
+  final box = text
+      .getBoxesForSelection(
+        TextSelection(baseOffset: start, extentOffset: start + length),
+      )
+      .first;
+  return text.localToGlobal(box.toRect().center);
+}
+
 Future<void> chooseAllPhotoText(WidgetTester tester) async {
   final all = find.text('전체 선택');
   await tester.ensureVisible(all);
@@ -2858,89 +2868,164 @@ void main() {
     },
   );
 
-  testWidgets('One tap picks a photo paragraph and writes only that text', (
-    tester,
-  ) async {
-    await preparePhotoStorage(tester);
-    final store = MemoryStore()..data = existing();
-    final previous = store.data.activePage!;
-    final intake = FakeIntake();
-    const first = '이쪽은 책의 머리글입니다.';
-    const chosen = '오래 간직하고 싶은 문장입니다.';
-    const last = '책의 맨 아래 적힌 글자입니다.';
-    intake.positioned = SourceScan(
-      intake.photo.bytes,
-      const [
-        ScanParagraph([
-          ScanLine(first, bounds: Rect.fromLTWH(.1, .1, .8, .05)),
-        ]),
-        ScanParagraph([
-          ScanLine(chosen, bounds: Rect.fromLTWH(.1, .4, .8, .05)),
-        ]),
-        ScanParagraph([ScanLine(last, bounds: Rect.fromLTWH(.1, .8, .8, .05))]),
-      ],
-      width: 800,
-      height: 1000,
-    );
-    await open(tester, store, intake);
-    await openRegistration(tester);
-    await takePhoto(tester);
+  testWidgets(
+    'One held drag selects across photo paragraphs and saves only that range',
+    (tester) async {
+      await preparePhotoStorage(tester);
+      final store = MemoryStore()..data = existing();
+      final previous = store.data.activePage!;
+      final intake = FakeIntake();
+      const first = '이쪽은 책의 머리글입니다.';
+      const chosen = '오래 간직하고 싶은 문장입니다.';
+      const last = '책의 맨 아래 적힌 글자입니다.';
+      intake.positioned = SourceScan(
+        intake.photo.bytes,
+        const [
+          ScanParagraph([
+            ScanLine(first, bounds: Rect.fromLTWH(.1, .1, .8, .05)),
+          ]),
+          ScanParagraph([
+            ScanLine(chosen, bounds: Rect.fromLTWH(.1, .4, .8, .05)),
+          ]),
+          ScanParagraph([
+            ScanLine(last, bounds: Rect.fromLTWH(.1, .8, .8, .05)),
+          ]),
+        ],
+        width: 800,
+        height: 1000,
+      );
+      await open(tester, store, intake);
+      await openRegistration(tester);
+      await takePhoto(tester);
 
-    expect(find.text('사진 보며 필사하기'), findsNothing);
-    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
-    final paragraph = tester.renderObject<RenderParagraph>(photoPaper);
-    final start = photoDraft(tester).indexOf(chosen);
-    final hit = paragraph
-        .getBoxesForSelection(
-          TextSelection(baseOffset: start + 1, extentOffset: start + 2),
-        )
-        .first
-        .toRect()
-        .center;
-    await tester.tapAt(paragraph.localToGlobal(hit));
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<PhotoExcerptPaper>(find.byType(PhotoExcerptPaper)).range,
-      TextRange(start: start, end: start + chosen.length),
-    );
-    expect(tester.testTextInput.isVisible, isFalse);
-    expect(find.byKey(const ValueKey('photo-range-start')), findsOneWidget);
-    final endHandle = find.byKey(const ValueKey('photo-range-end'));
-    expect(endHandle, findsOneWidget);
-    await tester.drag(endHandle, const Offset(-55, 0));
-    await tester.pumpAndSettle();
-    final range = tester
-        .widget<PhotoExcerptPaper>(find.byType(PhotoExcerptPaper))
-        .range!;
-    expect(range.start, start);
-    expect(range.end, lessThan(start + chosen.length));
-    final selected = range.textInside(photoDraft(tester)).trim();
+      expect(find.text('사진 보며 필사하기'), findsNothing);
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+      final draft = photoDraft(tester);
+      final start = draft.indexOf(chosen) + 1;
+      final end = draft.indexOf(last) + 5;
+      final from = photoCharacter(tester, start);
+      final to = photoCharacter(tester, end - 1);
+      final gesture = await tester.startGesture(from);
+      await tester.pump(const Duration(milliseconds: 350));
+      await gesture.moveTo(to);
+      await tester.pump();
 
-    await saveWithPhoto(tester, action: confirm);
-    await settleSourceSheets(tester);
-    final page = store.data.activePage!;
-    final link = page.passages.single.original!;
-    expect(
-      store.data.pages.firstWhere((page) => page.id == previous.id).toJson(),
-      previous.toJson(),
-    );
-    expect(page.text, isEmpty);
-    expect(link.text, selected);
-    final original = store.data.activeRecord!.originals.single;
-    expect(original.photoLines.single.range.toJson(), {
-      'start': 0,
-      'end': selected.length,
-    });
-    expect(link.photoRegion![1], closeTo(.388, .002));
-    expect(
-      await tester.runAsync(
-        () => const OriginalPhotoStore().load(link.photoId!),
-      ),
-      intake.photo.bytes,
-    );
-    expect(remainingInline(tester), selected);
-    expect(find.byType(OriginalPhoto), findsNothing);
-  });
+      expect(tester.testTextInput.isVisible, isFalse);
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+      expect(
+        tester.widget<PhotoExcerptPaper>(find.byType(PhotoExcerptPaper)).range,
+        isNull,
+      );
+      await gesture.up();
+      await tester.pumpAndSettle();
+      final range = tester
+          .widget<PhotoExcerptPaper>(find.byType(PhotoExcerptPaper))
+          .range!;
+      expect(range, TextRange(start: start, end: end));
+      final selected = draft.substring(start, end).trim();
+
+      await saveWithPhoto(tester, action: confirm);
+      await settleSourceSheets(tester);
+      final page = store.data.activePage!;
+      final link = page.passages.single.original!;
+      expect(
+        store.data.pages.firstWhere((page) => page.id == previous.id).toJson(),
+        previous.toJson(),
+      );
+      expect(page.text, isEmpty);
+      expect(link.text, selected);
+      final original = store.data.activeRecord!.originals.single;
+      expect(original.photoLines, hasLength(2));
+      expect(original.photoLines.first.range.start, 0);
+      expect(original.photoLines.last.range.end, selected.length);
+      expect(link.photoRegion![1], closeTo(.388, .002));
+      expect(
+        await tester.runAsync(
+          () => const OriginalPhotoStore().load(link.photoId!),
+        ),
+        intake.photo.bytes,
+      );
+      expect(remainingInline(tester), selected);
+      expect(find.byType(OriginalPhoto), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Photo range can be selected backwards and a cancelled drag keeps the range',
+    (tester) async {
+      final intake = FakeIntake()
+        ..blocks = ['처음의 문장', '🌿다시 읽을 문장', '남기고 싶은 말'];
+      await open(tester, MemoryStore(), intake);
+      await openRegistration(tester);
+      await takePhoto(tester);
+      final draft = photoDraft(tester);
+      final first = draft.indexOf('🌿');
+      final last = draft.indexOf('남기고') + 2;
+      final from = photoCharacter(tester, last);
+      final to = photoCharacter(tester, first, length: '🌿'.length);
+      final gesture = await tester.startGesture(from);
+      await tester.pump(const Duration(milliseconds: 350));
+      await gesture.moveTo(to);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      final paper = find.byType(PhotoExcerptPaper);
+      final selected = tester.widget<PhotoExcerptPaper>(paper).range;
+      expect(selected, TextRange(start: first, end: last + 1));
+
+      final second = await tester.startGesture(photoCharacter(tester, 0));
+      await tester.pump(const Duration(milliseconds: 350));
+      await second.moveTo(from);
+      await tester.pump();
+      await second.cancel();
+      await tester.pumpAndSettle();
+      expect(tester.widget<PhotoExcerptPaper>(paper).range, selected);
+      expect(tester.testTextInput.isVisible, isFalse);
+    },
+  );
+
+  testWidgets(
+    'Photo text scrolls normally and extends the range at the edge while held',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final intake = FakeIntake()
+        ..blocks = List.generate(20, (i) => '책 사진의 ${i + 1}번째 줄입니다.');
+      await open(tester, MemoryStore(), intake);
+      await openRegistration(tester);
+      await takePhoto(tester);
+      final paper = find.byType(PhotoExcerptPaper);
+      final scroller = find
+          .ancestor(of: paper, matching: find.byType(ListView))
+          .first;
+      final scroll = tester.widget<ListView>(scroller).controller!;
+      final viewport = tester.getRect(scroller);
+      final down = photoCharacter(tester, 1);
+      await tester.dragFrom(down, const Offset(0, -65));
+      await tester.pumpAndSettle();
+      expect(scroll.offset, greaterThan(0));
+      expect(tester.widget<PhotoExcerptPaper>(paper).range, isNull);
+      scroll.jumpTo(0);
+      await tester.pumpAndSettle();
+
+      final gesture = await tester.startGesture(photoCharacter(tester, 1));
+      await tester.pump(const Duration(milliseconds: 350));
+      await gesture.moveTo(Offset(viewport.center.dx, viewport.bottom - 5));
+      for (var frame = 0; frame < 12; frame++) {
+        await tester.pump(const Duration(milliseconds: 70));
+      }
+      expect(scroll.offset, greaterThan(40));
+      await gesture.up();
+      final releaseOffset = scroll.offset;
+      await tester.pumpAndSettle();
+      final picked = tester.widget<PhotoExcerptPaper>(paper).range!;
+      expect(picked.start, 1);
+      expect(picked.end, greaterThan(photoDraft(tester).indexOf('4번째 줄')));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(scroll.offset, releaseOffset);
+    },
+  );
 
   testWidgets(
     'A corrected photo selection can be saved directly from the editor',

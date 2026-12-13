@@ -8,6 +8,7 @@ import 'source_intake.dart';
 
 part 'wikisource_catalog.dart';
 part 'wikisource_catalog_info.dart';
+part 'bundled_korean_poems.dart';
 
 enum WikisourceGenre {
   poem('시'),
@@ -38,6 +39,8 @@ class WikisourceWork {
     this.prose = false,
     this.licenseCategory = 'PD-old-70',
     this.licensedCollection,
+    this.bundledStanzas,
+    this.bundledSource,
   });
 
   // Page and revision IDs identify the specific transcription checked.
@@ -100,7 +103,13 @@ class WikisourceWork {
     1521: WikisourceWork(1521, 203761, '엄마야 누나야', '김소월'),
     1878: WikisourceWork(1878, 203584, '못 잊어', '김소월'),
     34903: WikisourceWork(34903, 430975, '접동새', '김소월', editionIndex: 0),
-    1970: WikisourceWork(1970, 203684, '가는 길', '김소월'),
+    1970: WikisourceWork(
+      1970,
+      203684,
+      '가는 길',
+      '김소월',
+      bundledStanzas: _goingAway,
+    ),
     1717: WikisourceWork(1717, 203585, '예전엔 미처 몰랐어요', '김소월'),
     1519: WikisourceWork(1519, 204518, '금잔디', '김소월'),
     1523: WikisourceWork(1523, 203685, '왕십리', '김소월'),
@@ -115,9 +124,11 @@ class WikisourceWork {
       '빼앗긴 들에도 봄은 오는가',
       '이상화',
       editionIndex: 1,
+      bundledStanzas: _springOnTakenFields,
     ),
     3045: WikisourceWork(3045, 381039, '나의 침실로', '이상화'),
     ..._additionalWorks,
+    ..._newBundledPoems,
   };
 
   final int pageId, revisionId;
@@ -126,16 +137,33 @@ class WikisourceWork {
   final String licenseCategory;
   final WikisourceWork? licensedCollection;
 
-  WikisourceWorkInfo? get catalogInfo => _editionInfo[revisionId];
+  final List<String>? bundledStanzas;
+  final ({String credit, String url})? bundledSource;
+
+  WikisourceWorkInfo? get catalogInfo {
+    final edition = _editionInfo[revisionId];
+    final stanzas = bundledStanzas;
+    if (edition != null || stanzas == null) return edition;
+    return WikisourceWorkInfo(
+      WikisourceGenre.poem,
+      stanzas.join('\n\n').length,
+      stanzas.first.split('\n').first,
+    );
+  }
 
   // Parallel transcriptions are alternatives. Unset means the blocks follow
   // each other, for example when the poem spans several scanned pages.
   final int? editionIndex;
 
-  Uri get url =>
-      Uri.https('ko.wikisource.org', '/w/index.php', {'oldid': '$revisionId'});
+  Uri get url => switch (bundledSource) {
+    final source? => Uri.parse(source.url),
+    null => Uri.https('ko.wikisource.org', '/w/index.php', {
+      'oldid': '$revisionId',
+    }),
+  };
 
-  String get citation => '$title · $author · 위키문헌 · $url';
+  String get citation =>
+      '$title · $author · ${bundledSource?.credit ?? '위키문헌'} · $url';
 
   Future<Map> _parse(http.Client client, {required String properties}) async {
     final response = await client
@@ -170,6 +198,7 @@ class WikisourceWork {
   }
 
   Future<List<String>> load(http.Client client) async {
+    if (bundledStanzas case final stanzas?) return stanzas;
     final page = await _parse(client, properties: 'text|revid|categories');
     final collection = licensedCollection;
     final licensed = collection == null

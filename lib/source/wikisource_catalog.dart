@@ -816,6 +816,7 @@ const _additionalWorks = <int, WikisourceWork>{
     430578,
     "나룻배와 행인",
     "한용운",
+    bundledStanzas: _ferryAndTraveler,
     editionIndex: 1,
     licensedCollection: _hanYongunCollection,
   ),

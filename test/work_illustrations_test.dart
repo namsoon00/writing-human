@@ -22,9 +22,10 @@ import 'widget_test.dart' show MemoryStore;
 void main() {
   test('Representative works have distinct bundled illustrations', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
+    const textOnlyPoems = {-1, -2, -3, -4, 1970};
     expect(
       representativeKoreanWorks.where((work) => !work.prose),
-      hasLength(14),
+      hasLength(19),
     );
     expect(
       representativeKoreanWorks.where((work) => work.prose),
@@ -36,7 +37,8 @@ void main() {
     );
     final illustrations = [
       for (final work in representativeKoreanWorks)
-        reviewedWorkIllustration(work),
+        if (!textOnlyPoems.contains(work.pageId))
+          reviewedWorkIllustration(work),
       for (final work in representativeWorldWorks)
         passageIllustration(work.passage.text, work.passageCitation),
     ];

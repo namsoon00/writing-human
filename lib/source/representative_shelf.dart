@@ -15,8 +15,9 @@ part 'korean_shelf_additional_passages.dart';
 
 final representativeKoreanWorks = List<WikisourceWork>.unmodifiable([
   for (final id in const [
+    -1, -2, -3, -4, // 김영랑, 김명순, 나혜석, 정지용
     1515, 1866, 1861, // 윤동주
-    1508, 1879, 1521, // 김소월
+    1508, 1879, 1521, 1970, // 김소월
     1513, 3646, 1526, // 한용운
     1517, 3669, // 이육사
     2921, 3044, 2910,

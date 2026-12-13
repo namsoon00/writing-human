@@ -1859,14 +1859,13 @@ void main() {
           utf8.encode(
             jsonEncode({
               'parse': {
-                'pageid': 3044,
-                'revid': 430592,
+                'pageid': 2921,
+                'revid': 389127,
                 'categories': [
                   {'category': 'PD-old-70'},
                 ],
                 'text':
-                    '<div class="poem"><p>다른 판본</p></div>'
-                    '<div class="poem"><p><big>빼앗긴 들에도 봄은 오는가</big><br>첫 줄<br>둘째 줄</p></div>',
+                    '<div class="poem"><p><big>모란이 피기까지는</big><br>첫 줄<br>둘째 줄</p></div>',
               },
             }),
           ),
@@ -1886,16 +1885,16 @@ void main() {
         expect(requests, isEmpty);
         await tester.enterText(
           find.byKey(const ValueKey('source-catalog-query')),
-          '빼앗 긴 들',
+          '모란 이 피기',
         );
         await tester.pumpAndSettle();
-        final poem = find.byKey(const ValueKey('wikisource-work-3044'));
+        final poem = find.byKey(const ValueKey('wikisource-work-2921'));
         await tester.ensureVisible(poem);
         await tester.pumpAndSettle();
-        expect(tester.widget<CatalogWorkRow>(poem).title, '빼앗긴 들에도 봄은 오는가');
+        expect(tester.widget<CatalogWorkRow>(poem).title, '모란이 피기까지는');
         await tester.tap(poem);
         await tester.pump();
-        expect(requests.single.queryParameters['oldid'], '430592');
+        expect(requests.single.queryParameters['oldid'], '389127');
         expect(store.writes, 0);
         expect(requests, hasLength(1));
         release.complete();

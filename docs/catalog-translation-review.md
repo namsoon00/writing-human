@@ -1,5 +1,22 @@
 # 작품 번역 검토
 
+## 2026-12-13 · 필사용 한국 현대시 일곱 편
+
+| 작품 | 수록한 판본과 범위 |
+| --- | --- |
+| 김영랑 〈돌담에 속삭이는 햇발〉 | [위키문헌 고정판 389080](https://ko.wikisource.org/w/index.php?oldid=389080)의 『영랑시집』 2번 본문 8행. 제목은 널리 쓰이는 표기를 쓰고 본문은 옛 철자를 유지한다. 1930년 발표는 [공유마당](https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?menuNo=200019&wrtSn=9000347)에서 확인했다. |
+| 김명순 〈유언〉 | [『생명의 과실』 고정판 145084](https://ko.wikisource.org/w/index.php?oldid=145084)의 1925년 수록본 8행. [공유마당](https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?menuNo=200019&wrtSn=9030534)에서 만료 표시를 확인했다. |
+| 나혜석 〈인형의 가〉 | [1921년 4월 3일 『매일신보』 사료](https://contents.history.go.kr/front/hm/view.do?levelId=hm_137_0040)의 제3막 가사 4절. 국사편찬위원회의 한글 표기를 쓰고, 첫 절의 첫 두 행을 포함한 원문 행 구분을 유지했다. 제목은 [공유마당의 〈인형의 집〉](https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?menuNo=200019&wrtSn=9000513)과 같은 작품을 가리킨다. |
+| 정지용 〈향수〉 | [1927년 『조선지광』 65호 발표작](https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?menuNo=200019&wrtSn=9029774). 후렴 5회를 포함한 10연 26행을 담았다. [판본 대조 자료](https://www.culture.go.kr/portal/cltKnw/artCont/view.do?cdVal=H&knwldgClsfCd=H231&knwldgClsfSubCd=&knwldgSn=7517&menuNo=200022)에서 확인한 초출의 ‘회돌아’, ‘참하’, ‘되는대로’, ‘활살’, ‘햇살을 지고’, ‘석근’을 살린 필사용 전사다. |
+| 이상화 〈빼앗긴 들에도 봄은 오는가〉 | [고정판 430592](https://ko.wikisource.org/w/index.php?oldid=430592)에서 앱이 쓰던 현대어 판본 11연. [공유마당](https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?menuNo=200019&wrtSn=9001014)에서 1926년 발표를 확인했다. |
+| 김소월 〈가는 길〉 | [고정판 203684](https://ko.wikisource.org/w/index.php?oldid=203684) 4연. [공유마당](https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?menuNo=200025&wrtSn=9000198)에서 『개벽』 판본을 확인했다. |
+| 한용운 〈나룻배와 행인〉 | [고정판 430578](https://ko.wikisource.org/w/index.php?oldid=430578)에서 앱이 쓰던 현대어 판본 5연. [공유마당](https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?menuNo=200019&wrtSn=9001836)에는 1926년 『님의 침묵』 출처가 있다. |
+
+한국에서 보호기간이 끝난 원작을 골랐다. 일곱 원작 모두 1930년까지 발표됐음을 확인하고
+[미국 저작권청의 기간 안내](https://www.copyright.gov/help/faq/faq-duration.html)를 대조했다.
+위키문헌의 전사에서 가져온 판본에는 고정판 출처를 연결했다. 위키문헌 전사에 적용되는
+표시는 각 고정판 아래의 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 안내를 따른다.
+
 ## 2026-12-13 · 종교·철학·문학 서가의 한국어 판본
 
 ‘책장 → 작품 보기’에서 제목을 찾고, 한국어판에서 읽은 구절을 필사할 수 있다.

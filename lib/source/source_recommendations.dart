@@ -55,7 +55,9 @@ List<SourceRecommendation> recommendedOriginalWorks(
 final _recommendationOrder = _catalogueInReadingOrder();
 
 List<SourceRecommendation> _catalogueInReadingOrder() {
-  final poems = representativeKoreanWorks.where((work) => !work.prose).toList();
+  final poems = representativeKoreanWorks.where(
+    (work) => !work.prose && reviewedWorkIllustration(work) != null,
+  );
   final novels = representativeKoreanWorks.where((work) => work.prose).toList();
   final world = representativeWorldWorks
       .where((work) => !work.readingNote)

@@ -249,16 +249,17 @@ class _CollectionSheetState extends State<CollectionSheet> {
 
   Widget _bookActions(Book book) => PaperActionBar(
     children: [
-      TextButton.icon(
-        onPressed: () => showReadAloud(
-          context,
-          library: c.library,
-          book: book,
-          color: panelPaperColor(paperColors[c.styleFor(book).paperIndex]),
+      if (readAloudEnabled)
+        TextButton.icon(
+          onPressed: () => showReadAloud(
+            context,
+            library: c.library,
+            book: book,
+            color: panelPaperColor(paperColors[c.styleFor(book).paperIndex]),
+          ),
+          icon: const Icon(CupertinoIcons.speaker_2, size: 17),
+          label: const Text('책 낭독'),
         ),
-        icon: const Icon(CupertinoIcons.speaker_2, size: 17),
-        label: const Text('책 낭독'),
-      ),
       TextButton.icon(
         onPressed: () => showBookAppearance(context, c, book.id),
         icon: const Icon(CupertinoIcons.paintbrush, size: 17),

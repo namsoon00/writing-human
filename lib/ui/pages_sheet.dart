@@ -22,7 +22,7 @@ class PagesSheet extends StatelessWidget {
     required this.coverTitle,
     required this.coverVariant,
     required this.onChoose,
-    required this.onReadAloud,
+    this.onReadAloud,
     required this.onBind,
     required this.draftId,
     required this.canAppend,
@@ -36,7 +36,7 @@ class PagesSheet extends StatelessWidget {
   final String? coverTitle;
   final int coverVariant;
   final ValueChanged<PageChoice> onChoose;
-  final VoidCallback onReadAloud;
+  final VoidCallback? onReadAloud;
   final VoidCallback? onBind;
   final bool inCafe;
   final String? draftId;
@@ -77,29 +77,31 @@ class PagesSheet extends StatelessWidget {
           ),
           child: PaperPanelHeader('쪽 목록', allowWritingReturn: !inCafe),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            PaperLayout.pageGutter,
-            0,
-            PaperLayout.pageGutter,
-            12,
+        if (onReadAloud != null || onBind != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              PaperLayout.pageGutter,
+              0,
+              PaperLayout.pageGutter,
+              12,
+            ),
+            child: PaperActionBar(
+              children: [
+                if (onReadAloud != null)
+                  TextButton.icon(
+                    onPressed: onReadAloud,
+                    icon: const Icon(CupertinoIcons.speaker_2, size: 17),
+                    label: const Text('이 쪽 낭독'),
+                  ),
+                if (onBind != null)
+                  TextButton.icon(
+                    onPressed: onBind,
+                    icon: const Icon(CupertinoIcons.book, size: 17),
+                    label: Text(title == null ? '책에 넣기' : '다른 책으로 옮기기'),
+                  ),
+              ],
+            ),
           ),
-          child: PaperActionBar(
-            children: [
-              TextButton.icon(
-                onPressed: onReadAloud,
-                icon: const Icon(CupertinoIcons.speaker_2, size: 17),
-                label: const Text('이 쪽 낭독'),
-              ),
-              if (onBind != null)
-                TextButton.icon(
-                  onPressed: onBind,
-                  icon: const Icon(CupertinoIcons.book, size: 17),
-                  label: Text(title == null ? '책에 넣기' : '다른 책으로 옮기기'),
-                ),
-            ],
-          ),
-        ),
         Expanded(
           child: GridView.builder(
             key: const PageStorageKey('page-overview'),

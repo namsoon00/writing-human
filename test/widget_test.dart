@@ -1018,8 +1018,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(pageNumber);
     await tester.pumpAndSettle();
-    final narration = find.text('이 쪽 낭독');
-    expect(narration.hitTestable(), findsOneWidget);
+    expect(find.text('이 쪽 낭독'), findsNothing);
     final bind = find.text('책에 넣기');
     await tester.ensureVisible(bind);
     await tester.tap(bind);

@@ -3149,23 +3149,25 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                                   }
                                 }
                               }, keepParent: fromCafe),
-                          onReadAloud: () {
-                            if (route.isCurrent != true ||
-                                c != owner ||
-                                _accountLocked ||
-                                !_canLeaveInput()) {
-                              return;
-                            }
-                            showReadAloud(
-                              context,
-                              library: owner.library,
-                              book: book,
-                              page: page,
-                              color: panelPaperColor(
-                                paperColors[style.paperIndex],
-                              ),
-                            );
-                          },
+                          onReadAloud: readAloudEnabled
+                              ? () {
+                                  if (route.isCurrent != true ||
+                                      c != owner ||
+                                      _accountLocked ||
+                                      !_canLeaveInput()) {
+                                    return;
+                                  }
+                                  showReadAloud(
+                                    context,
+                                    library: owner.library,
+                                    book: book,
+                                    page: page,
+                                    color: panelPaperColor(
+                                      paperColors[style.paperIndex],
+                                    ),
+                                  );
+                                }
+                              : null,
                           onBind: fromCafe
                               ? null
                               : () {

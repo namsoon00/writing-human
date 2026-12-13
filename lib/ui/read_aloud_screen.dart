@@ -11,6 +11,10 @@ import '../data/model.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
 
+const readAloudEnabled = bool.fromEnvironment(
+  'WRITING_HUMAN_ENABLE_READ_ALOUD',
+);
+
 Future<void> showReadAloud(
   BuildContext context, {
   required Library library,

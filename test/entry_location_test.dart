@@ -173,7 +173,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('open-book-contents')));
       await tester.pumpAndSettle();
-      expect(find.text('책 낭독').hitTestable(), findsOneWidget);
+      expect(find.text('책 낭독'), findsNothing);
       await tester.tap(find.text('책 꾸미기'));
       await tester.pumpAndSettle();
       expect(find.byType(BookAppearance), findsOneWidget);

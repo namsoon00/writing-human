@@ -368,7 +368,7 @@ class PaperHeaderRow extends StatelessWidget {
   );
 }
 
-/// The same quiet paper surface can sit over a page or a café scene.
+/// The shared paper surface for controls over a café scene.
 class PaperMenuSurface extends StatelessWidget {
   const PaperMenuSurface({super.key, required this.color, required this.child});
 
@@ -390,13 +390,11 @@ class PaperMenuGroup extends StatelessWidget {
   const PaperMenuGroup({
     super.key,
     required this.children,
-    this.color = paper,
-    this.fillWidth = false,
+    required this.color,
   });
 
   final List<Widget> children;
   final Color color;
-  final bool fillWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -415,12 +413,7 @@ class PaperMenuGroup extends StatelessWidget {
           style: TextButtonTheme.of(context).style?.merge(buttons) ?? buttons,
         ),
         child: Row(
-          mainAxisSize: fillWidth ? MainAxisSize.max : MainAxisSize.min,
-          mainAxisAlignment: !fillWidth
-              ? MainAxisAlignment.start
-              : children.length == 1
-              ? MainAxisAlignment.end
-              : MainAxisAlignment.spaceBetween,
+          mainAxisSize: MainAxisSize.min,
           children: [
             for (final (index, child) in children.indexed) ...[
               if (index > 0)

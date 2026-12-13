@@ -26,6 +26,8 @@ import 'package:writing_human/ui/catalog_full_work_page.dart';
 import 'package:writing_human/ui/pages_sheet.dart';
 import 'package:writing_human/ui/page_turn.dart';
 import 'package:writing_human/ui/paper.dart';
+import 'package:writing_human/ui/paper_panel.dart'
+    show PaperLayout, PaperMenuSurface;
 import 'package:writing_human/ui/paper_swipe.dart';
 import 'package:writing_human/ui/writing_pen.dart';
 import 'package:writing_human/ui/work_illustration.dart';
@@ -284,6 +286,62 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
+
+  testWidgets('A seated cafe menu keeps both actions together and usable', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 672);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    CafeSeat? openedFrom;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CafeScreen(
+          books: const [],
+          initialSeat: CafeSeat.quiet,
+          onSavedOriginals: (seat, _) async {
+            openedFrom = seat;
+          },
+          onWrite: (_, _) async => true,
+          onLeave: () {},
+          onRetry: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final header = find.ancestor(
+      of: find.text('필사 카페'),
+      matching: find.byType(PaperMenuSurface),
+    );
+    final group = find.byKey(const ValueKey('cafe-seat-quick-actions'));
+    final saved = find.descendant(of: group, matching: find.text('담아 둔 원문'));
+    final stand = find.descendant(of: group, matching: find.text('일어나기'));
+    expect(tester.getRect(group).left, tester.getRect(header).left);
+    expect(
+      tester.getRect(group).top - tester.getRect(header).bottom,
+      PaperLayout.actionGap,
+    );
+    expect(tester.getCenter(saved).dy, tester.getCenter(stand).dy);
+    for (final key in ['cafe-saved-originals', 'cafe-stand']) {
+      final target = tester.getSize(find.byKey(ValueKey(key)));
+      expect(target.width, greaterThanOrEqualTo(PaperLayout.minTarget));
+      expect(target.height, greaterThanOrEqualTo(PaperLayout.minTarget));
+    }
+    await tester.tap(saved);
+    await tester.pumpAndSettle();
+    expect(openedFrom, CafeSeat.quiet);
+    await tester.tap(stand);
+    await tester.pumpAndSettle();
+    expect(group, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   setUp(() {
     final dispatcher =

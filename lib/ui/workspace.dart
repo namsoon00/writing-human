@@ -3842,7 +3842,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               else
                 WritingHeader(
                   ribbon: style.bookDetails.ribbon,
-                  menuColor: panelMenuColor(paperColors[style.paperIndex]),
                   bookmarked: book != null && record != null,
                   useDevelopmentTypeface:
                       c.library.style.useDevelopmentTypeface,

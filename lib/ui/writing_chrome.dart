@@ -1,7 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'paper.dart';
-import 'paper_panel.dart' show PaperMenuSurface;
 import 'paper_swipe.dart';
 import 'paper_tool.dart';
 import 'book_details.dart';
@@ -24,7 +23,6 @@ class WritingHeader extends StatelessWidget {
     this.useDevelopmentTypeface = true,
     this.bookmarked = false,
     this.ribbon = const BookDetailChoice(),
-    this.menuColor = paper,
   });
   final VoidCallback onCollection;
   final VoidCallback? onAdd, onContents;
@@ -32,7 +30,6 @@ class WritingHeader extends StatelessWidget {
   final bool compact, editing, useDevelopmentTypeface;
   final bool bookmarked, loosePage;
   final BookDetailChoice ribbon;
-  final Color menuColor;
 
   @override
   Widget build(BuildContext context) {
@@ -61,16 +58,6 @@ class WritingHeader extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          Positioned.fill(
-            left: 10,
-            right: 10,
-            top: compact ? 10 : 25,
-            bottom: compact ? 10 : 25,
-            child: PaperMenuSurface(
-              color: menuColor,
-              child: const SizedBox.expand(),
-            ),
-          ),
           if (bookmarked)
             Positioned(
               right: 64,

@@ -28,6 +28,8 @@ import '../source/cafe_recommended_books.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
 
+const _seatMenuPaper = Color(0xeefaf5eb);
+
 /// A private, eye-height 3D room connected to the existing writing editor.
 class CafeScreen extends StatefulWidget {
   const CafeScreen({
@@ -2932,7 +2934,6 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
             onPressed: opening || roomLoading || roomSaving
                 ? null
                 : () => widget.onSavedOriginals!(view.seat!, bookId),
-            style: compactDesk ? null : _sceneActionStyle,
             child: const Text('담아 둔 원문', textAlign: TextAlign.center),
           )
         : null;
@@ -3074,7 +3075,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                           )
                         else ...[
                           PaperMenuSurface(
-                            color: const Color(0xeefaf5eb),
+                            color: _seatMenuPaper,
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 6,
@@ -3148,19 +3149,25 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                           ),
                           if (!editing &&
                               !view.travelling &&
-                              (savedOriginals != null || showStand))
-                            PaperActionBar(
+                              (savedOriginals != null || showStand)) ...[
+                            const SizedBox(height: PaperLayout.actionGap),
+                            PaperMenuGroup(
+                              key: const ValueKey('cafe-seat-quick-actions'),
+                              color: _seatMenuPaper,
                               children: [
                                 ?savedOriginals,
                                 if (showStand)
                                   TextButton(
                                     key: const ValueKey('cafe-stand'),
                                     onPressed: opening ? null : _standUp,
-                                    style: _sceneActionStyle,
-                                    child: const Text('일어나기'),
+                                    child: const Text(
+                                      '일어나기',
+                                      textAlign: TextAlign.center,
+                                    ),
                                   ),
                               ],
                             ),
+                          ],
                         ],
                         if (!editing &&
                             ((!compactDesk && showIntro && view.seat == null) ||
@@ -3426,8 +3433,6 @@ class _CafeDeskHeader extends StatelessWidget {
   final Widget? savedOriginals, openShelf;
   final Widget chooseNotebook;
 
-  static const _paper = Color(0xeefaf5eb);
-
   @override
   Widget build(BuildContext context) => TextButtonTheme(
     data: TextButtonThemeData(
@@ -3443,7 +3448,7 @@ class _CafeDeskHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         PaperMenuSurface(
-          color: _paper,
+          color: _seatMenuPaper,
           child: PaperHeaderRow(
             actionExtent: 2 * PaperLayout.minTarget,
             children: [
@@ -3478,7 +3483,7 @@ class _CafeDeskHeader extends StatelessWidget {
         const SizedBox(height: PaperLayout.actionGap),
         PaperMenuGroup(
           key: const ValueKey('cafe-desk-quick-actions'),
-          color: _paper,
+          color: _seatMenuPaper,
           children: [?savedOriginals, chooseNotebook, ?openShelf],
         ),
       ],

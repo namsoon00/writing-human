@@ -1074,6 +1074,15 @@ void main() {
     expect(afterContinuation.records, hasLength(2));
     expect(afterContinuation.pages, hasLength(2));
 
+    // A phone keeps the typing header until the keyboard is dismissed.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('키보드 내리기'));
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    expect(selected.focusNode!.hasFocus, isFalse);
+
     final picker = find.byKey(const ValueKey('cafe-focus-choose-notebook'));
     await tester.tap(picker);
     await tester.pumpAndSettle();

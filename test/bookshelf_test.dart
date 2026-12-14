@@ -664,7 +664,8 @@ void main() {
         expect(find.byKey(const ValueKey('full-work-page')), findsOneWidget);
 
         await revealReaderControls(tester);
-        await tester.tap(find.byTooltip('목차').hitTestable());
+        await openReaderTools(tester);
+        await tester.tap(find.widgetWithText(ListTile, '목차').hitTestable());
         await tester.pumpAndSettle();
         expect(find.text(chapters.last.title).hitTestable(), findsOneWidget);
         await tester.tap(find.text(chapters.last.title).hitTestable());

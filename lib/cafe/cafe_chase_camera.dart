@@ -315,8 +315,12 @@ CafeCamera cafeChaseCamera(
       distance = boom(direction);
     }
     final eye = focus - direction * distance;
-    final lift = world.courtyard ? 0.0 : 1 - CafeBody.ease(distance / .74);
-    final position = CafePoint(eye.x, eye.y + (2.59 - eye.y) * lift, eye.z);
+    final overhead = world.courtyard ? 0.0 : 1 - CafeBody.ease(distance / .74);
+    final headClearance =
+        math.max(0.0, 1.89 - eye.y) *
+        (1 - CafeBody.ease((distance - 1.10) / .52));
+    final lift = math.max(headClearance, (2.59 - eye.y) * overhead);
+    final position = CafePoint(eye.x, eye.y + lift, eye.z);
     final horizontal = math.cos(pitch) * distance;
     return CafeCamera(
       position: position,

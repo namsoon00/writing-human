@@ -53,6 +53,19 @@ void main() {
         expect(book.editionLabel, matches(r'^(한국어|영어|독일어) (원문|(?:자동 )?번역)$'));
       }
       expect(clothColors, hasLength(3));
+      final personalSpines = world.faces.where(
+        (face) =>
+            face.target == CafeTarget.bookshelf &&
+            face.surface == CafeSurface.cord,
+      );
+      expect(
+        personalSpines.map((face) => face.materialTint).toSet(),
+        hasLength(5),
+      );
+      expect(
+        personalSpines.every((face) => face.materialTint == face.color),
+        isTrue,
+      );
     },
   );
 

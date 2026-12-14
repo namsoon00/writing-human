@@ -253,6 +253,8 @@ extension _CafeInterior on CafeWorld {
         if (index == 1 && book >= 4 && book <= 6) continue;
         final x = center - .65 + .133 * book;
         final height = .23 + .026 * ((book + index * 2) % 4);
+        final cloth = spineColors[(book + index * 2) % spineColors.length];
+        final spineStart = faces.length;
         box(
           x,
           y + .025 + height / 2,
@@ -260,9 +262,12 @@ extension _CafeInterior on CafeWorld {
           .085 + .008 * (book % 3),
           height,
           .217,
-          spineColors[(book + index * 2) % spineColors.length],
+          cloth,
           surface: CafeSurface.cord,
         );
+        for (final face in faces.skip(spineStart)) {
+          face.materialTint = cloth;
+        }
       }
       if (index == 1) {
         _turned(

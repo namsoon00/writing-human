@@ -1513,6 +1513,73 @@ void main() {
     },
   );
 
+  testWidgets('The visible contents button jumps to a typed chapter page', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final source = Uri.https('example.org', '/chapter-page-jump');
+    final bookmarks = _Bookmarks();
+    final work = CatalogFullWork(
+      '판본',
+      source,
+      () async => [
+        FullWorkChapter(
+          '긴 장',
+          List.generate(48, (i) => '${i + 1}번째 문단. 창가에서 읽는 문장이 이어집니다.'),
+        ),
+      ],
+    );
+    Widget reader() => MaterialApp(
+      home: CatalogFullWorkPage(
+        title: '읽을 책',
+        author: '작가',
+        work: work,
+        bookmarks: bookmarks,
+      ),
+    );
+    final number = find.byKey(const ValueKey('full-work-page-number'));
+    final contentsButton = find.byTooltip('목차');
+    final input = find.byKey(const ValueKey('catalog-page-jump'));
+    final go = find.widgetWithText(TextButton, '이동');
+
+    await tester.pumpWidget(reader());
+    await tester.pumpAndSettle();
+    expect(find.text('목차').hitTestable(), findsOneWidget);
+    await tester.tap(contentsButton);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(input, '999');
+    await tester.tap(go);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('까지 입력해 주세요.'), findsOneWidget);
+    expect(bookmarks.data, isEmpty);
+
+    await tester.enterText(input, '3');
+    await tester.testTextInput.receiveAction(TextInputAction.go);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(number).data, startsWith('3 /'));
+    final anchor = bookmarks.data[source]!;
+    expect(anchor.offset, greaterThan(0));
+
+    await tester.tap(contentsButton);
+    await tester.pumpAndSettle();
+    await tester.enterText(input, '2');
+    await tester.tap(find.byTooltip('읽을 책'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(number).data, startsWith('3 /'));
+    expect(bookmarks.data[source], anchor);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(reader());
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(number).data, startsWith('3 /'));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('An oversized line scrolls within the chapter', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 340);

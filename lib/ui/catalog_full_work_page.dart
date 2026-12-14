@@ -690,24 +690,35 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
 
   Widget _pageNumber(
     List<FullWorkChapter> chapters,
-    int index,
-    int total, {
+    CatalogReadingLayout layout,
+    int index, {
     bool showChapter = false,
   }) {
     final chapter = chapters[_chapter].title;
-    final number = Text(
-      '${index + 1} / $total쪽',
-      key: const ValueKey('full-work-page-number'),
-      semanticsLabel: '목차 · $chapter, ${index + 1}쪽, 모두 $total쪽',
-      textAlign: TextAlign.center,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
+    final total = layout.pages.length;
+    final number = Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 6,
+      children: [
+        const ExcludeSemantics(child: Text('목차')),
+        Text(
+          '${index + 1} / $total쪽',
+          key: const ValueKey('full-work-page-number'),
+          semanticsLabel: '목차 · $chapter, ${index + 1}쪽, 모두 $total쪽',
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
     );
     return Tooltip(
       message: '목차',
       excludeFromSemantics: true,
       child: TextButton(
-        onPressed: _saving ? null : () => _showContents(chapters, index, total),
+        onPressed: _saving
+            ? null
+            : () => _showContents(chapters, layout, index),
         style: TextButton.styleFrom(
           minimumSize: const Size.square(PaperLayout.minTarget),
           padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -757,7 +768,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
             ),
             Expanded(
               child: !_canUnderline
-                  ? _pageNumber(chapters, index, total)
+                  ? _pageNumber(chapters, layout, index)
                   : selected == null
                   ? Row(
                       children: [
@@ -765,7 +776,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                           flex: 2,
                           child: switch (_statusMessage) {
                             final message? => _readingNotice(message),
-                            null => _pageNumber(chapters, index, total),
+                            null => _pageNumber(chapters, layout, index),
                           },
                         ),
                         Expanded(
@@ -934,37 +945,121 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
 
   Future<void> _showContents(
     List<FullWorkChapter> chapters,
+    CatalogReadingLayout layout,
     int pageIndex,
-    int pageCount,
   ) async {
-    final selected = await Navigator.of(context).push<int>(
-      paperPanelRoute(
-        (context) => PaperPanel(
-          header: PaperPanelHeader(
-            '목차',
-            backLabel: widget.title,
-            allowWritingReturn: false,
-          ),
-          child: ListView.builder(
-            key: const ValueKey('full-work-chapters'),
-            padding: const EdgeInsets.symmetric(
-              horizontal: PaperLayout.pageGutter,
+    final currentChapter = _chapter;
+    final pageCount = layout.pages.length;
+    String pageInput = '';
+    String? pageError;
+
+    final destination = await Navigator.of(context)
+        .push<({int chapter, int offset})>(
+          paperPanelRoute(
+            (context) => PaperPanel(
+              header: PaperPanelHeader(
+                '목차',
+                backLabel: widget.title,
+                allowWritingReturn: false,
+              ),
+              child: ListView.builder(
+                key: const ValueKey('full-work-chapters'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: PaperLayout.pageGutter,
+                ),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                itemCount: chapters.length + 1,
+                itemBuilder: (context, row) {
+                  if (row == 0) {
+                    return StatefulBuilder(
+                      builder: (context, updateForm) {
+                        void goToPage() {
+                          final number = int.tryParse(pageInput);
+                          if (number == null ||
+                              number < 1 ||
+                              number > pageCount) {
+                            updateForm(() {
+                              pageError = pageCount == 1
+                                  ? '1쪽을 입력해 주세요.'
+                                  : '1부터 $pageCount까지 입력해 주세요.';
+                            });
+                            return;
+                          }
+                          FocusScope.of(context).unfocus();
+                          Navigator.of(context).pop((
+                            chapter: currentChapter,
+                            offset: layout.pages[number - 1].start,
+                          ));
+                        }
+
+                        return Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('이 장에서 쪽 이동'),
+                              const SizedBox(height: 8),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: TextFormField(
+                                      key: const ValueKey('catalog-page-jump'),
+                                      initialValue: pageInput,
+                                      keyboardType: TextInputType.number,
+                                      textInputAction: TextInputAction.go,
+                                      inputFormatters: [
+                                        FilteringTextInputFormatter.digitsOnly,
+                                      ],
+                                      decoration: InputDecoration(
+                                        labelText: '쪽 번호',
+                                        hintText: pageCount == 1
+                                            ? '1쪽'
+                                            : '1–$pageCount쪽',
+                                        errorText: pageError,
+                                      ),
+                                      onChanged: (text) {
+                                        pageInput = text;
+                                        if (pageError != null) {
+                                          updateForm(() => pageError = null);
+                                        }
+                                      },
+                                      onFieldSubmitted: (_) => goToPage(),
+                                    ),
+                                  ),
+                                  const SizedBox(width: PaperLayout.actionGap),
+                                  TextButton(
+                                    onPressed: goToPage,
+                                    child: const Text('이동'),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    );
+                  }
+                  final index = row - 1;
+                  final isCurrent = index == currentChapter;
+                  return ListTile(
+                    selected: isCurrent,
+                    title: Text(chapters[index].title),
+                    subtitle: isCurrent
+                        ? Text('${pageIndex + 1} / $pageCount쪽')
+                        : null,
+                    onTap: () => Navigator.of(
+                      context,
+                    ).pop(isCurrent ? null : (chapter: index, offset: 0)),
+                  );
+                },
+              ),
             ),
-            itemCount: chapters.length,
-            itemBuilder: (context, index) => ListTile(
-              selected: _chapter == index,
-              title: Text(chapters[index].title),
-              subtitle: _chapter == index
-                  ? Text('${pageIndex + 1} / $pageCount쪽')
-                  : null,
-              onTap: () => Navigator.of(context).pop(index),
-            ),
           ),
-        ),
-      ),
-    );
-    if (mounted && selected != null && selected != _chapter) {
-      _jump(selected, 0);
+        );
+    if (mounted && destination != null) {
+      _jump(destination.chapter, destination.offset);
     }
   }
 
@@ -1018,7 +1113,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
 
   Future<void> _changeShelf({
     required bool saved,
-    BuildContext? toolsContext,
+    required BuildContext toolsContext,
   }) async {
     final shelf = widget.shelf;
     if (shelf == null || _savingShelf || _saving || shelf.owner.saving) return;
@@ -1030,67 +1125,38 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     if (!mounted) return;
     setState(() => _savingShelf = false);
     if (success &&
-        toolsContext != null &&
         toolsContext.mounted &&
         ModalRoute.isCurrentOf(toolsContext) == true) {
       Navigator.of(toolsContext).pop();
     }
-    if (!success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('책장에 저장하지 못했어요. 다시 눌러 주세요.')),
-      );
-    }
+    _notify(
+      success
+          ? (saved ? '책장에 꽂았어요.' : '책장에서 뺐어요.')
+          : '책장에 저장하지 못했어요. 다시 눌러 주세요.',
+    );
   }
 
-  Widget _shelfControl({BuildContext? toolsContext}) {
+  Widget _shelfControl(BuildContext toolsContext) {
     final shelf = widget.shelf!;
     return ListenableBuilder(
       listenable: shelf.owner,
       builder: (_, _) {
         final onShelf = _onShelf;
         final enabled = !_saving && !shelf.owner.saving;
-        final action = onShelf ? '책장에서 빼기' : '책장에 꽂기';
-        final icon = onShelf ? Icons.bookmark : Icons.bookmark_border;
-        if (toolsContext != null) {
-          return Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              onPressed: enabled
-                  ? () => _changeShelf(
-                      saved: !onShelf,
-                      toolsContext: toolsContext,
-                    )
-                  : null,
-              icon: Icon(icon, size: 19),
-              label: Text(action),
-            ),
-          );
-        }
         return Align(
-          alignment: AlignmentDirectional.centerEnd,
-          child: onShelf
-              ? SizedBox(
-                  height: PaperLayout.minTarget,
-                  child: Align(
-                    widthFactor: 1,
-                    child: Semantics(
-                      liveRegion: true,
-                      child: const Text(
-                        '책장에 꽂은 책',
-                        style: TextStyle(color: muted),
-                      ),
-                    ),
-                  ),
-                )
-              : TextButton.icon(
-                  key: const ValueKey('catalog-shelf-pin'),
-                  onPressed: enabled ? () => _changeShelf(saved: true) : null,
-                  icon: Icon(icon, size: 19),
-                  label: const Text('책장에 꽂기'),
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(0, PaperLayout.minTarget),
-                  ),
-                ),
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            key: onShelf ? null : const ValueKey('catalog-shelf-pin'),
+            onPressed: enabled
+                ? () =>
+                      _changeShelf(saved: !onShelf, toolsContext: toolsContext)
+                : null,
+            icon: Icon(
+              onShelf ? Icons.bookmark : Icons.bookmark_border,
+              size: 19,
+            ),
+            label: Text(onShelf ? '책장에서 빼기' : '책장에 꽂기'),
+          ),
         );
       },
     );
@@ -1120,7 +1186,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
               ),
               children: [
                 if (widget.shelf != null) ...[
-                  _shelfControl(toolsContext: context),
+                  _shelfControl(context),
                   const Divider(),
                 ],
                 const Text('글자 크기'),
@@ -1203,14 +1269,6 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     ],
   );
 
-  Widget _readingTop([String? chapterTitle]) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _readingHeader(chapterTitle),
-      if (widget.shelf != null) _shelfControl(),
-    ],
-  );
-
   Widget _reader(List<FullWorkChapter> chapters) {
     final chapter = chapters[_chapter];
     final theme = Theme.of(context).textTheme;
@@ -1234,7 +1292,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                 maintainState: true,
                 maintainAnimation: true,
                 maintainSize: true,
-                child: _readingTop(
+                child: _readingHeader(
                   chapter.title == widget.title ? widget.author : chapter.title,
                 ),
               ),
@@ -1397,8 +1455,8 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                     child: Center(
                       child: _pageNumber(
                         chapters,
+                        layout,
                         index,
-                        layout.pages.length,
                         showChapter: true,
                       ),
                     ),
@@ -1478,7 +1536,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
         }
         return Column(
           children: [
-            _readingTop(),
+            _readingHeader(),
             Expanded(
               child: loading
                   ? const Center(child: CircularProgressIndicator())

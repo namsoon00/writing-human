@@ -107,9 +107,12 @@ void main() {
       '도시 높은 곳',
     );
     await revealReaderControls(tester);
+    expect(find.byKey(const ValueKey('catalog-shelf-pin')), findsNothing);
+    await openReaderTools(tester);
     await tester.tap(find.byKey(const ValueKey('catalog-shelf-pin')));
     await tester.pumpAndSettle();
-    expect(find.text('책장에 꽂은 책'), findsOneWidget);
+    expect(find.byKey(const ValueKey('full-work-page')), findsOneWidget);
+    expect(find.text('책장에 꽂았어요.'), findsOneWidget);
     expect(store.data.sourceBooks.single.key, 'world-happy-prince');
     expect(store.data.books.single.id, 'b');
 
@@ -195,10 +198,7 @@ void main() {
       }
     });
     await tester.pumpAndSettle();
-    expect(
-      find.byKey(const ValueKey('catalog-shelf-pin')).hitTestable(),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('full-work-page')), findsOneWidget);
     await tester.tap(find.byTooltip('책장').hitTestable());
     await tester.pumpAndSettle();
     expect(source, findsNothing);

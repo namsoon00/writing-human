@@ -580,6 +580,8 @@ void main() {
     );
     await _waitForRecommendedBook(tester);
     await _revealFullWorkTools(tester);
+    await tester.tap(find.byTooltip('읽기 도구').hitTestable());
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('catalog-shelf-pin')));
     await tester.pumpAndSettle();
     final pinned = await store.load();

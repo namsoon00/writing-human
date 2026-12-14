@@ -1626,7 +1626,9 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
                               !_savingPhoto && !_composing && !_changingDraft,
                           onPressed: _close,
                           focusNode: _backFocus,
-                          label: _backToIntakeHome ? '원문 담기' : null,
+                          label: _backToIntakeHome
+                              ? (_pickingPhotoExcerpt ? '원문 담기로 돌아가기' : '원문 담기')
+                              : null,
                         ),
                       ),
                       Expanded(

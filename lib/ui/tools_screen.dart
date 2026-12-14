@@ -72,6 +72,10 @@ class _ToolsScreenState extends State<ToolsScreen> {
       final book = controller.library.books
           .where((b) => b.id == widget.bookId)
           .firstOrNull;
+      final VoidCallback? openAppearance =
+          book == null || controller.saveError != null
+          ? null
+          : () => showBookAppearance(context, controller, book.id);
       final effectiveStyle = controller.styleFor(book);
       final wash = effectiveStyle.bookDetails.pencil;
       final tool = wash.enabled ? _tool : PaperTool.writing;
@@ -95,28 +99,6 @@ class _ToolsScreenState extends State<ToolsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (book != null)
-              Material(
-                color: panelSelectedColor(panel),
-                shape: const Border(
-                  top: BorderSide(color: line),
-                  bottom: BorderSide(color: line),
-                ),
-                child: ListTile(
-                  key: const ValueKey('tools-book-appearance'),
-                  minTileHeight: PaperLayout.minTarget,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                  minLeadingWidth: 18,
-                  horizontalTitleGap: 10,
-                  textColor: brandInk,
-                  iconColor: brandInk,
-                  leading: const Icon(CupertinoIcons.book, size: 18),
-                  title: const Text('책 꾸미기', style: TextStyle(fontSize: 16)),
-                  trailing: const Icon(CupertinoIcons.chevron_right, size: 14),
-                  enabled: controller.saveError == null,
-                  onTap: () => showBookAppearance(context, controller, book.id),
-                ),
-              ),
             if (!wash.enabled)
               Align(
                 alignment: Alignment.centerLeft,
@@ -175,6 +157,29 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 (value) => controller.setStyle(style.copy(guides: value)),
               ),
             ],
+            if (book != null) const SizedBox(height: 12),
+            if (book != null)
+              Material(
+                color: panelSelectedColor(panel),
+                shape: const Border(
+                  top: BorderSide(color: line),
+                  bottom: BorderSide(color: line),
+                ),
+                child: ListTile(
+                  key: const ValueKey('tools-book-appearance'),
+                  minTileHeight: PaperLayout.minTarget,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                  minLeadingWidth: 18,
+                  horizontalTitleGap: 10,
+                  textColor: brandInk,
+                  iconColor: brandInk,
+                  leading: const Icon(CupertinoIcons.book, size: 18),
+                  title: const Text('책 꾸미기', style: TextStyle(fontSize: 16)),
+                  trailing: const Icon(CupertinoIcons.chevron_right, size: 14),
+                  enabled: openAppearance != null,
+                  onTap: openAppearance,
+                ),
+              ),
           ],
         ),
       );
@@ -188,6 +193,14 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 '쓰기 도구',
                 canClose: controller.saveError == null,
                 allowWritingReturn: false,
+                action: book == null
+                    ? null
+                    : (
+                        label: '책 꾸미기',
+                        icon: CupertinoIcons.book,
+                        onPressed: openAppearance,
+                        key: const ValueKey('tools-book-appearance-header'),
+                      ),
               ),
             ),
             Expanded(

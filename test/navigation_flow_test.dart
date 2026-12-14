@@ -253,7 +253,7 @@ void main() {
   );
 
   testWidgets(
-    'Book appearance from tools edits the current book and returns through tools to the same editor',
+    'Both book appearance actions open the current book and return through tools to the same editor',
     (tester) async {
       final store = await open(tester);
       final before = store.data.activePage!.toJson();
@@ -264,22 +264,64 @@ void main() {
       await tester.tap(find.text('쓰기 도구'));
       await tester.pumpAndSettle();
 
-      final link = find.byKey(const ValueKey('tools-book-appearance'));
-      final specimen = find.byKey(const ValueKey('tool-paper-specimen'));
-      expect(link.hitTestable(), findsOneWidget);
-      expect(tester.getSize(link).height, greaterThanOrEqualTo(48));
-      expect(
-        tester.getRect(link).top,
-        greaterThan(tester.getRect(specimen).bottom),
+      final header = find.byKey(const ValueKey('tools-book-appearance-header'));
+      final bottom = find.byKey(const ValueKey('tools-book-appearance'));
+      final title = find.descendant(
+        of: find.byType(ToolsScreen),
+        matching: find.text('쓰기 도구'),
       );
+      final guide = find.text('줄 가이드');
+      const sizes = [Size(390, 844), Size(320, 640)];
+      for (final size in sizes) {
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        final headerPoint = tester.getCenter(header);
+        expect(tester.getCenter(title).dx, closeTo(size.width / 2, 1));
+        expect(
+          tester.getCenter(header).dx,
+          greaterThan(tester.getCenter(title).dx),
+        );
+        expect(header.hitTestable(), findsOneWidget);
+        expect(tester.getSize(header).height, greaterThanOrEqualTo(48));
+
+        await tester.ensureVisible(bottom);
+        await tester.pumpAndSettle();
+        expect(tester.getCenter(header), headerPoint);
+        expect(bottom.hitTestable(), findsOneWidget);
+        expect(tester.getSize(bottom).height, greaterThanOrEqualTo(48));
+        expect(
+          tester.getTopLeft(bottom).dy,
+          greaterThan(tester.getBottomLeft(guide).dy),
+        );
+      }
+
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      expect(header.hitTestable(), findsOneWidget);
       expect(
-        tester.getRect(link).bottom,
-        lessThan(tester.getRect(find.text('잉크')).top),
+        tester.getTopLeft(header).dy,
+        greaterThan(tester.getBottomLeft(title).dy),
       );
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+      tester.view.physicalSize = sizes.first;
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(bottom);
+      await tester.tap(bottom);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<BookAppearance>(find.byType(BookAppearance)).book.id,
+        'a',
+      );
+      await tester.dragFrom(const Offset(5, 300), const Offset(220, 0));
+      await tester.pumpAndSettle();
+      expect(find.byType(BookAppearance), findsNothing);
+      expect(bottom.hitTestable(), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('choose-paper-tool-eraser')));
       await tester.pumpAndSettle();
-      await tester.tap(link);
+      await tester.tap(header);
       await tester.pumpAndSettle();
       final appearance = find.byType(BookAppearance);
       expect(tester.widget<BookAppearance>(appearance).book.id, 'a');
@@ -294,7 +336,7 @@ void main() {
       await tester.tap(find.byKey(backKey));
       await tester.pumpAndSettle();
       expect(find.byType(BookAppearance), findsNothing);
-      expect(link.hitTestable(), findsOneWidget);
+      expect(header.hitTestable(), findsOneWidget);
       expect(find.text('잉크'), findsNothing);
       await tester.dragFrom(const Offset(5, 300), const Offset(220, 0));
       await tester.pumpAndSettle();
@@ -327,6 +369,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ToolsScreen), findsOneWidget);
       expect(find.byKey(const ValueKey('tools-book-appearance')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('tools-book-appearance-header')),
+        findsNothing,
+      );
       expect(find.text('잉크').hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     },

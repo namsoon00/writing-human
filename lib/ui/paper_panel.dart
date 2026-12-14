@@ -65,6 +65,13 @@ class PaperPanel extends StatelessWidget {
   );
 }
 
+typedef PaperHeaderAction = ({
+  String label,
+  IconData icon,
+  VoidCallback? onPressed,
+  Key key,
+});
+
 class PaperPanelHeader extends StatelessWidget {
   const PaperPanelHeader(
     this.title, {
@@ -75,40 +82,54 @@ class PaperPanelHeader extends StatelessWidget {
     this.backLabel,
     this.onBack,
     this.allowWritingReturn = true,
-  });
+    this.action,
+  }) : assert(action == null || !allowWritingReturn);
   final String title;
   final String? subtitle;
   final bool canClose;
   final bool showBackButton, allowWritingReturn;
   final String? backLabel;
   final VoidCallback? onBack;
+  final PaperHeaderAction? action;
 
   @override
   Widget build(BuildContext context) {
     PaperNavigationScope.maybeOf(context)?.name(context, title);
+    final leading = showBackButton
+        ? PaperBackButton(
+            label: backLabel,
+            onPressed: onBack,
+            enabled: canClose,
+          )
+        : const SizedBox(width: PaperLayout.minTarget);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PaperHeaderRow(
-          compactActions: true,
-          children: [
-            if (showBackButton)
-              PaperBackButton(
-                label: backLabel,
-                onPressed: onBack,
-                enabled: canClose,
-              )
-            else
-              const SizedBox(width: PaperLayout.minTarget),
-            Expanded(
-              child: PaperPanelTitle(
-                title,
-                fontSize: PaperLayout.screenTitleSize,
+        if (action case final action?)
+          PaperTitledActionHeader(
+            title: title,
+            leading: leading,
+            actionLabel: action.label,
+            actionName: action.label,
+            actionIcon: action.icon,
+            actionKey: action.key,
+            onPressed: canClose ? action.onPressed : null,
+            inline: true,
+          )
+        else
+          PaperHeaderRow(
+            compactActions: true,
+            children: [
+              leading,
+              Expanded(
+                child: PaperPanelTitle(
+                  title,
+                  fontSize: PaperLayout.screenTitleSize,
+                ),
               ),
-            ),
-            if (allowWritingReturn) PaperWritingReturn(enabled: canClose),
-          ],
-        ),
+              if (allowWritingReturn) PaperWritingReturn(enabled: canClose),
+            ],
+          ),
         if (subtitle case final label?)
           Padding(
             padding: const EdgeInsets.symmetric(
@@ -176,6 +197,7 @@ class PaperTitledActionHeader extends StatelessWidget {
     required this.actionIcon,
     required this.onPressed,
     this.actionKey,
+    this.inline = false,
   });
 
   final String title, actionLabel, actionName;
@@ -183,6 +205,7 @@ class PaperTitledActionHeader extends StatelessWidget {
   final IconData actionIcon;
   final VoidCallback? onPressed;
   final Key? actionKey;
+  final bool inline;
 
   static const _iconSize = 14.0;
   static const _iconGap = 4.0;
@@ -206,16 +229,23 @@ class PaperTitledActionHeader extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: PaperLayout.headerInsets(context, top: 12),
-    child: LayoutBuilder(
+  Widget build(BuildContext context) {
+    final header = LayoutBuilder(
       builder: (context, constraints) {
-        final labelStyle = Theme.of(context).textTheme.labelLarge!;
+        final baseLabel = Theme.of(context).textTheme.labelLarge!;
+        final labelStyle = inline
+            ? baseLabel.copyWith(fontSize: 13)
+            : baseLabel;
+        final iconSize = inline ? 15.0 : _iconSize;
+        final iconGap = inline ? 8.0 : _iconGap;
+        final padding = inline
+            ? const EdgeInsets.symmetric(horizontal: 4)
+            : _padding;
         final actionWidth =
             (_textWidth(context, actionLabel, labelStyle) +
-                    _iconSize +
-                    _iconGap +
-                    _padding.horizontal)
+                    iconSize +
+                    iconGap +
+                    padding.horizontal)
                 .ceilToDouble()
                 .clamp(PaperLayout.minTarget, double.infinity);
         final compactTitle = PaperPanelTitle(
@@ -228,30 +258,45 @@ class PaperTitledActionHeader extends StatelessWidget {
             2 * actionWidth +
                 _textWidth(context, title, compactTitle._style) +
                 PaperLayout.actionGap;
+        final content = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(actionIcon, size: iconSize),
+            SizedBox(width: iconGap),
+            Flexible(child: Text(actionLabel, semanticsLabel: actionName)),
+          ],
+        );
+        final button = inline
+            ? TextButton(
+                key: actionKey,
+                onPressed: onPressed,
+                style: TextButton.styleFrom(
+                  textStyle: labelStyle,
+                  foregroundColor: brandInk,
+                  minimumSize: const Size.square(PaperLayout.minTarget),
+                  padding: padding,
+                  visualDensity: VisualDensity.standard,
+                ),
+                child: content,
+              )
+            : OutlinedButton(
+                key: actionKey,
+                onPressed: onPressed,
+                style: OutlinedButton.styleFrom(
+                  textStyle: labelStyle,
+                  foregroundColor: brandInk,
+                  backgroundColor: panelSelectedColor(paper),
+                  minimumSize: const Size(PaperLayout.minTarget, 34),
+                  padding: padding,
+                  visualDensity: VisualDensity.standard,
+                  tapTargetSize: MaterialTapTargetSize.padded,
+                ),
+                child: content,
+              );
         final action = Tooltip(
           message: actionName,
           excludeFromSemantics: true,
-          child: OutlinedButton(
-            key: actionKey,
-            onPressed: onPressed,
-            style: OutlinedButton.styleFrom(
-              textStyle: labelStyle,
-              foregroundColor: brandInk,
-              backgroundColor: panelSelectedColor(paper),
-              minimumSize: const Size(PaperLayout.minTarget, 34),
-              padding: _padding,
-              visualDensity: VisualDensity.standard,
-              tapTargetSize: MaterialTapTargetSize.padded,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(actionIcon, size: _iconSize),
-                const SizedBox(width: _iconGap),
-                Flexible(child: Text(actionLabel, semanticsLabel: actionName)),
-              ],
-            ),
-          ),
+          child: button,
         );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -277,8 +322,14 @@ class PaperTitledActionHeader extends StatelessWidget {
           ],
         );
       },
-    ),
-  );
+    );
+    return inline
+        ? header
+        : Padding(
+            padding: PaperLayout.headerInsets(context, top: 12),
+            child: header,
+          );
+  }
 }
 
 class PaperSettingsSaveNotice extends StatelessWidget {

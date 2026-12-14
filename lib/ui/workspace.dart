@@ -1626,9 +1626,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               !editorFocus.hasFocus &&
               _toolFor(style) == PaperTool.writing;
           final compact = MediaQuery.sizeOf(context).height < 520;
-          void turn(bool forward) => unawaited(_turnCafePage(route, forward));
-          bool isBlank(WritingPage target) =>
-              target.text.trim().isEmpty && !_hasOriginal(target);
+          void turn(bool forward) => _cafePageTurn.turnPage(forward);
           Widget neighbour(WritingPage target, int position) => _paperSurface(
             target,
             position,
@@ -1687,14 +1685,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   next: neighbour(next, index + 1),
                   previousDirect:
                       previous != null &&
-                      (isBlank(current) ||
-                          isBlank(previous) ||
-                          _needsDirectTurn(previous, from: current)),
-                  nextDirect:
-                      isBlank(current) ||
-                      isBlank(next) ||
-                      _needsDirectTurn(next, from: current),
-                  directIncoming: isBlank(current) || _needsDirectTurn(current),
+                      _needsDirectTurn(previous, from: current),
+                  nextDirect: _needsDirectTurn(next, from: current),
+                  directIncoming: _needsDirectTurn(current),
                   paperOutline: outline,
                   child: paper,
                 ),

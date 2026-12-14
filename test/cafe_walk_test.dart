@@ -25,8 +25,20 @@ void main() {
       expect(CafeLayout.shelfWall - CafeLayout.gardenWall, closeTo(5.6, .001));
       expect(CafeLayout.halfSpan * 2, 7.8);
       final desk = w.objects['desk.window.table']!.footprint!;
-      expect(desk.center.dx, inInclusiveRange(-2.35, -1.5));
-      expect(desk.center.dy.abs(), lessThan(1));
+      expect(desk.center.dx, closeTo(-1.86, .001));
+      expect(desk.center.dy, closeTo(.49, .001));
+      for (final id in [CafeWorld.readingChairId, CafeWorld.companionChairId]) {
+        final chair = w.objects[id]!.footprint!;
+        expect(chair.top - desk.bottom, greaterThan(.58));
+      }
+      expect(
+        w.clearSegment(
+          const CafePoint(-3.55, 1.62, 1.82),
+          const CafePoint(-.45, 1.62, 1.82),
+        ),
+        isTrue,
+        reason: 'The clear strip between the writing and lounge seats',
+      );
       expect(desk.height, closeTo(2.12, .001));
       expect(
         w.clearSegment(

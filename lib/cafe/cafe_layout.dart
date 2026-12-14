@@ -13,7 +13,7 @@ abstract final class CafeLayout {
   static const gardenAisle = -1.31;
   static const gardenAisleHalfWidth = .60;
   static const writingTableRadius = .38;
-  static const writingDeskOffset = CafePoint(1.86, 0, -1.16);
+  static const writingDeskOffset = CafePoint(2.08, 0, -1.41);
   static const gardenEntry = CafePoint(0, 1.62, 2.35);
   static const pond = CafePoint(-2.05, .095, 1.0);
   static const pondRadiusX = .86, pondRadiusZ = 1.12;

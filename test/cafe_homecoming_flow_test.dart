@@ -9,6 +9,7 @@ import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_space.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/cafe/cafe_world.dart';
+import 'package:writing_human/ui/cafe_focus_header.dart';
 import 'package:writing_human/ui/cafe_reading.dart';
 import 'package:writing_human/data/demo_store.dart';
 import 'package:writing_human/data/library_controller.dart';
@@ -770,6 +771,89 @@ void main() {
       expect(editor().text, composing.text);
     },
   );
+
+  testWidgets('Even blank cafe sheets turn over a fixed desk and footer', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures();
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final store = _CafeStore();
+    await store.room.save(const CafeSpace().withNotebook('notebook'));
+    await store.save(
+      const Library(
+        books: [Book(id: 'notebook', title: '카페 노트')],
+        records: [WritingRecord(id: 'notes', title: '기록', bookId: 'notebook')],
+        pages: [
+          WritingPage(id: 'first', recordId: 'notes', number: 1, text: '첫 기록'),
+          WritingPage(id: 'second', recordId: 'notes', number: 2),
+          WritingPage(id: 'third', recordId: 'notes', number: 3),
+        ],
+        activePageId: 'third',
+      ),
+    );
+    await tester.pumpWidget(WritingHumanApp(store: store));
+    await tester.pumpAndSettle();
+    await _desk(tester);
+    const foldKey = ValueKey('page-turn-fold');
+    final paper = find.byKey(const ValueKey('page-turn-live'));
+    final desk = find.byKey(_deskKey);
+    final footer = find.byType(CafeFocusFooter);
+    final deskRect = tester.getRect(desk);
+    final footerRect = tester.getRect(footer);
+    final leafRect = const CafeNotebookLeafClipper(bound: true, closeUp: false)
+        .getClip(tester.getSize(paper))
+        .getBounds()
+        .shift(tester.getTopLeft(paper))
+        .intersect(tester.getRect(paper));
+
+    Rect paintedFold() {
+      expect(tester.getRect(desk), deskRect);
+      expect(tester.getRect(footer), footerRect);
+      expect(tester.getRect(find.byKey(foldKey)), leafRect);
+      final clip = tester.widget<ClipRect>(paper).clipper! as PageRevealClipper;
+      return clip.getClip(tester.getSize(paper));
+    }
+
+    expect((await store.load()).activePageId, 'third');
+    await tester.tap(find.byTooltip('이전 쪽'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final early = paintedFold();
+    await tester.pump(const Duration(milliseconds: 55));
+    final later = paintedFold();
+    expect(later.width, lessThan(early.width));
+    expect(later.height, early.height);
+    expect(later.right, early.right);
+    await tester.pumpAndSettle();
+    expect(find.byKey(foldKey), findsNothing);
+    expect((await store.load()).activePageId, 'second');
+
+    final gesture = await tester.startGesture(const Offset(204, 300));
+    await gesture.moveBy(const Offset(-27, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(-132, 0));
+    await tester.pump();
+    paintedFold();
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect((await store.load()).activePageId, 'third');
+
+    await tester.tap(find.byTooltip('한 쪽 더'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 110));
+    paintedFold();
+    await tester.pumpAndSettle();
+    final saved = await store.load();
+    expect(saved.activePage!.number, 4);
+    expect(saved.activePage!.text, isEmpty);
+    expect(saved.activePage!.passages, isEmpty);
+    expect(saved.pages, hasLength(4));
+  });
 
   testWidgets('choose a notebook, read context, and keep writing in the cafe', (
     tester,

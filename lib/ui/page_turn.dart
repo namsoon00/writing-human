@@ -16,6 +16,7 @@ class PageTurnController {
   void end(double distance, double velocity) =>
       unawaited(_view?._finishDrag(distance, velocity));
   void cancel() => unawaited(_view?._finishDrag(0, 0, canceled: true));
+  void turnPage(bool forward) => unawaited(_view?._turnByButton(forward));
 }
 
 /// A drag peels the live paper over a read-only neighbour. Non-gesture jumps
@@ -215,6 +216,23 @@ class _PageTurnViewState extends State<PageTurnView>
         !(velocity.abs() >= 500 && !sameDirection) &&
         (dragProgress.value >= .32 ||
             (distance.abs() >= 36 && velocity.abs() >= 500));
+    await _finishTurn(commit: commit, version: version);
+  }
+
+  Future<void> _turnByButton(bool forward) async {
+    final neighbour = forward ? widget.next : widget.previous;
+    if (_dragging || _ending || widget.composing || neighbour == null) return;
+    setState(() {
+      _stopImage();
+      _resetDrag();
+      _dragForward = forward;
+      _preview = neighbour;
+      _directDrag = forward ? widget.nextDirect : widget.previousDirect;
+    });
+    await _finishTurn(commit: true, version: _gestureVersion);
+  }
+
+  Future<void> _finishTurn({required bool commit, required int version}) async {
     _ending = true;
     _returning = !commit;
     try {
@@ -380,16 +398,41 @@ class _PageTurnViewState extends State<PageTurnView>
                     ],
                   );
                 }
+                if (leaf != null) {
+                  return Stack(
+                    key: const ValueKey('page-turn-overlay'),
+                    fit: StackFit.expand,
+                    children: [
+                      ClipRect(
+                        clipper: PageRevealClipper(
+                          progress,
+                          forward,
+                          leaf: leaf,
+                        ),
+                        child: child,
+                      ),
+                      Positioned.fromRect(
+                        rect: leaf,
+                        child: CustomPaint(
+                          painter: _SheetEdge(
+                            progress,
+                            forward,
+                            paperColors[outgoingStyle!.paperIndex],
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                }
                 return CustomPaint(
                   key: const ValueKey('page-turn-overlay'),
                   foregroundPainter: _Fold(
                     progress,
                     forward,
                     paperColors[outgoingStyle!.paperIndex],
-                    leaf,
                   ),
                   child: ClipPath(
-                    clipper: _Peel(progress, forward, leaf: leaf),
+                    clipper: _Peel(progress, forward),
                     child: child,
                   ),
                 );
@@ -440,7 +483,7 @@ class _PageTurnViewState extends State<PageTurnView>
           ? widget.nextIsCover
           : widget.previousIsCover;
       final coverTurn = revealing && (widget.isCover || targetCover);
-      final corner = revealing && !coverTurn && _fromCorner;
+      final corner = revealing && !coverTurn && leaf == null && _fromCorner;
       final color = paperColors[widget.style.paperIndex];
       Widget clipped(Widget child, {required bool incoming}) {
         final key = ValueKey(incoming ? 'page-turn-reveal' : 'page-turn-live');
@@ -490,9 +533,9 @@ class _PageTurnViewState extends State<PageTurnView>
                     enabled: arriving || (coverTurn && board),
                     child: outline == null
                         ? child!
-                        : ClipPath(
+                        : ClipRect(
                             clipper: revealingSnapshot
-                                ? _Peel(
+                                ? PageRevealClipper(
                                     imageProgress,
                                     forward,
                                     leaf: leaf,
@@ -500,7 +543,7 @@ class _PageTurnViewState extends State<PageTurnView>
                                   )
                                 : null,
                             clipBehavior: revealingSnapshot
-                                ? Clip.antiAlias
+                                ? Clip.hardEdge
                                 : Clip.none,
                             child: child,
                           ),
@@ -542,7 +585,9 @@ class _PageTurnViewState extends State<PageTurnView>
                         rect: leaf ?? surfaceRect,
                         child: CustomPaint(
                           key: const ValueKey('page-turn-fold'),
-                          painter: corner
+                          painter: leaf != null
+                              ? _SheetEdge(progress, _dragForward, color)
+                              : corner
                               ? _CornerFold(progress, _dragForward, color)
                               : _DraggedFold(progress, _dragForward, color),
                         ),
@@ -675,6 +720,49 @@ class PageRevealClipper extends CustomClipper<Rect> {
       old.forward != forward ||
       old.incoming != incoming ||
       old.leaf != leaf;
+}
+
+/// A thin, straight fold gives a blank sheet a visible edge without shifting
+/// the desk, binding or projected paper outline.
+class _SheetEdge extends CustomPainter {
+  const _SheetEdge(this.progress, this.forward, this.color);
+  final double progress;
+  final bool forward;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final edge = size.width * (1 - progress);
+    final band = math.min(
+      edge,
+      math.min(18.0, size.width * .055) * (progress * 12).clamp(0.0, 1.0),
+    );
+    if (band <= .5) return;
+    final rect = Rect.fromLTWH(
+      forward ? edge - band : size.width - edge,
+      0,
+      band,
+      size.height,
+    );
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: forward ? Alignment.centerLeft : Alignment.centerRight,
+          end: forward ? Alignment.centerRight : Alignment.centerLeft,
+          colors: [
+            color.withValues(alpha: 0),
+            Color.lerp(color, Colors.white, .72)!,
+            Color.lerp(color, const Color(0xff6f5742), .32)!,
+          ],
+          stops: const [0, .76, 1],
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SheetEdge old) =>
+      old.progress != progress || old.forward != forward || old.color != color;
 }
 
 class _CornerGeometry {
@@ -908,44 +996,28 @@ Path _turnClip(Rect bounds, Path page, bool incoming) {
 }
 
 class _Peel extends CustomClipper<Path> {
-  _Peel(this.progress, this.forward, {this.leaf, this.incoming = false});
+  const _Peel(this.progress, this.forward);
   final double progress;
-  final bool forward, incoming;
-  final Rect? leaf;
+  final bool forward;
 
   @override
-  Path getClip(Size size) {
-    final bounds = leaf ?? (Offset.zero & size);
-    return _turnClip(
-      bounds,
-      _visiblePage(bounds.size, progress, forward),
-      incoming,
-    );
-  }
+  Path getClip(Size size) => _visiblePage(size, progress, forward);
 
   @override
   bool shouldReclip(_Peel old) =>
-      old.progress != progress ||
-      old.forward != forward ||
-      old.incoming != incoming ||
-      old.leaf != leaf;
+      old.progress != progress || old.forward != forward;
 }
 
 class _Fold extends CustomPainter {
-  _Fold(this.progress, this.forward, this.color, this.leaf);
+  const _Fold(this.progress, this.forward, this.color);
   final double progress;
   final bool forward;
   final Color color;
-  final Rect? leaf;
   @override
   void paint(Canvas canvas, Size size) {
     final wave = math.sin(progress * math.pi);
     if (wave < .01) return;
     canvas.save();
-    if (leaf case final bounds?) {
-      canvas.translate(bounds.left, bounds.top);
-      size = bounds.size;
-    }
     if (!forward) {
       canvas.translate(size.width, 0);
       canvas.scale(-1, 1);
@@ -999,8 +1071,5 @@ class _Fold extends CustomPainter {
 
   @override
   bool shouldRepaint(_Fold old) =>
-      old.progress != progress ||
-      old.forward != forward ||
-      old.color != color ||
-      old.leaf != leaf;
+      old.progress != progress || old.forward != forward || old.color != color;
 }

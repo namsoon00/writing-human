@@ -639,7 +639,7 @@ class CafeWorld {
     CafeSeat.shared => Rect.zero,
     CafeSeat.quiet => const Rect.fromLTWH(-2.40, -4.42, 1.4, .8),
     CafeSeat.windowMiddle => const Rect.fromLTWH(-4.12, -.98, .72, 1.36),
-    CafeSeat.windowRear => const Rect.fromLTWH(-4.12, -2.53, .72, 1.36),
+    CafeSeat.windowRear => const Rect.fromLTWH(-4.15, -2.36, .72, 1.02),
     CafeSeat.garden => const Rect.fromLTWH(2.68, .08, .9, 1.0),
   };
   Rect get walkBounds => courtyard
@@ -2033,6 +2033,7 @@ class CafeWorld {
         },
       );
     }
+    _singleWindowDesk();
     _readingCorner();
     _centralRoomLights();
     _compactWallFinishes();
@@ -2080,6 +2081,61 @@ class CafeWorld {
     _plant(-2.78, 3.59, itemId: windowFloorPlant, height: .59);
   }
 
+  void _singleWindowDesk() {
+    const seat = CafeSeat.windowRear;
+    const group = 'desk.windowRear';
+    final z = desk(seat).z;
+    _object(
+      group,
+      '${seat.label} 함께 옮기기',
+      CafeObjectKind.group,
+      CafePoint(-3.4, 0, z),
+      () {
+        _tableItem('$group.table', '${seat.label} 책상', seat, (support) {
+          _noteItem(
+            '$group.book',
+            '${seat.label} 노트',
+            -3.72,
+            .773,
+            z,
+            angle: math.pi / 2,
+            support: support,
+            blank: true,
+          );
+          _deskLamp('lamp.desk.windowRear', -4.02, z + .32, support);
+          _cupItem(
+            '$group.cup',
+            '${seat.label} 찻잔',
+            -3.88,
+            .767,
+            z - .32,
+            support: support,
+            radius: .049,
+          );
+          _pencilItem(
+            '$group.pen',
+            '${seat.label} 연필',
+            -3.71,
+            .767,
+            z + .29,
+            support: support,
+          );
+        });
+        _target = CafeTarget.windowRear;
+        _chairItem(
+          '$group.chair',
+          '${seat.label} 의자',
+          -3.0,
+          z,
+          angle: -math.pi / 2,
+          padded: true,
+          seat: seat,
+        );
+        _target = null;
+      },
+    );
+  }
+
   void _compactCabinet() {
     const z = -2.20;
     _target = CafeTarget.recommendations;
@@ -2110,6 +2166,7 @@ class CafeWorld {
             ][space.finish(id, fallback: recommended.cover)];
             final x = faceOut ? 3.83 : 3.91;
             final width = faceOut ? .34 : .25;
+            final coverStart = faces.length;
             box(
               x,
               y + .142,
@@ -2120,19 +2177,22 @@ class CafeWorld {
               color,
               surface: CafeSurface.cord,
             );
+            for (final face in faces.skip(coverStart)) {
+              face.materialTint = color;
+            }
             box(x, y + .267, bookZ, .055, .006, width - .021, cream);
             final label = CafeSignAtlas.bookLabel(
               cafeRecommendedBookIndex(row, i),
             ).deflate(2);
-            final halfWidth = faceOut ? .137 : .101;
+            final halfWidth = faceOut ? .115 : .085;
             final labelX = x - (faceOut ? .0435 : .033);
             faces.add(
               CafeFace(
                 [
-                  CafePoint(labelX, y + .113, bookZ - halfWidth),
-                  CafePoint(labelX, y + .113, bookZ + halfWidth),
-                  CafePoint(labelX, y + .217, bookZ + halfWidth),
-                  CafePoint(labelX, y + .217, bookZ - halfWidth),
+                  CafePoint(labelX, y + .137, bookZ - halfWidth),
+                  CafePoint(labelX, y + .137, bookZ + halfWidth),
+                  CafePoint(labelX, y + .213, bookZ + halfWidth),
+                  CafePoint(labelX, y + .213, bookZ - halfWidth),
                 ],
                 cream,
                 sign: true,
@@ -2173,21 +2233,17 @@ class CafeWorld {
       const CafePoint(3.86, 1.35, -1.76),
       () {
         box(3.86, 1.37, -1.76, .22, .028, .27, cream);
+        final cover = [
+          sage,
+          const Color(0xff815b4d),
+          const Color(0xff586674),
+        ][recommended.cover];
+        final coverStart = faces.length;
         for (final y in [1.35, 1.388]) {
-          box(
-            3.86,
-            y,
-            -1.76,
-            .24,
-            .008,
-            .29,
-            [
-              sage,
-              const Color(0xff815b4d),
-              const Color(0xff586674),
-            ][recommended.cover],
-            surface: CafeSurface.cord,
-          );
+          box(3.86, y, -1.76, .24, .008, .29, cover, surface: CafeSurface.cord);
+        }
+        for (final face in faces.skip(coverStart)) {
+          face.materialTint = cover;
         }
         box(3.86, 1.391, -1.76, .10, .002, .13, const Color(0xffc7aa6d));
       },

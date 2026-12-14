@@ -156,6 +156,7 @@ CafeCamera cafeChaseCamera(
   double hands = 0,
   CafeCamera? bench,
   bool deskTransfer = false,
+  double? bodyYaw,
 }) {
   final seated = CafeBody.seated(actor);
   final floor = CafeBody.meditation(actor);
@@ -183,6 +184,12 @@ CafeCamera cafeChaseCamera(
       hands * .85 +
       (deskTransfer ? 0 : seated * (1 - floor) * .42) +
       (math.pi - .63) * CafeBody.ease(floor);
+  // Keep a little room for a drag, while the walking figure and the path
+  // ahead stay in view even when its body turns away from the input heading.
+  final rear = bodyYaw != null && seated == 0 && hands == 0 && bench == null;
+  if (rear) {
+    yaw = bodyYaw + math.sin(yaw - bodyYaw) * .32;
+  }
   // Standing and walking share a higher view so stopping doesn't move
   // the camera. Settle into the closer framing when sitting or holding an item.
   final raiseGaze = CafeBody.ease(actor.pitch / .60);
@@ -199,6 +206,7 @@ CafeCamera cafeChaseCamera(
     yaw = bench.yaw + math.pi + .26 + turn.clamp(-.55, .55);
     pitch = (actor.pitch * .32 - .31).clamp(-.56, -.29);
   }
+  if (rear) pitch = math.min(-.43, pitch);
   final bounds = world.walkBounds.inflate(.11);
   final focus = world.inDoorway(rawFocus)
       ? rawFocus
@@ -297,11 +305,32 @@ CafeCamera cafeChaseCamera(
   }
 
   var distance = boom(direction);
+  if (rear) {
+    // Keep the boom behind the body even when backing up to a wall. Raise
+    // the eye inside the room as the horizontal clearance disappears.
+    final rise = .48 * (1 - CafeBody.ease((distance - .32) / .76));
+    if (rise > 0) {
+      pitch -= rise;
+      direction = CafeCamera(position: focus, yaw: yaw, pitch: pitch).forward;
+      distance = boom(direction);
+    }
+    final eye = focus - direction * distance;
+    final lift = world.courtyard ? 0.0 : 1 - CafeBody.ease(distance / .74);
+    final position = CafePoint(eye.x, eye.y + (2.59 - eye.y) * lift, eye.z);
+    final horizontal = math.cos(pitch) * distance;
+    return CafeCamera(
+      position: position,
+      yaw: yaw,
+      pitch: math.atan2(focus.y - position.y, math.max(.06, horizontal)),
+      lens: ((position - focus).length / 2.6).clamp(.10, 1.0),
+    );
+  }
   if (distance < .55) {
     // In a wall corner there isn't room even for a short boom. Slide around
     // the shoulder into free space, rather than placing the eye in the wall.
     var bestDistance = distance, bestYaw = yaw;
-    for (final turn in [.45, -.45, .9, -.9, 1.4, -1.4, 2.0, -2.0, math.pi]) {
+    const turns = [.45, -.45, .9, -.9, 1.4, -1.4, 2.0, -2.0, math.pi];
+    for (final turn in turns) {
       final candidate = CafeCamera(
         position: focus,
         yaw: yaw + turn,

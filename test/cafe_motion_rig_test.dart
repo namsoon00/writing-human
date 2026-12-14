@@ -440,43 +440,38 @@ void main() {
     },
   );
 
-  test(
-    'Both planted feet stay at their contacts through a double-support stop',
-    () {
-      for (final trailingRight in [false, true]) {
-        final c = CafeViewController();
-        addTearDown(c.dispose);
-        // Check both double-support intervals, just after each heel strike.
-        final cycle = trailingRight ? .53 : .03;
-        c.advanceCamera(
-          CafeCamera(
-            position:
-                c.camera.position +
-                CafePoint(0, 0, -cycle * CafeBody.gaitLength),
-          ),
-          dt: .2,
-          walking: true,
-        );
-        c.stopWalking(smooth: true);
-        final origin = c.camera.position;
-        final contacts = [
-          for (final side in [-1.0, 1.0]) c.avatar.skeleton.groundContact(side),
-        ];
-        for (final p in [.25, .5, .75, 1.0]) {
-          c.advanceSettle(p);
-          for (final (i, side) in [-1.0, 1.0].indexed) {
-            expect(
-              (c.avatar.skeleton.groundContact(side) - contacts[i]).length,
-              lessThan(.00001),
-            );
-          }
+  test('A moderate double-support stop keeps both feet at their contacts', () {
+    for (final trailingRight in [false, true]) {
+      final c = CafeViewController();
+      addTearDown(c.dispose);
+      // Check both heel strikes at a moderate gait. A wide split has its
+      // own recovery-step check below.
+      final cycle = trailingRight ? .53 : .03;
+      final distance = cycle * CafeBody.gaitLength;
+      c.advanceCamera(
+        CafeCamera(position: c.camera.position + CafePoint(0, 0, -distance)),
+        dt: math.max(.2, distance / .24),
+        walking: true,
+      );
+      c.stopWalking(smooth: true);
+      final origin = c.camera.position;
+      final contacts = [
+        for (final side in [-1.0, 1.0]) c.avatar.skeleton.groundContact(side),
+      ];
+      for (final p in [.25, .5, .75, 1.0]) {
+        c.advanceSettle(p);
+        for (final (i, side) in [-1.0, 1.0].indexed) {
+          expect(
+            (c.avatar.skeleton.groundContact(side) - contacts[i]).length,
+            lessThan(.00001),
+          );
         }
-        expect(c.avatar.stride, 0);
-        expect(c.camera.position, same(origin));
-        expect(c.settling, isFalse);
       }
-    },
-  );
+      expect(c.avatar.stride, 0);
+      expect(c.camera.position, same(origin));
+      expect(c.settling, isFalse);
+    }
+  });
 
   test('Repeated stops and resumed steps preserve both displayed feet', () {
     for (final progress in [.2, .46, .69, .9]) {
@@ -553,6 +548,28 @@ void main() {
     c.advanceSettle(1);
     expect(c.avatar.skeleton.steps.left.lift, 0);
     expect(c.avatar.skeleton.steps.right.lift, 0);
+  });
+
+  test('A wide last stride settles into a flat, closer standing stance', () {
+    const CafeStepPair stride = (
+      left: (x: -.073, z: -.14, lift: 0, pitch: 0, yaw: 0),
+      right: (x: .073, z: .14, lift: 0, pitch: 0, yaw: 0),
+    );
+    CafeStepPair at(double progress) => CafeAvatar(
+      eye: CafeCamera.entrance,
+      yaw: CafeCamera.entrance.yaw,
+      settleFrom: 1,
+      settleProgress: progress,
+      transitionSteps: stride,
+    ).skeleton.steps;
+    expect(at(0), stride);
+    expect(at(.7).left, stride.left);
+    expect(at(.84).right.lift, greaterThan(0));
+    final standing = at(1);
+    expect(standing.left, stride.left);
+    expect(standing.right.lift, 0);
+    expect(standing.right.pitch, 0);
+    expect(standing.right.z - standing.left.z, closeTo(.085, .0001));
   });
 
   test('Leaving a walking segment keeps its pose for the first frame', () {

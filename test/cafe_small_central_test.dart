@@ -78,6 +78,32 @@ void main() {
     }
   });
 
+  test(
+    'The camera stays above the back on a sideways walk and after release',
+    () {
+      final c = CafeViewController();
+      addTearDown(c.dispose);
+      c.updateCamera(const CafeCamera(position: CafePoint(-.50, 1.62, -1.26)));
+      for (var i = 0; i < 42; i++) {
+        c.freeStep(.014, 0, .025);
+        final front = c.actorCamera.forward;
+        final position = c.viewCamera.position - c.camera.position;
+        expect(position.x * front.x + position.z * front.z, lessThan(.04));
+        expect(c.viewCamera.pitch, lessThan(-.42));
+      }
+      expect(c.camera.position.x, closeTo(.088, .001));
+      c.stopWalking(smooth: true);
+      final still = c.viewCamera;
+      c.advanceSettle(1);
+      expect((c.viewCamera.position - still.position).length, lessThan(.16));
+      expect(c.viewCamera.pitch, lessThan(-.42));
+      c.lookAround(1.5, .43);
+      final offset = c.viewCamera.position - c.camera.position;
+      expect(offset.dot(c.actorCamera.forward), lessThan(.05));
+      expect(c.viewCamera.pitch, lessThan(-.42));
+    },
+  );
+
   test('Small A leaves the garden visible and keeps grounded short legs', () {
     final c = CafeViewController();
     addTearDown(c.dispose);

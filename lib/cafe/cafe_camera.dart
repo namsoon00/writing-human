@@ -64,12 +64,13 @@ class CafeCamera {
           yaw: (yaw - dx + math.pi) % (math.pi * 2) - math.pi,
           pitch: (pitch + dy).clamp(-.72, .65),
         );
-  CafeCamera moved(double sideways, double ahead) {
+  CafeCamera moved(double sideways, double ahead, {double? heading}) {
     if (!sideways.isFinite || !ahead.isFinite) return this;
+    final bearing = heading ?? yaw;
     final delta = CafePoint(
-      math.cos(yaw) * sideways + math.sin(yaw) * ahead,
+      math.cos(bearing) * sideways + math.sin(bearing) * ahead,
       0,
-      math.sin(yaw) * sideways - math.cos(yaw) * ahead,
+      math.sin(bearing) * sideways - math.cos(bearing) * ahead,
     );
     final p = position + delta;
     return CafeCamera(

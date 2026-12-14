@@ -261,27 +261,39 @@ class CafeSkeleton {
     );
     final previous = (side < 0 ? transition?.left : transition?.right) ?? pose;
     if (settling) {
-      final other = side < 0 ? transition?.right : transition?.left;
-      // The grounded sole rolls flat where it landed. Only an airborne
-      // foot completes its arc, coming down slightly ahead of its partner.
+      final other = (side < 0 ? transition?.right : transition?.left)!;
       final landing = previous.lift > .0001;
-      final p = CafeBody.ease(avatar.settleProgress / (landing ? .72 : 1));
-      if (p == 0) return previous;
+      final p = CafeBody.ease(avatar.settleProgress / (landing ? .54 : .66));
       final priorRoll = _rollTravel(previous.pitch);
       final angle = previous.pitch * (1 - p);
-      final nextZ = ((other?.z ?? 0) - .068).clamp(-.095, .065);
       final rollDelta = _rollTravel(angle) - priorRoll;
+      // Lower the swinging foot near the planted one. If braking left a
+      // pronounced split, take one short catch-up step with the trailing foot.
+      double flatZ(CafeStepPose foot, CafeStepPose partner) => foot.lift > .0001
+          ? (partner.z - .055).clamp(-.11, .09)
+          : foot.z +
+                (_rollTravel(0) - _rollTravel(foot.pitch)) * math.cos(foot.yaw);
+      final frontZ = flatZ(other, previous);
+      final endZ = flatZ(previous, other);
+      final wideStance = endZ - frontZ > .165;
+      final recovery = !wideStance
+          ? 0.0
+          : avatar.settleProgress == 1
+          ? 1.0
+          : CafeBody.ease((avatar.settleProgress - .66) / .34);
+      final liftArc =
+          .014 * math.pow(4 * recovery * (1 - recovery), 2).toDouble();
       return (
-        yaw: landing ? previous.yaw * (1 - p) : previous.yaw,
-        x:
-            previous.x +
+        yaw: previous.yaw * (1 - (landing ? p : recovery)),
+        x: landing
+            ? previous.x + (x - previous.x) * p
+            : previous.x - rollDelta * math.sin(previous.yaw),
+        z:
             (landing
-                ? (x - previous.x) * p
-                : -rollDelta * math.sin(previous.yaw)),
-        z: landing
-            ? previous.z + (nextZ - previous.z) * p
-            : previous.z + rollDelta * math.cos(previous.yaw),
-        lift: previous.lift * (1 - p),
+                ? previous.z + (endZ - previous.z) * p
+                : previous.z + rollDelta * math.cos(previous.yaw)) -
+            (wideStance ? (endZ - frontZ - .085) * recovery : 0),
+        lift: previous.lift * (1 - p) + liftArc,
         pitch: angle,
       );
     }

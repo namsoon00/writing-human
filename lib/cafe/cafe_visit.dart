@@ -4,11 +4,11 @@ enum CafeSeat {
   shared('독서 의자', '서가 곁에서 책을 펼쳐요.'),
   quiet('안쪽 자리', '책장 곁에서 차분히 써요.'),
   windowMiddle('가운데 창가', '정원 가까이 책을 펼쳐요.'),
-  windowRear('안쪽 창가', '조용한 창가에서 써요.'),
+  windowRear('오른쪽 창가', '조용한 창가에서 써요.'),
   garden('뜰의 책상', '나무와 연못 곁에서 천천히 써요.');
 
   CafeSeat get availableSeat => switch (this) {
-    quiet || windowMiddle || windowRear => window,
+    quiet || windowMiddle => window,
     _ => this,
   };
 
@@ -26,7 +26,7 @@ enum CafeTarget {
   stationery('필기구 고르기', '필기구 고르기'),
   brew('차 선반', '차 우리기'),
   windowMiddle('가운데 창가', '앉기'),
-  windowRear('안쪽 창가', '앉기'),
+  windowRear('오른쪽 창가', '앉기'),
   courtyard('고요한 뜰', '뜰로 걷기'),
   pond('금붕어 연못', '가까이 바라보기'),
   bench('뜰의 벤치', '잠시 쉬기'),

@@ -34,7 +34,7 @@ abstract final class CafeLayout {
     'cafe.cabinet' => const CafePoint(cabinetShift, 0, 0),
     'desk.window' => writingDeskOffset,
     'desk.windowMiddle' => const CafePoint(0, 0, -3.05),
-    'desk.windowRear' => const CafePoint(2.6, 0, 5.45),
+    'desk.windowRear' => const CafePoint(0, 0, -sideWindow + 1.85),
     _ => const CafePoint(0, 0, 0),
   };
 }

@@ -220,7 +220,7 @@ class _CafeSceneState extends State<CafeScene>
     keyboard.stop();
     keySpeed = 0;
     keyElapsed = 0;
-    if (widget.controller.walkSpeed > 0 && !widget.controller.travelling) {
+    if (widget.controller.steering && !widget.controller.travelling) {
       widget.controller.stopWalking(smooth: true);
     }
   }
@@ -240,7 +240,7 @@ class _CafeSceneState extends State<CafeScene>
       _stick.value = null;
       if (identical(controller, widget.controller) &&
           !controller.travelling &&
-          controller.walkSpeed > 0) {
+          controller.steering) {
         controller.stopWalking(smooth: true);
       }
     });
@@ -308,7 +308,7 @@ class _CafeSceneState extends State<CafeScene>
       );
     } else {
       keySpeed = 0;
-      if (widget.controller.walkSpeed > 0) {
+      if (widget.controller.steering) {
         widget.controller.stopWalking(smooth: true);
       }
     }

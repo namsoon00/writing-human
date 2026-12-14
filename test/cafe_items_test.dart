@@ -24,6 +24,7 @@ void main() {
       );
       expect(volumes, hasLength(17));
       final keys = <String>{};
+      final clothColors = <Color>{};
       for (final id in volumes) {
         final book = cafeRecommendedBookForObject(id)!;
         expect(keys.add(book.key), isTrue);
@@ -31,6 +32,15 @@ void main() {
             .facesForObject(id)
             .where((face) => face.part == 'recommended-book-title');
         expect(coverTitle, isNotEmpty);
+        final cloth = world
+            .facesForObject(id)
+            .where((face) => face.surface == CafeSurface.cord);
+        expect(cloth, isNotEmpty);
+        for (final face in cloth) {
+          expect(face.materialTint, face.color);
+          expect(face.materialTint, isNot(const Color(0xffffffff)));
+          clothColors.add(face.materialTint);
+        }
         expect(
           coverTitle
               .expand((face) => face.textureCoordinates!)
@@ -42,6 +52,7 @@ void main() {
         );
         expect(book.editionLabel, matches(r'^(한국어|영어|독일어) (원문|(?:자동 )?번역)$'));
       }
+      expect(clothColors, hasLength(3));
     },
   );
 

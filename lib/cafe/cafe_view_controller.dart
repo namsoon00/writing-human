@@ -216,7 +216,9 @@ class CafeViewController extends ChangeNotifier {
       settling ? settleFrom * (1 - CafeBody.ease(settleProgress)) : _gait;
   void advanceSettle(double p) {
     if (!settling || !p.isFinite) return;
+    final previous = settleProgress;
     settleProgress = p.clamp(0.0, 1.0);
+    _trackBody((settleProgress - previous) * .52);
     if (settleProgress >= 1) {
       _restSteps = avatar.skeleton.steps;
       settleFrom = 0;
@@ -260,6 +262,18 @@ class CafeViewController extends ChangeNotifier {
   double _travelLookYaw = 0, _travelLookPitch = 0;
   CafeWorld? _viewWorld;
   double _viewHands = -1;
+  double? _viewBodyYaw, _followYaw;
+
+  void _trackBody(double dt) {
+    if (dt <= 0) return;
+    final previous = _followYaw ?? bodyYaw;
+    final difference = (bodyYaw - previous + math.pi) % (2 * math.pi) - math.pi;
+    final step = (difference * (1 - math.exp(-5 * dt))).clamp(-dt, dt);
+    _followYaw = bodyYaw - (difference - step).clamp(-.54, .54);
+  }
+
+  double? _steeringYaw;
+  bool get steering => _steeringYaw != null;
   CafeCamera? _viewBench;
   bool _viewDeskTransfer = false;
   final bool focusWindowDesk, reducedDetail;
@@ -298,6 +312,7 @@ class CafeViewController extends ChangeNotifier {
     if (atWindowDesk) return _windowDeskCamera;
     if (firstPerson) return camera;
     final room = world;
+    final heading = _followYaw ?? bodyYaw;
     final frame = useFrame;
     final hands = frame == null
         ? 0.0
@@ -313,11 +328,13 @@ class CafeViewController extends ChangeNotifier {
     if (!identical(_viewSource, camera) ||
         !identical(_viewWorld, room) ||
         _viewHands != hands ||
+        _viewBodyYaw != heading ||
         _viewBench != bench ||
         _viewDeskTransfer != deskTransfer) {
       _viewSource = camera;
       _viewWorld = room;
       _viewHands = hands;
+      _viewBodyYaw = heading;
       _viewBench = bench;
       _viewDeskTransfer = deskTransfer;
       _view = cafeChaseCamera(
@@ -326,6 +343,7 @@ class CafeViewController extends ChangeNotifier {
         hands: hands,
         bench: bench,
         deskTransfer: deskTransfer,
+        bodyYaw: heading,
       );
     }
     return _view!;
@@ -415,7 +433,9 @@ class CafeViewController extends ChangeNotifier {
       right: convert(_contacts.right),
     );
     camera = source.linkedCamera(camera);
+    _followYaw = (_followYaw ?? bodyYaw) + turn;
     bodyYaw += turn;
+    if (_steeringYaw case final heading?) _steeringYaw = heading + turn;
     inCourtyard = !inCourtyard;
     if (!inCourtyard) barefoot = false;
   }
@@ -425,6 +445,7 @@ class CafeViewController extends ChangeNotifier {
     required double dt,
     required bool walking,
     bool paced = false,
+    bool transferred = false,
   }) {
     if (!value.isFinite || !dt.isFinite || dt <= 0) return;
     if (!walking && (_gait > .001 || _transitionSteps != null)) {
@@ -449,9 +470,11 @@ class CafeViewController extends ChangeNotifier {
       final source = fromYard ? _cafe.linkedWorld : _cafe;
       if (inCourtyard == fromYard && source.doorDistance(value.position) > 0) {
         _crossDoor();
+        transferred = true;
       }
       if (inCourtyard != fromYard) sample = source.linkedCamera(value);
     }
+    _followYaw ??= bodyYaw;
     final delta = sample.position - camera.position;
     camera = travelling
         ? sample.look(_travelLookYaw, _travelLookPitch)
@@ -497,7 +520,10 @@ class CafeViewController extends ChangeNotifier {
         _yardFootfall++;
       }
     }
-    if (!walking && delta.y <= 0 && (arrival != null || _departure != null)) {
+    if (!walking &&
+        delta.y <= 0 &&
+        (sample.chairTransfer || _pendingSeat != null || !settling) &&
+        (arrival != null || _departure != null)) {
       final turn = (sample.yaw - bodyYaw + math.pi) % (2 * math.pi) - math.pi;
       bodyYaw += turn * (dt * 6).clamp(0, 1);
     }
@@ -522,6 +548,8 @@ class CafeViewController extends ChangeNotifier {
         right: contact(1, _contacts.right),
       );
     }
+    // On the crossing frame the camera only changes coordinate systems.
+    if (!transferred) _trackBody(dt);
     notifyListeners();
   }
 
@@ -943,6 +971,8 @@ class CafeViewController extends ChangeNotifier {
       return false;
     }
     final saved = checkpoint.camera;
+    _followYaw = null;
+    _steeringYaw = null;
     inCourtyard = checkpoint.courtyard;
     seat = selected;
     restingTarget = rest;
@@ -1042,6 +1072,7 @@ class CafeViewController extends ChangeNotifier {
   }
 
   void _begin() {
+    _steeringYaw = null;
     _travelLookYaw = 0;
     _travelLookPitch = 0;
     _travelDone?.complete(false);
@@ -1122,15 +1153,36 @@ class CafeViewController extends ChangeNotifier {
 
   void lookAround(double dx, double dy) {
     if (using || !dx.isFinite || !dy.isFinite || (dx == 0 && dy == 0)) return;
-    final next = _limitBenchLook(
+    var next = _limitBenchLook(
       camera.look(dx, dy),
       resting ? _benchPose : null,
     );
     if (travelling) {
       _travelLookYaw =
-          (_travelLookYaw + dx + math.pi) % (math.pi * 2) - math.pi;
+          (_travelLookYaw + dx + math.pi) % (2 * math.pi) - math.pi;
       _travelLookPitch += next.pitch - camera.pitch;
+    } else if (!steering &&
+        seat == null &&
+        !resting &&
+        !settling &&
+        heldId == null &&
+        dx != 0) {
+      // A small drag looks over the shoulder. A longer drag turns in place
+      // as well, so the player can look all the way around from behind.
+      final gaze = (camera.yaw - bodyYaw + math.pi) % (2 * math.pi) - math.pi;
+      final requested = gaze.clamp(-.34, .34) - dx;
+      final remaining = requested.clamp(-.34, .34);
+      final turn = requested - remaining;
+      _followYaw = (_followYaw ?? bodyYaw) + turn;
+      bodyYaw += turn;
+      next = CafeCamera(
+        position: next.position,
+        yaw: bodyYaw + remaining,
+        pitch: next.pitch,
+        lens: next.lens,
+      );
     }
+    if (_steeringYaw case final heading?) _steeringYaw = heading - dx;
     camera = next;
     notifyListeners();
   }
@@ -1154,6 +1206,7 @@ class CafeViewController extends ChangeNotifier {
       seat = null;
       activeChairId = null;
     }
+    _steeringYaw = null;
     _haltMotion(smooth: true);
     strolling = false;
     _pendingSeat = null;
@@ -1173,11 +1226,16 @@ class CafeViewController extends ChangeNotifier {
     if (!value.isFinite) return;
     _contacts = (left: null, right: null);
     camera = value;
-    if (face) bodyYaw = value.yaw;
+    if (face) {
+      bodyYaw = value.yaw;
+      _followYaw = null;
+      _steeringYaw = null;
+    }
     notifyListeners();
   }
 
   void stopWalking({bool smooth = false}) {
+    _steeringYaw = null;
     _haltMotion(smooth: smooth);
     notifyListeners();
   }
@@ -1198,8 +1256,11 @@ class CafeViewController extends ChangeNotifier {
         dt <= 0) {
       return false;
     }
-    var next = camera.moved(sideways, ahead);
+    // Lock the direction of a held input as the follow camera turns around
+    // the avatar. Looking with a second finger can still steer by that delta.
+    final heading = _steeringYaw ??= viewCamera.yaw;
     final from = camera.position;
+    var next = camera.moved(sideways, ahead, heading: heading);
     if (!world.clearWalkingSegment(from, next.position)) {
       // Furniture and room bounds are axis-aligned in world space. Keep the
       // clear component of a diagonal input when brushing along an edge.
@@ -1211,7 +1272,10 @@ class CafeViewController extends ChangeNotifier {
       final zClear =
           delta.z.abs() > 1e-7 && world.clearWalkingSegment(from, alongZ);
       if (!xClear && !zClear) {
-        if (walkSpeed > 0) stopWalking(smooth: true);
+        if (walkSpeed > 0) {
+          _haltMotion(smooth: true);
+          notifyListeners();
+        }
         return false;
       }
       final slide = xClear && (!zClear || delta.x.abs() >= delta.z.abs())
@@ -1229,12 +1293,20 @@ class CafeViewController extends ChangeNotifier {
   }
 
   void _advanceFreeStep(CafeCamera next, double dt, bool animate) {
-    if (world.doorDistance(next.position) > 0) {
+    final transferred = world.doorDistance(next.position) > 0;
+    if (transferred) {
       next = world.linkedCamera(next);
       _crossDoor();
       contextId = null;
     }
-    advanceCamera(next, dt: dt, walking: animate);
+    if (!animate) {
+      final direction = next.position - camera.position;
+      if (direction.length > .00001) {
+        bodyYaw = math.atan2(direction.x, -direction.z);
+        _followYaw = bodyYaw;
+      }
+    }
+    advanceCamera(next, dt: dt, walking: animate, transferred: transferred);
   }
 
   void step(double sideways, double ahead) {
@@ -1258,7 +1330,6 @@ class CafeViewController extends ChangeNotifier {
     activeChairId = null;
     request++;
     _advanceFreeStep(next, .2, true);
-    walkSpeed = 0;
-    _walkVelocity = const CafePoint(0, 0, 0);
+    stopWalking(smooth: true);
   }
 }

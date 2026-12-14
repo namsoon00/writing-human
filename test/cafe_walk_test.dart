@@ -51,10 +51,10 @@ void main() {
         w.objects.values
             .where((item) => item.type == CafeItemType.table)
             .map((item) => item.id),
-        ['desk.window.table'],
+        ['desk.window.table', 'desk.windowRear.table'],
       );
       final chairs = w.objects.values.where((item) => item.seat != null);
-      expect(chairs, hasLength(6));
+      expect(chairs, hasLength(7));
       for (final chair in chairs) {
         expect(
           w
@@ -67,6 +67,20 @@ void main() {
           reason: chair.id,
         );
       }
+      final single = w.objects['desk.windowRear.table']!.footprint!;
+      expect(single.center.dy, closeTo(-CafeLayout.sideWindow, .001));
+      expect(single.height, lessThan(desk.height * .55));
+      expect(w.validateLayout(), isNull);
+      expect(c.visit(CafeTarget.windowRear, viaWalkways: true), isTrue);
+      c.updateCamera(c.destination!);
+      c.finishTravel();
+      expect(c.seat, CafeSeat.windowRear);
+      expect(c.activeChairId, 'desk.windowRear.chair');
+      expect(c.viewCamera, same(c.camera));
+      expect(
+        w.targetDesk(CafeSeat.windowRear).z,
+        closeTo(single.center.dy, .01),
+      );
       const id = CafeWorld.readingChairId;
       {
         expect(c.visitChair(id), isTrue, reason: id);

@@ -10,7 +10,7 @@ abstract final class CafeLayout {
   static const sideWindow = 3.06;
   static const openingHalfWidth = 2.10;
   static const openingHeight = 2.74;
-  static const gardenAisle = -1.31;
+  static const gardenAisle = -1.50;
   static const gardenAisleHalfWidth = .60;
   static const writingTableRadius = .38;
   static const writingDeskOffset = CafePoint(2.08, 0, -1.41);

@@ -438,7 +438,7 @@ void main() {
       addTearDown(c.dispose);
       c.world.faces.clear();
       c.world.plants.clear();
-      const start = CafeCamera(position: CafePoint(-1.22, 1.62, 0));
+      const start = CafeCamera(position: CafePoint(-.90, 1.62, 0));
       c.updateCamera(start);
       await tester.pumpWidget(
         MaterialApp(home: CafeScene(controller: c, hardwareRendering: false)),
@@ -481,7 +481,7 @@ void main() {
   ) async {
     final c = CafeViewController();
     addTearDown(c.dispose);
-    c.updateCamera(const CafeCamera(position: CafePoint(-1.22, 1.62, 0)));
+    c.updateCamera(const CafeCamera(position: CafePoint(-.90, 1.62, 0)));
     c.world.faces.clear();
     c.world.plants.clear();
     await tester.pumpWidget(
@@ -527,7 +527,7 @@ void main() {
     (tester) async {
       final c = CafeViewController();
       addTearDown(c.dispose);
-      c.updateCamera(const CafeCamera(position: CafePoint(-1.22, 1.62, 0)));
+      c.updateCamera(const CafeCamera(position: CafePoint(-.90, 1.62, 0)));
       c.world.faces.clear();
       c.world.plants.clear();
       Widget scene(bool active) => MaterialApp(
@@ -569,7 +569,7 @@ void main() {
   ) async {
     final c = CafeViewController();
     addTearDown(c.dispose);
-    c.updateCamera(const CafeCamera(position: CafePoint(-1.22, 1.62, 0)));
+    c.updateCamera(const CafeCamera(position: CafePoint(-.90, 1.62, 0)));
     c.world.faces.clear();
     c.world.plants.clear();
     await tester.pumpWidget(
@@ -673,7 +673,7 @@ void main() {
   ) async {
     final c = CafeViewController();
     addTearDown(c.dispose);
-    c.updateCamera(const CafeCamera(position: CafePoint(-1.22, 1.62, 0)));
+    c.updateCamera(const CafeCamera(position: CafePoint(-.90, 1.62, 0)));
     var floorTaps = 0;
     await tester.pumpWidget(
       MaterialApp(

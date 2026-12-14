@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
 import 'package:writing_human/cafe/cafe_avatar.dart';
 import 'package:writing_human/cafe/cafe_renderer.dart';
+import 'package:writing_human/cafe/cafe_layout.dart';
 import 'package:writing_human/cafe/cafe_view_controller.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/cafe/cafe_world.dart';
@@ -393,11 +394,9 @@ void main() {
         c.finishTravel();
         expect(c.inCourtyard, isFalse);
         final inner = c.viewCamera;
-        final inside = CafeRenderer.project(
-          const CafePoint(0, .001, 0),
-          inner,
-          size,
-        )!;
+        const insideFloor = CafePoint(0, .001, CafeLayout.gardenAisle);
+        expect(c.world.clearSegment(c.camera.position, insideFloor), isTrue);
+        final inside = CafeRenderer.project(insideFloor, inner, size)!;
         expect(
           CafeRenderer.pick(
             inside,

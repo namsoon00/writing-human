@@ -65,10 +65,11 @@ Iterable<CafeFace> _pendingPlant(CafePlant plant, CafeCamera camera) sync* {
 }
 
 class _Vertex {
-  const _Vertex(this.point, this.u, this.v, this.color);
+  _Vertex(this.point, this.u, this.v, this.color);
   final CafePoint point;
   final double u, v;
   final Color color;
+  late final int argb = color.toARGB32();
   static _Vertex lerp(_Vertex a, _Vertex b, double t) => _Vertex(
     CafePoint.lerp(a.point, b.point, t),
     a.u + (b.u - a.u) * t,
@@ -84,6 +85,62 @@ class _ProjectedFace {
   final CafeFace face;
   final List<_Vertex> vertices;
   final double depth;
+}
+
+/// The engine copies these buffers into its mesh at submission. Keep one
+/// scratch batch per room so walking frames don't repeatedly pack Dart objects.
+class _NativeVertexBatch {
+  // Split batches before reaching either this vertex or the index limit.
+  static const capacity = 4096;
+  final _positions = Float32List(capacity * 2);
+  final _uvs = Float32List(capacity * 2);
+  final _colors = Int32List(capacity);
+  final _indices = Uint16List(capacity * 3);
+  int _vertexCount = 0, _indexCount = 0;
+
+  bool get isEmpty => _vertexCount == 0;
+  bool fits(int vertices) => _vertexCount + vertices <= capacity;
+
+  void add(List<Offset> screen, List<_Vertex> vertices, bool textured) {
+    final start = _vertexCount;
+    for (var i = 0; i < screen.length; i++) {
+      final index = _vertexCount++;
+      final xy = index * 2;
+      _positions[xy] = screen[i].dx;
+      _positions[xy + 1] = screen[i].dy;
+      final vertex = vertices[i];
+      _colors[index] = vertex.argb;
+      if (textured) {
+        _uvs[xy] = vertex.u;
+        _uvs[xy + 1] = vertex.v;
+      }
+    }
+    for (var i = 1; i + 1 < screen.length; i++) {
+      _indices[_indexCount++] = start;
+      _indices[_indexCount++] = start + i;
+      _indices[_indexCount++] = start + i + 1;
+    }
+  }
+
+  ui.Vertices take(bool textured) {
+    final count = _vertexCount;
+    final indices = _indexCount;
+    clear();
+    return ui.Vertices.raw(
+      VertexMode.triangles,
+      Float32List.sublistView(_positions, 0, count * 2),
+      textureCoordinates: textured
+          ? Float32List.sublistView(_uvs, 0, count * 2)
+          : null,
+      colors: Int32List.sublistView(_colors, 0, count),
+      indices: Uint16List.sublistView(_indices, 0, indices),
+    );
+  }
+
+  void clear() {
+    _vertexCount = 0;
+    _indexCount = 0;
+  }
 }
 
 class _Illumination {
@@ -193,6 +250,7 @@ class CafeRenderer extends CustomPainter {
   final Rect? viewportClip;
   final void Function(CafeRenderTiming)? onTiming;
   static final _meshes = Expando<_SceneMesh>();
+  static final _nativeBatches = Expando<_NativeVertexBatch>();
   static final _walkingEffects =
       Expando<({Object key, List<CafeFace> faces})>();
   static final _textureTransform = Float64List.fromList([
@@ -968,6 +1026,7 @@ class CafeRenderer extends CustomPainter {
       mesh = _SceneMesh(world.faces, omit: omitted, omitGrass: omitGrass);
       _meshes[world] = mesh;
     }
+    final viewRevision = cacheGeometry ? mesh!.viewRevision(viewKey) : -1;
     final orderedHit = cacheGeometry && mesh!.orderKey == orderKey;
     final changing = orderedHit
         ? const <CafeFace>[]
@@ -1049,7 +1108,8 @@ class CafeRenderer extends CustomPainter {
       }
       // Closed solid meshes face outward. Thin leaves and translucent light
       // surfaces remain double-sided, so they work from every standing angle.
-      if (face.color.a > .99 &&
+      if (polygon is! _SceneFace &&
+          face.color.a > .99 &&
           !face.unlit &&
           !face.doubleSided &&
           face.normal.dot(camera.position - face.center) < -.015) {
@@ -1087,6 +1147,7 @@ class CafeRenderer extends CustomPainter {
         polygon is _SceneFace &&
                 polygon.movingShadow &&
                 !world.courtyard &&
+                _lightFrame.night <= .98 &&
                 world.space.home.mood != 2 &&
                 world.space.atmosphere.flow
             ? time
@@ -1099,18 +1160,19 @@ class CafeRenderer extends CustomPainter {
                 framedArt[face.artIndex!] == null),
         specular,
       );
-      final projectionKey = (key, viewKey);
-      if (polygon is _SceneFace && polygon.projectionKey == projectionKey) {
+      final cachedAttributes =
+          polygon is _SceneFace && polygon.attributeKey == key;
+      if (cachedAttributes && polygon.projectionRevision == viewRevision) {
         final projected = polygon.projection;
         if (projected != null) faces.add(projected);
         continue;
       }
       if (polygon is _SceneFace) {
-        polygon.projectionKey = projectionKey;
+        polygon.projectionRevision = viewRevision;
         polygon.projection = null;
       }
       List<_Vertex> prepared;
-      if (polygon is _SceneFace && polygon.attributeKey == key) {
+      if (cachedAttributes) {
         prepared = polygon.prepared!;
       } else {
         final source = attributes.putIfAbsent(
@@ -1118,26 +1180,30 @@ class CafeRenderer extends CustomPainter {
           () => _attributes(face, image, specular),
         );
         if (polygon is _SceneFace) {
-          prepared = <_Vertex>[];
-          for (var i = 0; i < polygon.points.length; i++) {
-            final (bi, ci, wb, wc) = polygon.blends[i];
-            final a = source[0], b = source[bi], c = source[ci];
-            final wa = 1 - wb - wc;
-            double component(double x, double y, double z) =>
-                (x * wa + y * wb + z * wc).clamp(0.0, 1.0);
-            prepared.add(
-              _Vertex(
-                polygon.points[i],
-                a.u * wa + b.u * wb + c.u * wc,
-                a.v * wa + b.v * wb + c.v * wc,
-                Color.from(
-                  alpha: component(a.color.a, b.color.a, c.color.a),
-                  red: component(a.color.r, b.color.r, c.color.r),
-                  green: component(a.color.g, b.color.g, c.color.g),
-                  blue: component(a.color.b, b.color.b, c.color.b),
+          if (identical(polygon.points, face.points)) {
+            prepared = source;
+          } else {
+            prepared = <_Vertex>[];
+            for (var i = 0; i < polygon.points.length; i++) {
+              final (bi, ci, wb, wc) = polygon.blends[i];
+              final a = source[0], b = source[bi], c = source[ci];
+              final wa = 1 - wb - wc;
+              double component(double x, double y, double z) =>
+                  (x * wa + y * wb + z * wc).clamp(0.0, 1.0);
+              prepared.add(
+                _Vertex(
+                  polygon.points[i],
+                  a.u * wa + b.u * wb + c.u * wc,
+                  a.v * wa + b.v * wb + c.v * wc,
+                  Color.from(
+                    alpha: component(a.color.a, b.color.a, c.color.a),
+                    red: component(a.color.r, b.color.r, c.color.r),
+                    green: component(a.color.g, b.color.g, c.color.g),
+                    blue: component(a.color.b, b.color.b, c.color.b),
+                  ),
                 ),
-              ),
-            );
+              );
+            }
           }
           polygon.attributeKey = key;
           polygon.prepared = prepared;
@@ -1253,8 +1319,11 @@ class CafeRenderer extends CustomPainter {
       });
     }
 
-    // Batch only consecutive compatible surfaces, preserving painter order.
-    // This avoids one CanvasKit bridge call per small chair/stone triangle.
+    // Preserve painter order across overlapping surfaces and the portal.
+    final nativeBatch = kIsWeb
+        ? null
+        : (_nativeBatches[world] ??= _NativeVertexBatch());
+    nativeBatch?.clear();
     final positions = <Offset>[], uv = <Offset>[];
     final colors = <Color>[];
     ui.ImageShader? batchShader;
@@ -1284,7 +1353,8 @@ class CafeRenderer extends CustomPainter {
       -240,
     ]);
     void flush() {
-      if (positions.isEmpty) return;
+      final useNativeBatch = nativeBatch != null && !nativeBatch.isEmpty;
+      if (!useNativeBatch && positions.isEmpty) return;
       paint
         ..shader = batchShader
         ..colorFilter =
@@ -1296,12 +1366,14 @@ class CafeRenderer extends CustomPainter {
             : null
         ..color = Colors.white
         ..isAntiAlias = batchAA;
-      final mesh = ui.Vertices(
-        VertexMode.triangles,
-        positions,
-        textureCoordinates: batchShader == null ? null : uv,
-        colors: colors,
-      );
+      final mesh = useNativeBatch
+          ? nativeBatch.take(batchShader != null)
+          : ui.Vertices(
+              VertexMode.triangles,
+              positions,
+              textureCoordinates: batchShader == null ? null : uv,
+              colors: colors,
+            );
       canvas.drawVertices(mesh, BlendMode.modulate, paint);
       mesh.dispose();
       positions.clear();
@@ -1376,19 +1448,29 @@ class CafeRenderer extends CustomPainter {
       if (!bounds!.overlaps(clip)) continue;
       final shader = shaderFor(_texture(face.face));
       final aa = face.face.layer >= 2;
-      if (shader != batchShader || aa != batchAA || positions.length > 12000) {
+      final fitsNative = nativeBatch?.fits(projected.length) ?? false;
+      if (shader != batchShader ||
+          aa != batchAA ||
+          (nativeBatch == null ? positions.length > 12000 : !fitsNative)) {
         flush();
         batchShader = shader;
         batchAA = aa;
       }
+      if (nativeBatch != null && nativeBatch.fits(projected.length)) {
+        nativeBatch.add(projected, face.vertices, shader != null);
+        continue;
+      }
+      final textured = shader != null;
       for (var i = 1; i + 1 < projected.length; i++) {
         for (final index in [0, i, i + 1]) {
           positions.add(projected[index]);
           final v = face.vertices[index];
-          uv.add(Offset(v.u, v.v));
+          if (textured) uv.add(Offset(v.u, v.v));
           colors.add(v.color);
         }
       }
+      // The regular mesh path also handles a single unusually large polygon.
+      if (nativeBatch != null) flush();
     }
     flush();
     paintLinked();

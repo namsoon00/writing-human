@@ -246,6 +246,41 @@ void main() {
     },
   );
 
+  testWidgets('A full vertex batch preserves the rest of the surface', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      const ground = ui.Color(0xff287c65);
+      final world = fixture();
+      for (var row = 0; row < 34; row++) {
+        for (var column = 0; column < 34; column++) {
+          final x = (column - 17) * .05;
+          final y = (row - 17) * .05;
+          world.faces.add(
+            CafeFace(
+              [
+                CafePoint(x, y, -2),
+                CafePoint(x + .05, y, -2),
+                CafePoint(x + .05, y + .05, -2),
+                CafePoint(x, y + .05, -2),
+              ],
+              ground,
+              unlit: true,
+            ),
+          );
+        }
+      }
+      world.faces.add(panel(const ui.Color(0x6680b4ec), z: -2.5));
+      final image = await pixels(
+        CafeRenderer(world: world, camera: camera, allowPortal: false),
+      );
+      for (final (x, y) in [(12, 130), (61, 91), (106, 44)]) {
+        final offset = (y * size.width.toInt() + x) * 4;
+        expect(image.sublist(offset, offset + 4), [40, 124, 101, 255]);
+      }
+    });
+  });
+
   testWidgets('Loading a plant image rebuilds the cached dynamic order', (
     tester,
   ) async {

@@ -175,19 +175,22 @@ class CafeLightFrame {
     return 1 - fade((localHour - 6) / 1.5) * fade((19.5 - localHour) / 2);
   }
 
-  double get dusk => localTime == null
+  late final double dusk = localTime == null
       ? (1 - math.cos(seconds * math.pi * 2 / 720)) / 2
       : night;
-  CafePoint get indoor => localTime == null
+  late final CafePoint indoor = localTime == null
       ? CafePoint(1 - dusk * .18, 1 - dusk * .24, 1 - dusk * .29)
       : CafePoint(1 - night * .12, 1 - night * .15, 1 - night * .19);
-  CafePoint get outdoor => localTime == null
+  late final CafePoint outdoor = localTime == null
       ? CafePoint(1 - dusk * .32, 1 - dusk * .30, 1 - dusk * .18)
       : CafePoint(1 - night * .72, 1 - night * .68, 1 - night * .49);
   // Diffuse shade in daylight and warm reflected light at night.
-  CafePoint get veranda =>
-      CafePoint(.84 - dusk * .17, .83 - dusk * .21, .81 - dusk * .24);
-  double get lamps =>
+  late final CafePoint veranda = CafePoint(
+    .84 - dusk * .17,
+    .83 - dusk * .21,
+    .81 - dusk * .24,
+  );
+  late final double lamps =
       1 + dusk * (localTime == null ? (mood == 0 ? .18 : .08) : .36);
 
   Color get skyTop => Color.lerp(
@@ -224,7 +227,7 @@ class CafeLightFrame {
   }
 
   double get cloudLight => (1 - night) * (1 - night);
-  double get gardenLamps => lamps + night * 2.5;
+  late final double gardenLamps = lamps + night * 2.5;
 
   static final _stars = () {
     final random = math.Random(1709);

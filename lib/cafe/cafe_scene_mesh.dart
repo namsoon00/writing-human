@@ -16,6 +16,12 @@ class _SceneTriangle {
   final int b, c;
   final CafePoint a, u, v;
   late final double uu, uv, vv, denominator;
+  late final bool twoSided =
+      face.doubleSided || face.unlit || face.color.a <= .99;
+  late final double backPlane = face.normal.dot(face.center) - .015;
+
+  bool facesEye(CafePoint eye) => twoSided || face.normal.dot(eye) >= backPlane;
+
   (double, double) blend(CafePoint p) {
     final d = p - a, du = d.dot(u), dv = d.dot(v);
     return (
@@ -34,28 +40,21 @@ class _SceneFace extends CafeFace {
         objectId: triangle.face.objectId,
       );
   final _SceneTriangle triangle;
-  late final List<(int, int, double, double)> blends =
-      identical(points, triangle.face.points)
-      ? [
-          (1, 2, 0, 0),
-          (1, 2, 1, 0),
-          for (var i = 2; i < points.length; i++) (1, i, 0, 1),
-        ]
-      : points.map((point) {
-          for (var i = 1; i + 1 < triangle.face.points.length; i++) {
-            final basis = _SceneTriangle(triangle.face, i, i + 1);
-            if (basis.denominator.abs() < 1e-18) continue;
-            final (b, c) = basis.blend(point);
-            if (b >= -1e-6 && c >= -1e-6 && b + c <= 1.000001) {
-              return (i, i + 1, b, c);
-            }
-          }
-          final (b, c) = triangle.blend(point);
-          return (triangle.b, triangle.c, b, c);
-        }).toList();
+  late final List<(int, int, double, double)> blends = points.map((point) {
+    for (var i = 1; i + 1 < triangle.face.points.length; i++) {
+      final basis = _SceneTriangle(triangle.face, i, i + 1);
+      if (basis.denominator.abs() < 1e-18) continue;
+      final (b, c) = basis.blend(point);
+      if (b >= -1e-6 && c >= -1e-6 && b + c <= 1.000001) {
+        return (i, i + 1, b, c);
+      }
+    }
+    final (b, c) = triangle.blend(point);
+    return (triangle.b, triangle.c, b, c);
+  }).toList();
   Object? attributeKey;
   List<_Vertex>? prepared;
-  Object? projectionKey;
+  int projectionRevision = -1;
   _ProjectedFace? projection;
   late final bool movingShadow = List.generate(triangle.face.points.length, (
     i,
@@ -349,6 +348,17 @@ class _SceneMesh {
   final roots = <int, _SceneNode?>{};
   Object? orderKey;
   List<CafeFace>? order;
+  Object? _viewKey;
+  int _viewRevision = 0;
+
+  int viewRevision(Object key) {
+    if (_viewKey != key) {
+      _viewKey = key;
+      _viewRevision++;
+    }
+    return _viewRevision;
+  }
+
   bool matches(CafeFaces source, Set<String> exclude) =>
       identical(source, originals) &&
       source.revision == revision &&
@@ -407,6 +417,7 @@ class _SceneMesh {
       node.expand();
       final visible = node.faces.where(
         (p) =>
+            p.triangle.facesEye(eye) &&
             (!includeStatic ||
                 ((omit == null || p.objectId != omit) &&
                     !distant.contains(p.objectId))) &&
@@ -445,11 +456,14 @@ class _SceneMesh {
         ahead ? back : front,
         includeStatic: includeStatic,
       );
-      final coplanar = [...visible, ...on];
-      if (coplanar.length > 1) {
-        coplanar.sort((a, b) => b.center.dot(v).compareTo(a.center.dot(v)));
+      if (node.faces.length + on.length <= 1) {
+        result.addAll(visible);
+        result.addAll(on);
+      } else {
+        final coplanar = [...visible, ...on]
+          ..sort((a, b) => b.center.dot(v).compareTo(a.center.dot(v)));
+        result.addAll(coplanar);
       }
-      result.addAll(coplanar);
       visit(
         ahead ? node.front : node.back,
         ahead ? front : back,

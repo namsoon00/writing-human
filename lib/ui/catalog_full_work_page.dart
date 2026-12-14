@@ -168,7 +168,9 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
   bool _savingShelf = false;
   var _saving = false, _bookmarkReadFailed = false, _pinching = false;
   var _underlining = false, _nativeSelection = false;
-  bool _toolsVisible = false;
+  bool _toolsVisible = true;
+  final _chapterPositions = <int, int>{};
+  final _pageScroll = ScrollController(keepScrollOffset: false);
   ({int pointer, Offset position, Duration time})? _toolTap;
   TextRange? _selection;
   final _savedMarks = <FullWorkChapter, List<PencilMark>>{};
@@ -258,6 +260,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     FocusScope.of(context).unfocus();
     _cancelStroke();
     _nativeSelection = false;
+    if (_chapter != chapter) _chapterPositions[_chapter] = _offset;
     setState(() {
       _chapter = chapter;
       _offset = offset;
@@ -286,7 +289,9 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
 
   void _moveChapter(List<FullWorkChapter> chapters, int step) {
     final next = _chapter + step;
-    if (next >= 0 && next < chapters.length) _jump(next, 0);
+    if (next >= 0 && next < chapters.length) {
+      _jump(next, _chapterPositions[next] ?? 0);
+    }
   }
 
   void _resize(double requested, {bool remember = true}) {
@@ -501,7 +506,10 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     final delta = event.localPosition - _touchOrigin;
     if (delta.dx.abs() >= 46 && delta.dx.abs() > delta.dy.abs() * 1.2) {
       _movePage(chapters, layout, delta.dx < 0 ? 1 : -1);
-    } else if (delta.dy.abs() >= 46 && delta.dy.abs() > delta.dx.abs() * 1.2) {
+    } else if (delta.dy.abs() >= 46 &&
+        delta.dy.abs() > delta.dx.abs() * 1.2 &&
+        (!_pageScroll.hasClients ||
+            _pageScroll.position.maxScrollExtent <= 1)) {
       _moveChapter(chapters, delta.dy < 0 ? 1 : -1);
     }
   }
@@ -680,26 +688,49 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     );
   }
 
-  Widget _pageNumber(List<FullWorkChapter> chapters, int index, int total) =>
-      Tooltip(
-        message: '목차',
-        excludeFromSemantics: true,
-        child: TextButton(
-          onPressed: _saving ? null : () => _showContents(chapters),
-          style: TextButton.styleFrom(
-            minimumSize: const Size.square(PaperLayout.minTarget),
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-          ),
-          child: Text(
-            '${index + 1} / $total',
-            key: const ValueKey('full-work-page-number'),
-            semanticsLabel: '목차 · ${index + 1}쪽, 모두 $total쪽',
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
+  Widget _pageNumber(
+    List<FullWorkChapter> chapters,
+    int index,
+    int total, {
+    bool showChapter = false,
+  }) {
+    final chapter = chapters[_chapter].title;
+    final number = Text(
+      '${index + 1} / $total쪽',
+      key: const ValueKey('full-work-page-number'),
+      semanticsLabel: '목차 · $chapter, ${index + 1}쪽, 모두 $total쪽',
+      textAlign: TextAlign.center,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+    );
+    return Tooltip(
+      message: '목차',
+      excludeFromSemantics: true,
+      child: TextButton(
+        onPressed: _saving ? null : () => _showContents(chapters, index, total),
+        style: TextButton.styleFrom(
+          minimumSize: const Size.square(PaperLayout.minTarget),
+          padding: const EdgeInsets.symmetric(horizontal: 4),
         ),
-      );
+        child: showChapter && chapters.length > 1
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ExcludeSemantics(
+                    child: Text(
+                      chapter,
+                      style: Theme.of(context).textTheme.bodySmall,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  number,
+                ],
+              )
+            : number,
+      ),
+    );
+  }
 
   Widget _readingFooter(
     List<FullWorkChapter> chapters,
@@ -901,7 +932,11 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
         )
       : style;
 
-  Future<void> _showContents(List<FullWorkChapter> chapters) async {
+  Future<void> _showContents(
+    List<FullWorkChapter> chapters,
+    int pageIndex,
+    int pageCount,
+  ) async {
     final selected = await Navigator.of(context).push<int>(
       paperPanelRoute(
         (context) => PaperPanel(
@@ -919,6 +954,9 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
             itemBuilder: (context, index) => ListTile(
               selected: _chapter == index,
               title: Text(chapters[index].title),
+              subtitle: _chapter == index
+                  ? Text('${pageIndex + 1} / $pageCount쪽')
+                  : null,
               onTap: () => Navigator.of(context).pop(index),
             ),
           ),
@@ -1128,7 +1166,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     ),
   );
 
-  Widget _readingHeader() => PaperHeaderRow(
+  Widget _readingHeader([String? chapterTitle]) => PaperHeaderRow(
     compactActions: true,
     children: [
       PaperBackButton(
@@ -1136,9 +1174,25 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
         enabled: !_saving && !_savingShelf,
       ),
       Expanded(
-        child: PaperPanelTitle(
-          widget.title,
-          fontSize: PaperLayout.screenTitleSize,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PaperPanelTitle(
+              widget.title,
+              fontSize: PaperLayout.screenTitleSize,
+            ),
+            if (chapterTitle != null)
+              Text(
+                chapterTitle,
+                key: const ValueKey('full-work-chapter'),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: muted),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+              ),
+          ],
         ),
       ),
       IconButton(
@@ -1149,9 +1203,12 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     ],
   );
 
-  Widget _readingTop() => Column(
+  Widget _readingTop([String? chapterTitle]) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [_readingHeader(), if (widget.shelf != null) _shelfControl()],
+    children: [
+      _readingHeader(chapterTitle),
+      if (widget.shelf != null) _shelfControl(),
+    ],
   );
 
   Widget _reader(List<FullWorkChapter> chapters) {
@@ -1166,71 +1223,107 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
       padding: widget.cafeCover == null
           ? const EdgeInsets.symmetric(horizontal: PaperLayout.pageGutter)
           : const EdgeInsets.symmetric(horizontal: 13),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          const pagePadding = EdgeInsets.symmetric(vertical: 8);
-          final scaler = MediaQuery.textScalerOf(context);
-          final controlsHeight = math.max(
-            PaperLayout.minTarget,
-            math.max(scaler.scale(12) * 3.6, scaler.scale(14) * 2.4 + 8),
-          );
-          // The reading canvas and page breaks are shared by both modes.
-          final height = math.max(1.0, box.maxHeight - pagePadding.vertical);
-          final direction = Directionality.of(context);
-          final layoutKey = (
-            chapter,
-            box.maxWidth,
-            height,
-            style,
-            scaler,
-            direction,
-          );
-          if (_layoutKey != layoutKey) {
-            _cancelStroke();
-            _selection = null;
-            _statusMessage = null;
-            _layout = CatalogReadingLayout(
-              chapter,
-              width: box.maxWidth,
-              height: height,
-              style: style,
-              scaler: scaler,
-              direction: direction,
-            );
-            _layoutKey = layoutKey;
-          }
-          final layout = _layout!;
-          final index = layout.pageAt(_offset);
-          final page = layout.pages[index];
-          final bounds = layout.pageTextRange(page);
-          final text = layout.text.substring(bounds.start, bounds.end);
-          final range = _selection;
-          final selected = range != null && range.end <= text.length
-              ? (
-                  text: text.substring(range.start, range.end).trim(),
-                  mark: PencilMark(
-                    bounds.start + range.start,
-                    bounds.start + range.end,
-                  ),
-                )
-              : null;
-          final savedMarks = [
-            for (final mark in _savedMarks[chapter] ?? const <PencilMark>[])
-              if (mark.start < bounds.end && mark.end > bounds.start)
-                PencilMark(
-                  math.max(mark.start, bounds.start) - bounds.start,
-                  math.min(mark.end, bounds.end) - bounds.start,
-                ),
-          ];
-          final showFooter =
-              _toolsVisible && (!_underlining || selected != null);
-          final controlsPaper = widget.cafeCover == null
-              ? paper
-              : const Color(0xfff7f1e6);
-          return Stack(
-            fit: StackFit.expand,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Stack(
+            alignment: AlignmentDirectional.topEnd,
             children: [
-              CallbackShortcuts(
+              Visibility(
+                visible: _toolsVisible && !_underlining,
+                maintainState: true,
+                maintainAnimation: true,
+                maintainSize: true,
+                child: _readingTop(
+                  chapter.title == widget.title ? widget.author : chapter.title,
+                ),
+              ),
+              if (_underlining)
+                IconButton(
+                  tooltip: '긋기 끝내기',
+                  onPressed: _saving ? null : _toggleUnderline,
+                  icon: const Icon(Icons.close),
+                ),
+            ],
+          ),
+          Expanded(child: _readingPaper(chapters, style)),
+        ],
+      ),
+    );
+  }
+
+  Widget _readingPaper(List<FullWorkChapter> chapters, TextStyle style) {
+    final chapter = chapters[_chapter];
+    return LayoutBuilder(
+      builder: (context, box) {
+        const pagePadding = EdgeInsets.only(top: 16, bottom: 8);
+        final scaler = MediaQuery.textScalerOf(context);
+        final controlsHeight = math.max(
+          PaperLayout.minTarget,
+          math.max(scaler.scale(12) * 3.6, scaler.scale(14) * 2.4 + 8),
+        );
+        final footerHeight = controlsHeight + PaperActionFooter.insets.vertical;
+        // Reserve the same paper margins with the controls open or closed.
+        final height = math.max(
+          1.0,
+          box.maxHeight - pagePadding.vertical - footerHeight,
+        );
+        final direction = Directionality.of(context);
+        final layoutKey = (
+          chapter,
+          box.maxWidth,
+          height,
+          style,
+          scaler,
+          direction,
+        );
+        if (_layoutKey != layoutKey) {
+          _cancelStroke();
+          _selection = null;
+          _statusMessage = null;
+          _layout = CatalogReadingLayout(
+            chapter,
+            width: box.maxWidth,
+            height: height,
+            style: style,
+            scaler: scaler,
+            direction: direction,
+          );
+          _layoutKey = layoutKey;
+        }
+        final layout = _layout!;
+        final index = layout.pageAt(_offset);
+        final page = layout.pages[index];
+        final bounds = layout.pageTextRange(page);
+        final text = layout.text.substring(bounds.start, bounds.end);
+        final range = _selection;
+        final selected = range != null && range.end <= text.length
+            ? (
+                text: text.substring(range.start, range.end).trim(),
+                mark: PencilMark(
+                  bounds.start + range.start,
+                  bounds.start + range.end,
+                ),
+              )
+            : null;
+        final savedMarks = [
+          for (final mark in _savedMarks[chapter] ?? const <PencilMark>[])
+            if (mark.start < bounds.end && mark.end > bounds.start)
+              PencilMark(
+                math.max(mark.start, bounds.start) - bounds.start,
+                math.min(mark.end, bounds.end) - bounds.start,
+              ),
+        ];
+        final showFooter = _toolsVisible && (!_underlining || selected != null);
+        final controlsPaper = widget.cafeCover == null
+            ? paper
+            : const Color(0xfff7f1e6);
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned.fill(
+              bottom: footerHeight,
+              child: CallbackShortcuts(
                 bindings: {
                   const SingleActivator(LogicalKeyboardKey.enter):
                       _toggleReadingTools,
@@ -1254,6 +1347,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                           _touchEnd(event, text, chapters, layout),
                       child: SingleChildScrollView(
                         key: ValueKey((_chapter, page.start, page.end)),
+                        controller: _pageScroll,
                         padding: pagePadding,
                         physics: _underlining
                             ? const NeverScrollableScrollPhysics()
@@ -1291,84 +1385,81 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                   ),
                 ),
               ),
-              if (_toolsVisible && !_underlining)
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: PaperMenuSurface(
-                    color: controlsPaper,
-                    child: _readingTop(),
-                  ),
-                ),
-              if (_toolsVisible && _underlining)
-                PositionedDirectional(
-                  top: 0,
-                  end: 0,
-                  child: PaperMenuSurface(
-                    color: controlsPaper,
-                    child: IconButton(
-                      tooltip: '긋기 끝내기',
-                      onPressed: _saving ? null : _toggleUnderline,
-                      icon: const Icon(Icons.close),
+            ),
+            if (!_toolsVisible && !_underlining)
+              Positioned(
+                bottom: 0,
+                left: 0,
+                right: 0,
+                child: PaperActionFooter(
+                  child: SizedBox(
+                    height: controlsHeight,
+                    child: Center(
+                      child: _pageNumber(
+                        chapters,
+                        index,
+                        layout.pages.length,
+                        showChapter: true,
+                      ),
                     ),
                   ),
                 ),
-              if (showFooter)
-                Positioned(
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (selected != null)
-                        if (_statusMessage case final message?)
-                          IgnorePointer(
-                            child: Center(
-                              child: ColoredBox(
-                                color: controlsPaper,
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
-                                  ),
-                                  child: _readingNotice(message),
+              ),
+            if (showFooter)
+              Positioned(
+                bottom: 0,
+                left: 0,
+                right: 0,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (selected != null)
+                      if (_statusMessage case final message?)
+                        IgnorePointer(
+                          child: Center(
+                            child: ColoredBox(
+                              color: controlsPaper,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
                                 ),
+                                child: _readingNotice(message),
                               ),
                             ),
                           ),
-                      PaperMenuSurface(
-                        color: controlsPaper,
-                        child: _readingFooter(
-                          chapters,
-                          layout,
-                          index,
-                          chapter,
-                          selected,
-                          controlsHeight,
                         ),
+                    PaperMenuSurface(
+                      color: controlsPaper,
+                      child: _readingFooter(
+                        chapters,
+                        layout,
+                        index,
+                        chapter,
+                        selected,
+                        controlsHeight,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              if (_saving)
-                const Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: LinearProgressIndicator(),
-                ),
-            ],
-          );
-        },
-      ),
+              ),
+            if (_saving)
+              const Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: LinearProgressIndicator(),
+              ),
+          ],
+        );
+      },
     );
   }
 
   @override
   void dispose() {
+    _pageScroll.dispose();
     _paragraphFocus.dispose();
     _trace.dispose();
     super.dispose();

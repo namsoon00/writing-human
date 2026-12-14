@@ -1678,9 +1678,7 @@ void main() {
       expect(find.text('필사하기'), findsNothing);
       expect(requests, hasLength(1));
       expect(store.data.records, isEmpty);
-      await tester.tap(page);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('읽던 대목으로 돌아가기'));
+      await tester.tap(find.byTooltip('읽던 대목으로 돌아가기').hitTestable());
       await tester.pumpAndSettle();
       expect(find.text('설렁탕을 들고 집으로'), findsOneWidget);
       expect(find.text('인제 설렁탕을 사줄 수도 있다.'), findsNothing);

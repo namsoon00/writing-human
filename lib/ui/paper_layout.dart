@@ -70,11 +70,10 @@ class PaperActionBar extends StatelessWidget {
 class PaperActionFooter extends StatelessWidget {
   const PaperActionFooter({super.key, required this.child});
 
+  static const insets = EdgeInsets.only(top: 10, bottom: 12);
+
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 10, bottom: 12),
-    child: child,
-  );
+  Widget build(BuildContext context) => Padding(padding: insets, child: child);
 }

@@ -57,8 +57,10 @@ void main() {
   }
 
   Future<void> revealReaderControls(WidgetTester tester) async {
-    await tester.tap(find.byKey(const ValueKey('full-work-page')));
-    await tester.pumpAndSettle();
+    if (find.byTooltip('읽기 도구').hitTestable().evaluate().isEmpty) {
+      await tester.tap(find.byKey(const ValueKey('full-work-page')));
+      await tester.pumpAndSettle();
+    }
   }
 
   Future<void> openReaderTools(WidgetTester tester) async {

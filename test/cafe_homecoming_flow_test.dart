@@ -112,8 +112,10 @@ Future<void> _waitForRecommendedBook(WidgetTester tester) async {
 }
 
 Future<void> _revealFullWorkTools(WidgetTester tester) async {
-  await tester.tap(find.byKey(const ValueKey('full-work-page')));
-  await tester.pumpAndSettle();
+  if (find.byTooltip('읽기 도구').hitTestable().evaluate().isEmpty) {
+    await tester.tap(find.byKey(const ValueKey('full-work-page')));
+    await tester.pumpAndSettle();
+  }
 }
 
 void main() {
@@ -516,14 +518,12 @@ void main() {
       );
       await tester.tap(today);
       await _waitForRecommendedBook(tester);
-      expect(find.text('서시'), findsNothing);
+      expect(find.text('서시').hitTestable(), findsOneWidget);
       expect(
         tester.getRect(find.byKey(const ValueKey('cafe-original-book'))),
         tester.getRect(find.byType(CafeReadingTable)),
       );
       expect(cafe, findsNothing);
-      await _revealFullWorkTools(tester);
-      expect(find.text('서시'), findsOneWidget);
       await tester.tap(find.byTooltip('읽기 도구').hitTestable());
       await tester.pumpAndSettle();
       expect(find.text('출처 열기'), findsNothing);

@@ -856,19 +856,22 @@ void main() {
     expect(saved.pages, hasLength(4));
   });
 
-  testWidgets('choose a notebook, read context, and keep writing in the cafe', (
-    tester,
-  ) async {
+  Future<void> verifyCafeReadingContinuation(WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     const written = '배가 좀 아파서유';
+    final caret = '배가 '.length;
+    const continued = '배가 정말 좀 아파서유';
+    final originalParagraphs = [
+      '“배가 좀 아파서유!”하고 풀 위에 슬며시 쓰러지니까 장인님은 약이 올랐다.\n'
+          '저도 논에서 철벙철벙 둑으로 올라왔다.',
+      for (var index = 1; index <= 24; index++) '$index. 검수용 원문의 다음 문단을 읽는다.',
+    ];
     final quote = RegisteredOriginal(
       'spring',
-      '“배가 좀 아파서유!”하고 풀 위에 슬며시 쓰러지니까 장인님은 약이 올랐다.\n'
-          '저도 논에서 철벙철벙 둑으로 올라왔다.\n'
-          '둑에서 내 멱살을 움켜잡았다.',
+      originalParagraphs.join('\n\n'),
       citation: '${WikisourceWork.reviewed[2036]!.citation} · 발췌 · 논에서 벌어진 일',
     );
     final store = _CafeStore();
@@ -905,8 +908,8 @@ void main() {
             recordId: 'a',
             number: 1,
             text: written,
-            base: written.length,
-            extent: written.length,
+            base: caret,
+            extent: caret,
             passages: [
               PagePassage(
                 id: quote.id,
@@ -1005,6 +1008,28 @@ void main() {
     expect(find.text('봄봄'), findsOneWidget);
     expect(find.text('김유정'), findsOneWidget);
     expect(find.text(quote.citation), findsNothing);
+    final reader = find.byKey(const ValueKey('cafe-reading-original'));
+    final sourceScroll = find
+        .descendant(of: reader, matching: find.byType(Scrollable))
+        .first;
+    final readingPosition = tester
+        .state<ScrollableState>(sourceScroll)
+        .position;
+    readingPosition.jumpTo(400);
+    await tester.pumpAndSettle();
+    expect(readingPosition.pixels, 400);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump(const Duration(seconds: 2));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(reader, findsOneWidget);
+    expect(find.text('봄봄'), findsOneWidget);
+    expect(tester.state<ScrollableState>(sourceScroll).position.pixels, 400);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(
@@ -1012,6 +1037,42 @@ void main() {
       same(selected.controller),
     );
     expect(selected.controller!.value, initialValue);
+    expect(selected.focusNode!.hasFocus, isFalse);
+
+    // Touch the restored caret on the paper before sending composing events.
+    final editable = tester.state<EditableTextState>(
+      find.descendant(of: field, matching: find.byType(EditableText)),
+    );
+    final render = editable.renderEditable;
+    final caretRect = render.getLocalRectForCaret(TextPosition(offset: caret));
+    await tester.tapAt(render.localToGlobal(caretRect.center));
+    await tester.pumpAndSettle();
+    expect(selected.focusNode!.hasFocus, isTrue);
+    expect(selected.controller!.selection.baseOffset, caret);
+    final composing = TextEditingValue(
+      text: '배가 ㅈ좀 아파서유',
+      selection: TextSelection.collapsed(offset: caret + 1),
+      composing: TextRange(start: caret, end: caret + 1),
+    );
+    tester.testTextInput.updateEditingValue(composing);
+    await tester.pumpAndSettle();
+    expect(selected.controller!.value, composing);
+    tester.testTextInput.updateEditingValue(
+      TextEditingValue(
+        text: continued,
+        selection: TextSelection.collapsed(offset: caret + 3),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final afterContinuation = await store.load();
+    expect(afterContinuation.activePageId, 'p');
+    expect(afterContinuation.activePage!.recordId, 'a');
+    expect(afterContinuation.activePage!.text, continued);
+    expect(afterContinuation.activePage!.base, caret + 3);
+    expect(afterContinuation.activePage!.extent, caret + 3);
+    expect(afterContinuation.activePage!.passages.single.source, quote.text);
+    expect(afterContinuation.records, hasLength(2));
+    expect(afterContinuation.pages, hasLength(2));
 
     final picker = find.byKey(const ValueKey('cafe-focus-choose-notebook'));
     await tester.tap(picker);
@@ -1056,10 +1117,19 @@ void main() {
     );
     expect(returned.deskWriting, '저녁에 이어 쓴 글');
     final saved = await store.load();
-    expect(saved.pages.singleWhere((page) => page.id == 'p').text, written);
+    expect(saved.pages.singleWhere((page) => page.id == 'p').text, continued);
     expect(saved.records.length, 2);
     expect(tester.takeException(), isNull);
-  });
+  }
+
+  testWidgets(
+    'choose a notebook, read context, and keep writing in the cafe',
+    verifyCafeReadingContinuation,
+    variant: TargetPlatformVariant({
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    }),
+  );
 
   test('focus piano preference survives serialization', () {
     final room = const CafeSpace(

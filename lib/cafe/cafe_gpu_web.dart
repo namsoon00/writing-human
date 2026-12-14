@@ -238,8 +238,10 @@ class _SurfaceState extends State<_Surface> {
       (p.reducedDetail
               ? math.min(
                   MediaQuery.devicePixelRatioOf(context),
-                  p.economy ? .95 : 1.15,
+                  p.economy ? .9 : 1.15,
                 )
+              : p.economy
+              ? math.min(MediaQuery.devicePixelRatioOf(context), 1.15)
               : MediaQuery.devicePixelRatioOf(context))
           .toJS,
       g.rooms(p).jsify(),

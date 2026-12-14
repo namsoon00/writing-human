@@ -1807,6 +1807,10 @@ class _CafeSceneState extends State<CafeScene>
             !keyboard.isActive &&
             _stick.value == null &&
             !c.settling;
+        final compactAvatar =
+            (_reducedDetail || _frameBudget.economy) &&
+            (keyboard.isActive || c.travelling || c.settling) &&
+            !c.using;
         _scheduleMovingHint(c.world, size);
         final movingHint = _movingHint;
         final cuePlacement = movingHint?.placement(
@@ -2128,7 +2132,11 @@ class _CafeSceneState extends State<CafeScene>
                               world: c.world,
                               use: c.useFrame,
                               useCamera: useCamera,
-                              avatar: firstPerson ? const [] : c.avatar.faces,
+                              avatar: firstPerson
+                                  ? const []
+                                  : compactAvatar
+                                  ? c.avatar.walkingFaces
+                                  : c.avatar.faces,
                               camera: camera,
                               wood: wood,
                               sign: sign,

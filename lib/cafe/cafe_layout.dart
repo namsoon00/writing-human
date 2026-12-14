@@ -33,6 +33,8 @@ abstract final class CafeLayout {
   static CafePoint offset(String id) => switch (id) {
     'cafe.cabinet' => const CafePoint(cabinetShift, 0, 0),
     'desk.window' => writingDeskOffset,
+    'reading.chair' => const CafePoint(.62, 0, .38),
+    'reading.chair.companion' => const CafePoint(-.29, 0, .28),
     'desk.windowMiddle' => const CafePoint(0, 0, -3.05),
     'desk.windowRear' => const CafePoint(0, 0, -sideWindow + 1.85),
     _ => const CafePoint(0, 0, 0),

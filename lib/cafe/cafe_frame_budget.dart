@@ -7,14 +7,14 @@ final class CafeFrameBudget {
 
   void sample(double seconds) {
     if (!seconds.isFinite || seconds <= 0) return;
-    if (seconds > .038) {
+    if (seconds > .030) {
       // A single hitch must not force a lower budget. Sustained very slow
       // frames still count even when they exceed the motion step limit.
-      _pressure = (_pressure + seconds.clamp(0, .12)).clamp(0, .9);
+      _pressure = (_pressure + seconds.clamp(0, .10)).clamp(0, .48);
       _recovery = 0;
-      if (_pressure >= .9) economy = true;
+      if (_pressure >= .48) economy = true;
     } else {
-      _pressure = (_pressure - seconds * 1.5).clamp(0, .9);
+      _pressure = (_pressure - seconds * 1.5).clamp(0, .48);
       if (!economy) return;
       _recovery += seconds;
       if (_recovery >= 8) {

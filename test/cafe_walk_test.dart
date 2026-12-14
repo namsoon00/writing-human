@@ -10,6 +10,7 @@ import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_view_controller.dart';
 import 'package:writing_human/cafe/cafe_walk.dart';
 import 'package:writing_human/cafe/cafe_world.dart';
+import 'package:writing_human/cafe/cafe_space.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/cafe/cafe_yard.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
@@ -27,18 +28,29 @@ void main() {
       final desk = w.objects['desk.window.table']!.footprint!;
       expect(desk.center.dx, closeTo(-1.86, .001));
       expect(desk.center.dy, closeTo(.49, .001));
+      final writingFurniture = w.objects.values.where(
+        (item) =>
+            item.id.startsWith('desk.window.') &&
+            item.kind == CafeObjectKind.floor,
+      );
+      final writingEdge = writingFurniture
+          .map((item) => item.footprint!.bottom)
+          .reduce(math.max);
       for (final id in [CafeWorld.readingChairId, CafeWorld.companionChairId]) {
         final chair = w.objects[id]!.footprint!;
-        expect(chair.top - desk.bottom, greaterThan(.58));
+        expect(chair.top - writingEdge, greaterThan(.94));
       }
-      expect(
-        w.clearSegment(
-          const CafePoint(-3.55, 1.62, 1.82),
-          const CafePoint(-.45, 1.62, 1.82),
-        ),
-        isTrue,
-        reason: 'The clear strip between the writing and lounge seats',
-      );
+      for (final lane in [1.82, 2.02, 2.22]) {
+        expect(
+          w.clearSegment(
+            CafePoint(-3.55, 1.62, lane),
+            CafePoint(-.45, 1.62, lane),
+          ),
+          isTrue,
+          reason:
+              'The clear strip between the writing and lounge seats, z=$lane',
+        );
+      }
       expect(desk.height, closeTo(2.12, .001));
       expect(
         w.clearSegment(
@@ -83,6 +95,15 @@ void main() {
       expect(single.center.dy, closeTo(-CafeLayout.sideWindow, .001));
       expect(single.height, lessThan(desk.height * .55));
       expect(w.validateLayout(), isNull);
+      final adjusted = CafeWorld(
+        space: const CafeSpace(
+          poses: {
+            CafeWorld.readingChairId: CafePose(x: .001),
+            CafeWorld.companionChairId: CafePose(x: .001),
+          },
+        ),
+      );
+      expect(adjusted.validateLayout(), isNull);
       expect(c.visit(CafeTarget.windowRear, viaWalkways: true), isTrue);
       c.updateCamera(c.destination!);
       c.finishTravel();

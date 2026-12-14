@@ -195,6 +195,32 @@ void main() {
       greaterThanOrEqualTo(0),
     );
   });
+  test('Walking keeps the rig and silhouette in a smaller moving mesh', () {
+    for (final character in CafeCharacter.values) {
+      final avatar = CafeAvatar(
+        eye: CafeCamera.entrance,
+        yaw: -.7,
+        phase: 1.4,
+        stride: 1,
+        character: character,
+      );
+      final walks = avatar.walkingFaces;
+      expect(walks.length, lessThan(avatar.faces.length * .76));
+      for (final part in ['face', 'finger', 'knit.body', 'shoe.sole']) {
+        expect(walks.any((f) => f.part == part), isTrue, reason: part);
+      }
+      final high = walks
+          .expand((f) => f.points)
+          .map((p) => p.y)
+          .reduce(math.max);
+      final full = avatar.faces
+          .expand((f) => f.points)
+          .map((p) => p.y)
+          .reduce(math.max);
+      expect(high, closeTo(full, .02));
+    }
+  });
+
   test(
     'Following camera remains inside both rooms; lens picking round trips',
     () {

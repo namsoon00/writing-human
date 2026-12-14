@@ -65,6 +65,8 @@ class CafeGpuGeometry {
   List<CafeGpuBatch> _avatarBatches = [];
   final _ambientKeys = List<Object?>.filled(2, null);
   final _ambientBatches = List<List<CafeGpuBatch>>.filled(2, const []);
+  final _haloDirections = List<(double, double)?>.filled(2, null);
+  final _haloBatches = List<List<CafeGpuBatch>>.filled(2, const []);
   final _effectKeys = List<Object?>.filled(2, null);
   final _effectBatches = List<List<CafeGpuBatch>>.filled(2, const []);
   int id(String? value) => value == null
@@ -319,6 +321,26 @@ class CafeGpuGeometry {
         }
         result.addAll(_ambientBatches[room]);
       }
+      // The halo's geometry follows the view axes only. Walking and weather
+      // do not change its light position, size or opacity.
+      final direction = effectTick == null
+          ? (camera.yaw, camera.pitch)
+          : ((camera.yaw * 10).round() / 10, (camera.pitch * 10).round() / 10);
+      if (_haloDirections[room] != direction) {
+        _haloDirections[room] = direction;
+        final lightView = CafeCamera(
+          position: camera.position,
+          yaw: direction.$1,
+          pitch: direction.$2,
+        );
+        _haloBatches[room] = batches(
+          world.lightFaces(lightView),
+          room,
+          moving: true,
+          namespace: 'halos',
+        );
+      }
+      result.addAll(_haloBatches[room]);
       final effectsKey = effectTick == null
           ? (null, p.time, camera, p._lightFrame.night)
           : (
@@ -334,7 +356,6 @@ class CafeGpuGeometry {
         _effectKeys[room] = effectsKey;
         _effectBatches[room] = batches(
           [
-            ...world.lightFaces(camera),
             ...world.pondLightFaces(camera, p._lightFrame.night, effectTime),
             ...world.weatherFaces(camera, effectTime, sparse: p.economy),
           ],

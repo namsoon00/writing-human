@@ -379,35 +379,40 @@ class CafeWorld {
   final List<double> pendantGains = [];
   final List<CafePoint> wallLights = [];
   final List<double> wallGains = [];
+  static final _haloDirections = [
+    for (var i = 0; i <= 16; i++)
+      Offset(math.cos(i * math.pi / 8), math.sin(i * math.pi / 8)),
+  ];
+
   Iterable<CafeFace> lightFaces(CafeCamera camera) sync* {
+    final right = camera.right * .16, up = camera.up * .16;
+    final spokes = [for (final d in _haloDirections) right * d.dx + up * d.dy];
     for (var index = 0; index < pendantLights.length; index++) {
       final center = pendantLights[index], gain = pendantGains[index];
       if (gain == 0) continue;
+      final layers = [
+        for (var ring = 0; ring <= 3; ring++)
+          [for (final spoke in spokes) center + spoke * (ring / 3)],
+      ];
+      final colors = [
+        for (var ring = 0; ring <= 3; ring++)
+          Color.fromRGBO(
+            255,
+            218,
+            163,
+            .16 * gain * (1 - ring / 3) * (1 - ring / 3),
+          ),
+      ];
       for (var ring = 0; ring < 3; ring++) {
-        final inner = ring / 3, outer = (ring + 1) / 3;
-        Color color(double radius) => Color.fromRGBO(
-          255,
-          218,
-          163,
-          .16 * gain * (1 - radius) * (1 - radius),
-        );
-        CafePoint at(double r, double a) =>
-            center +
-            camera.right * (math.cos(a) * r * .16) +
-            camera.up * (math.sin(a) * r * .16);
+        final inner = layers[ring], outer = layers[ring + 1];
+        final a = colors[ring], b = colors[ring + 1];
         for (var i = 0; i < 16; i++) {
-          final a = i * math.pi / 8, b = (i + 1) * math.pi / 8;
           yield CafeFace(
-            [at(inner, a), at(outer, a), at(outer, b), at(inner, b)],
-            color(inner),
+            [inner[i], outer[i], outer[i + 1], inner[i + 1]],
+            a,
             unlit: true,
             doubleSided: true,
-            vertexColors: [
-              color(inner),
-              color(outer),
-              color(outer),
-              color(inner),
-            ],
+            vertexColors: [a, b, b, a],
           );
         }
       }

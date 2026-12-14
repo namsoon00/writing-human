@@ -52,7 +52,8 @@ class CafeAvatar {
   bool get meditating => meditation > 0;
   late final double seated = CafeBody.seated(eye) * (1 - meditation);
   late final CafePoint origin = CafePoint(eye.position.x, 0, eye.position.z);
-  late final List<CafeFace> faces = _build();
+  late final List<CafeFace> faces = _cozyBuild();
+  late final List<CafeFace> walkingFaces = _cozyBuild(compact: true);
   late final double _cos = math.cos(yaw), _sin = math.sin(yaw);
   CafePoint _rotate(CafePoint p) =>
       CafePoint(p.x * _cos - p.z * _sin, p.y, p.x * _sin + p.z * _cos);
@@ -60,8 +61,6 @@ class CafeAvatar {
     final d = p - origin;
     return CafePoint(d.x * _cos + d.z * _sin, d.y, -d.x * _sin + d.z * _cos);
   }
-
-  List<CafeFace> _build() => _cozyBuild();
 }
 
 /// Two-bone IK; unreachable targets are clamped instead of stretching limbs.
@@ -92,7 +91,8 @@ typedef _AvatarVertex = ({
 });
 
 class _AvatarMesh {
-  _AvatarMesh(this.at, this.normal, {this.normalAt});
+  _AvatarMesh(this.at, this.normal, {this.normalAt, this.compact = false});
+  final bool compact;
   final CafePoint Function(CafePoint point, CafePoint normal)? normalAt;
   final CafePoint Function(CafePoint) at, normal;
   final faces = <CafeFace>[];
@@ -226,8 +226,8 @@ class _AvatarMesh {
       'button.hole' => (3, 2),
       _ => (slices, rings),
     };
-    slices = budget.$1;
-    rings = budget.$2;
+    slices = compact ? math.min(budget.$1, 8) : budget.$1;
+    rings = compact ? math.min(budget.$2, 4) : budget.$2;
     CafePoint orient(CafePoint q) =>
         axes == null ? q : axes[0] * q.x + axes[1] * q.y + axes[2] * q.z;
     final knit = part.startsWith('knit');
@@ -263,6 +263,7 @@ class _AvatarMesh {
     String part, {
     int sides = 12,
   }) {
+    if (compact) sides = math.min(sides, 8);
     final circle = _circle(sides);
     final points = [
       for (final (c, rx, rz) in rings)
@@ -299,6 +300,7 @@ class _AvatarMesh {
     double flatten = 1,
     bool caps = true,
   }) {
+    if (compact) sides = math.min(sides, 8);
     final axes = <(CafePoint, CafePoint)>[];
     for (var i = 0; i < centers.length; i++) {
       final direction =

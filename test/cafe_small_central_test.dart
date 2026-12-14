@@ -187,7 +187,7 @@ void main() {
       expect(room.objects['shared.table'], isNull);
       expect(
         room.objects[CafeWorld.readingChairId]!.footprint!.bottom,
-        inInclusiveRange(2.5, 3.2),
+        lessThan(room.walkBounds.bottom),
       );
     },
   );

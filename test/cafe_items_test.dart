@@ -407,8 +407,8 @@ void main() {
     }
     expect(floorPlant.pivot.y, 0);
     final observer = CafeCamera(
-      position: floorPlant.pivot + const CafePoint(-1.10, .56, -.30),
-      yaw: math.atan2(1.10, -.30),
+      position: floorPlant.pivot + const CafePoint(.30, .56, -1),
+      yaw: math.atan2(-.30, -1),
       pitch: -.36,
     );
     final potPoint = CafeRenderer.project(

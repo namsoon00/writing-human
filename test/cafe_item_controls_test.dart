@@ -376,7 +376,7 @@ void main() {
       controller.updateCamera(destination);
       controller.finishTravel();
     }
-    const eye = CafePoint(-3.62, 1.62, 3.58);
+    final eye = plant.pivot + const CafePoint(.30, 1.62, -1);
     expect(controller.world.canStand(eye), isTrue);
     expect(plant.canUseFrom(eye), isTrue);
     final to = plant.pivot + const CafePoint(0, .28, 0) - eye;

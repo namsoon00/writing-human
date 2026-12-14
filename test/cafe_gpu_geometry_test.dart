@@ -13,6 +13,12 @@ void main() {
     final budget = CafeFrameBudget();
     budget.sample(.35);
     expect(budget.economy, isFalse);
+    final uneven = CafeFrameBudget();
+    for (var i = 0; i < 17; i++) {
+      uneven.sample(.033);
+    }
+    expect(uneven.economy, isTrue);
+
     for (var i = 0; i < 9; i++) {
       budget.sample(.12);
     }
@@ -189,6 +195,23 @@ void main() {
       decoration(frame(.13, reducedDetail: true)).first.data,
       isNot(same(mobile)),
     );
+  });
+
+  test('Lamp halos reuse buffers while moving in the same direction', () {
+    final world = CafeWorld();
+    CafeRenderer frame(double x, double yaw, double time) => CafeRenderer(
+      world: world,
+      camera: CafeCamera(position: CafePoint(x, 1.62, 0), yaw: yaw),
+      time: time,
+      movingView: true,
+    );
+    final g = CafeGpuGeometry(frame(-1, 0, 0));
+    CafeGpuBatch halos(CafeRenderer p) => g
+        .moving(p, visibleRooms: 1)
+        .firstWhere((b) => b.key.endsWith(':halos'));
+    final start = halos(frame(-1, 0, 0)).data;
+    expect(halos(frame(-.3, .02, 1)).data, same(start));
+    expect(halos(frame(-.3, .4, 1)).data, isNot(same(start)));
   });
 
   test('Face pigments keep their color and receive scene lighting', () {

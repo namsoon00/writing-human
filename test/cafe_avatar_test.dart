@@ -209,7 +209,14 @@ void main() {
             );
             final observer = c.viewCamera;
             expect(observer.isFinite, isTrue);
-            expect(cafeCameraWithinRoom(c.world, observer.position), isTrue);
+            expect(
+              cafeCameraWithinRoom(c.world, observer.position),
+              isTrue,
+              reason:
+                  'garden=$garden target=$target heading=$yaw '
+                  'eye=(${observer.position.x}, ${observer.position.y}, '
+                  '${observer.position.z})',
+            );
             const size = Size(390, 844);
             final p =
                 observer.position + observer.forward * 2 + observer.right * .2;

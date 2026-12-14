@@ -4,6 +4,34 @@ import 'cafe_world.dart';
 import 'cafe_body.dart';
 import 'cafe_recorded_motion.dart';
 
+/// A small correction when a straight step just grazes a furniture edge.
+CafePoint? cafeWalkAroundEdge(CafeWorld world, CafePoint from, CafePoint step) {
+  final distance = step.length;
+  if (distance < 1e-7) return null;
+  final forward = step * (1 / distance);
+  final side = CafePoint(-forward.z, 0, forward.x);
+  final run = forward * math.max(distance, .20);
+
+  // The lateral lane and a short stretch ahead must both be clear. Keeping
+  // this search local means a wall still stops the player.
+  for (final width in [.08, .16, .24]) {
+    for (final sign in [-1, 1]) {
+      final offset = side * (width * sign);
+      final bypass = from + offset;
+      if (!world.clearWalkingSegment(from, bypass) ||
+          !world.clearWalkingSegment(bypass, bypass + run)) {
+        continue;
+      }
+      final shift = side * (math.min(width, distance * .68) * sign);
+      final sidestep = from + shift;
+      final diagonal = sidestep + step * .60;
+      if (world.clearWalkingSegment(from, diagonal)) return diagonal;
+      if (world.clearWalkingSegment(from, sidestep)) return sidestep;
+    }
+  }
+  return null;
+}
+
 abstract interface class _WalkTiming {
   double get seconds;
   double at(double progress);

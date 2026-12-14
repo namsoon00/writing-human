@@ -12,6 +12,7 @@ class _CameraBlock {
 
 final _cameraBlocks = Expando<List<_CameraBlock>>();
 const _yardClearance = .68;
+const _roomClearance = .38;
 
 /// The observer can cross the genuinely open bay into the connected room.
 /// The walking capsule is narrower than the area available to the observer.
@@ -113,8 +114,9 @@ double _softBoom(
   CafePoint delta,
   _CameraBlock block,
   double length,
-  double limit,
-) {
+  double limit, {
+  double clearance = _yardClearance,
+}) {
   const step = .10;
   // Keep the wide side clearance around trees, without shortening the view
   // over a low bench that is already safely below the ascending camera.
@@ -129,16 +131,16 @@ double _softBoom(
     final x = start.x + delta.x * d, z = start.z + delta.z * d;
     final dx = math.max(0.0, math.max(r.left - x, x - r.right));
     final dz = math.max(0.0, math.max(r.top - z, z - r.bottom));
-    final dy = math.max(0.0, height) * (_yardClearance / verticalClearance);
+    final dy = math.max(0.0, height) * (clearance / verticalClearance);
     final separation = dx * dx + dz * dz + dy * dy;
-    if (separation >= _yardClearance * _yardClearance) continue;
-    final weight = 1 - CafeBody.ease(math.sqrt(separation) / _yardClearance);
+    if (separation >= clearance * clearance) continue;
+    final weight = 1 - CafeBody.ease(math.sqrt(separation) / clearance);
     limit = math.min(limit, length - (length - d) * weight);
   }
   return limit;
 }
 
-double _yardBoundary(CafePoint focus, CafePoint delta, Rect bounds) {
+double _roomBoundary(CafePoint focus, CafePoint delta, Rect bounds) {
   double exit(double start, double speed, double low, double high) =>
       speed.abs() < 1e-9
       ? double.infinity
@@ -222,7 +224,7 @@ CafeCamera cafeChaseCamera(
   // Either room can contain the observer while the actor passes the door.
   // Use the same nearby geometry on both sides of that change of coordinates.
   List<_CameraBlock> nearby(CafeWorld room, CafePoint origin) {
-    final margin = standingInYard ? reach + _yardClearance : reach;
+    final margin = reach + (standingInYard ? _yardClearance : _roomClearance);
     final start = Offset(origin.x, origin.z);
     return [
       for (final block in _blocks(room))
@@ -244,25 +246,46 @@ CafeCamera cafeChaseCamera(
   double boom(CafePoint axis) {
     final delta = axis * -1;
     var limit = reach;
+    if (!nearDoor) {
+      limit = math.min(
+        limit,
+        _roomBoundary(focus, delta, localBounds.deflate(.012)),
+      );
+    }
     for (final block in obstacles) {
       limit = _limitBoom(focus, delta, block, limit);
+      limit = _softBoom(
+        focus,
+        delta,
+        block,
+        reach,
+        limit,
+        clearance: _roomClearance,
+      );
     }
-    if (nearDoor) {
-      final linkedDelta = world.linkedPoint(focus + delta) - linkedFocus;
-      for (final block in linkedObstacles) {
-        limit = _limitBoom(linkedFocus, linkedDelta, block, limit);
-      }
-      final start = world.doorDistance(focus),
-          end = world.doorDistance(focus + delta * limit);
-      if ((start > 0) != (end > 0)) {
-        final contact = limit * start / (start - end);
-        if (!world.inDoorway(focus + delta * contact)) limit = contact;
-      }
+    if (!nearDoor) return math.max(0, limit);
+    final linkedDelta = world.linkedPoint(focus + delta) - linkedFocus;
+    for (final block in linkedObstacles) {
+      limit = _limitBoom(linkedFocus, linkedDelta, block, limit);
+      limit = _softBoom(
+        linkedFocus,
+        linkedDelta,
+        block,
+        reach,
+        limit,
+        clearance: _roomClearance,
+      );
+    }
+    final start = world.doorDistance(focus),
+        end = world.doorDistance(focus + delta * limit);
+    if ((start > 0) != (end > 0)) {
+      final contact = limit * start / (start - end);
+      if (!world.inDoorway(focus + delta * contact)) limit = contact;
     }
     for (var d = .05; d <= limit; d += .05) {
       final p = focus + delta * d;
-      if (nearDoor && world.inDoorway(p)) continue;
-      final across = nearDoor && world.doorDistance(p) > 0;
+      if (world.inDoorway(p)) continue;
+      final across = world.doorDistance(p) > 0;
       final point = across ? world.linkedPoint(p) : p;
       if (!(across ? linkedBounds : localBounds).contains(
         Offset(point.x, point.z),
@@ -280,7 +303,7 @@ CafeCamera cafeChaseCamera(
     final yardBounds = localBounds.deflate(.015);
     double yardBoom(CafePoint forward) {
       final delta = forward * -1;
-      var distance = math.min(reach, _yardBoundary(focus, delta, yardBounds));
+      var distance = math.min(reach, _roomBoundary(focus, delta, yardBounds));
       for (final block in obstacles) {
         distance = _softBoom(focus, delta, block, reach, distance);
         distance = _limitBoom(focus, delta, block, distance);
@@ -305,15 +328,15 @@ CafeCamera cafeChaseCamera(
   }
 
   var distance = boom(direction);
-  if (rear) {
-    // Keep the boom behind the body even when backing up to a wall. Raise
-    // the eye inside the room as the horizontal clearance disappears.
-    final rise = .48 * (1 - CafeBody.ease((distance - .32) / .76));
-    if (rise > 0) {
-      pitch -= rise;
-      direction = CafeCamera(position: focus, yaw: yaw, pitch: pitch).forward;
-      distance = boom(direction);
-    }
+  // Keep the user's azimuth when an obstacle takes up the space behind the
+  // actor. A shorter, higher view can keep the subject in frame without a turn.
+  final rise = (rear ? .48 : .32) * (1 - CafeBody.ease((distance - .32) / .76));
+  if (rise > 0) {
+    pitch -= rise;
+    direction = CafeCamera(position: focus, yaw: yaw, pitch: pitch).forward;
+    distance = boom(direction);
+  }
+  if (rear || !world.courtyard) {
     final eye = focus - direction * distance;
     final overhead = world.courtyard ? 0.0 : 1 - CafeBody.ease(distance / .74);
     final headClearance =
@@ -326,44 +349,7 @@ CafeCamera cafeChaseCamera(
       position: position,
       yaw: yaw,
       pitch: math.atan2(focus.y - position.y, math.max(.06, horizontal)),
-      lens: ((position - focus).length / 2.6).clamp(.10, 1.0),
-    );
-  }
-  if (distance < .55) {
-    // In a wall corner there isn't room even for a short boom. Slide around
-    // the shoulder into free space, rather than placing the eye in the wall.
-    var bestDistance = distance, bestYaw = yaw;
-    const turns = [.45, -.45, .9, -.9, 1.4, -1.4, 2.0, -2.0, math.pi];
-    for (final turn in turns) {
-      final candidate = CafeCamera(
-        position: focus,
-        yaw: yaw + turn,
-        pitch: pitch,
-      ).forward;
-      final d = boom(candidate);
-      if (d > bestDistance) {
-        bestDistance = d;
-        bestYaw = yaw + turn;
-      }
-      if (d >= .8) break;
-    }
-    yaw = bestYaw;
-    direction = CafeCamera(position: focus, yaw: yaw, pitch: pitch).forward;
-    distance = boom(direction);
-  }
-  if (distance < .8 && pitch < -.12) {
-    pitch = -.12;
-    direction = CafeCamera(position: focus, yaw: yaw, pitch: pitch).forward;
-    distance = boom(direction);
-  }
-  if (!world.courtyard && distance < .30) {
-    // A short boom in a furnished corner can put the avatar's head behind
-    // the near plane. Lift the observer over the same point inside the room.
-    return CafeCamera(
-      position: CafePoint(focus.x, 2.65, focus.z),
-      yaw: yaw,
-      pitch: -1.38,
-      lens: .58,
+      lens: ((position - focus).length / (2.6 - floor * .30)).clamp(.10, 1.0),
     );
   }
   // Widen smoothly in tight spaces so the near wall doesn't fill the phone.

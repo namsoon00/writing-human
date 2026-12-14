@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
+import 'package:writing_human/cafe/cafe_chase_camera.dart';
 import 'package:writing_human/cafe/cafe_layout.dart';
 import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_view_controller.dart';
@@ -88,6 +89,45 @@ void main() {
     expect(view.camera.pitch, -.72);
     expect(view.world.canStand(const CafePoint(double.nan, 1, 0)), isFalse);
   });
+
+  test(
+    'A close obstacle changes camera distance without rotating the view',
+    () {
+      final world = CafeWorld();
+      world.obstacles
+        ..clear()
+        ..add(const Rect.fromLTWH(-.4, .30, .9, .70));
+      for (final hands in [0.0, .50]) {
+        CafeCamera? previous;
+        var minHeight = double.infinity, maxHeight = 0.0;
+        for (var i = 0; i <= 50; i++) {
+          final actor = CafeCamera(
+            position: CafePoint(-.94 + i * .02, 1.62, 0),
+          );
+          final view = cafeChaseCamera(
+            actor,
+            world,
+            bodyYaw: actor.yaw,
+            hands: hands,
+          );
+          expect(view.isFinite, isTrue);
+          expect(view.yaw, closeTo(-hands * .85, 1e-8));
+          expect(cafeCameraWithinRoom(world, view.position), isTrue);
+          if (previous != null) {
+            expect(
+              (view.position - previous.position).length,
+              lessThan(.37),
+              reason: 'hands=$hands at x=${actor.position.x}',
+            );
+          }
+          minHeight = math.min(minHeight, view.position.y);
+          maxHeight = math.max(maxHeight, view.position.y);
+          previous = view;
+        }
+        expect(maxHeight - minHeight, greaterThan(.15));
+      }
+    },
+  );
 
   test(
     'Projection rejects geometry behind the camera and shrinks distant objects',

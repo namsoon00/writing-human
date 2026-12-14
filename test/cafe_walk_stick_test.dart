@@ -131,6 +131,56 @@ void main() {
   });
 
   test(
+    'A held direction slips past either nearby edge and stops at the middle',
+    () {
+      final c = CafeViewController();
+      addTearDown(c.dispose);
+      c.world.obstacles
+        ..clear()
+        ..add(const Rect.fromLTWH(-.8, -1.2, 1.0, 1.2));
+      for (final x in [-.97, .37]) {
+        c.updateCamera(CafeCamera(position: CafePoint(x, 1.62, .24)));
+        for (var frame = 0; frame < 32; frame++) {
+          expect(c.freeStep(0, .026, .04), isTrue);
+          expect(c.world.canStand(c.camera.position), isTrue);
+          expect((c.camera.position.x - x).abs(), lessThan(.10));
+          expect(c.viewCamera.yaw, closeTo(0, .02));
+        }
+        expect(c.camera.position.z, lessThan(-.40));
+        expect((c.camera.position.x - x).abs(), greaterThanOrEqualTo(.05));
+        final stoppedAt = c.camera.position;
+        c.stopWalking(smooth: true);
+        c.advanceSettle(1);
+        expect(c.camera.position, stoppedAt);
+      }
+      const blocked = CafeCamera(position: CafePoint(-.3, 1.62, .24));
+      c.updateCamera(blocked);
+      expect(c.freeStep(0, .026, .04), isFalse);
+      expect(c.camera.position, blocked.position);
+    },
+  );
+
+  test('Looking with a held control keeps its world direction', () {
+    final c = CafeViewController();
+    addTearDown(c.dispose);
+    c.world.obstacles.clear();
+    c.updateCamera(const CafeCamera(position: CafePoint(-.5, 1.62, 0)));
+    expect(c.freeStep(0, .03, .04), isTrue);
+    final before = c.viewCamera.yaw;
+    c.lookAround(1.4, .06);
+    final looked = c.viewCamera.yaw;
+    expect(looked, lessThan(before - .12));
+    c.lookAround(2.0, 0);
+    expect(c.viewCamera.yaw, closeTo(looked, .001));
+    for (var frame = 0; frame < 15; frame++) {
+      expect(c.freeStep(0, .03, .04), isTrue);
+      expect(c.viewCamera.yaw, closeTo(looked, .015));
+    }
+    expect(c.camera.position.x, closeTo(-.5, 1e-8));
+    expect(c.camera.position.z, closeTo(-.48, 1e-8));
+  });
+
+  test(
     'Looking sideways during a crossing keeps the observer on the same path',
     () {
       final c = CafeViewController();

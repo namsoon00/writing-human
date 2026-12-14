@@ -10,6 +10,7 @@ import 'cafe_chase_camera.dart';
 import 'cafe_recorded_motion.dart';
 import 'cafe_visit.dart';
 import 'cafe_world.dart';
+import 'cafe_walk.dart';
 import 'cafe_yard.dart';
 import 'cafe_space.dart';
 import 'cafe_atmosphere.dart';
@@ -263,13 +264,14 @@ class CafeViewController extends ChangeNotifier {
   CafeWorld? _viewWorld;
   double _viewHands = -1;
   double? _viewBodyYaw, _followYaw;
+  static const _shoulderLook = .55;
 
   void _trackBody(double dt) {
     if (dt <= 0) return;
     final previous = _followYaw ?? bodyYaw;
     final difference = (bodyYaw - previous + math.pi) % (2 * math.pi) - math.pi;
-    final step = (difference * (1 - math.exp(-5 * dt))).clamp(-dt, dt);
-    _followYaw = bodyYaw - (difference - step).clamp(-.54, .54);
+    final step = (difference * (1 - math.exp(-8 * dt))).clamp(-4 * dt, 4 * dt);
+    _followYaw = previous + step;
   }
 
   double? _steeringYaw;
@@ -446,6 +448,7 @@ class CafeViewController extends ChangeNotifier {
     required bool walking,
     bool paced = false,
     bool transferred = false,
+    double? edgeFacing,
   }) {
     if (!value.isFinite || !dt.isFinite || dt <= 0) return;
     if (!walking && (_gait > .001 || _transitionSteps != null)) {
@@ -476,6 +479,7 @@ class CafeViewController extends ChangeNotifier {
     }
     _followYaw ??= bodyYaw;
     final delta = sample.position - camera.position;
+    final previousBodyYaw = bodyYaw;
     camera = travelling
         ? sample.look(_travelLookYaw, _travelLookPitch)
         : sample;
@@ -490,7 +494,7 @@ class CafeViewController extends ChangeNotifier {
     if (walking && horizontal > .00001) {
       final targetYaw = sample.chairTransfer && arrival?.seat != null
           ? sample.yaw
-          : math.atan2(delta.x, -delta.z);
+          : edgeFacing ?? math.atan2(delta.x, -delta.z);
       final turn = (targetYaw - bodyYaw + math.pi) % (2 * math.pi) - math.pi;
       // Short turning steps bring the body around during the speed ramp.
       final atLowSpeed = 1 - target;
@@ -547,6 +551,11 @@ class CafeViewController extends ChangeNotifier {
         left: contact(-1, _contacts.left),
         right: contact(1, _contacts.right),
       );
+    }
+    if (steering && walking && !travelling && !transferred) {
+      // Carry the gaze relative to the body through a turn. The held input
+      // keeps its original world direction.
+      camera = camera.look(previousBodyYaw - bodyYaw, 0);
     }
     // On the crossing frame the camera only changes coordinate systems.
     if (!transferred) _trackBody(dt);
@@ -1170,8 +1179,8 @@ class CafeViewController extends ChangeNotifier {
       // A small drag looks over the shoulder. A longer drag turns in place
       // as well, so the player can look all the way around from behind.
       final gaze = (camera.yaw - bodyYaw + math.pi) % (2 * math.pi) - math.pi;
-      final requested = gaze.clamp(-.34, .34) - dx;
-      final remaining = requested.clamp(-.34, .34);
+      final requested = gaze.clamp(-_shoulderLook, _shoulderLook) - dx;
+      final remaining = requested.clamp(-_shoulderLook, _shoulderLook);
       final turn = requested - remaining;
       _followYaw = (_followYaw ?? bodyYaw) + turn;
       bodyYaw += turn;
@@ -1182,7 +1191,16 @@ class CafeViewController extends ChangeNotifier {
         lens: next.lens,
       );
     }
-    if (_steeringYaw case final heading?) _steeringYaw = heading - dx;
+    if ((steering || settling) &&
+        !travelling &&
+        seat == null &&
+        !resting &&
+        heldId == null &&
+        dx != 0) {
+      final gaze = (camera.yaw - bodyYaw + math.pi) % (2 * math.pi) - math.pi;
+      final turn = (gaze - dx).clamp(-_shoulderLook, _shoulderLook);
+      next = next.look(next.yaw - (bodyYaw + turn), 0);
+    }
     camera = next;
     notifyListeners();
   }
@@ -1261,6 +1279,7 @@ class CafeViewController extends ChangeNotifier {
     final heading = _steeringYaw ??= viewCamera.yaw;
     final from = camera.position;
     var next = camera.moved(sideways, ahead, heading: heading);
+    double? edgeFacing;
     if (!world.clearWalkingSegment(from, next.position)) {
       // Furniture and room bounds are axis-aligned in world space. Keep the
       // clear component of a diagonal input when brushing along an edge.
@@ -1271,16 +1290,23 @@ class CafeViewController extends ChangeNotifier {
           delta.x.abs() > 1e-7 && world.clearWalkingSegment(from, alongX);
       final zClear =
           delta.z.abs() > 1e-7 && world.clearWalkingSegment(from, alongZ);
-      if (!xClear && !zClear) {
+      final slide = xClear
+          ? (!zClear || delta.x.abs() >= delta.z.abs() ? alongX : alongZ)
+          : zClear
+          ? alongZ
+          : cafeWalkAroundEdge(world, from, delta);
+      if (slide == null) {
         if (walkSpeed > 0) {
           _haltMotion(smooth: true);
           notifyListeners();
         }
         return false;
       }
-      final slide = xClear && (!zClear || delta.x.abs() >= delta.z.abs())
-          ? alongX
-          : alongZ;
+      final motion = slide - from;
+      if ((!xClear && !zClear) ||
+          motion.normalized.dot(delta.normalized) < .55) {
+        edgeFacing = math.atan2(delta.x, -delta.z);
+      }
       next = CafeCamera(
         position: slide,
         yaw: camera.yaw,
@@ -1288,25 +1314,39 @@ class CafeViewController extends ChangeNotifier {
         lens: camera.lens,
       );
     }
-    _advanceFreeStep(next, dt, animate);
+    _advanceFreeStep(next, dt, animate, edgeFacing: edgeFacing);
     return true;
   }
 
-  void _advanceFreeStep(CafeCamera next, double dt, bool animate) {
+  void _advanceFreeStep(
+    CafeCamera next,
+    double dt,
+    bool animate, {
+    double? edgeFacing,
+  }) {
     final transferred = world.doorDistance(next.position) > 0;
     if (transferred) {
       next = world.linkedCamera(next);
+      if (edgeFacing != null) edgeFacing += world.linkedYawOffset;
       _crossDoor();
       contextId = null;
     }
     if (!animate) {
       final direction = next.position - camera.position;
       if (direction.length > .00001) {
-        bodyYaw = math.atan2(direction.x, -direction.z);
+        final previousBodyYaw = bodyYaw;
+        bodyYaw = edgeFacing ?? math.atan2(direction.x, -direction.z);
+        next = next.look(previousBodyYaw - bodyYaw, 0);
         _followYaw = bodyYaw;
       }
     }
-    advanceCamera(next, dt: dt, walking: animate, transferred: transferred);
+    advanceCamera(
+      next,
+      dt: dt,
+      walking: animate,
+      transferred: transferred,
+      edgeFacing: edgeFacing,
+    );
   }
 
   void step(double sideways, double ahead) {

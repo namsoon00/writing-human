@@ -116,6 +116,7 @@ double _softBoom(
   double length,
   double limit, {
   double clearance = _yardClearance,
+  double ramp = 0,
 }) {
   const step = .10;
   // Keep the wide side clearance around trees, without shortening the view
@@ -135,7 +136,10 @@ double _softBoom(
     final separation = dx * dx + dz * dz + dy * dy;
     if (separation >= clearance * clearance) continue;
     final weight = 1 - CafeBody.ease(math.sqrt(separation) / clearance);
-    limit = math.min(limit, length - (length - d) * weight);
+    // Props by the actor can be close to the start of the boom even when
+    // the eye is moving away from them. Ramp that near-field influence.
+    final influence = ramp == 0 ? weight : weight * CafeBody.ease(d / ramp);
+    limit = math.min(limit, length - (length - d) * influence);
   }
   return limit;
 }
@@ -254,27 +258,22 @@ CafeCamera cafeChaseCamera(
     }
     for (final block in obstacles) {
       limit = _limitBoom(focus, delta, block, limit);
-      limit = _softBoom(
-        focus,
-        delta,
-        block,
-        reach,
-        limit,
-        clearance: _roomClearance,
-      );
+      if (!nearDoor) {
+        limit = _softBoom(
+          focus,
+          delta,
+          block,
+          reach,
+          limit,
+          clearance: _roomClearance,
+          ramp: .65,
+        );
+      }
     }
     if (!nearDoor) return math.max(0, limit);
     final linkedDelta = world.linkedPoint(focus + delta) - linkedFocus;
     for (final block in linkedObstacles) {
       limit = _limitBoom(linkedFocus, linkedDelta, block, limit);
-      limit = _softBoom(
-        linkedFocus,
-        linkedDelta,
-        block,
-        reach,
-        limit,
-        clearance: _roomClearance,
-      );
     }
     final start = world.doorDistance(focus),
         end = world.doorDistance(focus + delta * limit);

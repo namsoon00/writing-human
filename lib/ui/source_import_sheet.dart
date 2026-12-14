@@ -8,6 +8,7 @@ import '../data/original_photo_store.dart';
 import '../source/camera_page.dart';
 import '../source/ocr_photo_adjustment.dart';
 import '../source/photo_lines.dart';
+import '../source/photo_text_layout.dart';
 import '../source/source_intake.dart';
 import '../source/source_scan.dart';
 import '../source/source_recommendations.dart';
@@ -37,7 +38,7 @@ typedef SourceImportResult = ({
 
 enum _ImportAction { share }
 
-enum _PhotoAction { adjust, join, photoOnly, replace }
+enum _PhotoAction { adjust, lineLayout, join, photoOnly, replace }
 
 class SourceImportSheet extends StatefulWidget {
   const SourceImportSheet({
@@ -100,6 +101,9 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
   String? _normalizedFrom;
   String _normalizedText = '';
   SourceScan? _scan;
+  late PhotoTextLayout _printedLayout;
+  late PhotoTextLayout _readingLayout;
+  bool _showPrintedLines = false;
   late SourcePhoto? _originalPhoto = widget.initialPhoto;
   late List<double>? _photoRegion = widget.initialPhotoRegion;
   Rect? _scanRegion;
@@ -672,10 +676,10 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
   Iterable<ScanParagraph> get _wholeParagraphs =>
       _scan!.pageReadingOrder.map((index) => _scan!.paragraphs[index]);
 
-  String get _wholeText => _wholeParagraphs
-      .map((paragraph) => normalizeSource(paragraph.text))
-      .where((text) => text.isNotEmpty)
-      .join('\n\n');
+  PhotoTextLayout get _photoLayout =>
+      _showPrintedLines ? _printedLayout : _readingLayout;
+
+  String get _wholeText => _photoLayout.text;
 
   void _clearWholeEditor() {
     final editor = _wholeEditor;
@@ -737,6 +741,9 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     setState(() {
       _clearWholeEditor();
       _scan = scan;
+      _printedLayout = PhotoTextLayout.fromScan(scan);
+      _readingLayout = PhotoTextLayout.fromScan(scan, joinWraps: true);
+      _showPrintedLines = false;
       _cameraPage = cameraPage;
       _error = null;
       final text = _wholeText;
@@ -745,7 +752,12 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       if (!_extractionOnly &&
           text.isNotEmpty &&
           text.length <= 240 &&
-          splitSourceParagraphs(text).length == 1) {
+          splitSourceParagraphs(text).length == 1 &&
+          photoSentenceRanges(
+                text,
+                TextRange(start: 0, end: text.length),
+              ).length ==
+              1) {
         _photoRange = TextRange(start: 0, end: text.length);
       }
     });
@@ -821,10 +833,17 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
 
   List<OriginalPhotoLine> _photoLines(String text) {
     if (text == _wholeText) {
-      return mapPhotoLines([
-        for (final paragraph in _wholeParagraphs)
-          (normalizeSource(paragraph.text), paragraph.lines),
-      ], transformBounds: _onOriginalPhoto);
+      final lines = <OriginalPhotoLine>[];
+      for (final row in _photoLayout.rows) {
+        if (row.line.bounds case final bounds?) {
+          if (photoLineForRange(row.range, _onOriginalPhoto(bounds))
+              case final line?) {
+            lines.add(line);
+            if (lines.length == OriginalPhotoLine.limit) break;
+          }
+        }
+      }
+      return lines;
     }
     return mapPhotoLines(
       [
@@ -1252,6 +1271,35 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     _reviewScan(scan);
   }
 
+  void _togglePrintedLines(TextEditingController editor) {
+    if (editor.text != _wholeText) return;
+    final previous = _photoLayout;
+    final next = _showPrintedLines ? _readingLayout : _printedLayout;
+    final range = previous.correspondingRange(_photoRange, next);
+    final caret = editor.selection.isValid
+        ? previous
+              .correspondingRange(
+                TextRange(
+                  start: editor.selection.start,
+                  end: editor.selection.start + 1,
+                ),
+                next,
+              )
+              ?.start
+        : null;
+    setState(() {
+      _showPrintedLines = !_showPrintedLines;
+      _photoRange = range;
+      _photoRangeText = next.text;
+    });
+    editor.value = TextEditingValue(
+      text: next.text,
+      selection: TextSelection.collapsed(
+        offset: caret ?? range?.start ?? next.text.length,
+      ),
+    );
+  }
+
   Future<void> _photoAction(_PhotoAction action) async {
     final editor = _wholeEditor;
     if (editor == null || !_editable) return;
@@ -1263,6 +1311,8 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
         } else {
           _restoreUnadjusted();
         }
+      case _PhotoAction.lineLayout:
+        _togglePrintedLines(editor);
       case _PhotoAction.join:
         await _joinLines(editor);
       case _PhotoAction.photoOnly:
@@ -1286,6 +1336,12 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
         value: _PhotoAction.adjust,
         child: Text(_beforeAdjustment == null ? '보정해 다시 읽기' : '보정 전 결과 보기'),
       ),
+      if (_wholeEditor?.text == _wholeText &&
+          _printedLayout.text != _readingLayout.text)
+        PopupMenuItem(
+          value: _PhotoAction.lineLayout,
+          child: Text(_showPrintedLines ? '읽기 좋게 줄 잇기' : '사진 속 줄바꿈 보기'),
+        ),
       const PopupMenuItem(value: _PhotoAction.join, child: Text('줄바꿈 정리')),
       if (!widget.shared && !_extractionOnly)
         const PopupMenuItem(value: _PhotoAction.replace, child: Text('사진 바꾸기')),
@@ -1328,8 +1384,8 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     return [
       if (_pickingPhotoExcerpt) ...[
         const Text(
-          '문단을 누른 뒤 원하는 문장을 눌러 보세요.\n'
-          '글을 잠깐 누르거나 밑칠의 양끝을 잡아 끌어도 돼요.',
+          '원하는 문장을 눌러 보세요.\n'
+          '글을 잠깐 눌러 끌거나 밑칠의 양끝을 움직여도 돼요.',
         ),
         Wrap(
           spacing: 8,
@@ -1529,14 +1585,14 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       label: _offerExtraction
           ? '사진에서 글자 읽기'
           : photoWriting
-          ? '필사하기'
+          ? '원문 담기'
           : _extractionOnly
           ? '원문에 글 추가'
           : '원문만 담기',
       onPressed: _offerExtraction
           ? (_editable ? _extractPhoto : null)
           : canSubmit
-          ? () => _submit(startWriting: photoWriting)
+          ? _submit
           : null,
       primary: !writingPrimary,
     );
@@ -1764,7 +1820,14 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              if (_wholeEditor != null)
+                              if (photoWriting)
+                                _completionActions(
+                                  confirm,
+                                  showWriting: true,
+                                  writingPrimary: false,
+                                  canWrite: canSubmit,
+                                )
+                              else if (_wholeEditor != null)
                                 Row(
                                   children: [
                                     _photoCorrectionButton(),
@@ -1779,10 +1842,10 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
                                   writingPrimary: writingPrimary,
                                   canWrite: canSubmit && text.isNotEmpty,
                                 ),
-                              if (photoWriting)
-                                TextButton(
-                                  onPressed: canSubmit ? _submit : null,
-                                  child: const Text('원문만 담기'),
+                              if (photoWriting && _wholeEditor != null)
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: _photoCorrectionButton(),
                                 ),
                               if (_offerExtraction &&
                                   !_readingPhoto &&

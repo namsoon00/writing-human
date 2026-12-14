@@ -280,10 +280,7 @@ Future<void> preparePhotoStorage(WidgetTester tester) async {
 
 Future<void> saveWithPhoto(WidgetTester tester, {Finder? action}) async {
   await tester.runAsync(() async {
-    final archive = find.widgetWithText(TextButton, '원문만 담기');
-    await tester.tap(
-      action ?? (archive.evaluate().isEmpty ? confirm : archive),
-    );
+    await tester.tap(action ?? confirm);
     await tester.pump();
     for (
       var i = 0;
@@ -605,7 +602,7 @@ void main() {
       await openRegistration(tester);
       await takePhoto(tester);
       expect(photoDraft(tester), '$header\n\n$first\n$second\n\n$footer');
-      final archive = find.widgetWithText(TextButton, '원문만 담기');
+      final archive = find.widgetWithText(FilledButton, '원문 담기');
       expect(archive.hitTestable(), findsOneWidget);
       expect(store.data.records, isEmpty);
 
@@ -653,10 +650,10 @@ void main() {
             .onPressed,
         isNull,
       );
-      expect(tester.widget<TextButton>(archive).onPressed, isNull);
+      expect(tester.widget<FilledButton>(archive).onPressed, isNull);
       expect(
         tester
-            .widget<FilledButton>(find.widgetWithText(FilledButton, '필사하기'))
+            .widget<TextButton>(find.widgetWithText(TextButton, '필사하기'))
             .onPressed,
         isNull,
       );
@@ -673,7 +670,7 @@ void main() {
       await chooseAllPhotoText(tester);
       await saveWithPhoto(
         tester,
-        action: find.widgetWithText(FilledButton, '필사하기'),
+        action: find.widgetWithText(TextButton, '필사하기'),
       );
       await settleSourceSheets(tester);
 
@@ -2923,7 +2920,10 @@ void main() {
       expect(range, TextRange(start: start, end: end));
       final selected = draft.substring(start, end).trim();
 
-      await saveWithPhoto(tester, action: confirm);
+      await saveWithPhoto(
+        tester,
+        action: find.byKey(const ValueKey('source-save-and-write')),
+      );
       await settleSourceSheets(tester);
       final page = store.data.activePage!;
       final link = page.passages.single.original!;
@@ -2950,7 +2950,61 @@ void main() {
   );
 
   testWidgets(
-    'A photo paragraph can narrow to one sentence and extend into another paragraph',
+    'Photo wraps are joined before choosing and retain their photo rows',
+    (tester) async {
+      await preparePhotoStorage(tester);
+      final store = MemoryStore()..data = existing();
+      final intake = FakeIntake();
+      const first = '눈을 감고 떠올린 어린 시절의 작은 방에서 마음에 남은';
+      const last = '한 문장을 노트에 조용히 옮겼다.';
+      intake.positioned = SourceScan(
+        intake.photo.bytes,
+        const [
+          ScanParagraph([
+            ScanLine(first, bounds: Rect.fromLTWH(.1, .15, .8, .035)),
+            ScanLine(last, bounds: Rect.fromLTWH(.1, .2, .48, .035)),
+          ]),
+        ],
+        width: 800,
+        height: 1000,
+      );
+      await open(tester, store, intake);
+      await openRegistration(tester);
+      await takePhoto(tester);
+
+      expect(photoDraft(tester), '$first $last');
+      await tester.tapAt(photoCharacter(tester, first.length + 4));
+      await tester.pumpAndSettle();
+      final paper = find.byType(PhotoExcerptPaper);
+      String chosen() => tester
+          .widget<PhotoExcerptPaper>(paper)
+          .range!
+          .textInside(photoDraft(tester));
+      expect(chosen(), '$first $last');
+      await openPhotoMenu(tester);
+      await tester.tap(find.text('사진 속 줄바꿈 보기'));
+      await tester.pumpAndSettle();
+      expect(chosen(), '$first\n$last');
+      await openPhotoMenu(tester);
+      await tester.tap(find.text('읽기 좋게 줄 잇기'));
+      await tester.pumpAndSettle();
+      expect(chosen(), '$first $last');
+
+      await saveWithPhoto(tester);
+      final original = store.data.activeRecord!.originals.single;
+      expect(original.text, '$first $last');
+      expect(
+        original.photoLines.map(
+          (line) => original.text.substring(line.range.start, line.range.end),
+        ),
+        [first, last],
+      );
+      expect(store.data.activePage!.text, existing().activePage!.text);
+    },
+  );
+
+  testWidgets(
+    'A photo sentence is selected with one tap and can extend into another paragraph',
     (tester) async {
       await preparePhotoStorage(tester);
       final store = MemoryStore()..data = existing();
@@ -2969,7 +3023,7 @@ void main() {
       final middle = photoCharacter(tester, sentenceStart + 2);
       await tester.tapAt(middle);
       await tester.pumpAndSettle();
-      expect(selection(), TextRange(start: 0, end: nextParagraph - 2));
+      expect(selection(), TextRange(start: sentenceStart, end: sentenceEnd));
       expect(photoCharacter(tester, sentenceStart + 2), middle);
       await tester.tapAt(middle);
       await tester.pumpAndSettle();
@@ -3000,7 +3054,15 @@ void main() {
       final through = nextParagraph + '옮겨 쓰고'.length;
       final target =
           photoCharacter(tester, through - 1) + endHandle - lastGlyph;
+      final scroller = find
+          .ancestor(of: paper, matching: find.byType(ListView))
+          .first;
+      final scroll = tester.widget<ListView>(scroller).controller!;
+      final initialOffset = scroll.offset;
       final gesture = await tester.startGesture(endHandle);
+      await gesture.moveBy(const Offset(0, 12));
+      await tester.pump();
+      expect(scroll.offset, initialOffset);
       await gesture.moveTo(target);
       await tester.pump();
       expect(selection()!.end, sentenceEnd);
@@ -3037,7 +3099,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(selection(), TextRange(start: shortenedStart, end: through));
       expect(tester.testTextInput.isVisible, isFalse);
-      await saveWithPhoto(tester, action: confirm);
+      await saveWithPhoto(
+        tester,
+        action: find.byKey(const ValueKey('source-save-and-write')),
+      );
       await settleSourceSheets(tester);
       expect(store.data.activePage!.text, isEmpty);
       expect(

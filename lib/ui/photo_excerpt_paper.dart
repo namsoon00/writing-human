@@ -1,10 +1,14 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+
+import '../source/photo_text_layout.dart';
 
 enum _PhotoEndpoint { start, end }
 
@@ -32,11 +36,7 @@ class PhotoExcerptPaper extends StatefulWidget {
 class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
   static const _hold = Duration(milliseconds: 300);
   static final _paragraphBreak = RegExp(r'\n[^\S\n]*\n(?:[^\S\n]*\n)*');
-  static final _sentenceEnd = RegExp(
-    r"""([.!?…。！？]+[”’"'」』）》〉)\]]*)(?:\s+|(?=[가-힣]|$))""",
-  );
   final _textKey = GlobalKey();
-  final _dragging = ValueNotifier(false);
   late final _highlight = ValueNotifier<TextRange?>(widget.range);
   late List<TextRange> _paragraphs = _paragraphRanges();
   late List<int> _boundaries = _graphemeOffsets();
@@ -45,6 +45,10 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
   Offset _handleOffset = Offset.zero;
   Offset? _dragPoint;
   EdgeDraggingAutoScroller? _autoScroll;
+  int? _dragFrame;
+  Timer? _edgePause;
+  int _edge = 0;
+  static const double _edgeInset = 28;
 
   RenderParagraph? _paragraph() {
     final object = _textKey.currentContext?.findRenderObject();
@@ -92,7 +96,6 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
   void dispose() {
     _endDrag();
     _highlight.dispose();
-    _dragging.dispose();
     super.dispose();
   }
 
@@ -103,37 +106,20 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
       (range) => hit.start < range.end,
       orElse: () => _paragraphs.last,
     );
-    final current = widget.range;
-    if (current == null || !_containsRange(paragraph, current)) {
-      widget.onSelected?.call(paragraph);
-      return;
-    }
     final sentences = _sentences(paragraph);
     var sentence = sentences.first;
     for (final candidate in sentences.skip(1)) {
       if (hit.start < candidate.start) break;
       sentence = candidate;
     }
-    widget.onSelected?.call(current == sentence ? paragraph : sentence);
+    widget.onSelected?.call(sentence);
   }
 
   bool _containsRange(TextRange outer, TextRange inner) =>
       outer.start <= inner.start && outer.end >= inner.end;
 
-  List<TextRange> _sentences(TextRange paragraph) {
-    final content = paragraph.textInside(widget.text);
-    final sentences = <TextRange>[];
-    var start = paragraph.start;
-    for (final match in _sentenceEnd.allMatches(content)) {
-      final end = paragraph.start + match.start + match.group(1)!.length;
-      sentences.add(TextRange(start: start, end: end));
-      start = paragraph.start + match.end;
-    }
-    if (start < paragraph.end) {
-      sentences.add(TextRange(start: start, end: paragraph.end));
-    }
-    return sentences;
-  }
+  List<TextRange> _sentences(TextRange paragraph) =>
+      photoSentenceRanges(widget.text, paragraph);
 
   List<TextRange> _sentencesForSelection(TextRange selection) {
     for (final paragraph in _paragraphs) {
@@ -215,13 +201,19 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
   _PhotoEndpoint? _handleAt(Offset globalPosition) {
     final text = _paragraph();
     final range = widget.range;
-    if (text == null || range == null || _dragging.value) return null;
+    if (text == null || range == null || _anchor != null) return null;
     final point = text.globalToLocal(globalPosition);
     _PhotoEndpoint? hit;
     var distance = double.infinity;
     for (final endpoint in _PhotoEndpoint.values) {
       final box = _endpointBox(range, endpoint);
       if (box == null) continue;
+      // Keep the grip near the mark and let the neighboring glyphs be tapped.
+      if (endpoint == _PhotoEndpoint.start
+          ? point.dy > box.top + 2
+          : point.dy < box.bottom - 2) {
+        continue;
+      }
       final center = _handleCenter(box, endpoint);
       if (!Rect.fromCenter(
         center: center,
@@ -239,8 +231,7 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
     return hit;
   }
 
-  void _beginHandle(DragStartDetails details) {
-    final point = details.globalPosition;
+  void _beginHandle(Offset point) {
     final endpoint = _handleAt(point);
     final range = widget.range;
     final text = _paragraph();
@@ -262,12 +253,13 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
     _anchor = anchor;
     _dragPoint = point;
     _highlight.value = anchor;
-    _dragging.value = true;
     final scrollable = Scrollable.maybeOf(context);
     if (scrollable != null) {
+      final position = scrollable.position;
+      if (position.isScrollingNotifier.value) position.jumpTo(position.pixels);
       _autoScroll = EdgeDraggingAutoScroller(
         scrollable,
-        velocityScalar: 10,
+        velocityScalar: 6,
         onScrollViewScrolled: _updateDrag,
       );
     }
@@ -319,30 +311,52 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
   void _moveDrag(Offset point) {
     if (_anchor == null) return;
     _dragPoint = point;
-    _updateDrag();
+    _dragFrame ??= SchedulerBinding.instance.scheduleFrameCallback((_) {
+      _dragFrame = null;
+      _updateDrag();
+    });
   }
 
   void _updateDrag() {
+    if (_anchor == null) return;
     _updateHighlight();
     final point = _dragPoint;
     final viewport = _viewport;
-    if (point != null && viewport != null) {
-      // The finger stays in the same place as content scrolls under it.
-      // Refresh the target in the scroll view's new coordinates.
-      _autoScroll?.startAutoScrollIfNecessary(
-        Rect.fromCenter(
-          center: point,
-          width: 1,
-          height: math.min(72, viewport.size.height / 2),
-        ),
-      );
+    if (point == null || viewport == null) return;
+    final local = viewport.globalToLocal(point);
+    final edgeInset = math.min(_edgeInset, viewport.size.height / 4);
+    final edge = local.dy < edgeInset
+        ? -1
+        : local.dy > viewport.size.height - edgeInset
+        ? 1
+        : 0;
+    if (edge != _edge) {
+      _edge = edge;
+      _edgePause?.cancel();
+      _edgePause = null;
+      _stopAutoScroll();
+      if (edge != 0) {
+        _edgePause = Timer(const Duration(milliseconds: 180), () {
+          _edgePause = null;
+          _updateDrag();
+        });
+      }
     }
+    if (edge == 0 || _edgePause != null) return;
+    // Limit the overshoot to keep the page speed predictable under a thumb.
+    final offset = viewport.localToGlobal(
+      Offset(local.dx, local.dy.clamp(0.0, viewport.size.height)),
+    );
+    _autoScroll?.startAutoScrollIfNecessary(
+      Rect.fromCenter(center: offset, width: 1, height: edgeInset * 2),
+    );
   }
 
   void _finishDrag(Offset point) {
     if (_anchor == null) return;
-    // Keep the exact first character when the finger stays in place.
-    if (_dragPoint != point || _autoScroll?.scrolling == true) {
+    if (_dragPoint != point ||
+        _dragFrame != null ||
+        _autoScroll?.scrolling == true) {
       _dragPoint = point;
       _updateHighlight();
     }
@@ -351,20 +365,31 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
     widget.onSelected?.call(selection);
   }
 
-  void _endDrag({bool stopMotion = false}) {
+  void _stopAutoScroll({bool stopMotion = true}) {
     final scroller = _autoScroll;
-    final wasScrolling = scroller?.scrolling ?? false;
+    if (scroller == null) return;
+    final wasScrolling = scroller.scrolling;
+    scroller.stopAutoScroll();
+    if (stopMotion && wasScrolling && scroller.scrollable.mounted) {
+      final position = scroller.scrollable.position;
+      position.jumpTo(position.pixels);
+    }
+  }
+
+  void _endDrag({bool stopMotion = false}) {
+    if (_dragFrame case final frame?) {
+      SchedulerBinding.instance.cancelFrameCallbackWithId(frame);
+      _dragFrame = null;
+    }
+    _edgePause?.cancel();
+    _edgePause = null;
+    _edge = 0;
     _anchor = null;
     _dragPoint = null;
     _draggedEndpoint = null;
     _handleOffset = Offset.zero;
-    _dragging.value = false;
+    _stopAutoScroll(stopMotion: stopMotion);
     _autoScroll = null;
-    scroller?.stopAutoScroll();
-    if (stopMotion && wasScrolling && scroller!.scrollable.mounted) {
-      final position = scroller.scrollable.position;
-      position.jumpTo(position.pixels);
-    }
   }
 
   void _cancelDrag({required bool fromHandle}) {
@@ -397,14 +422,10 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
               _PhotoHandleDragRecognizer.new,
               (recognizer) {
                 recognizer.acceptsPointer = (point) => _handleAt(point) != null;
-                recognizer.dragStartBehavior = DragStartBehavior.down;
                 recognizer.onStart = _beginHandle;
-                recognizer.onUpdate = (details) =>
-                    _moveDrag(details.globalPosition);
-                recognizer.onEnd = (details) =>
-                    _finishDrag(details.globalPosition);
+                recognizer.onUpdate = _moveDrag;
+                recognizer.onEnd = _finishDrag;
                 recognizer.onCancel = () => _cancelDrag(fromHandle: true);
-                recognizer.onPointerCancelled = recognizer.onCancel;
               },
             ),
         TapGestureRecognizer:
@@ -460,17 +481,18 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
           painter: _PhotoExcerptHighlight(_highlight, _paragraph, widget.ink),
           foregroundPainter: _PhotoExcerptHandles(
             _highlight,
-            _dragging,
             _endpointBox,
             widget.ink,
             enabled: widget.onSelected != null,
           ),
-          child: KeyedSubtree(
-            key: _textKey,
-            child: Text(
-              widget.text,
-              key: const ValueKey('photo-original-paper'),
-              style: widget.style,
+          child: RepaintBoundary(
+            child: KeyedSubtree(
+              key: _textKey,
+              child: Text(
+                widget.text,
+                key: const ValueKey('photo-original-paper'),
+                style: widget.style,
+              ),
             ),
           ),
         ),
@@ -479,34 +501,81 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
   );
 }
 
-class _PhotoHandleDragRecognizer extends PanGestureRecognizer {
+/// A touch that begins on a grip owns that pointer before the page can scroll.
+class _PhotoHandleDragRecognizer extends OneSequenceGestureRecognizer {
+  _PhotoHandleDragRecognizer()
+    : super(allowedButtonsFilter: (buttons) => buttons == kPrimaryButton);
+
   bool Function(Offset point)? acceptsPointer;
-  VoidCallback? onPointerCancelled;
+  ValueChanged<Offset>? onStart;
+  ValueChanged<Offset>? onUpdate;
+  ValueChanged<Offset>? onEnd;
+  VoidCallback? onCancel;
+
+  PointerDownEvent? _down;
+  bool _accepted = false;
 
   @override
-  void handleEvent(PointerEvent event) {
-    // An accepted pan can report onEnd when the platform cancels its pointer.
-    if (event is PointerCancelEvent) onPointerCancelled?.call();
-    super.handleEvent(event);
+  String get debugDescription => 'photo selection handle';
+
+  @override
+  bool isPointerAllowed(PointerDownEvent event) =>
+      _down == null &&
+      acceptsPointer?.call(event.position) == true &&
+      super.isPointerAllowed(event);
+
+  @override
+  void handleNonAllowedPointer(PointerDownEvent event) {}
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    _down = event;
+    super.addAllowedPointer(event);
+    resolve(GestureDisposition.accepted);
   }
 
   @override
-  bool isPointerAllowed(PointerEvent event) =>
-      acceptsPointer?.call(event.position) == true &&
-      super.isPointerAllowed(event);
+  void acceptGesture(int pointer) {
+    if (_down case final event? when event.pointer == pointer) {
+      _accepted = true;
+      onStart?.call(event.position);
+    }
+  }
+
+  @override
+  void rejectGesture(int pointer) => stopTrackingPointer(pointer);
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (_accepted) {
+      switch (event) {
+        case PointerMoveEvent():
+          onUpdate?.call(event.position);
+        case PointerUpEvent():
+          onEnd?.call(event.position);
+        case PointerCancelEvent():
+          onCancel?.call();
+      }
+    }
+    stopTrackingIfPointerNoLongerDown(event);
+  }
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {
+    _down = null;
+    _accepted = false;
+  }
 }
 
 class _PhotoExcerptHandles extends CustomPainter {
   _PhotoExcerptHandles(
     this.range,
-    this.dragging,
     this.endpointBox,
     this.ink, {
     required this.enabled,
-  }) : super(repaint: Listenable.merge([range, dragging]));
+  }) : super(repaint: range);
 
   final ValueListenable<TextRange?> range;
-  final ValueListenable<bool> dragging;
   final Rect? Function(TextRange range, _PhotoEndpoint endpoint) endpointBox;
   final Color ink;
   final bool enabled;
@@ -514,7 +583,7 @@ class _PhotoExcerptHandles extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final selected = range.value;
-    if (!enabled || dragging.value || selected == null) return;
+    if (!enabled || selected == null) return;
     final mark = Paint()
       ..color = ink.withValues(alpha: .72)
       ..strokeWidth = 1.2

@@ -1,4 +1,4 @@
-import 'dart:ui';
+import 'dart:ui' show Rect, TextRange;
 
 import '../data/model.dart';
 import 'source_scan.dart';
@@ -62,27 +62,34 @@ List<OriginalPhotoLine> mapPhotoLines(
           : matches.length == 1
           ? matches.single
           : null;
+      final start = startOfLine + content.indexOf(trimmed);
       if (scanLine?.bounds case final bounds?) {
-        final box = transformBounds?.call(bounds) ?? bounds;
-        final left = _coordinate(box.left), top = _coordinate(box.top);
-        final right = _coordinate(box.right), bottom = _coordinate(box.bottom);
-        if (left >= right || top >= bottom) continue;
-        final start = startOfLine + content.indexOf(trimmed);
-        result.add(
-          OriginalPhotoLine(
-            PencilMark(start, start + trimmed.length),
-            left,
-            top,
-            right,
-            bottom,
-          ),
-        );
-        if (result.length == OriginalPhotoLine.limit) return result;
+        if (photoLineForRange(
+              TextRange(start: start, end: start + trimmed.length),
+              transformBounds?.call(bounds) ?? bounds,
+            )
+            case final line?) {
+          result.add(line);
+          if (result.length == OriginalPhotoLine.limit) return result;
+        }
       }
     }
     offset += text.length + 2;
   }
   return result;
+}
+
+OriginalPhotoLine? photoLineForRange(TextRange range, Rect box) {
+  final left = _coordinate(box.left), top = _coordinate(box.top);
+  final right = _coordinate(box.right), bottom = _coordinate(box.bottom);
+  if (left >= right || top >= bottom) return null;
+  return OriginalPhotoLine(
+    PencilMark(range.start, range.end),
+    left,
+    top,
+    right,
+    bottom,
+  );
 }
 
 int _coordinate(double value) =>

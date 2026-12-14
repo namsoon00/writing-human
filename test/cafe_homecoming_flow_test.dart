@@ -790,7 +790,7 @@ void main() {
         records: [WritingRecord(id: 'notes', title: '기록', bookId: 'notebook')],
         pages: [
           WritingPage(id: 'first', recordId: 'notes', number: 1, text: '첫 기록'),
-          WritingPage(id: 'second', recordId: 'notes', number: 2),
+          WritingPage(id: 'second', recordId: 'notes', number: 2, scroll: 160),
           WritingPage(id: 'third', recordId: 'notes', number: 3),
         ],
         activePageId: 'third',
@@ -847,6 +847,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 110));
     paintedFold();
+    await tester.tap(find.byTooltip('한 쪽 더'));
     await tester.pumpAndSettle();
     final saved = await store.load();
     expect(saved.activePage!.number, 4);

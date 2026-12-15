@@ -232,6 +232,21 @@ const translatedNovels = [
       "레스트레이드가 의기양양하게 일어나 고개를 숙여 들여다봤다. “이봐요!” 그가 소리쳤다. “거꾸로 보고 있잖소!”\n\n“이쪽이 봐야 할 면이오.”\n\n“이쪽이라니, 제정신이오? 연필로 쓴 쪽지는 여기 있는데.”\n\n“그리고 이쪽에는 호텔 청구서를 찢은 조각이 있군. 내 눈에는 아주 흥미로워요.”",
       citation: _holmesEditedPassageCredit,
     ),
+    NovelPassage(
+      "녹주석 보관 · 눈 덮인 베이커가",
+      "맑고 쨍한 2월 아침이었다. 전날 내린 눈이 아직 두껍게 쌓여 겨울 햇살에 반짝였다. 베이커가 한복판의 눈은 마차 바퀴에 짓이겨져 길을 따라 갈색 띠를 이루었다. 길 양쪽과 보도 가장자리에 쌓인 눈은 갓 내렸을 때처럼 희었다.",
+      citation: _holmesEditedPassageCredit,
+    ),
+    NovelPassage(
+      "녹주석 보관 · 눈 위의 이야기",
+      "정원에는 경찰 것으로 보이는 어지러운 발자국밖에 없었습니다. 그런데 마구간 골목에 이르자 제 앞의 눈 위에 길고도 복잡한 이야기가 펼쳐져 있었습니다.",
+      citation: _holmesEditedPassageCredit,
+    ),
+    NovelPassage(
+      "녹주석 보관 · 남은 것이 진실",
+      "“제게는 오래된 원칙이 하나 있습니다. 불가능한 것을 모두 걷어 내고 나면, 남은 것이 아무리 믿기 어려워도 그것이 진실입니다.”",
+      citation: _holmesEditedPassageCredit,
+    ),
   ]),
   TranslatedNovel(22996, "크리스마스 캐럴", "찰스 디킨스", [
     NovelPassage(

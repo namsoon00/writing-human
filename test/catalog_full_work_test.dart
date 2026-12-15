@@ -569,7 +569,7 @@ void main() {
       expect(first.paragraphs[138], contains('열한 시 삼십오 분'));
       expect(first.paragraphs[33], contains('received를 문장 맨 끝'));
       expect(first.illustrations.keys, unorderedEquals([1, 14]));
-      expect(translation.citation, contains('〈보헤미아 스캔들〉부터 〈귀족 독신자의 모험〉까지'));
+      expect(translation.citation, contains('〈보헤미아 스캔들〉부터 〈녹주석 보관〉까지'));
       expect(translation.license.toString(), contains('/licenses/by/4.0/'));
       expect(passages, hasLength(4));
 
@@ -627,18 +627,29 @@ void main() {
         (chapter: 8, offset: 300, fontSize: 20),
       );
       expect(original.textRevisions.currentVersion, 1);
-      expect(translation.textRevisions.currentVersion, 11);
+      expect(translation.textRevisions.currentVersion, 12);
     },
   );
 
   test(
-    'Holmes stories two through ten keep excerpts and earlier bookmarks',
+    'Holmes stories two through eleven keep excerpts and earlier bookmarks',
     () async {
       const key = 'translated-novel-23022';
       final korean = CatalogFullWork.translation(key)!;
       final english = CatalogFullWork.original(key)!;
       final koreanChapters = await korean.load();
       final englishChapters = await english.load();
+      final berylCoronet = koreanChapters[10];
+      expect(berylCoronet.title, '녹주석 보관');
+      expect(berylCoronet.paragraphs, hasLength(222));
+      expect(englishChapters[10].paragraphs, hasLength(222));
+      expect(berylCoronet.paragraphs[27], contains('녹주석이 서른아홉 개'));
+      expect(berylCoronet.paragraphs[66], contains('녹주석 세 개가 박힌 금테'));
+      expect(berylCoronet.paragraphs[136], contains('나무 의족'));
+      expect(berylCoronet.paragraphs[146], contains('서른여섯 개의 보석'));
+      expect(berylCoronet.paragraphs[189], contains('4,000파운드'));
+      expect(berylCoronet.paragraphs[212], contains('둥근 걸 보니 나무 의족'));
+      expect(berylCoronet.paragraphs[213], contains('장화 자국 위에 맨발 자국'));
       final engineersThumb = koreanChapters[8];
       final nobleBachelor = koreanChapters[9];
       expect(nobleBachelor.title, '귀족 독신자의 모험');
@@ -701,6 +712,7 @@ void main() {
         (7, '얼룩무늬 띠', 19554, 18627, 202, 7),
         (8, '기술자의 엄지손가락', 19327, 17120, 155, 9),
         (9, '귀족 독신자', 13216, 11763, 171, 10),
+        (10, '녹주석 보관', 15587, 13591, 156, 11),
       ];
 
       for (final (chapter, title, oldOffset, newOffset, paragraph, version)

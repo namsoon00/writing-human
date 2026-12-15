@@ -569,7 +569,7 @@ void main() {
       expect(first.paragraphs[138], contains('열한 시 삼십오 분'));
       expect(first.paragraphs[33], contains('received를 문장 맨 끝'));
       expect(first.illustrations.keys, unorderedEquals([1, 14]));
-      expect(translation.citation, contains('〈보헤미아 스캔들〉부터 〈푸른 카벙클의 모험〉까지'));
+      expect(translation.citation, contains('〈보헤미아 스캔들〉부터 〈얼룩무늬 띠의 모험〉까지'));
       expect(translation.license.toString(), contains('/licenses/by/4.0/'));
       expect(passages, hasLength(4));
 
@@ -615,7 +615,7 @@ void main() {
         (chapter: 0, offset: text.indexOf(first.paragraphs[218]), fontSize: 20),
       );
       await bookmarks.save(translation.bookmarkKey, (
-        chapter: 7,
+        chapter: 8,
         offset: 300,
         fontSize: 20,
       ));
@@ -624,21 +624,31 @@ void main() {
           translation.bookmarkKey,
           translation.textRevisions,
         ),
-        (chapter: 7, offset: 300, fontSize: 20),
+        (chapter: 8, offset: 300, fontSize: 20),
       );
       expect(original.textRevisions.currentVersion, 1);
-      expect(translation.textRevisions.currentVersion, 7);
+      expect(translation.textRevisions.currentVersion, 8);
     },
   );
 
   test(
-    'Holmes stories two through seven keep excerpts and earlier bookmarks',
+    'Holmes stories two through eight keep excerpts and earlier bookmarks',
     () async {
       const key = 'translated-novel-23022';
       final korean = CatalogFullWork.translation(key)!;
       final english = CatalogFullWork.original(key)!;
       final koreanChapters = await korean.load();
       final englishChapters = await english.load();
+      final speckledBand = koreanChapters[7];
+      expect(speckledBand.title, '얼룩무늬 띠의 모험');
+      expect(speckledBand.paragraphs, hasLength(254));
+      expect(speckledBand.paragraphs[16], contains('여섯 시 이십 분'));
+      expect(speckledBand.paragraphs[63], contains('밴드(band)'));
+      expect(speckledBand.paragraphs[151], contains('이어지는 철사'));
+      expect(
+        speckledBand.illustrations[194],
+        endsWith('catalog-novel-23022-4.webp'),
+      );
       final blueCarbuncle = koreanChapters[6];
       expect(blueCarbuncle.title, '푸른 카벙클의 모험');
       expect(blueCarbuncle.paragraphs, hasLength(214));
@@ -662,6 +672,7 @@ void main() {
         (4, '다섯 개의 오렌지 씨앗', 13593, 12872, 116, 4),
         (5, '입술 비뚤어진 사나이', 15270, 14805, 114, 5),
         (6, '푸른 카벙클', 11403, 10219, 99, 6),
+        (7, '얼룩무늬 띠', 19554, 18643, 202, 7),
       ];
 
       for (final (chapter, title, oldOffset, newOffset, paragraph, version)
@@ -688,6 +699,7 @@ void main() {
           final artFile = switch (passage.label) {
             '붉은 머리 연맹 · 기이한 공고' => 'catalog-novel-23022-2.webp',
             '푸른 카벙클 · 낡은 모자' => 'catalog-novel-23022-3.webp',
+            '얼룩무늬 띠 · 사건의 단서' => 'catalog-novel-23022-4.webp',
             _ => null,
           };
           if (artFile != null) {

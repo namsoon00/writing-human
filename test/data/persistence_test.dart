@@ -21,6 +21,72 @@ void main() {
   });
 
   test(
+    'The first confirmed transcription survives reopen and restore',
+    () async {
+      const original = RegisteredOriginal('source', '아침에 책을 펼쳤다.');
+      const initial = Library(
+        records: [
+          WritingRecord(id: 'record', title: '필사', originals: [original]),
+        ],
+        pages: [
+          WritingPage(
+            id: 'first',
+            recordId: 'record',
+            number: 1,
+            guidedOriginalId: 'source',
+          ),
+          WritingPage(
+            id: 'second',
+            recordId: 'record',
+            number: 2,
+            guidedOriginalId: 'source',
+          ),
+        ],
+      );
+      final path = '${dir.path}/first-transcription.db';
+      final store = await SqliteLibraryStore.open(
+        path,
+        factory: databaseFactoryFfi,
+      );
+      final controller = LibraryController(store, initial);
+      controller.setEditorState(focused: true, isComposing: true);
+      controller.editPage('first', '아', 1, 1, 0, fromEditor: true);
+      await controller.settled;
+      expect(controller.savedFirstTranscriptionPageId, isNull);
+      controller.setEditorState(focused: true, isComposing: false);
+      controller.editPage('first', '아', 1, 1, 0, fromEditor: true);
+      await controller.settled;
+      expect(controller.savedFirstTranscriptionPageId, 'first');
+      controller.editPage('second', original.text, 10, 10, 0, fromEditor: true);
+      await controller.settled;
+      expect(controller.saveError, isNull);
+      controller.dispose();
+      await store.close();
+
+      final reopened = await SqliteLibraryStore.open(
+        path,
+        factory: databaseFactoryFfi,
+      );
+      addTearDown(reopened.close);
+      final saved = await reopened.load();
+      expect(saved.firstTranscriptionPageId, 'first');
+      expect(saved.pages.map((page) => page.text), ['아', original.text]);
+      final decoded = LibraryBackup.decode(
+        LibraryBackup(saved, DateTime.utc(2026, 12, 15)).encode(),
+      ).library;
+      expect(decoded.firstTranscriptionPageId, 'first');
+      final restored = mergeBackup(initial, decoded);
+      final historicPage = restored.pages.firstWhere(
+        (page) => page.id == restored.firstTranscriptionPageId,
+      );
+      expect(historicPage.id, isNot('first'));
+      expect(historicPage.text, '아');
+      final merged = mergeLibraries(initial, saved, initial);
+      expect(merged.library.firstTranscriptionPageId, 'first');
+    },
+  );
+
+  test(
     'Pen preset keeps its own value when old files open and settings merge',
     () async {
       const old = Library(style: WritingStyle(penIndex: 2, fontSize: 24));

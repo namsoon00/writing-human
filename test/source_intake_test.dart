@@ -18,6 +18,7 @@ import 'package:writing_human/source/source_intake.dart';
 import 'package:writing_human/source/source_scan.dart';
 import 'package:writing_human/source/originals.dart';
 import 'package:writing_human/source/transcription_comparison.dart';
+import 'package:writing_human/ui/transcription_seal.dart';
 import 'package:writing_human/ui/collection_sheet.dart';
 import 'package:writing_human/ui/catalog_work_row.dart';
 import 'package:writing_human/ui/work_illustration.dart';
@@ -353,6 +354,11 @@ Future<void> takePhoto(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey('source-camera-direct')));
   await tester.pumpAndSettle();
 }
+
+final transcriptionSeal = find.byWidgetPredicate(
+  (widget) =>
+      widget is CustomPaint && widget.painter is TranscriptionSealPainter,
+);
 
 void main() {
   testWidgets(
@@ -4599,7 +4605,12 @@ void main() {
       await tester.enterText(bodyField, source);
       await tester.pumpAndSettle();
       expect(transcriptionReference, findsNothing);
-      expect(find.text('원문을 다 썼어요'), findsOneWidget);
+      expect(
+        (tester.widget<CustomPaint>(transcriptionSeal).painter!
+                as TranscriptionSealPainter)
+            .kind,
+        TranscriptionSealKind.complete,
+      );
       await tester.enterText(bodyField, written);
       await tester.pumpAndSettle();
 

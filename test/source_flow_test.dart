@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/ui/ink_mark.dart';
 import 'package:writing_human/ui/paper_palette.dart';
 import 'package:writing_human/ui/source_import_sheet.dart';
+import 'package:writing_human/ui/transcription_seal.dart';
 import 'package:writing_human/ui/workspace.dart';
 import 'package:writing_human/data/model.dart';
 
@@ -23,7 +24,8 @@ import 'source_intake_test.dart'
         readingText,
         settleSourceSheets,
         sourceCitation,
-        sourceField;
+        sourceField,
+        transcriptionSeal;
 import 'widget_test.dart' show MemoryStore;
 
 void main() {
@@ -69,7 +71,12 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding(bottom: 310);
     await tester.pumpAndSettle();
     final bar = find.byKey(const ValueKey('transcription-progress'));
-    final done = find.text('원문을 다 썼어요');
+    TranscriptionSealKind? kind() => tester
+        .widgetList<CustomPaint>(transcriptionSeal)
+        .map((widget) => (widget.painter! as TranscriptionSealPainter).kind)
+        .singleOrNull;
+    expect(kind(), TranscriptionSealKind.first);
+    expect(store.data.firstTranscriptionPageId, 'page');
     final progress = tester.widget<LinearProgressIndicator>(bar);
     expect(progress.value, inExclusiveRange(0, 1));
     expect(progress.color, brandInk);
@@ -85,31 +92,51 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.widget<LinearProgressIndicator>(bar).value, progress.value);
-    expect(done, findsNothing);
+    expect(kind(), TranscriptionSealKind.first);
 
     await tester.enterText(bodyField, full);
     await tester.pumpAndSettle();
     expect(bar, findsNothing);
-    expect(done, findsOneWidget);
+    expect(kind(), TranscriptionSealKind.complete);
     expect(thoughtButton, findsNothing);
     tester.view.viewInsets = const FakeViewPadding();
     await tester.pumpAndSettle();
-    expect(done, findsOneWidget);
+    expect(kind(), TranscriptionSealKind.complete);
     expect(thoughtButton, findsNothing);
     expect(tester.getCenter(pageNumber), pagePosition);
     expect(tester.getCenter(originalAction), originalPosition);
 
+    Rect impression(String label) {
+      final paint = tester.widget<CustomPaint>(transcriptionSeal).painter!;
+      final marks = paint.semanticsBuilder!(tester.getSize(transcriptionSeal));
+      expect(marks, hasLength(1));
+      expect(marks.single.properties.label, label);
+      return marks.single.rect;
+    }
+
+    final completedAt = impression('원문을 다 썼어요');
     final withOwnWords = '$full\n\n나도 오래 기억하고 싶다.';
     await tester.enterText(bodyField, withOwnWords);
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget);
     expect(find.text('읽고 나서'), findsNothing);
-    expect(done, findsOneWidget);
+    expect(kind(), TranscriptionSealKind.reflection);
+    final reflectedAt = impression('내 문장');
+    expect(reflectedAt.top, greaterThan(completedAt.top));
+    expect(reflectedAt.right, completedAt.right);
+    expect(reflectedAt.size, const Size(16, 20));
+    final editor = tester.widget<TextField>(bodyField).controller!;
+    const selection = TextSelection.collapsed(offset: 2);
+    editor.selection = selection;
+    await tester.pumpAndSettle();
+    expect(impression('내 문장'), reflectedAt);
+    expect(editor.selection, selection);
     expect(store.data.activePage!.text, withOwnWords);
     expect(store.data.activeRecord!.thought, isEmpty);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await open(tester, store, FakeIntake());
+    expect(kind(), TranscriptionSealKind.reflection);
     expect(tester.widget<TextField>(bodyField).controller!.text, withOwnWords);
     expect(thoughtButton, findsNothing);
     expect(tester.takeException(), isNull);
@@ -231,7 +258,7 @@ void main() {
         writing: true,
       );
     await open(tester, store, FakeIntake());
-    expect(find.text('원문을 다 썼어요'), findsNothing);
+    expect(transcriptionSeal, findsNothing);
     await tester.enterText(bodyField, '$last\n\n오늘도 창을 열어 봤다.');
     await tester.pumpAndSettle();
     final progress = tester.widget<LinearProgressIndicator>(

@@ -243,6 +243,7 @@ class SqliteLibraryStore implements LibraryStore, CafeSpaceStoreProvider {
         jsonDecode(state?['sync_state'] as String? ?? '{}') as Json,
       ),
       activePageId: state?['active_page_id'] as String?,
+      firstTranscriptionPageId: settings['firstTranscriptionPageId'] as String?,
       bookPositions: Map<String, String>.from(
         settings['bookPositions'] as Json? ?? {},
       ),
@@ -347,6 +348,8 @@ class SqliteLibraryStore implements LibraryStore, CafeSpaceStoreProvider {
             'originalRemovals': originalRemovalsJson(library.originalRemovals),
           if (library.purgedPageIds.isNotEmpty)
             'purgedPageIds': library.purgedPageIds,
+          if (library.firstTranscriptionPageId != null)
+            'firstTranscriptionPageId': library.firstTranscriptionPageId,
           if (library.bookPositions.isNotEmpty)
             'bookPositions': library.bookPositions,
           if (library.lastBackupAt != null)

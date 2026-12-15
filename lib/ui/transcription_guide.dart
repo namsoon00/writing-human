@@ -106,6 +106,20 @@ class TranscriptionGuidePainter extends CustomPainter {
     return caret.dy - editable.preferredLineHeight;
   }
 
+  bool overlaps(RenderEditable editable, Rect bounds) {
+    final top = _layoutAtEnd(editable);
+    if (top == null) return false;
+    return layout.computeLineMetrics().any((line) {
+      final lineBounds = Rect.fromLTWH(
+        line.left,
+        top + line.baseline - line.ascent,
+        line.width,
+        line.height,
+      );
+      return lineBounds.overlaps(bounds);
+    });
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final field = fieldKey.currentContext?.findRenderObject();

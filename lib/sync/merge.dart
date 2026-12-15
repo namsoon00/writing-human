@@ -649,6 +649,10 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
   if (!normalized.any((p) => p.id == active && !trash.containsKey(p.id))) {
     active = normalized.where((p) => !trash.containsKey(p.id)).firstOrNull?.id;
   }
+  final firstTranscriptions = [
+    ?local.firstTranscriptionPageId,
+    ?remote.firstTranscriptionPageId,
+  ]..sort();
   final merged = applyOriginalRemovals(
     Library(
       sourceBooks: local.sourceBooks,
@@ -658,6 +662,8 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
       trashedPages: normalized.where((p) => trash.containsKey(p.id)).toList(),
       purgedPageIds: purgedPageIds,
       activePageId: active,
+      firstTranscriptionPageId:
+          base.firstTranscriptionPageId ?? firstTranscriptions.firstOrNull,
       writing:
           active != null && _field(base.writing, local.writing, remote.writing),
       style: style,

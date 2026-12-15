@@ -25,6 +25,7 @@ import 'handwriting_strokes.dart';
 import 'writing_sound.dart';
 import 'pencil_marks.dart';
 import 'transcription_reference.dart';
+import 'transcription_seal.dart';
 import 'transcription_scene_note.dart';
 import 'cafe_reading.dart';
 import 'transcription_guide.dart';
@@ -42,6 +43,7 @@ class PageEditor extends StatefulWidget {
     this.focusNode,
     this.onEditingState,
     this.showFirstWritingHint = false,
+    this.firstTranscription = false,
     this.onFontSizeChanged,
     this.onEraseHighlight,
     this.onHighlight,
@@ -61,7 +63,7 @@ class PageEditor extends StatefulWidget {
     this.savedThought,
   });
   final FocusNode? focusNode;
-  final bool showFirstWritingHint, cafeFocus, cafeCloseUp;
+  final bool showFirstWritingHint, firstTranscription, cafeFocus, cafeCloseUp;
   final CafeDeskPen deskPen;
   final VoidCallback? onFindOriginal, onCafeFreePage;
   final Future<bool> Function()? canReviewPhoto;
@@ -92,6 +94,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
   late TextEditingValue _observedText;
   PaperSound? _sound;
   final _guideLayout = TextPainter();
+  final _sealSurface = GlobalKey();
   TranscriptionComparison? _comparison;
   Object? _comparisonKey;
   TranscriptionComparison? _progressComparison;
@@ -100,6 +103,49 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
   (String, String, int?, int?)? _sceneKey;
   OriginalScene? _scene;
   bool _openingPhoto = false;
+  TranscriptionSealKind? _lastSeal;
+  int _sealEnd = 0;
+
+  void _updateSeal(
+    List<PagePassage> passages,
+    PagePassage? active,
+    TranscriptionProgress? activeProgress,
+  ) {
+    if (_composing) {
+      _sealEnd = text.text.trimRight().length;
+      return;
+    }
+    _lastSeal = null;
+    if (widget.cafeFocus || widget.savedThought != null) return;
+    final tail = passages.lastOrNull;
+    final original = tail == null ? null : passageOriginal(tail);
+    if (tail == null ||
+        tail.referenceOnly ||
+        original == null ||
+        !original.canTranscribe ||
+        original.usesPhotoGuide) {
+      return;
+    }
+    final written = text.text.substring(tail.start).trimRight();
+    if (written.isEmpty) return;
+    final progress = tail.id == active?.id
+        ? activeProgress
+        : TranscriptionComparison(
+            original,
+            sourceOffset: tail.sourceOffset,
+          ).progressFor(written);
+    _sealEnd = tail.start + written.length;
+    if (progress?.complete == true) {
+      final afterSource = written.substring(
+        progress!.writingEnd.clamp(0, written.length),
+      );
+      _lastSeal = afterSource.trim().isEmpty
+          ? TranscriptionSealKind.complete
+          : TranscriptionSealKind.reflection;
+    } else if (widget.firstTranscription) {
+      _lastSeal = TranscriptionSealKind.first;
+    }
+  }
 
   OriginalScene? _contextFor(RegisteredOriginal original) {
     final range = original.writingRange;
@@ -748,6 +794,8 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             : passageEnd(passages, active, text.text.length);
         final progress = _notebookProgress(active, source, end);
         final complete = progress?.complete == true;
+        _updateSeal(passages, active, progress);
+        final seal = _lastSeal;
         final atLastPassage =
             active?.id == passages.lastOrNull?.id && end == text.text.length;
         final photoGuide = source?.usesPhotoGuide == true;
@@ -841,11 +889,6 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
           paperHeight - minimumWritingHeight,
         );
         const progressHeight = 8.0;
-        final completionLabelHeight = scaler.scale(13) * 1.2 + 4;
-        final showCompletion =
-            !widget.cafeFocus &&
-            complete &&
-            spaceBelowWriting >= completionLabelHeight;
         final referenceBudget = math.min(
           math.max(minimumReferenceHeight, paperHeight * .34),
           spaceBelowWriting,
@@ -1103,6 +1146,22 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                   padding: visiblePadding,
                 ),
               ),
+            if (seal != null)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    key: _sealSurface,
+                    painter: TranscriptionSealPainter(
+                      kind: seal,
+                      end: _sealEnd,
+                      surfaceKey: _sealSurface,
+                      fieldKey: fieldRenderKey,
+                      scroll: scroll,
+                      overlapsGuide: guide?.overlaps,
+                    ),
+                  ),
+                ),
+              ),
             if (!widget.cafeFocus)
               Positioned.fill(
                 child: WritingPen(
@@ -1188,61 +1247,45 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             !keyboardVisible &&
             spaceBelowWriting >= kMinInteractiveDimension;
         final Widget? sourceBook;
-        if (reference != null || showProgress || showCompletion || showScene) {
+        if (reference != null || showProgress || showScene) {
           sourceBook = Padding(
             key: widget.cafeFocus ? const ValueKey('cafe-desk-original') : null,
             padding: writingMargins,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                border: showCompletion
-                    ? const Border(top: BorderSide(color: line))
-                    : null,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (showProgress)
-                    SizedBox(
-                      height: progressHeight,
-                      child: Center(
-                        child: LinearProgressIndicator(
-                          key: const ValueKey('transcription-progress'),
-                          value: progress!.matched / progress.total,
-                          minHeight: 2,
-                          backgroundColor: line,
-                          color: brandInk,
-                          semanticsLabel: '필사 진행률',
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (showProgress)
+                  SizedBox(
+                    height: progressHeight,
+                    child: Center(
+                      child: LinearProgressIndicator(
+                        key: const ValueKey('transcription-progress'),
+                        value: progress!.matched / progress.total,
+                        minHeight: 2,
+                        backgroundColor: line,
+                        color: brandInk,
+                        semanticsLabel: '필사 진행률',
+                      ),
+                    ),
+                  ),
+                ?reference,
+                if (showScene)
+                  ConstrainedBox(
+                    key: const ValueKey('notebook-passage-scene'),
+                    constraints: BoxConstraints(maxHeight: sceneBudget),
+                    child: SingleChildScrollView(
+                      primary: false,
+                      child: Padding(
+                        padding: EdgeInsets.only(top: sceneGap),
+                        child: TranscriptionSceneNote(
+                          scene: scene,
+                          heading: '글의 상황',
                         ),
                       ),
                     ),
-                  ?reference,
-                  if (showScene)
-                    ConstrainedBox(
-                      key: const ValueKey('notebook-passage-scene'),
-                      constraints: BoxConstraints(maxHeight: sceneBudget),
-                      child: SingleChildScrollView(
-                        primary: false,
-                        child: Padding(
-                          padding: EdgeInsets.only(top: sceneGap),
-                          child: TranscriptionSceneNote(
-                            scene: scene,
-                            heading: '글의 상황',
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (showCompletion)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 4),
-                      child: Text(
-                        '원문을 다 썼어요',
-                        key: ValueKey('transcription-complete'),
-                        style: TextStyle(color: _notebookAccent, fontSize: 13),
-                      ),
-                    ),
-                ],
-              ),
+                  ),
+              ],
             ),
           );
         } else {
@@ -1363,8 +1406,6 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
     );
   }
 }
-
-const _notebookAccent = Color(0xff4a5b3d);
 
 class _WritingPhotoReference extends StatelessWidget {
   const _WritingPhotoReference({

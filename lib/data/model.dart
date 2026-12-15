@@ -1153,6 +1153,7 @@ class Library {
     this.purgedPageIds = const [],
     this.originalRemovals = const [],
     this.activePageId,
+    this.firstTranscriptionPageId,
     this.bookPositions = const {},
     this.writing = false,
     this.style = const WritingStyle(),
@@ -1165,7 +1166,7 @@ class Library {
   final List<WritingPage> pages, trashedPages;
   final List<String> purgedPageIds;
   final List<OriginalRemoval> originalRemovals;
-  final String? activePageId;
+  final String? activePageId, firstTranscriptionPageId;
   final Map<String, String> bookPositions;
   final bool writing;
   final WritingStyle style;
@@ -1200,6 +1201,7 @@ class Library {
     List<String>? purgedPageIds,
     List<OriginalRemoval>? originalRemovals,
     String? activePageId,
+    String? firstTranscriptionPageId,
     Map<String, String>? bookPositions,
     bool? writing,
     WritingStyle? style,
@@ -1215,6 +1217,8 @@ class Library {
     purgedPageIds: purgedPageIds ?? this.purgedPageIds,
     originalRemovals: originalRemovals ?? this.originalRemovals,
     activePageId: clearActive ? null : activePageId ?? this.activePageId,
+    firstTranscriptionPageId:
+        firstTranscriptionPageId ?? this.firstTranscriptionPageId,
     bookPositions: bookPositions ?? this.bookPositions,
     writing: writing ?? this.writing,
     style: style ?? this.style,
@@ -1237,6 +1241,8 @@ class Library {
     if (originalRemovals.isNotEmpty)
       'originalRemovals': originalRemovalsJson(originalRemovals),
     'activePageId': activePageId,
+    if (firstTranscriptionPageId != null)
+      'firstTranscriptionPageId': firstTranscriptionPageId,
     if (bookPositions.isNotEmpty) 'bookPositions': bookPositions,
     'writing': writing,
   };
@@ -1265,6 +1271,7 @@ class Library {
       purgedPageIds: List<String>.from(j['purgedPageIds'] as List? ?? []),
       originalRemovals: readOriginalRemovals(j['originalRemovals']),
       activePageId: j['activePageId'] as String?,
+      firstTranscriptionPageId: j['firstTranscriptionPageId'] as String?,
       bookPositions: Map<String, String>.from(
         j['bookPositions'] as Json? ?? {},
       ),

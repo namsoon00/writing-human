@@ -183,6 +183,7 @@ Library mergeBackup(Library current, Library backup) {
   ]);
   final backupGroups = _groupPages([...backup.pages, ...backup.trashedPages]);
   final restoredPageIds = <String, String>{};
+  String? restoredFirstTranscription;
   final recordIds = <String, String>{};
   for (final record in backup.records) {
     final json = {..._recordContent(record), 'bookId': bookIds[record.bookId]};
@@ -235,6 +236,9 @@ Library mergeBackup(Library current, Library backup) {
       }
       recordIds[record.id] = id;
       for (var i = 0; i < group.length; i++) {
+        if (group[i].id == backup.firstTranscriptionPageId) {
+          restoredFirstTranscription = candidatePages[i].id;
+        }
         if (pages.containsKey(candidatePages[i].id)) {
           restoredPageIds[group[i].id] = candidatePages[i].id;
         }
@@ -255,6 +259,10 @@ Library mergeBackup(Library current, Library backup) {
       pages: pages.values.toList(),
       trashedPages: trash.values.toList(),
       activePageId: active,
+      firstTranscriptionPageId:
+          current.firstTranscriptionPageId ??
+          restoredFirstTranscription ??
+          backup.firstTranscriptionPageId,
       bookPositions: {
         for (final entry in backup.bookPositions.entries)
           ?bookIds[entry.key]: ?restoredPageIds[entry.value],

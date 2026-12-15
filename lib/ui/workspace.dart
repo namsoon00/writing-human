@@ -898,10 +898,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         title: example == null ? null : originalWritingTitle(example.original),
         originals: example == null ? const [] : [example.original],
         keepWithoutBook: example != null,
+        fromEditor: true,
       );
     } else {
       if (c.library.activePageId != id || !c.library.writing) c.openPage(id);
-      c.editPage(id, text, base, extent, scroll);
+      c.editPage(id, text, base, extent, scroll, fromEditor: true);
     }
   }
 
@@ -3722,6 +3723,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             style: style,
             focusNode: editorFocus,
             cafeFocus: focus,
+            firstTranscription:
+                c.savedFirstTranscriptionPageId == currentPage.id &&
+                c.library.firstTranscriptionPageId == currentPage.id,
             cafeCloseUp: cafeCloseUp,
             deskPen: deskPen,
             onCafeFreePage: focus && navigationEnabled

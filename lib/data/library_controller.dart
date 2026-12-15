@@ -65,12 +65,15 @@ class LibraryController extends ChangeNotifier {
   }
 
   LibraryController(this.store, Library library)
-    : library = library.bookPositions.containsKey(library.activeRecord?.bookId)
+    : _savedFirstTranscriptionPageId = library.firstTranscriptionPageId,
+      library = library.bookPositions.containsKey(library.activeRecord?.bookId)
           ? library
           : library.rememberActiveBookPosition();
 
   final LibraryStore store;
   Library library;
+  String? _savedFirstTranscriptionPageId;
+  String? get savedFirstTranscriptionPageId => _savedFirstTranscriptionPageId;
   String? saveError;
   bool saving = false;
   bool _disposed = false;
@@ -129,6 +132,7 @@ class LibraryController extends ChangeNotifier {
     _tail = _tail.then((_) async {
       try {
         await store.save(snapshot);
+        _savedFirstTranscriptionPageId = snapshot.firstTranscriptionPageId;
         if (revision == _revision) {
           saving = false;
           saveError = null;
@@ -916,9 +920,17 @@ class LibraryController extends ChangeNotifier {
     String? bookId,
     bool keepBlank = false,
     bool keepWithoutBook = false,
+    bool fromEditor = false,
   }) {
     if (library.pages.any((p) => p.id == page.id)) {
-      editPage(page.id, page.text, page.base, page.extent, page.scroll);
+      editPage(
+        page.id,
+        page.text,
+        page.base,
+        page.extent,
+        page.scroll,
+        fromEditor: fromEditor,
+      );
       return;
     }
     if (page.text.isEmpty && source.isEmpty && !keepBlank) return;
@@ -930,16 +942,17 @@ class LibraryController extends ChangeNotifier {
       bookId: bookId,
       keepWithoutBook: bookId == null && keepWithoutBook,
     );
+    final next = library.copy(
+      records: [...library.records, record],
+      pages: [
+        ...library.pages,
+        page.withDetails(writtenOn: page.writtenOn ?? _today()),
+      ],
+      activePageId: page.id,
+      writing: true,
+    );
     _publish(
-      library.copy(
-        records: [...library.records, record],
-        pages: [
-          ...library.pages,
-          page.withDetails(writtenOn: page.writtenOn ?? _today()),
-        ],
-        activePageId: page.id,
-        writing: true,
-      ),
+      fromEditor ? _rememberFirstTranscription(next, page) : next,
       positionChanged: true,
     );
   }
@@ -980,27 +993,87 @@ class LibraryController extends ChangeNotifier {
     );
   }
 
-  void editPage(String id, String text, int base, int extent, double scroll) {
+  Library _rememberFirstTranscription(Library next, WritingPage edited) {
+    if (composing ||
+        next.firstTranscriptionPageId != null ||
+        edited.text.trim().isEmpty) {
+      return next;
+    }
+    bool wroteTranscription(WritingPage page) {
+      if ((page.guidedOriginalId == null && page.passages.isEmpty) ||
+          page.text.trim().isEmpty) {
+        return false;
+      }
+      final record = next.records
+          .where((record) => record.id == page.recordId)
+          .firstOrNull;
+      final links = pageOriginals(
+        page,
+        originalsFor(
+          next,
+          bookId: record?.bookId,
+          recordId: page.recordId,
+          preferredOriginalId: page.guidedOriginalId,
+        ),
+      );
+      for (final link in links) {
+        final source = passageOriginal(link);
+        if (!link.referenceOnly &&
+            source?.canTranscribe == true &&
+            !source!.usesPhotoGuide &&
+            page.text
+                .substring(
+                  link.start,
+                  passageEnd(links, link, page.text.length),
+                )
+                .trim()
+                .isNotEmpty) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    if (!wroteTranscription(edited)) return next;
+    // Old libraries lack the marker. Use their first surviving guided page in
+    // library order, without deriving a date from the current edit.
+    final first =
+        library.pages.where(wroteTranscription).firstOrNull ??
+        library.trashedPages.where(wroteTranscription).firstOrNull;
+    return next.copy(firstTranscriptionPageId: first?.id ?? edited.id);
+  }
+
+  void editPage(
+    String id,
+    String text,
+    int base,
+    int extent,
+    double scroll, {
+    bool fromEditor = false,
+  }) {
     final old = library.pages.firstWhere((p) => p.id == id);
-    if (old.text == text &&
+    final unchanged =
+        old.text == text &&
         old.base == base &&
         old.extent == extent &&
-        old.scroll == scroll) {
-      return;
-    }
-    final page = old.edited(
-      ink: library.style.ink,
-      text: text,
-      base: base,
-      extent: extent,
-      scroll: scroll,
-    );
-    _publish(
-      library.copy(
-        pages: library.pages.map((p) => p.id == id ? page : p).toList(),
-      ),
-      positionChanged: id == library.activePageId,
-    );
+        old.scroll == scroll;
+    final page = unchanged
+        ? old
+        : old.edited(
+            ink: library.style.ink,
+            text: text,
+            base: base,
+            extent: extent,
+            scroll: scroll,
+          );
+    var next = unchanged
+        ? library
+        : library.copy(
+            pages: library.pages.map((p) => p.id == id ? page : p).toList(),
+          );
+    if (fromEditor) next = _rememberFirstTranscription(next, page);
+    if (identical(next, library)) return;
+    _publish(next, positionChanged: !unchanged && id == library.activePageId);
   }
 
   void showShelf() =>

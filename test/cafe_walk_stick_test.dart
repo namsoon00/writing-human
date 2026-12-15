@@ -218,6 +218,46 @@ void main() {
       }
     },
   );
+  test('A wide orbit keeps its height and angle as it crosses the doorway', () {
+    final c = CafeViewController(reducedDetail: true);
+    addTearDown(c.dispose);
+    CafeCamera inCafe(CafeCamera pose) =>
+        c.inCourtyard ? c.world.linkedCamera(pose) : pose;
+    var crossings = 0;
+    for (final side in [-1.0, 1.0]) {
+      c.inCourtyard = false;
+      c.updateCamera(
+        const CafeCamera(
+          position: CafePoint(-3.82, 1.62, 0),
+          yaw: -math.pi / 2,
+          pitch: -.10,
+        ),
+      );
+      expect(c.freeStep(0, .022, .04), isTrue);
+      c.lookAround(side * .98, .27);
+      for (final step in [.022, -.022]) {
+        for (var frame = 0; frame < 50; frame++) {
+          final outside = c.inCourtyard;
+          final view = inCafe(c.viewCamera);
+          final actor = inCafe(c.camera);
+          expect(c.freeStep(0, step, .04), isTrue);
+          expect(
+            (inCafe(c.camera).position - actor.position).length,
+            closeTo(step.abs(), 1e-9),
+          );
+          expect(c.world.canStand(c.camera.position), isTrue);
+          if (outside == c.inCourtyard) continue;
+          crossings++;
+          final next = inCafe(c.viewCamera);
+          expect((view.position - next.position).length, lessThan(.055));
+          expect((view.forward - next.forward).length, lessThan(.035));
+        }
+        expect(c.inCourtyard, step > 0);
+      }
+    }
+    expect(crossings, 4);
+  });
+
   testWidgets(
     'The held thumb crosses the central doorway in both directions on slow frames',
     (tester) async {

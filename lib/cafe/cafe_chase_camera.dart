@@ -269,11 +269,12 @@ CafeCamera cafeChaseCamera(
       ? CafeBody.ease((world.doorDistance(focus).abs() - .55) / 1.0)
       : 0.0;
 
+  final orbitAtBay = rear && manualOrbit && nearDoor;
   CafeCamera frame(double distance) {
     final eye = focus - direction * distance;
     // A short boom can put the near plane inside the avatar's head. Rise
     // above it without moving the eye sideways into the blocking furniture.
-    final liftStart = 1.10 - .50 * openYardWeight;
+    final liftStart = orbitAtBay ? .70 : 1.10 - .50 * openYardWeight;
     final liftRange = .52 + .42 * openYardWeight;
     final liftWeight = 1 - CafeBody.ease((distance - liftStart) / liftRange);
     final headClearance =
@@ -371,7 +372,11 @@ CafeCamera cafeChaseCamera(
   var distance = boom(direction);
   // Keep the user's azimuth when an obstacle takes up the space behind the
   // actor. A shorter, higher view can keep the subject in frame without a turn.
-  final rise = (rear ? .48 : .32) * (1 - CafeBody.ease((distance - .32) / .76));
+  final maxRise = rear && !orbitAtBay ? .48 : .32;
+  // A broad orbit can see a jamb from very different angles. Spread the
+  // automatic lift over more of the boom so a short step cannot tip the view.
+  final falloff = orbitAtBay ? 1.32 : .76;
+  final rise = maxRise * (1 - CafeBody.ease((distance - .32) / falloff));
   if (rise > 0) {
     pitch -= rise;
     direction = CafeCamera(position: focus, yaw: yaw, pitch: pitch).forward;

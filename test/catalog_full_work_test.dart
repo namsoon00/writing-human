@@ -569,7 +569,7 @@ void main() {
       expect(first.paragraphs[138], contains('열한 시 삼십오 분'));
       expect(first.paragraphs[33], contains('received를 문장 맨 끝'));
       expect(first.illustrations.keys, unorderedEquals([1, 14]));
-      expect(translation.citation, contains('〈보헤미아 스캔들〉부터 〈신원 확인 사건〉까지'));
+      expect(translation.citation, contains('〈보헤미아 스캔들〉부터 〈보스콤 계곡의 미스터리〉까지'));
       expect(translation.license.toString(), contains('/licenses/by/4.0/'));
       expect(passages, hasLength(4));
 
@@ -615,7 +615,7 @@ void main() {
         (chapter: 0, offset: text.indexOf(first.paragraphs[218]), fontSize: 20),
       );
       await bookmarks.save(translation.bookmarkKey, (
-        chapter: 3,
+        chapter: 4,
         offset: 300,
         fontSize: 20,
       ));
@@ -624,15 +624,15 @@ void main() {
           translation.bookmarkKey,
           translation.textRevisions,
         ),
-        (chapter: 3, offset: 300, fontSize: 20),
+        (chapter: 4, offset: 300, fontSize: 20),
       );
       expect(original.textRevisions.currentVersion, 1);
-      expect(translation.textRevisions.currentVersion, 3);
+      expect(translation.textRevisions.currentVersion, 4);
     },
   );
 
   test(
-    'Holmes stories two and three keep excerpts and earlier bookmarks',
+    'Holmes stories two through four keep excerpts and earlier bookmarks',
     () async {
       const key = 'translated-novel-23022';
       final korean = CatalogFullWork.translation(key)!;
@@ -645,11 +645,13 @@ void main() {
       final revisions = korean.textRevisions;
       final bookmarks = _Bookmarks();
       const stories = [
-        (1, '붉은 머리 연맹', 12888, 12775, 136),
-        (2, '신원 확인 사건', 14418, 14379, 115),
+        (1, '붉은 머리 연맹', 12888, 12775, 136, 2),
+        (2, '신원 확인 사건', 14418, 14379, 115, 2),
+        (3, '보스콤 계곡의 미스터리', 19953, 19222, 174, 3),
       ];
 
-      for (final (chapter, title, oldOffset, newOffset, paragraph) in stories) {
+      for (final (chapter, title, oldOffset, newOffset, paragraph, version)
+          in stories) {
         final paragraphs = koreanChapters[chapter].paragraphs;
         final text = paragraphs.join('\n\n');
         final excerpts = worldShelfPassages(
@@ -659,7 +661,7 @@ void main() {
         for (final passage in excerpts) {
           final citation = shelfPassageCitation(work.citation, passage);
           expect(citation, contains('쓰는 인간 교정'));
-          expect(text, contains(passage.text));
+          expect(text, contains(passage.text.replaceFirst(RegExp(r'”$'), '')));
           final opening = (text: passage.text, citation: citation);
           expect(
             catalogOpeningChapter(korean, koreanChapters, opening),
@@ -677,7 +679,7 @@ void main() {
           }
         }
 
-        final oldKey = revisions.positionKey(korean.bookmarkKey, 2);
+        final oldKey = revisions.positionKey(korean.bookmarkKey, version);
         final oldBookmark = (
           chapter: chapter,
           offset: oldOffset,

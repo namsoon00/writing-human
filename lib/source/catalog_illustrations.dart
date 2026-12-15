@@ -136,6 +136,8 @@ const _catalogPassageArt = <String, Map<String, String>>{
         'assets/images/catalog-novel-23022-2.webp',
     'd2cf917c55cb04bb0878d6aff66950a8d5d05c9bc759d4a6b988a31afa229f64':
         'assets/images/catalog-novel-23022-3.webp',
+    '3f741a3b9d447c5d331efa11eccbd45c367781e6b60ad6e6908a690ac8b6f9ee':
+        'assets/images/catalog-novel-23022-3.webp',
   },
   'novel-23178': {
     '33e9fdb375898dab236365700004b83ed2b702814d192e1a28a82a5e4cbe3310':

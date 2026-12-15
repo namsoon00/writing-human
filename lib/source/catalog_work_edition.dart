@@ -248,7 +248,7 @@ class CatalogWorkEdition {
                 '쓰는 인간에서 머리시와 열두 장을 원문과 대조해 교정했습니다.',
           'translated-novel-23022' =>
             'Dao Consulting (lib.txid.uk) 한국어판 · CC BY 4.0\n'
-                '쓰는 인간에서 〈보헤미아 스캔들〉부터 〈입술 비뚤어진 사나이〉까지 첫 여섯 편을 원문과 대조해 교정했습니다.',
+                '쓰는 인간에서 〈보헤미아 스캔들〉부터 〈푸른 카벙클의 모험〉까지 첫 일곱 편을 원문과 대조해 교정했습니다.',
           'shorts-novel-wizard-of-oz' =>
             'Dao Consulting (lib.txid.uk) 한국어판 · CC BY 4.0\n'
                 '쓰는 인간에서 서문과 스물네 장을 원문과 대조해 교정했습니다.',

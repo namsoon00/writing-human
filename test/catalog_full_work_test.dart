@@ -569,7 +569,7 @@ void main() {
       expect(first.paragraphs[138], contains('열한 시 삼십오 분'));
       expect(first.paragraphs[33], contains('received를 문장 맨 끝'));
       expect(first.illustrations.keys, unorderedEquals([1, 14]));
-      expect(translation.citation, contains('〈보헤미아 스캔들〉부터 〈녹주석 보관〉까지'));
+      expect(translation.citation, contains('〈보헤미아 스캔들〉부터 〈구릿빛 너도밤나무〉까지'));
       expect(translation.license.toString(), contains('/licenses/by/4.0/'));
       expect(passages, hasLength(4));
 
@@ -627,18 +627,29 @@ void main() {
         (chapter: 8, offset: 300, fontSize: 20),
       );
       expect(original.textRevisions.currentVersion, 1);
-      expect(translation.textRevisions.currentVersion, 12);
+      expect(translation.textRevisions.currentVersion, 13);
     },
   );
 
   test(
-    'Holmes stories two through eleven keep excerpts and earlier bookmarks',
+    'Holmes stories two through twelve keep excerpts and earlier bookmarks',
     () async {
       const key = 'translated-novel-23022';
       final korean = CatalogFullWork.translation(key)!;
       final english = CatalogFullWork.original(key)!;
       final koreanChapters = await korean.load();
       final englishChapters = await english.load();
+      final copperBeeches = koreanChapters[11];
+      expect(copperBeeches.title, '구릿빛 너도밤나무');
+      expect(copperBeeches.paragraphs, hasLength(214));
+      expect(englishChapters[11].paragraphs, hasLength(211));
+      expect(copperBeeches.paragraphs[62], contains('석 달에 30파운드, 곧 연 120파운드'));
+      expect(copperBeeches.paragraphs[120], contains('잘 짠 고급 모직'));
+      expect(copperBeeches.paragraphs[120], contains('등받이가 창을 향한 의자'));
+      expect(copperBeeches.paragraphs[122], contains('거울 조각을 손수건에 감춰'));
+      expect(copperBeeches.paragraphs[146], contains('천창'));
+      expect(copperBeeches.paragraphs[203], contains('심한 열병을 앓고 여섯 주'));
+      expect(copperBeeches.paragraphs[213], contains('월솔의 사립학교 교장'));
       final berylCoronet = koreanChapters[10];
       expect(berylCoronet.title, '녹주석 보관');
       expect(berylCoronet.paragraphs, hasLength(222));
@@ -713,6 +724,7 @@ void main() {
         (8, '기술자의 엄지손가락', 19327, 17120, 155, 9),
         (9, '귀족 독신자', 13216, 11763, 171, 10),
         (10, '녹주석 보관', 15587, 13591, 156, 11),
+        (11, '구릿빛 너도밤나무', 18181, 15733, 146, 12),
       ];
 
       for (final (chapter, title, oldOffset, newOffset, paragraph, version)

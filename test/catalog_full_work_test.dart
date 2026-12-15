@@ -569,7 +569,7 @@ void main() {
       expect(first.paragraphs[138], contains('열한 시 삼십오 분'));
       expect(first.paragraphs[33], contains('received를 문장 맨 끝'));
       expect(first.illustrations.keys, unorderedEquals([1, 14]));
-      expect(translation.citation, contains('〈보헤미아 스캔들〉부터 〈다섯 개의 오렌지 씨앗〉까지'));
+      expect(translation.citation, contains('〈보헤미아 스캔들〉부터 〈입술 비뚤어진 사나이〉까지'));
       expect(translation.license.toString(), contains('/licenses/by/4.0/'));
       expect(passages, hasLength(4));
 
@@ -615,7 +615,7 @@ void main() {
         (chapter: 0, offset: text.indexOf(first.paragraphs[218]), fontSize: 20),
       );
       await bookmarks.save(translation.bookmarkKey, (
-        chapter: 5,
+        chapter: 6,
         offset: 300,
         fontSize: 20,
       ));
@@ -624,15 +624,15 @@ void main() {
           translation.bookmarkKey,
           translation.textRevisions,
         ),
-        (chapter: 5, offset: 300, fontSize: 20),
+        (chapter: 6, offset: 300, fontSize: 20),
       );
       expect(original.textRevisions.currentVersion, 1);
-      expect(translation.textRevisions.currentVersion, 5);
+      expect(translation.textRevisions.currentVersion, 6);
     },
   );
 
   test(
-    'Holmes stories two through five keep excerpts and earlier bookmarks',
+    'Holmes stories two through six keep excerpts and earlier bookmarks',
     () async {
       const key = 'translated-novel-23022';
       final korean = CatalogFullWork.translation(key)!;
@@ -649,6 +649,7 @@ void main() {
         (2, '신원 확인 사건', 14418, 14379, 115, 2),
         (3, '보스콤 계곡의 미스터리', 19953, 19222, 174, 3),
         (4, '다섯 개의 오렌지 씨앗', 13593, 12872, 116, 4),
+        (5, '입술 비뚤어진 사나이', 15270, 14805, 114, 5),
       ];
 
       for (final (chapter, title, oldOffset, newOffset, paragraph, version)

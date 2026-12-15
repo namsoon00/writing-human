@@ -128,6 +128,7 @@ class _PageOriginalsPanelState extends State<PageOriginalsPanel> {
                               context,
                               original.photoId!,
                               color: originalPanelColor,
+                              original: original,
                             ),
                       child: SingleChildScrollView(
                         child: Text(

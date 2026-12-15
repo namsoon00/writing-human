@@ -95,6 +95,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
   TextEditingController? _wholeEditor;
   bool _correctingPhoto = false;
   TextRange? _photoRange;
+  TextRange? _photoTapAnchor;
   String _photoRangeText = '';
   bool _editingLongText = false;
   ({String text, String citation, bool composing})? _lastDraft;
@@ -687,6 +688,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     _wholeEditor = null;
     _correctingPhoto = false;
     _photoRange = null;
+    _photoTapAnchor = null;
     _photoRangeText = '';
     editor.removeListener(_changed);
     WidgetsBinding.instance.addPostFrameCallback((_) => editor.dispose());
@@ -736,7 +738,11 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
           );
   }
 
-  void _reviewScan(SourceScan scan, {CameraPage? cameraPage}) {
+  void _reviewScan(
+    SourceScan scan, {
+    CameraPage? cameraPage,
+    bool selectAll = false,
+  }) {
     FocusScope.of(context).unfocus();
     setState(() {
       _clearWholeEditor();
@@ -751,13 +757,14 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       _photoRangeText = text;
       if (!_extractionOnly &&
           text.isNotEmpty &&
-          text.length <= 240 &&
-          splitSourceParagraphs(text).length == 1 &&
-          photoSentenceRanges(
-                text,
-                TextRange(start: 0, end: text.length),
-              ).length ==
-              1) {
+          (selectAll ||
+              (text.length <= 240 &&
+                  splitSourceParagraphs(text).length == 1 &&
+                  photoSentenceRanges(
+                        text,
+                        TextRange(start: 0, end: text.length),
+                      ).length ==
+                      1))) {
         _photoRange = TextRange(start: 0, end: text.length);
       }
     });
@@ -810,9 +817,23 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
 
   bool get _pickingPhotoExcerpt => _reviewing && !_extractionOnly;
 
-  void _selectPhotoRange(TextRange range) {
-    if (!_editable || _photoRange == range) return;
-    setState(() => _photoRange = range);
+  void _selectPhotoRange(TextRange? range) {
+    if (!_editable) return;
+    setState(() {
+      _photoRange = range;
+      _photoTapAnchor = null;
+    });
+  }
+
+  void _selectPhotoSentence(TextRange sentence) {
+    if (!_editable) return;
+    setState(() {
+      final first = _photoTapAnchor ??= sentence;
+      _photoRange = TextRange(
+        start: first.start < sentence.start ? first.start : sentence.start,
+        end: first.end > sentence.end ? first.end : sentence.end,
+      );
+    });
   }
 
   ({String text, int start})? get _photoExcerpt {
@@ -1148,50 +1169,35 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     filled: false,
   );
 
-  Future<void> _showOriginalPhoto(SourcePhoto photo) => showDialog<void>(
-    context: context,
-    useSafeArea: false,
-    builder: (context) => Dialog.fullscreen(
-      backgroundColor: paper,
-      child: SafeArea(
-        child: Column(
-          children: [
-            Align(
-              alignment: Alignment.centerRight,
-              child: IconButton(
-                tooltip: '큰 사진 닫기',
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(CupertinoIcons.xmark, size: 19),
-              ),
+  Future<void> _showOriginalPhoto(SourcePhoto photo) {
+    if (_pickingPhotoExcerpt) {
+      return _chooseReviewedPhotoRegion(fromPhoto: true);
+    }
+    return Navigator.of(context).push<void>(
+      paperPanelRoute<void>(
+        (_) => PaperPanel(
+          color: originalPanelColor,
+          header: const PaperPanelHeader(
+            '원본 사진',
+            allowWritingReturn: false,
+            backLabel: '원문 확인',
+          ),
+          child: InteractiveViewer(
+            maxScale: 6,
+            child: Image.memory(
+              photo.bytes,
+              key: const ValueKey('source-scan-preview'),
+              fit: BoxFit.contain,
+              semanticLabel: '인식한 책 사진',
+              errorBuilder: (_, _, _) =>
+                  const Center(child: Text('이 사진을 표시할 수 없어요.')),
             ),
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, box) => InteractiveViewer(
-                  maxScale: 5,
-                  child: Image.memory(
-                    photo.bytes,
-                    key: const ValueKey('source-scan-preview'),
-                    cacheWidth:
-                        (box.maxWidth *
-                                MediaQuery.devicePixelRatioOf(context) *
-                                2)
-                            .ceil()
-                            .clamp(1, 3600),
-                    width: box.maxWidth,
-                    height: box.maxHeight,
-                    fit: BoxFit.contain,
-                    semanticLabel: '인식한 책 사진',
-                    errorBuilder: (_, _, _) =>
-                        const Center(child: Text('이 사진을 표시할 수 없어요.')),
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
+        color: originalPanelColor,
       ),
-    ),
-  );
+    );
+  }
 
   Widget _field() {
     final longPreview = _readingLongText;
@@ -1239,16 +1245,29 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     );
   }
 
-  Future<void> _chooseReviewedPhotoRegion() async {
+  Future<void> _chooseReviewedPhotoRegion({bool fromPhoto = false}) async {
     final editor = _wholeEditor;
     final photo = _originalPhoto;
     if (editor == null || photo == null || !_editable) return;
     _focus.unfocus();
+    final lines = <Rect>[
+      for (final row in _photoLayout.rows)
+        if (row.line.bounds case final bounds?) _onOriginalPhoto(bounds),
+    ];
+    final range = _photoRange;
     final chosen = await chooseOriginalPhotoRegion(
       context,
       photo.bytes,
       color: originalPanelColor,
       current: _photoRegion,
+      lines: lines,
+      markedLines: [
+        if (range != null && editor.text == _wholeText)
+          for (final row in _photoLayout.rows)
+            if (range.start < row.range.end && row.range.start < range.end)
+              if (row.line.bounds case final bounds?) _onOriginalPhoto(bounds),
+      ],
+      fromPhoto: fromPhoto,
     );
     if (!mounted || chosen == null || _wholeEditor != editor || !_editable) {
       return;
@@ -1268,7 +1287,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     _photoRegion = region;
     _scanRegion = box;
     _beforeAdjustment = null;
-    _reviewScan(scan);
+    _reviewScan(scan, selectAll: region != null);
   }
 
   void _togglePrintedLines(TextEditingController editor) {
@@ -1291,6 +1310,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       _showPrintedLines = !_showPrintedLines;
       _photoRange = range;
       _photoRangeText = next.text;
+      _photoTapAnchor = null;
     });
     editor.value = TextEditingValue(
       text: next.text,
@@ -1363,7 +1383,10 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     } else if (!editor.selection.isValid) {
       editor.selection = TextSelection.collapsed(offset: editor.text.length);
     }
-    setState(() => _correctingPhoto = !_correctingPhoto);
+    setState(() {
+      _correctingPhoto = !_correctingPhoto;
+      _photoTapAnchor = null;
+    });
     if (_correctingPhoto) {
       // The footer action may already own focus when the editor is mounted.
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1383,9 +1406,10 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     );
     return [
       if (_pickingPhotoExcerpt) ...[
-        const Text(
-          '원하는 문장을 눌러 보세요.\n'
-          '글을 잠깐 눌러 끌거나 밑칠의 양끝을 움직여도 돼요.',
+        Text(
+          _photoTapAnchor == null
+              ? '글줄을 긋거나 첫 문장을 눌러 보세요.'
+              : '더 담으려면 마지막 문장을 눌러 보세요.',
         ),
         Wrap(
           spacing: 8,
@@ -1398,6 +1422,12 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
                     )
                   : null,
               child: const Text('전체 선택'),
+            ),
+            TextButton(
+              onPressed: _editable && _photoRange != null
+                  ? () => _selectPhotoRange(null)
+                  : null,
+              child: const Text('다시 고르기'),
             ),
             TextButton.icon(
               onPressed: _editable ? _chooseReviewedPhotoRegion : null,
@@ -1436,6 +1466,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
                 ink: theme.colorScheme.primary,
                 range: _photoRange,
                 onSelected: _editable ? _selectPhotoRange : null,
+                onSentenceSelected: _editable ? _selectPhotoSentence : null,
               )
             : Padding(
                 padding: const EdgeInsets.symmetric(vertical: 22),

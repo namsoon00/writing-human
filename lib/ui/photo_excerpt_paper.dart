@@ -21,13 +21,14 @@ class PhotoExcerptPaper extends StatefulWidget {
     required this.ink,
     required this.range,
     required this.onSelected,
+    required this.onSentenceSelected,
   });
 
   final String text;
   final TextStyle style;
   final Color ink;
   final TextRange? range;
-  final ValueChanged<TextRange>? onSelected;
+  final ValueChanged<TextRange>? onSelected, onSentenceSelected;
 
   @override
   State<PhotoExcerptPaper> createState() => _PhotoExcerptPaperState();
@@ -42,6 +43,7 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
   late List<int> _boundaries = _graphemeOffsets();
   TextRange? _anchor;
   _PhotoEndpoint? _draggedEndpoint;
+  bool _underlining = false;
   Offset _handleOffset = Offset.zero;
   Offset? _dragPoint;
   EdgeDraggingAutoScroller? _autoScroll;
@@ -112,7 +114,7 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
       if (hit.start < candidate.start) break;
       sentence = candidate;
     }
-    widget.onSelected?.call(sentence);
+    widget.onSentenceSelected?.call(sentence);
   }
 
   bool _containsRange(TextRange outer, TextRange inner) =>
@@ -247,6 +249,13 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
     final point = details.globalPosition;
     final anchor = _characterAt(point);
     if (anchor != null) _startDrag(anchor, point);
+  }
+
+  void _beginUnderline(Offset point) {
+    final anchor = _characterAt(point);
+    if (anchor == null) return;
+    _underlining = true;
+    _startDrag(anchor, point);
   }
 
   void _startDrag(TextRange anchor, Offset point) {
@@ -387,6 +396,7 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
     _anchor = null;
     _dragPoint = null;
     _draggedEndpoint = null;
+    _underlining = false;
     _handleOffset = Offset.zero;
     _stopAutoScroll(stopMotion: stopMotion);
     _autoScroll = null;
@@ -435,6 +445,23 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
                   recognizer.onTapUp = (details) =>
                       _selectAt(details.globalPosition),
             ),
+        HorizontalDragGestureRecognizer:
+            GestureRecognizerFactoryWithHandlers<
+              HorizontalDragGestureRecognizer
+            >(HorizontalDragGestureRecognizer.new, (recognizer) {
+              // Horizontal strokes select text. The surrounding vertical
+              // scroll view competes for the pointer by direction.
+              recognizer.dragStartBehavior = DragStartBehavior.down;
+              recognizer.onStart = (details) =>
+                  _beginUnderline(details.globalPosition);
+              recognizer.onUpdate = (details) =>
+                  _moveDrag(details.globalPosition);
+              recognizer.onEnd = (details) =>
+                  _finishDrag(details.globalPosition);
+              recognizer.onCancel = () {
+                if (_underlining) _cancelDrag(fromHandle: false);
+              };
+            }),
         LongPressGestureRecognizer:
             GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
               () => LongPressGestureRecognizer(duration: _hold),
@@ -464,7 +491,7 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
                   selection,
                 ).indexed)
                   CustomSemanticsAction(label: '${index + 1}번째 문장 선택'): () =>
-                      widget.onSelected?.call(sentence),
+                      widget.onSentenceSelected?.call(sentence),
                 const CustomSemanticsAction(label: '시작을 한 글자 앞으로'): () =>
                     _stepBoundary(start: true, step: -1),
                 const CustomSemanticsAction(label: '시작을 한 글자 뒤로'): () =>
@@ -618,11 +645,24 @@ class _PhotoExcerptHighlight extends CustomPainter {
     final selected = range.value;
     final text = paragraph();
     if (selected == null || text == null) return;
-    final fill = Paint()..color = ink.withValues(alpha: .16);
+    final graphite = Paint()..color = ink.withValues(alpha: .45);
     for (final box in text.getBoxesForSelection(
       TextSelection(baseOffset: selected.start, extentOffset: selected.end),
     )) {
-      canvas.drawRect(box.toRect(), fill);
+      final rect = box.toRect();
+      if (rect.isEmpty) continue;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(
+            rect.left,
+            rect.bottom - 2,
+            rect.right,
+            rect.bottom + 1,
+          ),
+          const Radius.circular(1.5),
+        ),
+        graphite,
+      );
     }
   }
 

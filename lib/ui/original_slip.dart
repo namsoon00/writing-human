@@ -87,6 +87,7 @@ Future<bool?> showOriginalSlip(
                                   context,
                                   photoId,
                                   color: panel,
+                                  original: original,
                                 ),
                                 child: const Text('원본 사진 크게 보기'),
                               ),

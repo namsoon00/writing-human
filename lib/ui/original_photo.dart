@@ -3,7 +3,9 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
+import '../data/model.dart';
 import '../data/original_photo_store.dart';
+import '../source/photo_lines.dart';
 import '../source/source_scan.dart';
 import 'paper_panel.dart';
 
@@ -14,8 +16,21 @@ Future<void> showOriginalPhoto(
   String id, {
   required Color color,
   List<double>? region,
+  RegisteredOriginal? original,
   String? backLabel,
 }) async {
+  final writingRange = original?.writingRange;
+  final markedLines = <Rect>[
+    if (region == null && original != null)
+      for (final line in original.photoLines)
+        if (writingRange == null ||
+            (line.range.start < writingRange.end &&
+                writingRange.start < line.range.end))
+          line.bounds,
+  ];
+  final selectedBounds = region == null && markedLines.isEmpty
+      ? original?.photoRegion
+      : null;
   final route = paperPanelRoute<void>(
     (_) => PaperPanel(
       color: color,
@@ -37,7 +52,19 @@ Future<void> showOriginalPhoto(
           Expanded(
             child: InteractiveViewer(
               maxScale: 6,
-              child: OriginalPhoto(id: id, region: region),
+              child: OriginalPhoto(
+                id: id,
+                region: region,
+                markedLines: markedLines,
+                markedRegion: selectedBounds == null
+                    ? null
+                    : Rect.fromLTRB(
+                        selectedBounds[0],
+                        selectedBounds[1],
+                        selectedBounds[2],
+                        selectedBounds[3],
+                      ),
+              ),
             ),
           ),
         ],
@@ -57,12 +84,16 @@ class OriginalPhoto extends StatefulWidget {
     this.fitWidth = false,
     this.compact = false,
     this.thumbnailSize,
+    this.markedLines = const [],
+    this.markedRegion,
   });
 
   final String id;
   final List<double>? region;
   final bool fitWidth, compact;
   final Size? thumbnailSize;
+  final List<Rect> markedLines;
+  final Rect? markedRegion;
 
   @override
   State<OriginalPhoto> createState() => _OriginalPhotoState();
@@ -151,9 +182,84 @@ class _OriginalPhotoState extends State<OriginalPhoto> {
                 semanticLabel: '사진을 표시할 수 없어요.',
               ),
       );
+      if (widget.markedLines.isNotEmpty || widget.markedRegion != null) {
+        // With loose constraints the image sets the aspect ratio of this
+        // stack. Its overlay shares the same viewport and zoom transform.
+        return Center(
+          child: Stack(
+            children: [
+              photo,
+              Positioned.fill(
+                child: PhotoLineMarks(
+                  lines: widget.markedLines,
+                  region: widget.markedRegion,
+                ),
+              ),
+            ],
+          ),
+        );
+      }
       return widget.fitWidth
           ? SingleChildScrollView(primary: false, child: photo)
           : photo;
     },
   );
+}
+
+/// Draws over the displayed image, using coordinates relative to its bounds.
+class PhotoLineMarks extends StatelessWidget {
+  const PhotoLineMarks({super.key, required this.lines, this.region});
+
+  final List<Rect> lines;
+  final Rect? region;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: CustomPaint(
+      key: const ValueKey('photo-line-marks'),
+      painter: _PhotoLinePainter(lines, region),
+    ),
+  );
+}
+
+class _PhotoLinePainter extends CustomPainter {
+  const _PhotoLinePainter(this.lines, this.region);
+
+  final List<Rect> lines;
+  final Rect? region;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final ink = Paint()
+      ..color = const Color(0xb55d381e)
+      ..strokeWidth = 1.65
+      ..strokeCap = StrokeCap.round;
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    for (final row in lines) {
+      final bottom = (row.bottom * size.height + 1).clamp(0.0, size.height);
+      canvas.drawLine(
+        Offset(row.left * size.width, bottom),
+        Offset(row.right * size.width, bottom),
+        ink,
+      );
+    }
+    if (region case final box?) {
+      ink.style = PaintingStyle.stroke;
+      canvas.drawRect(
+        Rect.fromLTRB(
+          box.left * size.width,
+          box.top * size.height,
+          box.right * size.width,
+          box.bottom * size.height,
+        ),
+        ink,
+      );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_PhotoLinePainter oldDelegate) =>
+      oldDelegate.region != region || !listEquals(oldDelegate.lines, lines);
 }

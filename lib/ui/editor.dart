@@ -233,6 +233,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         source.photoId!,
         color: originalPanelColor,
         region: source.photoRegion,
+        original: source,
         backLabel: widget.cafeFocus ? '필사 노트' : '쓰던 쪽',
       );
       if (mounted && resumeInput && ModalRoute.isCurrentOf(context) == true) {

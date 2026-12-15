@@ -278,6 +278,21 @@ Future<void> preparePhotoStorage(WidgetTester tester) async {
   });
 }
 
+Future<Finder> openDraftPhoto(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('사진 크게 보기'));
+  await tester.pump();
+  final image = find.byKey(const ValueKey('photo-region-image'));
+  for (var attempt = 0; attempt < 35 && image.evaluate().isEmpty; attempt++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 25)),
+    );
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+  expect(image, findsOneWidget);
+  await tester.pumpAndSettle();
+  return image;
+}
+
 Future<void> saveWithPhoto(WidgetTester tester, {Finder? action}) async {
   await tester.runAsync(() async {
     await tester.tap(action ?? confirm);
@@ -3030,7 +3045,18 @@ void main() {
       final quoted = photoCharacter(tester, draft.indexOf('좋았다'));
       await tester.tapAt(quoted);
       await tester.pumpAndSettle();
-      expect(selection()!.textInside(draft), '“좋았다!”');
+      expect(selection()!.textInside(draft), '3.5를 적었다. “좋았다!”');
+      await tester.tapAt(photoCharacter(tester, nextParagraph + 1));
+      await tester.pumpAndSettle();
+      expect(selection()!.textInside(draft), draft.substring(sentenceStart));
+      await tester.tap(find.text('다시 고르기'));
+      await tester.pumpAndSettle();
+      expect(selection(), isNull);
+      final stroke = await tester.startGesture(photoCharacter(tester, 0));
+      await stroke.moveTo(photoCharacter(tester, 5));
+      await stroke.up();
+      await tester.pumpAndSettle();
+      expect(selection(), const TextRange(start: 0, end: 6));
       await tester.tapAt(middle);
       await tester.pumpAndSettle();
       expect(selection()!.textInside(draft), '3.5를 적었다.');
@@ -3214,6 +3240,62 @@ void main() {
     },
   );
 
+  testWidgets('Two photo taps reread the chosen rows from the same bytes', (
+    tester,
+  ) async {
+    await preparePhotoStorage(tester);
+    final store = MemoryStore()..data = existing();
+    final intake = FakeIntake();
+    intake.positioned = SourceScan(
+      intake.photo.bytes,
+      const [
+        ScanParagraph([
+          ScanLine('맨 첫 줄입니다.', bounds: Rect.fromLTRB(.1, .12, .85, .20)),
+          ScanLine('필사할 첫 줄입니다.', bounds: Rect.fromLTRB(.1, .32, .85, .40)),
+          ScanLine('필사할 마지막 줄입니다.', bounds: Rect.fromLTRB(.1, .48, .85, .56)),
+        ]),
+      ],
+      width: 600,
+      height: 800,
+    );
+    await open(tester, store, intake);
+    await openRegistration(tester);
+    await takePhoto(tester);
+    final image = await openDraftPhoto(tester);
+    final rect = tester.getRect(image);
+    await tester.tapAt(Offset(rect.center.dx, rect.top + rect.height * .36));
+    await tester.pump();
+    expect(
+      tester.widget<PhotoLineMarks>(find.byType(PhotoLineMarks)).lines,
+      hasLength(1),
+    );
+    await tester.tapAt(Offset(rect.center.dx, rect.top + rect.height * .52));
+    await tester.pump();
+    expect(
+      tester.widget<PhotoLineMarks>(find.byType(PhotoLineMarks)).lines,
+      hasLength(2),
+    );
+    intake.blocks = ['필사할 첫 줄입니다.', '필사할 마지막 줄입니다.'];
+    await tester.tap(find.text('고른 줄 다시 읽기'));
+    await tester.pumpAndSettle();
+    expect(intake.recognizedRegion!.top, closeTo(.308, .0001));
+    expect(intake.recognizedRegion!.bottom, closeTo(.572, .0001));
+    expect(
+      tester
+          .widget<PhotoExcerptPaper>(find.byType(PhotoExcerptPaper))
+          .range!
+          .textInside(photoDraft(tester)),
+      intake.blocks.join('\n\n'),
+    );
+    await saveWithPhoto(tester);
+    final original = store.data.activeRecord!.originals.single;
+    expect(original.text, intake.blocks.join('\n\n'));
+    final bytes = await tester.runAsync(
+      () => const OriginalPhotoStore().load(original.photoId!),
+    );
+    expect(bytes, intake.photo.bytes);
+  });
+
   testWidgets(
     'Page review stores the whole page with line positions and exact photo bytes',
     (tester) async {
@@ -3242,10 +3324,9 @@ void main() {
       await takePhoto(tester);
       expect(photoDraft(tester), '왼쪽 문단\n\n오른쪽 문단');
       expect(intake.photos, 1);
-      await tester.tap(find.byTooltip('사진 크게 보기'));
-      await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel('인식한 책 사진'), findsOneWidget);
-      await tester.tap(find.byTooltip('큰 사진 닫기'));
+      await openDraftPhoto(tester);
+      expect(find.text('원본 사진'), findsOneWidget);
+      await tester.tap(find.byTooltip('원문 확인'));
       await tester.pumpAndSettle();
       await revealSourceCitation(tester);
       final citation = find.byKey(const ValueKey('original-citation'));
@@ -3260,6 +3341,60 @@ void main() {
       expect(original.isFullPage, isTrue);
       expect(original.photoLines, hasLength(2));
       expect(original.writingRange, isNull);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showOriginalPhoto(
+                  context,
+                  original.photoId!,
+                  color: originalPanelColor,
+                  original: original,
+                ),
+                child: const Text('원본 사진 열기'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('원본 사진 열기'));
+      final marks = find.byType(PhotoLineMarks);
+      for (
+        var attempt = 0;
+        attempt < 35 && marks.evaluate().isEmpty;
+        attempt++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+        );
+        await tester.pump(const Duration(milliseconds: 25));
+      }
+      expect(marks, findsOneWidget);
+      final marker = tester.widget<PhotoLineMarks>(marks);
+      expect(marker.lines, [
+        const Rect.fromLTRB(.12, .17, .44, .27),
+        const Rect.fromLTRB(.58, .17, .89, .27),
+      ]);
+      final painted = find.byKey(const ValueKey('photo-line-marks'));
+      final image = find.descendant(
+        of: find.byKey(const ValueKey('saved-original-photo')),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is RawImage && widget.image != null,
+        ),
+      );
+      for (
+        var attempt = 0;
+        attempt < 35 && image.evaluate().isEmpty;
+        attempt++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+        );
+        await tester.pump(const Duration(milliseconds: 25));
+      }
+      expect(tester.getRect(painted), tester.getRect(image));
+      expect(tester.getSize(painted).aspectRatio, closeTo(1, .01));
       final bytes = await tester.runAsync(
         () => const OriginalPhotoStore().load(original.photoId!),
       );

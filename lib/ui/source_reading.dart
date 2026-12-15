@@ -410,8 +410,12 @@ class _SourceReadingState extends State<SourceReading> {
     }
   }
 
-  Future<void> _showPhoto(RegisteredOriginal original) =>
-      showOriginalPhoto(context, original.photoId!, color: originalPanelColor);
+  Future<void> _showPhoto(RegisteredOriginal original) => showOriginalPhoto(
+    context,
+    original.photoId!,
+    color: originalPanelColor,
+    original: original,
+  );
 
   Widget _saveNotice(String message, VoidCallback? onRetry) => Row(
     children: [

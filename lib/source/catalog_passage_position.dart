@@ -17,6 +17,12 @@ final _numberedSource = RegExp(
 // These citations point to the complete original, so the reviewed chapter
 // comes from the passage's source location in the bundled editions.
 const _reviewedChapters = {
+  ('translated-novel-23022', '기이한 공고'): 2,
+  ('translated-novel-23022', '백과사전을 쓰는 일'): 2,
+  ('translated-novel-23022', '평범한 사건'): 2,
+  ('translated-novel-23022', '소설보다 기이한 삶'): 3,
+  ('translated-novel-23022', '손으로 쓴 편지'): 3,
+  ('translated-novel-23022', '작은 일의 단서'): 3,
   ('world-i-am-a-cat', '인간의 얼굴을 처음 보다'): 1,
   ('world-i-am-a-cat', '고양이가 본 선생님'): 1,
   ('world-i-am-a-cat', '뜻밖에 찾아온 평온'): 11,

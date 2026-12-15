@@ -146,7 +146,7 @@ void main() {
       for (final work in excerpts) {
         final passages = worldShelfPassages(work);
         final originalCount = work.key == 'translated-novel-23022'
-            ? 7
+            ? 12
             : newWorks[work.title];
         final restored = restoredBooks[work.key];
         final count = restored == null

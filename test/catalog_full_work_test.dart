@@ -569,7 +569,7 @@ void main() {
       expect(first.paragraphs[138], contains('열한 시 삼십오 분'));
       expect(first.paragraphs[33], contains('received를 문장 맨 끝'));
       expect(first.illustrations.keys, unorderedEquals([1, 14]));
-      expect(translation.citation, contains('첫 편 〈보헤미아 스캔들〉'));
+      expect(translation.citation, contains('〈보헤미아 스캔들〉부터 〈신원 확인 사건〉까지'));
       expect(translation.license.toString(), contains('/licenses/by/4.0/'));
       expect(passages, hasLength(4));
 
@@ -615,7 +615,7 @@ void main() {
         (chapter: 0, offset: text.indexOf(first.paragraphs[218]), fontSize: 20),
       );
       await bookmarks.save(translation.bookmarkKey, (
-        chapter: 1,
+        chapter: 3,
         offset: 300,
         fontSize: 20,
       ));
@@ -624,10 +624,74 @@ void main() {
           translation.bookmarkKey,
           translation.textRevisions,
         ),
-        (chapter: 1, offset: 300, fontSize: 20),
+        (chapter: 3, offset: 300, fontSize: 20),
       );
       expect(original.textRevisions.currentVersion, 1);
-      expect(translation.textRevisions.currentVersion, 2);
+      expect(translation.textRevisions.currentVersion, 3);
+    },
+  );
+
+  test(
+    'Holmes stories two and three keep excerpts and earlier bookmarks',
+    () async {
+      const key = 'translated-novel-23022';
+      final korean = CatalogFullWork.translation(key)!;
+      final english = CatalogFullWork.original(key)!;
+      final koreanChapters = await korean.load();
+      final englishChapters = await english.load();
+      final work = representativeWorldWorks.singleWhere(
+        (work) => work.key == key,
+      );
+      final revisions = korean.textRevisions;
+      final bookmarks = _Bookmarks();
+      const stories = [
+        (1, '붉은 머리 연맹', 12888, 12775, 136),
+        (2, '신원 확인 사건', 14418, 14379, 115),
+      ];
+
+      for (final (chapter, title, oldOffset, newOffset, paragraph) in stories) {
+        final paragraphs = koreanChapters[chapter].paragraphs;
+        final text = paragraphs.join('\n\n');
+        final excerpts = worldShelfPassages(
+          work,
+        ).where((passage) => passage.label.startsWith('$title · '));
+        expect(excerpts, hasLength(3));
+        for (final passage in excerpts) {
+          final citation = shelfPassageCitation(work.citation, passage);
+          expect(citation, contains('쓰는 인간 교정'));
+          expect(text, contains(passage.text));
+          final opening = (text: passage.text, citation: citation);
+          expect(
+            catalogOpeningChapter(korean, koreanChapters, opening),
+            chapter,
+          );
+          expect(
+            catalogOpeningChapter(english, englishChapters, opening),
+            chapter,
+          );
+          if (passage.label.endsWith('기이한 공고')) {
+            expect(
+              passageIllustration(passage.text, citation),
+              endsWith('catalog-novel-23022-2.webp'),
+            );
+          }
+        }
+
+        final oldKey = revisions.positionKey(korean.bookmarkKey, 2);
+        final oldBookmark = (
+          chapter: chapter,
+          offset: oldOffset,
+          fontSize: 20.0,
+        );
+        await bookmarks.save(oldKey, oldBookmark);
+        expect(text.indexOf(paragraphs[paragraph]), newOffset);
+        expect(await bookmarks.loadPosition(korean.bookmarkKey, revisions), (
+          chapter: chapter,
+          offset: newOffset,
+          fontSize: 20.0,
+        ));
+        expect(await bookmarks.load(oldKey), oldBookmark);
+      }
     },
   );
 

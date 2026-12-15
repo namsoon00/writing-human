@@ -1,9 +1,14 @@
 part of 'cafe_renderer.dart';
 
+class _SceneCorner {
+  int revision = -1;
+  Offset? screen;
+}
+
 /// An original triangle and its interpolation basis. Cached cuts retain the
 /// original UV/lighting samples instead of changing the appearance of a face.
 class _SceneTriangle {
-  _SceneTriangle(this.face, this.b, this.c)
+  _SceneTriangle(this.face, this.b, this.c, [this.corners])
     : a = face.points[0],
       u = face.points[b] - face.points[0],
       v = face.points[c] - face.points[0] {
@@ -14,11 +19,16 @@ class _SceneTriangle {
   }
   final CafeFace face;
   final int b, c;
+  final Map<(double, double, double), _SceneCorner>? corners;
   final CafePoint a, u, v;
   late final double uu, uv, vv, denominator;
   late final bool twoSided =
       face.doubleSided || face.unlit || face.color.a <= .99;
   late final double backPlane = face.normal.dot(face.center) - .015;
+  late final fan = [
+    for (var i = 1; i + 1 < face.points.length; i++)
+      if (b == i && c == i + 1) this else _SceneTriangle(face, i, i + 1),
+  ];
 
   bool facesEye(CafePoint eye) => twoSided || face.normal.dot(eye) >= backPlane;
 
@@ -40,13 +50,24 @@ class _SceneFace extends CafeFace {
         objectId: triangle.face.objectId,
       );
   final _SceneTriangle triangle;
+  // Fixed neighbours can share screen coordinates while keeping independent
+  // material samples on either side of the edge.
+  late final List<_SceneCorner>? sharedCorners = triangle.corners == null
+      ? null
+      : [
+          for (final point in points)
+            triangle.corners!.putIfAbsent((
+              point.x,
+              point.y,
+              point.z,
+            ), _SceneCorner.new),
+        ];
   late final List<(int, int, double, double)> blends = points.map((point) {
-    for (var i = 1; i + 1 < triangle.face.points.length; i++) {
-      final basis = _SceneTriangle(triangle.face, i, i + 1);
+    for (final basis in triangle.fan) {
       if (basis.denominator.abs() < 1e-18) continue;
       final (b, c) = basis.blend(point);
       if (b >= -1e-6 && c >= -1e-6 && b + c <= 1.000001) {
-        return (i, i + 1, b, c);
+        return (basis.b, basis.c, b, c);
       }
     }
     final (b, c) = triangle.blend(point);
@@ -328,11 +349,14 @@ _SceneNode? _sceneTree(
   );
 }
 
-List<_SceneFace> _sceneTriangles(Iterable<CafeFace> source) {
+List<_SceneFace> _sceneTriangles(
+  Iterable<CafeFace> source, [
+  Map<(double, double, double), _SceneCorner>? corners,
+]) {
   final triangles = <_SceneFace>[];
   for (final face in source) {
     if (!face.points.every((p) => p.isFinite)) continue;
-    final basis = _SceneTriangle(face, 1, 2);
+    final basis = _SceneTriangle(face, 1, 2, corners);
     final normal = basis.u.cross(basis.v).normalized;
     if (basis.denominator.abs() >= 1e-18 &&
         face.points.every(
@@ -342,7 +366,7 @@ List<_SceneFace> _sceneTriangles(Iterable<CafeFace> source) {
       continue;
     }
     for (var i = 1; i + 1 < face.points.length; i++) {
-      final triangle = _SceneTriangle(face, i, i + 1);
+      final triangle = _SceneTriangle(face, i, i + 1, corners);
       if (!triangle.denominator.isFinite ||
           triangle.denominator.abs() < 1e-18) {
         continue;
@@ -364,6 +388,7 @@ class _SceneMesh {
     this.originals, {
     Set<String> omit = const {},
     this.omitGrass = false,
+    bool shareCorners = false,
   }) : revision = originals.revision,
        omitted = Set.unmodifiable(omit) {
     final layers = <int, List<CafeFace>>{};
@@ -380,8 +405,11 @@ class _SceneMesh {
       }
       layers.putIfAbsent(face.layer, () => []).add(face);
     }
+    final corners = shareCorners
+        ? <(double, double, double), _SceneCorner>{}
+        : null;
     for (final entry in layers.entries) {
-      roots[entry.key] = _sceneTree(_sceneTriangles(entry.value));
+      roots[entry.key] = _sceneTree(_sceneTriangles(entry.value, corners));
     }
   }
   final CafeFaces originals;
@@ -432,6 +460,7 @@ class _SceneMesh {
       plane(u * (-f) + v * (size.height / 2 - clip.top)),
       plane(u * f + v * (clip.bottom - size.height / 2)),
     ];
+
     final dynamic = <int, List<_SceneFace>>{};
     final changingInView = <CafeFace>[];
     for (final face in dynamicFaces) {
@@ -482,9 +511,10 @@ class _SceneMesh {
       }
       final plane = node.plane;
       if (plane == null) {
-        final unsplit = [...visible, ...changing]
+        visible
+          ..addAll(changing)
           ..sort((a, b) => b.center.dot(v).compareTo(a.center.dot(v)));
-        result.addAll(unsplit);
+        result.addAll(visible);
         return;
       }
       var front = const <_SceneFace>[];
@@ -518,9 +548,10 @@ class _SceneMesh {
         result.addAll(visible);
         result.addAll(on);
       } else {
-        final coplanar = [...visible, ...on]
+        visible
+          ..addAll(on)
           ..sort((a, b) => b.center.dot(v).compareTo(a.center.dot(v)));
-        result.addAll(coplanar);
+        result.addAll(visible);
       }
       visit(
         ahead ? node.front : node.back,

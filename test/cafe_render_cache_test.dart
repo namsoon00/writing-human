@@ -1,9 +1,11 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
 import 'package:writing_human/cafe/cafe_renderer.dart';
+import 'package:writing_human/cafe/cafe_space.dart';
 import 'package:writing_human/cafe/cafe_world.dart';
 
 const camera = CafeCamera(position: CafePoint(0, 0, 0), pitch: 0);
@@ -86,6 +88,118 @@ void main() {
       [false, true, true],
     );
   });
+
+  test('Small painted plants keep their bounds and UVs with fewer patches', () {
+    final yard = CafeWorld(courtyard: true, reducedDetail: true);
+    for (final plant in [
+      const CafePlant(CafePoint(0, 0, -32), 1.7, 2.2, CafeSurface.tree),
+      const CafePlant(CafePoint(0, 0, -12), .45, .36, CafeSurface.flowers),
+    ]) {
+      final full = yard.plantFaces(
+        camera,
+        source: [plant],
+        reducedDetail: true,
+      );
+      final simple = yard.plantFaces(
+        camera,
+        source: [plant],
+        reducedDetail: true,
+        canvasFocalLength: 400,
+      );
+      expect(full.length, greaterThan(1));
+      final face = simple.single;
+      expect(face.color, full.first.color);
+      expect(face.surface, plant.surface);
+      expect(face.textureCoordinates!.toSet(), {
+        ui.Offset.zero,
+        const ui.Offset(0, 1),
+        const ui.Offset(1, 0),
+        const ui.Offset(1, 1),
+      });
+      expect(
+        full
+            .expand((face) => face.points)
+            .map((point) => (point.x, point.y, point.z)),
+        containsAll(face.points.map((point) => (point.x, point.y, point.z))),
+      );
+    }
+  });
+
+  test('The distant interior keeps furnished positions and finishes', () {
+    const desk = 'desk.window.table';
+    const book = 'desk.window.book';
+    final room = CafeWorld(
+      reducedDetail: true,
+      deskBookmark: true,
+      space: const CafeSpace(
+        poses: {
+          desk: CafePose(x: .15, z: .10, turn: .3),
+          book: CafePose(x: .01, z: -.01, turn: -.15),
+        },
+        finishes: {book: 1},
+      ),
+    );
+    final distant = room.distantInterior;
+    expect(distant.faces.length, lessThan(room.faces.length * .85));
+    expect(distant.objects.keys, orderedEquals(room.objects.keys));
+    expect(distant.pendantLights.length, room.pendantLights.length);
+    expect(distant.pendantGains, room.pendantGains);
+    for (final id in [desk, book]) {
+      final p = distant.objects[id]!.pivot;
+      final q = room.objects[id]!.pivot;
+      expect((p - q).length, 0);
+      expect(distant.objects[id]!.yaw, room.objects[id]!.yaw);
+    }
+    final full = room.facesForObject(book);
+    final compact = distant.facesForObject(book);
+    expect(compact.length, lessThan(full.length));
+    expect(compact.any((face) => face.part == 'ritual.print'), isTrue);
+    expect(compact.any((face) => face.part == 'desk.bookmark'), isTrue);
+    expect(
+      compact
+          .where((face) => face.surface == CafeSurface.cord)
+          .map((face) => face.materialTint)
+          .toSet(),
+      full
+          .where((face) => face.surface == CafeSurface.cord)
+          .map((face) => face.materialTint)
+          .toSet(),
+    );
+  });
+
+  test(
+    'The opening restores nearby detail and reuses the distant interior',
+    () {
+      final yard = CafeWorld(courtyard: true, reducedDetail: true);
+      const far = CafeCamera(position: CafePoint(0, 1.62, -.5), yaw: math.pi);
+      const near = CafeCamera(position: CafePoint(0, 1.62, 2.5), yaw: math.pi);
+      CafeRenderTiming interior(CafeCamera view, {bool mobile = true}) {
+        final timings = <CafeRenderTiming>[];
+        final recorder = ui.PictureRecorder();
+        CafeRenderer(
+          world: yard,
+          camera: view,
+          reducedDetail: mobile,
+          onTiming: timings.add,
+        ).paint(ui.Canvas(recorder), const ui.Size(390, 844));
+        recorder.endRecording().dispose();
+        return timings.singleWhere((sample) => !sample.courtyard);
+      }
+
+      final compact = interior(far);
+      expect(
+        compact.visibleFaces,
+        lessThan(interior(far, mobile: false).visibleFaces),
+      );
+      expect(
+        interior(near).visibleFaces,
+        interior(near, mobile: false).visibleFaces,
+      );
+      final distantAgain = interior(far);
+      expect(distantAgain.cacheHit, isTrue);
+      expect(distantAgain.visibleFaces, compact.visibleFaces);
+    },
+  );
 
   testWidgets(
     'Distant plant replacement remains visible and restores solids when approached',

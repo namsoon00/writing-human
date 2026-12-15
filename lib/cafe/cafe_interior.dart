@@ -337,7 +337,8 @@ extension _CafeInterior on CafeWorld {
             Offset(1, face.signRow / CafeSignAtlas.rows),
             Offset(0, face.signRow / CafeSignAtlas.rows),
           ];
-      final patch = face.normal.y.abs() > .8 ? .025 : .10;
+      final patch =
+          (face.normal.y.abs() > .8 ? .025 : .10) * (_distantInterior ? 2 : 1);
       final nx = ((p[1] - p[0]).length / patch).ceil();
       final ny = ((p[3] - p[0]).length / patch).ceil();
       CafePoint at(double u, double v) => CafePoint.lerp(

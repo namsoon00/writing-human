@@ -917,6 +917,17 @@ class CafeRenderer extends CustomPainter {
       );
     }
 
+    final centerX = size.width / 2, centerY = size.height / 2;
+    Offset? projectCorner(CafePoint point) {
+      final x = point.x - eye.x, y = point.y - eye.y, z = point.z - eye.z;
+      final depth = x * forward.x + y * forward.y + z * forward.z;
+      if (depth < near || !depth.isFinite) return null;
+      return Offset(
+        centerX + (x * right.x + y * right.y + z * right.z) * focal / depth,
+        centerY - (x * up.x + y * up.y + z * up.z) * focal / depth,
+      );
+    }
+
     final viewKey = (
       camera.position.x,
       camera.position.y,
@@ -1023,7 +1034,12 @@ class CafeRenderer extends CustomPainter {
         mesh.omitGrass == omitGrass &&
         mesh.matches(world.faces, omitted);
     if (cacheGeometry && !cacheHit) {
-      mesh = _SceneMesh(world.faces, omit: omitted, omitGrass: omitGrass);
+      mesh = _SceneMesh(
+        world.faces,
+        omit: omitted,
+        omitGrass: omitGrass,
+        shareCorners: reducedDetail && world.courtyard && !kIsWeb,
+      );
       _meshes[world] = mesh;
     }
     final viewRevision = cacheGeometry ? mesh!.viewRevision(viewKey) : -1;
@@ -1038,6 +1054,7 @@ class CafeRenderer extends CustomPainter {
                   camera,
                   source: [...world.plants.where(plantInView), ...substitutes],
                   reducedDetail: reducedDetail,
+                  canvasFocalLength: reducedDetail && !kIsWeb ? focal : null,
                 )
                 .where(
                   (face) =>
@@ -1219,25 +1236,28 @@ class CafeRenderer extends CustomPainter {
         var left = double.infinity, top = double.infinity;
         var rightEdge = double.negativeInfinity, bottom = rightEdge;
         var crossesNear = false;
-        for (final vertex in prepared) {
-          final p = vertex.point;
-          final x = p.x - eye.x, y = p.y - eye.y, z = p.z - eye.z;
-          final depth = x * forward.x + y * forward.y + z * forward.z;
-          if (depth < near || !depth.isFinite) {
+        final shared = polygon is _SceneFace ? polygon.sharedCorners : null;
+        for (var i = 0; i < prepared.length; i++) {
+          final corner = shared?[i];
+          final Offset? position;
+          if (corner == null) {
+            position = projectCorner(prepared[i].point);
+          } else {
+            if (corner.revision != viewRevision) {
+              corner.screen = projectCorner(prepared[i].point);
+              corner.revision = viewRevision;
+            }
+            position = corner.screen;
+          }
+          if (position == null) {
             crossesNear = true;
             break;
           }
-          final sx =
-              size.width / 2 +
-              (x * right.x + y * right.y + z * right.z) * focal / depth;
-          final sy =
-              size.height / 2 -
-              (x * up.x + y * up.y + z * up.z) * focal / depth;
-          screen.add(Offset(sx, sy));
-          left = math.min(left, sx);
-          rightEdge = math.max(rightEdge, sx);
-          top = math.min(top, sy);
-          bottom = math.max(bottom, sy);
+          screen.add(position);
+          left = math.min(left, position.dx);
+          rightEdge = math.max(rightEdge, position.dx);
+          top = math.min(top, position.dy);
+          bottom = math.max(bottom, position.dy);
         }
         if (!crossesNear) {
           final bounds = Rect.fromLTRB(left, top, rightEdge, bottom);
@@ -1389,8 +1409,15 @@ class CafeRenderer extends CustomPainter {
       canvas.save();
       canvas.clipPath(portal, doAntiAlias: false);
       final linkedStart = watch?.elapsedMicroseconds ?? 0;
+      final compactInterior =
+          cacheGeometry &&
+          reducedDetail &&
+          world.reducedDetail &&
+          world.courtyard &&
+          world.doorDistance(camera.position) < -1.6;
+      final linked = world.linkedWorld;
       CafeRenderer(
-        world: world.linkedWorld,
+        world: compactInterior ? linked.distantInterior : linked,
         onTiming: onTiming,
         cacheGeometry: cacheGeometry,
         detailCulling: detailCulling,

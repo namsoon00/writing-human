@@ -235,7 +235,7 @@ class CafeWorld {
     this.reducedDetail = false,
     this.season = CafeSeason.summer,
     this.dailyBookIndex,
-  }) {
+  }) : _distantInterior = false {
     _buildRoom();
     linkedWorld = CafeWorld._room(
       !courtyard,
@@ -255,11 +255,27 @@ class CafeWorld {
     this.deskInk,
     this.reducedDetail,
     this.season,
-    this.dailyBookIndex,
-  ) {
+    this.dailyBookIndex, {
+    bool distantInterior = false,
+  }) : _distantInterior = distantInterior {
     _buildRoom();
   }
   late CafeWorld linkedWorld;
+  final bool _distantInterior;
+
+  /// Drawing-only version of the same furnished interior. The actual rooms
+  /// keep ownership of collision geometry, picking and object state.
+  late final CafeWorld distantInterior = CafeWorld._room(
+    false,
+    space,
+    deskBookmark,
+    deskInk,
+    reducedDetail,
+    season,
+    dailyBookIndex,
+    distantInterior: true,
+  )..linkedWorld = linkedWorld;
+
   void _buildRoom() {
     if (courtyard) {
       _buildCourtyard();
@@ -386,7 +402,11 @@ class CafeWorld {
 
   Iterable<CafeFace> lightFaces(CafeCamera camera) sync* {
     final right = camera.right * .16, up = camera.up * .16;
-    final spokes = [for (final d in _haloDirections) right * d.dx + up * d.dy];
+    final step = _distantInterior ? 2 : 1;
+    final spokes = [
+      for (var i = 0; i < _haloDirections.length; i += step)
+        right * _haloDirections[i].dx + up * _haloDirections[i].dy,
+    ];
     for (var index = 0; index < pendantLights.length; index++) {
       final center = pendantLights[index], gain = pendantGains[index];
       if (gain == 0) continue;
@@ -406,7 +426,7 @@ class CafeWorld {
       for (var ring = 0; ring < 3; ring++) {
         final inner = layers[ring], outer = layers[ring + 1];
         final a = colors[ring], b = colors[ring + 1];
-        for (var i = 0; i < 16; i++) {
+        for (var i = 0; i + 1 < spokes.length; i++) {
           yield CafeFace(
             [inner[i], outer[i], outer[i + 1], inner[i + 1]],
             a,
@@ -521,8 +541,10 @@ class CafeWorld {
     bool reducedDetail = false,
     bool perspectiveTexture = false,
     bool fixedPlanes = false,
+    double? canvasFocalLength,
   }) sync* {
     final across = CafePoint(camera.right.x, 0, camera.right.z).normalized;
+    final forward = canvasFocalLength == null ? null : camera.forward;
     for (final plant in source ?? plants) {
       final nearPlant =
           !reducedDetail && (plant.base - camera.position).length < 4;
@@ -531,8 +553,24 @@ class CafeWorld {
           plant.surface == CafeSurface.blossom;
       // WebGL interpolates UVs in perspective on a single quad. Canvas needs
       // subdivisions to keep tall plants from warping during a turn.
-      final nx = perspectiveTexture || !tall ? 1 : (nearPlant ? 4 : 2);
-      final ny = perspectiveTexture ? 1 : (tall ? (nearPlant ? 6 : 3) : 2);
+      var extent = double.infinity;
+      if (forward != null) {
+        final depth =
+            (plant.base - camera.position).dot(forward) +
+            math.min(0, plant.height * forward.y);
+        if (depth > 0) {
+          extent =
+              math.max(plant.width, plant.height) * canvasFocalLength! / depth;
+        }
+      }
+      // The painted artwork is unchanged. Fewer patches suffice once the
+      // card occupies a small part of the view.
+      final nx = perspectiveTexture || !tall || extent < 105
+          ? 1
+          : (nearPlant ? 4 : 2);
+      final ny = perspectiveTexture || extent < (tall ? 65 : 28)
+          ? 1
+          : (tall && extent >= 105 ? (nearPlant ? 6 : 3) : 2);
       final tint = plant.surface == CafeSurface.flowers
           ? season.flowers
           : season.trees;
@@ -811,11 +849,12 @@ class CafeWorld {
   }) {
     // Small solids need local painter depths: a single long apron face would
     // otherwise paint across the tabletop or objects resting on it.
+    final cell = _distantInterior ? .65 : .28;
     final across = layer >= 2 && !unlit
-        ? math.max(1, ((b - a).length / .28).ceil())
+        ? math.max(1, ((b - a).length / cell).ceil())
         : 1;
     final down = layer >= 2 && !unlit
-        ? math.max(1, ((d - a).length / .28).ceil())
+        ? math.max(1, ((d - a).length / cell).ceil())
         : 1;
     CafePoint at(double u, double v) =>
         CafePoint.lerp(CafePoint.lerp(a, b, u), CafePoint.lerp(d, c, u), v);
@@ -1021,7 +1060,11 @@ class CafeWorld {
     double y = .012,
     int layer = 1,
   }) {
-    final count = reducedDetail ? (rx < .12 ? 8 : 12) : (rx < .12 ? 10 : 20);
+    final count = _distantInterior
+        ? 8
+        : reducedDetail
+        ? (rx < .12 ? 8 : 12)
+        : (rx < .12 ? 10 : 20);
     final bands = reducedDetail ? 2 : (rx < .12 ? 3 : 4);
     for (var ring = 0; ring < bands; ring++) {
       final inner = ring / bands, outer = (ring + 1) / bands;
@@ -1091,7 +1134,10 @@ class CafeWorld {
         bottom = ring(0, top - thickness);
     // Clip a fine regular grid to the rounded outline. Radial fans have long
     // triangles whose average depth can incorrectly cover a notebook or cup.
-    final cell = math.max(topCellSize, reducedDetail ? .13 : .05);
+    final cell = math.max(
+      topCellSize,
+      _distantInterior ? .28 : (reducedDetail ? .13 : .05),
+    );
     final nx = (width / cell).ceil(), nz = (depth / cell).ceil();
     for (var ix = 0; ix < nx; ix++) {
       for (var iz = 0; iz < nz; iz++) {
@@ -1382,6 +1428,8 @@ class CafeWorld {
         box(x, y, zz, .40, .018, .01, cover);
       }
     }
+    final columns = _distantInterior ? 4 : 8;
+    final rows = _distantInterior ? 3 : 12;
     for (final side in [-1, 1]) {
       final center = x + side * .104;
       final preview = blank && bookmark && side < 0;
@@ -1396,12 +1444,12 @@ class CafeWorld {
         surface: blank ? CafeSurface.paper : null,
         topFace: false,
       );
-      for (var column = 0; column < 8; column++) {
-        for (var row = 0; row < 12; row++) {
-          final u = column / 8,
-              v = row / 12,
-              uu = (column + 1) / 8,
-              vv = (row + 1) / 12;
+      for (var column = 0; column < columns; column++) {
+        for (var row = 0; row < rows; row++) {
+          final u = column / columns,
+              v = row / rows,
+              uu = (column + 1) / columns,
+              vv = (row + 1) / rows;
           CafePoint page(double u, double v) {
             final across = u * 2 - 1;
             final fromBinding = side < 0 ? 1 - u : u;

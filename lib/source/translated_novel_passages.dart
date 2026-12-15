@@ -202,6 +202,21 @@ const translatedNovels = [
       "“위험이라고? 그 방들에서 자네는 나보다 더 많은 걸 봤나 보군.”\n\n“아니. 자네와 같은 걸 봤을 걸세. 다만 거기서 생각을 조금 더 밀고 나갔지.”",
       citation: _holmesEditedPassageCredit,
     ),
+    NovelPassage(
+      "기술자의 엄지손가락 · 진실에 닿는 한 걸음",
+      "어느 사건이든 신문 반 단에 통째로 실린 글을 읽을 때와, 일이 눈앞에서 하나씩 드러나고 새로 발견한 사실을 한 걸음씩 딛고 나아가 마침내 진실에 닿을 때의 인상은 사뭇 다르다. 당시의 일이 내게 얼마나 깊은 인상을 남겼는지, 두 해가 지난 지금도 그 여운이 거의 가시지 않았다.",
+      citation: _holmesEditedPassageCredit,
+    ),
+    NovelPassage(
+      "기술자의 엄지손가락 · 말 한 마리",
+      "“말의 색도 보셨습니까?”\n\n“예. 마차에 오를 때 옆 등불에 비친 걸 봤습니다. 밤색이었어요.”\n\n“지쳐 보였습니까? 아니면 기운이 넘쳤습니까?”\n\n“힘이 넘쳤고 털에 윤기가 돌았습니다.”",
+      citation: _holmesEditedPassageCredit,
+    ),
+    NovelPassage(
+      "기술자의 엄지손가락 · 복도의 시계",
+      "놀라울 만큼 고요한 집이었습니다. 복도 어딘가에서 낡은 시계가 크게 똑딱거렸습니다. 그 소리 말고는 사방이 숨을 죽인 듯했습니다. 까닭을 알 수 없는 불안이 조금씩 밀려들었습니다.",
+      citation: _holmesEditedPassageCredit,
+    ),
   ]),
   TranslatedNovel(22996, "크리스마스 캐럴", "찰스 디킨스", [
     NovelPassage(

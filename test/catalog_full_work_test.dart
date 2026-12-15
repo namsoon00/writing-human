@@ -569,7 +569,7 @@ void main() {
       expect(first.paragraphs[138], contains('열한 시 삼십오 분'));
       expect(first.paragraphs[33], contains('received를 문장 맨 끝'));
       expect(first.illustrations.keys, unorderedEquals([1, 14]));
-      expect(translation.citation, contains('〈보헤미아 스캔들〉부터 〈얼룩무늬 띠의 모험〉까지'));
+      expect(translation.citation, contains('〈보헤미아 스캔들〉부터 〈기술자의 엄지손가락〉까지'));
       expect(translation.license.toString(), contains('/licenses/by/4.0/'));
       expect(passages, hasLength(4));
 
@@ -627,18 +627,30 @@ void main() {
         (chapter: 8, offset: 300, fontSize: 20),
       );
       expect(original.textRevisions.currentVersion, 1);
-      expect(translation.textRevisions.currentVersion, 9);
+      expect(translation.textRevisions.currentVersion, 10);
     },
   );
 
   test(
-    'Holmes stories two through eight keep excerpts and earlier bookmarks',
+    'Holmes stories two through nine keep excerpts and earlier bookmarks',
     () async {
       const key = 'translated-novel-23022';
       final korean = CatalogFullWork.translation(key)!;
       final english = CatalogFullWork.original(key)!;
       final koreanChapters = await korean.load();
       final englishChapters = await english.load();
+      final engineersThumb = koreanChapters[8];
+      expect(engineersThumb.title, '기술자의 엄지손가락');
+      expect(engineersThumb.paragraphs, hasLength(176));
+      expect(englishChapters[8].paragraphs, hasLength(176));
+      expect(engineersThumb.paragraphs[2], contains('열차 차장'));
+      expect(engineersThumb.paragraphs[67], contains('밤 11시 15분'));
+      expect(engineersThumb.paragraphs[87], contains('역을 옮겨 다른 열차'));
+      expect(engineersThumb.paragraphs[95], contains('불투명 유리'));
+      expect(engineersThumb.paragraphs[115], contains('고무 패킹'));
+      expect(engineersThumb.paragraphs[134], contains('실종. 이달 9일'));
+      expect(engineersThumb.paragraphs[155], contains('6마일 가서 6마일 돌아온'));
+      expect(engineersThumb.paragraphs[172], contains('지상 3층의 창턱'));
       final speckledBand = koreanChapters[7];
       expect(speckledBand.title, '얼룩무늬 띠의 모험');
       expect(speckledBand.paragraphs, hasLength(254));
@@ -675,6 +687,7 @@ void main() {
         (5, '입술 비뚤어진 사나이', 15270, 14805, 114, 5),
         (6, '푸른 카벙클', 11403, 10219, 99, 6),
         (7, '얼룩무늬 띠', 19554, 18627, 202, 7),
+        (8, '기술자의 엄지손가락', 19327, 17120, 155, 9),
       ];
 
       for (final (chapter, title, oldOffset, newOffset, paragraph, version)

@@ -673,6 +673,9 @@ const _bundledTextEdits = <String, List<Map<int, List<(int, int, int)>>>>{
         (25704, 22, 23),
       ],
     },
+    {
+      7: [(8323, 55, 37), (12225, 5, 7)],
+    },
   ],
   'ko-the-last-lesson': [
     {

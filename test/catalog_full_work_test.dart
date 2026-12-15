@@ -627,7 +627,7 @@ void main() {
         (chapter: 8, offset: 300, fontSize: 20),
       );
       expect(original.textRevisions.currentVersion, 1);
-      expect(translation.textRevisions.currentVersion, 8);
+      expect(translation.textRevisions.currentVersion, 9);
     },
   );
 
@@ -644,6 +644,7 @@ void main() {
       expect(speckledBand.paragraphs, hasLength(254));
       expect(speckledBand.paragraphs[16], contains('여섯 시 이십 분'));
       expect(speckledBand.paragraphs[63], contains('밴드(band)'));
+      expect(speckledBand.paragraphs[115], contains('칠백오십 파운드를 넘지 않아'));
       expect(speckledBand.paragraphs[151], contains('이어지는 철사'));
       expect(
         speckledBand.illustrations[194],
@@ -665,6 +666,7 @@ void main() {
       );
       final revisions = korean.textRevisions;
       final bookmarks = _Bookmarks();
+      expect(revisions.migrateOffset(18643, chapter: 7, from: 8), 18627);
       const stories = [
         (1, '붉은 머리 연맹', 12888, 12775, 136, 2),
         (2, '신원 확인 사건', 14418, 14379, 115, 2),
@@ -672,7 +674,7 @@ void main() {
         (4, '다섯 개의 오렌지 씨앗', 13593, 12872, 116, 4),
         (5, '입술 비뚤어진 사나이', 15270, 14805, 114, 5),
         (6, '푸른 카벙클', 11403, 10219, 99, 6),
-        (7, '얼룩무늬 띠', 19554, 18643, 202, 7),
+        (7, '얼룩무늬 띠', 19554, 18627, 202, 7),
       ];
 
       for (final (chapter, title, oldOffset, newOffset, paragraph, version)

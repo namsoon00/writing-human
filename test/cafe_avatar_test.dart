@@ -168,6 +168,39 @@ void main() {
       }
     }
   });
+  test('Tight courtyard orbits keep both heads past the near plane', () {
+    final yard = CafeWorld(courtyard: true, reducedDetail: true);
+    for (final (position, heading) in [
+      (const CafePoint(-3.69, 1.62, .775), -math.pi / 6),
+      (const CafePoint(-.66, 1.62, .775), math.pi),
+      (const CafePoint(2.44, 1.62, .58), -math.pi / 6),
+    ]) {
+      expect(yard.canStand(position), isTrue);
+      for (final turn in [-.35, 0.0, .35]) {
+        final yaw = heading + turn;
+        final actor = CafeCamera(position: position, yaw: yaw, pitch: -.72);
+        final eye = cafeChaseCamera(actor, yard, bodyYaw: yaw);
+        expect(cafeCameraWithinRoom(yard, eye.position), isTrue);
+        for (final character in CafeCharacter.values) {
+          final avatar = CafeAvatar(eye: actor, yaw: yaw, character: character);
+          for (final faces in [avatar.faces, avatar.walkingFaces]) {
+            final head = faces.where(
+              (face) =>
+                  face.part == 'face' ||
+                  (face.part?.startsWith('hair') ?? false),
+            );
+            expect(head, isNotEmpty);
+            final frontDepth = head
+                .expand((face) => face.points)
+                .map((point) => eye.toView(point).z)
+                .reduce(math.min);
+            expect(frontDepth, greaterThan(CafeRenderer.near + .025));
+          }
+        }
+      }
+    }
+  });
+
   test('Orbit preserves the body; gait advances only by actual travel', () {
     final c = CafeViewController();
     addTearDown(c.dispose);

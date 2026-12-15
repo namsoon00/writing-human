@@ -247,6 +247,37 @@ CafeCamera cafeChaseCamera(
       : const <_CameraBlock>[];
   final localBounds = world.walkBounds.inflate(.12);
   final linkedBounds = world.linkedWorld.walkBounds.inflate(.12);
+  // The actor can change rooms before the observer crosses the doorway.
+  // Keep the same lift on both sides until the camera is out in the yard.
+  final openYardWeight = world.courtyard
+      ? CafeBody.ease((world.doorDistance(focus).abs() - .55) / 1.0)
+      : 0.0;
+
+  CafeCamera frame(double distance) {
+    final eye = focus - direction * distance;
+    // A short boom can put the near plane inside the avatar's head. Rise
+    // above it without moving the eye sideways into the blocking furniture.
+    final liftStart = 1.10 - .50 * openYardWeight;
+    final liftRange = .52 + .42 * openYardWeight;
+    final liftWeight = 1 - CafeBody.ease((distance - liftStart) / liftRange);
+    final headClearance =
+        math.max(0.0, 1.89 - .35 * openYardWeight - eye.y) * liftWeight;
+    final overhead = world.courtyard ? 0.0 : 1 - CafeBody.ease(distance / .74);
+    final lift = math.max(headClearance, (2.59 - eye.y) * overhead);
+    final position = CafePoint(eye.x, eye.y + lift, eye.z);
+    return CafeCamera(
+      position: position,
+      yaw: yaw,
+      pitch: lift == 0
+          ? pitch
+          : math.atan2(
+              focus.y - position.y,
+              math.max(.06, math.cos(pitch) * distance),
+            ),
+      lens: ((position - focus).length / (2.6 - floor * .30)).clamp(.10, 1.0),
+    );
+  }
+
   double boom(CafePoint axis) {
     final delta = axis * -1;
     var limit = reach;
@@ -318,12 +349,7 @@ CafeCamera cafeChaseCamera(
       direction = CafeCamera(position: focus, yaw: yaw, pitch: pitch).forward;
       distance = yardBoom(direction);
     }
-    return CafeCamera(
-      position: focus - direction * distance,
-      yaw: yaw,
-      pitch: pitch,
-      lens: (distance / 2.6).clamp(.10, 1.0),
-    );
+    return frame(distance);
   }
 
   var distance = boom(direction);
@@ -335,27 +361,5 @@ CafeCamera cafeChaseCamera(
     direction = CafeCamera(position: focus, yaw: yaw, pitch: pitch).forward;
     distance = boom(direction);
   }
-  if (rear || !world.courtyard) {
-    final eye = focus - direction * distance;
-    final overhead = world.courtyard ? 0.0 : 1 - CafeBody.ease(distance / .74);
-    final headClearance =
-        math.max(0.0, 1.89 - eye.y) *
-        (1 - CafeBody.ease((distance - 1.10) / .52));
-    final lift = math.max(headClearance, (2.59 - eye.y) * overhead);
-    final position = CafePoint(eye.x, eye.y + lift, eye.z);
-    final horizontal = math.cos(pitch) * distance;
-    return CafeCamera(
-      position: position,
-      yaw: yaw,
-      pitch: math.atan2(focus.y - position.y, math.max(.06, horizontal)),
-      lens: ((position - focus).length / (2.6 - floor * .30)).clamp(.10, 1.0),
-    );
-  }
-  // Widen smoothly in tight spaces so the near wall doesn't fill the phone.
-  return CafeCamera(
-    position: focus - direction * distance,
-    yaw: yaw,
-    pitch: pitch,
-    lens: math.min(1.0, math.max(.10, distance / (2.6 - floor * .30))),
-  );
+  return frame(distance);
 }

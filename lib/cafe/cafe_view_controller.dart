@@ -264,7 +264,8 @@ class CafeViewController extends ChangeNotifier {
   CafeWorld? _viewWorld;
   double _viewHands = -1;
   double? _viewBodyYaw, _followYaw;
-  static const _shoulderLook = .55;
+  bool _manualOrbit = false, _viewManualOrbit = false;
+  static const _shoulderLook = 1.30;
 
   void _trackBody(double dt) {
     if (dt <= 0) return;
@@ -315,6 +316,7 @@ class CafeViewController extends ChangeNotifier {
     if (firstPerson) return camera;
     final room = world;
     final heading = _followYaw ?? bodyYaw;
+    final manualOrbit = _manualOrbit && !travelling && !resting;
     final frame = useFrame;
     final hands = frame == null
         ? 0.0
@@ -331,12 +333,14 @@ class CafeViewController extends ChangeNotifier {
         !identical(_viewWorld, room) ||
         _viewHands != hands ||
         _viewBodyYaw != heading ||
+        _viewManualOrbit != manualOrbit ||
         _viewBench != bench ||
         _viewDeskTransfer != deskTransfer) {
       _viewSource = camera;
       _viewWorld = room;
       _viewHands = hands;
       _viewBodyYaw = heading;
+      _viewManualOrbit = manualOrbit;
       _viewBench = bench;
       _viewDeskTransfer = deskTransfer;
       _view = cafeChaseCamera(
@@ -346,6 +350,7 @@ class CafeViewController extends ChangeNotifier {
         bench: bench,
         deskTransfer: deskTransfer,
         bodyYaw: heading,
+        manualOrbit: manualOrbit,
       );
     }
     return _view!;
@@ -1001,6 +1006,8 @@ class CafeViewController extends ChangeNotifier {
       ),
       _benchFor(rest),
     );
+    final gaze = (camera.yaw - bodyYaw + math.pi) % (2 * math.pi) - math.pi;
+    _manualOrbit = gaze.abs() > .55;
     return true;
   }
 
@@ -1170,36 +1177,24 @@ class CafeViewController extends ChangeNotifier {
       _travelLookYaw =
           (_travelLookYaw + dx + math.pi) % (2 * math.pi) - math.pi;
       _travelLookPitch += next.pitch - camera.pitch;
-    } else if (!steering &&
-        seat == null &&
-        !resting &&
-        !settling &&
-        heldId == null &&
-        dx != 0) {
-      // A small drag looks over the shoulder. A longer drag turns in place
-      // as well, so the player can look all the way around from behind.
-      final gaze = (camera.yaw - bodyYaw + math.pi) % (2 * math.pi) - math.pi;
-      final requested = gaze.clamp(-_shoulderLook, _shoulderLook) - dx;
-      final remaining = requested.clamp(-_shoulderLook, _shoulderLook);
-      final turn = requested - remaining;
-      _followYaw = (_followYaw ?? bodyYaw) + turn;
-      bodyYaw += turn;
-      next = CafeCamera(
-        position: next.position,
-        yaw: bodyYaw + remaining,
-        pitch: next.pitch,
-        lens: next.lens,
-      );
-    }
-    if ((steering || settling) &&
-        !travelling &&
-        seat == null &&
-        !resting &&
-        heldId == null &&
-        dx != 0) {
-      final gaze = (camera.yaw - bodyYaw + math.pi) % (2 * math.pi) - math.pi;
-      final turn = (gaze - dx).clamp(-_shoulderLook, _shoulderLook);
-      next = next.look(next.yaw - (bodyYaw + turn), 0);
+    } else if (seat == null && !resting && heldId == null) {
+      _manualOrbit = true;
+      if (dx != 0) {
+        final gaze = (camera.yaw - bodyYaw + math.pi) % (2 * math.pi) - math.pi;
+        final requested = gaze - dx;
+        final remaining = requested.clamp(-_shoulderLook, _shoulderLook);
+        if (!steering && !settling) {
+          final turn = requested - remaining;
+          _followYaw = (_followYaw ?? bodyYaw) + turn;
+          bodyYaw += turn;
+        }
+        next = CafeCamera(
+          position: next.position,
+          yaw: bodyYaw + remaining,
+          pitch: next.pitch,
+          lens: next.lens,
+        );
+      }
     }
     camera = next;
     notifyListeners();
@@ -1246,6 +1241,7 @@ class CafeViewController extends ChangeNotifier {
     camera = value;
     if (face) {
       bodyYaw = value.yaw;
+      _manualOrbit = false;
       _followYaw = null;
       _steeringYaw = null;
     }
@@ -1275,7 +1271,7 @@ class CafeViewController extends ChangeNotifier {
       return false;
     }
     // Lock the direction of a held input as the follow camera turns around
-    // the avatar. Looking with a second finger can still steer by that delta.
+    // the avatar. A second finger controls the view independently.
     final heading = _steeringYaw ??= viewCamera.yaw;
     final from = camera.position;
     var next = camera.moved(sideways, ahead, heading: heading);

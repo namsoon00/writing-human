@@ -77,6 +77,11 @@ class _SceneFace extends CafeFace {
   List<_Vertex>? prepared;
   int projectionRevision = -1;
   _ProjectedFace? projection;
+  // This buffer belongs to the static face and stays valid until the next
+  // paint of this room. The canvas has copied its coordinates by then.
+  late final screenBuffer = List<Offset>.filled(points.length, Offset.zero);
+  late final drawBuffer = _ProjectedFace(triangle.face, const [], 0)
+    ..screen = screenBuffer;
   late final bool movingShadow = List.generate(triangle.face.points.length, (
     i,
   ) {

@@ -142,7 +142,7 @@ class _CafeSceneState extends State<CafeScene>
       _stick.value == null &&
       !looking;
 
-  void _configureSteeringDrag(_CafeSteeringDrag drag, Offset origin) {
+  void _configureSteeringDrag(_CafeSingleFingerDrag drag, Offset origin) {
     drag
       ..dragStartBehavior = DragStartBehavior.down
       ..onStart = (details) {
@@ -208,6 +208,7 @@ class _CafeSceneState extends State<CafeScene>
     _stick.value = null;
     _axis = Offset.zero;
     if (heldKeys.isEmpty) _stopKeys();
+    _flushLook();
     setState(() {});
     _syncCalm();
   }
@@ -267,9 +268,11 @@ class _CafeSceneState extends State<CafeScene>
     final interval = now - keyElapsed;
     keyElapsed = now;
     if (interval <= 0) return;
-    // Count a slow frame in full while steering. A longer interruption only
-    // advances one short step so the character cannot jump on resuming.
-    final dt = interval <= .24 ? interval : .125;
+    // Regular dropped frames keep their elapsed movement. Fade out catch-up
+    // after a longer interruption without a step change at the threshold.
+    const fullWindow = .24;
+    final recovery = CafeBody.ease((interval - fullWindow) / .36);
+    final dt = math.min(interval, fullWindow - .115 * recovery);
 
     bool held(LogicalKeyboardKey a, [LogicalKeyboardKey? b]) =>
         heldKeys.contains(a) || (b != null && heldKeys.contains(b));
@@ -288,7 +291,6 @@ class _CafeSceneState extends State<CafeScene>
     final length = math.sqrt(side * side + ahead * ahead);
     final targetSpeed = CafeBody.walkSpeed * math.min(1.0, length);
     if (length > 0) {
-      _frameBudget.sample(interval);
       // Integrate the ramp up to the instant it reaches the desired speed.
       final previous = keySpeed;
       final rate = targetSpeed >= previous ? 1.15 : 3.5;
@@ -312,6 +314,7 @@ class _CafeSceneState extends State<CafeScene>
         widget.controller.stopWalking(smooth: true);
       }
     }
+    _flushLook();
   }
 
   double sceneTime = 0;
@@ -324,31 +327,23 @@ class _CafeSceneState extends State<CafeScene>
   Offset? markerPoint;
   void _looking(bool value) {
     if (looking == value) return;
-    if (value) {
-      _cancelEdgeWork();
-      SchedulerBinding.instance.addTimingsCallback(_sampleOrbitFrames);
-    } else {
-      SchedulerBinding.instance.removeTimingsCallback(_sampleOrbitFrames);
-    }
+    if (value) _cancelEdgeWork();
     setState(() => looking = value);
     _syncCalm();
   }
 
-  void _sampleOrbitFrames(List<ui.FrameTiming> timings) {
+  void _sampleMotionFrames(List<ui.FrameTiming> timings) {
     if (!mounted ||
         !appActive ||
-        !looking ||
-        keyboard.isActive ||
-        travel.isAnimating) {
+        !(looking || keyboard.isActive || travel.isAnimating) ||
+        !TickerMode.valuesOf(context).enabled) {
       return;
     }
     final before = _frameBudget.economy;
     for (final timing in timings) {
-      final cost = math.max(
-        timing.buildDuration.inMicroseconds,
-        timing.rasterDuration.inMicroseconds,
-      );
-      _frameBudget.sample(cost / 1000000);
+      // The renderer can fall behind even when the input ticker itself
+      // keeps firing on schedule.
+      _frameBudget.sample(timing.totalSpan.inMicroseconds / 1000000);
     }
     if (_frameBudget.economy != before) setState(() {});
   }
@@ -359,6 +354,9 @@ class _CafeSceneState extends State<CafeScene>
   void _queueLook(Offset delta) {
     _lookDx += delta.dx * .004;
     _lookDy += delta.dy * .003;
+    // The steering tick already requests a frame. Consume the look there
+    // instead of queuing a second callback between the same two paints.
+    if (keyboard.isActive) return;
     _lookFrame ??= SchedulerBinding.instance.scheduleFrameCallback((_) {
       _lookFrame = null;
       if (mounted && appActive) _flushLook();
@@ -367,6 +365,7 @@ class _CafeSceneState extends State<CafeScene>
 
   void _flushLook() {
     final dx = _lookDx, dy = _lookDy;
+    if (dx == 0 && dy == 0) return;
     _lookDx = 0;
     _lookDy = 0;
     widget.controller.lookAround(dx, dy);
@@ -514,6 +513,7 @@ class _CafeSceneState extends State<CafeScene>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    SchedulerBinding.instance.addTimingsCallback(_sampleMotionFrames);
     focus.addListener(_focusChanged);
     _deskEdge = AnimationController(vsync: this)
       ..addStatusListener((status) {
@@ -1680,9 +1680,7 @@ class _CafeSceneState extends State<CafeScene>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    if (looking) {
-      SchedulerBinding.instance.removeTimingsCallback(_sampleOrbitFrames);
-    }
+    SchedulerBinding.instance.removeTimingsCallback(_sampleMotionFrames);
     _ambientTimer?.cancel();
     _materialTimer?.cancel();
     if (_lookFrame case final frame?) {
@@ -2166,13 +2164,22 @@ class _CafeSceneState extends State<CafeScene>
                           ),
                     ),
                     if (canLook)
-                      GestureDetector(
+                      RawGestureDetector(
                         excludeFromSemantics: true,
                         behavior: HitTestBehavior.opaque,
-                        onPanStart: (_) => _looking(true),
-                        onPanUpdate: (d) => _queueLook(d.delta),
-                        onPanEnd: (_) => _finishLook(),
-                        onPanCancel: _finishLook,
+                        gestures: {
+                          _CafeSingleFingerDrag:
+                              GestureRecognizerFactoryWithHandlers<
+                                _CafeSingleFingerDrag
+                              >(_CafeSingleFingerDrag.new, (drag) {
+                                drag.dragStartBehavior = DragStartBehavior.down;
+                                drag.onStart = (_) => _looking(true);
+                                drag.onUpdate = (details) =>
+                                    _queueLook(details.delta);
+                                drag.onEnd = (_) => _finishLook();
+                                drag.onCancel = _finishLook;
+                              }),
+                        },
                       ),
                     if (_canSteer && size.width > 100)
                       Positioned(
@@ -2184,11 +2191,11 @@ class _CafeSceneState extends State<CafeScene>
                           excludeFromSemantics: true,
                           behavior: HitTestBehavior.opaque,
                           gestures: {
-                            _CafeSteeringDrag:
+                            _CafeSingleFingerDrag:
                                 GestureRecognizerFactoryWithHandlers<
-                                  _CafeSteeringDrag
+                                  _CafeSingleFingerDrag
                                 >(
-                                  _CafeSteeringDrag.new,
+                                  _CafeSingleFingerDrag.new,
                                   (drag) => _configureSteeringDrag(
                                     drag,
                                     Offset(32, size.height * .55),
@@ -2326,9 +2333,9 @@ mixin _CafeSelectionGate on OneSequenceGestureRecognizer {
       canStart?.call() == true && super.isPointerAllowed(event);
 }
 
-// A regular PanGestureRecognizer combines contacts and ends only when
-// its last finger leaves. Walking is tied to the finger that started it.
-class _CafeSteeringDrag extends PanGestureRecognizer {
+// Each region owns its starting pointer. A second contact must never
+// prolong the original thumb's walk or turn.
+class _CafeSingleFingerDrag extends PanGestureRecognizer {
   int? _pointer;
 
   @override

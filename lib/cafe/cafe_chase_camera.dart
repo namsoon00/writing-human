@@ -126,6 +126,14 @@ double _softBoom(
   if (delta.y >= 0 && start.y >= block.height + .08 + verticalClearance) {
     return limit;
   }
+  final endX = start.x + delta.x * (limit + step);
+  final endZ = start.z + delta.z * (limit + step);
+  if (math.max(start.x, endX) <= r.left - clearance ||
+      math.min(start.x, endX) >= r.right + clearance ||
+      math.max(start.z, endZ) <= r.top - clearance ||
+      math.min(start.z, endZ) >= r.bottom + clearance) {
+    return limit;
+  }
   for (var d = step; d < limit + step; d += step) {
     final height = start.y + delta.y * d - block.height - .08;
     if (height >= verticalClearance) continue;
@@ -163,6 +171,7 @@ CafeCamera cafeChaseCamera(
   CafeCamera? bench,
   bool deskTransfer = false,
   double? bodyYaw,
+  bool manualOrbit = false,
 }) {
   final seated = CafeBody.seated(actor);
   final floor = CafeBody.meditation(actor);
@@ -193,7 +202,7 @@ CafeCamera cafeChaseCamera(
   // Keep a little room for a drag, while the walking figure and the path
   // ahead stay in view even when its body turns away from the input heading.
   final rear = bodyYaw != null && seated == 0 && hands == 0 && bench == null;
-  if (rear) {
+  if (rear && !manualOrbit) {
     yaw = bodyYaw + math.sin(yaw - bodyYaw) * .32;
   }
   // Standing and walking share a higher view so stopping doesn't move
@@ -212,7 +221,14 @@ CafeCamera cafeChaseCamera(
     yaw = bench.yaw + math.pi + .26 + turn.clamp(-.55, .55);
     pitch = (actor.pitch * .32 - .31).clamp(-.56, -.29);
   }
-  if (rear) pitch = math.min(-.43, pitch);
+  if (rear) {
+    // Preserve the default rear framing at eye level and give a deliberate
+    // drag room to look towards the horizon or down at the path.
+    pitch = manualOrbit
+        ? pitch + (actor.pitch + .10) * .32
+        : math.min(-.43, pitch);
+    pitch = pitch.clamp(-.78, .13);
+  }
   final bounds = world.walkBounds.inflate(.11);
   final focus = world.inDoorway(rawFocus)
       ? rawFocus

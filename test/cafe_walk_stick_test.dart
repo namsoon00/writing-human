@@ -169,7 +169,7 @@ void main() {
     final before = c.viewCamera.yaw;
     c.lookAround(1.4, .06);
     final looked = c.viewCamera.yaw;
-    expect(looked, lessThan(before - .12));
+    expect(looked, closeTo(before - 1.30, .015));
     c.lookAround(2.0, 0);
     expect(c.viewCamera.yaw, closeTo(looked, .001));
     for (var frame = 0; frame < 15; frame++) {
@@ -178,6 +178,12 @@ void main() {
     }
     expect(c.camera.position.x, closeTo(-.5, 1e-8));
     expect(c.camera.position.z, closeTo(-.48, 1e-8));
+    final restYaw = c.viewCamera.yaw;
+    c.stopWalking(smooth: true);
+    c.advanceSettle(1);
+    expect(c.viewCamera.yaw, closeTo(restYaw, .01));
+    c.lookAround(0, .70);
+    expect(c.viewCamera.pitch, greaterThan(-.13));
   });
 
   test(
@@ -517,8 +523,11 @@ void main() {
       final slow = await walk([
         for (var i = 0; i < 5; i++) ...[180, 20],
       ]);
+      final onThreshold = await walk([239, 239, 239, 239]);
+      final overThreshold = await walk([241, 241, 241, 241]);
       final suspended = await walk([1000]);
       expect(regular, greaterThan(.4));
+      expect(overThreshold, closeTo(onThreshold, .006));
       expect(uneven, closeTo(regular, .003));
       expect(slow, closeTo(regular, .003));
       expect(suspended, lessThan(.08));
@@ -550,10 +559,12 @@ void main() {
     expect((c.camera.position - start).length, greaterThan(.015));
     final yaw = c.camera.yaw, position = c.camera.position;
     final right = await tester.startGesture(const Offset(600, 420));
-    await right.moveBy(const Offset(25, 0));
-    await right.moveBy(const Offset(30, 0));
+    await right.moveBy(const Offset(11, 0));
     await tester.pump(const Duration(milliseconds: 32));
-    expect(c.camera.yaw, isNot(closeTo(yaw, .01)));
+    expect(c.viewCamera.yaw, closeTo(yaw - .044, .015));
+    await right.moveBy(const Offset(80, 0));
+    await tester.pump(const Duration(milliseconds: 32));
+    expect(c.viewCamera.yaw, lessThan(yaw - .32));
     await right.up();
     await tester.pump(const Duration(milliseconds: 32));
     expect(ring, findsOneWidget);

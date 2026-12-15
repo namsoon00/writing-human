@@ -83,7 +83,7 @@ class _ProjectedFace {
   List<Offset>? screen;
   Rect? screenBounds;
   final CafeFace face;
-  final List<_Vertex> vertices;
+  List<_Vertex> vertices;
   final double depth;
 }
 
@@ -699,6 +699,10 @@ class CafeRenderer extends CustomPainter {
     return math.pow(math.max(0, face.normal.dot(halfVector)), 8) * .035;
   }
 
+  late final _shadowTime = !kIsWeb && reducedDetail && movingView
+      ? (time * 5).floorToDouble() / 5
+      : time;
+
   Color _light(CafeFace face, int i, bool textured, double specular) {
     if (face.hasUnlitVertexColors) return face.vertexColors![i];
 
@@ -734,7 +738,7 @@ class CafeRenderer extends CustomPainter {
         : _lightFrame.shadow(
             litFace.points[i],
             litFace.vertexNormals?[i] ?? litFace.normal,
-            litWorld.space.atmosphere.flow ? time : 0,
+            litWorld.space.atmosphere.flow ? _shadowTime : 0,
           );
     // Matte notebook stock keeps its color under the close desk lamp.
     final pathLight = cached.outdoorGlow * _lightFrame.night;
@@ -1167,7 +1171,7 @@ class CafeRenderer extends CustomPainter {
                 _lightFrame.night <= .98 &&
                 world.space.home.mood != 2 &&
                 world.space.atmosphere.flow
-            ? time
+            ? _shadowTime
             : 0.0,
         image?.width,
         image?.height,
@@ -1232,7 +1236,10 @@ class CafeRenderer extends CustomPainter {
         // The BSP has already ordered these world polygons. Project directly
         // into screen coordinates; retain UV/colour samples without allocating
         // a second set of view-space points and vertices on every drag frame.
-        final screen = <Offset>[];
+        final buffer = !kIsWeb && reducedDetail && polygon is _SceneFace
+            ? polygon.drawBuffer
+            : null;
+        final screen = buffer?.screen ?? <Offset>[];
         var left = double.infinity, top = double.infinity;
         var rightEdge = double.negativeInfinity, bottom = rightEdge;
         var crossesNear = false;
@@ -1253,7 +1260,11 @@ class CafeRenderer extends CustomPainter {
             crossesNear = true;
             break;
           }
-          screen.add(position);
+          if (buffer == null) {
+            screen.add(position);
+          } else {
+            screen[i] = position;
+          }
           left = math.min(left, position.dx);
           rightEdge = math.max(rightEdge, position.dx);
           top = math.min(top, position.dy);
@@ -1262,7 +1273,8 @@ class CafeRenderer extends CustomPainter {
         if (!crossesNear) {
           final bounds = Rect.fromLTRB(left, top, rightEdge, bottom);
           if (bounds.overlaps(clip)) {
-            final projected = _ProjectedFace(face, prepared, 0)
+            final projected = (buffer ?? _ProjectedFace(face, prepared, 0))
+              ..vertices = prepared
               ..screen = screen
               ..screenBounds = bounds;
             if (polygon is _SceneFace) polygon.projection = projected;

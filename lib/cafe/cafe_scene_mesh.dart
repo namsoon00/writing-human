@@ -68,13 +68,33 @@ class _SceneFace extends CafeFace {
         p.x <= -1.8 &&
         (p.y < .025 || (p.y > .70 && p.y < .85));
   }).any((v) => v);
-  late final _SceneBounds bounds = _SceneBounds.of([this]);
+  late final _SceneBounds bounds = _SceneBounds.ofFace(this);
 }
 
 class _SceneBounds {
   const _SceneBounds(this.minimum, this.maximum, [this.detailId]);
   final CafePoint minimum, maximum;
   final String? detailId;
+
+  factory _SceneBounds.ofFace(_SceneFace face) {
+    final points = face.points, first = points.first;
+    var x = first.x, y = first.y, z = first.z, xx = x, yy = y, zz = z;
+    for (var i = 1; i < points.length; i++) {
+      final point = points[i];
+      if (point.x < x) x = point.x;
+      if (point.y < y) y = point.y;
+      if (point.z < z) z = point.z;
+      if (point.x > xx) xx = point.x;
+      if (point.y > yy) yy = point.y;
+      if (point.z > zz) zz = point.z;
+    }
+    return _SceneBounds(
+      CafePoint(x, y, z),
+      CafePoint(xx, yy, zz),
+      face.objectId,
+    );
+  }
+
   factory _SceneBounds.of(List<_SceneFace> faces) {
     var x = double.infinity,
         y = x,
@@ -90,28 +110,51 @@ class _SceneBounds {
             faces.every((f) => f.objectId == firstId)
         ? firstId
         : null;
-    for (final face in faces) {
-      for (final p in face.points) {
-        x = math.min(x, p.x);
-        y = math.min(y, p.y);
-        z = math.min(z, p.z);
-        xx = math.max(xx, p.x);
-        yy = math.max(yy, p.y);
-        zz = math.max(zz, p.z);
-      }
+    for (var i = 0; i < faces.length; i++) {
+      final face = faces[i].bounds;
+      final min = face.minimum, max = face.maximum;
+      if (min.x < x) x = min.x;
+      if (min.y < y) y = min.y;
+      if (min.z < z) z = min.z;
+      if (max.x > xx) xx = max.x;
+      if (max.y > yy) yy = max.y;
+      if (max.z > zz) zz = max.z;
     }
     return _SceneBounds(CafePoint(x, y, z), CafePoint(xx, yy, zz), detailId);
   }
-  bool visible(List<_FacePlane> frustum) {
-    for (final p in frustum) {
-      final n = p.normal;
-      final d =
-          n.x * (n.x >= 0 ? maximum.x : minimum.x) +
-          n.y * (n.y >= 0 ? maximum.y : minimum.y) +
-          n.z * (n.z >= 0 ? maximum.z : minimum.z);
-      if (d < p.offset - .00001) return false;
+  static const allPlanes = 0x1f;
+
+  double _furthest(CafePoint n) =>
+      n.x * (n.x >= 0 ? maximum.x : minimum.x) +
+      n.y * (n.y >= 0 ? maximum.y : minimum.y) +
+      n.z * (n.z >= 0 ? maximum.z : minimum.z);
+
+  bool visible(List<_FacePlane> frustum, [int? pending]) {
+    final mask = pending ?? (1 << frustum.length) - 1;
+    for (var i = 0; (mask >> i) != 0; i++) {
+      if ((mask & (1 << i)) == 0) continue;
+      final plane = frustum[i];
+      if (_furthest(plane.normal) < plane.offset - .00001) return false;
     }
     return true;
+  }
+
+  // Once a node is wholly inside a plane, its static children only need to
+  // check the planes that still cross the node. A negative mask is outside.
+  int intersectingPlanes(List<_FacePlane> frustum, int mask) {
+    for (var i = 0; (mask >> i) != 0; i++) {
+      final bit = 1 << i;
+      if ((mask & bit) == 0) continue;
+      final p = frustum[i];
+      final n = p.normal;
+      if (_furthest(n) < p.offset - .00001) return -1;
+      final inside =
+          n.x * (n.x >= 0 ? minimum.x : maximum.x) +
+          n.y * (n.y >= 0 ? minimum.y : maximum.y) +
+          n.z * (n.z >= 0 ? minimum.z : maximum.z);
+      if (inside >= p.offset + .00001) mask &= ~bit;
+    }
+    return mask;
   }
 }
 
@@ -139,8 +182,9 @@ class _SceneNode {
 
 int _sceneSide(_SceneFace face, _FacePlane plane) {
   var front = false, back = false;
-  for (final p in face.points) {
-    final d = plane.normal.dot(p) - plane.offset;
+  final points = face.points, normal = plane.normal, offset = plane.offset;
+  for (var i = 0; i < points.length; i++) {
+    final d = normal.dot(points[i]) - offset;
     front |= d > _planeEpsilon;
     back |= d < -_planeEpsilon;
     if (front && back) return 2;
@@ -389,40 +433,53 @@ class _SceneMesh {
       plane(u * f + v * (clip.bottom - size.height / 2)),
     ];
     final dynamic = <int, List<_SceneFace>>{};
-    final facing = dynamicFaces.where(
-      (f) =>
-          f.doubleSided ||
-          f.unlit ||
-          f.color.a <= .99 ||
-          f.normal.dot(eye - f.center) >= -.015,
-    );
-    for (final face in _sceneTriangles(facing)) {
-      if (face.bounds.visible(frustum)) {
+    final changingInView = <CafeFace>[];
+    for (final face in dynamicFaces) {
+      if (face.doubleSided ||
+          face.unlit ||
+          face.color.a <= .99 ||
+          face.normal.dot(eye - face.center) >= -.015) {
+        changingInView.add(face);
+      }
+    }
+    for (final face in _sceneTriangles(changingInView)) {
+      if (face.bounds.visible(frustum, _SceneBounds.allPlanes)) {
         dynamic.putIfAbsent(face.layer, () => []).add(face);
       }
     }
     void visit(
       _SceneNode? node,
-      List<_SceneFace> changing, {
+      List<_SceneFace> changing,
+      int parentMask, {
       bool includeStatic = true,
     }) {
+      final mask = node?.bounds.intersectingPlanes(frustum, parentMask) ?? -1;
       if (node == null ||
-          !node.bounds.visible(frustum) ||
+          mask < 0 ||
           (includeStatic && distant.contains(node.bounds.detailId))) {
         if (changing.isNotEmpty) {
-          visit(_sceneTree(changing, dynamic: true), [], includeStatic: false);
+          // Moving faces are only assigned to the node by its dividing
+          // planes. They can extend beyond the bounds of the static faces.
+          visit(
+            _sceneTree(changing, dynamic: true),
+            const [],
+            _SceneBounds.allPlanes,
+            includeStatic: false,
+          );
         }
         return;
       }
       node.expand();
-      final visible = node.faces.where(
-        (p) =>
-            p.triangle.facesEye(eye) &&
+      final visible = <_SceneFace>[];
+      for (final face in node.faces) {
+        if (face.triangle.facesEye(eye) &&
             (!includeStatic ||
-                ((omit == null || p.objectId != omit) &&
-                    !distant.contains(p.objectId))) &&
-            p.bounds.visible(frustum),
-      );
+                ((omit == null || face.objectId != omit) &&
+                    !distant.contains(face.objectId))) &&
+            face.bounds.visible(frustum, mask)) {
+          visible.add(face);
+        }
+      }
       final plane = node.plane;
       if (plane == null) {
         final unsplit = [...visible, ...changing]
@@ -454,6 +511,7 @@ class _SceneMesh {
       visit(
         ahead ? node.back : node.front,
         ahead ? back : front,
+        mask,
         includeStatic: includeStatic,
       );
       if (node.faces.length + on.length <= 1) {
@@ -467,12 +525,13 @@ class _SceneMesh {
       visit(
         ahead ? node.front : node.back,
         ahead ? front : back,
+        mask,
         includeStatic: includeStatic,
       );
     }
 
     for (final layer in {...roots.keys, ...dynamic.keys}.toList()..sort()) {
-      visit(roots[layer], dynamic[layer] ?? []);
+      visit(roots[layer], dynamic[layer] ?? const [], _SceneBounds.allPlanes);
     }
     return result;
   }

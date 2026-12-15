@@ -360,6 +360,46 @@ void main() {
     },
   );
 
+  testWidgets('Turning keeps moving geometry outside the static bounds', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      final world = fixture()..faces.add(panel(const ui.Color(0xff0000ff)));
+      final moving = CafeFace(
+        const [
+          CafePoint(6, -1, -1),
+          CafePoint(6, -1, 1),
+          CafePoint(6, 1, 1),
+          CafePoint(6, 1, -1),
+        ],
+        const ui.Color(0xffff0000),
+        unlit: true,
+      );
+      Future<Uint8List> render(CafeCamera eye) => pixels(
+        CafeRenderer(
+          world: world,
+          camera: eye,
+          avatar: [moving],
+          allowPortal: false,
+        ),
+      );
+      const towardMoving = CafeCamera(
+        position: CafePoint(0, 0, 0),
+        yaw: 1.5707963267948966,
+        pitch: 0,
+      );
+      final center = (90 * 120 + 60) * 4;
+      for (final (eye, expected) in [
+        (camera, [0, 0, 255, 255]),
+        (towardMoving, [255, 0, 0, 255]),
+        (camera, [0, 0, 255, 255]),
+      ]) {
+        final image = await render(eye);
+        expect(image.sublist(center, center + 4), expected);
+      }
+    });
+  });
+
   testWidgets(
     'Static projection reuse does not freeze changing light or textures',
     (tester) async {

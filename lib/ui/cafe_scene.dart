@@ -1809,7 +1809,10 @@ class _CafeSceneState extends State<CafeScene>
             !c.settling;
         final compactAvatar =
             (_reducedDetail || _frameBudget.economy) &&
-            (keyboard.isActive || c.travelling || c.settling) &&
+            (keyboard.isActive ||
+                c.travelling ||
+                c.settling ||
+                (looking && c.inCourtyard && !c.resting && c.heldId == null)) &&
             !c.using;
         _scheduleMovingHint(c.world, size);
         final movingHint = _movingHint;

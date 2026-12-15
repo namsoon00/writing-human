@@ -569,7 +569,7 @@ void main() {
       expect(first.paragraphs[138], contains('열한 시 삼십오 분'));
       expect(first.paragraphs[33], contains('received를 문장 맨 끝'));
       expect(first.illustrations.keys, unorderedEquals([1, 14]));
-      expect(translation.citation, contains('〈보헤미아 스캔들〉부터 〈기술자의 엄지손가락〉까지'));
+      expect(translation.citation, contains('〈보헤미아 스캔들〉부터 〈귀족 독신자의 모험〉까지'));
       expect(translation.license.toString(), contains('/licenses/by/4.0/'));
       expect(passages, hasLength(4));
 
@@ -627,12 +627,12 @@ void main() {
         (chapter: 8, offset: 300, fontSize: 20),
       );
       expect(original.textRevisions.currentVersion, 1);
-      expect(translation.textRevisions.currentVersion, 10);
+      expect(translation.textRevisions.currentVersion, 11);
     },
   );
 
   test(
-    'Holmes stories two through nine keep excerpts and earlier bookmarks',
+    'Holmes stories two through ten keep excerpts and earlier bookmarks',
     () async {
       const key = 'translated-novel-23022';
       final korean = CatalogFullWork.translation(key)!;
@@ -640,6 +640,18 @@ void main() {
       final koreanChapters = await korean.load();
       final englishChapters = await english.load();
       final engineersThumb = koreanChapters[8];
+      final nobleBachelor = koreanChapters[9];
+      expect(nobleBachelor.title, '귀족 독신자의 모험');
+      expect(nobleBachelor.paragraphs, hasLength(228));
+      expect(englishChapters[9].paragraphs, hasLength(226));
+      expect(nobleBachelor.paragraphs[18], contains('로버트 세인트사이먼'));
+      expect(nobleBachelor.paragraphs[92], contains('제의실'));
+      expect(nobleBachelor.paragraphs[106], contains('남의 광구를 가로챈다'));
+      expect(nobleBachelor.paragraphs[167], contains('F. H. M.'));
+      expect(nobleBachelor.paragraphs[175], contains('10월 4일. 객실 8실링'));
+      expect(nobleBachelor.paragraphs[218], '⁂');
+      expect(nobleBachelor.paragraphs[221], contains('남의 광구를 가로챈다'));
+      expect(nobleBachelor.paragraphs[225], contains('고든 광장 226번지'));
       expect(engineersThumb.title, '기술자의 엄지손가락');
       expect(engineersThumb.paragraphs, hasLength(176));
       expect(englishChapters[8].paragraphs, hasLength(176));
@@ -688,6 +700,7 @@ void main() {
         (6, '푸른 카벙클', 11403, 10219, 99, 6),
         (7, '얼룩무늬 띠', 19554, 18627, 202, 7),
         (8, '기술자의 엄지손가락', 19327, 17120, 155, 9),
+        (9, '귀족 독신자', 13216, 11763, 171, 10),
       ];
 
       for (final (chapter, title, oldOffset, newOffset, paragraph, version)

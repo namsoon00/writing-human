@@ -49,6 +49,35 @@ void main() {
       expect(comparison.progressFor(source).matched, typed.total);
     },
   );
+  test('Hangul can be copied with or without its parenthetical Hanja', () {
+    const source = '영변(寧邊)에 약산（藥山）\n진달래꽃을 뿌리오리다.';
+    const withoutHanja = '영변에 약산\n진달래꽃을 뿌리오리다.';
+    const original = RegisteredOriginal('poem', source);
+    final comparison = TranscriptionComparison(original);
+
+    for (final written in [withoutHanja, source]) {
+      final progress = comparison.progressFor('$written\n\n내 생각');
+      expect(progress.complete, isTrue);
+      expect(progress.matched, progress.total);
+      expect(progress.writingEnd, written.length);
+      expect(comparison.isComplete(written), isTrue);
+      expect(comparison.sourceOffsetFor(written), source.length);
+    }
+    expect(comparison.progressFor('영변에 약산\n진달래꽃을').complete, isFalse);
+    expect(comparison.remainderFor('영변에'), ' 약산（藥山）\n진달래꽃을 뿌리오리다.');
+    expect(
+      TranscriptionComparison(
+        original,
+        sourceOffset: source.indexOf('邊'),
+      ).remainderFor('에 '),
+      '약산（藥山）\n진달래꽃을 뿌리오리다.',
+    );
+    const actualWords = RegisteredOriginal('other', '한글(설명)과 山이 나온다.');
+    final required = TranscriptionComparison(actualWords);
+    expect(required.progressFor('한글과 山이 나온다.').complete, isFalse);
+    expect(required.isComplete('한글(설명)과 이 나온다.'), isFalse);
+  });
+
   test('A final typo completes only after the last syllable is attempted', () {
     const source = '지난 일은 떠올렸을 때 마음이 즐거워지는 것만 생각해요.';
     const partial = '지난 일은 떠올렸을 때 마음이 즐거워지는 것만 생각해';

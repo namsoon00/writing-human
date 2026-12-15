@@ -155,22 +155,25 @@ class _TranscriptionReferenceState extends State<TranscriptionReference> {
             value.isComposingRangeValid && !value.composing.isCollapsed
             ? math.min(caret, value.composing.start)
             : caret;
-        final offset =
-            (widget.sourceOffset +
-                    (widget.comparison?.sourceOffsetFor(
-                          value.text.substring(
-                            widget.startOffset.clamp(0, value.text.length),
-                            committed.clamp(
-                              widget.startOffset.clamp(0, value.text.length),
-                              widget.endOffset ?? value.text.length,
-                            ),
-                          ),
-                        ) ??
-                        0))
-                .clamp(0, passage.length);
-        if (widget.comparison != null) {
-          _follow(offset, (
-            offset,
+        final comparison = widget.comparison;
+        var offset = widget.sourceOffset.clamp(0, passage.length);
+        if (comparison != null) {
+          final start = widget.startOffset.clamp(0, value.text.length);
+          final end = (widget.endOffset ?? value.text.length).clamp(
+            start,
+            value.text.length,
+          );
+          final written = value.text.substring(
+            start,
+            committed.clamp(start, end),
+          );
+          offset = (widget.sourceOffset + comparison.sourceOffsetFor(written))
+              .clamp(0, passage.length);
+          final next =
+              (widget.sourceOffset + comparison.nextCharacterOffsetFor(written))
+                  .clamp(offset, passage.length);
+          _follow(next, (
+            next,
             passage,
             constraints.biggest,
             scaler,

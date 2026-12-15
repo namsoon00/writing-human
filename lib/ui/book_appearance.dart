@@ -424,9 +424,7 @@ class _BookAppearanceState extends State<BookAppearance> {
 
   Widget _detailRow(BookDetailKind kind, BookDetailChoice choice, Book book) {
     final design = BookDetailDesign.of(kind);
-    final setting = choice.enabled
-        ? '${design.variants[choice.variant]} · ${design.tones[choice.tone]}'
-        : '표시 안 함';
+    final inherited = !book.detailOverrides.containsKey(kind);
     return Column(
       children: [
         ListTile(
@@ -436,11 +434,20 @@ class _BookAppearanceState extends State<BookAppearance> {
           horizontalTitleGap: 12,
           leading: BookDetailSample(kind: kind, choice: choice),
           title: Text(design.title),
-          subtitle: Text(
-            book.detailOverrides.containsKey(kind)
-                ? setting
-                : '서재 기본값 · $setting',
+          subtitle: DefaultTextStyle.merge(
             style: const TextStyle(color: detailMetadataInk),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 2,
+              children: [
+                if (inherited) const Text('서재 기본값'),
+                if (choice.enabled) ...[
+                  Text(design.variants[choice.variant]),
+                  Text(design.tones[choice.tone]),
+                ] else
+                  const Text('표시 안 함'),
+              ],
+            ),
           ),
           trailing: const Icon(
             CupertinoIcons.chevron_right,

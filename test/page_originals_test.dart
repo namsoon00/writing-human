@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:writing_human/data/model.dart';
@@ -842,6 +843,60 @@ void main() {
       c.dispose();
     },
   );
+  testWidgets(
+    'The desk guide brings the next line into view after a line ends',
+    (tester) async {
+      const written = '첫 줄을 쓴다\n둘째 줄도 쓴다.';
+      const source = '$written\n셋째 줄을 쓴다.\n넷째 줄.\n다섯째 줄.\n마지막 줄.';
+      const original = RegisteredOriginal('lines', source);
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              height: 78,
+              child: TranscriptionReference(
+                onDesk: true,
+                original: original,
+                comparison: TranscriptionComparison(original),
+                controller: controller,
+                style: const TextStyle(fontSize: 20, height: 1),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final guide = find.byType(TranscriptionReference);
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: guide, matching: find.byType(RichText)),
+      );
+      final viewport = find.descendant(
+        of: guide,
+        matching: find.byType(SingleChildScrollView),
+      );
+      double topOfNextLine() => paragraph
+          .localToGlobal(
+            paragraph.getOffsetForCaret(
+              const TextPosition(offset: written.length + 1),
+              Rect.zero,
+            ),
+          )
+          .dy;
+
+      for (final text in [written, '$written\n']) {
+        controller.value = TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: text.length),
+        );
+        await tester.pumpAndSettle();
+        expect(topOfNextLine(), closeTo(tester.getTopLeft(viewport).dy, 1));
+        expect(controller.text, text);
+      }
+    },
+  );
+
   testWidgets(
     'Older source offsets remain readable after leading whitespace is trimmed',
     (tester) async {

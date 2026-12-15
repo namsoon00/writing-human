@@ -18,27 +18,29 @@ typedef TranscriptionProgress = ({
 class TranscriptionComparison {
   TranscriptionComparison(RegisteredOriginal original, {int sourceOffset = 0})
     : _citation = original.citation,
-      _fullText = originalHangulReading(
-        original.text
-            .substring(
-              original.writingRange?.start ?? 0,
-              original.writingRange?.end,
-            )
-            .trimLeft(),
-        original.citation,
-      ),
+      _fullText = original.text
+          .substring(
+            original.writingRange?.start ?? 0,
+            original.writingRange?.end,
+          )
+          .trimLeft(),
       _startingOffset = sourceOffset;
 
   final String _citation;
   final String _fullText;
   final int _startingOffset;
-  late final _original = _fullText.substring(
-    _startingOffset.clamp(0, _fullText.length),
+  late final _offsetInFullText = _startingOffset.clamp(0, _fullText.length);
+  late final _original = originalHangulReading(
+    _fullText,
+    _citation,
+  ).substring(_offsetInFullText);
+  late final _comparisonSource = _comparisonText(_fullText);
+  late final _source = _comparedCharacters(
+    _comparisonSource.substring(_offsetInFullText),
   );
-  late final _source = _comparedCharacters(_original);
-  late final _total = _startingOffset == 0
+  late final _total = _offsetInFullText == 0
       ? _source.length
-      : _comparedCharacters(_fullText).length;
+      : _comparedCharacters(_comparisonSource).length;
   late final _anchors = _indexAnchors();
   String? _lastWritten;
   var _progress = 0;
@@ -61,9 +63,7 @@ class TranscriptionComparison {
       return _original.trim() == written.trim() && written.trim().isNotEmpty;
     }
     if (written.length < _source.length) return false;
-    final typed = _comparedCharacters(
-      originalHangulReading(written, _citation),
-    );
+    final typed = _comparedCharacters(_comparisonText(written));
     if (typed.length < _source.length) return false;
     for (var i = 0; i < _source.length; i++) {
       if (typed[i].value != _source[i].value) return false;
@@ -74,6 +74,12 @@ class TranscriptionComparison {
   int sourceOffsetFor(String written) {
     _compare(written);
     return _offset;
+  }
+
+  /// The visible guide follows the next letter, even across a line break.
+  int nextCharacterOffsetFor(String written) {
+    _compare(written);
+    return _progress < _source.length ? _source[_progress].start : _offset;
   }
 
   String remainderFor(String written, {int composingLength = 0}) {
@@ -91,6 +97,21 @@ class TranscriptionComparison {
     r'^[\p{P}\p{S}\p{White_Space}]',
     unicode: true,
   );
+  static final _hanjaAnnotation = RegExp(
+    r'([가-힣])(\([\p{Script=Han}]+\)|（[\p{Script=Han}]+）)',
+    unicode: true,
+  );
+
+  String _comparisonText(String text) {
+    // Mask annotations before applying the edition's Hangul reading, so
+    // comparison still returns offsets in the original and in the user's ink.
+    final masked = text.replaceAllMapped(
+      _hanjaAnnotation,
+      (match) => match[1]! + ' ' * match[2]!.length,
+    );
+    return originalHangulReading(masked, _citation);
+  }
+
   static final _paragraphBreak = RegExp(r'\r?\n[ \t]*\r?\n');
   static const _maxTypoRun = 2;
 
@@ -197,9 +218,7 @@ class TranscriptionComparison {
     if (_lastWritten == written) return;
     _lastWritten = written;
     if (_source.isEmpty) return;
-    final typed = _comparedCharacters(
-      originalHangulReading(written, _citation),
-    );
+    final typed = _comparedCharacters(_comparisonText(written));
     var source = 0;
     var lastMatch = -1;
     var matched = 0;

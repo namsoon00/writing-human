@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/data/library_controller.dart';
 import 'package:writing_human/data/model.dart';
@@ -310,6 +311,21 @@ void main() {
       }
 
       await expectRows(bookDecorations);
+      for (final (kind, tone) in [
+        (BookDetailKind.ribbon, '포도'),
+        (BookDetailKind.pressedFlower, '올리브'),
+      ]) {
+        final colorLabel = find.descendant(
+          of: row(kind),
+          matching: find.text(tone),
+        );
+        expect(colorLabel, findsOneWidget);
+        final paragraph = tester.renderObject<RenderParagraph>(colorLabel);
+        final boxes = paragraph.getBoxesForSelection(
+          TextSelection(baseOffset: 0, extentOffset: tone.length),
+        );
+        expect(boxes.map((box) => box.top).toSet(), hasLength(1));
+      }
       expect(row(BookDetailKind.sourceSlip), findsNothing);
       await tester.tap(find.text('쪽 장식'));
       await tester.pumpAndSettle();

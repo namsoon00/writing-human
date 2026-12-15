@@ -288,7 +288,7 @@ Iterable<NovelPassage> _buildWorldPassages(ShelfWorldWork work) {
             passage.label,
             passage.text,
             scene: passage.scene,
-            citation: translated.citation,
+            citation: passage.citation ?? translated.citation,
           ),
     for (final scene in [
       ...?_additionalWorldPassages[work.key],

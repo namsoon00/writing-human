@@ -10,6 +10,7 @@ import 'package:writing_human/source/catalog_full_work.dart';
 import 'package:writing_human/source/catalog_passage_position.dart';
 import 'package:writing_human/source/representative_shelf.dart';
 import 'package:writing_human/source/restored_catalog.dart';
+import 'package:writing_human/source/work_illustrations.dart';
 import 'package:writing_human/ui/catalog_full_work_page.dart';
 import 'package:writing_human/ui/catalog_reading_layout.dart';
 import 'package:writing_human/ui/paper_passage_underline.dart';
@@ -544,6 +545,89 @@ void main() {
         ),
         isNull,
       );
+    },
+  );
+
+  test(
+    'The first Holmes story has reviewed excerpts and preserves bookmarks',
+    () async {
+      const key = 'translated-novel-23022';
+      final translation = CatalogFullWork.translation(key)!;
+      final original = CatalogFullWork.original(key)!;
+      final chapters = await translation.load();
+      final first = chapters.first;
+      final text = first.paragraphs.join('\n\n');
+      final work = representativeWorldWorks.singleWhere(
+        (work) => work.key == key,
+      );
+      final passages = worldShelfPassages(
+        work,
+      ).where((passage) => passage.label.startsWith('보헤미아의 스캔들'));
+
+      expect(chapters, hasLength(12));
+      expect(first.paragraphs, hasLength(263));
+      expect(first.paragraphs[138], contains('열한 시 삼십오 분'));
+      expect(first.paragraphs[33], contains('received를 문장 맨 끝'));
+      expect(first.illustrations.keys, unorderedEquals([1, 14]));
+      expect(translation.citation, contains('첫 편 〈보헤미아 스캔들〉'));
+      expect(translation.license.toString(), contains('/licenses/by/4.0/'));
+      expect(passages, hasLength(4));
+
+      for (final passage in passages) {
+        final credit = shelfPassageCitation(work.citation, passage);
+        expect(credit, contains('Dao Consulting'));
+        expect(credit, contains('쓰는 인간 교정'));
+        expect(
+          text,
+          contains(
+            passage.text
+                .replaceFirst(RegExp(r'^“'), '')
+                .replaceFirst(RegExp(r'”$'), ''),
+          ),
+        );
+        expect(
+          catalogOpeningChapter(translation, chapters, (
+            text: passage.text,
+            citation: credit,
+          )),
+          0,
+        );
+      }
+      expect(
+        passageIllustration(
+          passages.first.text,
+          shelfPassageCitation(work.citation, passages.first),
+        ),
+        endsWith('catalog-novel-23022-0.webp'),
+      );
+
+      final bookmarks = _Bookmarks();
+      await bookmarks.save(translation.bookmarkKey, (
+        chapter: 0,
+        offset: 20491,
+        fontSize: 20,
+      ));
+      expect(
+        await bookmarks.loadPosition(
+          translation.bookmarkKey,
+          translation.textRevisions,
+        ),
+        (chapter: 0, offset: text.indexOf(first.paragraphs[218]), fontSize: 20),
+      );
+      await bookmarks.save(translation.bookmarkKey, (
+        chapter: 1,
+        offset: 300,
+        fontSize: 20,
+      ));
+      expect(
+        await bookmarks.loadPosition(
+          translation.bookmarkKey,
+          translation.textRevisions,
+        ),
+        (chapter: 1, offset: 300, fontSize: 20),
+      );
+      expect(original.textRevisions.currentVersion, 1);
+      expect(translation.textRevisions.currentVersion, 2);
     },
   );
 

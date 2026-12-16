@@ -1,5 +1,12 @@
 # 검증 기록
 
+## 2026-12-16 · 필사 구절의 상황과 여운
+
+- 기존 번역 발췌 52개와 대표 시 19편에 구절의 상황이나 읽으며 느낄 수 있는 점을 작성했다. 한국 소설 발췌에는 기존에 준비한 상황을 사용한다. 대표 세계문학 전체 대목과 대표 시를 순회해 설명이 연결되는지 검증했다. 저장된 〈푸른 카벙클〉 구절의 본문과 출처를 사용해 설명과 삽화가 함께 나오는지 확인했다.
+- 시의 설명에는 앱이 참조하는 본문과 [문학광장의 〈유언〉](https://munjang.or.kr/board.es?act=view&bid=0005&list_no=108890&mid=a21400000000), [국사편찬위원회의 〈인형의 집〉](https://contents.history.go.kr/front/hm/view.do?levelId=hm_137_0040), [한국민족문화대백과사전의 〈알 수 없어요〉](https://encykorea.aks.ac.kr/Article/E0035136)와 [〈절정〉](https://encykorea.aks.ac.kr/Article/E0049814)을 참고했다.
+- Dart 포맷 검사, Flutter 정적 분석, 상황과 삽화 검사 20개가 통과했다. 전체 Flutter 검사는 GitHub 실행에 맡기고 중복 실행한 로컬 검사를 중단했다. 로컬 Chrome 390×700과 320×700에서 합성 기록으로 같은 필사 쪽을 재현했다. 좁은 화면에서는 설명 칸을 스크롤해 마지막 문장까지 읽을 수 있었다. 두 화면 모두 본문과 커서를 유지했다.
+- [GitHub Pages 실행](https://github.com/namsoon00/writing-human/actions/runs/49770021644)의 Flutter 689개, 웹 음성 검사 6개, Chrome 검사 255개가 통과했다. [공개 웹](https://namsoon00.github.io/writing-human/)의 배포 `98614ca0`과 앱 파일 SHA-256 앞 16자리 `47a55138d24e6ae7`을 확인했다. 공개 빌드에서도 같은 대목의 설명과 저장된 입력을 Chrome 390×700에서 대조했다. iOS·Android 실기기 검사는 진행하지 않았다.
+
 ## 2026-12-16 · 창가의 한 줄 책갈피
 
 - `495f99c8`의 Dart 포맷, Flutter 정적 분석과 전체 테스트 687개를 통과했다. 로컬 Pages 릴리스 빌드의 앱 실행 파일 SHA-256 앞 16자리는 `5362fea40e3daee8`이다.

@@ -244,10 +244,10 @@ void main() {
     expect(secondChapter.paragraphs[125], contains('네 시 십오 분 전'));
     expect(secondChapter.paragraphs[137], contains('나무 묘예신녀'));
     expect(korean.isAutomaticTranslation, isTrue);
-    expect(korean.citation, contains('1–7장은 일본어 원문과 대조'));
-    expect(korean.citation, contains('8–11장은 기존 자동 번역'));
+    expect(korean.citation, contains('1–8장은 일본어 원문과 대조'));
+    expect(korean.citation, contains('9–11장은 기존 자동 번역'));
     expect(japanese.textRevisions.currentVersion, 1);
-    expect(korean.textRevisions.currentVersion, 8);
+    expect(korean.textRevisions.currentVersion, 9);
     expect(text, contains(work.passage.text));
 
     for (final label in ['인간의 얼굴을 처음 보다', '고양이가 본 선생님']) {
@@ -602,14 +602,51 @@ void main() {
         fontSize: 24,
       ),
     );
-    await bookmarks.save(seventhEdition, (
+    final eighthChapter = koreanChapters[7];
+    final eighthText = eighthChapter.paragraphs.join('\n\n');
+    expect(eighthChapter.paragraphs, hasLength(183));
+    expect(japaneseChapters[7].paragraphs, hasLength(183));
+    const bambooFence =
+        'assets/images/i-am-a-cat-chapter-eight-bamboo-fence.webp';
+    expect(eighthChapter.illustrations, {8: bambooFence});
+    expect(japaneseChapters[7].illustrations, {8: bambooFence});
+    expect((await rootBundle.load(bambooFence)).lengthInBytes, isPositive);
+    for (final (label, paragraph) in [('지루함을 견디는 일', 2), ('제 빵을 자르는 법', 170)]) {
+      final excerpt = passages.singleWhere((passage) => passage.label == label);
+      expect(eighthChapter.paragraphs[paragraph], contains(excerpt.text));
+      final opening = (
+        citation: shelfPassageCitation(work.citation, excerpt),
+        text: excerpt.text,
+      );
+      expect(catalogOpeningChapter(korean, koreanChapters, opening), 7);
+      expect(catalogOpeningChapter(japanese, japaneseChapters, opening), 7);
+    }
+
+    final eighthEdition = korean.textRevisions.positionKey(
+      korean.bookmarkKey,
+      8,
+    );
+    await bookmarks.save(eighthEdition, (
       chapter: 7,
+      offset: 14916,
+      fontSize: 24,
+    ));
+    expect(
+      await bookmarks.loadPosition(korean.bookmarkKey, korean.textRevisions),
+      (
+        chapter: 7,
+        offset: eighthText.indexOf(eighthChapter.paragraphs[17]),
+        fontSize: 24,
+      ),
+    );
+    await bookmarks.save(eighthEdition, (
+      chapter: 8,
       offset: 400,
       fontSize: 24,
     ));
     expect(
       await bookmarks.loadPosition(korean.bookmarkKey, korean.textRevisions),
-      (chapter: 7, offset: 400, fontSize: 24),
+      (chapter: 8, offset: 400, fontSize: 24),
     );
   });
 

@@ -292,7 +292,7 @@ class CatalogWorkEdition {
       workKey: key,
       citation: key == 'world-i-am-a-cat'
           ? '쓰는 인간 한국어판 · ${original.credit}\n'
-                '1–7장은 일본어 원문과 대조해 교정했습니다. 8–11장은 기존 자동 번역입니다.'
+                '1–8장은 일본어 원문과 대조해 교정했습니다. 9–11장은 기존 자동 번역입니다.'
           : '쓰는 인간 한국어 $method · ${original.credit}',
       source: source,
       kind: automatic
@@ -321,6 +321,7 @@ const _catScenes = [
   (4, 6, 'i-am-a-cat-chapter-five-lamplight'),
   (5, 7, 'i-am-a-cat-chapter-six-panama'),
   (6, 2, 'i-am-a-cat-chapter-seven-bathhouse'),
+  (7, 8, 'i-am-a-cat-chapter-eight-bamboo-fence'),
 ];
 
 // The chapter and paragraph coordinates refer to the bundled editions above.

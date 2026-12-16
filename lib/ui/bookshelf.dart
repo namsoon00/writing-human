@@ -114,6 +114,7 @@ class _BookshelfState extends State<Bookshelf>
         widget.query.trim().isEmpty &&
         widget.filter == ShelfFilter.all &&
         controller != null &&
+        !controller.composing &&
         !controller.saving &&
         controller.saveError == null &&
         _pull == null;
@@ -273,8 +274,10 @@ class _BookshelfState extends State<Bookshelf>
     final point = stage is RenderBox
         ? stage.globalToLocal(drag.pointer)
         : drag.origin;
+    // Keep the lower part of the insertion marker visible below the hand.
+    final lift = drag.moved ? drag.bounds.bottom - drag.origin.dy + 12 : 9.0;
     return Positioned.fromRect(
-      rect: drag.bounds.shift(point - drag.origin - const Offset(0, 9)),
+      rect: drag.bounds.shift(point - drag.origin - Offset(0, lift)),
       child: IgnorePointer(
         child: ExcludeSemantics(
           child: Material(

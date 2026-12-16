@@ -68,6 +68,8 @@ const _reviewedChapters = {
   ('world-i-am-a-cat', '제 빵을 자르는 법'): 8,
   ('world-i-am-a-cat', '너무 가까이 보면'): 9,
   ('world-i-am-a-cat', '이겼다고 여길 때'): 9,
+  ('world-i-am-a-cat', '기대를 확인하는 일'): 10,
+  ('world-i-am-a-cat', '한밤의 산책'): 10,
   ('world-i-am-a-cat', '뜻밖에 찾아온 평온'): 11,
   ('world-what-men-live-by', '첫 번째로 깨달은 말'): 11,
   ('world-what-men-live-by', '일 년을 신을 장화'): 11,

@@ -118,8 +118,8 @@ void main() {
       passage,
     ).replaceFirst('180–185행', '180–184행');
     expect(passage.text, isNot(text));
-    expect(additionalWorldScene(text, oldCitation)?.scene, passage.scene);
-    expect(additionalWorldScene('$text 다른 문장', oldCitation), isNull);
+    expect(worldPassageScene(text, oldCitation)?.scene, passage.scene);
+    expect(worldPassageScene('$text 다른 문장', oldCitation), isNull);
   });
 
   test(
@@ -189,8 +189,8 @@ void main() {
       final passage = worldShelfPassages(women)[1];
       final credit = shelfPassageCitation(women.citation, passage);
       expect(credit, contains('/chapter-1 · 선물이 없는 크리스마스'));
-      expect(additionalWorldScene(passage.text, credit)?.scene, passage.scene);
-      expect(additionalWorldScene(passage.text, women.passageCitation), isNull);
+      expect(worldPassageScene(passage.text, credit)?.scene, passage.scene);
+      expect(worldPassageScene(passage.text, women.passageCitation), isNull);
       for (final note in representativeWorldWorks.where(
         (work) => work.readingNote,
       )) {

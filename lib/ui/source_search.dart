@@ -1271,6 +1271,10 @@ class _SourceSearchState extends State<_SourceSearch> {
                 author: work.author,
                 text: text,
                 illustration: artwork,
+                scene: representativeKoreanScene(
+                  text,
+                  work.citation,
+                )?.description,
                 attribution: Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: TextButton.icon(

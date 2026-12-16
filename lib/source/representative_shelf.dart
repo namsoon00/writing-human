@@ -12,6 +12,7 @@ part 'world_shelf_classics.dart';
 part 'world_shelf_new_translations.dart';
 part 'world_shelf_additional_passages.dart';
 part 'korean_shelf_additional_passages.dart';
+part 'korean_shelf_poem_scenes.dart';
 
 final representativeKoreanWorks = List<WikisourceWork>.unmodifiable([
   for (final id in const [
@@ -96,6 +97,8 @@ String? representativeKoreanPreview(int id) => _koreanScenes[id]?.description;
   String text,
   String citation,
 ) {
+  final poem = _poemScenesByCitation[citation];
+  if (poem != null) return poem;
   for (final work in representativeKoreanWorks.where((work) => work.prose)) {
     for (final scene in [
       _koreanScenes[work.pageId]!,
@@ -191,7 +194,11 @@ ShelfWorldWork _translated(
     work.author,
     work.citation,
     firstParagraph
-        ? NovelPassage(label, passage.text.split('\n\n').first)
+        ? NovelPassage(
+            label,
+            passage.text.split('\n\n').first,
+            scene: passage.scene,
+          )
         : passage,
   );
 }
@@ -309,12 +316,12 @@ Iterable<NovelPassage> _buildWorldPassages(ShelfWorldWork work) {
   ];
 }
 
-({String title, String scene})? additionalWorldScene(
+({String title, String scene})? worldPassageScene(
   String text,
   String citation,
 ) {
   for (final work in representativeWorldWorks) {
-    for (final passage in worldShelfPassages(work).skip(1)) {
+    for (final passage in worldShelfPassages(work)) {
       if (passage.scene != null &&
           _matchesWorldPassage(work, passage, text, citation)) {
         return (title: work.title, scene: passage.scene!);

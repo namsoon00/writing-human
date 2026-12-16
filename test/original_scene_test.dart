@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/source/original_scene.dart';
+import 'package:writing_human/source/novel_passages.dart';
+import 'package:writing_human/source/representative_shelf.dart';
 import 'package:writing_human/source/transcription_comparison.dart';
 import 'package:writing_human/source/shorts_excerpts.dart';
 import 'package:writing_human/ui/editor.dart';
@@ -92,6 +94,54 @@ void main() {
     expect(completed.complete, isTrue);
     expect(completed.writingEnd, finished.length);
   });
+  test('Every representative excerpt has an editorial note', () {
+    for (final work in representativeWorldWorks) {
+      for (final passage in worldShelfPassages(work)) {
+        final original = RegisteredOriginal(
+          work.key,
+          passage.text,
+          citation: shelfPassageCitation(work.citation, passage),
+        );
+        expect(passage.scene, isNotNull, reason: passage.label);
+        expect(
+          OriginalScene.forOriginal(original)?.description,
+          passage.scene,
+          reason: passage.label,
+        );
+      }
+    }
+    for (final work in representativeKoreanWorks.where((work) => !work.prose)) {
+      final note = representativeKoreanScene('', work.citation);
+      expect(note?.description, isNotEmpty, reason: work.title);
+    }
+    for (final novel in translatedNovels) {
+      for (final passage in novel.passages) {
+        expect(passage.scene, isNotEmpty, reason: passage.label);
+      }
+    }
+  });
+
+  test(
+    'An existing Blue Carbuncle excerpt gets its scene and illustration',
+    () {
+      final holmes = representativeWorldWorks.singleWhere(
+        (work) => work.key == 'translated-novel-23022',
+      );
+      final passage = holmes.passage;
+      final original = RegisteredOriginal.fromJson(
+        RegisteredOriginal(
+          'saved-holmes',
+          passage.text,
+          citation: shelfPassageCitation(holmes.citation, passage),
+        ).toJson(),
+      );
+      final scene = OriginalScene.forOriginal(original);
+      expect(scene?.description, contains('낡은 모자'));
+      expect(scene?.illustration, isNotNull);
+      expect(OriginalScene.forOriginal(original.edited('내 글', '')), isNull);
+    },
+  );
+
   test('each Shorts excerpt resolves to its own scene and picture', () {
     for (final excerpt in shortsExcerpts) {
       final original = RegisteredOriginal(

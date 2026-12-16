@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 
 import '../data/book_detail_style.dart';
 import 'bookshelf.dart';
+import 'book_details.dart';
 import 'paper_layout.dart';
 
 typedef CatalogShelfBook = ({
   Key key,
+  bool onShelf,
   String title,
   String author,
   String editions,
@@ -87,7 +89,7 @@ class _CatalogSpine extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     label: '${book.title} · ${book.author}',
-    value: book.editions,
+    value: book.onShelf ? '${book.editions} · 책장에 꽂은 작품' : book.editions,
     button: true,
     enabled: book.onTap != null,
     onTap: book.onTap,
@@ -100,19 +102,29 @@ class _CatalogSpine extends StatelessWidget {
           key: book.key,
           onTap: book.onTap,
           borderRadius: BorderRadius.circular(4),
-          child: ShelfBookSpine(
-            title: book.title,
-            variant: book.coverIndex,
-            width: width,
-            height: height,
-            compactTitle: true,
-            vertical: true,
-            active: false,
-            details: const BookDetailsStyle(),
-            artwork: switch (book.artwork) {
-              final path? => Image.asset(path, excludeFromSemantics: true),
-              null => null,
-            },
+          child: Stack(
+            children: [
+              ShelfBookSpine(
+                title: book.title,
+                variant: book.coverIndex,
+                width: width,
+                height: height,
+                compactTitle: true,
+                vertical: true,
+                active: false,
+                details: const BookDetailsStyle(),
+                artwork: switch (book.artwork) {
+                  final path? => Image.asset(path, excludeFromSemantics: true),
+                  null => null,
+                },
+              ),
+              if (book.onShelf)
+                const Positioned(
+                  top: 0,
+                  right: 5,
+                  child: RibbonBookmark(width: 9, height: 23),
+                ),
+            ],
           ),
         ),
       ),

@@ -58,6 +58,7 @@ class CollectionSheet extends StatefulWidget {
 
 class _CollectionSheetState extends State<CollectionSheet> {
   bool showSearch = false;
+  ShelfFilter _shelfFilter = ShelfFilter.all;
   bool openingCafe = false;
 
   Future<void> _openCafe() async {
@@ -127,6 +128,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
     searchField.clear();
     query = '';
     showSearch = false;
+    _shelfFilter = ShelfFilter.all;
   }
 
   @override
@@ -597,7 +599,14 @@ class _CollectionSheetState extends State<CollectionSheet> {
           ? LibraryPassages(c.library)
           : null;
       final searching = showSearch && query.trim().isNotEmpty;
-      final results = searching
+      final mixedShelf =
+          topLevel &&
+          showSearch &&
+          widget.onOpenSourceBook != null &&
+          c.library.books.isNotEmpty &&
+          c.library.sourceBooks.isNotEmpty;
+      final filter = mixedShelf ? _shelfFilter : ShelfFilter.all;
+      final results = searching && filter != ShelfFilter.reading
           ? passages?.search(query, bookId: bookId).toList() ??
                 const <Passage>[]
           : const <Passage>[];
@@ -650,6 +659,27 @@ class _CollectionSheetState extends State<CollectionSheet> {
                 onChanged: (value) => setState(() => query = value),
               ),
             ),
+          if (mixedShelf)
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final kind in ShelfFilter.values)
+                  TextButton(
+                    onPressed: () {
+                      if (shelfScroll.hasClients) shelfScroll.jumpTo(0);
+                      setState(() => _shelfFilter = kind);
+                    },
+                    child: Semantics(
+                      selected: filter == kind,
+                      child: InkMarkedLabel(
+                        visible: filter == kind,
+                        emphasized: true,
+                        child: Text(kind.label),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           if (canSearch && showSearch)
             Flexible(
               child: SearchCompletions(
@@ -658,13 +688,16 @@ class _CollectionSheetState extends State<CollectionSheet> {
                 options: (query) => {
                   if (topLevel)
                     ...searchCompletions(query, [
-                      for (final book in c.library.books) book.title,
-                      for (final book in c.library.sourceBooks) ...[
-                        book.title,
-                        book.author,
-                      ],
+                      if (filter != ShelfFilter.reading)
+                        for (final book in c.library.books) book.title,
+                      if (filter != ShelfFilter.writing)
+                        for (final book in c.library.sourceBooks) ...[
+                          book.title,
+                          book.author,
+                        ],
                     ]),
-                  ...?passages?.completions(query, bookId: bookId),
+                  if (filter != ShelfFilter.reading)
+                    ...?passages?.completions(query, bookId: bookId),
                 },
                 onSelected: (value) => setState(() => query = value),
               ),
@@ -685,6 +718,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
                       scrollController: query.trim().isEmpty
                           ? shelfScroll
                           : null,
+                      filter: filter,
                       query: query,
                       animateOpening: !showSearch,
                       dailySlip: showSearch ? null : widget.dailySlip,
@@ -748,7 +782,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
                       TextButton.icon(
                         onPressed: () => widget.onBookOriginals!(book),
                         icon: const Icon(CupertinoIcons.quote_bubble, size: 16),
-                        label: const Text('원문'),
+                        label: const Text('담은 원문'),
                       ),
                     _bookMenu(book, summary, canSearch),
                   ],
@@ -810,7 +844,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
                             },
                             iconAlignment: IconAlignment.end,
                             icon: const Icon(CupertinoIcons.arrow_right),
-                            label: const Text('작품 보기'),
+                            label: const Text('작품 둘러보기'),
                           ),
                         ),
                       ),

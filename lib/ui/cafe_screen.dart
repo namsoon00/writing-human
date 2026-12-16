@@ -2810,7 +2810,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         if (ids.contains('desk.window.book'))
           const CafeGuideAction(
             'desk-notebook',
-            '노트 고르기',
+            '쓰는 책 고르기',
             icon: Icons.book_outlined,
           ),
       ],
@@ -2899,7 +2899,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
               CafeGuideAction('desk-recent-book', '읽던 책 · ${book.title}'),
         ],
         deskActions: [
-          const CafeGuideAction('desk-notebook', '노트 고르기'),
+          const CafeGuideAction('desk-notebook', '쓰는 책 고르기'),
           const CafeGuideAction('home:today', '기분별 문장'),
           const CafeGuideAction('home:memory', '내가 남긴 문장'),
           const CafeGuideAction('home:letter', '쓰는 인간의 쪽지'),
@@ -3031,7 +3031,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
             onPressed: opening || roomLoading || roomSaving
                 ? null
                 : () => widget.onSavedOriginals!(view.seat!, bookId),
-            child: const Text('담아 둔 원문', textAlign: TextAlign.center),
+            child: const Text('담은 원문', textAlign: TextAlign.center),
           )
         : null;
     final quickActions = _arrivalActions();
@@ -3167,7 +3167,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                                   ? () => _chooseBook(openNotebook: true)
                                   : null,
                               child: const Text(
-                                '노트 고르기',
+                                '쓰는 책 고르기',
                                 textAlign: TextAlign.center,
                               ),
                             ),

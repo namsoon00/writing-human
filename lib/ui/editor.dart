@@ -164,6 +164,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
   }
 
   OriginalScene? _contextFor(RegisteredOriginal original) {
+    if (original.photoId != null) return null;
     final range = original.writingRange;
     final key = (original.text, original.citation, range?.start, range?.end);
     if (key != _sceneKey) {

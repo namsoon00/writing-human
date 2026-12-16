@@ -11,6 +11,7 @@ import '../source/original_scene.dart';
 import '../source/original_readings.dart';
 import 'cafe_desk.dart';
 import 'paper.dart';
+import 'original_credit.dart';
 import 'paper_panel.dart';
 import 'transcription_scene_note.dart';
 import 'work_illustration.dart';
@@ -286,11 +287,28 @@ Future<bool> showCafeOriginal(
   final route = cafeReadingRoute<bool>(
     (routeContext) => CafeReadingTable(
       key: const ValueKey('cafe-reading-original'),
-      header: PaperPanelHeader(
-        heading,
-        subtitle: credit?.author,
-        backLabel: backLabel,
-        allowWritingReturn: false,
+      header: Stack(
+        children: [
+          PaperPanelHeader(
+            heading,
+            subtitle: credit?.author,
+            backLabel: backLabel,
+            allowWritingReturn: false,
+          ),
+          if (citation.trim().isNotEmpty)
+            PositionedDirectional(
+              end: 0,
+              top: 0,
+              child: PopupMenuButton<String>(
+                tooltip: '원문 더 보기',
+                icon: const Icon(Icons.more_horiz),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'credit', child: Text('출처 정보')),
+                ],
+                onSelected: (_) => showOriginalCredit(routeContext, citation),
+              ),
+            ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -262,7 +262,7 @@ void main() {
     );
   });
 
-  testWidgets('A verified illustration and archived photo share one preview', (
+  testWidgets('An archived photo takes priority over catalog illustrations', (
     tester,
   ) async {
     final source = RegisteredOriginal(
@@ -283,12 +283,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final picture = tester.widget<WorkIllustration>(
-      find.byType(WorkIllustration),
-    );
-    expect(picture.asset, endsWith('passage-green-grapes.webp'));
+    expect(find.byType(WorkIllustration), findsNothing);
     expect(find.text('원본 사진 보기'), findsOneWidget);
-    expect(find.byType(OriginalPhoto), findsNothing);
+    expect(find.byType(OriginalPhoto), findsOneWidget);
   });
 
   testWidgets('Intake and filtered catalog cards show their illustrations', (
@@ -304,18 +301,20 @@ void main() {
           find.descendant(of: tile, matching: find.byType(WorkIllustration)),
         )
         .asset;
-    final recommendations = find.descendant(
-      of: find.byType(SourceIntakeHome),
-      matching: find.byType(CatalogWorkRow),
+    expect(find.byType(SourceIntakeHome), findsOneWidget);
+    expect(find.text('사진 찍기').hitTestable(), findsOneWidget);
+    await openSourceSearch(tester);
+    final recommendations = find.byWidgetPredicate(
+      (widget) =>
+          widget is CatalogWorkRow &&
+          widget.key is ValueKey<String> &&
+          (widget.key! as ValueKey<String>).value.startsWith('intake-work-'),
     );
     expect(recommendations, findsNWidgets(3));
     expect(
       List.generate(3, (i) => artwork(recommendations.at(i))).toSet(),
       hasLength(3),
     );
-    expect(find.text('사진 찍기').hitTestable(), findsOneWidget);
-
-    await openSourceSearch(tester);
     final query = find.byKey(const ValueKey('source-catalog-query'));
     for (final (title, key, file) in [
       ('별 헤는 밤', 'wikisource-work-1866', 'passage-counting-stars.webp'),

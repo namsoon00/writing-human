@@ -263,7 +263,7 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
               padding: const EdgeInsets.symmetric(horizontal: 4),
             ),
             child: const Text(
-              '노트 고르기',
+              '쓰는 책 고르기',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 13),

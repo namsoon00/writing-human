@@ -177,6 +177,14 @@ void main() {
 
     await tester.tap(find.byTooltip('책장 검색'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('쓰는 책'));
+    await tester.pumpAndSettle();
+    expect(source, findsNothing);
+    expect(cover('b'), findsOneWidget);
+    await tester.tap(find.text('읽는 책'));
+    await tester.pumpAndSettle();
+    expect(cover('b'), findsNothing);
+    expect(source, findsOneWidget);
     await tester.enterText(
       find.byKey(const ValueKey('shelf-title-search')),
       '오스카 와일드',

@@ -14,6 +14,7 @@ import '../data/model.dart';
 
 import '../source/catalog_full_work.dart';
 import '../source/source_intake.dart';
+import '../source/source_recommendations.dart';
 import '../source/novel_passages.dart';
 import '../source/representative_shelf.dart';
 import '../source/restored_catalog.dart';
@@ -264,6 +265,7 @@ Future<SourceSearchChoice?> showSourceSearch(
   WorksShelfPosition? worksPosition,
   CatalogTranscription? onShelfPassage,
   LibraryController? shelfLibrary,
+  List<SourceRecommendation> recommendations = const [],
   String? catalogSelectionLabel,
 }) async {
   Widget screen(BuildContext context) {
@@ -274,6 +276,7 @@ Future<SourceSearchChoice?> showSourceSearch(
       onCatalogSave: onCatalogSave,
       onShelfPassage: onShelfPassage,
       shelfLibrary: shelfLibrary,
+      recommendations: recommendations,
       initialWork: initialWork,
       initialWorldWork: initialWorldWork,
       forDesk: forDesk,
@@ -375,6 +378,7 @@ class _SourceSearch extends StatefulWidget {
     this.onCatalogSave,
     this.onShelfPassage,
     this.shelfLibrary,
+    required this.recommendations,
     this.initialWork,
     this.initialWorldWork,
     required this.forDesk,
@@ -394,6 +398,7 @@ class _SourceSearch extends StatefulWidget {
   final bool forDesk, showCafeRoom, readOnlyShelf;
   final WorksShelfPosition? worksPosition;
   final LibraryController? shelfLibrary;
+  final List<SourceRecommendation> recommendations;
   bool get isWorksShelf => worksPosition != null;
   final String? catalogSelectionLabel;
 
@@ -1471,7 +1476,39 @@ class _SourceSearchState extends State<_SourceSearch> {
     onSubmitted: (_) => _catalogFocus.unfocus(),
   );
 
+  Future<void> _toggleShelf(
+    LibraryController owner,
+    ShelfSourceBook book,
+    bool saved,
+  ) async {
+    if (_importing || owner.saving) return;
+    setState(() => _importing = true);
+    final success = await owner.setShelfSourceBook(book, saved: saved);
+    if (!mounted) return;
+    setState(() => _importing = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          success
+              ? (saved ? '책장에 꽂았어요.' : '책장에서 뺐어요.')
+              : '책장에 저장하지 못했어요. 다시 눌러 주세요.',
+        ),
+      ),
+    );
+  }
+
   Widget _catalog() {
+    final owner = widget.shelfLibrary;
+    if (owner == null) return _catalogContents(const {});
+    return ListenableBuilder(
+      listenable: owner,
+      builder: (_, _) => _catalogContents({
+        for (final book in owner.library.sourceBooks) book.key,
+      }),
+    );
+  }
+
+  Widget _catalogContents(Set<String> pinned) {
     final query = _words(_catalogText);
     final terms = query.split(' ');
     final genre = _catalogGenre;
@@ -1579,6 +1616,49 @@ class _SourceSearchState extends State<_SourceSearch> {
             ),
           ),
         ),
+        if (query.isEmpty && genre == null && widget.recommendations.isNotEmpty)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      '추천 작품',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  for (final work in widget.recommendations)
+                    CatalogWorkRow(
+                      key: ValueKey('intake-work-${work.key}'),
+                      title: work.title,
+                      subtitle: work.author,
+                      illustration: work.illustration,
+                      onShelf: pinned.contains(work.shelfKey),
+                      onTap: _importing
+                          ? null
+                          : () {
+                              if (work.world case final world?) {
+                                _openWorldWork(world);
+                              } else {
+                                _selectCatalogWork(work.korean!);
+                              }
+                            },
+                    ),
+                  const SizedBox(height: 18),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      '전체 작품',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         if (_catalogRetry case final retry?)
           SliverToBoxAdapter(
             child: ListTile(
@@ -1607,6 +1687,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                 switch (entry) {
                   final ShelfWorldWork work => (
                     key: ValueKey(work.key),
+                    onShelf: pinned.contains(work.key),
                     title: work.title,
                     author: work.author,
                     editions: _worldShelfEditions(work),
@@ -1616,6 +1697,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                   ),
                   final WikisourceWork work => (
                     key: ValueKey('wikisource-work-${work.pageId}'),
+                    onShelf: pinned.contains(koreanShelfSourceKey(work.pageId)),
                     title: work.title,
                     author: work.author,
                     editions: '한국어 원문',
@@ -1642,6 +1724,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                   final hasTranslation =
                       CatalogFullWork.translation(entry.key) != null;
                   return _workTile(
+                    onShelf: pinned.contains(entry.key),
                     key: ValueKey(entry.key),
                     title: entry.title,
                     excerpt: entry.readingNote ? null : entry.passage.text,
@@ -1664,6 +1747,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                 final work = entry as WikisourceWork;
                 final scene = representativeKoreanPreview(work.pageId);
                 return _workTile(
+                  onShelf: pinned.contains(koreanShelfSourceKey(work.pageId)),
                   key: ValueKey('wikisource-work-${work.pageId}'),
                   title: work.title,
                   excerpt: scene ?? work.catalogInfo?.excerpt,
@@ -1728,6 +1812,7 @@ class _SourceSearchState extends State<_SourceSearch> {
   }
 
   Widget _workTile({
+    required bool onShelf,
     required Key key,
     required String title,
     required String subtitle,
@@ -1745,6 +1830,7 @@ class _SourceSearchState extends State<_SourceSearch> {
         )
       : CatalogWorkRow(
           key: key,
+          onShelf: onShelf,
           title: title,
           subtitle: subtitle,
           illustration: illustration,
@@ -1809,6 +1895,20 @@ class _SourceSearchState extends State<_SourceSearch> {
       _linkError = null;
       _workSaveError = null;
     });
+    final poem = selected?.work;
+    final shelfBook = novel?.fullWork != null
+        ? ShelfSourceBook(
+            key: novel!.key,
+            title: novel.title,
+            author: novel.author,
+          )
+        : poem != null && !poem.prose && !_webSearch
+        ? ShelfSourceBook(
+            key: koreanShelfSourceKey(poem.pageId),
+            title: poem.title,
+            author: poem.author,
+          )
+        : null;
     final header = Padding(
       padding: PaperLayout.headerInsets(context, top: 4),
       child: PaperHeaderRow(
@@ -1837,6 +1937,28 @@ class _SourceSearchState extends State<_SourceSearch> {
                     fontSize: widget.forDesk ? 19 : PaperLayout.screenTitleSize,
                   ),
           ),
+          if (widget.shelfLibrary case final owner?
+              when widget.onCatalogSave != null && shelfBook != null)
+            ListenableBuilder(
+              listenable: owner,
+              builder: (context, _) {
+                final pinned = owner.library.sourceBooks.any(
+                  (book) => book.key == shelfBook.key,
+                );
+                return IconButton(
+                  tooltip: pinned ? '책장에서 빼기' : '책장에 꽂기',
+                  onPressed: _importing || owner.saving
+                      ? null
+                      : () => _toggleShelf(owner, shelfBook, !pinned),
+                  icon: Icon(
+                    pinned
+                        ? CupertinoIcons.bookmark_fill
+                        : CupertinoIcons.bookmark,
+                    size: 20,
+                  ),
+                );
+              },
+            ),
           if (!widget.forDesk &&
               !_choosingCatalog &&
               !widget.readOnlyShelf &&

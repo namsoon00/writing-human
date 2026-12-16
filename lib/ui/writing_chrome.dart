@@ -213,7 +213,7 @@ class WritingFooter extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                   ),
                   child: const _PaperActionLabel(
-                    '원문 목록',
+                    '담은 원문',
                     CupertinoIcons.doc_plaintext,
                     menuLabel: true,
                   ),

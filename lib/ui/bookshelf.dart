@@ -13,6 +13,15 @@ import 'browser_motion_stub.dart'
     if (dart.library.js_interop) 'browser_motion_web.dart';
 import 'paper.dart';
 
+enum ShelfFilter {
+  all('전체'),
+  reading('읽는 책'),
+  writing('쓰는 책');
+
+  const ShelfFilter(this.label);
+  final String label;
+}
+
 class Bookshelf extends StatefulWidget {
   static const trailingPadding = 24.0;
 
@@ -23,6 +32,7 @@ class Bookshelf extends StatefulWidget {
     required this.query,
     this.scrollController,
     this.writingMatches,
+    this.filter = ShelfFilter.all,
     this.dailySlip,
     this.selectedBookId,
     this.organizing = false,
@@ -43,6 +53,7 @@ class Bookshelf extends StatefulWidget {
     required this.selectedBookId,
     this.selectionDisplay,
   }) : selecting = true,
+       filter = ShelfFilter.all,
        query = '',
        scrollController = null,
        writingMatches = null,
@@ -59,6 +70,7 @@ class Bookshelf extends StatefulWidget {
   final ValueChanged<ShelfSourceBook>? onOpenSourceBook;
   final ValueChanged<String>? onShelfBookId;
   final String query;
+  final ShelfFilter filter;
   final ScrollController? scrollController;
   final ({int count, IndexedWidgetBuilder builder})? writingMatches;
   final Widget? dailySlip;
@@ -235,6 +247,9 @@ class _BookshelfState extends State<Bookshelf>
     final term = widget.query.trim().toLowerCase();
     final ids =
         placements.keys.where((id) {
+          final reading = sources.containsKey(id);
+          if (widget.filter == ShelfFilter.reading && !reading) return false;
+          if (widget.filter == ShelfFilter.writing && reading) return false;
           final book = books[id]!;
           return book.title.toLowerCase().contains(term) ||
               (sources.containsKey(id) &&
@@ -454,7 +469,11 @@ class _BookshelfState extends State<Bookshelf>
               return Semantics(
                 label:
                     '${book.title} ${widget.organizing || widget.selecting ? '고르기' : '펼치기'}',
-                value: active ? '쓰던 책' : null,
+                value: active
+                    ? '쓰던 책'
+                    : sources.containsKey(id)
+                    ? '읽는 책'
+                    : '쓰는 책',
                 selected: widget.organizing || widget.selecting
                     ? selected
                     : null,
@@ -491,7 +510,11 @@ class _BookshelfState extends State<Bookshelf>
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 6),
                     child: Text(
-                      activeBook?.id == id ? '쓰던 책' : '내 책',
+                      sources.containsKey(id)
+                          ? '읽는 책'
+                          : activeBook?.id == id
+                          ? '쓰던 책'
+                          : '내 책',
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: brandInk, fontSize: 12),
                     ),

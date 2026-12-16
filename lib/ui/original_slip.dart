@@ -5,6 +5,7 @@ import '../data/model.dart';
 import 'book_details.dart';
 import 'original_photo.dart';
 import 'paper.dart';
+import 'original_credit.dart';
 import 'paper_panel.dart';
 import 'source_browser.dart';
 
@@ -105,18 +106,7 @@ Future<bool?> showOriginalSlip(
                               ),
                             ),
                           if (original.citation.trim().isNotEmpty)
-                            Padding(
-                              padding: EdgeInsets.only(
-                                top: original.text.trim().isEmpty ? 0 : 14,
-                              ),
-                              child: Text(
-                                original.citation,
-                                style: const TextStyle(
-                                  color: muted,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ),
+                            OriginalCreditButton(original.citation),
                           if (link != null)
                             Align(
                               alignment: Alignment.centerLeft,

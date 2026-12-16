@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import '../data/model.dart';
+import '../data/shelf_placements.dart';
+import 'shelf_source_catalog.dart';
 import '../data/writing_title.dart';
 import 'originals.dart';
 import 'page_originals.dart';
@@ -21,6 +23,7 @@ class SourceRecommendation {
   final ShelfWorldWork? world;
 
   String get key => world?.key ?? '${korean!.pageId}';
+  String get shelfKey => world?.key ?? koreanShelfSourceKey(korean!.pageId);
   String get title => world?.title ?? korean!.title;
   String get author => world?.author ?? korean!.author;
   String? get illustration {
@@ -28,6 +31,28 @@ class SourceRecommendation {
     final work = world!;
     return passageIllustration(work.passage.text, work.passageCitation);
   }
+}
+
+final _worksByShelfKey = {
+  for (final work in representativeWorldWorks)
+    work.key: SourceRecommendation.world(work),
+  for (final work in WikisourceWork.reviewed.values)
+    koreanShelfSourceKey(work.pageId): SourceRecommendation.korean(work),
+};
+
+List<SourceRecommendation> worksOnShelf(Library library) {
+  if (library.sourceBooks.isEmpty) return const [];
+  final positions = resolveShelfPlacements(library);
+  final books = library.sourceBooks.toList()
+    ..sort((a, b) {
+      final left = positions[a.id]!;
+      final right = positions[b.id]!;
+      final row = left.row.compareTo(right.row);
+      if (row != 0) return row;
+      final order = left.order.compareTo(right.order);
+      return order == 0 ? a.id.compareTo(b.id) : order;
+    });
+  return [for (final book in books) ?_worksByShelfKey[book.key]];
 }
 
 /// Keep the same choices within the local week, advancing in sets of three.

@@ -20,7 +20,11 @@ class OriginalScene {
   final bool hasContext;
 
   static OriginalScene? forOriginal(RegisteredOriginal original) {
-    if (!original.canTranscribe) return null;
+    if (!original.canTranscribe ||
+        original.photoId != null ||
+        original.citation.trim().isEmpty) {
+      return null;
+    }
     final writingRange = original.writingRange;
     final passage = original.text.substring(
       writingRange?.start ?? 0,
@@ -77,65 +81,14 @@ class OriginalScene {
       );
     }
     for (final (work, evidence, scene, preview) in _knownScenes) {
-      if ((work == title ||
-              (work == '귀천' && _hasGuicheonHeading.hasMatch(passage))) &&
-          evidence.hasMatch(passage)) {
+      if (work == title && evidence.hasMatch(passage)) {
         return OriginalScene(work, scene, illustration, preview: preview);
       }
     }
-
-    // Keep the motif and feeling distinct so the wording does not imply causation.
-    const heading = '글의 분위기';
-    final motif = _firstCue(_motifs, passage);
-    final feeling = _firstCue(_feelings, passage, checkNegation: true);
-    if (motif != null && feeling != null) {
-      return OriginalScene(
-        heading,
-        '${motif.$2} ${feeling.$2}',
-        illustration,
-        preview: '${motif.$3}에 ${feeling.$3}이 묻어나요.',
-      );
-    }
-    if ((motif ?? feeling) case final cue?) {
-      return OriginalScene(heading, cue.$2, illustration);
-    }
-
-    final start = writingRange?.start ?? 0;
-    if (start > 0) {
-      final before = original.text.substring(0, start).trimRight();
-      final sentence = _completeSentence
-          .allMatches(before)
-          .lastOrNull
-          ?.group(0)
-          ?.trim();
-      if (sentence != null &&
-          sentence.length >= 8 &&
-          sentence.length <= 75 &&
-          RegExp(r'[가-힣A-Za-z]').hasMatch(sentence)) {
-        return OriginalScene('앞선 문장', sentence, illustration);
-      }
-    }
-
-    final lines = passage.split('\n').where((line) => line.trim().isNotEmpty);
-    if (lines.take(2).length == 2 &&
-        lines.every((line) => _dialogueLine.hasMatch(line.trimLeft()))) {
-      return OriginalScene(heading, '인물의 말이 이어지며 장면이 대화로 펼쳐져요.', illustration);
-    }
-    return OriginalScene(
-      heading,
-      '이 글만으로는 앞뒤 상황을 알기 어려워요.',
-      illustration,
-      preview: '맥락을 알기 어려워요.',
-      hasContext: false,
-    );
+    if (illustration == null) return null;
+    return OriginalScene(title, '', illustration, hasContext: false);
   }
 }
-
-final _completeSentence = RegExp(r'[^.!?。！？\n]+[.!?。！？]+[”’」』"]*');
-final _dialogueLine = RegExp(r'^[“「『"—]');
-final _hasGuicheonHeading = RegExp(
-  r'^\s*귀천[\s|｜:·—]*(?:\(?歸天\)?[\s|｜:·—]*)?(?:천상병|나\s*하늘)',
-);
 
 final _knownScenes = <(String, RegExp, String, String)>[
   (
@@ -168,64 +121,4 @@ final _knownScenes = <(String, RegExp, String, String)>[
     '화자는 이슬과 노을을 벗 삼아 하늘로 돌아가는 모습을 그려요. 삶을 한 번의 소풍처럼 돌아보는 말에 세상을 향한 담담하고 다정한 작별이 담겨요.',
     '세상을 한 번의 소풍처럼 돌아보는 다정한 작별이에요.',
   ),
-];
-
-typedef _Cue = (RegExp, String, String);
-
-final _negation = RegExp(r'(?:[가-힣]{0,2}지\s*(?:않|못)|(?:은|는|이|가)\s*없)');
-
-_Cue? _firstCue(List<_Cue> cues, String text, {bool checkNegation = false}) {
-  var first = text.length;
-  _Cue? found;
-  for (final cue in cues) {
-    for (final match in cue.$1.allMatches(text)) {
-      if (match.start >= first) break;
-      if (checkNegation && _negation.matchAsPrefix(text, match.end) != null) {
-        continue;
-      }
-      first = match.start;
-      found = cue;
-      break;
-    }
-  }
-  return found;
-}
-
-final _motifs = <_Cue>[
-  (
-    RegExp(r'노을|일몰|해\s*지는|해가\s*지는|저녁빛'),
-    '해가 저무는 저녁빛이 글의 한 장면을 물들여요.',
-    '저무는 저녁빛',
-  ),
-  (
-    RegExp(r'빗소리|빗방울|빗줄기|비가\s*(오|내리)|비를\s*맞'),
-    '비가 내리는 날의 풍경이 소리나 물기를 따라 다가와요.',
-    '비 오는 풍경',
-  ),
-  (RegExp(r'비가\s*(그치|그쳤)|비가\s*갠'), '비가 그치고 난 뒤의 빛과 공기를 떠올리게 해요.', '비 갠 풍경'),
-  (RegExp(r'밤하늘|별빛|별자리|달빛|보름달'), '밤하늘과 그 위에 떠 있는 빛이 글의 시선을 끌어요.', '밤의 빛'),
-  (
-    RegExp(r'눈송이|함박눈|첫눈(?!에)|눈이\s*(쌓|내리)'),
-    '내리는 눈을 따라 계절이 눈앞에 그려져요.',
-    '눈 내리는 풍경',
-  ),
-  (
-    RegExp(r'꽃잎|꽃이\s*피|새싹|진달래|장미|화원'),
-    '꽃과 식물의 모습으로 글 속 풍경이 조금씩 펼쳐져요.',
-    '꽃이 놓인 풍경',
-  ),
-  (RegExp(r'숲속|나뭇잎|나무\s*사이|뒤뜰|앞마당|정원'), '나무나 풀을 가까이 바라보듯 풍경이 그려져요.', '초록 풍경'),
-  (RegExp(r'파도|물결|물가|강물|바닷가|연못'), '물결과 물가가 글 속 풍경의 중심에 있어요.', '물가 풍경'),
-  (RegExp(r'편지|안부|답장'), '편지와 안부를 통해 사람 사이의 거리가 느껴져요.', '안부를 건네는 말'),
-];
-
-final _feelings = <_Cue>[
-  (RegExp(r'그리워|그리웠|그리움|그리운'), '곁에 없는 사람이나 지난날을 자꾸 돌아보는 마음이 묻어나요.', '그리움'),
-  (RegExp(r'쓸쓸|외로|적막|고독'), '홀로 남은 듯한 쓸쓸함이 문장에 배어 있어요.', '쓸쓸함'),
-  (RegExp(r'이별|헤어지|작별'), '누군가를 떠나보내는 순간의 여운이 남아요.', '헤어짐의 여운'),
-  (RegExp(r'두렵|두려|겁이\s*나|무서웠'), '마음을 놓기 어려운 두려움이 문장에 배어 있어요.', '두려움'),
-  (RegExp(r'설레|설렘|기대했|기대하는'), '다가올 일을 기다리는 마음이 문장을 밝게 해요.', '설렘'),
-  (RegExp(r'안도|마음이\s*놓|다행'), '걱정을 한숨 내려놓는 듯한 안도감이 느껴져요.', '안도감'),
-  (RegExp(r'슬펐|슬프|슬퍼|슬픔|슬플'), '슬픔을 말로 꺼내 놓는 순간이에요.', '슬픔'),
-  (RegExp(r'기뻤|기쁘|기쁨|행복했'), '마음이 밝아지는 순간의 기쁨이 느껴져요.', '기쁨'),
 ];

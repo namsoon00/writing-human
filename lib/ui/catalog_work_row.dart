@@ -13,9 +13,11 @@ class CatalogWorkRow extends StatelessWidget {
     this.statusLabel,
     this.illustration,
     this.thumbnail,
+    this.onShelf = false,
   });
 
   final String title;
+  final bool onShelf;
   final String? subtitle, statusLabel, illustration;
   final VoidCallback? onTap;
   final Widget? thumbnail;
@@ -38,6 +40,16 @@ class CatalogWorkRow extends StatelessWidget {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (onShelf)
+              const Padding(
+                padding: EdgeInsets.only(right: 6),
+                child: Icon(
+                  CupertinoIcons.bookmark_fill,
+                  size: 14,
+                  color: burgundy,
+                  semanticLabel: '책장에 꽂은 작품',
+                ),
+              ),
             if (thumbnail case final photo?) ...[
               photo,
               const SizedBox(width: 6),

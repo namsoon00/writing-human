@@ -425,7 +425,7 @@ void main() {
       matching: find.byType(PaperMenuSurface),
     );
     final group = find.byKey(const ValueKey('cafe-seat-quick-actions'));
-    final saved = find.descendant(of: group, matching: find.text('담아 둔 원문'));
+    final saved = find.descendant(of: group, matching: find.text('담은 원문'));
     final stand = find.descendant(of: group, matching: find.text('일어나기'));
     expect(tester.getRect(group).left, tester.getRect(header).left);
     expect(

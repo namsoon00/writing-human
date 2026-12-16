@@ -645,6 +645,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         _paperStyle(book),
         _intake,
         catalogSelectionLabel: '이 구절 고르기',
+        shelfLibrary: owner,
       );
       if (!current() || choice == null) return;
       final entry = _todayTranscription;
@@ -2209,6 +2210,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               bookId: bookId,
               allowUnbound: allowUnbound,
               recommendations: recommendations,
+              shelfLibrary: c,
             ),
           ),
         ),

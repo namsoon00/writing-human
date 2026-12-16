@@ -52,7 +52,7 @@ void main() {
     final field = find.byKey(const ValueKey('page-text'));
     final example = find.byKey(const ValueKey('daily-transcription-note'));
     expect(example, findsNothing);
-    final importSource = find.text('원문 목록');
+    final importSource = find.text('담은 원문');
     expect(importSource.hitTestable(), findsOneWidget);
     expect(tester.widget<Text>(importSource).style!.fontSize, 16);
     expect(
@@ -596,7 +596,7 @@ void main() {
       );
       await tester.pumpWidget(WritingHumanApp(store: store));
       await tester.pumpAndSettle();
-      for (final label in ['책장', '원문 목록', '쓰기 도구']) {
+      for (final label in ['책장', '담은 원문', '쓰기 도구']) {
         final menu = find.text(label).hitTestable();
         expect(tester.widget<Text>(menu).style!.fontSize, 16);
       }

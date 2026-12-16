@@ -300,7 +300,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(reading, findsOneWidget);
       expect(sourceField, findsNothing);
-      expect(find.text('원문 목록').hitTestable(), findsOneWidget);
+      expect(find.text('담은 원문').hitTestable(), findsOneWidget);
       expect(find.text('새 원문 찾기'), findsNothing);
       final add = find.byKey(const ValueKey('original-list-register'));
       expect(add.hitTestable(), findsOneWidget);

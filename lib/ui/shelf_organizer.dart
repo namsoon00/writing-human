@@ -150,6 +150,10 @@ class _ShelfOrganizerState extends State<_ShelfOrganizer> {
                     child: Column(
                       children: [
                         Text(
+                          source == null ? '쓰는 책' : '읽는 책',
+                          style: Theme.of(context).textTheme.labelMedium,
+                        ),
+                        Text(
                           title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,

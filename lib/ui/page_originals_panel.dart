@@ -6,6 +6,7 @@ import '../source/page_originals.dart';
 import 'original_photo.dart';
 import 'original_reading_layout.dart';
 import 'paper.dart';
+import 'original_credit.dart';
 import 'paper_panel.dart';
 import 'source_browser.dart';
 
@@ -58,7 +59,7 @@ class _PageOriginalsPanelState extends State<PageOriginalsPanel> {
                         subtitle: link.citation.isEmpty
                             ? null
                             : Text(
-                                link.citation,
+                                originalCredit(link.citation),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -107,16 +108,7 @@ class _PageOriginalsPanelState extends State<PageOriginalsPanel> {
           children: [
             const PaperPanelHeader('필사 원문'),
             if (original != null && original.citation.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    original.citation,
-                    style: const TextStyle(color: muted),
-                  ),
-                ),
-              ),
+              OriginalCreditButton(original.citation),
             Expanded(
               child: original == null
                   ? const Center(child: Text('연결된 원문이 없어요.'))

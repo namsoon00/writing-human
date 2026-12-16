@@ -56,7 +56,7 @@ void main() {
         ),
       ),
     );
-    final title = find.text('원문 목록');
+    final title = find.text('담은 원문');
     final button = find.byKey(const ValueKey('original-list-register'));
     final label = find.descendant(of: button, matching: find.text('담기'));
     final icon = find.descendant(
@@ -206,7 +206,7 @@ void main() {
         expect(body, findsOneWidget);
         expect(find.byType(OriginalPhoto), findsOneWidget);
 
-        await tester.tap(find.byTooltip('원문 목록'));
+        await tester.tap(find.byTooltip('담은 원문'));
         await finishPhotoLoad(tester);
         final preview = find.byType(OriginalPhoto);
         final thumbnail = tester.widget<OriginalPhoto>(preview);
@@ -229,7 +229,7 @@ void main() {
 
         final register = find.byKey(const ValueKey('original-list-register'));
         expect(register, findsNothing);
-        await tester.tap(find.byTooltip('원문 목록'));
+        await tester.tap(find.byTooltip('담은 원문'));
         await finishPhotoLoad(tester);
         await tester.tap(register);
         await tester.pumpAndSettle();
@@ -326,7 +326,7 @@ void main() {
     await tester.tap(entry);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('source-reading-text')), findsOneWidget);
-    await tester.tap(find.byTooltip('원문 목록'));
+    await tester.tap(find.byTooltip('담은 원문'));
     await tester.pumpAndSettle();
     expect(entry.hitTestable(), findsOneWidget);
     expect(tester.state<ScrollableState>(scrollable).position.pixels, offset);

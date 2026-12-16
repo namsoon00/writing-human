@@ -144,6 +144,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.text('추천 작품'), findsNothing);
+    await tester.tap(find.text('작품 둘러보기'));
+    await tester.pumpAndSettle();
     final entry = find.byKey(ValueKey('intake-work-${world.key}'));
     await tester.ensureVisible(entry);
     await tester.tap(entry);
@@ -154,5 +157,8 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(entry.hitTestable(), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('작품 둘러보기'), findsOneWidget);
   });
 }

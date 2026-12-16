@@ -2,7 +2,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../source/source_recommendations.dart';
-import 'catalog_work_row.dart';
+import '../data/library_controller.dart';
+import '../source/shelf_source_catalog.dart';
 import 'paper.dart';
 
 class SourceIntakeHome extends StatelessWidget {
@@ -11,7 +12,7 @@ class SourceIntakeHome extends StatelessWidget {
     required this.enabled,
     required this.onBrowse,
     required this.onWork,
-    required this.recommendations,
+    required this.shelfLibrary,
     this.onCamera,
     required this.onPhoto,
     required this.onPaste,
@@ -22,7 +23,7 @@ class SourceIntakeHome extends StatelessWidget {
   final VoidCallback onBrowse, onPhoto, onPaste, onWrite;
   final VoidCallback? onCamera;
   final ValueChanged<SourceRecommendation> onWork;
-  final List<SourceRecommendation> recommendations;
+  final LibraryController? shelfLibrary;
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +31,60 @@ class SourceIntakeHome extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (shelfLibrary case final owner?)
+          ListenableBuilder(
+            listenable: owner,
+            builder: (context, _) {
+              final books = worksOnShelf(owner.library);
+              if (books.isEmpty) return const SizedBox.shrink();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text('내 책장에서', style: titleStyle),
+                  ),
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    height: 134,
+                    child: ListView.separated(
+                      key: const PageStorageKey('intake-shelf'),
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.fromLTRB(3, 4, 4, 10),
+                      itemCount: books.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 14),
+                      itemBuilder: (context, index) {
+                        final work = books[index];
+                        final artwork = sourceBookArtwork(
+                          work.shelfKey,
+                          cover: true,
+                        );
+                        return Semantics(
+                          label: '${work.title} · ${work.author}',
+                          button: true,
+                          excludeSemantics: true,
+                          onTap: enabled ? () => onWork(work) : null,
+                          child: InkWell(
+                            key: ValueKey('intake-shelf-${work.shelfKey}'),
+                            onTap: enabled ? () => onWork(work) : null,
+                            child: BookCover(
+                              title: work.title,
+                              width: 88,
+                              materialPreview: true,
+                              variant: sourceBookCover(work.shelfKey),
+                              illustration: artwork == null
+                                  ? null
+                                  : Image.asset(artwork, fit: BoxFit.contain),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
         ListTile(
           key: const ValueKey('source-search-direct'),
           contentPadding: const EdgeInsets.symmetric(horizontal: 12),
@@ -123,19 +178,6 @@ class SourceIntakeHome extends StatelessWidget {
             );
           },
         ),
-        if (recommendations.isNotEmpty) ...[
-          const SizedBox(height: 20),
-          Semantics(header: true, child: Text('추천 작품', style: titleStyle)),
-          const SizedBox(height: 8),
-          for (final work in recommendations)
-            CatalogWorkRow(
-              key: ValueKey('intake-work-${work.key}'),
-              title: work.title,
-              subtitle: work.author,
-              illustration: work.illustration,
-              onTap: enabled ? () => onWork(work) : null,
-            ),
-        ],
       ],
     );
   }

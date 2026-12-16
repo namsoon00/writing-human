@@ -113,48 +113,62 @@ void main() {
     }
   });
 
-  test('the mood follows the wording, including an explicit negation', () {
-    final scene = OriginalScene.forOriginal(
+  test('Only prepared scenes accompany a passage, including after OCR', () {
+    for (final original in [
       const RegisteredOriginal('mixed', '빗소리를 들으니 고향이 그리웠다.'),
-    );
-    expect(scene?.preview, allOf(contains('비 오는 풍경'), contains('그리움')));
-    final negated = OriginalScene.forOriginal(
-      const RegisteredOriginal('rain', '비가 그치고 나니 더는 두렵지 않았다.'),
-    );
-    expect(negated?.description, contains('비가 그치고 난 뒤'));
-    expect(negated?.description, isNot(contains('두려움')));
-    final poem = OriginalScene.forOriginal(
-      const RegisteredOriginal('ocr-poem', '귀천 | 천상병\n나 하늘로 돌아가리라\n이슬 더불어'),
-    );
-    expect(poem?.heading, '귀천');
-    expect(poem?.preview, contains('다정한 작별'));
+      const RegisteredOriginal('unplaced', '가나다', citation: '여름 · 첫 장'),
+      const RegisteredOriginal('photo', '', photoId: '1'),
+      const RegisteredOriginal('ocr', '빗소리가 들려온다.', photoId: '1'),
+      RegisteredOriginal(
+        'saved-photo',
+        shortsExcerpts.first.text,
+        citation: shortsExcerpts.first.citation,
+        photoId: '1',
+      ),
+    ]) {
+      expect(OriginalScene.forOriginal(original), isNull);
+    }
   });
 
-  test('saved text supplies clues without inventing context for a photo', () {
-    expect(
-      OriginalScene.forOriginal(
-        const RegisteredOriginal('photo', '', photoId: '1'),
-      ),
-      isNull,
-    );
-    final scene = OriginalScene.forOriginal(
-      const RegisteredOriginal('ocr', '빗소리가 들려온다.', photoId: '1'),
-    );
-    expect(scene?.description, contains('비가 내리는 날'));
-    const prior = '오랜만에 문을 두드렸다.';
-    final source = RegisteredOriginal(
-      'selected',
-      '$prior\n누구세요?',
-      writingRange: PencilMark(prior.length + 1, prior.length + 6),
-    );
-    expect(OriginalScene.forOriginal(source)?.description, prior);
-    expect(
-      OriginalScene.forOriginal(
-        const RegisteredOriginal('unplaced', '가나다'),
-      )?.description,
-      contains('알기 어려워요'),
-    );
-  });
+  testWidgets(
+    'A full source is available from the menu without obscuring the passage',
+    (tester) async {
+      const citation =
+          '은하철도의 밤 · 미야자와 겐지 · 1. 오후 수업 · 발췌 · https://example.com/book';
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: SourceReading(
+              originals: [
+                RegisteredOriginal(
+                  'saved',
+                  '캄파넬라가 손을 들었습니다',
+                  citation: citation,
+                ),
+              ],
+              initialOriginalId: 'saved',
+              transcribeLabel: '필사하기',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('은하철도의 밤 · 미야자와 겐지'), findsOneWidget);
+      expect(find.text(citation), findsNothing);
+      expect(find.byType(TranscriptionSceneNote), findsNothing);
+      await tester.tap(find.byTooltip('원문 더 보기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('출처 정보'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<SelectableText>(find.byType(SelectableText)).data,
+        citation,
+      );
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('은하철도의 밤 · 미야자와 겐지'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'both writing layouts show the passage and keep context in reading',

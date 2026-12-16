@@ -130,7 +130,7 @@ Future<void> openOriginalRegistration(WidgetTester tester) async {
 }
 
 Future<void> showOriginalList(WidgetTester tester) async {
-  final back = find.byTooltip('원문 목록');
+  final back = find.byTooltip('담은 원문');
   if (back.evaluate().isNotEmpty) {
     await tester.tap(back);
     await tester.pumpAndSettle();
@@ -486,7 +486,7 @@ void main() {
       expect(find.text('붙여넣기').hitTestable(), findsOneWidget);
       expect(find.text('직접 쓰기').hitTestable(), findsOneWidget);
       expect(find.text('작품 둘러보기').hitTestable(), findsOneWidget);
-      expect(find.text('추천 작품'), findsOneWidget);
+      expect(find.text('추천 작품'), findsNothing);
       expect(find.text('작품 제목이나 작가'), findsNothing);
       expect(find.byType(OriginalListItem), findsNothing);
       expect(sourceCitation, findsNothing);
@@ -504,6 +504,54 @@ void main() {
       expect(store.data.activeRecord!.originals.single.canTranscribe, isFalse);
       expect(reading, findsOneWidget);
       expect(store.data.activePage!.guidedOriginalId, isNull);
+    },
+  );
+
+  testWidgets(
+    'Pinning from the catalog updates intake without saving an excerpt',
+    (tester) async {
+      final store = MemoryStore()..data = existing();
+      final before = store.data.activePage!.toJson();
+      await open(tester, store, FakeIntake());
+      tester.view.physicalSize = const Size(320, 640);
+      await openRegistration(tester);
+      expect(find.text('내 책장에서'), findsNothing);
+      await openSourceSearch(tester);
+      await tester.enterText(
+        find.byKey(const ValueKey('source-catalog-query')),
+        '진달래꽃',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('wikisource-work-1508')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('책장에 꽂기'));
+      await tester.pumpAndSettle();
+      expect(store.data.sourceBooks.single.key, 'wikisource-1508');
+      await tester.binding.handlePopRoute();
+      await settleSourceSheets(tester);
+      expect(
+        tester
+            .widget<CatalogWorkRow>(
+              find.byKey(const ValueKey('wikisource-work-1508')),
+            )
+            .onShelf,
+        isTrue,
+      );
+      await tester.binding.handlePopRoute();
+      await settleSourceSheets(tester);
+      expect(find.text('내 책장에서'), findsOneWidget);
+      expect(find.text('사진 찍기').hitTestable(), findsOneWidget);
+      final cover = find.byKey(const ValueKey('intake-shelf-wikisource-1508'));
+      await tester.tap(cover);
+      await settleSourceSheets(tester);
+      expect(find.textContaining('죽어도 아니 눈물 흘리오리다.'), findsOneWidget);
+      await tester.tap(find.byTooltip('책장에서 빼기'));
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await settleSourceSheets(tester);
+      expect(cover, findsNothing);
+      expect(store.data.activeRecord!.originals, isEmpty);
+      expect(store.data.activePage!.toJson(), before);
     },
   );
 
@@ -1020,9 +1068,9 @@ void main() {
     expect(field.focusNode!.hasFocus, isFalse);
     await tester.tap(find.byKey(const ValueKey('spring')));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('원문 목록'), findsOneWidget);
+    expect(find.byTooltip('담은 원문'), findsOneWidget);
     expect(find.widgetWithText(TextButton, '검색 닫기'), findsNothing);
-    await tester.tap(find.byTooltip('원문 목록'));
+    await tester.tap(find.byTooltip('담은 원문'));
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(input).controller!.text, '봄날의');
 
@@ -1541,12 +1589,10 @@ void main() {
       }
 
       expectCenteredTitle('원문 담기');
-      final recommendation = find
-          .descendant(
-            of: find.byType(SourceIntakeHome),
-            matching: find.byType(CatalogWorkRow),
-          )
-          .first;
+      expect(find.byType(SourceIntakeHome), findsOneWidget);
+      await openSourceSearch(tester);
+      expect(find.text('추천 작품'), findsOneWidget);
+      final recommendation = find.byType(CatalogWorkRow).first;
       final recommendedRow = tester.widget<CatalogWorkRow>(recommendation);
       final recommendationKey = (recommendedRow.key! as ValueKey<String>).value
           .substring('intake-work-'.length);
@@ -1558,7 +1604,6 @@ void main() {
         matching: find.byType(WorkIllustration),
       );
       final recommendedArt = tester.widget<WorkIllustration>(art);
-      await openSourceSearch(tester);
       final title = expectCenteredTitle('원문 찾기');
       final tabs = find.widgetWithText(ChoiceChip, '작품 둘러보기');
       final query = find.byKey(const ValueKey('source-catalog-query'));
@@ -2212,7 +2257,7 @@ void main() {
     final collection = find.byType(CollectionSheet);
     final bookOriginals = find.descendant(
       of: collection,
-      matching: find.text('원문'),
+      matching: find.text('담은 원문'),
     );
     await tester.ensureVisible(bookOriginals);
     await tester.tap(bookOriginals);
@@ -2378,7 +2423,7 @@ void main() {
       await tester.tap(find.text(note).hitTestable().last);
       await tester.pumpAndSettle();
       await tester.enterText(field, '');
-      await tester.tap(find.byTooltip('원문 목록'));
+      await tester.tap(find.byTooltip('담은 원문'));
       await tester.pumpAndSettle();
       expect(store.data.books.single.originals.first.reflection, isNull);
       await tester.tap(find.text('다른 날의 문장'));
@@ -2458,7 +2503,7 @@ void main() {
       await tester.tap(otherRow);
       await tester.pumpAndSettle();
       expect(find.text('필사하기'), findsOneWidget);
-      await tester.tap(find.byTooltip('원문 목록'));
+      await tester.tap(find.byTooltip('담은 원문'));
       await tester.pumpAndSettle();
       expect(find.descendant(of: linkedRow, matching: label), findsOneWidget);
       expect(store.data.activePage!.toJson(), before);
@@ -2610,7 +2655,7 @@ void main() {
             .backgroundColor,
         panel,
       );
-      expect(find.text('추천 작품'), findsOneWidget);
+      expect(find.text('추천 작품'), findsNothing);
       final catalog = find.byKey(const ValueKey('source-search-direct'));
       await tester.ensureVisible(catalog);
       await tester.tap(catalog);
@@ -2691,7 +2736,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('출처를 남긴 기록입니다.'), findsOneWidget);
     expect(store.data.activePage!.passages, hasLength(2));
-    await tester.tap(find.byTooltip('원문 목록'));
+    await tester.tap(find.byTooltip('담은 원문'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('줄에 붙인 원문'));
     await tester.pumpAndSettle();

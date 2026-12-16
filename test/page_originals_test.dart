@@ -585,7 +585,7 @@ void main() {
       Future<void> readOriginal(String id) async {
         await tester.tap(find.byKey(const ValueKey('writing-originals')));
         await tester.pumpAndSettle();
-        final list = find.byTooltip('원문 목록');
+        final list = find.byTooltip('담은 원문');
         if (list.evaluate().isNotEmpty) {
           await tester.tap(list);
           await tester.pumpAndSettle();

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/library_controller.dart';
 import '../data/model.dart';
 import '../data/original_photo_store.dart';
 import '../source/camera_page.dart';
@@ -59,6 +60,7 @@ class SourceImportSheet extends StatefulWidget {
     this.bookId,
     this.allowUnbound = true,
     this.recommendations = const [],
+    this.shelfLibrary,
   });
 
   final SourceIntake intake;
@@ -75,6 +77,7 @@ class SourceImportSheet extends StatefulWidget {
   final bool shared, registration, allowUnbound;
   final Map<String, String> books;
   final List<SourceRecommendation> recommendations;
+  final LibraryController? shelfLibrary;
   final String? bookId;
 
   @override
@@ -426,6 +429,8 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       context,
       widget.style,
       widget.intake,
+      shelfLibrary: widget.shelfLibrary,
+      recommendations: widget.recommendations,
       initialWork: work?.korean,
       initialWorldWork: work?.world,
       onCatalogSave: browseWorks && saveOriginal != null
@@ -1134,7 +1139,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
         const Divider(height: 1, thickness: 1, color: line),
         if (widget.books.isNotEmpty)
           _metadataRow(
-            '담을 책',
+            '보관할 책',
             DropdownButtonFormField<String>(
               initialValue: _bookId ?? '',
               decoration: _recordDecoration,
@@ -1156,7 +1161,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
             ),
           ),
         _metadataRow(
-          '원문 출처 · 선택',
+          '출처 정보 · 선택',
           WritingCaret(
             controller: _citation,
             focusNode: _citationFocus,
@@ -1777,7 +1782,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
                       if (intakeHome)
                         SourceIntakeHome(
                           enabled: _editable,
-                          recommendations: widget.recommendations,
+                          shelfLibrary: widget.shelfLibrary,
                           onBrowse: _searchSources,
                           onWork: (work) => _searchSources(work: work),
                           onCamera: widget.intake.canUseCamera

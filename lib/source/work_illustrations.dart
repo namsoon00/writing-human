@@ -63,13 +63,15 @@ String? _editionArtwork(String text, String citation) {
 final _spacing = RegExp(r'\s+');
 
 String? originalIllustration(RegisteredOriginal original) =>
-    passageIllustration(
-      original.text.substring(
-        original.writingRange?.start ?? 0,
-        original.writingRange?.end,
-      ),
-      original.citation,
-    );
+    original.photoId != null || original.citation.trim().isEmpty
+    ? null
+    : passageIllustration(
+        original.text.substring(
+          original.writingRange?.start ?? 0,
+          original.writingRange?.end,
+        ),
+        original.citation,
+      );
 
 /// Only attach art when the excerpt identifies the illustrated scene.
 String? passageIllustration(String text, String citation) {

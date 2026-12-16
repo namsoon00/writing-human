@@ -14,6 +14,7 @@ import '../source/photo_lines.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
 import 'original_edit.dart';
+import 'original_credit.dart';
 import 'original_list_item.dart';
 import 'original_photo.dart';
 import 'original_photo_crop.dart';
@@ -452,36 +453,40 @@ class _SourceReadingState extends State<SourceReading> {
     }
   }
 
-  Widget _originalMenu(RegisteredOriginal original) =>
-      PopupMenuButton<_OriginalAction>(
-        tooltip: '원문 더 보기',
-        icon: const Icon(CupertinoIcons.ellipsis, size: 19),
-        enabled: !saving,
-        itemBuilder: (_) => [
-          if (widget.onSetPosition != null &&
-              original.id == widget.match?.original.id &&
-              original.text == widget.match?.original.text)
-            const PopupMenuItem(
-              value: _OriginalAction.position,
-              child: Text('필사 위치 고르기'),
-            ),
-          if (widget.onEdit != null)
-            const PopupMenuItem(
-              value: _OriginalAction.edit,
-              child: Text('원문 수정'),
-            ),
-          if (widget.onDelete != null)
-            const PopupMenuItem(
-              value: _OriginalAction.delete,
-              child: Text('원문 삭제', style: TextStyle(color: burgundy)),
-            ),
-        ],
-        onSelected: (action) => switch (action) {
-          _OriginalAction.position => setState(() => _choosingPosition = true),
-          _OriginalAction.edit => _editOriginal(original, originalPanelColor),
-          _OriginalAction.delete => _delete(original),
-        },
-      );
+  Widget _originalMenu(
+    RegisteredOriginal original,
+  ) => PopupMenuButton<_OriginalAction>(
+    tooltip: '원문 더 보기',
+    icon: const Icon(CupertinoIcons.ellipsis, size: 19),
+    enabled: !saving,
+    itemBuilder: (_) => [
+      if (original.citation.trim().isNotEmpty)
+        const PopupMenuItem(
+          value: _OriginalAction.credit,
+          child: Text('출처 정보'),
+        ),
+      if (widget.onSetPosition != null &&
+          original.id == widget.match?.original.id &&
+          original.text == widget.match?.original.text)
+        const PopupMenuItem(
+          value: _OriginalAction.position,
+          child: Text('필사 위치 고르기'),
+        ),
+      if (widget.onEdit != null)
+        const PopupMenuItem(value: _OriginalAction.edit, child: Text('원문 수정')),
+      if (widget.onDelete != null)
+        const PopupMenuItem(
+          value: _OriginalAction.delete,
+          child: Text('원문 삭제', style: TextStyle(color: burgundy)),
+        ),
+    ],
+    onSelected: (action) => switch (action) {
+      _OriginalAction.credit => showOriginalCredit(context, original.citation),
+      _OriginalAction.position => setState(() => _choosingPosition = true),
+      _OriginalAction.edit => _editOriginal(original, originalPanelColor),
+      _OriginalAction.delete => _delete(original),
+    },
+  );
 
   Widget _emptyLibrary() => Center(
     child: SingleChildScrollView(
@@ -677,22 +682,11 @@ class _SourceReadingState extends State<SourceReading> {
             selecting: _choosingPosition,
             footer: !original.canTranscribe || editing || _choosingPosition
                 ? null
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _SourceAttribution(
-                        original: original,
-                        showPhotoPreview:
-                            original.photoId == null ||
-                            originalIllustration(original) == null,
-                        onOpenPhoto: original.photoId == null || saving
-                            ? null
-                            : () => _showPhoto(original),
-                        onAddCitation: widget.onEdit == null || saving
-                            ? null
-                            : () => _editOriginal(original, originalPanelColor),
-                      ),
-                    ],
+                : _SourceAttribution(
+                    original: original,
+                    onOpenPhoto: original.photoId == null || saving
+                        ? null
+                        : () => _showPhoto(original),
                   ),
             editing: editing,
           );
@@ -722,7 +716,7 @@ class _SourceReadingState extends State<SourceReading> {
       _choosingPosition
           ? '필사 위치'
           : original == null
-          ? '원문 목록'
+          ? '담은 원문'
           : '원문',
     );
     final registrationHeader = original == null && widget.onRegister != null;
@@ -735,7 +729,7 @@ class _SourceReadingState extends State<SourceReading> {
       label: _choosingPosition
           ? '원문'
           : internalBack
-          ? '원문 목록'
+          ? '담은 원문'
           : null,
       enabled: !saving,
       onPressed: () => _navigate(back),
@@ -755,7 +749,7 @@ class _SourceReadingState extends State<SourceReading> {
           color: panel,
           header: registrationHeader
               ? PaperTitledActionHeader(
-                  title: '원문 목록',
+                  title: '담은 원문',
                   leading: backButton,
                   actionLabel: '담기',
                   actionName: '원문 담기',
@@ -786,10 +780,10 @@ class _SourceReadingState extends State<SourceReading> {
                               ? '필사 위치'
                               : original != null &&
                                     !original.canTranscribe &&
-                                    original.citation.trim().isNotEmpty
-                              ? original.citation
+                                    originalCredit(original.citation).isNotEmpty
+                              ? originalCredit(original.citation)
                               : original == null
-                              ? '원문 목록'
+                              ? '담은 원문'
                               : '원문',
                           fontSize: PaperLayout.screenTitleSize,
                         ),
@@ -797,7 +791,8 @@ class _SourceReadingState extends State<SourceReading> {
                       if (original != null &&
                           !editing &&
                           !_choosingPosition &&
-                          (widget.onSetPosition != null ||
+                          (original.citation.trim().isNotEmpty ||
+                              widget.onSetPosition != null ||
                               widget.onEdit != null ||
                               widget.onDelete != null))
                         _originalMenu(original),
@@ -814,10 +809,10 @@ class _SourceReadingState extends State<SourceReading> {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Tooltip(
-                      message: '원문 목록',
+                      message: '담은 원문',
                       child: TextButton(
                         onPressed: () => _navigate(_showList),
-                        child: const Text('원문 목록'),
+                        child: const Text('담은 원문'),
                       ),
                     ),
                   ),
@@ -941,7 +936,7 @@ class _SourceReadingState extends State<SourceReading> {
                                               (!item.canTranscribe &&
                                                   item.photoId == null)
                                           ? null
-                                          : _originalListCredit(item.citation),
+                                          : originalCredit(item.citation),
                                       statusLabel:
                                           item.id == widget.writingOriginalId
                                           ? '쓰는 중'
@@ -1007,7 +1002,7 @@ class _SourceReadingState extends State<SourceReading> {
   }
 }
 
-enum _OriginalAction { position, edit, delete }
+enum _OriginalAction { credit, position, edit, delete }
 
 enum _SavedOriginalView {
   all('전체', 'all-originals-filter'),
@@ -1100,15 +1095,6 @@ String _originalPreview(RegisteredOriginal item, RegExp? pattern) {
       : searchExcerpt(text, match.start, match.end);
 }
 
-String _originalListCredit(String citation) {
-  final fields = citation.split(' · ');
-  if (fields.length > 2 &&
-      fields.any((field) => field.startsWith('https://'))) {
-    return fields.take(2).join(' · ');
-  }
-  return citation;
-}
-
 class _OriginalTextState extends State<_OriginalText> {
   final scroll = ScrollController();
   final beforeNote = GlobalKey();
@@ -1123,7 +1109,8 @@ class _OriginalTextState extends State<_OriginalText> {
     if (oldWidget.selecting != widget.selecting) {
       _moveBetweenReadingAndSelection();
     }
-    if (oldWidget.original.text != widget.original.text ||
+    if (oldWidget.original.photoId != widget.original.photoId ||
+        oldWidget.original.text != widget.original.text ||
         oldWidget.original.citation != widget.original.citation ||
         oldWidget.original.writingRange != widget.original.writingRange) {
       _scene = OriginalScene.forOriginal(widget.original);
@@ -1369,61 +1356,9 @@ class _OriginalTextState extends State<_OriginalText> {
 
 /// Attribution stays with the passage; the small photograph opens its full original.
 class _SourceAttribution extends StatelessWidget {
-  const _SourceAttribution({
-    required this.original,
-    required this.showPhotoPreview,
-    this.onOpenPhoto,
-    this.onAddCitation,
-  });
+  const _SourceAttribution({required this.original, this.onOpenPhoto});
   final RegisteredOriginal original;
-  final bool showPhotoPreview;
-  final VoidCallback? onOpenPhoto, onAddCitation;
-
-  Widget _photograph({required bool compact}) => Semantics(
-    button: true,
-    label: '원본 사진 보기',
-    child: InkWell(
-      key: const ValueKey('source-photo-preview'),
-      onTap: onOpenPhoto,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: compact
-            ? Row(
-                children: [
-                  SizedBox(width: 64, height: 72, child: _photo),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Text(
-                      '원본 사진 보기',
-                      style: TextStyle(fontSize: 14, color: brandInk),
-                    ),
-                  ),
-                  const Icon(
-                    CupertinoIcons.arrow_up_left_arrow_down_right,
-                    size: 14,
-                    color: muted,
-                  ),
-                ],
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(height: 80, child: _photo),
-                  const SizedBox(height: 6),
-                  const Text(
-                    '원본 사진 보기',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 14,
-                      height: 1.5,
-                      color: brandInk,
-                    ),
-                  ),
-                ],
-              ),
-      ),
-    ),
-  );
+  final VoidCallback? onOpenPhoto;
 
   Widget get _photo => DecoratedBox(
     decoration: BoxDecoration(
@@ -1448,76 +1383,48 @@ class _SourceAttribution extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      final citation = original.citation.trim();
-      final credit = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('출처', style: TextStyle(fontSize: 13, color: muted)),
-          const SizedBox(height: 6),
-          if (citation.isNotEmpty)
-            Text(
-              citation,
-              key: const ValueKey('source-attribution'),
-              style: const TextStyle(
-                fontSize: 15,
-                height: 1.7,
-                color: brandInk,
-              ),
-            )
-          else if (onAddCitation != null)
-            TextButton(onPressed: onAddCitation, child: const Text('출처 남기기'))
-          else
-            const Text(
-              '아직 남긴 출처가 없어요.',
-              style: TextStyle(fontSize: 14, height: 1.6, color: muted),
-            ),
-        ],
-      );
-      final photo = original.photoId != null && showPhotoPreview;
-      final sideBySide =
-          box.maxWidth >= 300 &&
-          MediaQuery.textScalerOf(context).scale(14) <= 18;
-      return Padding(
-        key: const ValueKey('source-details'),
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Divider(height: 1),
-            const SizedBox(height: 16),
-            if (photo && sideBySide)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) {
+    final credit = originalCredit(original.citation);
+    return Column(
+      key: const ValueKey('source-details'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (credit.isNotEmpty)
+          Text(
+            credit,
+            key: const ValueKey('source-attribution'),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 14, height: 1.6, color: muted),
+          ),
+        if (original.photoId != null)
+          InkWell(
+            key: const ValueKey('source-photo-preview'),
+            onTap: onOpenPhoto,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Row(
                 children: [
-                  Expanded(child: credit),
-                  const SizedBox(width: 16),
-                  SizedBox(width: 112, child: _photograph(compact: false)),
-                ],
-              )
-            else ...[
-              credit,
-              if (photo) ...[
-                const SizedBox(height: 12),
-                _photograph(compact: true),
-              ],
-              if (!showPhotoPreview && onOpenPhoto != null)
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton.icon(
-                    onPressed: onOpenPhoto,
-                    style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
-                    icon: const Icon(CupertinoIcons.photo, size: 16),
-                    label: const Text('원본 사진 보기'),
+                  SizedBox(width: 64, height: 72, child: _photo),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text(
+                      '원본 사진 보기',
+                      style: TextStyle(fontSize: 14, color: brandInk),
+                    ),
                   ),
-                ),
-            ],
-          ],
-        ),
-      );
-    },
-  );
+                  const Icon(
+                    CupertinoIcons.arrow_up_left_arrow_down_right,
+                    size: 14,
+                    color: muted,
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 class _ReflectionNote extends StatelessWidget {

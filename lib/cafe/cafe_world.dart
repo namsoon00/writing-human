@@ -7,6 +7,7 @@ import 'cafe_sign_atlas.dart';
 
 import 'cafe_camera.dart';
 import 'cafe_space.dart';
+import 'cafe_tea.dart';
 import 'cafe_visit.dart';
 import 'cafe_yard.dart';
 import 'cafe_layout.dart';
@@ -23,6 +24,7 @@ part 'cafe_objects.dart';
 part 'cafe_soft_geometry.dart';
 part 'cafe_items.dart';
 part 'cafe_use.dart';
+part 'cafe_tea_geometry.dart';
 part 'cafe_home_geometry.dart';
 part 'cafe_seasons.dart';
 
@@ -367,7 +369,6 @@ class CafeWorld {
   );
   final faces = CafeFaces();
   final Map<String, List<CafeFace>> _useBooks = {};
-  List<CafeFace>? _deskTeapot;
   late final Map<String, List<CafeFace>> _facesByObject = () {
     final groups = <String, List<CafeFace>>{};
     for (final face in faces) {
@@ -2046,6 +2047,7 @@ class CafeWorld {
             if (seat == CafeSeat.window) {
               _deskSourceBook(z, support);
               _deskPenTray(z, support);
+              _windowTeaService(z, support);
               if (dailyBookIndex case final index?) {
                 _deskDailyBook(z, support, index);
               }

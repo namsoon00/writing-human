@@ -662,11 +662,10 @@ extension _CafeInterior on CafeWorld {
     }
   }
 
-  Color _teaColor(String id) => const [
-    Color(0xff684b32),
-    Color(0xff49372d),
-    Color(0xffa18c56),
-  ][space.accent(id)];
+  Color _teaColor(String id) =>
+      (id == CafeDeskTea.cupId ? space.deskTea.cupTea?.color : null) ??
+      const [Color(0xff684b32), Color(0xff49372d), Color(0xffa18c56)][space
+          .accent(id)];
 
   void _cup(
     double x,

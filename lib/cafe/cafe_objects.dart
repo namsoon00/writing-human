@@ -49,6 +49,11 @@ class CafeObject {
       (heldId == id || (pivot - eye).length <= interactionReach);
 
   String useLabel(CafeSpace space) => switch (id) {
+    CafeDeskTea.potId =>
+      space.deskTea.leaves == null
+          ? '다관 · 찻잎 고르기'
+          : '다관 · ${space.deskTea.leaves!.label}',
+    CafeDeskTea.kettleId => '물주전자 · 다관에 물 붓기',
     CafeWorld.stoneLanternId => '$label ${space.state(id) ? '끄기' : '켜기'}',
     CafeWorld.stoneStackId
         when space.stackedStones == CafeSpace.stoneStackLimit =>

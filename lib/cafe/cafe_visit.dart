@@ -24,7 +24,7 @@ enum CafeTarget {
   bookshelf('나의 책장', '펼칠 책 고르기'),
   recommendations('추천 서가', '책 펼쳐 읽기'),
   stationery('필기구 고르기', '필기구 고르기'),
-  brew('차 선반', '차 우리기'),
+  brew('차 선반', '찻잎 고르기'),
   windowMiddle('가운데 창가', '앉기'),
   windowRear('오른쪽 창가', '앉기'),
   courtyard('고요한 뜰', '뜰로 걷기'),

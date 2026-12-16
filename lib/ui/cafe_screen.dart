@@ -11,6 +11,7 @@ import '../cafe/cafe_camera.dart';
 import '../cafe/cafe_checkpoint.dart';
 import '../cafe/cafe_page_exit.dart';
 import '../cafe/cafe_space.dart';
+import '../cafe/cafe_tea.dart';
 import '../cafe/cafe_home.dart';
 import '../cafe/cafe_object_preview.dart';
 import 'cafe_ritual.dart';
@@ -117,7 +118,8 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     final CafeCheckpointStore store => store,
     _ => null,
   };
-  Timer? _checkpointTimer;
+  Timer? _checkpointTimer, _teaReadyTimer;
+  DateTime? _scheduledTea;
   VoidCallback? _removePageExit;
   CafeCheckpoint? _queuedVisit;
   String? _savedVisit;
@@ -357,6 +359,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     lastCourtyard = controller.inCourtyard;
     if (_ready case final ready?) controller.roomReady = ready;
     _view = controller..addListener(_viewChanged);
+    _scheduleTeaReady();
   }
 
   void _startRoomLoad() {
@@ -375,6 +378,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     _removePageExit?.call();
     _checkpointTimer?.cancel();
     _waterFeedbackTimer?.cancel();
+    _teaReadyTimer?.cancel();
     _yardAudio.dispose();
     _view?.removeListener(_viewChanged);
     _view?.dispose();
@@ -1168,12 +1172,13 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       unawaited(_choosePenAtDesk(viaWalkways: viaWalkways));
       return true;
     }
+    if (id == CafeDeskTea.potId ||
+        id == CafeDeskTea.kettleId ||
+        id == CafeDeskTea.cupId) {
+      unawaited(_handleDeskTeaObject(id, viaWalkways: viaWalkways));
+      return true;
+    }
     if (view.atWindowDesk) {
-      if (id == 'desk.window.cup' && view.heldId == null) {
-        view.inspect(null);
-        unawaited(_useDeskCup(id));
-        return true;
-      }
       if (id == 'desk.window.pen' && widget.onChooseDeskPen != null) {
         unawaited(_chooseDeskItem(book: false));
         return true;
@@ -1403,28 +1408,155 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     return view.seat;
   }
 
-  Future<void> _useDeskCup(String id) async {
-    if (view.space.amount(id, fallback: 0) == 0) {
-      await _refill(id);
-    } else if (await _gesture(id, CafeUseKind.pickUp)) {
-      await _drink(id);
+  void _scheduleTeaReady() {
+    final readyAt = view.space.deskTea.readyAt;
+    if (_scheduledTea == readyAt) return;
+    _scheduledTea = readyAt;
+    _teaReadyTimer?.cancel();
+    if (readyAt == null) return;
+    final delay = readyAt.difference(DateTime.now());
+    if (delay > Duration.zero) {
+      _teaReadyTimer = Timer(delay, () {
+        if (mounted && view.atWindowDesk) setState(() {});
+      });
     }
+  }
+
+  Future<void> _handleDeskTeaObject(
+    String id, {
+    bool viaWalkways = false,
+  }) async {
+    if (!view.atWindowDesk) {
+      if (!await _goToSeat(CafeSeat.window, viaWalkways: viaWalkways)) return;
+    }
+    if (!mounted || !_deskReady || dialogOpen || view.using) return;
+    if (!await _putDown() || !mounted) return;
+    if (!_deskReady ||
+        dialogOpen ||
+        view.using ||
+        ModalRoute.isCurrentOf(context) != true) {
+      return;
+    }
+    view.inspect(null);
+    final tea = view.space.deskTea;
+    final amount = view.space.amount(CafeDeskTea.cupId, fallback: 0);
+    if (id == CafeDeskTea.cupId && amount > 0) {
+      await _sipDeskTea(amount);
+      return;
+    }
+    if (tea.leaves == null) {
+      await _chooseTea();
+    } else if (tea.steeping(DateTime.now())) {
+      setState(() => calmHint = null);
+    } else if (id == CafeDeskTea.kettleId && tea.remaining == 0) {
+      await _addTeaWater();
+    } else if (id == CafeDeskTea.potId && tea.remaining == 0) {
+      await _chooseTea();
+    } else if (tea.remaining > 0) {
+      if (id == CafeDeskTea.kettleId) {
+        setState(() => calmHint = '다관에 우린 차가 남아 있어요.');
+      } else {
+        await _pourDeskTea();
+      }
+    } else {
+      setState(() => calmHint = '물주전자를 눌러 다관에 물을 부어요.');
+    }
+  }
+
+  Future<void> _addTeaWater() async {
+    final tea = view.space.deskTea;
+    if (!tea.canAddWater(DateTime.now())) return;
+    setState(() => calmHint = null);
+    if (!await _gesture(CafeDeskTea.kettleId, CafeUseKind.fillTeapot)) return;
+    view.inspect(null);
+    await _storeUse(view.space.copy(deskTea: tea.addWater(DateTime.now())));
+  }
+
+  Future<void> _pourDeskTea() async {
+    final space = view.space;
+    final tea = space.deskTea;
+    final amount = space.amount(CafeDeskTea.cupId, fallback: 0);
+    if (!tea.canPour(DateTime.now())) return;
+    if (amount == CafeDeskTea.cupCapacity) {
+      setState(() => calmHint = '잔에 차가 가득해요.');
+      return;
+    }
+    if (amount > 0 && tea.cupTea != tea.leaves) {
+      setState(() => calmHint = '잔에 남은 차를 마신 뒤 새 차를 따라요.');
+      return;
+    }
+    final poured = math.min(CafeDeskTea.cupCapacity - amount, tea.remaining);
+    setState(() => calmHint = null);
+    if (!await _gesture(CafeDeskTea.potId, CafeUseKind.pourDeskTea)) return;
+    view.inspect(null);
+    await _storeUse(
+      view.space
+          .withAmount(CafeDeskTea.cupId, amount + poured)
+          .copy(deskTea: tea.pour(poured)),
+    );
+  }
+
+  Future<void> _sipDeskTea(int amount) async {
+    setState(() => calmHint = null);
+    if (!await _gesture(CafeDeskTea.cupId, CafeUseKind.sipDeskTea)) return;
+    view.inspect(null);
+    await _storeUse(view.space.withAmount(CafeDeskTea.cupId, amount - 1));
+  }
+
+  Widget _deskTeaAction() {
+    final tea = view.space.deskTea;
+    final now = DateTime.now();
+    final amount = view.space.amount(CafeDeskTea.cupId, fallback: 0);
+    if (view.using || !_deskReady || dialogOpen || view.heldId != null) {
+      return const SizedBox.shrink();
+    }
+    if (tea.steeping(now)) {
+      return IgnorePointer(
+        child: Semantics(
+          liveRegion: true,
+          child: Card(
+            color: _seatMenuPaper,
+            margin: EdgeInsets.zero,
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              child: Text('차 우리는 중', style: TextStyle(fontSize: 13)),
+            ),
+          ),
+        ),
+      );
+    }
+    final (label, id) = switch ((
+      amount > 0,
+      tea.canPour(now),
+      tea.leaves != null,
+    )) {
+      (true, _, _) => ('한 모금 마시기', CafeDeskTea.cupId),
+      (_, true, _) => ('잔에 차 따르기', CafeDeskTea.potId),
+      (_, _, true) => ('다관에 물 붓기', CafeDeskTea.kettleId),
+      _ => ('찻잎 고르기', CafeDeskTea.potId),
+    };
+    return TextButton(
+      key: const ValueKey('cafe-desk-tea-action'),
+      onPressed: () => _handleDeskTeaObject(id),
+      style: _sceneActionStyle,
+      child: Text(label),
+    );
   }
 
   Future<void> _drink(String id) async {
     final obj = view.world.objects[id]!;
     final amount = view.space.amount(id, fallback: obj.defaultState ? 3 : 0);
+    if (view.atWindowDesk && id == CafeDeskTea.cupId) {
+      await _handleDeskTeaObject(id);
+      return;
+    }
     if (amount == 0) {
       await _refill(id);
       return;
     }
     if (await _gesture(id, CafeUseKind.sip)) {
-      if (view.atWindowDesk && id == 'desk.window.cup') {
-        if (!await _putDown() || !mounted) return;
-        view.inspect(null);
-      }
       await _storeUse(view.space.withAmount(id, amount - 1));
-      if (mounted && !(view.atWindowDesk && id == 'desk.window.cup')) {
+      if (mounted) {
         setState(
           () => calmHint = amount == 1
               ? '차를 다 마셨어요. 다시 따를 수 있어요.'
@@ -1435,11 +1567,14 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _refill(String id) async {
+    if (id == CafeDeskTea.cupId) {
+      await _handleDeskTeaObject(CafeDeskTea.potId);
+      return;
+    }
     if (await _gesture(id, CafeUseKind.refill)) {
       if (id == 'garden.cup') view.pourTea();
-      if (view.atWindowDesk && id == 'desk.window.cup') view.inspect(null);
       await _storeUse(view.space.withAmount(id, 3));
-      if (mounted && !(view.atWindowDesk && id == 'desk.window.cup')) {
+      if (mounted) {
         setState(() => calmHint = '따뜻한 차를 채웠어요.');
       }
     }
@@ -1579,7 +1714,10 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         view.travelling ||
         opening ||
         dialogOpen ||
-        (view.atWindowDesk && id == 'desk.window.cup')) {
+        (view.atWindowDesk &&
+            (id == CafeDeskTea.cupId ||
+                id == CafeDeskTea.kettleId ||
+                id == CafeDeskTea.potId))) {
       return const SizedBox.shrink();
     }
     final busy =
@@ -1673,7 +1811,6 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       );
     }
     final cup = obj.type == CafeItemType.cup;
-    final deskCup = view.atWindowDesk && id == 'desk.window.cup';
     final amount = view.space.amount(id!, fallback: obj.defaultState ? 3 : 0);
     return Card(
       key: const ValueKey('cafe-use-controls'),
@@ -1735,16 +1872,6 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                     'put-down',
                   ),
                 ] else ...[
-                  if (deskCup) ...[
-                    if (amount < 3)
-                      action('차 따르기', () => _refill(id), 'refill'),
-                    if (amount > 0)
-                      action('한 모금 마시기', () async {
-                        if (await _gesture(id, CafeUseKind.pickUp)) {
-                          await _drink(id);
-                        }
-                      }, 'sip'),
-                  ],
                   if (obj.type == CafeItemType.notebook) ...[
                     action('필사하기', () => _writeWith(id), 'write'),
                     action(view.space.state(id) ? '노트 덮기' : '노트 펼치기', () async {
@@ -2016,6 +2143,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
               (i) => _changeRoom(space.withAccent(object.id, i)),
             ),
           if (object.id != 'desk.window.vase' &&
+              object.id != CafeDeskTea.cupId &&
               [
                 CafeItemType.cup,
                 CafeItemType.vase,
@@ -2043,6 +2171,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
               (v) => _changeRoom(space.withAccent(object.id, v)),
             ),
           if (!CafeWorld.isLoungeChair(object.id) &&
+              object.id != CafeDeskTea.cupId &&
               [
                 CafeItemType.cup,
                 CafeItemType.notebook,
@@ -2349,6 +2478,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
 
   void _viewChanged() {
     if (!mounted) return;
+    _scheduleTeaReady();
     final pondNearby = _nearPond;
     if (!_canPlayYard) {
       _audibleCupPlacement = false;
@@ -2672,13 +2802,23 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _openTeaCounter() async {
+  Future<void> _openTeaCounter() => _chooseTea(fromShelf: true);
+
+  Future<void> _chooseTea({bool fromShelf = false}) async {
     final roomRoute = ModalRoute.of(context);
     if (!_deskReady || dialogOpen || roomRoute?.isCurrent != true) return;
-    final route = paperPanelRoute<CafeTea>((_) => const CafeTeaCounter());
+    final teaAtDesk = view.space.deskTea;
+    final route = paperPanelRoute<CafeTea>(
+      (_) => CafeTeaCounter(
+        initial: teaAtDesk.leaves ?? teaAtDesk.cupTea,
+        atDesk: !fromShelf,
+        hasBrewedTea: teaAtDesk.remaining > 0,
+      ),
+    );
     setState(() {
       dialogOpen = true;
       _readingAtCafe = true;
+      calmHint = null;
     });
     CafeTea? tea;
     try {
@@ -2693,17 +2833,17 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       }
     }
     if (tea == null || !mounted || roomRoute?.isCurrent != true) return;
-    final finishedTea = tea;
-    const cup = 'desk.window.cup';
+    if (!fromShelf) {
+      if (!await _gesture(CafeDeskTea.potId, CafeUseKind.addTeaLeaves)) return;
+      view.inspect(null);
+    }
     if (!await _storeUse(
-          view.space.withAccent(cup, finishedTea.cupAccent).withAmount(cup, 3),
-        ) ||
-        !mounted ||
-        roomRoute?.isCurrent != true) {
+      view.space.copy(deskTea: view.space.deskTea.withLeaves(tea)),
+    )) {
       return;
     }
-    if (await _goToSeat(CafeSeat.window, viaWalkways: true) && mounted) {
-      setState(() => calmHint = '${finishedTea.label}를 책상에 놓았어요.');
+    if (fromShelf && mounted && roomRoute?.isCurrent == true) {
+      await _goToSeat(CafeSeat.window, viaWalkways: true);
     }
   }
 
@@ -2942,6 +3082,8 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         ],
         deskActions: [
           const CafeGuideAction('desk-notebook', '쓰는 책 고르기'),
+          if (view.atWindowDesk)
+            const CafeGuideAction('desk-tea-notes', '차 알아보기'),
           const CafeGuideAction('home:today', '기분별 문장'),
           const CafeGuideAction('home:memory', '내가 남긴 문장'),
           const CafeGuideAction('home:letter', '쓰는 인간의 쪽지'),
@@ -3007,6 +3149,8 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         await _editRoom();
       case 'desk-resume':
         await navigation?.returnToWriting();
+      case 'desk-tea-notes':
+        await _chooseTea();
       case 'window-tea':
         if (view.seat != CafeSeat.window &&
             !await _goToSeat(CafeSeat.window, viaWalkways: true)) {
@@ -3020,7 +3164,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         }
         if (roomRoute?.isCurrent != true) return;
         view.inspect(null);
-        await _useDeskCup('desk.window.cup');
+        await _handleDeskTeaObject(CafeDeskTea.cupId, viaWalkways: true);
       case CafeWorld.stoneStackId:
         if (await _enterGuideSpace(courtyard: true) && mounted) {
           _activateItem(target, viaWalkways: true);
@@ -3445,6 +3589,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                             style: _sceneActionStyle,
                             child: const Text('산책 이어가기'),
                           ),
+                        if (compactDesk) _deskTeaAction(),
                         _useControls(),
                       ],
                     ),

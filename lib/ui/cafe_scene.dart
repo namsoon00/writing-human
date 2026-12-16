@@ -1097,6 +1097,9 @@ class _CafeSceneState extends State<CafeScene>
         useAnimation.duration = Duration(
           milliseconds: switch (frame?.kind) {
             CafeUseKind.sip => 3100,
+            CafeUseKind.sipDeskTea => 6100,
+            CafeUseKind.addTeaLeaves => 950,
+            CafeUseKind.fillTeapot || CafeUseKind.pourDeskTea => 4800,
             CafeUseKind.refill => 4800,
             CafeUseKind.water => 3900,
             CafeUseKind.putDown => cup ? 2200 : 1700,

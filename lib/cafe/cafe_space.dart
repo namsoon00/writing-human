@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'cafe_home.dart';
+import 'cafe_tea.dart';
 import 'cafe_atmosphere.dart';
 import 'dart:math' as math;
 
@@ -49,6 +50,7 @@ class CafeSpace {
     this.soundEnabled = false,
     this.focusMusicEnabled = false,
     this.home = const CafeHome(),
+    this.deskTea = const CafeDeskTea(),
     this.character = CafeCharacter.man,
     this.stackedStones = 0,
     this.poses = const {},
@@ -74,6 +76,7 @@ class CafeSpace {
     this.doorOpen = true,
   });
   final CafeHome home;
+  final CafeDeskTea deskTea;
   final CafeCharacter character;
   final int stackedStones;
   final CafeAtmosphere atmosphere;
@@ -155,6 +158,7 @@ class CafeSpace {
     bool? soundEnabled,
     bool? focusMusicEnabled,
     CafeHome? home,
+    CafeDeskTea? deskTea,
     CafeCharacter? character,
     int? stackedStones,
     Map<String, CafePose>? poses,
@@ -184,6 +188,7 @@ class CafeSpace {
     soundEnabled: soundEnabled ?? this.soundEnabled,
     focusMusicEnabled: focusMusicEnabled ?? this.focusMusicEnabled,
     home: home ?? this.home,
+    deskTea: deskTea ?? this.deskTea,
     character: character ?? this.character,
     stackedStones: stackedStones ?? this.stackedStones,
     poses: poses ?? this.poses,
@@ -217,6 +222,8 @@ class CafeSpace {
     'soundEnabled': soundEnabled,
     if (focusMusicEnabled) 'focusMusicEnabled': true,
     'home': home.toJson(),
+    if (deskTea.leaves != null || deskTea.cupTea != null)
+      'deskTea': deskTea.toJson(),
     if (character != CafeCharacter.man) 'character': character.name,
     if (stackedStones > 0) 'stackedStones': stackedStones,
     'amounts': amounts,
@@ -313,6 +320,7 @@ class CafeSpace {
           ? const CafeAtmosphere()
           : CafeAtmosphere.read(j['atmosphere'], legacy: j['version'] == 5),
       home: j['version'] < 4 ? const CafeHome() : CafeHome.read(j['home']),
+      deskTea: CafeDeskTea.read(j['deskTea']),
       character: j['character'] == 'woman'
           ? CafeCharacter.woman
           : CafeCharacter.man,

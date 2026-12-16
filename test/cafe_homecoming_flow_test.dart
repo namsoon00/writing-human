@@ -7,6 +7,7 @@ import 'package:writing_human/cafe/cafe_camera.dart';
 import 'package:writing_human/cafe/cafe_home.dart';
 import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_space.dart';
+import 'package:writing_human/cafe/cafe_tea.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/cafe/cafe_world.dart';
 import 'package:writing_human/ui/cafe_focus_header.dart';
@@ -183,7 +184,7 @@ void main() {
     },
   );
 
-  testWidgets('Tea is only brought to the window after steeping and serving', (
+  testWidgets('Tea notes show brewing and origin before adding leaves', (
     tester,
   ) async {
     CafeTea? result;
@@ -207,15 +208,16 @@ void main() {
     );
     await tester.tap(find.text('차 선반'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('숙보이차'));
+    await tester.tap(find.widgetWithText(ChoiceChip, '흑차'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('윈난'), findsOneWidget);
-    expect(find.text('책상으로 가져가기'), findsNothing);
-    for (final action in ['찻잎 넣기', '물 붓기', '잔에 따르기', '책상으로 가져가기']) {
-      await tester.tap(find.text(action));
-      await tester.pumpAndSettle();
-    }
-    expect(result, CafeTea.puer);
+    expect(find.text('중국 윈난'), findsOneWidget);
+    expect(find.textContaining('100도 · 2~3분'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, '허브차'));
+    await tester.pumpAndSettle();
+    expect(find.text('남아프리카공화국 세더버그'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('cafe-tea-select')));
+    await tester.pumpAndSettle();
+    expect(result, CafeTea.rooibos);
     expect(find.byType(CafeTeaCounter), findsNothing);
   });
 
@@ -1804,14 +1806,40 @@ void main() {
       await touchObject(lamp);
       expect((await store.room.load()).state(lamp), isTrue);
 
-      const cup = 'desk.window.cup';
+      const cup = CafeDeskTea.cupId;
       await tester.tap(find.byTooltip('공간 안내'));
       await tester.pumpAndSettle();
       final tea = find.byKey(const ValueKey('cafe-guide-window-tea'));
       await tester.ensureVisible(tea);
       await tester.tap(tea);
       await tester.pumpAndSettle();
-      expect((await store.room.load()).amount(cup, fallback: 0), 3);
+      expect(find.text('찻잎 고르기'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ChoiceChip, '볶은 차'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('cafe-tea-hojicha')));
+      await tester.tap(find.byKey(const ValueKey('cafe-tea-select')));
+      await tester.pumpAndSettle();
+      final chosen = await store.room.load();
+      expect(chosen.deskTea.leaves, CafeTea.hojicha);
+      expect(chosen.deskTea.remaining, 0);
+      expect(chosen.amount(cup, fallback: 0), 0);
+
+      await touchObject(CafeDeskTea.kettleId);
+      expect(find.text('차 우리는 중'), findsOneWidget);
+      expect((await store.room.load()).deskTea.remaining, 6);
+      expect((await store.room.load()).amount(cup, fallback: 0), 0);
+      await tester.runAsync(
+        () => Future<void>.delayed(
+          Duration(seconds: CafeTea.hojicha.cafeSeconds + 1),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 8));
+
+      await touchObject(CafeDeskTea.potId);
+      final poured = await store.room.load();
+      expect(poured.amount(cup), 3);
+      expect(poured.deskTea.remaining, 3);
+      expect(poured.deskTea.cupTea, CafeTea.hojicha);
       expect(find.byKey(const ValueKey('cafe-use-controls')), findsNothing);
       final beforeSip = tester.widget<CafeScene>(cafe).controller.viewCamera;
       await touchObject(cup);
@@ -1819,6 +1847,10 @@ void main() {
       expect(afterSip.heldId, isNull);
       expect(afterSip.viewCamera, same(beforeSip));
       expect((await store.room.load()).amount(cup, fallback: 0), 2);
+      expect((await store.room.load()).deskTea.remaining, 3);
+      await touchObject(CafeDeskTea.potId);
+      expect((await store.room.load()).amount(cup, fallback: 0), 3);
+      expect((await store.room.load()).deskTea.remaining, 2);
       expect(find.byKey(const ValueKey('cafe-use-controls')), findsNothing);
 
       final worldAtDesk = tester.widget<CafeScene>(cafe).controller.world;

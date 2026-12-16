@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
 import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_space.dart';
+import 'package:writing_human/cafe/cafe_tea.dart';
 import 'package:writing_human/cafe/cafe_view_controller.dart';
 import 'package:writing_human/cafe/cafe_world.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
@@ -203,40 +204,115 @@ void main() {
   );
 
   test(
-    'window tea rises in the stationary cup and matches the stored fill',
+    'Desk pours move each vessel from its own place and keep the mesh cached',
     () {
-      const id = 'desk.window.cup';
-      final c = CafeViewController(
-        seat: CafeSeat.window,
-        focusWindowDesk: true,
-      );
-      addTearDown(c.dispose);
-      final world = c.world;
-      final count = world.faces.length;
-      List<CafeFace> sample(double p) => world
-          .presentedObjectFaces(
-            c.viewCamera,
-            CafeUseFrame(id, CafeUseKind.refill, progress: p),
-          )
+      final now = DateTime(2026, 12, 16, 10);
+      final ready = const CafeDeskTea()
+          .withLeaves(CafeTea.dongDing)
+          .addWater(now.subtract(const Duration(minutes: 1)));
+      final world = CafeWorld(space: CafeSpace(deskTea: ready));
+      final revision = world.faces.revision;
+      final camera = CafeCamera.seated(CafeSeat.window);
+
+      List<CafeFace> sample(String id, CafeUseKind kind, double p) => world
+          .presentedObjectFaces(camera, CafeUseFrame(id, kind, progress: p))
           .toList();
-      CafeFace top(List<CafeFace> faces) => faces
-          .where((face) => face.part == 'drink' && face.normal.y > .9)
-          .first;
-      final initial = sample(0), midway = sample(.53), end = sample(1);
-      expect(top(midway).center.y, greaterThan(top(initial).center.y));
-      expect(top(midway).center.y, lessThan(top(end).center.y));
+
+      final pot = world.objects[CafeDeskTea.potId]!;
+      final water = sample(CafeDeskTea.kettleId, CafeUseKind.fillTeapot, .53);
+      final wet = water.firstWhere((face) => face.part == 'tea-liquid');
+      expect((wet.points.first - pot.pivot).length, lessThan(.065));
+      final before = sample(pot.id, CafeUseKind.pourDeskTea, 0);
+      final midway = sample(pot.id, CafeUseKind.pourDeskTea, .53);
+      final after = sample(pot.id, CafeUseKind.pourDeskTea, 1);
+      final cup = world.objects[CafeDeskTea.cupId]!;
       expect(
-        midway.firstWhere((f) => f.part == 'vessel'),
-        same(initial.firstWhere((f) => f.part == 'vessel')),
+        (before.first.center - after.first.center).length,
+        lessThan(1e-10),
       );
-      expect(world.faces.length, count);
-      expect(world.space.amount(id, fallback: 0), 0);
-      final saved = CafeWorld(space: world.space.withAmount(id, 3));
-      final storedLiquid = top(
-        saved.faces.where((f) => f.objectId == id).toList(),
+      expect(
+        (midway.first.center - before.first.center).length,
+        greaterThan(.1),
       );
-      expect(top(end).center.y, closeTo(storedLiquid.center.y, 1e-10));
-      expect(top(end).color, storedLiquid.color);
+      final liquid = after.firstWhere((face) => face.part == 'tea-liquid');
+      expect(liquid.points.first.x, cup.pivot.x);
+      expect(liquid.points.first.z, cup.pivot.z);
+      expect(liquid.color, CafeTea.dongDing.color);
+      final saved = CafeWorld(
+        space: world.space.withAmount(cup.id, 3).copy(deskTea: ready.pour(3)),
+      );
+      final restored = saved
+          .facesForObject(cup.id)
+          .firstWhere((face) => face.part == 'drink' && face.normal.y > .9);
+      expect(liquid.center.y, closeTo(restored.center.y, 1e-10));
+      expect(midway.where((face) => face.part == 'tea-stream'), isNotEmpty);
+      expect(after.where((face) => face.part == 'tea-stream'), isEmpty);
+      expect(world.faces.revision, revision);
+
+      final sip = sample(cup.id, CafeUseKind.sipDeskTea, .80);
+      final last = sample(cup.id, CafeUseKind.sipDeskTea, 1);
+      CafeFace vessel(List<CafeFace> faces) =>
+          faces.firstWhere((face) => face.part == 'vessel');
+      expect(vessel(sip).center.y, greaterThan(vessel(last).center.y));
+      expect(
+        (vessel(last).center - vessel(world.facesForObject(cup.id)).center)
+            .length,
+        lessThan(1e-10),
+      );
+    },
+  );
+
+  test('Tea vessels can be touched with the portrait desk camera', () {
+    final controller = CafeViewController(
+      seat: CafeSeat.window,
+      focusWindowDesk: true,
+    );
+    addTearDown(controller.dispose);
+    final world = controller.world;
+    final camera = controller.viewCamera;
+    for (final viewport in [const Size(320, 690), const Size(390, 844)]) {
+      for (final id in [
+        CafeDeskTea.kettleId,
+        CafeDeskTea.potId,
+        CafeDeskTea.cupId,
+      ]) {
+        final visible = world
+            .facesForObject(id)
+            .map((face) => CafeRenderer.project(face.center, camera, viewport))
+            .nonNulls
+            .where(
+              (point) => (Offset.zero & viewport).deflate(8).contains(point),
+            )
+            .any(
+              (point) =>
+                  CafeRenderer.pick(point, camera, viewport, world)?.objectId ==
+                  id,
+            );
+        expect(visible, isTrue, reason: '$id should be usable in $viewport');
+      }
+    }
+  });
+
+  test(
+    'Preferred leaves, steeping and cup contents survive the room round trip',
+    () {
+      final now = DateTime(2026, 12, 16, 10);
+      final tea = const CafeDeskTea().withLeaves(CafeTea.saejak).addWater(now);
+      final space = CafeSpace(deskTea: tea).withAmount(CafeDeskTea.cupId, 0);
+      final restored = CafeSpace.decode(space.encode());
+      expect(restored.deskTea.steeping(now), isTrue);
+      expect(restored.deskTea.canPour(now), isFalse);
+      final ready = now.add(Duration(seconds: CafeTea.saejak.cafeSeconds));
+      expect(restored.deskTea.canPour(ready), isTrue);
+      final poured = restored
+          .withAmount(CafeDeskTea.cupId, 3)
+          .copy(deskTea: restored.deskTea.pour(3));
+      final reopened = CafeSpace.decode(poured.encode());
+      expect(reopened.amount(CafeDeskTea.cupId), 3);
+      expect(reopened.deskTea.cupTea, CafeTea.saejak);
+      expect(reopened.deskTea.remaining, 3);
+      expect(CafeSpace.decode(const CafeSpace().encode()).deskTea.remaining, 0);
+      expect(CafeTea.values.length, 12);
     },
   );
 

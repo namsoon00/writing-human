@@ -52,6 +52,8 @@ const _reviewedChapters = {
   ('translated-novel-23022', '손수건 속 거울'): 12,
   ('world-i-am-a-cat', '인간의 얼굴을 처음 보다'): 1,
   ('world-i-am-a-cat', '고양이가 본 선생님'): 1,
+  ('world-i-am-a-cat', '고양이의 일기'): 2,
+  ('world-i-am-a-cat', '미케코에게 가는 길'): 2,
   ('world-i-am-a-cat', '뜻밖에 찾아온 평온'): 11,
   ('world-what-men-live-by', '첫 번째로 깨달은 말'): 11,
   ('world-what-men-live-by', '일 년을 신을 장화'): 11,

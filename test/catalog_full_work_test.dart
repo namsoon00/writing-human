@@ -214,7 +214,7 @@ void main() {
     expect(CatalogFullWork.world('world-the-little-prince'), isNull);
   });
 
-  test('I Am a Cat chapter one keeps its excerpts and old bookmarks', () async {
+  test('I Am a Cat chapters one and two keep excerpts and bookmarks', () async {
     const key = 'world-i-am-a-cat';
     final korean = CatalogFullWork.translation(key)!;
     final japanese = CatalogFullWork.original(key)!;
@@ -235,10 +235,19 @@ void main() {
     expect(chapter.paragraphs[5], contains('소화제인 다카디아스타제'));
     expect(chapter.paragraphs[22], contains('그때마다 5전씩'));
     expect(chapter.paragraphs[22], contains('1엔 50전쯤'));
+    final secondChapter = koreanChapters[1];
+    final secondText = secondChapter.paragraphs.join('\n\n');
+    expect(secondChapter.paragraphs, hasLength(152));
+    expect(japaneseChapters[1].paragraphs, hasLength(152));
+    expect(secondChapter.paragraphs[18], contains('네 번째 진리'));
+    expect(secondChapter.paragraphs[86], contains('오치 도후가 아니라 오치 고치'));
+    expect(secondChapter.paragraphs[125], contains('네 시 십오 분 전'));
+    expect(secondChapter.paragraphs[137], contains('나무 묘예신녀'));
     expect(korean.isAutomaticTranslation, isTrue);
-    expect(korean.citation, contains('2–11장은 기존 자동 번역'));
+    expect(korean.citation, contains('1–2장은 일본어 원문과 대조'));
+    expect(korean.citation, contains('3–11장은 기존 자동 번역'));
     expect(japanese.textRevisions.currentVersion, 1);
-    expect(korean.textRevisions.currentVersion, 2);
+    expect(korean.textRevisions.currentVersion, 3);
     expect(text, contains(work.passage.text));
 
     for (final label in ['인간의 얼굴을 처음 보다', '고양이가 본 선생님']) {
@@ -250,6 +259,16 @@ void main() {
       );
       expect(catalogOpeningChapter(korean, koreanChapters, opening), 0);
       expect(catalogOpeningChapter(japanese, japaneseChapters, opening), 0);
+    }
+    for (final label in ['고양이의 일기', '미케코에게 가는 길']) {
+      final excerpt = passages.singleWhere((passage) => passage.label == label);
+      expect(secondText, contains(excerpt.text));
+      final opening = (
+        citation: shelfPassageCitation(work.citation, excerpt),
+        text: excerpt.text,
+      );
+      expect(catalogOpeningChapter(korean, koreanChapters, opening), 1);
+      expect(catalogOpeningChapter(japanese, japaneseChapters, opening), 1);
     }
 
     final bookmarks = _Bookmarks();
@@ -264,12 +283,39 @@ void main() {
     );
     await bookmarks.save(korean.bookmarkKey, (
       chapter: 1,
+      offset: 18939,
+      fontSize: 22,
+    ));
+    final migratedSecond = (
+      chapter: 1,
+      offset: secondText.indexOf(secondChapter.paragraphs[25]),
+      fontSize: 22.0,
+    );
+    expect(
+      await bookmarks.loadPosition(korean.bookmarkKey, korean.textRevisions),
+      migratedSecond,
+    );
+    final secondEdition = korean.textRevisions.positionKey(
+      korean.bookmarkKey,
+      2,
+    );
+    await bookmarks.save(secondEdition, (
+      chapter: 1,
+      offset: 18939,
+      fontSize: 22,
+    ));
+    expect(
+      await bookmarks.loadPosition(korean.bookmarkKey, korean.textRevisions),
+      migratedSecond,
+    );
+    await bookmarks.save(secondEdition, (
+      chapter: 2,
       offset: 400,
       fontSize: 24,
     ));
     expect(
       await bookmarks.loadPosition(korean.bookmarkKey, korean.textRevisions),
-      (chapter: 1, offset: 400, fontSize: 24),
+      (chapter: 2, offset: 400, fontSize: 24),
     );
   });
 

@@ -153,6 +153,7 @@ extension _CafeTeaGeometry on CafeWorld {
   }
 
   Iterable<CafeFace> _presentTeaPour(
+    CafeCamera camera,
     CafeUseFrame use,
     CafeObject source,
   ) sync* {
@@ -170,14 +171,23 @@ extension _CafeTeaGeometry on CafeWorld {
         -.76 *
         CafeBody.ease((p - .20) / .13) *
         (1 - CafeBody.ease((p - .72) / .16));
-    final delta = destination.pivot - source.pivot;
-    final angle = math.atan2(delta.z, delta.x);
+    // Bring the teapot in from the open side of the saucer, where the
+    // person sitting at the desk can see both the vessel and its spout.
+    final bearing = water
+        ? destination.pivot - source.pivot
+        : camera.right * -1;
+    final angle = math.atan2(bearing.z, bearing.x);
     final difference = (angle - source.yaw + math.pi) % (2 * math.pi) - math.pi;
     final yaw = source.yaw + difference * approach;
     final tip = water ? _kettleTip : _potTip;
     CafePoint rotate(CafePoint q) => _useRotate(q, yaw, 0, tilt);
-    final high = destination.pivot + CafePoint(0, water ? .220 : .235, 0);
-    final base = CafePoint.lerp(source.pivot, high - rotate(tip), approach);
+    final high =
+        destination.pivot +
+        CafePoint(0, water ? .220 : .225, 0) +
+        (water ? const CafePoint(0, 0, 0) : camera.right * .050);
+    final base =
+        CafePoint.lerp(source.pivot, high - rotate(tip), approach) +
+        CafePoint(0, .046 * math.sin(math.pi * approach), 0);
     CafePoint at(CafePoint q) =>
         base + rotate(_useRotate(q - source.pivot, -source.yaw, 0));
 

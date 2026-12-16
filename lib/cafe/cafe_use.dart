@@ -241,7 +241,7 @@ extension CafeUseGeometry on CafeWorld {
     }
     if (use.kind == CafeUseKind.fillTeapot ||
         use.kind == CafeUseKind.pourDeskTea) {
-      yield* _presentTeaPour(use, obj);
+      yield* _presentTeaPour(camera, use, obj);
       return;
     }
     final p = use.progress.clamp(0.0, 1.0);

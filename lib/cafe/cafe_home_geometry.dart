@@ -10,20 +10,34 @@ extension CafeHomeGeometry on CafeWorld {
     Rect support, {
     int row = 0,
     bool wide = false,
+    bool lineBookmark = false,
   }) {
     _object(
       id,
-      row == 1 ? '이번 주의 쪽지' : '오늘의 문장',
+      lineBookmark
+          ? '내가 남긴 한 줄'
+          : row == 1
+          ? '이번 주의 쪽지'
+          : '오늘의 문장',
       CafeObjectKind.prop,
       CafePoint(x, y, z),
       () {
-        final w = wide ? .222 : .26, h = wide ? .107 : .17;
+        final w = lineBookmark
+            ? .332
+            : wide
+            ? .222
+            : .26;
+        final h = lineBookmark
+            ? .177
+            : wide
+            ? .107
+            : .17;
         if (wide) {
           _roundedSlab(
             x - .015,
             z,
             .144,
-            .247,
+            w + .025,
             top: y + .014,
             thickness: .016,
             radius: .012,
@@ -74,7 +88,11 @@ extension CafeHomeGeometry on CafeWorld {
       footprint: Rect.fromCenter(
         center: Offset(x - .025, z),
         width: wide ? .145 : .12,
-        height: wide ? .247 : .26,
+        height: lineBookmark
+            ? .357
+            : wide
+            ? .247
+            : .26,
       ),
     );
   }

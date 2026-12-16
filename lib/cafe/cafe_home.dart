@@ -1,3 +1,44 @@
+import '../data/model.dart';
+import '../data/writing_title.dart';
+
+/// The text and location of a line in the edition the reader opened.
+class CafeLineBookmark {
+  const CafeLineBookmark(this.original, this.range);
+
+  static const maxLineLength = 320;
+
+  final RegisteredOriginal original;
+  final PencilMark range;
+
+  String get line => original.text.substring(range.start, range.end);
+  String get title => originalWritingTitle(original);
+  String get credit {
+    final fields = original.citation.trim().split(' · ');
+    if (title.isEmpty || fields.length < 2) return title;
+    final author = fields[1].trim();
+    return author.isEmpty ||
+            author.contains('\n') ||
+            RegisteredOriginal.webLink(author) != null
+        ? title
+        : '$author · $title';
+  }
+
+  static bool accepts(String text, PencilMark range) =>
+      range.end - range.start <= maxLineLength &&
+      validOriginalRange(text, range);
+
+  Json toJson() => {'original': original.toJson(), 'range': range.toJson()};
+
+  factory CafeLineBookmark.read(Json json) {
+    final original = RegisteredOriginal.fromJson(json['original'] as Json);
+    final range = PencilMark.fromJson(json['range'] as Json);
+    if (!accepts(original.text, range)) {
+      throw const FormatException('Invalid cafe line bookmark');
+    }
+    return CafeLineBookmark(original, range);
+  }
+}
+
 /// Personal room choices. These are independent of manuscripts and editor state.
 class CafeHome {
   const CafeHome({
@@ -6,23 +47,28 @@ class CafeHome {
     this.seat,
     this.chair,
     this.pinned,
+    this.lineBookmark,
   });
   final int mood, topic;
   final String? seat, chair, pinned;
+  final CafeLineBookmark? lineBookmark;
   CafeHome copy({
     int? mood,
     int? topic,
     String? seat,
     String? chair,
     String? pinned,
+    CafeLineBookmark? lineBookmark,
     bool clearChair = false,
     bool clearPinned = false,
+    bool clearLineBookmark = false,
   }) => CafeHome(
     mood: mood ?? this.mood,
     topic: topic ?? this.topic,
     seat: seat ?? this.seat,
     chair: clearChair ? null : chair ?? this.chair,
     pinned: clearPinned ? null : pinned ?? this.pinned,
+    lineBookmark: clearLineBookmark ? null : lineBookmark ?? this.lineBookmark,
   );
   Map<String, dynamic> toJson() => {
     'mood': mood,
@@ -30,6 +76,7 @@ class CafeHome {
     'seat': seat,
     'chair': chair,
     'pinned': pinned,
+    if (lineBookmark case final line?) 'lineBookmark': line.toJson(),
   };
   factory CafeHome.read(dynamic value) {
     if (value is! Map<String, dynamic>) {
@@ -42,7 +89,8 @@ class CafeHome {
     }
     final seat = value['seat'],
         chair = value['chair'],
-        pinned = value['pinned'];
+        pinned = value['pinned'],
+        lineBookmark = value['lineBookmark'];
     if (seat != null &&
         !const {
           'window',
@@ -70,6 +118,9 @@ class CafeHome {
       seat: seat,
       chair: chair,
       pinned: pinned,
+      lineBookmark: lineBookmark == null
+          ? null
+          : CafeLineBookmark.read(lineBookmark as Json),
     );
   }
 }

@@ -50,6 +50,7 @@ class CafeScene extends StatefulWidget {
     this.moment,
     this.clock = DateTime.now,
     this.deskSource,
+    this.deskLine,
     this.deskDailyTitle,
     this.deskWriting = '',
     this.deskAction,
@@ -67,6 +68,7 @@ class CafeScene extends StatefulWidget {
   final DateTime? moment;
   final DateTime Function() clock;
   final ({String title, String text, String citation})? deskSource;
+  final CafeLineBookmark? deskLine;
   final String? deskDailyTitle;
   final String deskWriting;
   final Widget? deskAction;
@@ -501,7 +503,15 @@ class _CafeSceneState extends State<CafeScene>
   int request = 0;
   List<ui.Image?> framedArt = [];
   ui.Image? letterAtlas;
-  ({int day, String? pinned, String? source, String? title, String writing})?
+  ({
+    int day,
+    String? pinned,
+    String? source,
+    String? title,
+    String writing,
+    String? line,
+    String? credit,
+  })?
   atlasKey;
   int atlasGeneration = 0;
   late final defaultMoment = DateTime.now();
@@ -581,6 +591,8 @@ class _CafeSceneState extends State<CafeScene>
       source: source,
       title: widget.deskSource?.title,
       writing: widget.deskWriting,
+      line: widget.deskLine?.line,
+      credit: widget.deskLine?.credit,
     );
     if (key == atlasKey) return;
     atlasKey = key;
@@ -599,6 +611,10 @@ class _CafeSceneState extends State<CafeScene>
     ];
     for (var row = 0; row < 3; row++) {
       final y = row * 512.0;
+      if (row == 0 && widget.deskLine != null) {
+        _paintDeskLine(drawing, widget.deskLine!);
+        continue;
+      }
       if (row == 0 && source != null) {
         drawing.drawRect(
           const Rect.fromLTWH(0, 0, 768, 512),
@@ -748,6 +764,39 @@ class _CafeSceneState extends State<CafeScene>
     });
   }
 
+  void _paintDeskLine(Canvas canvas, CafeLineBookmark line) {
+    canvas.drawRect(
+      const Rect.fromLTWH(0, 0, 768, 512),
+      Paint()..color = const Color(0xfffbefda),
+    );
+    final rule = Paint()
+      ..color = const Color(0xffbe9e76)
+      ..strokeWidth = 3;
+    canvas.drawRect(
+      const Rect.fromLTWH(19, 20, 730, 472),
+      rule..style = PaintingStyle.stroke,
+    );
+    canvas.drawLine(const Offset(198, 370), const Offset(570, 370), rule);
+    void write(String text, double top, double size, int lines) {
+      _paintAtlasText(
+        canvas,
+        text,
+        Offset(44, top),
+        width: 680,
+        size: size,
+        lines: lines,
+        color: brandInk,
+        lineHeight: 1.18,
+        align: TextAlign.center,
+      );
+    }
+
+    write('내가 남긴 한 줄', 46, 48, 1);
+    write(line.line.replaceAll(RegExp(r'\s+'), ' ').trim(), 127, 65, 2);
+    if (line.credit.isNotEmpty) write(line.credit, 302, 45, 1);
+    write('원문 펼치기  ›', 395, 50, 1);
+  }
+
   void _paintAtlasText(
     Canvas canvas,
     String value,
@@ -757,6 +806,7 @@ class _CafeSceneState extends State<CafeScene>
     required int lines,
     required Color color,
     double lineHeight = 1.50,
+    TextAlign align = TextAlign.start,
   }) {
     final painter = TextPainter(
       text: TextSpan(
@@ -773,7 +823,8 @@ class _CafeSceneState extends State<CafeScene>
       maxLines: lines,
       ellipsis: '…',
       textDirection: TextDirection.ltr,
-    )..layout(maxWidth: width);
+      textAlign: align,
+    )..layout(minWidth: align == TextAlign.center ? width : 0, maxWidth: width);
     painter.paint(canvas, at);
     painter.dispose();
   }
@@ -1011,7 +1062,8 @@ class _CafeSceneState extends State<CafeScene>
       _selectedEdge = null;
       _welcoming = false;
     }
-    if (oldWidget.deskSource != widget.deskSource ||
+    if (oldWidget.deskLine != widget.deskLine ||
+        oldWidget.deskSource != widget.deskSource ||
         oldWidget.deskWriting != widget.deskWriting ||
         oldWidget.moment != widget.moment ||
         oldWidget.controller != widget.controller) {
@@ -1509,7 +1561,8 @@ class _CafeSceneState extends State<CafeScene>
   List<Widget> _itemEdgeSemantics(List<CafeItemEdge> edges) => [
     for (final edge in edges)
       if (edge.action case final String id
-          when (id != 'ritual.window.today' || widget.deskSource == null) &&
+          when (id != 'ritual.window.today' ||
+                  widget.onReadDeskSource == null) &&
               (id != CafeWorld.dailyBookId || widget.deskDailyTitle == null))
         Positioned(
           left: edge.anchor.dx - 20,
@@ -1677,14 +1730,20 @@ class _CafeSceneState extends State<CafeScene>
       width: width,
       height: height,
       child: TextButton(
-        key: const ValueKey('cafe-read-desk-original'),
+        key: widget.deskLine == null
+            ? const ValueKey('cafe-read-desk-original')
+            : const ValueKey('cafe-open-desk-bookmark'),
         onPressed: read,
         style: TextButton.styleFrom(
           foregroundColor: brandInk,
           padding: EdgeInsets.zero,
           shape: const RoundedRectangleBorder(),
         ),
-        child: Semantics(label: '원문 읽기', child: const SizedBox.expand()),
+        child: Semantics(
+          label: widget.deskLine == null ? '원문 읽기' : '원문 펼치기',
+          hint: widget.deskLine?.line,
+          child: const SizedBox.expand(),
+        ),
       ),
     );
   }

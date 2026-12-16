@@ -476,9 +476,10 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<bool> _saveRoom({CafeCharacter? character}) async {
+  Future<bool> _saveRoom({CafeCharacter? character, CafeHome? home}) async {
     if (roomLoadFailed || roomSaving) return false;
-    if (character == null ? !roomDirty : character == view.space.character) {
+    if (home == null &&
+        (character == null ? !roomDirty : character == view.space.character)) {
       return true;
     }
     setState(() {
@@ -486,21 +487,22 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       roomSaveFailed = false;
       roomError = null;
     });
-    final value = character == null
-        ? view.space
-        : view.space.copy(character: character);
+    final value = view.space.copy(character: character, home: home);
     try {
       await (widget.spaceStore ?? _memoryRoom).save(value);
       if (!mounted) return false;
       savedRoom = value;
       if (character != null) view.chooseCharacter(character);
+      if (home != null) {
+        view.applySpace(value, validate: false, preserveCamera: true);
+      }
       final books = widget.notebookLibrary?.library.books ?? widget.books;
       bookId = books.any((b) => b.id == value.selectedBookId)
           ? value.selectedBookId
           : null;
       return true;
     } catch (_) {
-      if (mounted && character == null) {
+      if (mounted && character == null && home == null) {
         roomSaveFailed = true;
         setState(
           () => roomError =
@@ -1010,10 +1012,23 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
 
   bool _readingAtCafe = false;
 
-  Future<void> _readDeskSource() async {
+  Future<bool> _saveDeskLine(RegisteredOriginal original, PencilMark? range) =>
+      _saveRoom(
+        home: view.space.home.copy(
+          lineBookmark: range == null
+              ? null
+              : CafeLineBookmark(original, range),
+          clearLineBookmark: range == null,
+        ),
+      );
+
+  Future<void> _readDeskLine() =>
+      _readDeskSource(line: view.space.home.lineBookmark);
+
+  Future<void> _readDeskSource({CafeLineBookmark? line}) async {
     final source = _preparedOriginal;
     final roomRoute = ModalRoute.of(context);
-    if (source == null ||
+    if ((line == null && source == null) ||
         roomRoute?.isCurrent != true ||
         !_showArrival ||
         !await _putDown() ||
@@ -1022,29 +1037,44 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         !_showArrival) {
       return;
     }
+    final original =
+        line?.original ??
+        RegisteredOriginal(
+          'cafe-preview',
+          source!.text,
+          citation: source.citation,
+        );
     setState(() {
       dialogOpen = true;
       _readingAtCafe = true;
     });
-    _deskReaderOpen = true;
-    _saveVisitNow();
+    if (line == null) {
+      _deskReaderOpen = true;
+      _saveVisitNow();
+    }
     final bool write;
     try {
       write = await showCafeOriginal(
         context,
-        title: source.title,
-        original: RegisteredOriginal(
-          'cafe-preview',
-          source.text,
-          citation: source.citation,
-        ),
-        canWrite: _deskReady,
+        title: line == null
+            ? source!.title
+            : line.title.isEmpty
+            ? '원문'
+            : line.title,
+        original: original,
+        canWrite: line == null && _deskReady,
         writeLabel: _deskWriteLabel,
+        lineBookmark: line?.range,
+        onSaveLine: _deskReady && original.text.trim().isNotEmpty
+            ? (range) => _saveDeskLine(original, range)
+            : null,
       );
     } finally {
       if (mounted) {
-        _deskReaderOpen = false;
-        _saveVisitNow();
+        if (line == null) {
+          _deskReaderOpen = false;
+          _saveVisitNow();
+        }
         setState(() {
           dialogOpen = false;
           _readingAtCafe = false;
@@ -1169,7 +1199,11 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         return true;
       }
       if (view.atWindowDesk && id == 'ritual.window.today') {
-        unawaited(_readDeskSource());
+        unawaited(
+          view.space.home.lineBookmark == null
+              ? _readDeskSource()
+              : _readDeskLine(),
+        );
         return true;
       }
       if (id.endsWith('.today') && widget.onTranscribe != null) {
@@ -2903,8 +2937,13 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
           const CafeGuideAction('home:today', '기분별 문장'),
           const CafeGuideAction('home:memory', '내가 남긴 문장'),
           const CafeGuideAction('home:letter', '쓰는 인간의 쪽지'),
+          if (view.atWindowDesk && view.space.home.lineBookmark != null)
+            const CafeGuideAction('desk-line', '남긴 한 줄의 원문 펼치기'),
           if (view.seat != null && _preparedOriginal != null)
-            const CafeGuideAction('desk-source', '원문 보기'),
+            CafeGuideAction(
+              'desk-source',
+              view.space.home.lineBookmark == null ? '원문 보기' : '책상 원문 보기',
+            ),
           if (widget.onTranscribe != null &&
               _preparedOriginal?.text != _daily.text)
             const CafeGuideAction('desk-today', '오늘의 문장 쓰기'),
@@ -2944,6 +2983,8 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         await _chooseCharacter();
       case 'desk-source':
         await _readDeskSource();
+      case 'desk-line':
+        await _readDeskLine();
       case 'desk-notebook':
         await _chooseBook(openNotebook: true);
       case 'desk-daily-book':
@@ -3010,6 +3051,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       );
     }
     final compactDesk = view.atWindowDesk && !editing;
+    final line = compactDesk ? view.space.home.lineBookmark : null;
     final size = MediaQuery.sizeOf(context);
     final narrowDeskMenu = size.width < 360;
     final largeDeskLabels = MediaQuery.textScalerOf(context).scale(14) > 18;
@@ -3059,17 +3101,20 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                   controller: view,
                   moment: widget.moment,
                   deskSource: compactDesk ? _preparedOriginal : null,
-                  deskDailyTitle: compactDesk ? _dailyBook.title : null,
+                  deskLine: line,
+                  deskDailyTitle: compactDesk && line == null
+                      ? _dailyBook.title
+                      : null,
                   deskWriting: widget.deskWriting,
                   deskAction: compactDesk && _showArrival
                       ? _preparedWrite(atDesk: true)
                       : null,
-                  onReadDeskSource:
-                      compactDesk &&
-                          _showArrival &&
-                          _preparedOriginal != null &&
-                          _deskReady
-                      ? _readDeskSource
+                  onReadDeskSource: compactDesk && _showArrival && _deskReady
+                      ? line != null
+                            ? _readDeskLine
+                            : _preparedOriginal != null
+                            ? _readDeskSource
+                            : null
                       : null,
                   showWritingMarker:
                       widget.preparedOriginal == null &&

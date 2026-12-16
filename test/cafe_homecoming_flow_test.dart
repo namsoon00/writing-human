@@ -1155,6 +1155,128 @@ void main() {
     );
   });
 
+  testWidgets('window slip opens the exact saved occurrence after re-entry', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const line = '오늘 밤에도 별이 바람에 스치운다.';
+    final source = [
+      line,
+      for (var i = 0; i < 22; i++) '그 사이에 읽을 문장이 더 있어요.',
+      line,
+    ].join('\n');
+    const citation = '서시 · 윤동주 · 정본 · https://example.com/poem';
+    var store = MemoryCafeSpaceStore();
+    await store.save(const CafeSpace(home: CafeHome(pinned: '예전에 액자에 남긴 문장')));
+    var writingRequests = 0;
+    final app = MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (context) => CafeScreen(
+                  books: const [],
+                  spaceStore: store,
+                  initialSeat: CafeSeat.window,
+                  moment: DateTime(2026, 12, 16, 12),
+                  preparedOriginal: (
+                    title: '서시',
+                    text: source,
+                    citation: citation,
+                  ),
+                  onWrite: (_, _) async {
+                    writingRequests++;
+                    return true;
+                  },
+                  onLeave: () => Navigator.of(context).pop(),
+                  onRetry: () {},
+                ),
+              ),
+            ),
+            child: const Text('카페 열기'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(app);
+    await tester.tap(find.text('카페 열기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('cafe-read-desk-original')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('원문 더 보기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('창가에 한 줄 남기기'));
+    await tester.pumpAndSettle();
+
+    final start = source.lastIndexOf(line);
+    final selectable = tester.widget<SelectableText>(
+      find.byKey(const ValueKey('cafe-line-selection')),
+    );
+    selectable.onSelectionChanged!(
+      TextSelection(baseOffset: start, extentOffset: start + line.length),
+      SelectionChangedCause.drag,
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('cafe-save-line')));
+    await tester.pumpAndSettle();
+    final stored = CafeSpace.decode((await store.load()).encode());
+    final bookmark = stored.home.lineBookmark!;
+    expect(bookmark.line, line);
+    expect(bookmark.range.start, start);
+    expect(bookmark.original.citation, citation);
+    expect(stored.home.pinned, '예전에 액자에 남긴 문장');
+    expect(
+      stored.home.copy(clearLineBookmark: true).pinned,
+      stored.home.pinned,
+    );
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    final card = find.byKey(const ValueKey('cafe-open-desk-bookmark'));
+    expect(card.hitTestable(), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    store = MemoryCafeSpaceStore();
+    await store.save(stored);
+    await tester.tap(find.text('카페 열기'));
+    await tester.pumpAndSettle();
+    final cafe = tester.widget<CafeScene>(find.byType(CafeScene)).controller;
+    final camera = cafe.camera;
+    final semantics = tester.ensureSemantics();
+    try {
+      expect(tester.getSemantics(card).label, '원문 펼치기');
+    } finally {
+      semantics.dispose();
+    }
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    final reader = find.byKey(const ValueKey('cafe-desk-source'));
+    final marked = tester.widget<Text>(
+      find.descendant(of: reader, matching: find.byType(Text)).first,
+    );
+    final parts = (marked.textSpan! as TextSpan).children!.cast<TextSpan>();
+    expect(parts[0].text, source.substring(0, start));
+    expect(parts[1].text, line);
+    expect(parts[1].style?.decoration, TextDecoration.underline);
+    expect(
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).last)
+          .position
+          .pixels,
+      greaterThan(0),
+    );
+    expect(find.byKey(const ValueKey('cafe-reading-write')), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(cafe.camera, camera);
+    expect(card.hitTestable(), findsOneWidget);
+    expect(writingRequests, 0);
+  });
+
   testWidgets('the cafe button responds while opening one saved room', (
     tester,
   ) async {

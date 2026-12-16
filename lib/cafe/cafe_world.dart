@@ -1994,6 +1994,7 @@ class CafeWorld {
               z + (seat == CafeSeat.window ? .067 : -.05),
               support,
               wide: seat == CafeSeat.window,
+              lineBookmark: space.home.lineBookmark != null,
             );
             _deskLamp(
               'lamp.desk.${seat.name}',

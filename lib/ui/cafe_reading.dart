@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
+import '../cafe/cafe_home.dart';
 import '../data/model.dart';
 import '../data/writing_title.dart';
 import '../source/catalog_bookmark.dart';
@@ -153,11 +154,13 @@ class CafeEditionText extends StatelessWidget {
     this.citation, {
     super.key,
     this.textKey,
+    this.mark,
     this.bookmarks = const CatalogBookmarkStore(),
   });
 
   final String text, citation;
   final Key? textKey;
+  final PencilMark? mark;
   final CatalogBookmarkStore bookmarks;
 
   @override
@@ -165,7 +168,7 @@ class CafeEditionText extends StatelessWidget {
     final edition = originalReadingEdition(citation);
     final reading = originalHangulReading(text, citation);
     if (edition == null || reading == text) {
-      return Text(text, key: textKey, style: cafeReadingText);
+      return _cafeOriginalText(text, key: textKey, mark: mark);
     }
     return _CafeEditionToggle(
       key: ValueKey((edition, bookmarks)),
@@ -174,6 +177,7 @@ class CafeEditionText extends StatelessWidget {
       original: text,
       reading: reading,
       textKey: textKey,
+      mark: mark,
     );
   }
 }
@@ -186,12 +190,14 @@ class _CafeEditionToggle extends StatefulWidget {
     required this.original,
     required this.reading,
     this.textKey,
+    this.mark,
   });
 
   final Uri edition;
   final CatalogBookmarkStore bookmarks;
   final String original, reading;
   final Key? textKey;
+  final PencilMark? mark;
 
   @override
   State<_CafeEditionToggle> createState() => _CafeEditionToggleState();
@@ -240,14 +246,38 @@ class _CafeEditionToggleState extends State<_CafeEditionToggle> {
                   : '한글 독음',
             ),
           ),
-          Text(
+          _cafeOriginalText(
             showReading ? widget.reading : widget.original,
             key: widget.textKey,
-            style: cafeReadingText,
+            mark: widget.mark,
           ),
         ],
       );
     },
+  );
+}
+
+Widget _cafeOriginalText(String text, {Key? key, PencilMark? mark}) {
+  if (mark == null || !validOriginalRange(text, mark)) {
+    return Text(text, key: key, style: cafeReadingText);
+  }
+  return Text.rich(
+    TextSpan(
+      children: [
+        TextSpan(text: text.substring(0, mark.start)),
+        TextSpan(
+          text: text.substring(mark.start, mark.end),
+          style: const TextStyle(
+            decoration: TextDecoration.underline,
+            decorationColor: Color(0xffb7873d),
+            decorationThickness: 1.45,
+          ),
+        ),
+        TextSpan(text: text.substring(mark.end)),
+      ],
+    ),
+    key: key,
+    style: cafeReadingText,
   );
 }
 
@@ -277,6 +307,8 @@ Future<bool> showCafeOriginal(
   String backLabel = '책상',
   bool canWrite = false,
   String writeLabel = '필사하기',
+  PencilMark? lineBookmark,
+  Future<bool> Function(PencilMark?)? onSaveLine,
   CatalogBookmarkStore bookmarks = const CatalogBookmarkStore(),
 }) async {
   final text = original.text;
@@ -284,6 +316,7 @@ Future<bool> showCafeOriginal(
   final credit = _cafeWorkCredit(original);
   final heading = credit?.title ?? title;
   final scene = OriginalScene.forOriginal(original);
+  final body = GlobalKey<_CafeOriginalBodyState>();
   final route = cafeReadingRoute<bool>(
     (routeContext) => CafeReadingTable(
       key: const ValueKey('cafe-reading-original'),
@@ -295,46 +328,53 @@ Future<bool> showCafeOriginal(
             backLabel: backLabel,
             allowWritingReturn: false,
           ),
-          if (citation.trim().isNotEmpty)
+          if (citation.trim().isNotEmpty || onSaveLine != null)
             PositionedDirectional(
               end: 0,
               top: 0,
               child: PopupMenuButton<String>(
                 tooltip: '원문 더 보기',
                 icon: const Icon(Icons.more_horiz),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'credit', child: Text('출처 정보')),
+                itemBuilder: (_) => [
+                  if (onSaveLine != null)
+                    const PopupMenuItem(
+                      value: 'line',
+                      child: Text('창가에 한 줄 남기기'),
+                    ),
+                  if (onSaveLine != null &&
+                      body.currentState?._shownLine != null)
+                    const PopupMenuItem(
+                      value: 'clear-line',
+                      child: Text('창가 쪽지 비우기'),
+                    ),
+                  if (citation.trim().isNotEmpty)
+                    const PopupMenuItem(value: 'credit', child: Text('출처 정보')),
                 ],
-                onSelected: (_) => showOriginalCredit(routeContext, citation),
+                onSelected: (action) {
+                  switch (action) {
+                    case 'line':
+                      body.currentState?._chooseLine();
+                    case 'clear-line':
+                      unawaited(body.currentState?._saveLine(null));
+                    case 'credit':
+                      showOriginalCredit(routeContext, citation);
+                  }
+                },
               ),
             ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: _CafeOriginalBody(
-              text: text,
-              citation: citation,
-              scene: scene,
-              heading: heading,
-              bookmarks: bookmarks,
-            ),
-          ),
-          if (canWrite)
-            Align(
-              alignment: Alignment.centerRight,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 4, 18, 14),
-                child: FilledButton(
-                  key: const ValueKey('cafe-reading-write'),
-                  onPressed: () => Navigator.of(routeContext).pop(true),
-                  child: Text(writeLabel),
-                ),
-              ),
-            ),
-        ],
+      child: _CafeOriginalBody(
+        key: body,
+        lineBookmark: lineBookmark,
+        onSaveLine: onSaveLine,
+        text: text,
+        citation: citation,
+        scene: scene,
+        heading: heading,
+        bookmarks: bookmarks,
+        onWrite: canWrite ? () => Navigator.of(routeContext).pop(true) : null,
+        writeLabel: writeLabel,
       ),
     ),
     showRoom: false,
@@ -346,8 +386,13 @@ Future<bool> showCafeOriginal(
 
 class _CafeOriginalBody extends StatefulWidget {
   const _CafeOriginalBody({
+    super.key,
     required this.text,
     required this.citation,
+    required this.lineBookmark,
+    required this.onSaveLine,
+    required this.onWrite,
+    required this.writeLabel,
     required this.scene,
     required this.heading,
     required this.bookmarks,
@@ -355,6 +400,10 @@ class _CafeOriginalBody extends StatefulWidget {
 
   final String text, citation, heading;
   final OriginalScene? scene;
+  final PencilMark? lineBookmark;
+  final Future<bool> Function(PencilMark?)? onSaveLine;
+  final VoidCallback? onWrite;
+  final String writeLabel;
   final CatalogBookmarkStore bookmarks;
 
   @override
@@ -368,11 +417,57 @@ class _CafeOriginalBodyState extends State<_CafeOriginalBody> {
   int? _restoreOffset;
   int _lastOffset = 0;
   bool _loading = true, _readFailed = false;
+  bool _choosingLine = false, _savingLine = false;
+  PencilMark? _selectedLine, _shownLine;
+
+  void _chooseLine() {
+    if (_choosingLine || _savingLine) return;
+    setState(() => _choosingLine = true);
+  }
+
+  void _selectLine(TextSelection selection, SelectionChangedCause? _) {
+    if (_savingLine || !_choosingLine) return;
+    final range = PencilMark(selection.start, selection.end);
+    setState(() {
+      _selectedLine = CafeLineBookmark.accepts(widget.text, range)
+          ? range
+          : null;
+    });
+  }
+
+  Future<void> _saveLine(PencilMark? range) async {
+    final save = widget.onSaveLine;
+    if (_savingLine || save == null) return;
+    setState(() => _savingLine = true);
+    final saved = await save(range);
+    if (!mounted) return;
+    setState(() {
+      _savingLine = false;
+      if (saved) {
+        _shownLine = range;
+        _choosingLine = false;
+        _selectedLine = null;
+      }
+    });
+    final message = !saved
+        ? '창가 쪽지를 저장하지 못했어요. 다시 눌러 주세요.'
+        : range == null
+        ? '창가 쪽지를 비웠어요.'
+        : '창가에 한 줄을 남겼어요.';
+    _showReadingMessage(context, message);
+  }
 
   @override
   void initState() {
     super.initState();
-    unawaited(_load());
+    final line = _shownLine = widget.lineBookmark;
+    if (line == null) {
+      unawaited(_load());
+    } else {
+      _loading = false;
+      _restoreOffset = line.start;
+      _scheduleRestore();
+    }
   }
 
   Future<void> _load() async {
@@ -438,7 +533,13 @@ class _CafeOriginalBodyState extends State<_CafeOriginalBody> {
   }
 
   Future<void> _remember() async {
-    if (_loading || _restoreOffset != null) return;
+    if (_loading ||
+        _restoreOffset != null ||
+        widget.lineBookmark != null ||
+        _choosingLine ||
+        _savingLine) {
+      return;
+    }
     final text = _paragraph;
     final viewport = _viewport.currentContext?.findRenderObject();
     if (text == null || viewport is! RenderBox) return;
@@ -475,51 +576,118 @@ class _CafeOriginalBodyState extends State<_CafeOriginalBody> {
   Widget build(BuildContext context) {
     final scene = widget.scene;
     return PopScope(
+      canPop: !_savingLine,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) unawaited(_remember());
       },
-      child: SelectionArea(
-        child: NotificationListener<ScrollMetricsNotification>(
-          onNotification: (_) {
-            if (_restoreOffset != null) _scheduleRestore();
-            return false;
-          },
-          child: NotificationListener<ScrollEndNotification>(
-            onNotification: (notification) {
-              if (notification.depth == 0 && _restoreOffset == null) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted) unawaited(_remember());
-                });
-              }
-              return false;
-            },
-            child: ListView(
-              key: _viewport,
-              controller: _scroll,
-              padding: const EdgeInsets.fromLTRB(16, 24, 17, 20),
-              children: [
-                KeyedSubtree(
-                  key: const ValueKey('cafe-desk-source'),
-                  child: CafeEditionText(
-                    widget.text,
-                    widget.citation,
-                    textKey: _text,
-                    bookmarks: widget.bookmarks,
-                  ),
-                ),
-                if (scene != null &&
-                    (scene.hasContext || scene.illustration != null))
-                  Padding(
-                    padding: const EdgeInsets.only(top: 16),
-                    child: TranscriptionSceneNote(
-                      scene: scene,
-                      showHeading: scene.heading != widget.heading,
+      child: Column(
+        children: [
+          Expanded(
+            child: NotificationListener<ScrollMetricsNotification>(
+              onNotification: (_) {
+                if (_restoreOffset != null) _scheduleRestore();
+                return false;
+              },
+              child: NotificationListener<ScrollEndNotification>(
+                onNotification: (notification) {
+                  if (notification.depth == 0 && _restoreOffset == null) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) unawaited(_remember());
+                    });
+                  }
+                  return false;
+                },
+                child: ListView(
+                  key: _viewport,
+                  controller: _scroll,
+                  padding: const EdgeInsets.fromLTRB(16, 24, 17, 20),
+                  children: [
+                    KeyedSubtree(
+                      key: const ValueKey('cafe-desk-source'),
+                      child: _choosingLine
+                          ? SelectableText(
+                              widget.text,
+                              key: const ValueKey('cafe-line-selection'),
+                              style: cafeReadingText,
+                              onSelectionChanged: _selectLine,
+                            )
+                          : SelectionArea(
+                              child: CafeEditionText(
+                                widget.text,
+                                widget.citation,
+                                textKey: _text,
+                                bookmarks: widget.bookmarks,
+                                mark: _shownLine,
+                              ),
+                            ),
                     ),
-                  ),
-              ],
+                    if (scene != null &&
+                        (scene.hasContext || scene.illustration != null))
+                      Padding(
+                        padding: const EdgeInsets.only(top: 16),
+                        child: TranscriptionSceneNote(
+                          scene: scene,
+                          showHeading: scene.heading != widget.heading,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
-        ),
+          if (_choosingLine)
+            PaperActionFooter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      '창가에 둘 한 줄을 선택해 주세요.',
+                      textAlign: TextAlign.center,
+                    ),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 8,
+                      children: [
+                        TextButton(
+                          onPressed: _savingLine
+                              ? null
+                              : () => setState(() {
+                                  _choosingLine = false;
+                                  _selectedLine = null;
+                                }),
+                          child: const Text('취소'),
+                        ),
+                        FilledButton(
+                          key: const ValueKey('cafe-save-line'),
+                          onPressed: _savingLine || _selectedLine == null
+                              ? null
+                              : () => unawaited(_saveLine(_selectedLine)),
+                          child: const Text('창가에 남기기'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else if (widget.onWrite case final write?)
+            Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 4, 18, 14),
+                child: FilledButton(
+                  key: const ValueKey('cafe-reading-write'),
+                  onPressed: _savingLine ? null : write,
+                  child: Text(widget.writeLabel),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

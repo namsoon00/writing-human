@@ -147,6 +147,8 @@ void main() {
         final passages = worldShelfPassages(work);
         final originalCount = work.key == 'translated-novel-23022'
             ? 37
+            : work.key == 'world-i-am-a-cat'
+            ? 8
             : newWorks[work.title];
         final restored = restoredBooks[work.key];
         final count = restored == null

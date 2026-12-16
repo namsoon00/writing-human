@@ -214,7 +214,7 @@ void main() {
     expect(CatalogFullWork.world('world-the-little-prince'), isNull);
   });
 
-  test('I Am a Cat chapters one and two keep excerpts and bookmarks', () async {
+  test('I Am a Cat keeps revised excerpts, art and bookmarks', () async {
     const key = 'world-i-am-a-cat';
     final korean = CatalogFullWork.translation(key)!;
     final japanese = CatalogFullWork.original(key)!;
@@ -244,10 +244,10 @@ void main() {
     expect(secondChapter.paragraphs[125], contains('네 시 십오 분 전'));
     expect(secondChapter.paragraphs[137], contains('나무 묘예신녀'));
     expect(korean.isAutomaticTranslation, isTrue);
-    expect(korean.citation, contains('1–2장은 일본어 원문과 대조'));
-    expect(korean.citation, contains('3–11장은 기존 자동 번역'));
+    expect(korean.citation, contains('1–3장은 일본어 원문과 대조'));
+    expect(korean.citation, contains('4–11장은 기존 자동 번역'));
     expect(japanese.textRevisions.currentVersion, 1);
-    expect(korean.textRevisions.currentVersion, 3);
+    expect(korean.textRevisions.currentVersion, 4);
     expect(text, contains(work.passage.text));
 
     for (final label in ['인간의 얼굴을 처음 보다', '고양이가 본 선생님']) {
@@ -259,6 +259,24 @@ void main() {
       );
       expect(catalogOpeningChapter(korean, koreanChapters, opening), 0);
       expect(catalogOpeningChapter(japanese, japaneseChapters, opening), 0);
+    }
+    final thirdChapter = koreanChapters[2];
+    final thirdText = thirdChapter.paragraphs.join('\n\n');
+    expect(thirdChapter.paragraphs, hasLength(31));
+    expect(japaneseChapters[2].paragraphs, hasLength(31));
+    const art = 'assets/images/i-am-a-cat-chapter-three-gift.webp';
+    expect(thirdChapter.illustrations, {0: art});
+    expect(japaneseChapters[2].illustrations, {0: art});
+    expect((await rootBundle.load(art)).lengthInBytes, isPositive);
+    for (final label in ['고양이 앞으로 온 선물', '말 못 하는 고양이']) {
+      final excerpt = passages.singleWhere((passage) => passage.label == label);
+      expect(thirdText, contains(excerpt.text));
+      final opening = (
+        citation: shelfPassageCitation(work.citation, excerpt),
+        text: excerpt.text,
+      );
+      expect(catalogOpeningChapter(korean, koreanChapters, opening), 2);
+      expect(catalogOpeningChapter(japanese, japaneseChapters, opening), 2);
     }
     for (final label in ['고양이의 일기', '미케코에게 가는 길']) {
       final excerpt = passages.singleWhere((passage) => passage.label == label);
@@ -308,14 +326,76 @@ void main() {
       await bookmarks.loadPosition(korean.bookmarkKey, korean.textRevisions),
       migratedSecond,
     );
-    await bookmarks.save(secondEdition, (
+    const thirdPreviousBoundaries = [
+      0,
+      893,
+      2489,
+      2950,
+      3541,
+      3892,
+      6630,
+      7272,
+      7600,
+      8650,
+      9034,
+      9142,
+      9431,
+      10090,
+      10293,
+      11746,
+      12473,
+      13262,
+      14718,
+      15683,
+      16076,
+      18189,
+      18981,
+      20585,
+      22060,
+      22460,
+      23302,
+      24878,
+      25835,
+      26596,
+      26947,
+      31808,
+    ];
+    var thirdOffset = 0;
+    final thirdUpdatedBoundaries = [
+      for (final paragraph in thirdChapter.paragraphs)
+        (thirdOffset += paragraph.length + 2) - paragraph.length - 2,
+      thirdText.length,
+    ];
+    for (final version in [1, 2, 3]) {
+      expect(
+        thirdPreviousBoundaries.map(
+          (offset) => korean.textRevisions.migrateOffset(
+            offset,
+            chapter: 2,
+            from: version,
+          ),
+        ),
+        thirdUpdatedBoundaries,
+        reason: 'old edition version $version',
+      );
+    }
+    final thirdEdition = korean.textRevisions.positionKey(
+      korean.bookmarkKey,
+      3,
+    );
+    await bookmarks.save(thirdEdition, (
       chapter: 2,
-      offset: 400,
+      offset: thirdPreviousBoundaries[23],
       fontSize: 24,
     ));
     expect(
       await bookmarks.loadPosition(korean.bookmarkKey, korean.textRevisions),
-      (chapter: 2, offset: 400, fontSize: 24),
+      (chapter: 2, offset: thirdUpdatedBoundaries[23], fontSize: 24),
+    );
+    await bookmarks.save(thirdEdition, (chapter: 3, offset: 400, fontSize: 24));
+    expect(
+      await bookmarks.loadPosition(korean.bookmarkKey, korean.textRevisions),
+      (chapter: 3, offset: 400, fontSize: 24),
     );
   });
 

@@ -56,6 +56,8 @@ const _reviewedChapters = {
   ('world-i-am-a-cat', '미케코에게 가는 길'): 2,
   ('world-i-am-a-cat', '고양이 앞으로 온 선물'): 3,
   ('world-i-am-a-cat', '말 못 하는 고양이'): 3,
+  ('world-i-am-a-cat', '가네다 저택은 내 담배다'): 4,
+  ('world-i-am-a-cat', '금박을 입혀 주고 싶은 마음'): 4,
   ('world-i-am-a-cat', '뜻밖에 찾아온 평온'): 11,
   ('world-what-men-live-by', '첫 번째로 깨달은 말'): 11,
   ('world-what-men-live-by', '일 년을 신을 장화'): 11,

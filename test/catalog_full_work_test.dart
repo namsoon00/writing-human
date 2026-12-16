@@ -244,10 +244,10 @@ void main() {
     expect(secondChapter.paragraphs[125], contains('네 시 십오 분 전'));
     expect(secondChapter.paragraphs[137], contains('나무 묘예신녀'));
     expect(korean.isAutomaticTranslation, isTrue);
-    expect(korean.citation, contains('1–3장은 일본어 원문과 대조'));
-    expect(korean.citation, contains('4–11장은 기존 자동 번역'));
+    expect(korean.citation, contains('1–4장은 일본어 원문과 대조'));
+    expect(korean.citation, contains('5–11장은 기존 자동 번역'));
     expect(japanese.textRevisions.currentVersion, 1);
-    expect(korean.textRevisions.currentVersion, 4);
+    expect(korean.textRevisions.currentVersion, 5);
     expect(text, contains(work.passage.text));
 
     for (final label in ['인간의 얼굴을 처음 보다', '고양이가 본 선생님']) {
@@ -392,10 +392,71 @@ void main() {
       await bookmarks.loadPosition(korean.bookmarkKey, korean.textRevisions),
       (chapter: 2, offset: thirdUpdatedBoundaries[23], fontSize: 24),
     );
-    await bookmarks.save(thirdEdition, (chapter: 3, offset: 400, fontSize: 24));
+    final fourthChapter = koreanChapters[3];
+    final fourthText = fourthChapter.paragraphs.join('\n\n');
+    expect(fourthChapter.paragraphs, hasLength(208));
+    expect(japaneseChapters[3].paragraphs, hasLength(208));
+    const garden = 'assets/images/i-am-a-cat-chapter-four-garden.webp';
+    expect(fourthChapter.illustrations, {5: garden});
+    expect(japaneseChapters[3].illustrations, {5: garden});
+    expect((await rootBundle.load(garden)).lengthInBytes, isPositive);
+    for (final label in ['가네다 저택은 내 담배다', '금박을 입혀 주고 싶은 마음']) {
+      final excerpt = passages.singleWhere((passage) => passage.label == label);
+      expect(fourthText, contains(excerpt.text));
+      final opening = (
+        citation: shelfPassageCitation(work.citation, excerpt),
+        text: excerpt.text,
+      );
+      expect(catalogOpeningChapter(korean, koreanChapters, opening), 3);
+      expect(catalogOpeningChapter(japanese, japaneseChapters, opening), 3);
+    }
+
+    final oldLocations = {
+      2761: fourthChapter.paragraphs[5],
+      10962: fourthChapter.paragraphs[75],
+      17181: fourthChapter.paragraphs[148],
+      20772: fourthChapter.paragraphs[182],
+      25162: fourthChapter.paragraphs[207],
+    };
+    for (final version in [1, 2, 3, 4]) {
+      for (final MapEntry(key: offset, value: paragraph)
+          in oldLocations.entries) {
+        expect(
+          korean.textRevisions.migrateOffset(offset, chapter: 3, from: version),
+          fourthText.indexOf(paragraph),
+        );
+      }
+      expect(
+        korean.textRevisions.migrateOffset(25448, chapter: 3, from: version),
+        fourthText.length,
+      );
+    }
+
+    final fourthEdition = korean.textRevisions.positionKey(
+      korean.bookmarkKey,
+      4,
+    );
+    await bookmarks.save(fourthEdition, (
+      chapter: 3,
+      offset: 10962,
+      fontSize: 24,
+    ));
     expect(
       await bookmarks.loadPosition(korean.bookmarkKey, korean.textRevisions),
-      (chapter: 3, offset: 400, fontSize: 24),
+      (
+        chapter: 3,
+        offset: fourthText.indexOf(fourthChapter.paragraphs[75]),
+        fontSize: 24,
+      ),
+    );
+    await bookmarks.save(fourthEdition, (
+      chapter: 4,
+      offset: 400,
+      fontSize: 24,
+    ));
+    expect(
+      await bookmarks.loadPosition(korean.bookmarkKey, korean.textRevisions),
+      (chapter: 4, offset: 400, fontSize: 24),
     );
   });
 

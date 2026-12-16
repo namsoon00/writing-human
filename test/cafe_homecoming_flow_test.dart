@@ -582,12 +582,13 @@ void main() {
     );
     await _waitForRecommendedBook(tester);
     await _revealFullWorkTools(tester);
-    await tester.tap(find.byTooltip('읽기 도구').hitTestable());
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('catalog-shelf-pin')));
+    await tester.tap(
+      find.byKey(const ValueKey('catalog-shelf-pin')).hitTestable(),
+    );
     await tester.pumpAndSettle();
     final pinned = await store.load();
     expect(pinned.sourceBooks.single.key, 'wikisource-1515');
+    expect(find.byKey(const ValueKey('catalog-shelf-pinned')), findsOneWidget);
     expect(pinned.books.length, before.books.length);
     expect(pinned.activePageId, before.activePageId);
 

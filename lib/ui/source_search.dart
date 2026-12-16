@@ -32,6 +32,8 @@ import 'source_browser.dart';
 import 'paper_panel.dart';
 import 'paper_search_field.dart';
 import 'search_completions.dart';
+import 'shelf_drag.dart';
+import 'shelf_move.dart';
 import 'work_illustration.dart';
 
 enum _Collection {
@@ -434,7 +436,8 @@ enum _ShelfGenre {
   final String label;
 }
 
-class _SourceSearchState extends State<_SourceSearch> {
+class _SourceSearchState extends State<_SourceSearch>
+    with ShelfDragInteraction<_SourceSearch> {
   final _query = TextEditingController();
   final _client = http.Client();
   final _focus = FocusNode();
@@ -444,6 +447,23 @@ class _SourceSearchState extends State<_SourceSearch> {
   final _catalogFocus = FocusNode();
   late String _catalogText;
   final _catalogScroll = ScrollController();
+  @override
+  ScrollController get shelfDragScroll => _catalogScroll;
+
+  @override
+  bool get shelfPlacementEnabled {
+    final controller = widget.shelfLibrary;
+    return widget.isWorksShelf &&
+        controller != null &&
+        !controller.composing &&
+        !controller.saving &&
+        controller.saveError == null &&
+        !_importing &&
+        !_webSearch &&
+        _novel == null &&
+        _selected == null;
+  }
+
   String? _searched, _linkError;
   bool _loading = false, _importing = false;
   bool _webSearch = false;
@@ -1485,6 +1505,7 @@ class _SourceSearchState extends State<_SourceSearch> {
   void _catalogChanged() {
     final text = _catalogQuery.text;
     if (text == _catalogText) return;
+    clearShelfDrag();
     widget.worksPosition?._query = text;
     _resetCatalogScroll();
     setState(() => _catalogText = text);
@@ -1588,7 +1609,7 @@ class _SourceSearchState extends State<_SourceSearch> {
         ? _bookshelfOrder(entries, savedOrder: savedOrder)
         : entries;
 
-    return CustomScrollView(
+    final scrollView = CustomScrollView(
       key: const PageStorageKey('source-catalog-list'),
       controller: _catalogScroll,
       slivers: [
@@ -1635,6 +1656,7 @@ class _SourceSearchState extends State<_SourceSearch> {
                               ? null
                               : (_) {
                                   _catalogFocus.unfocus();
+                                  clearShelfDrag();
                                   _resetCatalogScroll();
                                   widget.worksPosition?._genre = filter;
                                   setState(() => _catalogGenre = filter);
@@ -1713,10 +1735,12 @@ class _SourceSearchState extends State<_SourceSearch> {
           )
         else if (widget.readOnlyShelf)
           CatalogBookshelf(
+            placement: shelfPlacementEnabled ? this : null,
             books: [
               for (final entry in shelfEntries)
                 switch (entry) {
                   final ShelfWorldWork work => (
+                    id: work.key,
                     key: ValueKey(work.key),
                     onShelf: pinned.contains(work.key),
                     title: work.title,
@@ -1725,14 +1749,9 @@ class _SourceSearchState extends State<_SourceSearch> {
                     artwork: sourceBookArtwork(work.key),
                     coverIndex: representativeWorldWorks.indexOf(work),
                     onTap: _importing ? null : () => _openWorldWork(work),
-                    onLongPress:
-                        widget.isWorksShelf &&
-                            widget.shelfLibrary != null &&
-                            !_importing
-                        ? () => _organizeWorks(selected: work.key)
-                        : null,
                   ),
                   final WikisourceWork work => (
+                    id: koreanShelfSourceKey(work.pageId),
                     key: ValueKey('wikisource-work-${work.pageId}'),
                     onShelf: pinned.contains(koreanShelfSourceKey(work.pageId)),
                     title: work.title,
@@ -1743,14 +1762,6 @@ class _SourceSearchState extends State<_SourceSearch> {
                     ),
                     coverIndex: representativeKoreanWorks.indexOf(work),
                     onTap: _importing ? null : () => _selectCatalogWork(work),
-                    onLongPress:
-                        widget.isWorksShelf &&
-                            widget.shelfLibrary != null &&
-                            !_importing
-                        ? () => _organizeWorks(
-                            selected: koreanShelfSourceKey(work.pageId),
-                          )
-                        : null,
                   ),
                   _ => throw StateError('Unknown catalog work'),
                 },
@@ -1807,6 +1818,13 @@ class _SourceSearchState extends State<_SourceSearch> {
           ),
       ],
     );
+    return widget.isWorksShelf
+        ? Stack(
+            key: shelfDragStage,
+            fit: StackFit.expand,
+            children: [scrollView, ...shelfDragLayers],
+          )
+        : scrollView;
   }
 
   CatalogOrderEntry _orderEntry(Object entry) => switch (entry) {
@@ -1823,10 +1841,11 @@ class _SourceSearchState extends State<_SourceSearch> {
     _ => throw StateError('Unknown catalog work'),
   };
 
-  Future<void> _organizeWorks({String? selected}) async {
+  Future<void> _organizeWorks() async {
     final controller = widget.shelfLibrary;
     if (controller == null || _importing || controller.saving) return;
     _catalogFocus.unfocus();
+    clearShelfDrag();
     final entries = _bookshelfOrder([
       ...representativeKoreanWorks,
       ...representativeWorldWorks,
@@ -1835,7 +1854,59 @@ class _SourceSearchState extends State<_SourceSearch> {
       context,
       controller,
       entries.map(_orderEntry).toList(),
-      selected: selected,
+    );
+  }
+
+  @override
+  void onShelfDrop(String id, ShelfDrop drop) {
+    unawaited(_saveWorksDrop(id, drop));
+  }
+
+  Future<void> _saveWorksDrop(String id, ShelfDrop drop) async {
+    if (!shelfPlacementEnabled || ModalRoute.isCurrentOf(context) == false) {
+      return;
+    }
+    final controller = widget.shelfLibrary!;
+    final previous = controller.library.worksShelfOrder;
+    final order = _bookshelfOrder([
+      ...representativeKoreanWorks,
+      ...representativeWorldWorks,
+    ], savedOrder: previous).map((entry) => _orderEntry(entry).key).toList();
+    final from = order.indexOf(id);
+    if (from < 0) return;
+    order.removeAt(from);
+    final neighbor = order.indexOf(drop.neighbor);
+    if (neighbor < 0) return;
+    final target = neighbor + (drop.after ? 1 : 0);
+    if (target == from) return;
+    order.insert(target, id);
+    final visibleKeys = order.toSet();
+    order.addAll(previous.where((key) => !visibleKeys.contains(key)));
+    final saved = await controller.saveWorksShelfOrder(order);
+    if (!mounted || ModalRoute.isCurrentOf(context) == false) return;
+    if (!saved) {
+      _showWorksMoveFailure();
+      return;
+    }
+    if (!listEquals(order, controller.library.worksShelfOrder)) return;
+    showShelfUndo(context, '작품을 옮겼어요', () async {
+      if (!mounted ||
+          !shelfPlacementEnabled ||
+          ModalRoute.isCurrentOf(context) == false ||
+          !listEquals(order, controller.library.worksShelfOrder)) {
+        return;
+      }
+      if (!await controller.saveWorksShelfOrder(previous) &&
+          mounted &&
+          ModalRoute.isCurrentOf(context) != false) {
+        _showWorksMoveFailure();
+      }
+    });
+  }
+
+  void _showWorksMoveFailure() {
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      const SnackBar(content: Text('작품 순서를 저장하지 못했어요. 다시 옮겨 주세요.')),
     );
   }
 

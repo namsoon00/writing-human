@@ -717,9 +717,11 @@ void main() {
       tester.getCenter(favorite).dx,
       greaterThan(tester.getCenter(first).dx),
     );
-    await tester.longPress(favorite);
+    await tester.tap(find.byTooltip('작품 순서 바꾸기'));
     await tester.pumpAndSettle();
     expect(find.text('작품 순서'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('works-order-wikisource-1508')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('맨 앞으로'));
     await tester.pumpAndSettle();
     expect(store.data.worksShelfOrder, isEmpty);
@@ -748,6 +750,60 @@ void main() {
       find.byKey(const ValueKey('works-order-wikisource-1508')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('Works move between shelves and undo expires', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final store = MemoryStore();
+    final first = find.byKey(const ValueKey('wikisource-work-1515'));
+    final favorite = find.byKey(const ValueKey('wikisource-work-1923'));
+    final marker = find.byKey(const ValueKey('shelf-insertion-marker'));
+    final undo = find.text('되돌리기');
+    Future<void> openShelf() async {
+      await tester.pumpWidget(WritingHumanApp(store: store));
+      await tester.pumpAndSettle();
+      await shelf(tester);
+      await tester.tap(openWorks);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> moveToFront() async {
+      final destination = tester.getRect(first);
+      expect(tester.getCenter(favorite).dy, greaterThan(destination.center.dy));
+      final drag = await tester.startGesture(tester.getCenter(favorite));
+      await tester.pump(const Duration(milliseconds: 600));
+      await drag.moveTo(Offset(destination.left + 6, destination.center.dy));
+      await tester.pump();
+      expect(marker, findsOneWidget);
+      expect(store.data.worksShelfOrder, isEmpty);
+      await drag.up();
+      await tester.pumpAndSettle();
+    }
+
+    await openShelf();
+    await moveToFront();
+    expect(store.data.worksShelfOrder.first, 'wikisource-1923');
+    expect(find.text('작품을 옮겼어요'), findsOneWidget);
+    expect(tester.widget<SnackBar>(find.byType(SnackBar)).persist, isFalse);
+    await tester.tap(undo);
+    await tester.pumpAndSettle();
+    expect(store.data.worksShelfOrder, isEmpty);
+
+    await moveToFront();
+    expect(undo, findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(undo, findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    await openShelf();
+    expect(store.data.worksShelfOrder.first, 'wikisource-1923');
+    expect(tester.getCenter(favorite).dx, lessThan(tester.getCenter(first).dx));
   });
 
   testWidgets('The narrow works shelf reads poems and saves to a first book', (
@@ -1400,6 +1456,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(placement('b'), (row: 2, order: 0, display: ShelfDisplay.cover));
       expect(find.text('책 사이 또는 선반 끝을 눌러 주세요.'), findsNothing);
+      expect(find.text('되돌리기'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      expect(find.text('되돌리기'), findsNothing);
       expect(store.data.activePage!.toJson(), page.toJson());
     },
   );

@@ -23,24 +23,27 @@ Future<void> saveShelfMove(
       !mapEquals(next, resolveShelfPlacements(controller.library))) {
     return;
   }
+  showShelfUndo(context, '책을 옮겼어요', () {
+    if (context.mounted &&
+        ModalRoute.isCurrentOf(context) != false &&
+        !controller.saving &&
+        controller.saveError == null &&
+        mapEquals(next, resolveShelfPlacements(controller.library))) {
+      controller.saveShelfPlacements(previous);
+    }
+  });
+}
+
+void showShelfUndo(BuildContext context, String message, VoidCallback undo) {
   final messenger = ScaffoldMessenger.maybeOf(context);
   messenger?.hideCurrentSnackBar();
   messenger?.showSnackBar(
     SnackBar(
-      content: const Text('책을 옮겼어요'),
+      content: Text(message),
       behavior: SnackBarBehavior.floating,
-      action: SnackBarAction(
-        label: '되돌리기',
-        onPressed: () {
-          if (context.mounted &&
-              ModalRoute.isCurrentOf(context) != false &&
-              !controller.saving &&
-              controller.saveError == null &&
-              mapEquals(next, resolveShelfPlacements(controller.library))) {
-            controller.saveShelfPlacements(previous);
-          }
-        },
-      ),
+      duration: const Duration(seconds: 5),
+      persist: false,
+      action: SnackBarAction(label: '되돌리기', onPressed: undo),
     ),
   );
 }

@@ -13,6 +13,7 @@ import 'book_details.dart';
 import 'browser_motion_stub.dart'
     if (dart.library.js_interop) 'browser_motion_web.dart';
 import 'paper.dart';
+import 'shelf_drag.dart';
 import 'shelf_move.dart';
 
 enum ShelfFilter {
@@ -94,21 +95,17 @@ class Bookshelf extends StatefulWidget {
 }
 
 class _BookshelfState extends State<Bookshelf>
-    with SingleTickerProviderStateMixin {
-  final _stage = GlobalKey();
+    with SingleTickerProviderStateMixin, ShelfDragInteraction<Bookshelf> {
   late final AnimationController _motion;
   _BookPull? _pull;
-  final _bookKeys = <String, GlobalKey>{};
-  final _rowKeys = <int, GlobalKey>{};
   final _internalScroll = ScrollController();
-  List<_ShelfRow> _rows = const [];
-  _ShelfDrag? _drag;
-  _ShelfDrop? _preview;
-  Timer? _edgeScroll;
 
-  ScrollController get _scroll => widget.scrollController ?? _internalScroll;
+  @override
+  ScrollController get shelfDragScroll =>
+      widget.scrollController ?? _internalScroll;
 
-  bool get _canPlace {
+  @override
+  bool get shelfPlacementEnabled {
     final controller = widget.controller;
     return widget.allowPlacement &&
         widget.query.trim().isEmpty &&
@@ -118,68 +115,6 @@ class _BookshelfState extends State<Bookshelf>
         !controller.saving &&
         controller.saveError == null &&
         _pull == null;
-  }
-
-  Rect? _bounds(GlobalKey? key) {
-    final stage = _stage.currentContext?.findRenderObject();
-    final box = key?.currentContext?.findRenderObject();
-    if (stage is! RenderBox ||
-        box is! RenderBox ||
-        !box.hasSize ||
-        !stage.hasSize) {
-      return null;
-    }
-    return box.localToGlobal(Offset.zero, ancestor: stage) & box.size;
-  }
-
-  Offset? _onShelf(Offset position) {
-    final stage = _stage.currentContext?.findRenderObject();
-    if (stage is! RenderBox || !stage.hasSize) return null;
-    final local = stage.globalToLocal(position);
-    return (Offset.zero & stage.size).contains(local) ? local : null;
-  }
-
-  _ShelfDrop? _dropAt(Offset global, String movingId) {
-    final point = _onShelf(global);
-    if (point == null) return null;
-    final placements = resolveShelfPlacements(widget.controller!.library);
-    for (final (index, row) in _rows.indexed) {
-      final area = _bounds(_rowKeys[index]);
-      if (area == null || !area.contains(point)) continue;
-      Rect? closest;
-      String? neighbor;
-      var distance = double.infinity;
-      for (final id in row.items.expand((item) => item.ids)) {
-        final rect = _bounds(_bookKeys[id]);
-        if (rect == null) continue;
-        final nearest = Offset(
-          point.dx.clamp(rect.left, rect.right),
-          point.dy.clamp(rect.top, rect.bottom),
-        );
-        final candidate = (point - nearest).distanceSquared;
-        if (candidate < distance) {
-          distance = candidate;
-          closest = rect;
-          neighbor = id;
-        }
-      }
-      if (closest == null || neighbor == null || neighbor == movingId) {
-        return null;
-      }
-      final after = point.dx >= closest.center.dx;
-      return (
-        destination: _destinationFor(placements, neighbor, after),
-        neighbor: neighbor,
-        after: after,
-        marker: Rect.fromLTWH(
-          after ? closest.right + 1 : closest.left - 4,
-          closest.top + 2,
-          3,
-          closest.height - 4,
-        ),
-      );
-    }
-    return null;
   }
 
   ShelfDestination _destinationFor(
@@ -193,102 +128,19 @@ class _BookshelfState extends State<Bookshelf>
     return (row: row, before: index == ids.length ? null : ids[index]);
   }
 
-  void _startDrag(String id, Widget face, Offset global) {
-    if (!_canPlace || _drag != null) return;
-    final bounds = _bounds(_bookKeys[id]);
-    final point = _onShelf(global);
-    if (bounds == null || point == null || global.dx < 24) return;
-    setState(() => _drag = _ShelfDrag(id, face, bounds, point, global));
-  }
-
-  void _updateDrag(String id, Offset global) {
-    final drag = _drag;
-    if (drag == null || drag.id != id) return;
-    drag.pointer = global;
-    if ((global - drag.start).distance >= 10) drag.moved = true;
-    setState(() => _preview = drag.moved ? _dropAt(global, id) : null);
-    _edgeScroll ??= Timer.periodic(
-      const Duration(milliseconds: 34),
-      (_) => _scrollWhileHolding(),
-    );
-  }
-
-  void _scrollWhileHolding() {
-    final drag = _drag;
-    final stage = _stage.currentContext?.findRenderObject();
-    if (drag == null ||
-        !drag.moved ||
-        stage is! RenderBox ||
-        !_scroll.hasClients) {
-      return;
-    }
-    final point = _onShelf(drag.pointer);
-    if (point == null) return;
-    final dy = point.dy;
-    const edge = 46.0;
-    final delta = dy < edge
-        ? -(edge - dy)
-        : math.max(0.0, dy - (stage.size.height - edge));
-    if (delta == 0) return;
-    final position = _scroll.position;
-    final target = (position.pixels + delta * .24).clamp(
-      position.minScrollExtent,
-      position.maxScrollExtent,
-    );
-    if (target == position.pixels) return;
-    _scroll.jumpTo(target);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _drag == drag) {
-        setState(() => _preview = _dropAt(drag.pointer, drag.id));
-      }
-    });
-  }
-
-  void _clearDrag() {
-    _edgeScroll?.cancel();
-    _edgeScroll = null;
-    _drag = null;
-    _preview = null;
-  }
-
-  void _cancelDrag(String id) {
-    if (_drag?.id == id) setState(_clearDrag);
-  }
-
-  void _finishDrag(String id, Offset global) {
-    final drag = _drag;
-    if (drag == null || drag.id != id) return;
-    final drop = drag.moved ? _dropAt(global, id) : null;
-    setState(_clearDrag);
-    if (drop != null) _place(id, drop.destination);
+  @override
+  void onShelfDrop(String id, ShelfDrop drop) {
+    final placements = resolveShelfPlacements(widget.controller!.library);
+    if (!placements.containsKey(drop.neighbor)) return;
+    _place(id, _destinationFor(placements, drop.neighbor, drop.after));
   }
 
   void _place(String id, ShelfDestination destination) {
-    if (!_canPlace || ModalRoute.isCurrentOf(context) == false) return;
+    if (!shelfPlacementEnabled || ModalRoute.isCurrentOf(context) == false) {
+      return;
+    }
     widget.onPlaced?.call();
     unawaited(saveShelfMove(context, widget.controller!, id, destination));
-  }
-
-  Widget _heldBook(_ShelfDrag drag) {
-    final stage = _stage.currentContext?.findRenderObject();
-    final point = stage is RenderBox
-        ? stage.globalToLocal(drag.pointer)
-        : drag.origin;
-    // Keep the lower part of the insertion marker visible below the hand.
-    final lift = drag.moved ? drag.bounds.bottom - drag.origin.dy + 12 : 9.0;
-    return Positioned.fromRect(
-      rect: drag.bounds.shift(point - drag.origin - Offset(0, lift)),
-      child: IgnorePointer(
-        child: ExcludeSemantics(
-          child: Material(
-            color: Colors.transparent,
-            elevation: 9,
-            borderRadius: BorderRadius.circular(4),
-            child: drag.face,
-          ),
-        ),
-      ),
-    );
   }
 
   @override
@@ -307,7 +159,6 @@ class _BookshelfState extends State<Bookshelf>
     final enablesTicking = TickerMode.valuesOf(context).enabled;
     if (!isCurrent || !enablesTicking) {
       _cancelPull();
-      _clearDrag();
     }
   }
 
@@ -320,7 +171,9 @@ class _BookshelfState extends State<Bookshelf>
   @override
   void didUpdateWidget(Bookshelf oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!_canPlace || oldWidget.controller != widget.controller) _clearDrag();
+    if (!shelfPlacementEnabled || oldWidget.controller != widget.controller) {
+      clearShelfDrag();
+    }
     if (!widget.animateOpening ||
         widget.organizing ||
         oldWidget.query != widget.query ||
@@ -331,7 +184,6 @@ class _BookshelfState extends State<Bookshelf>
 
   @override
   void dispose() {
-    _clearDrag();
     _internalScroll.dispose();
     _motion.dispose();
     super.dispose();
@@ -358,7 +210,7 @@ class _BookshelfState extends State<Bookshelf>
       return;
     }
 
-    final stage = _stage.currentContext?.findRenderObject();
+    final stage = shelfDragStage.currentContext?.findRenderObject();
     final source = tileContext.findRenderObject();
     if (stage is! RenderBox ||
         source is! RenderBox ||
@@ -550,8 +402,13 @@ class _BookshelfState extends State<Bookshelf>
           rows.add((items: row, featured: featured));
         }
 
-        _rows = rows;
-        final canPlace = _canPlace;
+        if (widget.allowPlacement) {
+          shelfDragRows = [
+            for (final row in rows)
+              row.items.expand((item) => item.ids).toList(),
+          ];
+        }
+        final canPlace = shelfPlacementEnabled;
         final choosing = canPlace ? widget.placingBookId : null;
         final first = rows.firstOrNull;
         final firstWidth = first == null
@@ -663,11 +520,8 @@ class _BookshelfState extends State<Bookshelf>
               }
 
               final arrangeTile = canPlace && !featuredCopy;
-              final held = arrangeTile && _drag?.id == id;
-              final preview = _preview;
-              final shift = arrangeTile && preview?.neighbor == id
-                  ? (preview!.after ? -4.0 : 4.0)
-                  : 0.0;
+              final held = arrangeTile && heldShelfBook == id;
+              final shift = arrangeTile ? shelfBookShift(id) : 0.0;
               final face = DecoratedBox(
                 position: DecorationPosition.foreground,
                 decoration: BoxDecoration(
@@ -694,11 +548,9 @@ class _BookshelfState extends State<Bookshelf>
               );
               final choosingHere = choosing != null && arrangeTile;
               final tapEnabled =
-                  _pull == null && _drag == null && choosing == null;
+                  _pull == null && heldShelfBook == null && choosing == null;
               return Semantics(
-                key: arrangeTile
-                    ? _bookKeys.putIfAbsent(id, GlobalKey.new)
-                    : null,
+                key: arrangeTile ? shelfDragBookKey(id) : null,
                 label:
                     '${book.title} ${choosingHere
                         ? '앞에 놓기'
@@ -743,20 +595,7 @@ class _BookshelfState extends State<Bookshelf>
                     borderRadius: BorderRadius.circular(4),
                     onTap: tapEnabled ? onTap : null,
                     child: arrangeTile && choosing == null
-                        ? Listener(
-                            onPointerCancel: (_) => _cancelDrag(id),
-                            child: GestureDetector(
-                              excludeFromSemantics: true,
-                              behavior: HitTestBehavior.opaque,
-                              onLongPressStart: (details) =>
-                                  _startDrag(id, tile, details.globalPosition),
-                              onLongPressMoveUpdate: (details) =>
-                                  _updateDrag(id, details.globalPosition),
-                              onLongPressEnd: (details) =>
-                                  _finishDrag(id, details.globalPosition),
-                              child: face,
-                            ),
-                          )
+                        ? holdShelfBook(id, tile, face)
                         : widget.selecting
                         ? ShelfBookLift(selected: selected, child: face)
                         : face,
@@ -799,7 +638,7 @@ class _BookshelfState extends State<Bookshelf>
             slipShelfCount == 1 && featuredBook != null && slipBesideCover;
         final featuredWidth = math.min(158.0, inside - slipWidth - gap);
         final shelf = Stack(
-          key: _stage,
+          key: shelfDragStage,
           fit: StackFit.expand,
           children: [
             AbsorbPointer(
@@ -807,7 +646,7 @@ class _BookshelfState extends State<Bookshelf>
               child: ListView.builder(
                 key: const ValueKey('bookshelf-scroll'),
                 controller: widget.allowPlacement
-                    ? _scroll
+                    ? shelfDragScroll
                     : widget.scrollController,
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
@@ -865,9 +704,7 @@ class _BookshelfState extends State<Bookshelf>
                   final row = rows[rowIndex];
                   final showSlip = rowIndex == 0 && shareShelf;
                   final board = WalnutShelf(
-                    key: canPlace
-                        ? _rowKeys.putIfAbsent(rowIndex, GlobalKey.new)
-                        : null,
+                    key: canPlace ? shelfDragRowKey(rowIndex) : null,
                     minimumHeight: row.featured ? 0 : bookHeight + 17,
                     inCabinet: widget.selecting,
                     child: Row(
@@ -902,12 +739,19 @@ class _BookshelfState extends State<Bookshelf>
                           behavior: HitTestBehavior.opaque,
                           excludeFromSemantics: true,
                           onTapUp: (details) {
-                            final drop = _dropAt(
+                            final drop = shelfDropAt(
                               details.globalPosition,
                               choosing,
                             );
                             if (drop != null) {
-                              _place(choosing, drop.destination);
+                              _place(
+                                choosing,
+                                _destinationFor(
+                                  placements,
+                                  drop.neighbor,
+                                  drop.after,
+                                ),
+                              );
                             }
                           },
                           child: board,
@@ -916,9 +760,9 @@ class _BookshelfState extends State<Bookshelf>
                     child: SizedBox(width: width, child: content),
                   );
                   return widget.allowPlacement
-                      ? _ShelfDragOrigin(
+                      ? ShelfDragOrigin(
                           holding: row.items.any(
-                            (item) => item.ids.contains(_drag?.id),
+                            (item) => item.ids.contains(heldShelfBook),
                           ),
                           child: shelfRow,
                         )
@@ -926,23 +770,7 @@ class _BookshelfState extends State<Bookshelf>
                 },
               ),
             ),
-            if (_preview case final preview?)
-              Positioned.fromRect(
-                rect: preview.marker,
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    key: const ValueKey('shelf-insertion-marker'),
-                    decoration: BoxDecoration(
-                      color: const Color(0xffffdfa5),
-                      borderRadius: BorderRadius.circular(2),
-                      boxShadow: const [
-                        BoxShadow(color: Color(0xb3ffe7bb), blurRadius: 5),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            if (_drag case final drag?) _heldBook(drag),
+            ...shelfDragLayers,
             if (_pull case final pull?) _liftedBook(pull),
           ],
         );
@@ -964,54 +792,6 @@ class _BookshelfState extends State<Bookshelf>
 typedef _BookPull = ({String id, Rect source, Rect destination, Widget tile});
 
 typedef _ShelfRow = ({List<_ShelfItem> items, bool featured});
-typedef _ShelfDrop = ({
-  ShelfDestination destination,
-  String neighbor,
-  bool after,
-  Rect marker,
-});
-
-// Keep the gesture alive when its original row scrolls off screen.
-class _ShelfDragOrigin extends StatefulWidget {
-  const _ShelfDragOrigin({required this.holding, required this.child});
-
-  final bool holding;
-  final Widget child;
-
-  @override
-  State<_ShelfDragOrigin> createState() => _ShelfDragOriginState();
-}
-
-class _ShelfDragOriginState extends State<_ShelfDragOrigin>
-    with AutomaticKeepAliveClientMixin<_ShelfDragOrigin> {
-  @override
-  bool get wantKeepAlive => widget.holding;
-
-  @override
-  void didUpdateWidget(_ShelfDragOrigin oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.holding != oldWidget.holding) updateKeepAlive();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    super.build(context);
-    return widget.child;
-  }
-}
-
-class _ShelfDrag {
-  _ShelfDrag(this.id, this.face, this.bounds, this.origin, this.start)
-    : pointer = start;
-
-  final String id;
-  final Widget face;
-  final Rect bounds;
-  final Offset origin, start;
-  Offset pointer;
-  bool moved = false;
-}
-
 typedef _ShelfItem = ({List<String> ids, ShelfDisplay display, double width});
 
 class ShelfBookLift extends StatelessWidget {

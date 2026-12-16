@@ -10,15 +10,10 @@ typedef CatalogOrderEntry = ({String key, String title, String author});
 Future<void> showCatalogShelfOrganizer(
   BuildContext context,
   LibraryController controller,
-  List<CatalogOrderEntry> entries, {
-  String? selected,
-}) => Navigator.of(context).push<void>(
+  List<CatalogOrderEntry> entries,
+) => Navigator.of(context).push<void>(
   paperPanelRoute(
-    (_) => _CatalogShelfOrganizer(
-      controller: controller,
-      entries: entries,
-      selected: selected,
-    ),
+    (_) => _CatalogShelfOrganizer(controller: controller, entries: entries),
   ),
 );
 
@@ -26,12 +21,10 @@ class _CatalogShelfOrganizer extends StatefulWidget {
   const _CatalogShelfOrganizer({
     required this.controller,
     required this.entries,
-    required this.selected,
   });
 
   final LibraryController controller;
   final List<CatalogOrderEntry> entries;
-  final String? selected;
 
   @override
   State<_CatalogShelfOrganizer> createState() => _CatalogShelfOrganizerState();
@@ -39,7 +32,7 @@ class _CatalogShelfOrganizer extends StatefulWidget {
 
 class _CatalogShelfOrganizerState extends State<_CatalogShelfOrganizer> {
   late final _entries = [...widget.entries];
-  late String? _selected = widget.selected;
+  String? _selected;
   bool _saving = false, _failed = false;
 
   void _move(int from, int to) {

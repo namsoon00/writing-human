@@ -313,6 +313,9 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   late final _daily = CafeEditorial.daily(moment);
   CafeSentence? retrySentence;
   CafeSentence? _deskSentence;
+  bool _showPreparedDeskSource = false;
+  CafeLineBookmark? get _deskLine =>
+      _showPreparedDeskSource ? null : view.space.home.lineBookmark;
   ({String title, String text, String citation})? get _preparedOriginal {
     final chosen = _deskSentence;
     return chosen == null
@@ -1012,15 +1015,21 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
 
   bool _readingAtCafe = false;
 
-  Future<bool> _saveDeskLine(RegisteredOriginal original, PencilMark? range) =>
-      _saveRoom(
-        home: view.space.home.copy(
-          lineBookmark: range == null
-              ? null
-              : CafeLineBookmark(original, range),
-          clearLineBookmark: range == null,
-        ),
-      );
+  Future<bool> _saveDeskLine(
+    RegisteredOriginal original,
+    PencilMark? range,
+  ) async {
+    final saved = await _saveRoom(
+      home: view.space.home.copy(
+        lineBookmark: range == null ? null : CafeLineBookmark(original, range),
+        clearLineBookmark: range == null,
+      ),
+    );
+    if (saved && mounted) {
+      setState(() => _showPreparedDeskSource = false);
+    }
+    return saved;
+  }
 
   Future<void> _readDeskLine() =>
       _readDeskSource(line: view.space.home.lineBookmark);
@@ -1116,6 +1125,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         if (mounted && chosen != null) {
           setState(() {
             _deskSentence = chosen;
+            _showPreparedDeskSource = true;
             _dailySeat = null;
             calmHint = null;
           });
@@ -1199,11 +1209,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         return true;
       }
       if (view.atWindowDesk && id == 'ritual.window.today') {
-        unawaited(
-          view.space.home.lineBookmark == null
-              ? _readDeskSource()
-              : _readDeskLine(),
-        );
+        unawaited(_deskLine == null ? _readDeskSource() : _readDeskLine());
         return true;
       }
       if (id.endsWith('.today') && widget.onTranscribe != null) {
@@ -2293,6 +2299,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     if (widget.preparedOriginal != oldWidget.preparedOriginal &&
         widget.preparedOriginal?.text != _deskSentence?.text) {
       _deskSentence = null;
+      _showPreparedDeskSource = false;
     }
     if (oldWidget.saveFailed && !widget.saveFailed) {
       error = null;
@@ -2747,6 +2754,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       if (chosen == null || !mounted || roomRoute?.isCurrent != true) return;
       setState(() {
         _deskSentence = chosen!.sentence;
+        _showPreparedDeskSource = true;
         _dailySeat = null;
         calmHint = null;
       });
@@ -3051,7 +3059,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       );
     }
     final compactDesk = view.atWindowDesk && !editing;
-    final line = compactDesk ? view.space.home.lineBookmark : null;
+    final line = compactDesk ? _deskLine : null;
     final size = MediaQuery.sizeOf(context);
     final narrowDeskMenu = size.width < 360;
     final largeDeskLabels = MediaQuery.textScalerOf(context).scale(14) > 18;

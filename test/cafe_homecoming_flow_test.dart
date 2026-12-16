@@ -1188,6 +1188,11 @@ void main() {
                     text: source,
                     citation: citation,
                   ),
+                  onChooseDeskBook: (_) async => const CafeSentence(
+                    'other-source',
+                    '다른 원문',
+                    '이번에 펼친 새 문장.',
+                  ),
                   onWrite: (_, _) async {
                     writingRequests++;
                     return true;
@@ -1274,6 +1279,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(cafe.camera, camera);
     expect(card.hitTestable(), findsOneWidget);
+
+    // An explicit choice from the shelf still opens that source at the desk.
+    await tester.tap(find.byKey(const ValueKey('cafe-desk-open-shelf')));
+    await tester.pumpAndSettle();
+    final prepared = find.byKey(const ValueKey('cafe-read-desk-original'));
+    expect(prepared.hitTestable(), findsOneWidget);
+    await tester.tap(prepared);
+    await tester.pumpAndSettle();
+    expect(find.text('이번에 펼친 새 문장.'), findsOneWidget);
+    expect((await store.load()).home.lineBookmark?.line, line);
     expect(writingRequests, 0);
   });
 

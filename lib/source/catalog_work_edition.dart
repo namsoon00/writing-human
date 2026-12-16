@@ -321,7 +321,7 @@ const _catScenes = [
   (4, 6, 'i-am-a-cat-chapter-five-lamplight'),
   (5, 7, 'i-am-a-cat-chapter-six-panama'),
   (6, 2, 'i-am-a-cat-chapter-seven-bathhouse'),
-  (7, 8, 'i-am-a-cat-chapter-eight-bamboo-fence'),
+  (7, 8, 'i-am-a-cat-chapter-eight-fence-climb'),
 ];
 
 // The chapter and paragraph coordinates refer to the bundled editions above.

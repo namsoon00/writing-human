@@ -607,7 +607,7 @@ void main() {
     expect(eighthChapter.paragraphs, hasLength(183));
     expect(japaneseChapters[7].paragraphs, hasLength(183));
     const bambooFence =
-        'assets/images/i-am-a-cat-chapter-eight-bamboo-fence.webp';
+        'assets/images/i-am-a-cat-chapter-eight-fence-climb.webp';
     expect(eighthChapter.illustrations, {8: bambooFence});
     expect(japaneseChapters[7].illustrations, {8: bambooFence});
     expect((await rootBundle.load(bambooFence)).lengthInBytes, isPositive);

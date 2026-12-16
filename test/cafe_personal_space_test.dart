@@ -37,18 +37,24 @@ void main() {
       addTearDown(c.dispose);
       expect(c.world.validateLayout(), isNull);
       expect(c.world.linkedWorld.validateLayout(), isNull);
-      final previousCup = c.world.objects['desk.window.cup']!.pivot;
+      const cupId = 'desk.window.cup';
+      const cupMove = CafePoint(.02, 0, .03);
+      final previousCup = c.world.objects[cupId]!.pivot;
+      final cupPose = c.space.pose(cupId);
       final group = c.world.objects['desk.window']!.pivot;
       final originalApproach = c.world.targetApproach(CafeTarget.window);
       final next = c.space.copy(
-        poses: const {
-          'desk.window': CafePose(x: .20, z: -.19, turn: math.pi / 36),
-          'desk.window.cup': CafePose(x: -.038, z: .714),
+        poses: {
+          'desk.window': const CafePose(x: .20, z: -.19, turn: math.pi / 36),
+          cupId: cupPose.copy(
+            x: cupPose.x + cupMove.x,
+            z: cupPose.z + cupMove.z,
+          ),
         },
       );
       expect(c.applySpace(next), isNull);
-      final cup = c.world.objects['desk.window.cup']!.pivot;
-      final local = previousCup + const CafePoint(.02, 0, .03) - group;
+      final cup = c.world.objects[cupId]!.pivot;
+      final local = previousCup + cupMove - group;
       final expected =
           group +
           CafePoint(

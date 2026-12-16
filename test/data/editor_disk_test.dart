@@ -98,7 +98,7 @@ void main() {
     await tester.pumpAndSettle();
     final collection = find.byType(CollectionSheet);
     await tester.tap(
-      find.descendant(of: collection, matching: find.text('원문')),
+      find.descendant(of: collection, matching: find.text('담은 원문')),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('original-list-register')));

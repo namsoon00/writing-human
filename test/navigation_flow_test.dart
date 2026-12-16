@@ -110,7 +110,7 @@ void main() {
   Future<void> originalB(WidgetTester tester) async {
     await tester.tap(find.byKey(const ValueKey('open-book-contents')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('원문'));
+    await tester.tap(find.text('담은 원문'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('source-b')));
     await tester.pumpAndSettle();

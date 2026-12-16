@@ -69,7 +69,7 @@ try {
   const initialUrl=await evaluate('location.href');
   await click('책장');
   await click('살펴볼 책',true);
-  await click('원문');
+  await click('담은 원문');
   await click('다른 책의 문장을 읽습니다.',true);
   let snapshot=JSON.parse(await evaluate('navigationSnapshot()'));
   if(snapshot.activePageId!=='pa')throw Error('Browsing changed writing');

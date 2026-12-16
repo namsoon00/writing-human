@@ -332,7 +332,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(options));
       await tester.pumpAndSettle();
-      final browse = find.text('작품 둘러보기');
+      final browse = find.text('작품 둘러보기').hitTestable();
       await tester.ensureVisible(browse);
       await tester.tap(browse);
       await tester.pumpAndSettle();

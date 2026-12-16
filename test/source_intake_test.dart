@@ -3246,7 +3246,7 @@ void main() {
     },
   );
 
-  testWidgets('Two photo taps reread the chosen rows from the same bytes', (
+  testWidgets('Photo taps and both handles reread the chosen area', (
     tester,
   ) async {
     await preparePhotoStorage(tester);
@@ -3268,19 +3268,65 @@ void main() {
     await openRegistration(tester);
     await takePhoto(tester);
     final image = await openDraftPhoto(tester);
+    final mark = find.byType(PhotoRangeMark);
+    Rect region() => tester.widget<PhotoRangeMark>(mark).region;
+    await tester.tap(find.text('직접 범위 고르기'));
+    await tester.pumpAndSettle();
+    final photo = tester.getRect(image);
+    await tester.dragFrom(
+      photo.topLeft + Offset(photo.width * .25, photo.height * .24),
+      Offset(photo.width * .42, photo.height * .35),
+    );
+    await tester.pumpAndSettle();
+    final manual = region();
+    final manualEnd = find.byKey(const ValueKey('photo-range-end'));
+    await tester.dragFrom(
+      tester.getCenter(manualEnd),
+      Offset(photo.width * .10, photo.height * .06),
+    );
+    await tester.pumpAndSettle();
+    expect(region().topLeft, manual.topLeft);
+    expect(region().right, closeTo(manual.right + .10, .0001));
+    expect(region().bottom, closeTo(manual.bottom + .06, .0001));
+    await tester.tap(find.text('줄로 고르기'));
+    await tester.pumpAndSettle();
+
     final rect = tester.getRect(image);
     await tester.tapAt(Offset(rect.center.dx, rect.top + rect.height * .36));
     await tester.pump();
-    expect(
-      tester.widget<PhotoLineMarks>(find.byType(PhotoLineMarks)).lines,
-      hasLength(1),
-    );
+    expect(region().bottom, closeTo(.412, .0001));
     await tester.tapAt(Offset(rect.center.dx, rect.top + rect.height * .52));
     await tester.pump();
-    expect(
-      tester.widget<PhotoLineMarks>(find.byType(PhotoLineMarks)).lines,
-      hasLength(2),
+    expect(region().bottom, closeTo(.572, .0001));
+
+    final upper = find.byKey(const ValueKey('photo-range-start'));
+    final lower = find.byKey(const ValueKey('photo-range-end'));
+    expect(tester.getSize(upper), const Size(48, 48));
+    expect(tester.getSize(lower), const Size(48, 48));
+    final startGrip = tester.getCenter(upper) + const Offset(14, 0);
+    await tester.dragFrom(startGrip, Offset(0, -rect.height * .18));
+    await tester.pumpAndSettle();
+    expect(region().top, closeTo(.108, .0001));
+    expect(region().bottom, closeTo(.572, .0001));
+    await tester.dragFrom(
+      tester.getCenter(lower) + const Offset(-14, 0),
+      Offset(0, -rect.height * .15),
     );
+    await tester.pumpAndSettle();
+    expect(region().top, closeTo(.108, .0001));
+    expect(region().bottom, closeTo(.412, .0001));
+    await tester.dragFrom(
+      tester.getCenter(upper),
+      Offset(0, rect.height * .19),
+    );
+    await tester.pumpAndSettle();
+    expect(region().top, closeTo(.308, .0001));
+    await tester.dragFrom(
+      tester.getCenter(lower),
+      Offset(0, rect.height * .15),
+    );
+    await tester.pumpAndSettle();
+    expect(region().bottom, closeTo(.572, .0001));
     intake.blocks = ['필사할 첫 줄입니다.', '필사할 마지막 줄입니다.'];
     await tester.tap(find.text('고른 줄 다시 읽기'));
     await tester.pumpAndSettle();
@@ -3365,7 +3411,7 @@ void main() {
         ),
       );
       await tester.tap(find.text('원본 사진 열기'));
-      final marks = find.byType(PhotoLineMarks);
+      final marks = find.byType(PhotoRangeMark);
       for (
         var attempt = 0;
         attempt < 35 && marks.evaluate().isEmpty;
@@ -3377,12 +3423,13 @@ void main() {
         await tester.pump(const Duration(milliseconds: 25));
       }
       expect(marks, findsOneWidget);
-      final marker = tester.widget<PhotoLineMarks>(marks);
-      expect(marker.lines, [
-        const Rect.fromLTRB(.12, .17, .44, .27),
-        const Rect.fromLTRB(.58, .17, .89, .27),
-      ]);
-      final painted = find.byKey(const ValueKey('photo-line-marks'));
+      final marker = tester.widget<PhotoRangeMark>(marks);
+      expect(marker.region.left, closeTo(.108, .0001));
+      expect(marker.region.right, closeTo(.902, .0001));
+      expect(marker.region.top, closeTo(.158, .0001));
+      expect(marker.region.bottom, closeTo(.282, .0001));
+      expect(find.byKey(const ValueKey('photo-range-start')), findsNothing);
+      final painted = find.byKey(const ValueKey('photo-range-mark'));
       final image = find.descendant(
         of: find.byKey(const ValueKey('saved-original-photo')),
         matching: find.byWidgetPredicate(

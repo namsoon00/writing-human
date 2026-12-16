@@ -9,6 +9,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 
 import '../source/photo_text_layout.dart';
+import 'photo_handle_drag.dart';
 
 enum _PhotoEndpoint { start, end }
 
@@ -172,8 +173,8 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
 
   static Offset _handleCenter(Rect character, _PhotoEndpoint endpoint) =>
       endpoint == _PhotoEndpoint.start
-      ? Offset(character.left + 2, character.top - 3)
-      : Offset(character.right - 2, character.bottom + 3);
+      ? Offset(character.left + 2, character.top - 8)
+      : Offset(character.right - 2, character.bottom + 8);
 
   Rect? _endpointBox(TextRange range, _PhotoEndpoint endpoint) {
     final text = _paragraph();
@@ -212,15 +213,15 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
       if (box == null) continue;
       // Keep the grip near the mark and let the neighboring glyphs be tapped.
       if (endpoint == _PhotoEndpoint.start
-          ? point.dy > box.top + 2
-          : point.dy < box.bottom - 2) {
+          ? point.dy > box.top + 4
+          : point.dy < box.bottom - 4) {
         continue;
       }
       final center = _handleCenter(box, endpoint);
       if (!Rect.fromCenter(
         center: center,
-        width: 44,
-        height: 44,
+        width: 48,
+        height: 48,
       ).contains(point)) {
         continue;
       }
@@ -427,9 +428,9 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
     excludeFromSemantics: true,
     gestures: {
       if (widget.onSelected != null) ...{
-        _PhotoHandleDragRecognizer:
-            GestureRecognizerFactoryWithHandlers<_PhotoHandleDragRecognizer>(
-              _PhotoHandleDragRecognizer.new,
+        PhotoHandleDragRecognizer:
+            GestureRecognizerFactoryWithHandlers<PhotoHandleDragRecognizer>(
+              PhotoHandleDragRecognizer.new,
               (recognizer) {
                 recognizer.acceptsPointer = (point) => _handleAt(point) != null;
                 recognizer.onStart = _beginHandle;
@@ -528,72 +529,6 @@ class _PhotoExcerptPaperState extends State<PhotoExcerptPaper> {
   );
 }
 
-/// A touch that begins on a grip owns that pointer before the page can scroll.
-class _PhotoHandleDragRecognizer extends OneSequenceGestureRecognizer {
-  _PhotoHandleDragRecognizer()
-    : super(allowedButtonsFilter: (buttons) => buttons == kPrimaryButton);
-
-  bool Function(Offset point)? acceptsPointer;
-  ValueChanged<Offset>? onStart;
-  ValueChanged<Offset>? onUpdate;
-  ValueChanged<Offset>? onEnd;
-  VoidCallback? onCancel;
-
-  PointerDownEvent? _down;
-  bool _accepted = false;
-
-  @override
-  String get debugDescription => 'photo selection handle';
-
-  @override
-  bool isPointerAllowed(PointerDownEvent event) =>
-      _down == null &&
-      acceptsPointer?.call(event.position) == true &&
-      super.isPointerAllowed(event);
-
-  @override
-  void handleNonAllowedPointer(PointerDownEvent event) {}
-
-  @override
-  void addAllowedPointer(PointerDownEvent event) {
-    _down = event;
-    super.addAllowedPointer(event);
-    resolve(GestureDisposition.accepted);
-  }
-
-  @override
-  void acceptGesture(int pointer) {
-    if (_down case final event? when event.pointer == pointer) {
-      _accepted = true;
-      onStart?.call(event.position);
-    }
-  }
-
-  @override
-  void rejectGesture(int pointer) => stopTrackingPointer(pointer);
-
-  @override
-  void handleEvent(PointerEvent event) {
-    if (_accepted) {
-      switch (event) {
-        case PointerMoveEvent():
-          onUpdate?.call(event.position);
-        case PointerUpEvent():
-          onEnd?.call(event.position);
-        case PointerCancelEvent():
-          onCancel?.call();
-      }
-    }
-    stopTrackingIfPointerNoLongerDown(event);
-  }
-
-  @override
-  void didStopTrackingLastPointer(int pointer) {
-    _down = null;
-    _accepted = false;
-  }
-}
-
 class _PhotoExcerptHandles extends CustomPainter {
   _PhotoExcerptHandles(
     this.range,
@@ -621,7 +556,8 @@ class _PhotoExcerptHandles extends CustomPainter {
       final isStart = endpoint == _PhotoEndpoint.start;
       final tip = _PhotoExcerptPaperState._handleCenter(box, endpoint);
       canvas.drawLine(tip, Offset(tip.dx, tip.dy + (isStart ? 10 : -10)), mark);
-      canvas.drawCircle(tip, 3.6, mark);
+      canvas.drawCircle(tip, 6.5, Paint()..color = const Color(0xfffaf3e7));
+      canvas.drawCircle(tip, 5.25, mark);
     }
   }
 

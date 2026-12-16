@@ -28,8 +28,10 @@ Future<void> showOriginalPhoto(
                 writingRange.start < line.range.end))
           line.bounds,
   ];
-  final selectedBounds = region == null && markedLines.isEmpty
-      ? original?.photoRegion
+  final selectedBounds = region == null
+      ? (writingRange == null ? original?.photoRegion : null) ??
+            photoExcerptRegion(markedLines) ??
+            (markedLines.isEmpty ? original?.photoRegion : null)
       : null;
   final route = paperPanelRoute<void>(
     (_) => PaperPanel(
@@ -55,7 +57,6 @@ Future<void> showOriginalPhoto(
               child: OriginalPhoto(
                 id: id,
                 region: region,
-                markedLines: markedLines,
                 markedRegion: selectedBounds == null
                     ? null
                     : Rect.fromLTRB(
@@ -84,7 +85,6 @@ class OriginalPhoto extends StatefulWidget {
     this.fitWidth = false,
     this.compact = false,
     this.thumbnailSize,
-    this.markedLines = const [],
     this.markedRegion,
   });
 
@@ -92,7 +92,6 @@ class OriginalPhoto extends StatefulWidget {
   final List<double>? region;
   final bool fitWidth, compact;
   final Size? thumbnailSize;
-  final List<Rect> markedLines;
   final Rect? markedRegion;
 
   @override
@@ -182,19 +181,14 @@ class _OriginalPhotoState extends State<OriginalPhoto> {
                 semanticLabel: '사진을 표시할 수 없어요.',
               ),
       );
-      if (widget.markedLines.isNotEmpty || widget.markedRegion != null) {
+      if (widget.markedRegion case final markedRegion?) {
         // With loose constraints the image sets the aspect ratio of this
         // stack. Its overlay shares the same viewport and zoom transform.
         return Center(
           child: Stack(
             children: [
               photo,
-              Positioned.fill(
-                child: PhotoLineMarks(
-                  lines: widget.markedLines,
-                  region: widget.markedRegion,
-                ),
-              ),
+              Positioned.fill(child: PhotoRangeMark(region: markedRegion)),
             ],
           ),
         );
@@ -206,60 +200,45 @@ class _OriginalPhotoState extends State<OriginalPhoto> {
   );
 }
 
-/// Draws over the displayed image, using coordinates relative to its bounds.
-class PhotoLineMarks extends StatelessWidget {
-  const PhotoLineMarks({super.key, required this.lines, this.region});
+/// Shows a selection in normalized coordinates on the displayed photo.
+class PhotoRangeMark extends StatelessWidget {
+  const PhotoRangeMark({super.key, required this.region});
 
-  final List<Rect> lines;
-  final Rect? region;
+  final Rect region;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
     child: CustomPaint(
-      key: const ValueKey('photo-line-marks'),
-      painter: _PhotoLinePainter(lines, region),
+      key: const ValueKey('photo-range-mark'),
+      painter: _PhotoRangePainter(region),
     ),
   );
 }
 
-class _PhotoLinePainter extends CustomPainter {
-  const _PhotoLinePainter(this.lines, this.region);
+class _PhotoRangePainter extends CustomPainter {
+  const _PhotoRangePainter(this.region);
 
-  final List<Rect> lines;
-  final Rect? region;
+  final Rect region;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final ink = Paint()
-      ..color = const Color(0xb55d381e)
-      ..strokeWidth = 1.65
-      ..strokeCap = StrokeCap.round;
-    canvas.save();
-    canvas.clipRect(Offset.zero & size);
-    for (final row in lines) {
-      final bottom = (row.bottom * size.height + 1).clamp(0.0, size.height);
-      canvas.drawLine(
-        Offset(row.left * size.width, bottom),
-        Offset(row.right * size.width, bottom),
-        ink,
-      );
-    }
-    if (region case final box?) {
-      ink.style = PaintingStyle.stroke;
-      canvas.drawRect(
-        Rect.fromLTRB(
-          box.left * size.width,
-          box.top * size.height,
-          box.right * size.width,
-          box.bottom * size.height,
-        ),
-        ink,
-      );
-    }
-    canvas.restore();
+    final box = Rect.fromLTRB(
+      region.left * size.width,
+      region.top * size.height,
+      region.right * size.width,
+      region.bottom * size.height,
+    );
+    canvas.drawRect(box, Paint()..color = const Color(0x35c48732));
+    canvas.drawRect(
+      box.deflate(.6),
+      Paint()
+        ..color = const Color(0xc470472f)
+        ..strokeWidth = 1.2
+        ..style = PaintingStyle.stroke,
+    );
   }
 
   @override
-  bool shouldRepaint(_PhotoLinePainter oldDelegate) =>
-      oldDelegate.region != region || !listEquals(oldDelegate.lines, lines);
+  bool shouldRepaint(_PhotoRangePainter oldDelegate) =>
+      oldDelegate.region != region;
 }

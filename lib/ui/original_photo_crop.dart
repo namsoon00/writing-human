@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../source/photo_lines.dart';
 import '../source/source_scan.dart';
 import 'original_photo.dart';
+import 'photo_handle_drag.dart';
 import 'paper_panel.dart';
 
 Future<List<double>?> chooseOriginalPhotoRegion(
@@ -56,15 +57,14 @@ class _OriginalPhotoCropState extends State<_OriginalPhotoCrop> {
       widget.current ?? photoExcerptRegion(widget.markedLines);
   late List<Rect> _marks = widget.markedLines;
   int? _firstLine;
-  Offset? _start;
+  Offset? _start, _dragCorner, _lastHandlePoint;
 
   Offset _point(Offset offset, Size size) => Offset(
     (offset.dx / size.width).clamp(0, 1),
     (offset.dy / size.height).clamp(0, 1),
   );
 
-  void _chooseLine(Offset point, Size size) {
-    final normalized = _point(point, size);
+  int? _nearestLine(Offset normalized, Size size, {double limit = 16}) {
     int? nearest;
     var distance = double.infinity;
     for (final (index, row) in widget.lines.indexed) {
@@ -80,17 +80,194 @@ class _OriginalPhotoCropState extends State<_OriginalPhotoCrop> {
         distance = squared;
       }
     }
-    if (nearest == null || distance > 16 * 16) return;
+    return distance <= limit * limit ? nearest : null;
+  }
+
+  void _chooseLine(Offset point, Size size) {
+    final nearest = _nearestLine(_point(point, size), size);
+    if (nearest == null) return;
     final first = _firstLine ??= nearest;
-    final (start, end) = first <= nearest ? (first, nearest) : (nearest, first);
+    _selectLines(
+      first <= nearest ? first : nearest,
+      first >= nearest ? first : nearest,
+    );
+  }
+
+  void _selectLines(int start, int end) {
+    if (_marks.length == end - start + 1 &&
+        _marks.first == widget.lines[start] &&
+        _marks.last == widget.lines[end]) {
+      return;
+    }
     setState(() {
       _marks = widget.lines.sublist(start, end + 1);
       _region = photoExcerptRegion(_marks);
     });
   }
 
+  void _moveLineHandle(bool start, int index) {
+    final first = widget.lines.indexOf(_marks.first);
+    final last = widget.lines.lastIndexOf(_marks.last);
+    if (first < 0 || last < first) return;
+    _firstLine = null;
+    if (start) {
+      _selectLines(index.clamp(0, last), last);
+    } else {
+      _selectLines(first, index.clamp(first, widget.lines.length - 1));
+    }
+  }
+
+  void _updateHandle(bool start, Offset delta, Size size, Rect region) {
+    final current = _dragCorner;
+    if (current == null) return;
+    final corner = Offset(
+      (current.dx + delta.dx / size.width).clamp(0, 1),
+      (current.dy + delta.dy / size.height).clamp(0, 1),
+    );
+    _dragCorner = corner;
+    if (_choosingLines) {
+      final index = _nearestLine(corner, size, limit: double.infinity);
+      if (index != null) _moveLineHandle(start, index);
+      return;
+    }
+    const minimum = .02;
+    final next = start
+        ? Rect.fromLTRB(
+            corner.dx.clamp(0.0, region.right - minimum),
+            corner.dy.clamp(0.0, region.bottom - minimum),
+            region.right,
+            region.bottom,
+          )
+        : Rect.fromLTRB(
+            region.left,
+            region.top,
+            corner.dx.clamp(region.left + minimum, 1.0),
+            corner.dy.clamp(region.top + minimum, 1.0),
+          );
+    setState(() => _region = [next.left, next.top, next.right, next.bottom]);
+  }
+
+  Widget _rangeHandle(
+    BuildContext photoContext,
+    bool start,
+    Rect region,
+    Size size,
+  ) {
+    final corner = start ? region.topLeft : region.bottomRight;
+    final horizontal = start ? -1 : 1;
+    const handleRadius = 8.0;
+    final center = Offset(
+      (corner.dx * size.width + 5 * horizontal).clamp(0.0, size.width),
+      (corner.dy * size.height + 5 * horizontal).clamp(0.0, size.height),
+    );
+    const width = 48.0, height = 48.0;
+    final left = (center.dx - width / 2).clamp(0.0, size.width - width);
+    final top = (center.dy - height / 2).clamp(0.0, size.height - height);
+    final index = !_choosingLines
+        ? null
+        : start
+        ? widget.lines.indexOf(_marks.first)
+        : widget.lines.lastIndexOf(_marks.last);
+    final canIncrease =
+        index != null &&
+        index <
+            (start
+                ? widget.lines.lastIndexOf(_marks.last)
+                : widget.lines.length - 1);
+    final canDecrease =
+        index != null &&
+        index > (start ? 0 : widget.lines.indexOf(_marks.first));
+    return Positioned(
+      key: ValueKey(start ? 'photo-range-start' : 'photo-range-end'),
+      left: left,
+      top: top,
+      width: width,
+      height: height,
+      child: Semantics(
+        label: start ? '사진 범위 시작' : '사진 범위 끝',
+        value: index == null ? null : '${index + 1}번째 줄',
+        increasedValue: canIncrease ? '${index + 2}번째 줄' : null,
+        decreasedValue: canDecrease ? '$index번째 줄' : null,
+        onIncrease: canIncrease
+            ? () => _moveLineHandle(start, index + 1)
+            : null,
+        onDecrease: canDecrease
+            ? () => _moveLineHandle(start, index - 1)
+            : null,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.grab,
+          child: RawGestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            gestures: {
+              PhotoHandleDragRecognizer:
+                  GestureRecognizerFactoryWithHandlers<
+                    PhotoHandleDragRecognizer
+                  >(PhotoHandleDragRecognizer.new, (recognizer) {
+                    recognizer.acceptsPointer = (_) => _dragCorner == null;
+                    recognizer.onStart = (point) {
+                      final photo =
+                          photoContext.findRenderObject()! as RenderBox;
+                      _lastHandlePoint = photo.globalToLocal(point);
+                      _dragCorner = corner;
+                    };
+                    recognizer.onUpdate = (point) {
+                      final previous = _lastHandlePoint;
+                      if (previous == null) return;
+                      final photo =
+                          photoContext.findRenderObject()! as RenderBox;
+                      final local = photo.globalToLocal(point);
+                      _lastHandlePoint = local;
+                      _updateHandle(start, local - previous, size, region);
+                    };
+                    recognizer.onEnd = (_) => _finishHandle();
+                    recognizer.onCancel = _finishHandle;
+                  }),
+            },
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  left:
+                      center.dx.clamp(handleRadius, size.width - handleRadius) -
+                      left -
+                      handleRadius,
+                  top:
+                      center.dy.clamp(
+                        handleRadius,
+                        size.height - handleRadius,
+                      ) -
+                      top -
+                      handleRadius,
+                  child: Container(
+                    width: handleRadius * 2,
+                    height: handleRadius * 2,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: const Color(0xff70472f),
+                      border: Border.all(
+                        color: const Color(0xfffaf3e7),
+                        width: 2,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _finishHandle() {
+    _lastHandlePoint = null;
+    _dragCorner = null;
+  }
+
   void _reset() {
     _firstLine = null;
+    _finishHandle();
     _marks = const [];
     _region = null;
   }
@@ -101,7 +278,10 @@ class _OriginalPhotoCropState extends State<_OriginalPhotoCrop> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final size = constraints.biggest;
-          final region = _region;
+          final bounds = _region;
+          final region = bounds == null
+              ? null
+              : Rect.fromLTRB(bounds[0], bounds[1], bounds[2], bounds[3]);
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTapUp: _choosingLines
@@ -133,26 +313,17 @@ class _OriginalPhotoCropState extends State<_OriginalPhotoCrop> {
                   fit: BoxFit.fill,
                   semanticLabel: '인식한 책 사진',
                 ),
-                if (_choosingLines && _marks.isNotEmpty)
-                  PhotoLineMarks(lines: _marks),
-                if (!_choosingLines && region != null)
-                  Positioned.fromRect(
-                    rect: Rect.fromLTRB(
-                      region[0] * size.width,
-                      region[1] * size.height,
-                      region[2] * size.width,
-                      region[3] * size.height,
-                    ),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          color: const Color(0xff70472f),
-                          width: 2,
-                        ),
-                        color: const Color(0x26c48732),
-                      ),
-                    ),
-                  ),
+                if (region != null) ...[
+                  PhotoRangeMark(region: region),
+                  if ((_choosingLines && _marks.isNotEmpty ||
+                          !_choosingLines &&
+                              region.width >= .02 &&
+                              region.height >= .02) &&
+                      size.shortestSide >= 48) ...[
+                    _rangeHandle(context, true, region, size),
+                    _rangeHandle(context, false, region, size),
+                  ],
+                ],
               ],
             ),
           );
@@ -191,8 +362,8 @@ class _OriginalPhotoCropState extends State<_OriginalPhotoCrop> {
               alignment: Alignment.centerLeft,
               child: Text(
                 _choosingLines
-                    ? '다시 읽을 첫 줄과 마지막 줄을 눌러 주세요.'
-                    : '원하는 범위를 대각선으로 그려 주세요.',
+                    ? '첫 줄과 마지막 줄을 누르거나 손잡이를 움직여 보세요.'
+                    : '대각선으로 영역을 그리고 양끝을 움직여 보세요.',
               ),
             ),
           ),

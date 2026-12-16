@@ -124,6 +124,7 @@ class _CafeSceneState extends State<CafeScene>
   final _stick = ValueNotifier<({Offset origin, Offset offset})?>(null);
   Offset _axis = Offset.zero;
   bool? _leftLooks;
+  bool _heldWithoutAction = false;
   bool get _canSteer {
     final c = widget.controller;
     return widget.interactive &&
@@ -2013,13 +2014,16 @@ class _CafeSceneState extends State<CafeScene>
                           (tap) {
                             tap
                               ..canStart = () {
+                                _heldWithoutAction = false;
                                 return _acceptSceneTap;
                               }
                               ..onTapDown = (_) {
                                 focus.requestFocus();
                               }
                               ..onTapUp = (details) {
-                                if (!_acceptSceneTap) return;
+                                if (_heldWithoutAction || !_acceptSceneTap) {
+                                  return;
+                                }
                                 _stopKeys();
                                 if (c.using) return;
                                 final hit = CafeRenderer.pick(
@@ -2103,18 +2107,25 @@ class _CafeSceneState extends State<CafeScene>
                           _CafeSceneLongPress
                         >(_CafeSceneLongPress.new, (press) {
                           press.canStart = () => _acceptSceneTap;
-                          press.onLongPressStart = (details) {
-                            if (!_acceptSceneTap) return;
-                            final hit = CafeRenderer.pick(
-                              details.localPosition,
-                              camera,
-                              size,
-                              c.world,
-                              use: c.useFrame,
-                              useCamera: useCamera,
-                            );
-                            if (hit?.objectId != null) {
-                              widget.onObjectSelected?.call(hit!.objectId!);
+                          press.objectAt = (position) {
+                            final id =
+                                _acceptSceneTap &&
+                                    widget.onObjectSelected != null
+                                ? CafeRenderer.pick(
+                                    position,
+                                    camera,
+                                    size,
+                                    c.world,
+                                    use: c.useFrame,
+                                    useCamera: useCamera,
+                                  )?.objectId
+                                : null;
+                            _heldWithoutAction = id == null;
+                            return id;
+                          };
+                          press.onLongPressStart = (_) {
+                            if (_acceptSceneTap && press.object != null) {
+                              widget.onObjectSelected?.call(press.object!);
                             }
                           };
                         }),
@@ -2337,7 +2348,22 @@ class _CafeSceneTap extends TapGestureRecognizer with _CafeSelectionGate {
 }
 
 class _CafeSceneLongPress extends LongPressGestureRecognizer
-    with _CafeSelectionGate {}
+    with _CafeSelectionGate {
+  late String? Function(Offset) objectAt;
+  String? object;
+
+  @override
+  void didExceedDeadline() {
+    // A slow drag may still be below the pan threshold. Only take the
+    // gesture away from steering and looking if a real object was held.
+    object = objectAt(initialPosition!.local);
+    if (object == null) {
+      resolve(GestureDisposition.rejected);
+      return;
+    }
+    super.didExceedDeadline();
+  }
+}
 
 mixin _CafeSelectionGate on OneSequenceGestureRecognizer {
   bool Function()? canStart;

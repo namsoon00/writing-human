@@ -232,6 +232,98 @@ void main() {
     expect(c.viewCamera.yaw, closeTo(looked, 1e-8));
   });
 
+  testWidgets('A slow start on open ground can still steer and look', (
+    tester,
+  ) async {
+    final c = CafeViewController();
+    addTearDown(c.dispose);
+    c.updateCamera(const CafeCamera(position: CafePoint(-.9, 1.62, 0)));
+    c.world.faces.clear();
+    c.world.plants.clear();
+    c.world.obstacles.clear();
+    final selected = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CafeScene(
+          controller: c,
+          hardwareRendering: false,
+          onObjectSelected: selected.add,
+        ),
+      ),
+    );
+    final start = c.camera.position;
+    final left = await tester.startGesture(const Offset(120, 500));
+    await left.moveBy(const Offset(0, -5));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(c.camera.position, start);
+    await left.moveBy(const Offset(0, -30));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 70));
+    expect(ring, findsOneWidget);
+    expect(c.camera.position.z, lessThan(start.z));
+    await left.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 650));
+    final stopped = c.camera.position;
+    final yaw = c.viewCamera.yaw;
+    final right = await tester.startGesture(const Offset(600, 320));
+    await tester.pump(const Duration(milliseconds: 650));
+    await right.moveBy(const Offset(-50, 0));
+    await tester.pump();
+    await right.up();
+    expect(c.viewCamera.yaw, greaterThan(yaw + .20));
+    expect(c.camera.position, stopped);
+    expect(selected, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('A hold selects an object once and never becomes a tap', (
+    tester,
+  ) async {
+    final c = CafeViewController();
+    addTearDown(c.dispose);
+    c.world.faces.clear();
+    c.world.plants.clear();
+    c.world.obstacles.clear();
+    c.updateCamera(const CafeCamera(position: CafePoint(-.9, 1.62, 0)));
+    const aim = Offset(560, 300);
+    final view = c.viewCamera;
+    final center =
+        view.position + CafeRenderer.ray(aim, view, const Size(800, 600)) * 3;
+    final u = view.up * .25, r = view.right * .25;
+    c.world.faces.add(
+      CafeFace(
+        [center - u - r, center - u + r, center + u + r, center + u - r],
+        const Color(0xff886644),
+        objectId: 'lamp',
+        doubleSided: true,
+      ),
+    );
+    final selected = <String>[], actions = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CafeScene(
+          controller: c,
+          hardwareRendering: false,
+          onObjectSelected: selected.add,
+          onItemActivated: (id) {
+            actions.add(id);
+            return true;
+          },
+        ),
+      ),
+    );
+    await tester.longPressAt(aim);
+    await tester.pump();
+    expect(selected, ['lamp']);
+    expect(actions, isEmpty);
+    await tester.tapAt(aim);
+    await tester.pump();
+    expect(actions, ['lamp']);
+    expect(selected, ['lamp']);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('A long swipe keeps the next turn within thumb reach', (
     tester,
   ) async {

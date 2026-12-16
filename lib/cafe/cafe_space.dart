@@ -148,8 +148,13 @@ class CafeSpace {
   CafePose pose(String id) =>
       poses[id] ??
       switch (id) {
-        'desk.window.vase' => const CafePose(x: -.033, z: -.161),
-        'desk.window.cup' => const CafePose(x: -.058, z: .684),
+        'desk.window.vase' => const CafePose(x: -.380, z: -.535),
+        CafeDeskTea.cupId => const CafePose(x: -.150, z: .657),
+        CafeDeskTea.kettleId => const CafePose(x: .230, z: .008),
+        CafeDeskTea.potId => const CafePose(x: -.045, z: -.255),
+        'ritual.window.today' => CafePose(
+          z: home.lineBookmark == null ? -.027 : -.077,
+        ),
         'desk.window.pen' => const CafePose(x: -.05, z: -.635, turn: -.10),
         _ => const CafePose(),
       };

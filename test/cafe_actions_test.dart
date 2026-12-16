@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
+import 'package:writing_human/cafe/cafe_home.dart';
+import 'package:writing_human/data/model.dart';
 import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_space.dart';
 import 'package:writing_human/cafe/cafe_tea.dart';
@@ -270,7 +272,27 @@ void main() {
     addTearDown(controller.dispose);
     final world = controller.world;
     final camera = controller.viewCamera;
+    final kettle = world.objects[CafeDeskTea.kettleId]!;
+    final cup = world.objects[CafeDeskTea.cupId]!;
+    final vase = world.objects['desk.window.vase']!;
+    expect(world.validateLayout(), isNull);
+    const marked = CafeSpace(
+      home: CafeHome(
+        lineBookmark: CafeLineBookmark(
+          RegisteredOriginal('tea-line', '한 줄을 남겨요.'),
+          PencilMark(0, 3),
+        ),
+      ),
+    );
+    expect(CafeWorld(space: marked).validateLayout(), isNull);
+    expect((kettle.pivot - cup.pivot).length, lessThan(.21));
+    expect(kettle.footprint!.overlaps(cup.footprint!), isFalse);
+    expect(kettle.footprint!.overlaps(vase.footprint!), isFalse);
     for (final viewport in [const Size(320, 690), const Size(390, 844)]) {
+      Offset project(CafeObject object) =>
+          CafeRenderer.project(object.pivot, camera, viewport)!;
+      expect(project(kettle).dx, lessThan(project(cup).dx));
+      expect((project(kettle).dx - project(vase).dx).abs(), greaterThan(110));
       for (final id in [
         CafeDeskTea.kettleId,
         CafeDeskTea.potId,
@@ -291,6 +313,40 @@ void main() {
         expect(visible, isTrue, reason: '$id should be usable in $viewport');
       }
     }
+  });
+
+  test('Steeping changes the water and leaves without rebuilding the room', () {
+    final now = DateTime(2026, 12, 16, 10);
+    final tea = const CafeDeskTea().withLeaves(CafeTea.hojicha).addWater(now);
+    final world = CafeWorld(space: CafeSpace(deskTea: tea));
+    final revision = world.faces.revision;
+    final camera = CafeCamera.seated(CafeSeat.window);
+    List<CafeFace> sample(double p) => world
+        .presentedObjectFaces(
+          camera,
+          CafeUseFrame(
+            CafeDeskTea.potId,
+            CafeUseKind.watchInfusion,
+            progress: p,
+          ),
+        )
+        .toList();
+
+    final begin = sample(0), finish = sample(1);
+    CafeFace water(List<CafeFace> faces) =>
+        faces.firstWhere((face) => face.part == 'infusion');
+    expect(water(begin).color, isNot(water(finish).color));
+    expect(water(finish).color, CafeTea.hojicha.color);
+    expect(water(begin).points, water(finish).points);
+    expect(sample(.25).where((face) => face.part == 'tea-steam'), hasLength(2));
+    expect(tea.infusionProgress(now), 0);
+    expect(
+      tea.infusionProgress(now.add(const Duration(seconds: 3))),
+      closeTo(3 / 7, 1e-8),
+    );
+    expect(tea.infusionProgress(tea.readyAt!), 1);
+    expect(world.faces.revision, revision);
+    expect(world.space.deskTea.remaining, CafeDeskTea.potCapacity);
   });
 
   test(

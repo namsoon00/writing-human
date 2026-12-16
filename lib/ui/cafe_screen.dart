@@ -1507,24 +1507,31 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     final tea = view.space.deskTea;
     final now = DateTime.now();
     final amount = view.space.amount(CafeDeskTea.cupId, fallback: 0);
-    if (view.using || !_deskReady || dialogOpen || view.heldId != null) {
+    if (!_deskReady || dialogOpen || view.heldId != null) {
       return const SizedBox.shrink();
     }
-    if (tea.steeping(now)) {
+    final stage = switch (view.useFrame?.kind) {
+      CafeUseKind.addTeaLeaves => '찻잎 담는 중',
+      CafeUseKind.fillTeapot => '다관에 물 붓는 중',
+      CafeUseKind.pourDeskTea => '잔에 차 따르는 중',
+      _ => tea.steeping(now) ? '차 우리는 중' : null,
+    };
+    if (stage != null) {
       return IgnorePointer(
         child: Semantics(
           liveRegion: true,
           child: Card(
             color: _seatMenuPaper,
             margin: EdgeInsets.zero,
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              child: Text('차 우리는 중', style: TextStyle(fontSize: 13)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              child: Text(stage, style: const TextStyle(fontSize: 13)),
             ),
           ),
         ),
       );
     }
+    if (view.using) return const SizedBox.shrink();
     final (label, id) = switch ((
       amount > 0,
       tea.canPour(now),
@@ -2833,18 +2840,16 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       }
     }
     if (tea == null || !mounted || roomRoute?.isCurrent != true) return;
-    if (!fromShelf) {
+    final atDesk =
+        !fromShelf || await _goToSeat(CafeSeat.window, viaWalkways: true);
+    if (!mounted || roomRoute?.isCurrent != true) return;
+    if (atDesk) {
       if (!await _gesture(CafeDeskTea.potId, CafeUseKind.addTeaLeaves)) return;
       view.inspect(null);
     }
-    if (!await _storeUse(
+    await _storeUse(
       view.space.copy(deskTea: view.space.deskTea.withLeaves(tea)),
-    )) {
-      return;
-    }
-    if (fromShelf && mounted && roomRoute?.isCurrent == true) {
-      await _goToSeat(CafeSeat.window, viaWalkways: true);
-    }
+    );
   }
 
   Future<void> _recommendations({

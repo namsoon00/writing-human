@@ -9,6 +9,7 @@ enum CafeUseKind {
   refill,
   addTeaLeaves,
   fillTeapot,
+  watchInfusion,
   pourDeskTea,
   sipDeskTea,
   open,
@@ -232,6 +233,10 @@ extension CafeUseGeometry on CafeWorld {
     if (obj == null) return;
     if (obj.type == CafeItemType.stoneStack) {
       yield* _presentStoneStack(use, obj);
+      return;
+    }
+    if (use.kind == CafeUseKind.watchInfusion) {
+      yield* _presentInfusion(use, obj.pivot);
       return;
     }
     if (use.kind == CafeUseKind.addTeaLeaves) {

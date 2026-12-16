@@ -200,6 +200,15 @@ class CafeDeskTea {
   final int remaining;
 
   bool steeping(DateTime now) => readyAt?.isAfter(now) ?? false;
+
+  double infusionProgress(DateTime now) {
+    final seconds = leaves?.cafeSeconds;
+    final ready = readyAt;
+    if (seconds == null || ready == null) return 1;
+    final remainingMs = ready.difference(now).inMilliseconds;
+    return (1 - remainingMs / (seconds * 1000)).clamp(0.0, 1.0);
+  }
+
   bool canAddWater(DateTime now) =>
       leaves != null && remaining == 0 && !steeping(now);
   bool canPour(DateTime now) => remaining > 0 && !steeping(now);

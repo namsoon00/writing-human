@@ -24,6 +24,7 @@ import '../cafe/cafe_gpu_stub.dart'
 import '../cafe/cafe_view_controller.dart';
 import '../cafe/cafe_visit.dart';
 import '../cafe/cafe_world.dart';
+import '../cafe/cafe_tea.dart';
 import '../cafe/cafe_walk.dart';
 import '../cafe/cafe_body.dart';
 import 'cafe_desk_edge.dart';
@@ -400,6 +401,54 @@ class _CafeSceneState extends State<CafeScene>
     widget.controller.updateSeason(CafeSeason.at(now));
   }
 
+  CafeUseFrame? _visibleInfusion(CafeViewController controller, bool preview) {
+    if (!controller.atWindowDesk ||
+        preview ||
+        widget.editing ||
+        !widget.interactive ||
+        MediaQuery.disableAnimationsOf(context)) {
+      return null;
+    }
+    final tea = controller.space.deskTea;
+    final now = widget.clock();
+    return tea.steeping(now)
+        ? CafeUseFrame(
+            CafeDeskTea.potId,
+            CafeUseKind.watchInfusion,
+            progress: tea.infusionProgress(now),
+          )
+        : null;
+  }
+
+  CafeCamera _teaView(CafeViewController controller, CafeCamera normal) {
+    final use = controller.useFrame;
+    if (!controller.atWindowDesk || use == null) return normal;
+    final destination = switch (use.kind) {
+      CafeUseKind.addTeaLeaves || CafeUseKind.fillTeapot => CafeDeskTea.potId,
+      CafeUseKind.pourDeskTea => CafeDeskTea.cupId,
+      _ => null,
+    };
+    final prop = controller.world.objects[destination];
+    if (prop == null) return normal;
+    final source = controller.world.objects[use.id];
+    final midpoint = use.kind == CafeUseKind.fillTeapot && source != null
+        ? CafePoint.lerp(prop.pivot, source.pivot, .24)
+        : prop.pivot;
+    final target = midpoint + const CafePoint(0, .08, 0) - normal.position;
+    final view = CafeCamera(
+      position: normal.position,
+      yaw: math.atan2(target.x, -target.z),
+      pitch: math.atan2(
+        target.y,
+        math.sqrt(target.x * target.x + target.z * target.z),
+      ),
+      lens: .91,
+    );
+    final p = use.progress;
+    final blend = CafeBody.ease(p / .23) * (1 - CafeBody.ease((p - .75) / .25));
+    return CafeCamera.interpolate(normal, view, blend * .81);
+  }
+
   bool _ambientAnimating = false;
   Timer? _ambientTimer;
 
@@ -489,7 +538,8 @@ class _CafeSceneState extends State<CafeScene>
                         7 ||
                     widget.controller.space.home.mood == 2)) ||
             (!widget.controller.inCourtyard &&
-                widget.controller.camera.forward.x < -.5));
+                widget.controller.camera.forward.x < -.5) ||
+            _visibleInfusion(widget.controller, false) != null);
     if (animate == _ambientAnimating) return;
     _ambientAnimating = animate;
     if (animate) {
@@ -1107,7 +1157,7 @@ class _CafeSceneState extends State<CafeScene>
           milliseconds: switch (frame?.kind) {
             CafeUseKind.sip => 3100,
             CafeUseKind.sipDeskTea => 6100,
-            CafeUseKind.addTeaLeaves => 950,
+            CafeUseKind.addTeaLeaves => 2000,
             CafeUseKind.fillTeapot || CafeUseKind.pourDeskTea => 4800,
             CafeUseKind.refill => 4800,
             CafeUseKind.water => 3900,
@@ -1878,7 +1928,8 @@ class _CafeSceneState extends State<CafeScene>
       builder: (context, constraints) {
         final size = constraints.biggest, c = widget.controller;
         final preview = _previewCamera(c, size);
-        final camera = preview ?? c.viewCamera;
+        final camera = preview ?? _teaView(c, c.viewCamera);
+        final infusion = c.useFrame ?? _visibleInfusion(c, preview != null);
         final firstPerson = preview != null || c.firstPerson;
         final canLook = widget.interactive && preview == null;
         final useCamera = firstPerson ? null : c.actorCamera;
@@ -2227,7 +2278,7 @@ class _CafeSceneState extends State<CafeScene>
                               movingView: !still && !c.using,
                               letterAtlas: letterAtlas,
                               world: c.world,
-                              use: c.useFrame,
+                              use: infusion,
                               useCamera: useCamera,
                               avatar: firstPerson
                                   ? const []

@@ -17,9 +17,71 @@ extension _CafeTeaGeometry on CafeWorld {
     }
   }
 
-  CafeFace _teaLeaf(CafePoint center, double angle, String? id) {
-    final length = CafePoint(math.cos(angle), .13, math.sin(angle)) * .007;
-    final width = CafePoint(-math.sin(angle), .23, math.cos(angle)) * .003;
+  Iterable<CafeFace> _presentInfusion(CafeUseFrame use, CafePoint pot) sync* {
+    final tea = space.deskTea.leaves;
+    if (tea == null) {
+      yield* facesForObject(use.id);
+      return;
+    }
+    final p = use.progress;
+    final tint = _infusionColor(tea.color, p);
+    for (final face in facesForObject(use.id)) {
+      yield face.part == 'infusion'
+          ? _useFace(face, (q) => q, (n) => n, color: tint)
+          : face;
+    }
+    final y = .027 + space.deskTea.remaining * .005;
+    for (var i = 0; i < 7; i++) {
+      final a = i * 2.4 + p * (i.isEven ? -2.5 : 2.0);
+      final r = .010 + .017 * CafeBody.ease(p * 1.6) * ((i % 3 + 2) / 4);
+      final leaf = pot + CafePoint(r * math.cos(a), y, r * math.sin(a));
+      yield _teaLeaf(
+        leaf,
+        a + p * 2,
+        use.id,
+        size: .65 + .7 * CafeBody.ease(p),
+      );
+    }
+    for (var i = 0; i < 2; i++) {
+      final t = (p * 2.6 + i * .42) % 1;
+      final center =
+          pot +
+          CafePoint(
+            math.sin(t * 5 + i) * .026,
+            y + .028 + t * .105,
+            (i - .5) * .029,
+          );
+      final softness = math.sin(t * math.pi) * (1 - p * .45);
+      final shade = const Color(0xfff6ead1).withValues(alpha: .16 * softness);
+      final base = CafePoint(.014 + .012 * t, 0, .007);
+      final top = center + CafePoint(.009 * math.sin(t * 6), .036, 0);
+      yield CafeFace(
+        [center - base, center + base, top + base, top - base],
+        shade,
+        objectId: use.id,
+        doubleSided: true,
+        unlit: true,
+        part: 'tea-steam',
+      );
+    }
+  }
+
+  Color _infusionColor(Color leaves, double progress) => Color.lerp(
+    const Color(0xffd6d6bc),
+    leaves,
+    .12 + .88 * CafeBody.ease(progress),
+  )!;
+
+  CafeFace _teaLeaf(
+    CafePoint center,
+    double angle,
+    String? id, {
+    double size = 1,
+  }) {
+    final length =
+        CafePoint(math.cos(angle), .13, math.sin(angle)) * (.007 * size);
+    final width =
+        CafePoint(-math.sin(angle), .23, math.cos(angle)) * (.003 * size);
     return CafeFace(
       [center - length, center + width, center + length, center - width],
       const Color(0xff56553e),
@@ -94,6 +156,7 @@ extension _CafeTeaGeometry on CafeWorld {
           _turned(0, 0, [(h + .005, .044), (.039, .041), (.023, .030)], rim);
           final tea = space.deskTea;
           if (tea.remaining > 0) {
+            final levelStart = faces.length;
             cylinder(
               0,
               .025 + tea.remaining * .005,
@@ -103,6 +166,9 @@ extension _CafeTeaGeometry on CafeWorld {
               tea.leaves!.color,
               sides: 16,
             );
+            for (final face in faces.skip(levelStart)) {
+              face.part = 'infusion';
+            }
           } else {
             cylinder(
               0,
@@ -212,7 +278,11 @@ extension _CafeTeaGeometry on CafeWorld {
     final level = before + (after - before) * fill;
     final landing = destination.pivot + CafePoint(0, level + .002, 0);
     final shade = water
-        ? Color.lerp(const Color(0xffc9d3c1), tea.color, fill)!
+        ? Color.lerp(
+            const Color(0xffd6d6bc),
+            _infusionColor(tea.color, 0),
+            fill,
+          )!
         : tea.color;
     if (fill > 0) {
       // The surface reaches the same height as the stored tea. These faces

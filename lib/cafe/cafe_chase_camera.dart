@@ -291,7 +291,10 @@ CafeCamera cafeChaseCamera(
               focus.y - position.y,
               math.max(.06, math.cos(pitch) * distance),
             ),
-      lens: ((position - focus).length / (2.6 - floor * .30)).clamp(.10, 1.0),
+      // Leave a little more of the path visible without changing seats or
+      // exaggerating the perspective when a wall shortens the boom.
+      lens: ((position - focus).length / (rear ? 2.76 : 2.6 - floor * .30))
+          .clamp(.10, 1.0),
     );
   }
 

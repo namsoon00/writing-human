@@ -160,6 +160,106 @@ void main() {
     },
   );
 
+  test('The path turns immediately and the view leads the body', () {
+    final c = CafeViewController();
+    addTearDown(c.dispose);
+    c.world.obstacles.clear();
+    for (final fps in [30, 60, 120]) {
+      for (final angle in [-math.pi / 2, math.pi / 2, math.pi]) {
+        c.updateCamera(const CafeCamera(position: CafePoint(-.5, 1.62, 0)));
+        final step = .64 / fps;
+        c.freeStep(0, step, 1 / fps);
+        final start = c.camera.position;
+        var reached = 0;
+        for (var i = 1; i <= fps; i++) {
+          expect(
+            c.freeStep(step * math.sin(angle), step * math.cos(angle), 1 / fps),
+            isTrue,
+          );
+          final view = c.viewCamera.yaw;
+          if (i == 1) {
+            expect(
+              c.camera.position.x - start.x,
+              closeTo(step * math.sin(angle), 1e-8),
+            );
+            expect(
+              c.camera.position.z - start.z,
+              closeTo(-step * math.cos(angle), 1e-8),
+            );
+            expect(view.abs(), greaterThan(c.bodyYaw.abs()));
+          }
+          if (reached == 0 && (view.abs() - angle.abs()).abs() < math.pi / 36) {
+            reached = i;
+          }
+        }
+        expect(reached, greaterThan(0));
+        expect(reached / fps, lessThan(angle.abs() > 2 ? .5 : .3));
+        expect(c.bodyYaw.abs(), closeTo(angle.abs(), .001));
+        c.stopWalking();
+      }
+    }
+  });
+
+  test('Release mid-turn holds the view and the next stick starts from it', () {
+    final c = CafeViewController();
+    addTearDown(c.dispose);
+    c.world.obstacles.clear();
+    c.updateCamera(const CafeCamera(position: CafePoint(-.5, 1.62, 0)));
+    c.freeStep(.04, 0, .06);
+    final yaw = c.viewCamera.yaw;
+    c.stopWalking(smooth: true);
+    c.advanceSettle(.4);
+    expect(c.viewCamera.yaw, closeTo(yaw, 1e-8));
+    c.advanceSettle(1);
+    expect(c.viewCamera.yaw, closeTo(yaw, 1e-8));
+    c.freeStep(0, .02, .04);
+    c.lookAround(2.3, 0);
+    final looked = c.viewCamera.yaw;
+    c.freeStep(-.03, 0, .04);
+    expect(c.viewCamera.yaw, closeTo(looked, 1e-8));
+    c.stopWalking(smooth: true);
+    c.advanceSettle(1);
+    final start = c.camera.position;
+    c.freeStep(0, .03, .04);
+    expect(
+      c.camera.position.x - start.x,
+      closeTo(.03 * math.sin(looked), 1e-8),
+    );
+    expect(
+      c.camera.position.z - start.z,
+      closeTo(-.03 * math.cos(looked), 1e-8),
+    );
+    expect(c.viewCamera.yaw, closeTo(looked, 1e-8));
+  });
+
+  testWidgets('A long swipe keeps the next turn within thumb reach', (
+    tester,
+  ) async {
+    final c = CafeViewController();
+    addTearDown(c.dispose);
+    c.updateCamera(const CafeCamera(position: CafePoint(-.9, 1.62, 0)));
+    c.world.faces.clear();
+    c.world.plants.clear();
+    c.world.obstacles.clear();
+    await tester.pumpWidget(
+      MaterialApp(home: CafeScene(controller: c, hardwareRendering: false)),
+    );
+    final thumb = await tester.startGesture(const Offset(100, 520));
+    await thumb.moveBy(const Offset(0, -150));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final start = c.camera.position;
+    await thumb.moveBy(const Offset(40, 40));
+    await tester.pump(const Duration(milliseconds: 32));
+    expect(c.camera.position.x, greaterThan(start.x));
+    expect(c.camera.position.z, closeTo(start.z, .0001));
+    await thumb.up();
+    final stop = c.camera.position;
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(c.camera.position, stop);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   test('Looking with a held control keeps its world direction', () {
     final c = CafeViewController();
     addTearDown(c.dispose);
@@ -168,10 +268,10 @@ void main() {
     expect(c.freeStep(0, .03, .04), isTrue);
     final before = c.viewCamera.yaw;
     c.lookAround(1.4, .06);
-    final looked = c.viewCamera.yaw;
-    expect(looked, closeTo(before - 1.30, .015));
+    expect(c.viewCamera.yaw, closeTo(before - 1.4, .015));
     c.lookAround(2.0, 0);
-    expect(c.viewCamera.yaw, closeTo(looked, .001));
+    final looked = c.viewCamera.yaw;
+    expect(looked, closeTo(before - 3.4 + 2 * math.pi, .001));
     for (var frame = 0; frame < 15; frame++) {
       expect(c.freeStep(0, .03, .04), isTrue);
       expect(c.viewCamera.yaw, closeTo(looked, .015));
@@ -601,7 +701,7 @@ void main() {
     final right = await tester.startGesture(const Offset(600, 420));
     await right.moveBy(const Offset(11, 0));
     await tester.pump(const Duration(milliseconds: 32));
-    expect(c.viewCamera.yaw, closeTo(yaw - .044, .015));
+    expect(c.viewCamera.yaw, closeTo(yaw - .0572, .002));
     await right.moveBy(const Offset(80, 0));
     await tester.pump(const Duration(milliseconds: 32));
     expect(c.viewCamera.yaw, lessThan(yaw - .32));

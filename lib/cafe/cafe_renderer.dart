@@ -493,9 +493,12 @@ class CafeRenderer extends CustomPainter {
         if (det.abs() < 1e-9) continue;
         final delta = camera.position - a;
         final u = delta.dot(h) / det;
-        if (u < 0 || u > 1) continue;
+        // Adjacent triangles can both reject a tap on their shared
+        // diagonal after projecting the point and reconstructing its ray.
+        const epsilon = 1e-10;
+        if (u < -epsilon || u > 1 + epsilon) continue;
         final q = delta.cross(edge1), v = direction.dot(q) / det;
-        if (v < 0 || u + v > 1) continue;
+        if (v < -epsilon || u + v > 1 + epsilon) continue;
         final distance = edge2.dot(q) / det;
         if (distance < near || distance > maxDistance) continue;
         final hand = face.layer == 5;

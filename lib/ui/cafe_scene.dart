@@ -200,7 +200,15 @@ class _CafeSceneState extends State<CafeScene>
       1.0,
     );
     _axis = Offset.fromDirection(offset.direction, strength);
-    _stick.value = (origin: stick.origin, offset: offset);
+    // Keep a little slack for a normal flick. After a long drag the thumb
+    // only needs to cross one control radius to change direction.
+    const reach = travel + 10;
+    final origin = displacement.distance > reach
+        ? stick.origin +
+              displacement -
+              Offset.fromDirection(offset.direction, reach)
+        : stick.origin;
+    _stick.value = (origin: origin, offset: offset);
   }
 
   void _releaseStick() {
@@ -289,6 +297,8 @@ class _CafeSceneState extends State<CafeScene>
             ? 1.0
             : 0.0);
     final length = math.sqrt(side * side + ahead * ahead);
+    // A simultaneous look takes priority over the automatic camera lead.
+    if (widget.controller.steering) _flushLook();
     final targetSpeed = CafeBody.walkSpeed * math.min(1.0, length);
     if (length > 0) {
       // Integrate the ramp up to the instant it reaches the desired speed.
@@ -352,8 +362,9 @@ class _CafeSceneState extends State<CafeScene>
   double _lookDx = 0, _lookDy = 0;
 
   void _queueLook(Offset delta) {
-    _lookDx += delta.dx * .004;
-    _lookDy += delta.dy * .003;
+    // Keep fine adjustments precise, including on narrow phone screens.
+    _lookDx += delta.dx * .0052;
+    _lookDy += delta.dy * .0036;
     // The steering tick already requests a frame. Consume the look there
     // instead of queuing a second callback between the same two paints.
     if (keyboard.isActive) return;
@@ -1810,7 +1821,10 @@ class _CafeSceneState extends State<CafeScene>
             (keyboard.isActive ||
                 c.travelling ||
                 c.settling ||
-                (looking && c.inCourtyard && !c.resting && c.heldId == null)) &&
+                (looking &&
+                    !c.resting &&
+                    c.heldId == null &&
+                    c.seat == null)) &&
             !c.using;
         _scheduleMovingHint(c.world, size);
         final movingHint = _movingHint;

@@ -257,11 +257,7 @@ _FacePlane? _scenePlane(_SceneFace face) {
   return null;
 }
 
-_SceneNode? _sceneTree(
-  List<_SceneFace> faces, {
-  bool expandLeaf = false,
-  bool dynamic = false,
-}) {
+_SceneNode? _sceneTree(List<_SceneFace> faces, {bool expandLeaf = false}) {
   if (faces.isEmpty) return null;
   final bounds = _SceneBounds.of(faces);
   // Defer fine partitions outside the view. A turn only expands nearby leaves,
@@ -269,6 +265,13 @@ _SceneNode? _sceneTree(
   if (!expandLeaf && faces.length <= 48) {
     return _SceneNode.pending(faces, bounds);
   }
+  final chosen = _partitionPlane(faces);
+  if (chosen == null) return _SceneNode(null, faces, null, null, bounds);
+  final (front, back, on) = _partition(faces, chosen);
+  return _SceneNode(chosen, on, _sceneTree(front), _sceneTree(back), bounds);
+}
+
+_FacePlane? _partitionPlane(List<_SceneFace> faces) {
   _FacePlane? chosen;
   var best = double.infinity;
   // Planes need not belong to a surface. Balanced world-axis cuts avoid a
@@ -309,6 +312,7 @@ _SceneNode? _sceneTree(
     }
   }
   final samples = chosen != null ? 0 : math.min(9, faces.length);
+  candidate:
   for (var i = 0; i < samples; i++) {
     final p = _scenePlane(
       faces[samples == 1 ? 0 : i * (faces.length - 1) ~/ (samples - 1)],
@@ -319,7 +323,8 @@ _SceneNode? _sceneTree(
       final s = _sceneSide(face, p);
       if (s == 1 || s == 2) f++;
       if (s == -1 || s == 2) b++;
-      if (s == 2) cuts++;
+      // More split faces can only increase the minimum possible cost.
+      if (s == 2 && ++cuts * 3 >= best) continue candidate;
     }
     // Near-degenerate fragments can classify against their own sampled
     // plane as straddling. A child must contain fewer faces than its parent.
@@ -331,7 +336,13 @@ _SceneNode? _sceneTree(
     }
     if (cost == 0) break;
   }
-  if (chosen == null) return _SceneNode(null, faces, null, null, bounds);
+  return chosen;
+}
+
+(List<_SceneFace>, List<_SceneFace>, List<_SceneFace>) _partition(
+  List<_SceneFace> faces,
+  _FacePlane chosen,
+) {
   final front = <_SceneFace>[], back = <_SceneFace>[], on = <_SceneFace>[];
   for (final face in faces) {
     switch (_sceneSide(face, chosen)) {
@@ -345,13 +356,7 @@ _SceneNode? _sceneTree(
         _sceneSplit(face, chosen, front, back);
     }
   }
-  return _SceneNode(
-    chosen,
-    on,
-    _sceneTree(front, dynamic: dynamic),
-    _sceneTree(back, dynamic: dynamic),
-    bounds,
-  );
+  return (front, back, on);
 }
 
 List<_SceneFace> _sceneTriangles(
@@ -481,89 +486,70 @@ class _SceneMesh {
         dynamic.putIfAbsent(face.layer, () => []).add(face);
       }
     }
-    void visit(
-      _SceneNode? node,
-      List<_SceneFace> changing,
-      int parentMask, {
-      bool includeStatic = true,
-    }) {
-      final mask = node?.bounds.intersectingPlanes(frustum, parentMask) ?? -1;
-      if (node == null ||
-          mask < 0 ||
-          (includeStatic && distant.contains(node.bounds.detailId))) {
-        if (changing.isNotEmpty) {
-          // Moving faces are only assigned to the node by its dividing
-          // planes. They can extend beyond the bounds of the static faces.
-          visit(
-            _sceneTree(changing, dynamic: true),
-            const [],
-            _SceneBounds.allPlanes,
-            includeStatic: false,
-          );
+    // Animated fragments have already been culled. Emit them in the same
+    // painter order without constructing a disposable tree on every frame.
+    void emitMoving(List<_SceneFace> faces) {
+      if (faces.isEmpty) return;
+      final plane = faces.length == 1 ? null : _partitionPlane(faces);
+      final (front, back, on) = plane == null
+          ? (const <_SceneFace>[], const <_SceneFace>[], faces)
+          : _partition(faces, plane);
+      final ahead = plane == null || plane.normal.dot(eye) >= plane.offset;
+      if (plane != null) emitMoving(ahead ? back : front);
+      if (on.length > 1) {
+        on.sort((a, b) => b.center.dot(v).compareTo(a.center.dot(v)));
+      }
+      for (final face in on) {
+        // Splitting a visible face can still produce a hidden fragment.
+        if (face.triangle.facesEye(eye) && face.bounds.visible(frustum)) {
+          result.add(face);
         }
+      }
+      if (plane != null) emitMoving(ahead ? front : back);
+    }
+
+    bool visibleStatic(_SceneFace face, int mask) =>
+        face.triangle.facesEye(eye) &&
+        (omit == null || face.objectId != omit) &&
+        (face.objectId == null || !distant.contains(face.objectId)) &&
+        (mask == 0 || face.bounds.visible(frustum, mask));
+
+    void visit(_SceneNode? node, List<_SceneFace> changing, int parentMask) {
+      final mask = node?.bounds.intersectingPlanes(frustum, parentMask) ?? -1;
+      if (node == null || mask < 0 || distant.contains(node.bounds.detailId)) {
+        // Dynamic geometry may extend beyond the static node's bounds.
+        emitMoving(changing);
         return;
       }
       node.expand();
-      final visible = <_SceneFace>[];
-      for (final face in node.faces) {
-        if (face.triangle.facesEye(eye) &&
-            (!includeStatic ||
-                ((omit == null || face.objectId != omit) &&
-                    !distant.contains(face.objectId))) &&
-            face.bounds.visible(frustum, mask)) {
-          visible.add(face);
-        }
-      }
       final plane = node.plane;
-      if (plane == null) {
-        visible
-          ..addAll(changing)
-          ..sort((a, b) => b.center.dot(v).compareTo(a.center.dot(v)));
-        result.addAll(visible);
-        return;
+      final (front, back, on) = plane == null
+          ? (const <_SceneFace>[], const <_SceneFace>[], changing)
+          : changing.isEmpty
+          ? (const <_SceneFace>[], const <_SceneFace>[], const <_SceneFace>[])
+          : _partition(changing, plane);
+      final ahead = plane == null || plane.normal.dot(eye) >= plane.offset;
+      if (plane != null) {
+        visit(ahead ? node.back : node.front, ahead ? back : front, mask);
       }
-      var front = const <_SceneFace>[];
-      var back = const <_SceneFace>[];
-      var on = const <_SceneFace>[];
-      if (changing.isNotEmpty) {
-        front = [];
-        back = [];
-        on = [];
-        for (final face in changing) {
-          switch (_sceneSide(face, plane)) {
-            case 0:
-              on.add(face);
-            case 1:
-              front.add(face);
-            case -1:
-              back.add(face);
-            case 2:
-              _sceneSplit(face, plane, front, back);
-          }
-        }
-      }
-      final ahead = plane.normal.dot(eye) - plane.offset >= 0;
-      visit(
-        ahead ? node.back : node.front,
-        ahead ? back : front,
-        mask,
-        includeStatic: includeStatic,
-      );
+      // Most fixed partitions have zero or one face. Avoid a temporary
+      // sort list for each of those nodes when the camera moves.
       if (node.faces.length + on.length <= 1) {
-        result.addAll(visible);
-        result.addAll(on);
+        if (node.faces.isNotEmpty && visibleStatic(node.faces.first, mask)) {
+          result.add(node.faces.first);
+        }
+        if (on.isNotEmpty) result.add(on.first);
       } else {
-        visible
-          ..addAll(on)
-          ..sort((a, b) => b.center.dot(v).compareTo(a.center.dot(v)));
+        final visible = [
+          for (final face in node.faces)
+            if (visibleStatic(face, mask)) face,
+          ...on,
+        ]..sort((a, b) => b.center.dot(v).compareTo(a.center.dot(v)));
         result.addAll(visible);
       }
-      visit(
-        ahead ? node.front : node.back,
-        ahead ? front : back,
-        mask,
-        includeStatic: includeStatic,
-      );
+      if (plane != null) {
+        visit(ahead ? node.front : node.back, ahead ? front : back, mask);
+      }
     }
 
     for (final layer in {...roots.keys, ...dynamic.keys}.toList()..sort()) {

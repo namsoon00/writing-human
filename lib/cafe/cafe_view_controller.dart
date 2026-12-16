@@ -212,6 +212,7 @@ class CafeViewController extends ChangeNotifier {
 
   double _stepBlendTime = _stepBlendSeconds;
   double get _stepBlend => CafeBody.ease(_stepBlendTime / _stepBlendSeconds);
+  bool _settlingFromStick = false;
   bool get settling => settleProgress < 1;
   double get visualStride =>
       settling ? settleFrom * (1 - CafeBody.ease(settleProgress)) : _gait;
@@ -219,7 +220,9 @@ class CafeViewController extends ChangeNotifier {
     if (!settling || !p.isFinite) return;
     final previous = settleProgress;
     settleProgress = p.clamp(0.0, 1.0);
-    _trackBody((settleProgress - previous) * .52);
+    // The feet settle in place. Do not drag the view back towards a torso
+    // that was still catching up when the thumb lifted.
+    if (!_settlingFromStick) _trackBody((settleProgress - previous) * .52);
     if (settleProgress >= 1) {
       _restSteps = avatar.skeleton.steps;
       settleFrom = 0;
@@ -244,6 +247,7 @@ class CafeViewController extends ChangeNotifier {
     _gaitLength = CafeBody.gaitLength;
     settleFrom = recover ? before : 0;
     settleProgress = recover ? 0 : 1;
+    _settlingFromStick = recover && steering;
     if (recover) settleRequest++;
     if (!recover) {
       _turnDirection = 0;
@@ -265,7 +269,9 @@ class CafeViewController extends ChangeNotifier {
   double _viewHands = -1;
   double? _viewBodyYaw, _followYaw;
   bool _manualOrbit = false, _viewManualOrbit = false;
-  static const _shoulderLook = 1.30;
+  // A horizontal drag takes ownership of the orbit until the stick is
+  // released. Keep the movement basis independent of the rotating view.
+  bool _lookingWhileSteering = false;
 
   void _trackBody(double dt) {
     if (dt <= 0) return;
@@ -484,7 +490,6 @@ class CafeViewController extends ChangeNotifier {
     }
     _followYaw ??= bodyYaw;
     final delta = sample.position - camera.position;
-    final previousBodyYaw = bodyYaw;
     camera = travelling
         ? sample.look(_travelLookYaw, _travelLookPitch)
         : sample;
@@ -503,9 +508,22 @@ class CafeViewController extends ChangeNotifier {
       final turn = (targetYaw - bodyYaw + math.pi) % (2 * math.pi) - math.pi;
       // Short turning steps bring the body around during the speed ramp.
       final atLowSpeed = 1 - target;
-      final response = 1 - math.exp(-dt * (7 + 8 * atLowSpeed));
-      final maximumTurn = dt * (4 + 4 * atLowSpeed);
+      final direct = steering && !travelling;
+      final response = 1 - math.exp(-dt * (direct ? 13 : 7 + 8 * atLowSpeed));
+      final maximumTurn = dt * (direct ? 7.5 : 4 + 4 * atLowSpeed);
       bodyYaw += (turn * response).clamp(-maximumTurn, maximumTurn);
+      // Steer the observer towards the path, independently of the gait.
+      // Never feed the resulting heading back into a held stick.
+      if (direct && !transferred && !_lookingWhileSteering) {
+        final angle =
+            (targetYaw - camera.yaw + math.pi) % (2 * math.pi) - math.pi;
+        final lead = (angle * (1 - math.exp(-dt * 17))).clamp(
+          -9.5 * dt,
+          9.5 * dt,
+        );
+        camera = camera.look(-lead, 0);
+        _followYaw = camera.yaw;
+      }
       // Play the appropriate recorded shoulder and weight shift over the
       // navigation turn. It does not drive the character around a fixed arc.
       if (_turnPhase >= 1) {
@@ -557,13 +575,9 @@ class CafeViewController extends ChangeNotifier {
         right: contact(1, _contacts.right),
       );
     }
-    if (steering && walking && !travelling && !transferred) {
-      // Carry the gaze relative to the body through a turn. The held input
-      // keeps its original world direction.
-      camera = camera.look(previousBodyYaw - bodyYaw, 0);
-    }
-    // On the crossing frame the camera only changes coordinate systems.
-    if (!transferred) _trackBody(dt);
+    // Transfer frames only change coordinate systems. A guided journey
+    // still follows the body, with its slower cinematic easing.
+    if (!transferred && !steering) _trackBody(dt);
     notifyListeners();
   }
 
@@ -1169,7 +1183,7 @@ class CafeViewController extends ChangeNotifier {
 
   void lookAround(double dx, double dy) {
     if (using || !dx.isFinite || !dy.isFinite || (dx == 0 && dy == 0)) return;
-    var next = _limitBenchLook(
+    final next = _limitBenchLook(
       camera.look(dx, dy),
       resting ? _benchPose : null,
     );
@@ -1179,22 +1193,7 @@ class CafeViewController extends ChangeNotifier {
       _travelLookPitch += next.pitch - camera.pitch;
     } else if (seat == null && !resting && heldId == null) {
       _manualOrbit = true;
-      if (dx != 0) {
-        final gaze = (camera.yaw - bodyYaw + math.pi) % (2 * math.pi) - math.pi;
-        final requested = gaze - dx;
-        final remaining = requested.clamp(-_shoulderLook, _shoulderLook);
-        if (!steering && !settling) {
-          final turn = requested - remaining;
-          _followYaw = (_followYaw ?? bodyYaw) + turn;
-          bodyYaw += turn;
-        }
-        next = CafeCamera(
-          position: next.position,
-          yaw: bodyYaw + remaining,
-          pitch: next.pitch,
-          lens: next.lens,
-        );
-      }
+      if (steering && dx != 0) _lookingWhileSteering = true;
     }
     camera = next;
     notifyListeners();
@@ -1249,8 +1248,8 @@ class CafeViewController extends ChangeNotifier {
   }
 
   void stopWalking({bool smooth = false}) {
-    _steeringYaw = null;
     _haltMotion(smooth: smooth);
+    _steeringYaw = null;
     notifyListeners();
   }
 
@@ -1272,6 +1271,7 @@ class CafeViewController extends ChangeNotifier {
     }
     // Lock the direction of a held input as the follow camera turns around
     // the avatar. A second finger controls the view independently.
+    if (!steering) _lookingWhileSteering = false;
     final heading = _steeringYaw ??= viewCamera.yaw;
     final from = camera.position;
     var next = camera.moved(sideways, ahead, heading: heading);
@@ -1330,9 +1330,10 @@ class CafeViewController extends ChangeNotifier {
     if (!animate) {
       final direction = next.position - camera.position;
       if (direction.length > .00001) {
-        final previousBodyYaw = bodyYaw;
         bodyYaw = edgeFacing ?? math.atan2(direction.x, -direction.z);
-        next = next.look(previousBodyYaw - bodyYaw, 0);
+        if (!_lookingWhileSteering) {
+          next = next.look(next.yaw - bodyYaw, 0);
+        }
         _followYaw = bodyYaw;
       }
     }

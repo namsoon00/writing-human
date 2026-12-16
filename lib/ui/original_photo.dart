@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../data/model.dart';
 import '../data/original_photo_store.dart';
 import '../source/photo_lines.dart';
+import '../source/ocr_photo_adjustment.dart';
 import '../source/source_scan.dart';
 import 'paper_panel.dart';
 
@@ -100,6 +101,16 @@ class OriginalPhoto extends StatefulWidget {
 
 class _OriginalPhotoState extends State<OriginalPhoto> {
   late var _bytes = _load();
+  late var _slope = _measureSlope();
+
+  Future<double> _measureSlope() async {
+    final region = widget.markedRegion;
+    if (region == null) return 0;
+    final bytes = await _bytes;
+    return bytes == null
+        ? 0
+        : (await measurePhotoTilt(bytes, region: region)).slope;
+  }
 
   Future<Uint8List?> _load() async {
     final region = widget.region;
@@ -116,9 +127,12 @@ class _OriginalPhotoState extends State<OriginalPhoto> {
   @override
   void didUpdateWidget(OriginalPhoto oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.id != widget.id ||
-        !listEquals(oldWidget.region, widget.region)) {
-      _bytes = _load();
+    final photoChanged =
+        oldWidget.id != widget.id ||
+        !listEquals(oldWidget.region, widget.region);
+    if (photoChanged) _bytes = _load();
+    if (photoChanged || oldWidget.markedRegion != widget.markedRegion) {
+      _slope = _measureSlope();
     }
   }
 
@@ -188,7 +202,15 @@ class _OriginalPhotoState extends State<OriginalPhoto> {
           child: Stack(
             children: [
               photo,
-              Positioned.fill(child: PhotoRangeMark(region: markedRegion)),
+              Positioned.fill(
+                child: FutureBuilder(
+                  future: _slope,
+                  builder: (context, tilt) => PhotoRangeMark(
+                    region: markedRegion,
+                    slope: tilt.data ?? 0,
+                  ),
+                ),
+              ),
             ],
           ),
         );
@@ -200,37 +222,54 @@ class _OriginalPhotoState extends State<OriginalPhoto> {
   );
 }
 
+/// Shears the selection within its saved bounds to follow a tilted line.
+List<Offset> photoRangeCorners(Rect region, double slope) {
+  final rise = (slope * region.width).clamp(
+    -region.height * .82,
+    region.height * .82,
+  );
+  final left = rise < 0 ? -rise : 0.0;
+  final right = rise > 0 ? rise : 0.0;
+  return [
+    Offset(region.left, region.top + left),
+    Offset(region.right, region.top + right),
+    Offset(region.right, region.bottom - left),
+    Offset(region.left, region.bottom - right),
+  ];
+}
+
 /// Shows a selection in normalized coordinates on the displayed photo.
 class PhotoRangeMark extends StatelessWidget {
-  const PhotoRangeMark({super.key, required this.region});
+  const PhotoRangeMark({super.key, required this.region, this.slope = 0});
 
   final Rect region;
+  final double slope;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
     child: CustomPaint(
       key: const ValueKey('photo-range-mark'),
-      painter: _PhotoRangePainter(region),
+      painter: _PhotoRangePainter(region, slope),
     ),
   );
 }
 
 class _PhotoRangePainter extends CustomPainter {
-  const _PhotoRangePainter(this.region);
+  const _PhotoRangePainter(this.region, this.slope);
 
   final Rect region;
+  final double slope;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final box = Rect.fromLTRB(
-      region.left * size.width,
-      region.top * size.height,
-      region.right * size.width,
-      region.bottom * size.height,
-    );
-    canvas.drawRect(box, Paint()..color = const Color(0x35c48732));
-    canvas.drawRect(
-      box.deflate(.6),
+    final area = Path()
+      ..addPolygon([
+        for (final corner in photoRangeCorners(region, slope))
+          Offset(corner.dx * size.width, corner.dy * size.height),
+      ], true);
+    canvas.drawPath(area, Paint()..color = const Color(0x35c48732));
+    canvas.drawPath(
+      area,
       Paint()
         ..color = const Color(0xc470472f)
         ..strokeWidth = 1.2
@@ -240,5 +279,5 @@ class _PhotoRangePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_PhotoRangePainter oldDelegate) =>
-      oldDelegate.region != region;
+      oldDelegate.region != region || oldDelegate.slope != slope;
 }

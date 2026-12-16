@@ -615,9 +615,20 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     try {
       final input = preparePhoto == null ? photo : await preparePhoto();
       if (!current()) return null;
-      final scan = await widget.intake
-          .scan(input, region: region)
-          .timeout(const Duration(seconds: 90));
+      SourceScan? leveled;
+      if (preparePhoto == null) {
+        final tilt = await measurePhotoTilt(photo.bytes, region: region);
+        if (!current()) return null;
+        if (tilt.angle != 0) {
+          leveled = await _recognizeLeveled(photo, region, tilt.angle, current);
+        }
+      }
+      if (!current()) return null;
+      final scan =
+          leveled ??
+          await widget.intake
+              .scan(input, region: region)
+              .timeout(const Duration(seconds: 90));
       if (!current()) return null;
       if (scan.paragraphs.isEmpty) {
         setState(() => _error = '읽힌 글자가 없어요. 글자 영역을 고르거나 선명한 사진으로 다시 시도해 주세요.');
@@ -641,6 +652,44 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       }
     }
     return null;
+  }
+
+  Future<SourceScan?> _recognizeLeveled(
+    SourcePhoto photo,
+    Rect? region,
+    double angle,
+    bool Function() current,
+  ) async {
+    try {
+      final normalized = await ScanImage.decode(
+        photo.bytes,
+        region: region,
+        preserveRegionDetail: true,
+      );
+      if (!current()) return null;
+      final leveled = await compute(straightenOcrPhoto, (
+        normalized.bytes,
+        angle,
+      ));
+      if (!current() || leveled.projection == null) return null;
+      final scan = await widget.intake
+          .scan(
+            SourcePhoto(photo.path, leveled.bytes),
+            region: region == null ? null : const Rect.fromLTWH(0, 0, 1, 1),
+          )
+          .timeout(const Duration(seconds: 90));
+      if (!current() || scan.paragraphs.isEmpty) return null;
+      return SourceScan(
+        scan.photo,
+        scan.paragraphs,
+        width: scan.width,
+        height: scan.height,
+        projection: leveled.projection,
+      );
+    } catch (_) {
+      if (current()) widget.intake.cancelRecognition();
+      return null;
+    }
   }
 
   Future<void> _extractPhoto() async {
@@ -750,7 +799,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       _printedLayout = PhotoTextLayout.fromScan(scan);
       _readingLayout = PhotoTextLayout.fromScan(scan, joinWraps: true);
       _showPrintedLines = false;
-      _cameraPage = cameraPage;
+      _cameraPage = cameraPage ?? scan.projection;
       _error = null;
       final text = _wholeText;
       _wholeEditor = TextEditingController(text: text)..addListener(_changed);

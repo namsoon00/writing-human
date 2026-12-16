@@ -2,6 +2,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'camera_page.dart';
+
 /// All rectangles are fractions of the displayed image, with top-left origin.
 class ScanWord {
   const ScanWord(this.text, this.bounds, this.confidence);
@@ -45,10 +47,17 @@ class ScanParagraph {
 }
 
 class SourceScan {
-  const SourceScan(this.photo, this.paragraphs, {this.width, this.height});
+  const SourceScan(
+    this.photo,
+    this.paragraphs, {
+    this.width,
+    this.height,
+    this.projection,
+  });
 
   final Uint8List photo;
   final int? width, height;
+  final CameraPage? projection;
   final List<ScanParagraph> paragraphs;
 
   List<int> get pageReadingOrder {
@@ -171,10 +180,13 @@ class ScanImage {
     Rect? region,
     List<Rect> mask = const [],
     bool preserveRegionDetail = false,
+    int? sampleDimension,
   }) async {
     // Limit the full-page preview. A selected passage is cropped
     // after decoding, so the extra pixels are only passed to OCR in that area.
-    final maxDimension = preserveRegionDetail && region != null ? 3600 : 2400;
+    final maxDimension =
+        sampleDimension ??
+        (preserveRegionDetail && region != null ? 3600 : 2400);
     final codec = await instantiateImageCodecWithSize(
       await ImmutableBuffer.fromUint8List(bytes),
       getTargetSize: (width, height) {

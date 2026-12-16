@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../source/photo_lines.dart';
+import '../source/ocr_photo_adjustment.dart';
 import '../source/source_scan.dart';
 import 'original_photo.dart';
 import 'photo_handle_drag.dart';
@@ -52,6 +53,16 @@ class _OriginalPhotoCrop extends StatefulWidget {
 
 class _OriginalPhotoCropState extends State<_OriginalPhotoCrop> {
   late final _image = ScanImage.decode(widget.bytes);
+  late final _slope = _measureSlope();
+
+  Future<double> _measureSlope() async {
+    final bounds = photoExcerptRegion(widget.lines);
+    final region = bounds == null
+        ? null
+        : Rect.fromLTRB(bounds[0], bounds[1], bounds[2], bounds[3]);
+    return (await measurePhotoTilt(widget.bytes, region: region)).slope;
+  }
+
   late bool _choosingLines = widget.lines.isNotEmpty;
   late List<double>? _region =
       widget.current ?? photoExcerptRegion(widget.markedLines);
@@ -152,8 +163,8 @@ class _OriginalPhotoCropState extends State<_OriginalPhotoCrop> {
     bool start,
     Rect region,
     Size size,
+    Offset corner,
   ) {
-    final corner = start ? region.topLeft : region.bottomRight;
     final horizontal = start ? -1 : 1;
     const handleRadius = 8.0;
     final center = Offset(
@@ -272,7 +283,7 @@ class _OriginalPhotoCropState extends State<_OriginalPhotoCrop> {
     _region = null;
   }
 
-  Widget _selectionImage(ScanImage image) => Center(
+  Widget _selectionImage(ScanImage image, {double slope = 0}) => Center(
     child: AspectRatio(
       aspectRatio: image.width / image.height,
       child: LayoutBuilder(
@@ -282,6 +293,9 @@ class _OriginalPhotoCropState extends State<_OriginalPhotoCrop> {
           final region = bounds == null
               ? null
               : Rect.fromLTRB(bounds[0], bounds[1], bounds[2], bounds[3]);
+          final corners = region == null
+              ? null
+              : photoRangeCorners(region, slope);
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTapUp: _choosingLines
@@ -314,14 +328,14 @@ class _OriginalPhotoCropState extends State<_OriginalPhotoCrop> {
                   semanticLabel: '인식한 책 사진',
                 ),
                 if (region != null) ...[
-                  PhotoRangeMark(region: region),
+                  PhotoRangeMark(region: region, slope: slope),
                   if ((_choosingLines && _marks.isNotEmpty ||
                           !_choosingLines &&
                               region.width >= .02 &&
                               region.height >= .02) &&
                       size.shortestSide >= 48) ...[
-                    _rangeHandle(context, true, region, size),
-                    _rangeHandle(context, false, region, size),
+                    _rangeHandle(context, true, region, size, corners!.first),
+                    _rangeHandle(context, false, region, size, corners[2]),
                   ],
                 ],
               ],
@@ -380,10 +394,15 @@ class _OriginalPhotoCropState extends State<_OriginalPhotoCrop> {
                   if (image == null) {
                     return const Center(child: CircularProgressIndicator());
                   }
-                  final photo = _selectionImage(image);
-                  return _choosingLines
-                      ? InteractiveViewer(maxScale: 6, child: photo)
-                      : photo;
+                  if (!_choosingLines) return _selectionImage(image);
+                  return InteractiveViewer(
+                    maxScale: 6,
+                    child: FutureBuilder(
+                      future: _slope,
+                      builder: (context, tilt) =>
+                          _selectionImage(image, slope: tilt.data ?? 0),
+                    ),
+                  );
                 },
               ),
             ),

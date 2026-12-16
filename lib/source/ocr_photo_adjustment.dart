@@ -1,12 +1,68 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' show Offset;
+import 'dart:ui' show Offset, Rect;
+
+import 'package:flutter/foundation.dart' show compute;
 
 import 'package:image/image.dart' as image;
 
 import 'camera_page.dart';
+import 'source_scan.dart';
 
 typedef OcrPhotoAdjustment = ({Uint8List bytes, CameraPage? projection});
+
+typedef PhotoTilt = ({double angle, double slope});
+
+/// Read a reduced copy so opening a saved photo does not process full-size
+/// pixels. The angle is for OCR correction, the slope is in photo coordinates.
+Future<PhotoTilt> measurePhotoTilt(Uint8List bytes, {Rect? region}) async {
+  if (bytes.length < 1024) return (angle: 0.0, slope: 0.0);
+  try {
+    final sample = await ScanImage.decode(bytes, sampleDimension: 480);
+    return await compute(_samplePhotoTilt, (sample.bytes, region));
+  } catch (_) {
+    return (angle: 0.0, slope: 0.0);
+  }
+}
+
+PhotoTilt _samplePhotoTilt((Uint8List, Rect?) input) {
+  final (bytes, region) = input;
+  final original = image.decodePng(bytes);
+  if (original == null) return (angle: 0.0, slope: 0.0);
+  var sample = original;
+  if (region != null) {
+    final focus = region
+        .inflate(.047)
+        .intersect(const Rect.fromLTWH(0, 0, 1, 1));
+    final x = (focus.left * original.width).floor();
+    final y = (focus.top * original.height).floor();
+    final width = (focus.right * original.width).ceil() - x;
+    final height = (focus.bottom * original.height).ceil() - y;
+    if (width >= 60 && height >= 38) {
+      sample = image.copyCrop(
+        original,
+        x: x,
+        y: y,
+        width: width,
+        height: height,
+      );
+    }
+  }
+  final angle = _deskewAngle(sample, _PaperLight(sample));
+  return (
+    angle: angle,
+    slope: -math.tan(angle * math.pi / 180) * original.width / original.height,
+  );
+}
+
+/// Levels the OCR copy using a previously measured angle.
+OcrPhotoAdjustment straightenOcrPhoto((Uint8List, double) input) {
+  final (bytes, angle) = input;
+  final original = image.decodePng(bytes);
+  return original == null || angle == 0
+      ? (bytes: bytes, projection: null)
+      : _rotateOcrPhoto(original, angle);
+}
 
 /// Only changes the pixels sent to OCR. The app keeps the original image and
 /// maps recognized boxes back to it if the page was rotated.
@@ -33,6 +89,10 @@ OcrPhotoAdjustment adjustOcrPhoto(Uint8List bytes) {
   if (angle == 0) {
     return (bytes: image.encodePng(flat, level: 3), projection: null);
   }
+  return _rotateOcrPhoto(flat, angle);
+}
+
+OcrPhotoAdjustment _rotateOcrPhoto(image.Image flat, double angle) {
   final white = image.ColorRgb8(255, 255, 255);
   flat.backgroundColor = white;
   final corrected = image.copyRotate(

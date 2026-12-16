@@ -562,7 +562,16 @@ class _CafeSceneState extends State<CafeScene>
           )
           ..addListener(() {
             final kind = widget.controller.useFrame?.kind;
-            final tea = kind == CafeUseKind.sip || kind == CafeUseKind.refill;
+            // Tea movements ease their own lift, pour and contact phases.
+            final tea = switch (kind) {
+              CafeUseKind.sip ||
+              CafeUseKind.refill ||
+              CafeUseKind.addTeaLeaves ||
+              CafeUseKind.fillTeapot ||
+              CafeUseKind.pourDeskTea ||
+              CafeUseKind.sipDeskTea => true,
+              _ => false,
+            };
             widget.controller.advanceUse(
               tea
                   ? useAnimation.value

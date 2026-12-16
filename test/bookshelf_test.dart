@@ -107,12 +107,26 @@ void main() {
       '도시 높은 곳',
     );
     await revealReaderControls(tester);
-    expect(find.byKey(const ValueKey('catalog-shelf-pin')), findsNothing);
-    await openReaderTools(tester);
-    await tester.tap(find.byKey(const ValueKey('catalog-shelf-pin')));
+    final pin = find.byKey(const ValueKey('catalog-shelf-pin'));
+    final page = find.byKey(const ValueKey('full-work-page'));
+    final text = find.textContaining('도시 높은 곳');
+    final bounds = tester.getRect(text);
+    expect(pin.hitTestable(), findsOneWidget);
+    await tester.tap(page);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('full-work-page')), findsOneWidget);
+    expect(pin.hitTestable(), findsNothing);
+    expect(find.byTooltip('목차').hitTestable(), findsOneWidget);
+    expect(tester.getRect(text), bounds);
+    await revealReaderControls(tester);
+    await tester.tap(pin.hitTestable());
+    await tester.pumpAndSettle();
+    expect(page, findsOneWidget);
     expect(find.text('책장에 꽂았어요.'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('catalog-shelf-pinned')).hitTestable(),
+      findsOneWidget,
+    );
+    expect(tester.getRect(text), bounds);
     expect(store.data.sourceBooks.single.key, 'world-happy-prince');
     expect(store.data.books.single.id, 'b');
 
@@ -671,9 +685,7 @@ void main() {
         await openEdition(tester, entry.hitTestable(), firstLine);
         expect(find.byKey(const ValueKey('full-work-page')), findsOneWidget);
 
-        await revealReaderControls(tester);
-        await openReaderTools(tester);
-        await tester.tap(find.widgetWithText(ListTile, '목차').hitTestable());
+        await tester.tap(find.byTooltip('목차').hitTestable());
         await tester.pumpAndSettle();
         expect(find.text(chapters.last.title).hitTestable(), findsOneWidget);
         await tester.tap(find.text(chapters.last.title).hitTestable());

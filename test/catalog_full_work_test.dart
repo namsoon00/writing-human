@@ -35,9 +35,7 @@ Future<void> _openTools(WidgetTester tester) async {
 }
 
 Future<void> _openContents(WidgetTester tester) async {
-  await _revealTools(tester);
-  await _openTools(tester);
-  await tester.tap(find.widgetWithText(ListTile, '목차'));
+  await tester.tap(find.byTooltip('목차').hitTestable());
   await tester.pumpAndSettle();
 }
 
@@ -2102,17 +2100,18 @@ void main() {
       expect(store.data[work.source], bookmark);
       final secondPageNumber = tester.widget<Text>(number).data!;
       expect(find.text('목차').hitTestable(), findsNothing);
+      final contentsButton = find.byTooltip('목차').hitTestable();
       expect(
-        find.ancestor(of: number, matching: find.byType(TextButton)),
-        findsNothing,
+        tester.getSize(contentsButton).shortestSide,
+        greaterThanOrEqualTo(48),
       );
-      // Reveal the tools with a separate tap outside the text selection area.
-      await tester.tapAt(tester.getTopLeft(page) + const Offset(50, 8));
-      await tester.pumpAndSettle();
       await _openContents(tester);
       final contents = find.byKey(const ValueKey('full-work-chapters'));
       expect(
-        find.descendant(of: contents, matching: find.text(secondPageNumber)),
+        find.descendant(
+          of: contents,
+          matching: find.text('읽는 중 · $secondPageNumber'),
+        ),
         findsOneWidget,
       );
       await tester.tap(
@@ -2121,6 +2120,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(store.data[work.source], bookmark);
       expect(tester.widget<Text>(number).data, secondPageNumber);
+      expect(find.byTooltip('읽기 도구').hitTestable(), findsNothing);
+      expect(tester.getRect(text), readingBounds);
 
       await tester.drag(page, const Offset(112, 0));
       await tester.pumpAndSettle();
@@ -2192,7 +2193,7 @@ void main() {
     },
   );
 
-  testWidgets('Reading tools open contents and jump to a typed chapter page', (
+  testWidgets('Page number opens contents and jumps to a typed chapter page', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(320, 640);
@@ -2226,10 +2227,7 @@ void main() {
     await tester.pumpWidget(reader());
     await tester.pumpAndSettle();
     expect(find.text('목차'), findsNothing);
-    expect(
-      find.ancestor(of: number, matching: find.byType(TextButton)),
-      findsNothing,
-    );
+    expect(find.byTooltip('목차').hitTestable(), findsOneWidget);
     await _openContents(tester);
 
     await tester.enterText(input, '999');
@@ -2248,11 +2246,9 @@ void main() {
     expect(find.text('목차'), findsNothing);
     await _openContents(tester);
     await tester.enterText(input, '2');
-    await tester.tap(find.byTooltip('읽기 도구').hitTestable());
+    await tester.tap(find.byTooltip('작품 읽기로 돌아가기').hitTestable());
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(ListTile, '목차').hitTestable(), findsOneWidget);
-    expect(bookmarks.data[source], anchor);
-    await _closePanel(tester);
+    expect(find.byTooltip('읽기 도구').hitTestable(), findsOneWidget);
     expect(tester.widget<Text>(number).data, startsWith('3 /'));
     expect(bookmarks.data[source], anchor);
 

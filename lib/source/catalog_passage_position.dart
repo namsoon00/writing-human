@@ -62,6 +62,8 @@ const _reviewedChapters = {
   ('world-i-am-a-cat', '일하기 위해 쉬는 시간'): 5,
   ('world-i-am-a-cat', '스스로 피워 놓은 불'): 6,
   ('world-i-am-a-cat', '서쪽으로 기우는 해'): 6,
+  ('world-i-am-a-cat', '처음 보는 것의 즐거움'): 7,
+  ('world-i-am-a-cat', '옷을 벗어도 남는 차이'): 7,
   ('world-i-am-a-cat', '뜻밖에 찾아온 평온'): 11,
   ('world-what-men-live-by', '첫 번째로 깨달은 말'): 11,
   ('world-what-men-live-by', '일 년을 신을 장화'): 11,

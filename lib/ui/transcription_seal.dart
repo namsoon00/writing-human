@@ -14,19 +14,25 @@ enum TranscriptionSealKind {
   final String engraving, label;
 }
 
-/// Paint the impression in the writing column without adding an editor line.
+typedef TranscriptionSeal = ({
+  TranscriptionSealKind kind,
+  int end,
+  bool besideReflection,
+});
+
+/// Paint the impressions in the writing column without adding editor lines.
 class TranscriptionSealPainter extends CustomPainter {
   TranscriptionSealPainter({
-    required this.kind,
-    required this.end,
+    required this.seals,
+    required this.textLength,
     required this.surfaceKey,
     required this.fieldKey,
     required this.scroll,
     this.overlapsGuide,
   }) : super(repaint: scroll);
 
-  final TranscriptionSealKind kind;
-  final int end;
+  final List<TranscriptionSeal> seals;
+  final int textLength;
   final GlobalKey surfaceKey, fieldKey;
   final ScrollController scroll;
   final bool Function(RenderEditable, Rect)? overlapsGuide;
@@ -34,42 +40,47 @@ class TranscriptionSealPainter extends CustomPainter {
   static const double width = 16;
   static const double height = 20;
 
-  Rect? _position(Size size) {
+  Iterable<({TranscriptionSealKind kind, Rect bounds})> _impressions(
+    Size size,
+  ) sync* {
     final surface = surfaceKey.currentContext?.findRenderObject();
     final editable = findEditable(fieldKey.currentContext?.findRenderObject());
-    if (surface is! RenderBox ||
-        editable == null ||
-        !editable.hasSize ||
-        end <= 0) {
-      return null;
-    }
-    final last = editable.getLocalRectForCaret(
-      TextPosition(offset: end, affinity: TextAffinity.upstream),
-    );
-    if (last.bottom <= 0 || last.top >= editable.size.height) return null;
-    final impression = Rect.fromLTWH(
-      editable.size.width - width - 5,
-      last.bottom + 4,
-      width,
-      height,
-    );
-    final origin = surface.globalToLocal(
-      editable.localToGlobal(impression.topLeft),
-    );
-    final bounds = origin & impression.size;
+    if (surface is! RenderBox || editable == null || !editable.hasSize) return;
     final paper = (Offset.zero & size).deflate(1);
-    if (!paper.contains(bounds.topLeft) ||
-        !paper.contains(bounds.bottomRight) ||
-        overlapsGuide?.call(editable, impression.inflate(1)) == true) {
-      return null;
+    for (final seal in seals) {
+      final end = seal.end.clamp(0, textLength);
+      if (end == 0) continue;
+      final line = editable.getLocalRectForCaret(
+        TextPosition(offset: end, affinity: TextAffinity.upstream),
+      );
+      if (line.bottom <= 0 || line.top >= editable.size.height) continue;
+      final inset = seal.besideReflection ? width + 4 : 0.0;
+      final impression = Rect.fromLTWH(
+        editable.size.width - width - 5 - inset,
+        line.bottom + 4,
+        width,
+        height,
+      );
+      final origin = surface.globalToLocal(
+        editable.localToGlobal(impression.topLeft),
+      );
+      final bounds = origin & impression.size;
+      if (paper.contains(bounds.topLeft) &&
+          paper.contains(bounds.bottomRight) &&
+          overlapsGuide?.call(editable, impression.inflate(1)) != true) {
+        yield (kind: seal.kind, bounds: bounds);
+      }
     }
-    return bounds;
   }
 
   @override
   void paint(Canvas canvas, Size size) {
-    final bounds = _position(size);
-    if (bounds == null) return;
+    for (final impression in _impressions(size)) {
+      _paintSeal(canvas, impression.kind, impression.bounds);
+    }
+  }
+
+  void _paintSeal(Canvas canvas, TranscriptionSealKind kind, Rect bounds) {
     final border = Paint()
       ..color = brandInk.withValues(alpha: .64)
       ..strokeWidth = .65
@@ -116,19 +127,17 @@ class TranscriptionSealPainter extends CustomPainter {
   }
 
   @override
-  SemanticsBuilderCallback get semanticsBuilder => (size) {
-    final bounds = _position(size);
-    if (bounds == null) return [];
-    return [
-      CustomPainterSemantics(
-        rect: bounds,
-        properties: SemanticsProperties(
-          label: kind.label,
-          textDirection: TextDirection.ltr,
-        ),
-      ),
-    ];
-  };
+  SemanticsBuilderCallback get semanticsBuilder =>
+      (size) => [
+        for (final impression in _impressions(size))
+          CustomPainterSemantics(
+            rect: impression.bounds,
+            properties: SemanticsProperties(
+              label: impression.kind.label,
+              textDirection: TextDirection.ltr,
+            ),
+          ),
+      ];
 
   @override
   // Editing an earlier line or changing the writing font can move the last

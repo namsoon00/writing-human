@@ -71,11 +71,12 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding(bottom: 310);
     await tester.pumpAndSettle();
     final bar = find.byKey(const ValueKey('transcription-progress'));
-    TranscriptionSealKind? kind() => tester
-        .widgetList<CustomPaint>(transcriptionSeal)
-        .map((widget) => (widget.painter! as TranscriptionSealPainter).kind)
-        .singleOrNull;
-    expect(kind(), TranscriptionSealKind.first);
+    TranscriptionSealPainter painter() =>
+        tester.widget<CustomPaint>(transcriptionSeal).painter!
+            as TranscriptionSealPainter;
+    Iterable<TranscriptionSealKind> kinds() =>
+        painter().seals.map((seal) => seal.kind);
+    expect(kinds(), [TranscriptionSealKind.first]);
     expect(store.data.firstTranscriptionPageId, 'page');
     final progress = tester.widget<LinearProgressIndicator>(bar);
     expect(progress.value, inExclusiveRange(0, 1));
@@ -92,26 +93,25 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.widget<LinearProgressIndicator>(bar).value, progress.value);
-    expect(kind(), TranscriptionSealKind.first);
+    expect(kinds(), [TranscriptionSealKind.first]);
 
     await tester.enterText(bodyField, full);
     await tester.pumpAndSettle();
     expect(bar, findsNothing);
-    expect(kind(), TranscriptionSealKind.complete);
+    expect(kinds(), [TranscriptionSealKind.complete]);
     expect(thoughtButton, findsNothing);
     tester.view.viewInsets = const FakeViewPadding();
     await tester.pumpAndSettle();
-    expect(kind(), TranscriptionSealKind.complete);
+    expect(kinds(), [TranscriptionSealKind.complete]);
     expect(thoughtButton, findsNothing);
     expect(tester.getCenter(pageNumber), pagePosition);
     expect(tester.getCenter(originalAction), originalPosition);
 
     Rect impression(String label) {
-      final paint = tester.widget<CustomPaint>(transcriptionSeal).painter!;
-      final marks = paint.semanticsBuilder!(tester.getSize(transcriptionSeal));
-      expect(marks, hasLength(1));
-      expect(marks.single.properties.label, label);
-      return marks.single.rect;
+      final marks = painter().semanticsBuilder(
+        tester.getSize(transcriptionSeal),
+      );
+      return marks.singleWhere((mark) => mark.properties.label == label).rect;
     }
 
     final completedAt = impression('원문을 다 썼어요');
@@ -120,7 +120,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget);
     expect(find.text('읽고 나서'), findsNothing);
-    expect(kind(), TranscriptionSealKind.reflection);
+    expect(kinds(), [
+      TranscriptionSealKind.complete,
+      TranscriptionSealKind.reflection,
+    ]);
+    expect(impression('원문을 다 썼어요'), completedAt);
     final reflectedAt = impression('내 문장');
     expect(reflectedAt.top, greaterThan(completedAt.top));
     expect(reflectedAt.right, completedAt.right);
@@ -130,14 +134,30 @@ void main() {
     editor.selection = selection;
     await tester.pumpAndSettle();
     expect(impression('내 문장'), reflectedAt);
+    expect(impression('원문을 다 썼어요'), completedAt);
     expect(editor.selection, selection);
     expect(store.data.activePage!.text, withOwnWords);
     expect(store.data.activeRecord!.thought, isEmpty);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await open(tester, store, FakeIntake());
-    expect(kind(), TranscriptionSealKind.reflection);
+    expect(impression('원문을 다 썼어요'), completedAt);
+    expect(impression('내 문장'), reflectedAt);
     expect(tester.widget<TextField>(bodyField).controller!.text, withOwnWords);
+
+    final adjacent = '$full 나도 기억한다.';
+    await tester.enterText(bodyField, adjacent);
+    await tester.pumpAndSettle();
+    final pairedCompletion = impression('원문을 다 썼어요');
+    final pairedReflection = impression('내 문장');
+    expect(pairedCompletion.top, pairedReflection.top);
+    expect(pairedCompletion.right, lessThan(pairedReflection.left));
+    expect(store.data.activePage!.text, adjacent);
+
+    await tester.enterText(bodyField, full);
+    await tester.pumpAndSettle();
+    expect(kinds(), [TranscriptionSealKind.complete]);
+    expect(impression('원문을 다 썼어요'), completedAt);
     expect(thoughtButton, findsNothing);
     expect(tester.takeException(), isNull);
   });

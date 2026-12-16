@@ -103,19 +103,15 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
   (String, String, int?, int?)? _sceneKey;
   OriginalScene? _scene;
   bool _openingPhoto = false;
-  TranscriptionSealKind? _lastSeal;
-  int _sealEnd = 0;
+  List<TranscriptionSeal> _seals = const [];
 
-  void _updateSeal(
+  void _updateSeals(
     List<PagePassage> passages,
     PagePassage? active,
     TranscriptionProgress? activeProgress,
   ) {
-    if (_composing) {
-      _sealEnd = text.text.trimRight().length;
-      return;
-    }
-    _lastSeal = null;
+    if (_composing) return;
+    _seals = const [];
     if (widget.cafeFocus || widget.savedThought != null) return;
     final tail = passages.lastOrNull;
     final original = tail == null ? null : passageOriginal(tail);
@@ -134,16 +130,36 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             original,
             sourceOffset: tail.sourceOffset,
           ).progressFor(written);
-    _sealEnd = tail.start + written.length;
-    if (progress?.complete == true) {
-      final afterSource = written.substring(
-        progress!.writingEnd.clamp(0, written.length),
+    final end = tail.start + written.length;
+    if (progress != null && progress.complete) {
+      final boundary = progress.writingEnd.clamp(0, written.length);
+      final afterSource = written.substring(boundary);
+      final ownWords = afterSource.trimLeft();
+      final hasOwnWords = ownWords.isNotEmpty;
+      final gap = afterSource.substring(
+        0,
+        afterSource.length - ownWords.length,
       );
-      _lastSeal = afterSource.trim().isEmpty
-          ? TranscriptionSealKind.complete
-          : TranscriptionSealKind.reflection;
+      final separate = gap.split('\n').length > 2;
+      _seals = [
+        (
+          kind: TranscriptionSealKind.complete,
+          end: hasOwnWords && separate
+              ? tail.start + written.substring(0, boundary).trimRight().length
+              : end,
+          besideReflection: hasOwnWords && !separate,
+        ),
+        if (hasOwnWords)
+          (
+            kind: TranscriptionSealKind.reflection,
+            end: end,
+            besideReflection: false,
+          ),
+      ];
     } else if (widget.firstTranscription) {
-      _lastSeal = TranscriptionSealKind.first;
+      _seals = [
+        (kind: TranscriptionSealKind.first, end: end, besideReflection: false),
+      ];
     }
   }
 
@@ -794,8 +810,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             : passageEnd(passages, active, text.text.length);
         final progress = _notebookProgress(active, source, end);
         final complete = progress?.complete == true;
-        _updateSeal(passages, active, progress);
-        final seal = _lastSeal;
+        _updateSeals(passages, active, progress);
         final atLastPassage =
             active?.id == passages.lastOrNull?.id && end == text.text.length;
         final photoGuide = source?.usesPhotoGuide == true;
@@ -1146,14 +1161,14 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                   padding: visiblePadding,
                 ),
               ),
-            if (seal != null)
+            if (_seals.isNotEmpty)
               Positioned.fill(
                 child: IgnorePointer(
                   child: CustomPaint(
                     key: _sealSurface,
                     painter: TranscriptionSealPainter(
-                      kind: seal,
-                      end: _sealEnd,
+                      seals: _seals,
+                      textLength: value.text.length,
                       surfaceKey: _sealSurface,
                       fieldKey: fieldRenderKey,
                       scroll: scroll,

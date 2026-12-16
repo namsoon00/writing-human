@@ -4655,6 +4655,8 @@ void main() {
       expect(
         (tester.widget<CustomPaint>(transcriptionSeal).painter!
                 as TranscriptionSealPainter)
+            .seals
+            .single
             .kind,
         TranscriptionSealKind.complete,
       );

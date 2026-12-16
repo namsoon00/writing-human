@@ -47,6 +47,28 @@
   필사 구절 두 편을 교정 본문에 맞췄고, 양쪽 판본의 셋째 문단 뒤에
   고양이의 시선에서 본 목욕탕 창 삽화를 배치했다.
   [일곱째 장 원문 대조](catalog-translation-review.md#나는-고양이로소이다-7장)
+- 정리한 아오조라 문고 원문 59문단은 앱 일본어 7장과 일치했다. 한국어는
+  7장만 바뀌었고 일본어 파일은 이전 커밋과 같다. 실제 Dart 책갈피 변환에서
+  판본 1–7의 59문단 시작과 장 끝을 판본 8의 같은 위치에 대응시켰다.
+- Dart 포맷, Flutter 정적 분석, 관련 검사 47개, 전체 검사 691개와 로컬
+  웹 릴리스 빌드를 통과했다. 로컬 Chrome 320×640과 390×844에서 목차로 7장을 열고
+  한국어판 삽화, 구판 책갈피와 새로고침 후 위치를 확인했다. 390×844에서
+  새 필사 구절 두 편이 두 판본의 7장으로 이어지고 일본어판에도 같은 삽화가
+  나오는 것을 확인했다.
+- [GitHub Pages의 Flutter·Chrome 검사와 공개 배포](https://github.com/namsoon00/writing-human/actions/runs/49774482585)를
+  통과했다. 편집 커밋은 `5be37b9d`, 7장 변경을 포함한 배포 커밋은
+  `c0a5d564`다. 공개 한국어 본문 `7253e14ace6d7a52`와 삽화
+  `7cc8698218cff424`의 SHA-256이 작업 파일과 일치했다. 검수한 브라우저는 배포된 앱 실행 파일
+  `c29f6966b3e3fbec`를 불러왔다.
+- 공개 Chrome 320×640·390×844에서 목차 이동, 한국어판 삽화, 구판 책갈피
+  복원과 다음 쪽을 넘긴 뒤 새로고침했을 때의 위치 보존을 확인했다. 390×844의
+  원문 탐색에서 두 필사 구절로 양쪽 판본의 7장을 열고 일본어판 삽화를 확인했다.
+- 320px에서 긴 장의 총 쪽수 표시 일부가 말줄임표로 보인다. 독립 감수와 iOS
+  실기기 표시 및 배포는 미검증이다.
+- 화면 기록 · [390px 한국어판 삽화](../output/i-am-a-cat-chapter-7-20261216/public-final-390/02a-bathhouse-illustration.png) ·
+  [320px 책갈피 복원](../output/i-am-a-cat-chapter-7-20261216/public-final-320/04-earlier-bookmark-restored.png) ·
+  [390px 일본어판 삽화](../output/i-am-a-cat-chapter-7-20261216/public-art-window/04a-japanese-bathhouse-illustration.png) ·
+  [두 번째 필사 구절](../output/i-am-a-cat-chapter-7-20261216/public-class/02-reviewed-passage.png)
 
 ## 2026-12-16 · 《나는 고양이로소이다》 6장 교정본과 파나마모자 삽화
 

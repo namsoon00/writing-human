@@ -93,6 +93,27 @@
   교정하고 필사 구절 두 편을 본문에서 골랐다. 두 판본의 열두째 문단 뒤에
   서재 거울 삽화를 배치했다.
   [아홉째 장 원문 대조](catalog-translation-review.md#나는-고양이로소이다-9장)
+- 아오조라 HTML에서 오른쪽에 따로 놓인 편지의 기관·서명 세 행(23·24·30)을
+  분리하고 후리가나, 외자와 공백을 정리하자 230개 항목이 모두 일치했다.
+  한국어 9장만 바뀌었음을 확인했다. 실제 Dart 책갈피 변환에서 판본 1–9의
+  230개 시작 위치와 장 끝이 판본 10의 같은 위치로 복원됐다.
+- Dart 포맷, Flutter 정적 분석, 관련 검사 47개, 전체 검사 695개와 로컬
+  웹 릴리스 빌드를 통과했다. 로컬 Chrome 320×640·390×844에서 목차로
+  9장을 열어 한국어판 삽화와 책갈피 복원을 확인했다. 390×844에서 필사
+  구절 두 편을 통해 두 판본의 9장으로 들어가고 일본어판 삽화를 확인했다.
+- [GitHub Pages 검사와 배포](https://github.com/namsoon00/writing-human/actions/runs/49913559765)를
+  통과했다. 배포 커밋은 `364f8e9d`다. 공개 앱 실행 파일
+  `2965f0badb340a6a`, 본문 `e059cf766ab7ccce`, 삽화
+  `82043803a17636a1`의 SHA-256이 로컬 릴리스 빌드와 일치했다.
+- 공개 Chrome 320×640·390×844에서 하단 쪽수로 목차를 열어 9장과 삽화를
+  확인했다. 구판 책갈피를 복원한 뒤 한 쪽 넘기고 새로고침했을 때 읽던
+  위치가 유지됐다. 390×844에서 새 필사 구절로 한국어판과 일본어판 9장을
+  열었고, 일본어판에 배치된 삽화를 확인했다.
+- 화면 기록 · [한국어판](../output/i-am-a-cat-chapter-9-20261217/public-390/02a-study-mirror-illustration.png) ·
+  [320px 책갈피 복원](../output/i-am-a-cat-chapter-9-20261217/public-320/04-earlier-bookmark-restored.png) ·
+  [일본어판](../output/i-am-a-cat-chapter-9-20261217/public-distance/04a-japanese-study-mirror-illustration.png) ·
+  [필사 구절](../output/i-am-a-cat-chapter-9-20261217/public-argument/02-reviewed-passage.png)
+- iPhone 실기기 표시와 독립 번역 감수는 미검증이다.
 
 ## 2026-12-16 · 《나는 고양이로소이다》 8장 교정본과 대나무 울타리 삽화
 

@@ -244,10 +244,10 @@ void main() {
     expect(secondChapter.paragraphs[125], contains('네 시 십오 분 전'));
     expect(secondChapter.paragraphs[137], contains('나무 묘예신녀'));
     expect(korean.isAutomaticTranslation, isTrue);
-    expect(korean.citation, contains('1–5장은 일본어 원문과 대조'));
-    expect(korean.citation, contains('6–11장은 기존 자동 번역'));
+    expect(korean.citation, contains('1–6장은 일본어 원문과 대조'));
+    expect(korean.citation, contains('7–11장은 기존 자동 번역'));
     expect(japanese.textRevisions.currentVersion, 1);
-    expect(korean.textRevisions.currentVersion, 6);
+    expect(korean.textRevisions.currentVersion, 7);
     expect(text, contains(work.passage.text));
 
     for (final label in ['인간의 얼굴을 처음 보다', '고양이가 본 선생님']) {
@@ -506,10 +506,67 @@ void main() {
         fontSize: 24,
       ),
     );
-    await bookmarks.save(fifthEdition, (chapter: 5, offset: 400, fontSize: 24));
+    final sixthChapter = koreanChapters[5];
+    final sixthText = sixthChapter.paragraphs.join('\n\n');
+    expect(sixthChapter.paragraphs, hasLength(48));
+    expect(japaneseChapters[5].paragraphs, hasLength(48));
+    const panama = 'assets/images/i-am-a-cat-chapter-six-panama.webp';
+    expect(sixthChapter.illustrations, {7: panama});
+    expect(japaneseChapters[5].illustrations, {7: panama});
+    expect((await rootBundle.load(panama)).lengthInBytes, isPositive);
+    for (final label in ['스스로 피워 놓은 불', '서쪽으로 기우는 해']) {
+      final excerpt = passages.singleWhere((passage) => passage.label == label);
+      expect(sixthText, contains(excerpt.text));
+      final opening = (
+        citation: shelfPassageCitation(work.citation, excerpt),
+        text: excerpt.text,
+      );
+      expect(catalogOpeningChapter(korean, koreanChapters, opening), 5);
+      expect(catalogOpeningChapter(japanese, japaneseChapters, opening), 5);
+    }
+
+    final sixthChapterOldPositions = {
+      4736: sixthChapter.paragraphs[7],
+      8205: sixthChapter.paragraphs[12],
+      15886: sixthChapter.paragraphs[20],
+      21144: sixthChapter.paragraphs[28],
+      23035: sixthChapter.paragraphs[47],
+    };
+    for (final version in [1, 2, 3, 4, 5, 6]) {
+      for (final MapEntry(key: offset, value: paragraph)
+          in sixthChapterOldPositions.entries) {
+        expect(
+          korean.textRevisions.migrateOffset(offset, chapter: 5, from: version),
+          sixthText.indexOf(paragraph),
+        );
+      }
+      expect(
+        korean.textRevisions.migrateOffset(23641, chapter: 5, from: version),
+        sixthText.length,
+      );
+    }
+
+    final sixthEdition = korean.textRevisions.positionKey(
+      korean.bookmarkKey,
+      6,
+    );
+    await bookmarks.save(sixthEdition, (
+      chapter: 5,
+      offset: 15886,
+      fontSize: 24,
+    ));
     expect(
       await bookmarks.loadPosition(korean.bookmarkKey, korean.textRevisions),
-      (chapter: 5, offset: 400, fontSize: 24),
+      (
+        chapter: 5,
+        offset: sixthText.indexOf(sixthChapter.paragraphs[20]),
+        fontSize: 24,
+      ),
+    );
+    await bookmarks.save(sixthEdition, (chapter: 6, offset: 400, fontSize: 24));
+    expect(
+      await bookmarks.loadPosition(korean.bookmarkKey, korean.textRevisions),
+      (chapter: 6, offset: 400, fontSize: 24),
     );
   });
 

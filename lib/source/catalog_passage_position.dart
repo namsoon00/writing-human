@@ -60,6 +60,8 @@ const _reviewedChapters = {
   ('world-i-am-a-cat', '금박을 입혀 주고 싶은 마음'): 4,
   ('world-i-am-a-cat', '활자로 만든 수면제'): 5,
   ('world-i-am-a-cat', '일하기 위해 쉬는 시간'): 5,
+  ('world-i-am-a-cat', '스스로 피워 놓은 불'): 6,
+  ('world-i-am-a-cat', '서쪽으로 기우는 해'): 6,
   ('world-i-am-a-cat', '뜻밖에 찾아온 평온'): 11,
   ('world-what-men-live-by', '첫 번째로 깨달은 말'): 11,
   ('world-what-men-live-by', '일 년을 신을 장화'): 11,

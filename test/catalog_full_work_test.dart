@@ -214,6 +214,65 @@ void main() {
     expect(CatalogFullWork.world('world-the-little-prince'), isNull);
   });
 
+  test('I Am a Cat chapter one keeps its excerpts and old bookmarks', () async {
+    const key = 'world-i-am-a-cat';
+    final korean = CatalogFullWork.translation(key)!;
+    final japanese = CatalogFullWork.original(key)!;
+    final koreanChapters = await korean.load();
+    final japaneseChapters = await japanese.load();
+    final chapter = koreanChapters.first;
+    final text = chapter.paragraphs.join('\n\n');
+    final work = representativeWorldWorks.singleWhere(
+      (work) => work.key == key,
+    );
+    final passages = worldShelfPassages(work);
+
+    expect(koreanChapters, hasLength(11));
+    expect(japaneseChapters, hasLength(11));
+    expect(chapter.paragraphs, hasLength(33));
+    expect(japaneseChapters.first.paragraphs, hasLength(33));
+    expect(chapter.paragraphs[1], contains('반질반질한 게 꼭 주전자 같았다.'));
+    expect(chapter.paragraphs[5], contains('소화제인 다카디아스타제'));
+    expect(chapter.paragraphs[22], contains('그때마다 5전씩'));
+    expect(chapter.paragraphs[22], contains('1엔 50전쯤'));
+    expect(korean.isAutomaticTranslation, isTrue);
+    expect(korean.citation, contains('2–11장은 기존 자동 번역'));
+    expect(japanese.textRevisions.currentVersion, 1);
+    expect(korean.textRevisions.currentVersion, 2);
+    expect(text, contains(work.passage.text));
+
+    for (final label in ['인간의 얼굴을 처음 보다', '고양이가 본 선생님']) {
+      final excerpt = passages.singleWhere((passage) => passage.label == label);
+      expect(text, contains(excerpt.text));
+      final opening = (
+        citation: shelfPassageCitation(work.citation, excerpt),
+        text: excerpt.text,
+      );
+      expect(catalogOpeningChapter(korean, koreanChapters, opening), 0);
+      expect(catalogOpeningChapter(japanese, japaneseChapters, opening), 0);
+    }
+
+    final bookmarks = _Bookmarks();
+    await bookmarks.save(korean.bookmarkKey, (
+      chapter: 0,
+      offset: 8498,
+      fontSize: 20,
+    ));
+    expect(
+      await bookmarks.loadPosition(korean.bookmarkKey, korean.textRevisions),
+      (chapter: 0, offset: text.indexOf(chapter.paragraphs[22]), fontSize: 20),
+    );
+    await bookmarks.save(korean.bookmarkKey, (
+      chapter: 1,
+      offset: 400,
+      fontSize: 24,
+    ));
+    expect(
+      await bookmarks.loadPosition(korean.bookmarkKey, korean.textRevisions),
+      (chapter: 1, offset: 400, fontSize: 24),
+    );
+  });
+
   test(
     'Every original-language shelf edition reaches its last chapter',
     () async {

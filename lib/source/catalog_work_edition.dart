@@ -290,7 +290,10 @@ class CatalogWorkEdition {
     final method = automatic ? '자동 번역' : '번역';
     return CatalogWorkEdition._(
       workKey: key,
-      citation: '쓰는 인간 한국어 $method · ${original.credit}',
+      citation: key == 'world-i-am-a-cat'
+          ? '쓰는 인간 한국어판 · ${original.credit}\n'
+                '1장은 일본어 원문과 대조해 교정했습니다. 2–11장은 기존 자동 번역입니다.'
+          : '쓰는 인간 한국어 $method · ${original.credit}',
       source: source,
       kind: automatic
           ? CatalogEditionKind.automatic

@@ -791,17 +791,39 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
           right: padding.right,
         );
         final passages = _passages;
-        final active = _activePassage;
-        final source = active == null ? null : passageOriginal(active);
         final value = text.value;
+        final keyboardVisible =
+            widget.keyboardActive ||
+            widget.keyboardOverlap > 0 ||
+            MediaQuery.viewInsetsOf(context).bottom > 0;
+        final onPaper =
+            !widget.cafeFocus && savedThought == null && !keyboardVisible;
+        // The guide is painted after the last written character. Moving a
+        // selection must not rewind the text or its manual resume point.
+        final tail = passages.lastOrNull;
+        final tailSource = onPaper && tail != null && !tail.referenceOnly
+            ? passageOriginal(tail)
+            : null;
+        final followEnd =
+            tailSource != null &&
+            tailSource.canTranscribe &&
+            !tailSource.usesPhotoGuide;
+        final caret = followEnd
+            ? value.text.length
+            : _composing
+            ? value.composing.start
+            : value.selection.extentOffset.clamp(0, value.text.length);
+        final active = followEnd ? tail : passageAt(passages, caret);
+        final source = followEnd
+            ? tailSource
+            : active == null
+            ? null
+            : passageOriginal(active);
         final startOnBlankPaper =
             widget.cafeFocus &&
             !marking &&
             savedThought == null &&
             value.text.isEmpty;
-        final caret = _composing
-            ? value.composing.start
-            : value.selection.extentOffset;
         final point = active?.comparisonStartAt(caret);
         final sourceOffset = point?.source ?? 0;
         _updateComparison(active, source, sourceOffset);
@@ -812,24 +834,9 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         final progress = _notebookProgress(active, source, end);
         final complete = progress?.complete == true;
         _updateSeals(passages, active, progress);
-        final atLastPassage =
-            active?.id == passages.lastOrNull?.id && end == text.text.length;
         final photoGuide = source?.usesPhotoGuide == true;
         final hasChosenGuide = source?.canTranscribe == true || photoGuide;
-        final keyboardVisible =
-            widget.keyboardActive ||
-            widget.keyboardOverlap > 0 ||
-            MediaQuery.viewInsetsOf(context).bottom > 0;
-        final selection = text.selection;
-        final showInlineGuide =
-            !widget.cafeFocus &&
-            savedThought == null &&
-            _comparison != null &&
-            !complete &&
-            !keyboardVisible &&
-            selection.isCollapsed &&
-            selection.extentOffset == text.text.length &&
-            atLastPassage;
+        final showInlineGuide = followEnd && !complete;
         final referenceStyle = writingTextStyle(
           style.fontIndex,
           size: (style.fontSize * .8).clamp(14, 22),

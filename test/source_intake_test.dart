@@ -4098,6 +4098,13 @@ void main() {
       expect(remainingInline(tester), target);
       expect(paintedGuide(), '\n$target');
       final body = tester.widget<TextField>(bodyField).controller!;
+      final originalSelection = body.selection;
+      body.selection = const TextSelection(baseOffset: 3, extentOffset: 1);
+      await tester.pumpAndSettle();
+      expect(remainingInline(tester), target);
+      expect(paintedGuide(), '\n$target');
+      body.selection = originalSelection;
+      await tester.pumpAndSettle();
       expect(body.text, written);
       expect(
         body.selection,
@@ -4177,8 +4184,8 @@ void main() {
     await open(tester, store, FakeIntake());
     final input = tester.widget<TextField>(bodyField).controller!;
     expect(input.selection, TextSelection.collapsed(offset: repeated.length));
-    expect(remainingReference(tester), '$next$last');
-    expect(transcriptionGuide, findsNothing);
+    expect(remainingInline(tester), last);
+    expect(transcriptionReference, findsNothing);
 
     await tester.tap(place);
     await tester.pumpAndSettle();
@@ -4208,7 +4215,7 @@ void main() {
     expect(tester.widget<TextField>(bodyField).controller, same(input));
     expect(input.text, written);
     expect(input.selection, TextSelection.collapsed(offset: repeated.length));
-    expect(remainingReference(tester), '$next$last');
+    expect(remainingInline(tester), last);
 
     input.selection = TextSelection.collapsed(offset: written.length);
     await tester.pumpAndSettle();
@@ -4497,6 +4504,64 @@ void main() {
   );
 
   testWidgets(
+    'A middle caret or selection keeps the full remainder on the same paper',
+    (tester) async {
+      const written = '나 보기가 역겨워\n가실 때에는\n말없이 고이 보내드리오리다.\n\n영변';
+      const rest = '에 약산\n진달래꽃\n아름따다 가실 길에 뿌리오리다.';
+      const original = RegisteredOriginal('o', '$written$rest');
+      final store = MemoryStore()
+        ..data = const Library(
+          records: [
+            WritingRecord(id: 'r', title: '필사', originals: [original]),
+          ],
+          pages: [
+            WritingPage(
+              id: 'p',
+              recordId: 'r',
+              number: 1,
+              text: written,
+              base: 2,
+              extent: 2,
+              guidedOriginalId: 'o',
+            ),
+          ],
+          activePageId: 'p',
+          writing: true,
+        );
+      await open(tester, store, FakeIntake());
+      final field = tester.widget<TextField>(bodyField);
+      final input = field.controller!;
+      final bounds = tester.getRect(bodyField);
+      for (final selection in const [
+        TextSelection.collapsed(offset: 2),
+        TextSelection(baseOffset: 0, extentOffset: 7),
+        TextSelection(baseOffset: 12, extentOffset: 3),
+        TextSelection.collapsed(offset: written.length),
+      ]) {
+        input.selection = selection;
+        await tester.pumpAndSettle();
+        expect(remainingInline(tester), rest);
+        expect(transcriptionReference, findsNothing);
+        expect(tester.getRect(bodyField), bounds);
+        expect(input.selection, selection);
+        expect(input.text, written);
+      }
+      const middle = TextSelection(baseOffset: 9, extentOffset: 3);
+      input.selection = middle;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 290);
+      await tester.pumpAndSettle();
+      expect(transcriptionGuide, findsNothing);
+      expect(remainingReference(tester), original.text.substring(3));
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      expect(remainingInline(tester), rest);
+      expect(tester.getRect(bodyField), bounds);
+      expect(input.selection, middle);
+      expect(store.data.activePage!.text, written);
+    },
+  );
+
+  testWidgets(
     'Repeated keyboard transitions keep the written text and paper position',
     (tester) async {
       final lines = List.generate(30, (i) => '${i + 1}번째 줄을 옮겨 적는다.');
@@ -4546,12 +4611,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(paper.offset, paperOffset);
       expect(controller.value, value);
-      expect(remainingReference(tester), lines.join('\n').substring(caret));
+      final remainder = lines.join('\n').substring(written.length);
+      expect(remainingInline(tester), remainder);
       for (final dismissWithButton in [false, true]) {
         await tester.showKeyboard(bodyField);
         tester.view.viewInsets = const FakeViewPadding(bottom: 290);
         await tester.pumpAndSettle();
         expect(transcriptionReference, findsOneWidget);
+        expect(remainingReference(tester), lines.join('\n').substring(caret));
         expect(controller.value, value);
         expect(paper.offset, paperOffset);
 
@@ -4559,8 +4626,8 @@ void main() {
         tester.view.resetViewInsets();
         await tester.pumpAndSettle();
         expect(field.focusNode!.hasFocus, !dismissWithButton);
-        expect(transcriptionGuide, findsNothing);
-        expect(remainingReference(tester), lines.join('\n').substring(caret));
+        expect(transcriptionReference, findsNothing);
+        expect(remainingInline(tester), remainder);
         expect(
           tester.widget<TextField>(bodyField).controller,
           same(controller),
@@ -4571,7 +4638,7 @@ void main() {
         expect(store.data.activePage!.scroll, paperOffset);
       }
 
-      // With the cursor at the end, the paper can show the remaining source.
+      // Moving the caret to the end does not change the paper layout.
       controller.selection = TextSelection.collapsed(offset: written.length);
       await tester.pumpAndSettle();
       expect(transcriptionGuide, findsOneWidget);

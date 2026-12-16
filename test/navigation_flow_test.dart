@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/data/model.dart';
@@ -171,11 +172,48 @@ void main() {
     },
   );
 
+  if (kIsWeb) {
+    testWidgets(
+      'Mobile web restores the guide when the viewport grows with focus held',
+      (tester) async {
+        await open(tester);
+        final field = find.byKey(editorKey);
+        final guide = find.byKey(const ValueKey('transcription-guide'));
+        final reference = find.byKey(const ValueKey('transcription-reference'));
+        await tester.showKeyboard(field);
+        await tester.pumpAndSettle();
+        final input = tester.widget<TextField>(field);
+        final before = input.controller!.value;
+        expect(guide, findsOneWidget);
+
+        tester.view.physicalSize = const Size(390, 510);
+        await tester.pumpAndSettle();
+        expect(reference, findsOneWidget);
+        expect(guide, findsNothing);
+
+        // The browser toolbar can still take a little height after dismissal.
+        tester.view.physicalSize = const Size(390, 795);
+        await tester.pumpAndSettle();
+        expect(input.focusNode!.hasFocus, isTrue);
+        expect(guide, findsOneWidget);
+        expect(reference, findsNothing);
+        expect(input.controller!.value, before);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+  }
+
   testWidgets(
     'Opening the current original returns directly to paper without an invented list parent',
     (tester) async {
       final store = await open(tester);
+      expect(find.byKey(const ValueKey('transcription-guide')), findsOneWidget);
+      addTearDown(tester.view.resetViewInsets);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 290);
+      await tester.showKeyboard(find.byKey(editorKey));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('transcription-reference')));
+      tester.view.resetViewInsets();
       await tester.pumpAndSettle();
       expect(find.text('필사 원문'), findsOneWidget);
       expect(find.text(sourceA.text), findsOneWidget);

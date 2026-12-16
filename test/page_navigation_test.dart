@@ -898,7 +898,7 @@ void main() {
         );
         expect(editor.scrollController!.offset, 180);
         expect(
-          find.byKey(const ValueKey('transcription-reference')),
+          find.byKey(const ValueKey('transcription-guide')),
           findsOneWidget,
         );
         expect(store.data.pages.first.toJson(), guided.toJson());

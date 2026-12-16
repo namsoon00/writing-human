@@ -81,6 +81,7 @@ class Workspace extends StatefulWidget {
 class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   LibraryController get c => widget.controller;
   final editorFocus = FocusNode();
+  Size? _unobscuredViewport;
   final _pageTurn = PageTurnController();
   final _cafePageTurn = PageTurnController();
   PaperSound? _pageAudio;
@@ -140,6 +141,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (kIsWeb &&
+        !editorFocus.hasFocus &&
+        MediaQuery.viewInsetsOf(context).bottom == 0) {
+      _unobscuredViewport = MediaQuery.sizeOf(context);
+    }
     final next = PaperNavigationScope.maybeOf(context);
     if (_navigation != next) {
       _navigation?.canReturnToWriting = null;
@@ -3644,6 +3650,16 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         focus &&
         (keyboardInset > 0 ||
             editorFocus.hasFocus && MediaQuery.sizeOf(context).height < 570);
+    // Mobile web can keep focus after the keyboard is dismissed. A small
+    // toolbar resize alone must not replace the inline guide.
+    final viewport = MediaQuery.sizeOf(context);
+    final fullSize = _unobscuredViewport;
+    final resizedForKeyboard =
+        mobileWeb &&
+        editorFocus.hasFocus &&
+        fullSize != null &&
+        fullSize.width == viewport.width &&
+        fullSize.height - viewport.height > 120;
     final typing =
         !preview &&
         (cafeCloseUp || keyboardInset > 0 || mobileWeb && editorFocus.hasFocus);
@@ -3755,7 +3771,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 )
                 .firstOrNull,
             keyboardOverlap: focus ? 0 : keyboardOverlap,
-            keyboardActive: typing,
+            keyboardActive: focus ? typing : resizedForKeyboard,
             savedThought: savedThought,
             startAtTopRequest: _firstPageView?.pageId == currentPage.id
                 ? _firstPageView?.request

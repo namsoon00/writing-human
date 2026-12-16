@@ -15,6 +15,9 @@ import 'package:writing_human/data/model.dart';
 import 'package:writing_human/data/original_photo_store.dart';
 import 'package:writing_human/main.dart';
 import 'package:writing_human/source/source_intake.dart';
+import 'package:writing_human/source/representative_shelf.dart';
+import 'package:writing_human/ui/catalog_full_work_page.dart';
+import 'package:writing_human/ui/source_search.dart';
 import 'package:writing_human/source/source_scan.dart';
 import 'package:writing_human/source/originals.dart';
 import 'package:writing_human/source/transcription_comparison.dart';
@@ -506,6 +509,31 @@ void main() {
       expect(store.data.activePage!.guidedOriginalId, isNull);
     },
   );
+
+  testWidgets('A shelf work opening directly in the reader has one parent', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: Text('책장'))),
+    );
+    final result = showSourceSearch(
+      tester.element(find.text('책장')),
+      const WritingStyle(),
+      FakeIntake(),
+      readOnlyShelf: true,
+      initialWorldWork: representativeWorldWorks.firstWhere(
+        (work) => work.key == 'world-happy-prince',
+      ),
+    );
+    // Exercise back while the chapter assets are still loading.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(CatalogFullWorkPage), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('책장'), findsOneWidget);
+    expect(await result, isNull);
+  });
 
   testWidgets(
     'Pinning from the catalog updates intake without saving an excerpt',

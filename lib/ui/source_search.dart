@@ -699,13 +699,15 @@ class _SourceSearchState extends State<_SourceSearch> {
     }
   }
 
-  Future<void> _openFullWork(
+  // A direct full-text entry already owns this route. Keep back navigation
+  // on its actual parent and avoid pushing a second route during initState.
+  WidgetBuilder? _initialReader;
+
+  WidgetBuilder _fullReader(
     _CatalogNovel novel,
     CatalogFullWork work, [
     NovelPassage? passage,
-  ]) async {
-    if (ModalRoute.isCurrentOf(context) != true) return;
-    final parent = ModalRoute.of(context);
+  ]) {
     final save = widget.onCatalogSave;
     final owner = widget.shelfLibrary;
     final shelf = owner == null
@@ -718,7 +720,7 @@ class _SourceSearchState extends State<_SourceSearch> {
               author: novel.author,
             ),
           );
-    Widget buildReader(BuildContext readerContext) {
+    return (BuildContext readerContext) {
       Future<bool?> choose(String text, String citation) async {
         if (!readerContext.mounted ||
             ModalRoute.isCurrentOf(readerContext) != true) {
@@ -748,8 +750,10 @@ class _SourceSearchState extends State<_SourceSearch> {
         allowUnderline: widget.readOnlyShelf,
         cafeCover: widget.forDesk ? 1 : null,
         backLabel:
-            widget.readOnlyShelf ||
-                novel.key == CatalogWorkEdition.koreanDemianWorkKey
+            widget.initialWorldWork != null && widget.onCatalogSave != null
+            ? '원문 담기'
+            : widget.readOnlyShelf ||
+                  novel.key == CatalogWorkEdition.koreanDemianWorkKey
             ? '작품'
             : '읽던 대목으로 돌아가기',
         onCollect: widget.readOnlyShelf
@@ -770,8 +774,17 @@ class _SourceSearchState extends State<_SourceSearch> {
         reader: reader,
         shelf: shelf,
       );
-    }
+    };
+  }
 
+  Future<void> _openFullWork(
+    _CatalogNovel novel,
+    CatalogFullWork work, [
+    NovelPassage? passage,
+  ]) async {
+    if (ModalRoute.isCurrentOf(context) != true) return;
+    final parent = ModalRoute.of(context);
+    final buildReader = _fullReader(novel, work, passage);
     final route = widget.forDesk
         ? cafeReadingRoute<SourceSearchChoice>(buildReader, showRoom: false)
         : paperPanelRoute<SourceSearchChoice>(
@@ -999,7 +1012,11 @@ class _SourceSearchState extends State<_SourceSearch> {
     if (novel.fullWork case final fullWork?
         when widget.readOnlyShelf || (nativeDemian && !widget.isWorksShelf)) {
       _catalogFocus.unfocus();
-      _openFullWork(novel, fullWork);
+      if (widget.initialWorldWork != null) {
+        _initialReader = _fullReader(novel, fullWork);
+      } else {
+        unawaited(_openFullWork(novel, fullWork));
+      }
     } else if (widget.isWorksShelf) {
       _catalogFocus.unfocus();
       unawaited(_openShelfDetails(world: work));
@@ -1078,7 +1095,11 @@ class _SourceSearchState extends State<_SourceSearch> {
       );
       if (novel.fullWork case final fullWork? when widget.readOnlyShelf) {
         _catalogFocus.unfocus();
-        _openFullWork(novel, fullWork);
+        if (widget.initialWork != null) {
+          _initialReader = _fullReader(novel, fullWork);
+        } else {
+          unawaited(_openFullWork(novel, fullWork));
+        }
       } else if (widget.isWorksShelf) {
         _catalogFocus.unfocus();
         unawaited(_openShelfDetails(korean: work));
@@ -1854,6 +1875,7 @@ class _SourceSearchState extends State<_SourceSearch> {
 
   @override
   Widget build(BuildContext context) {
+    if (_initialReader case final reader?) return reader(context);
     final searched = _searched;
     final selected = _selected;
     final novel = _novel;

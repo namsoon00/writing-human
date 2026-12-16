@@ -161,6 +161,9 @@ class SqliteLibraryStore implements LibraryStore, CafeSpaceStoreProvider {
     final settings = jsonDecode(state?['settings'] as String? ?? '{}') as Json;
     final library = Library(
       sourceBooks: ShelfSourceBook.read(settings['sourceBooks']),
+      worksShelfOrder: List<String>.from(
+        settings['worksShelfOrder'] as List? ?? [],
+      ),
       books: books
           .map(
             (j) => Book(
@@ -339,6 +342,8 @@ class SqliteLibraryStore implements LibraryStore, CafeSpaceStoreProvider {
             'sourceBooks': library.sourceBooks
                 .map((book) => book.toJson())
                 .toList(),
+          if (library.worksShelfOrder.isNotEmpty)
+            'worksShelfOrder': library.worksShelfOrder,
           ...library.style.toJson(),
           if (library.trashedPages.isNotEmpty)
             'trashedPages': library.trashedPages

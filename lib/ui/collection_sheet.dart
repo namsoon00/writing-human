@@ -721,6 +721,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
                       filter: filter,
                       query: query,
                       animateOpening: !showSearch,
+                      allowPlacement: !showSearch,
                       dailySlip: showSearch ? null : widget.dailySlip,
                       writingMatches: results.isEmpty
                           ? null

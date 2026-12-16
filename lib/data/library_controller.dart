@@ -714,6 +714,16 @@ class LibraryController extends ChangeNotifier {
     _publish(_withShelfPlacements(library, placements));
   }
 
+  Future<bool> saveWorksShelfOrder(List<String> order) {
+    if (_disposed || composing || saving || saveError != null) {
+      return Future.value(false);
+    }
+    return _saveBeforePublishing(
+      library.copy(worksShelfOrder: List.unmodifiable(order)),
+      error: null,
+    );
+  }
+
   static const _sourceShelfError = '책장에 변경을 저장하지 못했어요.';
 
   Future<bool> setShelfSourceBook(ShelfSourceBook book, {required bool saved}) {
@@ -1522,7 +1532,7 @@ class LibraryController extends ChangeNotifier {
 
   Future<bool> _saveBeforePublishing(
     Library next, {
-    required String error,
+    required String? error,
     bool activeChanged = false,
   }) async {
     final revision = ++_revision;

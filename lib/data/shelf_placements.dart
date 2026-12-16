@@ -112,3 +112,51 @@ int _shelfUnits(ShelfDisplay display) => switch (display) {
   ShelfDisplay.spine => 1,
   ShelfDisplay.stack => 3,
 };
+
+/// A position in the stored shelf order, independent of viewport wrapping.
+typedef ShelfDestination = ({int row, String? before});
+
+List<String> shelfBooksInOrder(
+  Map<String, ShelfPlacement> placements,
+  int row,
+) =>
+    [
+      for (final entry in placements.entries)
+        if (entry.value.row == row) entry.key,
+    ]..sort((a, b) {
+      final order = placements[a]!.order.compareTo(placements[b]!.order);
+      return order == 0 ? a.compareTo(b) : order;
+    });
+
+Map<String, ShelfPlacement>? moveShelfBook(
+  Map<String, ShelfPlacement> placements,
+  String id,
+  ShelfDestination destination,
+) {
+  final book = placements[id];
+  final before = destination.before;
+  if (book == null || before == id) return null;
+
+  final oldRow = shelfBooksInOrder(placements, book.row);
+  final newRow = book.row == destination.row
+      ? [...oldRow]
+      : shelfBooksInOrder(placements, destination.row);
+  newRow.remove(id);
+  final index = before == null ? newRow.length : newRow.indexOf(before);
+  if (index < 0) return null;
+  if (book.row == destination.row && index == oldRow.indexOf(id)) return null;
+  newRow.insert(index, id);
+
+  final result = {...placements};
+  void place(List<String> ids, int row) {
+    for (final (order, key) in ids.indexed) {
+      result[key] = (row: row, order: order, display: placements[key]!.display);
+    }
+  }
+
+  if (book.row != destination.row) {
+    place(oldRow..remove(id), book.row);
+  }
+  place(newRow, destination.row);
+  return result;
+}

@@ -16,10 +16,10 @@ typedef CatalogShelfBook = ({
   String? artwork,
   int coverIndex,
   VoidCallback? onTap,
+  VoidCallback? onLongPress,
 });
 
-/// The catalog shares the notebook shelf's wood and covers, with a fixed
-/// reading order and no editable notebook state.
+/// The catalog shares the notebook shelf's wood and covers.
 class CatalogBookshelf extends StatelessWidget {
   const CatalogBookshelf({super.key, required this.books});
 
@@ -93,14 +93,19 @@ class _CatalogSpine extends StatelessWidget {
     button: true,
     enabled: book.onTap != null,
     onTap: book.onTap,
+    onLongPress: book.onLongPress,
     excludeSemantics: true,
     child: TextFieldTapRegion(
       child: Tooltip(
         message: '${book.title} · ${book.author}\n${book.editions}',
+        triggerMode: book.onLongPress == null
+            ? null
+            : TooltipTriggerMode.manual,
         excludeFromSemantics: true,
         child: InkWell(
           key: book.key,
           onTap: book.onTap,
+          onLongPress: book.onLongPress,
           borderRadius: BorderRadius.circular(4),
           child: Stack(
             children: [

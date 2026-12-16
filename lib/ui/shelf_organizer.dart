@@ -26,6 +26,7 @@ class _ShelfOrganizer extends StatefulWidget {
 
 class _ShelfOrganizerState extends State<_ShelfOrganizer> {
   String? _selected;
+  bool _choosingPlace = false;
   LibraryController get _controller => widget.controller;
 
   void _changeDisplay(
@@ -91,14 +92,10 @@ class _ShelfOrganizerState extends State<_ShelfOrganizer> {
               ?.title;
       final rows = placements.values.map((item) => item.row).toSet().toList()
         ..sort();
-      final rowBooks =
-          [
-            for (final entry in placements.entries)
-              if (entry.value.row == placement?.row) entry.key,
-          ]..sort((a, b) {
-            final order = placements[a]!.order.compareTo(placements[b]!.order);
-            return order == 0 ? a.compareTo(b) : order;
-          });
+      final rowBooks = placement == null
+          ? <String>[]
+          : shelfBooksInOrder(placements, placement.row);
+      final choosing = _choosingPlace && placement != null && !locked;
       final position = rowBooks.indexOf(_selected ?? '');
       return PopScope<void>(
         canPop: !locked,
@@ -112,6 +109,15 @@ class _ShelfOrganizerState extends State<_ShelfOrganizer> {
                   canClose: !locked,
                   backLabel: '책장',
                   allowWritingReturn: false,
+                  action: !choosing && placement != null && !locked
+                      ? (
+                          label: '놓을 자리 고르기',
+                          icon: CupertinoIcons.arrow_right,
+                          key: const ValueKey('shelf-choose-position'),
+                          onPressed: () =>
+                              setState(() => _choosingPlace = true),
+                        )
+                      : null,
                 ),
               ),
               Expanded(
@@ -120,6 +126,11 @@ class _ShelfOrganizerState extends State<_ShelfOrganizer> {
                   controller: _controller,
                   query: '',
                   organizing: true,
+                  allowPlacement: true,
+                  placingBookId: choosing ? _selected : null,
+                  onPlaced: () {
+                    if (_choosingPlace) setState(() => _choosingPlace = false);
+                  },
                   selectedBookId: _selected,
                   onOpen: (_) {},
                   onShelfBookId: (id) => setState(() => _selected = id),
@@ -137,6 +148,22 @@ class _ShelfOrganizerState extends State<_ShelfOrganizer> {
                       child: const Text('다시 저장'),
                     ),
                   ],
+                )
+              else if (choosing)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+                  child: Column(
+                    children: [
+                      Semantics(
+                        liveRegion: true,
+                        child: const Text('책 사이 또는 선반 끝을 눌러 주세요.'),
+                      ),
+                      TextButton(
+                        onPressed: () => setState(() => _choosingPlace = false),
+                        child: const Text('취소'),
+                      ),
+                    ],
+                  ),
                 )
               else if (title == null || placement == null)
                 const Padding(

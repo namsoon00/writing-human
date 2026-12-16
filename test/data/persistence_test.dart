@@ -660,6 +660,8 @@ void main() {
       const placement = (row: 2, order: 0, display: ShelfDisplay.spine);
       c.saveShelfPlacements({bookId: placement});
       await c.settled;
+      const worksOrder = ['world-the-little-prince', 'wikisource-1515'];
+      expect(await c.saveWorksShelfOrder(worksOrder), isTrue);
       expect(c.saveError, isNull);
       await store.close();
       c.dispose();
@@ -671,6 +673,18 @@ void main() {
       final data = await reopened.load();
       expect(data.books.single.id, bookId);
       expect(data.books.single.shelfPlacement, placement);
+      expect(data.worksShelfOrder, worksOrder);
+      expect(Library.decode(data.encode()).worksShelfOrder, worksOrder);
+      expect(mergeBackup(const Library(), data).worksShelfOrder, worksOrder);
+      expect(
+        mergeLibraries(
+          const Library(),
+          data,
+          const Library(),
+        ).library.worksShelfOrder,
+        worksOrder,
+      );
+      expect(data.toCloudJson(), isNot(contains('worksShelfOrder')));
       expect(data.records.single.bookId, bookId);
       expect(data.pages.length, 2);
       expect(data.pages.first.text, '');

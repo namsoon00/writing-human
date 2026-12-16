@@ -693,6 +693,63 @@ void main() {
     );
   }
 
+  testWidgets('The works shelf opens with its saved favorite at the front', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final store = MemoryStore();
+    final first = find.byKey(const ValueKey('wikisource-work-1515'));
+    final favorite = find.byKey(const ValueKey('wikisource-work-1508'));
+    Future<void> openShelf() async {
+      await tester.pumpWidget(WritingHumanApp(store: store));
+      await tester.pumpAndSettle();
+      await shelf(tester);
+      await tester.tap(openWorks);
+      await tester.pumpAndSettle();
+    }
+
+    await openShelf();
+    expect(
+      tester.getCenter(favorite).dx,
+      greaterThan(tester.getCenter(first).dx),
+    );
+    await tester.longPress(favorite);
+    await tester.pumpAndSettle();
+    expect(find.text('작품 순서'), findsOneWidget);
+    await tester.tap(find.text('맨 앞으로'));
+    await tester.pumpAndSettle();
+    expect(store.data.worksShelfOrder, isEmpty);
+
+    store.fail = true;
+    await tester.tap(find.text('완료'));
+    await tester.pumpAndSettle();
+    expect(store.data.worksShelfOrder, isEmpty);
+    expect(find.text('다시 저장'), findsOneWidget);
+
+    store.fail = false;
+    await tester.tap(find.text('다시 저장'));
+    await tester.pumpAndSettle();
+    expect(store.data.worksShelfOrder.first, 'wikisource-1508');
+    expect(store.data.sourceBooks, isEmpty);
+    expect(tester.getCenter(favorite).dx, lessThan(tester.getCenter(first).dx));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    await openShelf();
+    expect(tester.getCenter(favorite).dx, lessThan(tester.getCenter(first).dx));
+    await tester.tap(find.byTooltip('작품 순서 바꾸기'));
+    await tester.pumpAndSettle();
+    expect(find.text('작품 순서'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('works-order-wikisource-1508')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('The narrow works shelf reads poems and saves to a first book', (
     tester,
   ) async {
@@ -1213,6 +1270,137 @@ void main() {
       expect(store.data.records, hasLength(3));
       expect(store.data.books.map((book) => book.id), ['book', id]);
       expect(store.data.activeRecord!.bookId, id);
+    },
+  );
+
+  testWidgets(
+    'A deliberate hold moves a book between shelves and can be undone',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+
+      const source = (row: 1, order: 1, display: ShelfDisplay.cover);
+      const page = WritingPage(
+        id: 'p',
+        recordId: 'r',
+        number: 1,
+        text: '계속 쓰던 문장',
+        base: 3,
+        extent: 3,
+      );
+      final store = MemoryStore()
+        ..data = const Library(
+          books: [
+            Book(
+              id: 'a',
+              title: '연습장',
+              shelfPlacement: (row: 1, order: 0, display: ShelfDisplay.cover),
+            ),
+            Book(id: 'b', title: '옮길 책', shelfPlacement: source),
+            Book(
+              id: 'c',
+              title: '먼저 읽는 책',
+              shelfPlacement: (row: 2, order: 0, display: ShelfDisplay.cover),
+            ),
+            Book(
+              id: 'd',
+              title: '나의 노트',
+              shelfPlacement: (row: 2, order: 1, display: ShelfDisplay.cover),
+            ),
+            Book(
+              id: 'e',
+              title: '아래쪽 책',
+              shelfPlacement: (row: 6, order: 0, display: ShelfDisplay.cover),
+            ),
+            Book(
+              id: 'f',
+              title: '마지막 선반',
+              shelfPlacement: (row: 7, order: 0, display: ShelfDisplay.cover),
+            ),
+          ],
+          records: [WritingRecord(id: 'r', bookId: 'a', title: '필사')],
+          pages: [page],
+          activePageId: 'p',
+          writing: true,
+          style: WritingStyle(pageMotion: false),
+        );
+      await tester.pumpWidget(WritingHumanApp(store: store));
+      await tester.pumpAndSettle();
+      await shelf(tester);
+
+      ShelfPlacement? placement(String id) =>
+          store.data.books.singleWhere((book) => book.id == id).shelfPlacement;
+      final marker = find.byKey(const ValueKey('shelf-insertion-marker'));
+      final scrollPosition = tester.state<ScrollableState>(scroll).position;
+      await tester.drag(cover('b'), const Offset(0, -145));
+      await tester.pumpAndSettle();
+      expect(scrollPosition.pixels, greaterThan(0));
+      expect(marker, findsNothing);
+      expect(placement('b'), source);
+      scrollPosition.jumpTo(0);
+      await tester.pumpAndSettle();
+
+      final stationary = await tester.startGesture(
+        tester.getCenter(cover('b')),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      await stationary.up();
+      await tester.pumpAndSettle();
+      expect(placement('b'), source);
+
+      final attempted = await tester.startGesture(tester.getCenter(cover('b')));
+      await tester.pump(const Duration(milliseconds: 600));
+      final shelfViewport = tester.getRect(
+        find.byKey(const ValueKey('bookshelf-scroll')),
+      );
+      await attempted.moveTo(
+        Offset(shelfViewport.center.dx, shelfViewport.bottom - 3),
+      );
+      await tester.pump(const Duration(milliseconds: 650));
+      expect(scrollPosition.pixels, greaterThan(0));
+      await attempted.cancel();
+      await tester.pumpAndSettle();
+      expect(marker, findsNothing);
+      expect(placement('b'), source);
+      scrollPosition.jumpTo(0);
+      await tester.pumpAndSettle();
+
+      final destination = tester.getRect(cover('d'));
+      final gesture = await tester.startGesture(tester.getCenter(cover('b')));
+      await tester.pump(const Duration(milliseconds: 600));
+      await gesture.moveTo(
+        Offset(destination.left + 10, destination.center.dy),
+      );
+      await tester.pump();
+      expect(marker, findsOneWidget);
+      expect(placement('b'), source);
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(placement('b'), (row: 2, order: 1, display: ShelfDisplay.cover));
+      expect(placement('d'), (row: 2, order: 2, display: ShelfDisplay.cover));
+      expect(store.data.activePage!.toJson(), page.toJson());
+      expect(find.text('책을 옮겼어요'), findsOneWidget);
+      await tester.tap(find.text('되돌리기'));
+      await tester.pumpAndSettle();
+      expect(placement('b'), source);
+      expect(placement('d')!.order, 1);
+
+      await tester.tap(find.byTooltip('책장 정리'));
+      await tester.pumpAndSettle();
+      await tester.tap(cover('b').hitTestable());
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('놓을 자리 고르기'));
+      await tester.tap(find.text('놓을 자리 고르기').hitTestable());
+      await tester.pumpAndSettle();
+      final target = tester.getRect(cover('c').hitTestable());
+      await tester.tapAt(Offset(target.left + 10, target.center.dy));
+      await tester.pumpAndSettle();
+      expect(placement('b'), (row: 2, order: 0, display: ShelfDisplay.cover));
+      expect(find.text('책 사이 또는 선반 끝을 눌러 주세요.'), findsNothing);
+      expect(store.data.activePage!.toJson(), page.toJson());
     },
   );
 

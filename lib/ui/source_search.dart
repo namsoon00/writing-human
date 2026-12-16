@@ -25,6 +25,7 @@ import 'cafe_reading.dart';
 import 'catalog_bookshelf.dart';
 import 'catalog_full_work_page.dart';
 import 'catalog_passage_page.dart';
+import 'catalog_shelf_organizer.dart';
 import 'catalog_work_row.dart';
 import 'paper.dart';
 import 'source_browser.dart';
@@ -1578,8 +1579,13 @@ class _SourceSearchState extends State<_SourceSearch> {
         ),
       ),
     ];
-    final shelfEntries = widget.readOnlyShelf && genre == null && query.isEmpty
-        ? _bookshelfOrder(entries)
+    final savedOrder = widget.isWorksShelf
+        ? widget.shelfLibrary?.library.worksShelfOrder ?? const <String>[]
+        : const <String>[];
+    final shelfEntries =
+        widget.readOnlyShelf &&
+            (savedOrder.isNotEmpty || (genre == null && query.isEmpty))
+        ? _bookshelfOrder(entries, savedOrder: savedOrder)
         : entries;
 
     return CustomScrollView(
@@ -1719,6 +1725,12 @@ class _SourceSearchState extends State<_SourceSearch> {
                     artwork: sourceBookArtwork(work.key),
                     coverIndex: representativeWorldWorks.indexOf(work),
                     onTap: _importing ? null : () => _openWorldWork(work),
+                    onLongPress:
+                        widget.isWorksShelf &&
+                            widget.shelfLibrary != null &&
+                            !_importing
+                        ? () => _organizeWorks(selected: work.key)
+                        : null,
                   ),
                   final WikisourceWork work => (
                     key: ValueKey('wikisource-work-${work.pageId}'),
@@ -1731,6 +1743,14 @@ class _SourceSearchState extends State<_SourceSearch> {
                     ),
                     coverIndex: representativeKoreanWorks.indexOf(work),
                     onTap: _importing ? null : () => _selectCatalogWork(work),
+                    onLongPress:
+                        widget.isWorksShelf &&
+                            widget.shelfLibrary != null &&
+                            !_importing
+                        ? () => _organizeWorks(
+                            selected: koreanShelfSourceKey(work.pageId),
+                          )
+                        : null,
                   ),
                   _ => throw StateError('Unknown catalog work'),
                 },
@@ -1789,7 +1809,40 @@ class _SourceSearchState extends State<_SourceSearch> {
     );
   }
 
-  List<Object> _bookshelfOrder(List<Object> entries) {
+  CatalogOrderEntry _orderEntry(Object entry) => switch (entry) {
+    final WikisourceWork work => (
+      key: koreanShelfSourceKey(work.pageId),
+      title: work.title,
+      author: work.author,
+    ),
+    final ShelfWorldWork work => (
+      key: work.key,
+      title: work.title,
+      author: work.author,
+    ),
+    _ => throw StateError('Unknown catalog work'),
+  };
+
+  Future<void> _organizeWorks({String? selected}) async {
+    final controller = widget.shelfLibrary;
+    if (controller == null || _importing || controller.saving) return;
+    _catalogFocus.unfocus();
+    final entries = _bookshelfOrder([
+      ...representativeKoreanWorks,
+      ...representativeWorldWorks,
+    ], savedOrder: controller.library.worksShelfOrder);
+    await showCatalogShelfOrganizer(
+      context,
+      controller,
+      entries.map(_orderEntry).toList(),
+      selected: selected,
+    );
+  }
+
+  List<Object> _bookshelfOrder(
+    List<Object> entries, {
+    List<String> savedOrder = const [],
+  }) {
     const firstShelves = <Object>[
       1515,
       1866,
@@ -1811,14 +1864,14 @@ class _SourceSearchState extends State<_SourceSearch> {
       'world-the-little-prince',
     ];
     final remaining = {
-      for (final entry in entries)
-        (entry is WikisourceWork
-                ? entry.pageId
-                : (entry as ShelfWorldWork).key):
-            entry,
+      for (final entry in entries) _orderEntry(entry).key: entry,
     };
     return [
-      for (final key in firstShelves) ?remaining.remove(key),
+      for (final key in savedOrder) ?remaining.remove(key),
+      for (final key in firstShelves)
+        ?remaining.remove(
+          key is int ? koreanShelfSourceKey(key) : key as String,
+        ),
       ...remaining.values,
     ];
   }
@@ -1963,6 +2016,12 @@ class _SourceSearchState extends State<_SourceSearch> {
                     fontSize: widget.forDesk ? 19 : PaperLayout.screenTitleSize,
                   ),
           ),
+          if (widget.isWorksShelf && widget.shelfLibrary != null && !atDetails)
+            IconButton(
+              tooltip: '작품 순서 바꾸기',
+              onPressed: _importing ? null : () => _organizeWorks(),
+              icon: const Icon(CupertinoIcons.slider_horizontal_3, size: 19),
+            ),
           if (widget.shelfLibrary case final owner?
               when widget.onCatalogSave != null && shelfBook != null)
             ListenableBuilder(

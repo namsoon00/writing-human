@@ -255,6 +255,9 @@ Library mergeBackup(Library current, Library backup) {
         for (final book in backup.sourceBooks) book.key: book,
         for (final book in current.sourceBooks) book.key: book,
       }.values.toList(),
+      worksShelfOrder: current.worksShelfOrder.isEmpty
+          ? backup.worksShelfOrder
+          : current.worksShelfOrder,
       records: records.values.toList(),
       pages: pages.values.toList(),
       trashedPages: trash.values.toList(),

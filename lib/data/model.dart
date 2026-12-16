@@ -1147,6 +1147,7 @@ class Library {
   const Library({
     this.books = const [],
     this.sourceBooks = const [],
+    this.worksShelfOrder = const [],
     this.records = const [],
     this.pages = const [],
     this.trashedPages = const [],
@@ -1162,6 +1163,7 @@ class Library {
   });
   final List<Book> books;
   final List<ShelfSourceBook> sourceBooks;
+  final List<String> worksShelfOrder;
   final List<WritingRecord> records;
   final List<WritingPage> pages, trashedPages;
   final List<String> purgedPageIds;
@@ -1195,6 +1197,7 @@ class Library {
   Library copy({
     List<Book>? books,
     List<ShelfSourceBook>? sourceBooks,
+    List<String>? worksShelfOrder,
     List<WritingRecord>? records,
     List<WritingPage>? pages,
     List<WritingPage>? trashedPages,
@@ -1211,6 +1214,7 @@ class Library {
   }) => Library(
     books: books ?? this.books,
     sourceBooks: sourceBooks ?? this.sourceBooks,
+    worksShelfOrder: worksShelfOrder ?? this.worksShelfOrder,
     records: records ?? this.records,
     pages: pages ?? this.pages,
     trashedPages: trashedPages ?? this.trashedPages,
@@ -1233,6 +1237,7 @@ class Library {
     'books': books.map((b) => b.toJson()).toList(),
     if (sourceBooks.isNotEmpty)
       'sourceBooks': sourceBooks.map((book) => book.toJson()).toList(),
+    if (worksShelfOrder.isNotEmpty) 'worksShelfOrder': worksShelfOrder,
     'records': records.map((r) => r.toJson()).toList(),
     'pages': pages.map((p) => p.toJson()).toList(),
     if (trashedPages.isNotEmpty)
@@ -1249,7 +1254,8 @@ class Library {
   Json toCloudJson() => toJson()
     ..remove('sync')
     ..remove('lastBackupAt')
-    ..remove('sourceBooks');
+    ..remove('sourceBooks')
+    ..remove('worksShelfOrder');
   String encode() => jsonEncode(toJson());
   factory Library.decode(String raw) {
     final j = jsonDecode(raw) as Json;
@@ -1259,6 +1265,7 @@ class Library {
     final result = Library(
       books: (j['books'] as List).map((v) => Book.fromJson(v as Json)).toList(),
       sourceBooks: ShelfSourceBook.read(j['sourceBooks']),
+      worksShelfOrder: List<String>.from(j['worksShelfOrder'] as List? ?? []),
       records: (j['records'] as List)
           .map((v) => WritingRecord.fromJson(v as Json))
           .toList(),
@@ -1328,6 +1335,8 @@ class Library {
         sourceBooks.map((book) => book.key).toSet().length !=
             sourceBooks.length ||
         sourceBooks.any((book) => !book.isValid || bookIds.contains(book.id)) ||
+        worksShelfOrder.toSet().length != worksShelfOrder.length ||
+        worksShelfOrder.any((key) => key.isEmpty || key.length > 250) ||
         recordIds.length != records.length ||
         allIds.length != allPages.length ||
         numbers.length != allPages.length ||

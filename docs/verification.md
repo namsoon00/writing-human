@@ -1,5 +1,29 @@
 # 검증 기록
 
+## 2026-12-17 · 《작은 아씨들》 8장 〈조, 아폴리온을 만나다〉
+
+- 한국어판 8장 94문단과 앱 영어판 91문단을 각 저본과 대조했다.
+  이전 한국어판 여덟 버전에서 8장 문단 시작과 끝 188곳씩의 복원을 검사했다.
+  앞선 일곱 장은 장마다 대표 위치 한 곳의 복원을 확인했다.
+- Dart 포맷과 Flutter 정적 분석, 작품 읽기·삽화 검사 48개를 통과했다.
+  작업 커밋의 전체 Flutter 검사는 711개를 통과했다. 로컬 VM에서 1개를 건너뛰었다.
+- 로컬과 공개 Chrome의 390×844, 320×640 화면에서 목차로 8장을 열었다.
+  이전 판본의 책갈피를 불러와 한 쪽 넘긴 뒤 새로고침해 같은 쪽으로 돌아왔다.
+  두 필사 구절에서 한국어판과 영어판 8장 전문을 열었다. 두 판본 모두
+  에이미가 조에게 두 팔을 내미는 마지막 문단 뒤에 삽화가 나타났다.
+  [한국어판 삽화](../output/little-women-chapter-8-20261217/public-390/02a-reconciliation-illustration.png) ·
+  [영어판 삽화](../output/little-women-chapter-8-20261217/public-sunset/04a-english-reconciliation-illustration.png) ·
+  [책갈피 복원](../output/little-women-chapter-8-20261217/public-320/04-earlier-bookmark-restored.png) ·
+  [필사 구절](../output/little-women-chapter-8-20261217/public-patience/02-reviewed-passage.png)
+- 구현은 `3df388ab`, 공개 배포는 `3df388ab`,
+  실제 열린 앱 번들은 `e35ca3532096b16f`이다. 공개 한국어판·영어판·
+  삽화의 SHA-256이 로컬 자산과 일치했다.
+  공개 앱 번들의 SHA-256도 같은 커밋의 로컬 빌드와 일치했다.
+  GitHub Pages의 Flutter·Chrome 검사와 배포가 성공했다.
+  [배포 기록](https://github.com/namsoon00/writing-human/actions/runs/50034871700)
+- iOS·Android 실기기와 독립 번역 감수는 이번에 확인하지 않았다.
+  작품의 머리시와 1~8장까지 교정했다.
+
 ## 2026-12-17 · 《작은 아씨들》 7장 〈에이미의 굴욕의 골짜기〉
 
 - 한국어판 7장 61문단과 앱 영어판 59문단을 각 저본과 대조했다.

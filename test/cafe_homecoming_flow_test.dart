@@ -1836,6 +1836,17 @@ void main() {
       expect(poured.amount(cup), 3);
       expect(poured.deskTea.remaining, 3);
       expect(poured.deskTea.cupTea, CafeTea.hojicha);
+      tester.view.physicalSize = const Size(320, 690);
+      await tester.pumpAndSettle();
+      final writingButton = tester.getRect(find.byKey(_beginKey));
+      for (final key in ['cafe-desk-tea-action', 'cafe-desk-tea-discard']) {
+        expect(
+          tester.getRect(find.byKey(ValueKey(key))).overlaps(writingButton),
+          isFalse,
+        );
+      }
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('cafe-use-controls')), findsNothing);
       final beforeSip = tester.widget<CafeScene>(cafe).controller.viewCamera;
       await touchObject(cup);

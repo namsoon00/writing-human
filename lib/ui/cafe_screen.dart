@@ -3395,7 +3395,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                   deskSource: compactDesk ? _preparedOriginal : null,
                   deskLine: line,
                   deskWriting: widget.deskWriting,
-                  deskAction: compactDesk && _showArrival
+                  deskAction: compactDesk && _showArrival && !widget.deskOnly
                       ? _preparedWrite(atDesk: true)
                       : null,
                   onReadDeskSource: widget.deskOnly ? null : readDesk,
@@ -3683,73 +3683,104 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
               Positioned(
                 bottom: 12,
                 left: 12,
+                right: 12,
                 child: SafeArea(
                   top: false,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: math.min(
-                        MediaQuery.sizeOf(context).width - 24,
-                        300,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.bottomLeft,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 300),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (calmHint case final hint?)
+                                  IgnorePointer(
+                                    child: Card(
+                                      margin: const EdgeInsets.only(bottom: 4),
+                                      color: const Color(0xeefaf5eb),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 6,
+                                        ),
+                                        child: Text(
+                                          hint,
+                                          style: const TextStyle(fontSize: 13),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                if (_nearPond &&
+                                    !view.using &&
+                                    view.heldId == null)
+                                  ValueListenableBuilder<bool>(
+                                    valueListenable: _yardAudio.listening,
+                                    builder: (context, listening, child) =>
+                                        TextButton(
+                                          key: const ValueKey(
+                                            'cafe-pond-audio',
+                                          ),
+                                          onPressed: !_canPlayYard
+                                              ? null
+                                              : listening
+                                              ? () => _yardAudio.stop(
+                                                  fadePond: true,
+                                                )
+                                              : () {
+                                                  _yardAudio.prepare(
+                                                    CafeYardCue.pond,
+                                                  );
+                                                  _yardAudio.play(
+                                                    CafeYardCue.pond,
+                                                  );
+                                                },
+                                          style: TextButton.styleFrom(
+                                            foregroundColor: brandInk,
+                                            backgroundColor: const Color(
+                                              0xeefaf5eb,
+                                            ),
+                                            minimumSize: const Size(48, 48),
+                                          ),
+                                          child: Text(
+                                            listening ? '물소리 끄기' : '물소리 듣기',
+                                          ),
+                                        ),
+                                  ),
+                                if (_showArrival &&
+                                    view.inCourtyard &&
+                                    view.seat == null &&
+                                    !view.resting &&
+                                    _pausedTrail != null &&
+                                    !_nearPond)
+                                  TextButton(
+                                    key: const ValueKey('cafe-stroll-resume'),
+                                    onPressed: () =>
+                                        _activate(CafeTarget.trail),
+                                    style: _sceneActionStyle,
+                                    child: const Text('산책 이어가기'),
+                                  ),
+                                if (compactDesk) _deskTeaAction(),
+                                _useControls(),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (calmHint case final hint?)
-                          IgnorePointer(
-                            child: Card(
-                              margin: const EdgeInsets.only(bottom: 4),
-                              color: const Color(0xeefaf5eb),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 6,
-                                ),
-                                child: Text(
-                                  hint,
-                                  style: const TextStyle(fontSize: 13),
-                                ),
-                              ),
-                            ),
+                      if (compactDesk && widget.deskOnly && _showArrival) ...[
+                        const SizedBox(width: 8),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: size.width * .42,
                           ),
-                        if (_nearPond && !view.using && view.heldId == null)
-                          ValueListenableBuilder<bool>(
-                            valueListenable: _yardAudio.listening,
-                            builder: (context, listening, child) => TextButton(
-                              key: const ValueKey('cafe-pond-audio'),
-                              onPressed: !_canPlayYard
-                                  ? null
-                                  : listening
-                                  ? () => _yardAudio.stop(fadePond: true)
-                                  : () {
-                                      _yardAudio.prepare(CafeYardCue.pond);
-                                      _yardAudio.play(CafeYardCue.pond);
-                                    },
-                              style: TextButton.styleFrom(
-                                foregroundColor: brandInk,
-                                backgroundColor: const Color(0xeefaf5eb),
-                                minimumSize: const Size(48, 48),
-                              ),
-                              child: Text(listening ? '물소리 끄기' : '물소리 듣기'),
-                            ),
-                          ),
-                        if (_showArrival &&
-                            view.inCourtyard &&
-                            view.seat == null &&
-                            !view.resting &&
-                            _pausedTrail != null &&
-                            !_nearPond)
-                          TextButton(
-                            key: const ValueKey('cafe-stroll-resume'),
-                            onPressed: () => _activate(CafeTarget.trail),
-                            style: _sceneActionStyle,
-                            child: const Text('산책 이어가기'),
-                          ),
-                        if (compactDesk) _deskTeaAction(),
-                        _useControls(),
+                          child: _preparedWrite(atDesk: true),
+                        ),
                       ],
-                    ),
+                    ],
                   ),
                 ),
               ),

@@ -1,5 +1,29 @@
 # 검증 기록
 
+## 2026-12-17 · 《작은 아씨들》 7장 〈에이미의 굴욕의 골짜기〉
+
+- 한국어판 7장 61문단과 앱 영어판 59문단을 각 저본과 대조했다.
+  이전 한국어판 일곱 버전에서 7장 문단 시작과 끝 122곳씩의 복원을 검사했다.
+  앞선 여섯 장은 장마다 대표 위치 한 곳의 복원을 확인했다.
+- Dart 포맷과 Flutter 정적 분석, 작품 읽기·삽화 검사 48개를 통과했다.
+  작업 커밋의 전체 Flutter 검사는 710개를 통과했다. 로컬 VM에서 1개를 건너뛰었다.
+- 로컬과 공개 Chrome의 390×844, 320×640 화면에서 목차로 7장을 열었다.
+  이전 판본의 책갈피를 불러와 한 쪽 넘긴 뒤 새로고침해 같은 쪽으로 돌아왔다.
+  두 필사 구절에서 한국어판과 영어판 7장 전문을 열었다. 두 판본 모두
+  에이미가 교실에서 라임 꾸러미를 보이는 16번째 문단 뒤에 삽화가 나타났다.
+  [한국어판 삽화](../output/little-women-chapter-7-20261217/public-390/02a-lime-parcel-illustration.png) ·
+  [영어판 삽화](../output/little-women-chapter-7-20261217/public-lime/04a-english-lime-parcel-illustration.png) ·
+  [책갈피 복원](../output/little-women-chapter-7-20261217/public-320/04-earlier-bookmark-restored.png) ·
+  [필사 구절](../output/little-women-chapter-7-20261217/public-modesty/02-reviewed-passage.png)
+- 구현은 `190f574f`, 공개 배포는 `190f574f`,
+  실제 열린 앱 번들은 `23e837d37314c259`이다. 공개 한국어판·영어판·
+  삽화의 SHA-256이 로컬 자산과 일치했다.
+  공개 앱 번들의 SHA-256도 같은 커밋의 로컬 빌드와 일치했다.
+  GitHub Pages의 Flutter·Chrome 검사와 배포가 성공했다.
+  [배포 기록](https://github.com/namsoon00/writing-human/actions/runs/50029270540)
+- iOS·Android 실기기와 독립 번역 감수는 이번에 확인하지 않았다.
+  작품의 머리시와 1~7장까지 교정했다.
+
 ## 2026-12-17 · 펜통에서 3D 필기구 고르기
 
 - 320×690과 390×844에서 펜통과 여섯 필기구의 실제 메시를 터치 위치에 투영하고, 각 위치가 맞는 물건을 고르는지 검사했다.

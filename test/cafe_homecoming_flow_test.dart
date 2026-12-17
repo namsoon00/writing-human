@@ -1910,7 +1910,8 @@ void main() {
       expect(deskView.viewCamera, same(beforePick));
 
       await touchObject(CafeWorld.penTrayId);
-      await touchObject(smooth);
+      await tester.tap(find.byKey(ValueKey('cafe-item-action-$smooth')));
+      await tester.pumpAndSettle();
       expect(picker, findsNothing);
       expect((await store.room.load()).deskPen, CafeDeskPen.smooth);
       expect((await store.load()).style.penIndex, savedInk);

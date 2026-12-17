@@ -1669,7 +1669,14 @@ class _CafeSceneState extends State<CafeScene>
                 _activateItem(id);
               }
             },
-            child: const SizedBox.expand(),
+            child: widget.controller.selectingDeskPen
+                ? GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    excludeFromSemantics: true,
+                    onTap: () => _activateItem(id),
+                    child: const SizedBox.expand(),
+                  )
+                : const SizedBox.expand(),
           ),
         ),
   ];
@@ -1976,8 +1983,15 @@ class _CafeSceneState extends State<CafeScene>
                     ),
               ]
             : const <CafeItemEdge>[];
-        final avatarCutout = visibleEdges.isEmpty
+        final foregroundCutout = visibleEdges.isEmpty
             ? null
+            : c.selectingDeskPen
+            ? CafeItemEdge.project(
+                CafeWorld.penTrayId,
+                c.world.facesForObject(CafeWorld.penTrayId),
+                camera,
+                size,
+              )
             : _avatarCutout(camera, size);
         final markers = <Widget>[];
         if (widget.interactive &&
@@ -2450,11 +2464,15 @@ class _CafeSceneState extends State<CafeScene>
                 ),
               ),
             if (visibleEdges.isNotEmpty)
-              _paintItemEdges(visibleEdges, avatarCutout, nearby: visibleEdges),
+              _paintItemEdges(
+                visibleEdges,
+                foregroundCutout,
+                nearby: visibleEdges,
+              ),
             if (pulseEdges.isNotEmpty)
               _paintItemEdges(
                 pulseEdges,
-                avatarCutout,
+                foregroundCutout,
                 nearby: visibleEdges,
                 pulse: true,
               ),

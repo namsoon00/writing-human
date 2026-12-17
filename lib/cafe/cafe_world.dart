@@ -224,7 +224,6 @@ class CafeWorld {
       id == readingChairId || id == companionChairId;
   static const readingBookId = 'reading.book.0';
   static const penTrayId = 'desk.window.penTray';
-  static const penDisplayId = 'desk.window.penDisplay';
   static const activeDeskPenId = 'desk.window.activePen';
   static const teaTrayId = 'desk.window.teaTray';
   static const sourceBookId = 'desk.window.sourceBook';
@@ -244,10 +243,8 @@ class CafeWorld {
 
   static String deskPenId(CafeDeskPen pen) => 'desk.window.tray.${pen.name}';
 
-  CafeDeskPen? deskPenFor(String id) => selectingDeskPen
+  CafeDeskPen? deskPenFor(String id) => writingDesk
       ? CafeDeskPen.values.where((pen) => deskPenId(pen) == id).firstOrNull
-      : writingDesk
-      ? null
       : sparePen(id);
 
   final int? dailyBookIndex, recentBookIndex;
@@ -263,7 +260,6 @@ class CafeWorld {
     this.space = const CafeSpace(),
     this.deskBookmark = false,
     this.writingDesk = false,
-    this.selectingDeskPen = false,
     this.deskInk = 0,
     this.reducedDetail = false,
     this.season = CafeSeason.summer,
@@ -295,8 +291,7 @@ class CafeWorld {
     this.recentBookIndex, {
     bool distantInterior = false,
     this.writingDesk = false,
-  }) : selectingDeskPen = false,
-       _distantInterior = distantInterior {
+  }) : _distantInterior = distantInterior {
     _buildRoom();
   }
   late CafeWorld linkedWorld;
@@ -395,7 +390,7 @@ class CafeWorld {
   );
   final CafeSpace space;
   final CafeSeason season;
-  final bool deskBookmark, reducedDetail, writingDesk, selectingDeskPen;
+  final bool deskBookmark, reducedDetail, writingDesk;
   static const letterRows = 4;
   static const windowFloorPlant = 'plant.-3.9_3.75';
   final int deskInk;
@@ -2094,9 +2089,7 @@ class CafeWorld {
             );
             if (seat == CafeSeat.window) {
               _deskPenHolder(z, support);
-              if (selectingDeskPen) {
-                _deskPenTray(z, support);
-              } else if (writingDesk) {
+              if (writingDesk) {
                 _object(
                   activeDeskPenId,
                   space.deskPen.label,
@@ -2116,7 +2109,7 @@ class CafeWorld {
               }
               _windowTeaService(z, support);
               _windowTeaTray(z);
-              if (!selectingDeskPen) _deskBooks(z, support);
+              _deskBooks(z, support);
             }
           });
           _target = CafeTarget.forSeat(seat);

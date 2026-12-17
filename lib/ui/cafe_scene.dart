@@ -1591,6 +1591,12 @@ class _CafeSceneState extends State<CafeScene>
         if (edge.bounds.deflate(2).contains(touch)) return action;
         continue;
       }
+      if (widget.controller.writingDesk &&
+          widget.controller.world.deskPenFor(action) != null &&
+          (!widget.controller.selectingDeskPen ||
+              !edge.bounds.inflate(5).contains(touch))) {
+        continue;
+      }
       final next = (edge.anchor - touch).distanceSquared;
       if (next >= distance) continue;
       closest = action;
@@ -2187,7 +2193,7 @@ class _CafeSceneState extends State<CafeScene>
                                         hit?.objectId == CafeWorld.teaTrayId ||
                                         (c.selectingDeskPen &&
                                             hit?.objectId ==
-                                                CafeWorld.penDisplayId))) {
+                                                CafeWorld.penTrayId))) {
                                   final id = _nearbyDeskItem(
                                     details.localPosition,
                                     camera,

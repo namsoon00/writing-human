@@ -464,43 +464,6 @@ extension _IndividualCafeItems on CafeWorld {
     );
   }
 
-  void _deskPenTray(double z, Rect support) {
-    const x = -3.981, floor = .765, spacing = .092;
-    _object(
-      CafeWorld.penDisplayId,
-      '펜 받침',
-      CafeObjectKind.prop,
-      CafePoint(x, floor, z),
-      () {
-        _roundedSlab(
-          x,
-          z,
-          .286,
-          .570,
-          top: floor,
-          thickness: .006,
-          radius: .009,
-          color: const Color(0xff736f5f),
-          cornerSteps: 3,
-          topCellSize: .16,
-        );
-        for (final (index, pen) in CafeDeskPen.displayOrder.indexed) {
-          final lane = z + (2.5 - index) * spacing;
-          _object(
-            CafeWorld.deskPenId(pen),
-            pen == space.deskPen ? '${pen.label} · 선택됨' : pen.label,
-            CafeObjectKind.prop,
-            CafePoint(x, floor + .016, lane),
-            () => _deskPenShape(pen, x, floor + .015, lane),
-            type: CafeItemType.pencil,
-          );
-        }
-      },
-      support: support,
-      type: CafeItemType.fixture,
-    );
-  }
-
   void _deskPenShape(CafeDeskPen pen, double x, double y, double z) {
     switch (pen) {
       case CafeDeskPen.fountain:
@@ -513,8 +476,9 @@ extension _IndividualCafeItems on CafeWorld {
   }
 
   void _deskPenHolder(double deskZ, Rect support) {
-    final x = writingDesk ? -3.775 : -4.130;
+    final x = writingDesk ? -3.935 : -4.130;
     const y = .752, baseRadius = .043;
+    final zScale = writingDesk ? 1.85 : 1.0;
     final z = deskZ - (writingDesk ? .295 : .318);
     final center = CafePoint(x, y, z);
     final desk = _target;
@@ -546,18 +510,27 @@ extension _IndividualCafeItems on CafeWorld {
           ceramic,
           sides: reducedDetail ? 12 : 20,
           part: 'penholder.glaze',
+          zScale: zScale,
         );
-        if (selectingDeskPen) return;
         final spares = writingDesk
             ? CafeDeskPen.displayOrder.where((pen) => pen != space.deskPen)
             : space.spareDeskPens;
         for (final (index, pen) in spares.indexed) {
           final turn = index * 2.4;
           final dx = math.cos(turn), dz = math.sin(turn);
-          final foot = center + CafePoint(dx * .010, .019, dz * .010);
+          // Seat each point inside the rim and fan the exposed ends without
+          // changing the positions or poses when the camera moves closer.
+          final lane = 2 - index;
+          final foot =
+              center +
+              (writingDesk
+                  ? CafePoint(.003, .019, lane * .014)
+                  : CafePoint(dx * .010, .019, dz * .010));
           final cap =
               center +
-              CafePoint(dx * .028, .181 + (index % 3) * .009, dz * .028);
+              (writingDesk
+                  ? CafePoint(-.015, .181 + (index % 3) * .010, lane * .047)
+                  : CafePoint(dx * .028, .181 + (index % 3) * .009, dz * .028));
           final radius = pen == CafeDeskPen.fountain ? .008 : .0063;
           final metal = pen == CafeDeskPen.fountain
               ? CafeWorld.brass
@@ -589,25 +562,23 @@ extension _IndividualCafeItems on CafeWorld {
             }
           }
 
-          if (writingDesk) {
-            drawPen();
-          } else {
-            _object(
-              CafeWorld.sparePenId(index),
-              '${pen.label} 꺼내기',
-              CafeObjectKind.prop,
-              CafePoint.lerp(foot, cap, .74),
-              drawPen,
-              type: CafeItemType.pencil,
-            );
-          }
+          _object(
+            writingDesk
+                ? CafeWorld.deskPenId(pen)
+                : CafeWorld.sparePenId(index),
+            writingDesk ? pen.label : '${pen.label} 꺼내기',
+            CafeObjectKind.prop,
+            CafePoint.lerp(foot, cap, .82),
+            drawPen,
+            type: CafeItemType.pencil,
+          );
         }
       },
       support: support,
       footprint: Rect.fromCenter(
         center: Offset(x, z),
         width: .086,
-        height: .086,
+        height: .086 * zScale,
       ),
       type: CafeItemType.fixture,
     );

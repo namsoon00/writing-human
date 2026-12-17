@@ -1358,7 +1358,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         ModalRoute.isCurrentOf(context) != true) {
       return;
     }
-    if (!await _gesture(id, CafeUseKind.touch)) return;
+    if (!widget.deskOnly && !await _gesture(id, CafeUseKind.touch)) return;
     if (!mounted || !view.atWindowDesk) return;
     view.inspect(null);
     await _storeUse(view.space.withDeskPen(pen));

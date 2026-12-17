@@ -71,54 +71,70 @@ void main() {
     },
   );
 
-  test(
-    'All six pens are separately selectable only in the close desk view',
-    () {
-      final selected = const CafeSpace().withDeskPen(CafeDeskPen.gel);
-      expect(CafeSpace.decode(selected.encode()).deskPen, CafeDeskPen.gel);
-      expect(
-        CafeSpace.decode(
-          const CafeSpace(accents: {'desk.window.pen': 1}).encode(),
-        ).deskPen,
-        CafeDeskPen.ballpoint,
-      );
-      final view = CafeViewController(
-        seat: CafeSeat.window,
-        focusWindowDesk: true,
-        writingDesk: true,
-        selectingDeskPen: true,
-        space: selected,
-      );
-      addTearDown(view.dispose);
-      final world = view.world;
-      for (final size in [const Size(320, 690), const Size(390, 844)]) {
-        for (final pen in CafeDeskPen.displayOrder) {
-          final id = CafeWorld.deskPenId(pen);
-          expect(world.deskPenFor(id), pen);
+  test('Pens remain in the holder and can be picked from both views', () {
+    final selected = const CafeSpace().withDeskPen(CafeDeskPen.gel);
+    expect(CafeSpace.decode(selected.encode()).deskPen, CafeDeskPen.gel);
+    expect(
+      CafeSpace.decode(
+        const CafeSpace(accents: {'desk.window.pen': 1}).encode(),
+      ).deskPen,
+      CafeDeskPen.ballpoint,
+    );
+    final view = CafeViewController(
+      seat: CafeSeat.window,
+      focusWindowDesk: true,
+      writingDesk: true,
+      selectingDeskPen: true,
+      space: selected,
+    );
+    addTearDown(view.dispose);
+    final world = view.world;
+    final holder = world.objects[CafeWorld.penTrayId]!;
+    expect(world.objects[CafeWorld.deskPenId(CafeDeskPen.gel)], isNull);
+    expect(world.objects[CafeWorld.activeDeskPenId], isNotNull);
+    final writingDesk = CafeViewController(
+      seat: CafeSeat.window,
+      focusWindowDesk: true,
+      writingDesk: true,
+      space: selected,
+    );
+    addTearDown(writingDesk.dispose);
+    for (final size in [const Size(320, 690), const Size(390, 844)]) {
+      for (final pen in CafeDeskPen.displayOrder.where(
+        (pen) => pen != selected.deskPen,
+      )) {
+        final id = CafeWorld.deskPenId(pen);
+        expect(world.deskPenFor(id), pen);
+        expect(world.objects[id]!.parent, holder.id);
+        expect(
+          (world.objects[id]!.pivot - writingDesk.world.objects[id]!.pivot)
+              .length,
+          closeTo(0, 1e-9),
+        );
+        expect(world.objects[id]!.pivot.y, greaterThan(holder.pivot.y + .09));
+        for (final desk in [writingDesk, view]) {
           expect(
-            world.facesForObject(id).any((face) {
-              final point = CafeRenderer.project(
-                face.center,
-                view.viewCamera,
-                size,
-              );
+            desk.world.facesForObject(id).any((face) {
+              final camera = desk.viewCamera;
+              final point = CafeRenderer.project(face.center, camera, size);
               return point != null &&
                   (Offset.zero & size).deflate(12).contains(point) &&
                   CafeRenderer.pick(
                         point,
-                        view.viewCamera,
+                        camera,
                         size,
-                        world,
+                        desk.world,
                       )?.objectId ==
                       id;
             }),
             isTrue,
-            reason: '${pen.label} can be tapped at $size',
+            reason:
+                '${pen.label} can be tapped at $size, close-up: ${desk.selectingDeskPen}',
           );
         }
       }
-    },
-  );
+    }
+  });
 
   test(
     'Stacked window books expose both titles and remain separate to pick',

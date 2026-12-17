@@ -56,6 +56,7 @@ extension _SoftCafeGeometry on CafeWorld {
     int sides = 28,
     String? part,
     bool unlit = false,
+    double zScale = 1,
   }) {
     CafePoint normal(int ring, double angle) {
       final before = profile[math.max(0, ring - 1)];
@@ -66,14 +67,14 @@ extension _SoftCafeGeometry on CafeWorld {
       return CafePoint(
         rise * math.cos(angle),
         inward,
-        rise * math.sin(angle),
+        rise * math.sin(angle) / zScale,
       ).normalized;
     }
 
     CafePoint at(int ring, double angle) => CafePoint(
       x + math.cos(angle) * profile[ring].$2,
       profile[ring].$1,
-      z + math.sin(angle) * profile[ring].$2,
+      z + math.sin(angle) * profile[ring].$2 * zScale,
     );
     for (var ring = 0; ring + 1 < profile.length; ring++) {
       for (var i = 0; i < sides; i++) {

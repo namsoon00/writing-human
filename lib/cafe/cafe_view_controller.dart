@@ -42,7 +42,6 @@ class CafeViewController extends ChangeNotifier {
          space: space,
          deskBookmark: deskBookmark,
          writingDesk: writingDesk,
-         selectingDeskPen: selectingDeskPen,
          deskInk: deskInk,
          reducedDetail: reducedDetail,
          season: season,
@@ -323,14 +322,23 @@ class CafeViewController extends ChangeNotifier {
     );
   }
 
-  late final _penPickerCamera = CafeCamera(
-    position:
-        world.objects[CafeWorld.penDisplayId]!.pivot +
-        const CafePoint(.46, .66, 0),
-    yaw: -math.pi / 2,
-    pitch: -math.atan2(.66, .46),
-    lens: .94,
-  );
+  late final _penPickerCamera = _penHolderCloseUp();
+
+  CafeCamera _penHolderCloseUp() {
+    final holder = world.objects[CafeWorld.penTrayId]!;
+    final yaw = -math.pi / 2 + holder.yaw;
+    final forward = CafePoint(math.sin(yaw), 0, -math.cos(yaw));
+    const distance = .245, rise = .105;
+    return CafeCamera(
+      position:
+          holder.pivot -
+          forward * distance +
+          const CafePoint(0, .115 + rise, 0),
+      yaw: yaw,
+      pitch: -math.atan2(rise, distance),
+      lens: .83,
+    );
+  }
 
   CafeCamera get viewCamera {
     if (selectingDeskPen) return _penPickerCamera;
@@ -723,7 +731,6 @@ class CafeViewController extends ChangeNotifier {
       space: next,
       deskBookmark: deskBookmark,
       writingDesk: writingDesk,
-      selectingDeskPen: selectingDeskPen,
       deskInk: deskInk,
       reducedDetail: reducedDetail,
       season: season ?? _cafe.season,

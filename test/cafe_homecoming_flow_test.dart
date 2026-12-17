@@ -1877,25 +1877,40 @@ void main() {
       final deskView = tester.widget<CafeScene>(cafe).controller;
       final beforePick = deskView.viewCamera;
       final savedInk = (await store.load()).style.penIndex;
-      final pens = CafeDeskPen.displayOrder.map(CafeWorld.deskPenId);
-      expect(deskView.world.objects.keys, isNot(containsAll(pens)));
+      final fountain = CafeWorld.deskPenId(CafeDeskPen.fountain);
+      final ballpoint = CafeWorld.deskPenId(CafeDeskPen.ballpoint);
+      final smooth = CafeWorld.deskPenId(CafeDeskPen.smooth);
+      expect(deskView.world.objects[fountain], isNull);
+      expect(deskView.world.objects[ballpoint]!.parent, CafeWorld.penTrayId);
       expect(find.text('필기구 고르기'), findsNothing);
       await touchObject(CafeWorld.activeDeskPenId);
+      expect(find.text('필기구 고르기'), findsNothing);
+
+      await touchObject(ballpoint);
+      expect((await store.room.load()).deskPen, CafeDeskPen.ballpoint);
+      expect(deskView.world.objects[ballpoint], isNull);
+      expect(deskView.world.objects[fountain]!.parent, CafeWorld.penTrayId);
       expect(find.text('필기구 고르기'), findsNothing);
 
       await touchObject(CafeWorld.penTrayId);
       expect(find.text('필기구 고르기'), findsOneWidget);
       final picker = find.byKey(const ValueKey('cafe-3d-pen-choice'));
       final pickerView = tester.widget<CafeScene>(picker).controller;
-      expect(pickerView.world.objects.keys, containsAll(pens));
+      expect(pickerView.world.objects[smooth]!.parent, CafeWorld.penTrayId);
+      expect(
+        (pickerView.world.objects[smooth]!.pivot -
+                deskView.world.objects[smooth]!.pivot)
+            .length,
+        closeTo(0, 1e-9),
+      );
       expect(pickerView.viewCamera.position, isNot(beforePick.position));
       await tester.tap(find.byTooltip('카페 책상으로'));
       await tester.pumpAndSettle();
-      expect((await store.room.load()).deskPen, CafeDeskPen.fountain);
+      expect((await store.room.load()).deskPen, CafeDeskPen.ballpoint);
       expect(deskView.viewCamera, same(beforePick));
 
       await touchObject(CafeWorld.penTrayId);
-      await touchObject(CafeWorld.deskPenId(CafeDeskPen.smooth));
+      await touchObject(smooth);
       expect(picker, findsNothing);
       expect((await store.room.load()).deskPen, CafeDeskPen.smooth);
       expect((await store.load()).style.penIndex, savedInk);

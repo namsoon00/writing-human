@@ -300,7 +300,7 @@ class CafeViewController extends ChangeNotifier {
     // Lean toward the paper without moving the avatar or its walking origin.
     final forward = CafePoint(math.sin(chair.yaw), 0, -math.cos(chair.yaw));
     final notebook = world.targetDesk(CafeSeat.window);
-    final lean = ((notebook - chair.position).dot(forward) - .26).clamp(
+    final lean = ((notebook - chair.position).dot(forward) - .21).clamp(
       0.0,
       .48,
     );
@@ -314,8 +314,8 @@ class CafeViewController extends ChangeNotifier {
     return _deskView = CafeCamera(
       position: position,
       yaw: camera.yaw + correction.clamp(-.48, .48),
-      pitch: (camera.pitch - chair.pitch - .66).clamp(-1.10, .55),
-      lens: .64,
+      pitch: (camera.pitch - chair.pitch - .645).clamp(-1.10, .55),
+      lens: .63,
     );
   }
 

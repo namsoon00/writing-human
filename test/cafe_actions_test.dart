@@ -274,6 +274,8 @@ void main() {
     final camera = controller.viewCamera;
     final kettle = world.objects[CafeDeskTea.kettleId]!;
     final cup = world.objects[CafeDeskTea.cupId]!;
+    final pot = world.objects[CafeDeskTea.potId]!;
+    final tray = world.objects[CafeWorld.teaTrayId]!;
     final vase = world.objects['desk.window.vase']!;
     expect(world.validateLayout(), isNull);
     const marked = CafeSpace(
@@ -285,14 +287,21 @@ void main() {
       ),
     );
     expect(CafeWorld(space: marked).validateLayout(), isNull);
-    expect((kettle.pivot - cup.pivot).length, lessThan(.21));
+    for (final vessel in [kettle, cup, pot]) {
+      expect((vessel.pivot - tray.pivot).length, lessThan(.21));
+    }
+    expect(cup.pivot.x, greaterThan(kettle.pivot.x));
+    expect(cup.pivot.x, greaterThan(pot.pivot.x));
     expect(kettle.footprint!.overlaps(cup.footprint!), isFalse);
     expect(kettle.footprint!.overlaps(vase.footprint!), isFalse);
     for (final viewport in [const Size(320, 690), const Size(390, 844)]) {
       Offset project(CafeObject object) =>
           CafeRenderer.project(object.pivot, camera, viewport)!;
       expect(project(kettle).dx, lessThan(project(cup).dx));
-      expect((project(kettle).dx - project(vase).dx).abs(), greaterThan(110));
+      expect(
+        (project(kettle).dx - project(vase).dx).abs(),
+        greaterThan(viewport.width * .30),
+      );
       for (final id in [
         CafeDeskTea.kettleId,
         CafeDeskTea.potId,

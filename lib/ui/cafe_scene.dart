@@ -671,17 +671,21 @@ class _CafeSceneState extends State<CafeScene>
       final y = row * 512.0;
       if (row == 0 && widget.deskOnly) {
         final line = widget.deskLine?.line ?? source ?? sentence.text;
+        // The strip maps a full atlas row onto shallow paper on the desk.
+        drawing.save();
+        drawing.scale(1, 2.55);
         _paintAtlasText(
           drawing,
           line.trim().replaceAll(RegExp(r'\s+'), ' '),
-          const Offset(40, 162),
+          const Offset(40, 51),
           width: 688,
-          size: 104,
+          size: 73,
           lines: 1,
           color: brandInk,
-          lineHeight: 1.4,
+          lineHeight: 1.3,
           align: TextAlign.center,
         );
+        drawing.restore();
         continue;
       }
       if (row == 0 && widget.deskLine != null) {

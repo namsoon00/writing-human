@@ -36,7 +36,7 @@ void main() {
         for (final size in [const Size(320, 690), const Size(390, 844)]) {
           final corners = world
               .facesForObject(lower.id)
-              .take(40)
+              .where((face) => face.surface == CafeSurface.cord)
               .expand((face) => face.points)
               .map(
                 (point) =>

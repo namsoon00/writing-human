@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the private Korean Demian edition for an installed mobile app."""
+"""Build the private Korean Demian edition for mobile or owner-only web preview."""
 
 import argparse
 import hashlib
@@ -28,6 +28,7 @@ BUILDS = {
     "ios-device": (["ios", "--release"], "ios/iphoneos/Runner.app"),
     "ios-unsigned": (["ios", "--no-codesign", "--release"], "ios/iphoneos/Runner.app"),
     "android-apk": (["apk", "--debug"], "app/outputs/flutter-apk/app-debug.apk"),
+    "sites-preview": (None, "dist"),
 }
 
 
@@ -133,7 +134,11 @@ def stage_edition(package, checkout):
 
 def verify_build(artifact, hashes):
     if artifact.is_dir():
-        bundle = artifact / "Frameworks/App.framework/flutter_assets" / ASSET
+        bundle_root = (
+            "client/assets" if artifact.name == "dist"
+            else "Frameworks/App.framework/flutter_assets"
+        )
+        bundle = artifact / bundle_root / ASSET
         observed = {name: digest((bundle / name).read_bytes()) for name in hashes}
     else:
         with ZipFile(artifact) as apk:
@@ -166,15 +171,22 @@ def build_edition(edition, output, targets, revision, verify_reader=False):
         else:
             prepare_native_hook(checkout)
         if verify_reader:
-            run(
-                "flutter", "test", DEFINE, "test/bookshelf_test.dart",
-                "--plain-name", "The private Demian bundle opens the complete Korean edition",
-                cwd=checkout,
+            test_args = (
+                DEFINE, "test/bookshelf_test.dart", "--plain-name",
+                "The private Demian bundle opens the complete Korean edition",
             )
+            if any(target != "sites-preview" for target in targets):
+                run("flutter", "test", *test_args, cwd=checkout)
+            if "sites-preview" in targets:
+                run("flutter", "test", "--platform", "chrome", *test_args, cwd=checkout)
         for target in dict.fromkeys(targets):
             flags, relative = BUILDS[target]
-            run("flutter", "build", *flags, DEFINE, cwd=checkout)
-            artifact = checkout / "build" / relative
+            if target == "sites-preview":
+                run("node", "tool/build_site.mjs", "--private-demian-preview", cwd=checkout)
+                artifact = checkout / relative
+            else:
+                run("flutter", "build", *flags, DEFINE, cwd=checkout)
+                artifact = checkout / "build" / relative
             if target == "ios-device":
                 verify_signatures(artifact, scratch)
                 if not verified_revision(artifact, revision):

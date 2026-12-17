@@ -15,6 +15,20 @@ const origin = 'https://writing-human.test';
 const empty = () => ({version: 1, books: [], records: [], pages: [], activePageId: null, writing: false, style: {paperIndex: 0, penIndex: 0, fontIndex: 1, guides: false, favoriteBookIds: []}});
 const request = (user, method='GET', data, path='/api/sync/library', originHeader=origin) => new Request(origin+path, {method, headers: {...(user ? {'oai-authenticated-user-id': user} : {}), origin: originHeader, 'content-type': 'application/json', 'x-writing-human-sync': '1', 'x-writing-human-account': user ?? ''}, ...(data ? {body: JSON.stringify(data)} : {})});
 
+test('The private Demian assets require a signed-in reader', async () => {
+  const path = '/assets/assets/native_catalog/demian/ko.json';
+  const assets = {fetch: async () => new Response('edition', {
+    headers: {'content-type': 'application/json', 'cache-control': 'public'},
+  })};
+
+  const anonymous = await worker.fetch(request(null, 'GET', null, path), {ASSETS: assets});
+  assert.equal(anonymous.status, 401);
+  const signedIn = await worker.fetch(request('owner', 'GET', null, path), {ASSETS: assets});
+  assert.equal(signedIn.status, 200);
+  assert.equal(signedIn.headers.get('cache-control'), 'private, no-store');
+  assert.equal(await signedIn.text(), 'edition');
+});
+
 test('Book writing tools accept partial settings and reject invalid values', () => {
   const library = empty();
   const book = {id: 'book', title: '필사 노트', author: ''};

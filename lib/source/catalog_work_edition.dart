@@ -1,7 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
-
 import 'restored_catalog.dart';
 
 part 'catalog_original_editions.dart';
@@ -95,15 +93,10 @@ class CatalogWorkEdition {
 
   static const schemaVersion = 1;
   static const koreanDemianWorkKey = 'world-demian';
-  static const _koreanDemianRequested = bool.fromEnvironment(
+  // Only the private edition builder supplies the flag and the checked assets.
+  static const hasKoreanDemian = bool.fromEnvironment(
     'WRITING_HUMAN_KOREAN_DEMIAN',
   );
-
-  static bool get hasKoreanDemian =>
-      _koreanDemianRequested &&
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.iOS ||
-          defaultTargetPlatform == TargetPlatform.android);
 
   final String workKey, citation;
   final CatalogEditionKind kind;

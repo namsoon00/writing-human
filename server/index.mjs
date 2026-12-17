@@ -175,6 +175,16 @@ async function read(db, userId) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith('/assets/assets/native_catalog/demian/')) {
+      if (!request.headers.get('oai-authenticated-user-id')) {
+        return error('sign_in_required', 401);
+      }
+      if (!env.ASSETS) return error('not_found', 404);
+      const response = await env.ASSETS.fetch(request);
+      const assetHeaders = new Headers(response.headers);
+      assetHeaders.set('cache-control', 'private, no-store');
+      return new Response(response.body, {status: response.status, headers: assetHeaders});
+    }
     if (!url.pathname.startsWith('/api/sync/')) {
       return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', {status: 404});
     }

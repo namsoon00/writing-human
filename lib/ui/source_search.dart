@@ -1015,7 +1015,7 @@ class _SourceSearchState extends State<_SourceSearch>
 
   void _openWorldWork(ShelfWorldWork work) {
     final translation = CatalogFullWork.translation(work.key);
-    final nativeDemian =
+    final hasDemianTranslation =
         work.key == CatalogWorkEdition.koreanDemianWorkKey &&
         translation != null;
     final original = CatalogFullWork.original(work.key);
@@ -1028,10 +1028,11 @@ class _SourceSearchState extends State<_SourceSearch>
       fullWork: translation ?? original,
       alternate: translation == null ? null : original,
       outsideFullText: null,
-      externalEditions: nativeDemian ? null : work.externalEditions,
+      externalEditions: hasDemianTranslation ? null : work.externalEditions,
     );
     if (novel.fullWork case final fullWork?
-        when widget.readOnlyShelf || (nativeDemian && !widget.isWorksShelf)) {
+        when widget.readOnlyShelf ||
+            (hasDemianTranslation && !widget.isWorksShelf)) {
       _catalogFocus.unfocus();
       if (widget.initialWorldWork != null) {
         _initialReader = _fullReader(novel, fullWork);

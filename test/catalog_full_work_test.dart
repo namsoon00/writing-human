@@ -227,6 +227,7 @@ void main() {
       final neighborly = koreanChapters[5];
       final palace = koreanChapters[6];
       final humiliation = koreanChapters[7];
+      final apollyon = koreanChapters[8];
       final work = representativeWorldWorks.singleWhere(
         (item) => item.key == key,
       );
@@ -240,8 +241,10 @@ void main() {
       const piano = 'assets/images/little-women-chapter-six-first-notes.webp';
       const parcel =
           'assets/images/little-women-chapter-seven-lime-parcel.webp';
+      const reconciliation =
+          'assets/images/little-women-chapter-eight-reconciliation.webp';
 
-      expect(korean.citation, contains('머리시와 1~7장을 영어 원문과 대조'));
+      expect(korean.citation, contains('머리시와 1~8장을 영어 원문과 대조'));
       expect(koreanChapters.first.paragraphs.single.split('\n'), hasLength(12));
       expect(koreanChapters, hasLength(48));
       expect(englishChapters, hasLength(47));
@@ -292,6 +295,14 @@ void main() {
       expect(humiliation.paragraphs[49], contains('더 부드러운 방법보다'));
       expect(englishChapters[6].paragraphs[48], contains('a bolder method'));
       expect(humiliation.paragraphs.last, endsWith('웃으면서 이야기가 끝났다.'));
+      expect(apollyon.paragraphs, hasLength(94));
+      expect(englishChapters[7].paragraphs, hasLength(91));
+      expect(apollyon.illustrations, {93: reconciliation});
+      expect(englishChapters[7].illustrations, {90: reconciliation});
+      expect((await rootBundle.load(reconciliation)).lengthInBytes, isPositive);
+      expect(apollyon.paragraphs[41], contains('화를 품은 채 해를 넘기지 마렴'));
+      expect(apollyon.paragraphs[70], contains('사십 년을 애썼는데'));
+      expect(apollyon.paragraphs.last, endsWith('그동안의 일을 모두 용서하고 잊었다.'));
       expect(
         laurence.paragraphs[70],
         contains('Quel nom a cette jeune demoiselle'),
@@ -319,6 +330,8 @@ void main() {
         ('겁이 나기 전에', palace.paragraphs.sublist(41, 43).join('\n\n'), 6),
         ('라임으로 갚는 빚', humiliation.paragraphs[10], 7),
         ('재주를 빛내는 말과 태도', humiliation.paragraphs.skip(58).join('\n\n'), 7),
+        ('화를 품은 채 해를 넘기지 마렴', apollyon.paragraphs[41], 8),
+        ('사십 년을 애썼는데', apollyon.paragraphs[70], 8),
       ]) {
         final excerpt = passages.singleWhere((item) => item.label == label);
         expect(
@@ -350,7 +363,7 @@ void main() {
       );
 
       final revisions = korean.textRevisions;
-      expect(revisions.currentVersion, 8);
+      expect(revisions.currentVersion, 9);
       expect(english.textRevisions.currentVersion, 1);
       for (final (chapter, earlierOffset, precedingParagraphs) in [
         (1, 3807, 34),
@@ -360,6 +373,7 @@ void main() {
         (5, 6463, 56),
         (6, 4819, 21),
         (7, 4398, 36),
+        (8, 9249, 71),
       ]) {
         final revisedOffset =
             koreanChapters[chapter].paragraphs
@@ -384,7 +398,7 @@ void main() {
           expect(await bookmarks.load(oldKey), saved);
         }
       }
-      expect(revisions.migrateOffset(400, chapter: 8, from: 7), 400);
+      expect(revisions.migrateOffset(400, chapter: 9, from: 8), 400);
     },
   );
 

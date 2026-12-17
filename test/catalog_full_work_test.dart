@@ -226,6 +226,7 @@ void main() {
       final burdens = koreanChapters[4];
       final neighborly = koreanChapters[5];
       final palace = koreanChapters[6];
+      final humiliation = koreanChapters[7];
       final work = representativeWorldWorks.singleWhere(
         (item) => item.key == key,
       );
@@ -237,8 +238,10 @@ void main() {
       const winter = 'assets/images/little-women-chapter-four-winter-path.webp';
       const window = 'assets/images/little-women-chapter-five-open-window.webp';
       const piano = 'assets/images/little-women-chapter-six-first-notes.webp';
+      const parcel =
+          'assets/images/little-women-chapter-seven-lime-parcel.webp';
 
-      expect(korean.citation, contains('머리시와 1~6장을 영어 원문과 대조'));
+      expect(korean.citation, contains('머리시와 1~7장을 영어 원문과 대조'));
       expect(koreanChapters.first.paragraphs.single.split('\n'), hasLength(12));
       expect(koreanChapters, hasLength(48));
       expect(englishChapters, hasLength(47));
@@ -280,6 +283,15 @@ void main() {
       expect((await rootBundle.load(piano)).lengthInBytes, isPositive);
       expect(palace.paragraphs[16], contains('사랑하는 벗의 목소리'));
       expect(palace.paragraphs.last, endsWith('정말 세상이 끝나려나 봐!”'));
+      expect(humiliation.paragraphs, hasLength(61));
+      expect(englishChapters[6].paragraphs, hasLength(59));
+      expect(humiliation.illustrations, {15: parcel});
+      expect(englishChapters[6].illustrations, {15: parcel});
+      expect((await rootBundle.load(parcel)).lengthInBytes, isPositive);
+      expect(humiliation.paragraphs[15], contains('축축한 갈색 종이 꾸러미'));
+      expect(humiliation.paragraphs[49], contains('더 부드러운 방법보다'));
+      expect(englishChapters[6].paragraphs[48], contains('a bolder method'));
+      expect(humiliation.paragraphs.last, endsWith('웃으면서 이야기가 끝났다.'));
       expect(
         laurence.paragraphs[70],
         contains('Quel nom a cette jeune demoiselle'),
@@ -305,6 +317,8 @@ void main() {
         ('우린 서로 이웃이잖아요', neighborly.paragraphs[47], 5),
         ('마음껏 두드리렴', palace.paragraphs.sublist(11, 13).join('\n\n'), 6),
         ('겁이 나기 전에', palace.paragraphs.sublist(41, 43).join('\n\n'), 6),
+        ('라임으로 갚는 빚', humiliation.paragraphs[10], 7),
+        ('재주를 빛내는 말과 태도', humiliation.paragraphs.skip(58).join('\n\n'), 7),
       ]) {
         final excerpt = passages.singleWhere((item) => item.label == label);
         expect(
@@ -336,7 +350,7 @@ void main() {
       );
 
       final revisions = korean.textRevisions;
-      expect(revisions.currentVersion, 7);
+      expect(revisions.currentVersion, 8);
       expect(english.textRevisions.currentVersion, 1);
       for (final (chapter, earlierOffset, precedingParagraphs) in [
         (1, 3807, 34),
@@ -345,6 +359,7 @@ void main() {
         (4, 9645, 40),
         (5, 6463, 56),
         (6, 4819, 21),
+        (7, 4398, 36),
       ]) {
         final revisedOffset =
             koreanChapters[chapter].paragraphs
@@ -369,7 +384,7 @@ void main() {
           expect(await bookmarks.load(oldKey), saved);
         }
       }
-      expect(revisions.migrateOffset(400, chapter: 7, from: 6), 400);
+      expect(revisions.migrateOffset(400, chapter: 8, from: 7), 400);
     },
   );
 

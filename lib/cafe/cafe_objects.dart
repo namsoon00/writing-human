@@ -295,7 +295,7 @@ extension CafePersonalObjects on CafeWorld {
           const CafePoint(0, .64, 0);
     }
     if (t == CafeTarget.stationery && objects[CafeWorld.penTrayId] != null) {
-      return objects[CafeWorld.penTrayId]!.pivot + const CafePoint(0, -.01, 0);
+      return objects[CafeWorld.penTrayId]!.pivot + const CafePoint(0, .041, 0);
     }
     return _tablePoint(CafeWorld.anchor(t), t);
   }

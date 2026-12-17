@@ -2155,7 +2155,8 @@ class _CafeSceneState extends State<CafeScene>
                                   return;
                                 }
                                 if (c.atWindowDesk &&
-                                    hit?.objectId == 'desk.window.table') {
+                                    (hit?.objectId == 'desk.window.table' ||
+                                        hit?.objectId == CafeWorld.teaTrayId)) {
                                   final id = _nearbyDeskItem(
                                     details.localPosition,
                                     camera,

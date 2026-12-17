@@ -224,6 +224,7 @@ class CafeWorld {
       id == readingChairId || id == companionChairId;
   static const readingBookId = 'reading.book.0';
   static const penTrayId = 'desk.window.penTray';
+  static const teaTrayId = 'desk.window.teaTray';
   static const sourceBookId = 'desk.window.sourceBook';
   static const _sparePenIds = [
     'desk.window.sparePen.0',

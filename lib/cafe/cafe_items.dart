@@ -327,6 +327,8 @@ extension _IndividualCafeItems on CafeWorld {
     const x = -4.130, y = .752, baseRadius = .043;
     final z = deskZ - .318;
     final center = CafePoint(x, y, z);
+    final desk = _target;
+    _target = CafeTarget.stationery;
     _object(
       CafeWorld.penTrayId,
       '필기구 고르기',
@@ -402,6 +404,7 @@ extension _IndividualCafeItems on CafeWorld {
       ),
       type: CafeItemType.fixture,
     );
+    _target = desk;
   }
 
   void _pencilItem(

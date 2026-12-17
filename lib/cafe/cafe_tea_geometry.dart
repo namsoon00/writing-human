@@ -102,21 +102,31 @@ extension _CafeTeaGeometry on CafeWorld {
       CafeDeskTea.potId,
     ].any(space.poses.containsKey);
     if (customized) return;
-    final start = faces.length;
-    _roundedSlab(
-      -4.109,
-      z + .277,
-      .522,
-      .335,
-      top: .761,
-      thickness: .012,
-      radius: .048,
-      color: const Color(0xff5c4131),
-      surface: CafeSurface.walnut,
+    const x = -4.109;
+    final side = z + .277;
+    _object(
+      CafeWorld.teaTrayId,
+      '차 받침',
+      CafeObjectKind.architecture,
+      CafePoint(x, .761, side),
+      () {
+        final start = faces.length;
+        _roundedSlab(
+          x,
+          side,
+          .522,
+          .335,
+          top: .761,
+          thickness: .012,
+          radius: .048,
+          color: const Color(0xff5c4131),
+          surface: CafeSurface.walnut,
+        );
+        for (final face in faces.skip(start)) {
+          face.materialTint = const Color(0xff89705a);
+        }
+      },
     );
-    for (final face in faces.skip(start)) {
-      face.materialTint = const Color(0xff89705a);
-    }
   }
 
   void _windowTeaService(double z, Rect support) {

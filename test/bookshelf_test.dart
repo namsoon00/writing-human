@@ -1499,7 +1499,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 600));
       await dragFromBottom.moveTo(
-        Offset(shelfViewport.center.dx, shelfViewport.top + 8),
+        Offset(shelfViewport.center.dx, shelfViewport.top - 40),
       );
       await tester.pump();
       final bottomOffset = scrollPosition.pixels;

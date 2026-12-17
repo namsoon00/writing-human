@@ -144,15 +144,13 @@ mixin ShelfDragInteraction<W extends StatefulWidget> on State<W> {
     final stage = shelfDragStage.currentContext?.findRenderObject();
     if (stage is! RenderBox || !stage.hasSize) return 0;
     final point = stage.globalToLocal(global);
-    const overhang = 24.0;
-    final height = stage.size.height;
     if (point.dx < 0 ||
         point.dx >= stage.size.width ||
-        point.dy < -overhang ||
-        point.dy > height + overhang) {
+        !(Offset.zero & MediaQuery.sizeOf(context)).contains(global)) {
       return 0;
     }
-    final edge = (height * .16).clamp(56.0, 104.0);
+    final height = stage.size.height;
+    final edge = math.min(height / 3, (height * .16).clamp(56.0, 104.0));
     final penetration = point.dy < edge
         ? -(edge - point.dy)
         : math.max(0.0, point.dy - (height - edge));

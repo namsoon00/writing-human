@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../cafe/cafe_camera.dart';
+import '../cafe/cafe_models.dart';
 import '../cafe/cafe_home.dart';
 import '../cafe/cafe_frame_budget.dart';
 import '../cafe/cafe_atmosphere.dart';
@@ -640,6 +641,7 @@ class _CafeSceneState extends State<CafeScene>
     request = widget.controller.request;
     widget.controller.addListener(_changed);
     _loadMaterials();
+    unawaited(_loadModels());
     _refreshAtlas();
   }
 
@@ -1017,6 +1019,15 @@ class _CafeSceneState extends State<CafeScene>
   bool _entryMaterialsReady = false;
   Timer? _materialTimer;
 
+  Future<void> _loadModels() async {
+    try {
+      final models = await CafeModels.load();
+      if (mounted) widget.controller.useModels(models);
+    } catch (error) {
+      debugPrint('Cafe model bundle unavailable: $error');
+    }
+  }
+
   Future<void> _loadMaterials() async {
     final images = await Future.wait([
       _paintedWood(),
@@ -1122,6 +1133,7 @@ class _CafeSceneState extends State<CafeScene>
       useRequest = widget.controller.useRequest;
       request = widget.controller.request;
       widget.controller.addListener(_changed);
+      unawaited(_loadModels());
     }
     if (oldWidget.controller != widget.controller || !widget.interactive) {
       _cancelEdgeWork();

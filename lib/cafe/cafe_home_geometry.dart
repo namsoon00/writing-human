@@ -128,6 +128,32 @@ extension CafeHomeGeometry on CafeWorld {
       () {
         final gain = space.light(id);
         final close = id == 'lamp.desk.window';
+        final modelHeight = close ? .365 : .435;
+        if (_model(
+          CafeModel.deskLamp,
+          CafePoint(x, .753, z),
+          CafePoint(.157, modelHeight, .157),
+          tint: const [
+            Color(0xffffffff),
+            Color(0xffaaa4a4),
+            Color(0xffb8c9b7),
+          ][space.finish(id)],
+        )) {
+          final lamp = CafePoint(x, .753 + modelHeight * .81, z);
+          cylinder(
+            lamp.x,
+            lamp.y,
+            lamp.z,
+            .026,
+            .008,
+            gain > 0 ? const Color(0xffffdfb2) : const Color(0xffbeac91),
+            sides: 12,
+            unlit: gain > 0,
+          );
+          pendantLights.add(lamp);
+          pendantGains.add(gain * (close ? .68 : .48));
+          return;
+        }
         final sides = reducedDetail ? 12 : 20;
         const bronze = Color(0xff806346);
         const shadeColors = [

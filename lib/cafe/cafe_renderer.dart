@@ -554,6 +554,10 @@ class CafeRenderer extends CustomPainter {
   }
 
   ui.Image? _texture(CafeFace face) {
+    if (face.surface == CafeSurface.plain &&
+        face.part?.startsWith('model.') == true) {
+      return world.models.texture;
+    }
     if (face.objectId == CafeAvatar.id) {
       if (face.part?.startsWith('knit') == true) return knit ?? woven;
       return face.part?.startsWith('linen') == true ||

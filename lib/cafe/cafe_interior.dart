@@ -222,22 +222,44 @@ extension _CafeInterior on CafeWorld {
         height: .42,
       ),
     );
-    for (final side in [-1, 1]) {
-      box(
-        center + side * .757,
-        .93,
-        z,
-        .056,
-        1.86,
-        .42,
-        CafeWorld.oak,
-        wood: true,
-      );
+    final textured = _model(
+      CafeModel.bookshelf,
+      const CafePoint(center, 0, z),
+      const CafePoint(width, 1.86, .42),
+      heightAt: (y) {
+        const source = [0.0, .35, .50, .65, 1.0];
+        const target = [0.0, .475, .925, 1.375, 1.86];
+        for (var i = 1; i < source.length; i++) {
+          if (y <= source[i]) {
+            return target[i - 1] +
+                (target[i] - target[i - 1]) *
+                    (y - source[i - 1]) /
+                    (source[i] - source[i - 1]);
+          }
+        }
+        return target.last;
+      },
+    );
+    if (!textured) {
+      for (final side in [-1, 1]) {
+        box(
+          center + side * .757,
+          .93,
+          z,
+          .056,
+          1.86,
+          .42,
+          CafeWorld.oak,
+          wood: true,
+        );
+      }
+      box(center, .935, 3.82, 1.51, 1.86, .036, CafeWorld.dark, wood: true);
+      box(center, .20, z, 1.50, .40, .37, CafeWorld.oak, wood: true);
     }
-    box(center, .935, 3.82, 1.51, 1.86, .036, CafeWorld.dark, wood: true);
-    box(center, .20, z, 1.50, .40, .37, CafeWorld.oak, wood: true);
     for (final (index, y) in [.45, .90, 1.35, 1.85].indexed) {
-      box(center, y, z, 1.57, .051, .42, CafeWorld.oak, wood: true);
+      if (!textured) {
+        box(center, y, z, 1.57, .051, .42, CafeWorld.oak, wood: true);
+      }
       if (index == 3) break;
       final strip = y + (index == 2 ? .466 : .416);
       quad(
@@ -252,7 +274,9 @@ extension _CafeInterior on CafeWorld {
       for (var book = 0; book < 10; book++) {
         if (index == 1 && book >= 4 && book <= 6) continue;
         final x = center - .65 + .133 * book;
-        final height = .23 + .026 * ((book + index * 2) % 4);
+        final height = textured && index == 2
+            ? .135 + .014 * (book % 3)
+            : .23 + .026 * ((book + index * 2) % 4);
         final cloth = spineColors[(book + index * 2) % spineColors.length];
         final spineStart = faces.length;
         box(

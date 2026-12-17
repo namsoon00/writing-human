@@ -6,6 +6,7 @@ import '../source/cafe_recommended_books.dart';
 import 'cafe_sign_atlas.dart';
 
 import 'cafe_camera.dart';
+import 'cafe_models.dart';
 import 'cafe_space.dart';
 import 'cafe_tea.dart';
 import 'cafe_visit.dart';
@@ -26,6 +27,7 @@ part 'cafe_items.dart';
 part 'cafe_use.dart';
 part 'cafe_tea_geometry.dart';
 part 'cafe_home_geometry.dart';
+part 'cafe_model_geometry.dart';
 part 'cafe_seasons.dart';
 
 /// Geometry edits invalidate renderer and picking caches in constant time.
@@ -265,6 +267,7 @@ class CafeWorld {
     this.season = CafeSeason.summer,
     this.dailyBookIndex,
     this.recentBookIndex,
+    this.models = const CafeModels.empty(),
   }) : _distantInterior = false {
     _buildRoom();
     linkedWorld = CafeWorld._room(
@@ -276,6 +279,7 @@ class CafeWorld {
       season,
       dailyBookIndex,
       recentBookIndex,
+      models: models,
       writingDesk: writingDesk,
     );
     linkedWorld.linkedWorld = this;
@@ -291,11 +295,13 @@ class CafeWorld {
     this.recentBookIndex, {
     bool distantInterior = false,
     this.writingDesk = false,
+    required this.models,
   }) : _distantInterior = distantInterior {
     _buildRoom();
   }
   late CafeWorld linkedWorld;
   final bool _distantInterior;
+  final CafeModels models;
 
   /// Drawing-only version of the same furnished interior. The actual rooms
   /// keep ownership of collision geometry, picking and object state.
@@ -310,6 +316,7 @@ class CafeWorld {
     recentBookIndex,
     distantInterior: true,
     writingDesk: writingDesk,
+    models: models,
   )..linkedWorld = linkedWorld;
 
   void _buildRoom() {
@@ -1283,14 +1290,30 @@ class CafeWorld {
       }
     }
 
-    seat(
-      top: timberTop,
-      width: .47,
-      depth: .36,
-      thickness: .055,
-      surface: CafeSurface.cord,
-      color: const Color(0xffd8c095),
+    final imported = _model(
+      CafeModel.chair,
+      CafePoint(x, 0, z),
+      const CafePoint(.53, .80, .47),
+      turn: angle,
+      tint: const [
+        Color(0xffe8dccc),
+        Color(0xffffffff),
+        Color(0xffbebbbb),
+      ][space.finish(id)],
+      heightAt: (height) => height < .575
+          ? height / .575 * timberTop
+          : timberTop + (height - .575) / .425 * (.80 - timberTop),
     );
+    if (!imported) {
+      seat(
+        top: timberTop,
+        width: .47,
+        depth: .36,
+        thickness: .055,
+        surface: CafeSurface.cord,
+        color: const Color(0xffd8c095),
+      );
+    }
     if (padded) {
       seat(
         top: seatHeight,
@@ -1304,73 +1327,75 @@ class CafeWorld {
         ][space.accent(id, fallback: space.cushion)],
       );
     }
-    for (final dx in [-.18, .18]) {
-      for (final dz in [-.13, .16]) {
+    if (!imported) {
+      for (final dx in [-.18, .18]) {
+        for (final dz in [-.13, .16]) {
+          _rod(
+            rot(dx, .015, dz),
+            rot(dx * .92, timberTop - .025, dz * .92),
+            .019,
+            timber,
+            surface: timberSurface,
+          );
+          final foot = rot(dx, 0, dz);
+          shadow(foot.x, foot.z, .065, .065, strength: .14);
+        }
         _rod(
-          rot(dx, .015, dz),
-          rot(dx * .92, timberTop - .025, dz * .92),
+          rot(dx, timberTop - .025, .16),
+          rot(dx, .77, .16),
           .019,
           timber,
           surface: timberSurface,
         );
-        final foot = rot(dx, 0, dz);
-        shadow(foot.x, foot.z, .065, .065, strength: .14);
       }
-      _rod(
-        rot(dx, timberTop - .025, .16),
-        rot(dx, .77, .16),
-        .019,
-        timber,
-        surface: timberSurface,
+      // A sculpted round rail, not flat rectangular arc segments.
+      CafePoint rotateNormal(CafePoint n) => CafePoint(
+        n.x * math.cos(angle) - n.z * math.sin(angle),
+        n.y,
+        n.x * math.sin(angle) + n.z * math.cos(angle),
       );
-    }
-    // A sculpted round rail, not flat rectangular arc segments.
-    CafePoint rotateNormal(CafePoint n) => CafePoint(
-      n.x * math.cos(angle) - n.z * math.sin(angle),
-      n.y,
-      n.x * math.sin(angle) + n.z * math.cos(angle),
-    );
-    for (var i = 0; i < 18; i++) {
-      final a = i * math.pi / 18, b = (i + 1) * math.pi / 18;
-      for (var j = 0; j < 8; j++) {
-        final u = j * math.pi / 4, v = (j + 1) * math.pi / 4;
-        CafePoint normal(double t, double q) =>
-            (CafePoint(math.cos(t), 0, math.sin(t)) * math.cos(q) +
-                    const CafePoint(0, 1, 0) * math.sin(q))
-                .normalized;
-        CafePoint at(double t, double q) {
-          final n = normal(t, q);
-          return rot(
-            math.cos(t) * .245 + n.x * .026,
-            .77 + n.y * .026,
-            math.sin(t) * .21 - .02 + n.z * .026,
+      for (var i = 0; i < 18; i++) {
+        final a = i * math.pi / 18, b = (i + 1) * math.pi / 18;
+        for (var j = 0; j < 8; j++) {
+          final u = j * math.pi / 4, v = (j + 1) * math.pi / 4;
+          CafePoint normal(double t, double q) =>
+              (CafePoint(math.cos(t), 0, math.sin(t)) * math.cos(q) +
+                      const CafePoint(0, 1, 0) * math.sin(q))
+                  .normalized;
+          CafePoint at(double t, double q) {
+            final n = normal(t, q);
+            return rot(
+              math.cos(t) * .245 + n.x * .026,
+              .77 + n.y * .026,
+              math.sin(t) * .21 - .02 + n.z * .026,
+            );
+          }
+
+          var points = [at(a, u), at(b, u), at(b, v), at(a, v)];
+          var normals = [
+            rotateNormal(normal(a, u)),
+            rotateNormal(normal(b, u)),
+            rotateNormal(normal(b, v)),
+            rotateNormal(normal(a, v)),
+          ];
+          if ((points[1] - points[0])
+                  .cross(points[2] - points[0])
+                  .dot(normals[0]) <
+              0) {
+            points = points.reversed.toList();
+            normals = normals.reversed.toList();
+          }
+          faces.add(
+            CafeFace(
+              points,
+              timber,
+              surface: timberSurface,
+              grain: math.cos(angle).abs() > .5 ? CafeGrain.x : CafeGrain.z,
+              vertexNormals: normals,
+              target: _target,
+            ),
           );
         }
-
-        var points = [at(a, u), at(b, u), at(b, v), at(a, v)];
-        var normals = [
-          rotateNormal(normal(a, u)),
-          rotateNormal(normal(b, u)),
-          rotateNormal(normal(b, v)),
-          rotateNormal(normal(a, v)),
-        ];
-        if ((points[1] - points[0])
-                .cross(points[2] - points[0])
-                .dot(normals[0]) <
-            0) {
-          points = points.reversed.toList();
-          normals = normals.reversed.toList();
-        }
-        faces.add(
-          CafeFace(
-            points,
-            timber,
-            surface: timberSurface,
-            grain: math.cos(angle).abs() > .5 ? CafeGrain.x : CafeGrain.z,
-            vertexNormals: normals,
-            target: _target,
-          ),
-        );
       }
     }
     obstacles.add(
@@ -1781,54 +1806,66 @@ class CafeWorld {
     final finish = space.finish(_buildingObject ?? '', fallback: 0);
     final timberStart = faces.length;
     final centralDesk = target == CafeTarget.window;
-    _roundedSlab(
-      x,
-      z,
-      bounds.width,
-      bounds.height,
-      radius: centralDesk ? CafeLayout.writingTableRadius : .10,
-      topCellSize: centralDesk ? (reducedDetail ? .18 : .085) : .05,
-      surface: finish == 1 ? CafeSurface.walnut : CafeSurface.oak,
-      color: finish == 1 ? dark : oak,
+    final imported = _model(
+      CafeModel.table,
+      CafePoint(x, 0, z),
+      CafePoint(bounds.height, .75, bounds.width),
+      turn: math.pi / 2,
+      tint: finish == 1 ? const Color(0xffbdb0a1) : const Color(0xffffffff),
     );
-    if (centralDesk) {
-      final tint = finish == 1
-          ? const Color(0xffb5a688)
-          : const Color(0xffb2b7ae);
-      for (final face in faces.skip(timberStart)) {
-        face.materialTint = tint;
-      }
-    }
-    if (centralDesk) {
-      for (final dx in [-.26, .26]) {
-        for (final dz in [-.70, .70]) {
-          _rod(
-            CafePoint(x + dx * 1.18, .012, z + dz * 1.055),
-            CafePoint(x + dx, .725, z + dz),
-            .037,
-            oak,
-            surface: CafeSurface.oak,
-            sides: 8,
-          );
-          shadow(x + dx * 1.18, z + dz * 1.055, .092, .092, strength: .18);
+    if (!imported) {
+      _roundedSlab(
+        x,
+        z,
+        bounds.width,
+        bounds.height,
+        radius: centralDesk ? CafeLayout.writingTableRadius : .10,
+        topCellSize: centralDesk ? (reducedDetail ? .18 : .085) : .05,
+        surface: finish == 1 ? CafeSurface.walnut : CafeSurface.oak,
+        color: finish == 1 ? dark : oak,
+      );
+      if (centralDesk) {
+        final tint = finish == 1
+            ? const Color(0xffb5a688)
+            : const Color(0xffb2b7ae);
+        for (final face in faces.skip(timberStart)) {
+          face.materialTint = tint;
         }
       }
-    } else {
-      box(
-        x,
-        .682,
-        z,
-        bounds.width - .16,
-        .055,
-        bounds.height - .16,
-        dark,
-        wood: true,
-        topFace: false,
-      );
-      for (final dx in [-bounds.width / 2 + .10, bounds.width / 2 - .10]) {
-        for (final dz in [-bounds.height / 2 + .10, bounds.height / 2 - .10]) {
-          box(x + dx, .34, z + dz, .055, .68, .055, dark, wood: true);
-          shadow(x + dx, z + dz, .085, .085, strength: .20);
+      if (centralDesk) {
+        for (final dx in [-.26, .26]) {
+          for (final dz in [-.70, .70]) {
+            _rod(
+              CafePoint(x + dx * 1.18, .012, z + dz * 1.055),
+              CafePoint(x + dx, .725, z + dz),
+              .037,
+              oak,
+              surface: CafeSurface.oak,
+              sides: 8,
+            );
+            shadow(x + dx * 1.18, z + dz * 1.055, .092, .092, strength: .18);
+          }
+        }
+      } else {
+        box(
+          x,
+          .682,
+          z,
+          bounds.width - .16,
+          .055,
+          bounds.height - .16,
+          dark,
+          wood: true,
+          topFace: false,
+        );
+        for (final dx in [-bounds.width / 2 + .10, bounds.width / 2 - .10]) {
+          for (final dz in [
+            -bounds.height / 2 + .10,
+            bounds.height / 2 - .10,
+          ]) {
+            box(x + dx, .34, z + dz, .055, .68, .055, dark, wood: true);
+            shadow(x + dx, z + dz, .085, .085, strength: .20);
+          }
         }
       }
     }
@@ -1975,11 +2012,20 @@ class CafeWorld {
     box(right - .04, .08, 0, .08, .16, d * 2, dark, wood: true);
     // One continuous outdoor panorama, wooden reveals and reflected daylight.
     for (final z in [-CafeLayout.sideWindow, CafeLayout.sideWindow]) {
-      for (final dz in [-.70, .70]) {
-        box(-4.31, 1.72, z + dz, .12, 2.25, .07, dark, wood: true);
+      final frame = _model(
+        CafeModel.windowFrame,
+        CafePoint(-4.20, .575, z),
+        const CafePoint(1.46, 2.29, .13),
+        turn: math.pi / 2,
+      );
+      if (!frame) {
+        for (final dz in [-.70, .70]) {
+          box(-4.31, 1.72, z + dz, .12, 2.25, .07, dark, wood: true);
+        }
+        box(-4.30, .61, z, .12, .07, 1.46, dark, wood: true);
+        box(-4.30, 2.83, z, .12, .07, 1.46, dark, wood: true);
+        box(-4.20, 1.70, z, .12, 2.2, .04, dark, wood: true);
       }
-      box(-4.30, .61, z, .12, .07, 1.46, dark, wood: true);
-      box(-4.30, 2.83, z, .12, .07, 1.46, dark, wood: true);
       // The renderer samples one distant garden plane in room coordinates.
       for (var i = 0; i < 8; i++) {
         for (var j = 0; j < 8; j++) {
@@ -1998,7 +2044,6 @@ class CafeWorld {
           );
         }
       }
-      box(-4.20, 1.70, z, .12, 2.2, .04, dark, wood: true);
       box(-4.20, .63, z, .30, .055, 1.46, oak, wood: true);
       quad(
         CafePoint(-4.1, .007, z - .65),
@@ -2372,20 +2417,27 @@ class CafeWorld {
   void _compactTeaCounter() {
     _target = CafeTarget.brew;
     obstacles.add(const Rect.fromLTWH(-1.58, -3.86, 2.06, .64));
-    box(-.55, .47, -3.55, 2.04, .93, .59, dark, wood: true);
-    _roundedSlab(
-      -.55,
-      -3.55,
-      2.12,
-      .65,
-      top: .97,
-      thickness: .065,
-      radius: .037,
-      surface: CafeSurface.limestone,
-      color: const Color(0xffefe4d4),
-    );
-    for (var i = 0; i < 27; i++) {
-      box(-1.53 + i * .075, .47, -3.248, .021, .83, .018, oak, wood: true);
+    if (!_model(
+      CafeModel.sideboard,
+      const CafePoint(-.55, 0, -3.55),
+      const CafePoint(2.08, .97, .64),
+      turn: math.pi,
+    )) {
+      box(-.55, .47, -3.55, 2.04, .93, .59, dark, wood: true);
+      _roundedSlab(
+        -.55,
+        -3.55,
+        2.12,
+        .65,
+        top: .97,
+        thickness: .065,
+        radius: .037,
+        surface: CafeSurface.limestone,
+        color: const Color(0xffefe4d4),
+      );
+      for (var i = 0; i < 27; i++) {
+        box(-1.53 + i * .075, .47, -3.248, .021, .83, .018, oak, wood: true);
+      }
     }
     for (var i = 0; i < 3; i++) {
       final x = -1.34 + .18 * i;
@@ -2406,9 +2458,16 @@ class CafeWorld {
       support: surface,
       compact: true,
     );
-    cylinder(-.50, 1.038, -3.58, .095, .105, sage, sides: 18);
-    cylinder(-.50, 1.10, -3.58, .077, .024, sage, sides: 18);
-    cylinder(-.50, 1.124, -3.58, .026, .024, brass, sides: 10);
+    if (!_model(
+      CafeModel.teapot,
+      const CafePoint(-.47, .970, -3.54),
+      const CafePoint(.27, .17, .18),
+      turn: -.28,
+    )) {
+      cylinder(-.50, 1.038, -3.58, .095, .105, sage, sides: 18);
+      cylinder(-.50, 1.10, -3.58, .077, .024, sage, sides: 18);
+      cylinder(-.50, 1.124, -3.58, .026, .024, brass, sides: 10);
+    }
     _target = null;
   }
 }

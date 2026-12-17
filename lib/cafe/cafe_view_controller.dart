@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import 'cafe_camera.dart';
+import 'cafe_models.dart';
 import 'cafe_checkpoint.dart';
 import 'cafe_avatar.dart';
 import 'cafe_body.dart';
@@ -718,6 +719,18 @@ class CafeViewController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void useModels(CafeModels models) {
+    if (identical(_cafe.models, models)) return;
+    _applySpace(
+      _space,
+      deskInk: _cafe.deskInk,
+      validate: false,
+      preserveCamera: true,
+      preserveChaseView: true,
+      models: models,
+    );
+  }
+
   String? _applySpace(
     CafeSpace next, {
     required int deskInk,
@@ -725,6 +738,7 @@ class CafeViewController extends ChangeNotifier {
     bool preserveCamera = false,
     CafeSeason? season,
     bool preserveChaseView = false,
+    CafeModels? models,
   }) {
     final previousWorld = world;
     final cafe = CafeWorld(
@@ -736,6 +750,7 @@ class CafeViewController extends ChangeNotifier {
       season: season ?? _cafe.season,
       dailyBookIndex: _cafe.dailyBookIndex,
       recentBookIndex: recentBookIndex,
+      models: models ?? _cafe.models,
     );
     final error = validate
         ? cafe.validateLayout() ?? cafe.linkedWorld.validateLayout()

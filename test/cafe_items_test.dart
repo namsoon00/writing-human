@@ -17,7 +17,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
-    'The writing desk exposes both covers, the pen holder and the tea bowl',
+    'The writing desk exposes the recent book, the pen holder and the tea bowl',
     () {
       final view = CafeViewController(
         seat: CafeSeat.window,
@@ -29,15 +29,12 @@ void main() {
       addTearDown(view.dispose);
       final world = view.world;
       expect(world.validateLayout(), isNull);
-      final left = world.objects[CafeWorld.sourceBookId]!;
-      final right = world.objects[CafeWorld.dailyBookId]!;
-      expect(left.footprint!.overlaps(right.footprint!), isFalse);
-      expect(left.pivot.y, right.pivot.y);
+      final book = world.objects[CafeWorld.sourceBookId]!;
+      expect(world.objects.containsKey(CafeWorld.dailyBookId), isFalse);
       expect(world.objects.containsKey('ritual.window.today'), isFalse);
       for (final size in [const Size(320, 690), const Size(390, 844)]) {
         for (final id in [
-          left.id,
-          right.id,
+          book.id,
           CafeWorld.penTrayId,
           CafeDeskTea.kettleId,
           CafeDeskTea.potId,

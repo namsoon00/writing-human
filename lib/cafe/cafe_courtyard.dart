@@ -478,19 +478,27 @@ extension _CourtyardGeometry on CafeWorld {
       );
       if (i % 2 == 0) {
         final p = contour(a, 1, center.y);
-        _oval(
-          p + const CafePoint(0, -.015, 0),
-          CafePoint(
-            .11 + random.nextDouble() * .065,
-            .045 + random.nextDouble() * .035,
-            .085 + random.nextDouble() * .045,
-          ),
-          i % 4 == 0 ? const Color(0xffc4bcaa) : const Color(0xffa49d8d),
-          segments: 16,
-          rings: 8,
-          surface: CafeSurface.limestone,
-          yaw: a * .35,
+        final radii = CafePoint(
+          .12 + random.nextDouble() * .075,
+          .048 + random.nextDouble() * .034,
+          .097 + random.nextDouble() * .058,
         );
+        if (!_model(
+          CafeModel.pondRock,
+          p - CafePoint(0, radii.y * .85, 0),
+          radii * 2,
+          turn: a * .67,
+        )) {
+          _oval(
+            p + const CafePoint(0, -.015, 0),
+            radii,
+            i % 4 == 0 ? const Color(0xffc4bcaa) : const Color(0xffa49d8d),
+            segments: 16,
+            rings: 8,
+            surface: CafeSurface.limestone,
+            yaw: a * .35,
+          );
+        }
       }
     }
     // Pebbles are visible through the shallower, lighter water at the bank.

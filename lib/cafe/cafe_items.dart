@@ -119,41 +119,31 @@ extension _IndividualCafeItems on CafeWorld {
   void _deskBooks(double z, Rect support) {
     if (writingDesk) {
       final daily = deskDailyBookIndex;
-      final books =
-          [
-            (CafeWorld.sourceBookId, recentBookIndex, .273),
-            if (daily != null) (CafeWorld.dailyBookId, daily, -.273),
-          ]..sort(
-            (a, b) => (space.poses.containsKey(b.$1) ? 1 : 0).compareTo(
-              space.poses.containsKey(a.$1) ? 1 : 0,
-            ),
-          );
-      for (final (id, index, side) in books) {
-        final preferred = Offset(-3.966, z + side);
-        const width = .197, length = .215;
-        final explicit = space.poses.containsKey(id);
-        final position = explicit
-            ? null
-            : [
-                    preferred,
-                    preferred.translate(-.13, 0),
-                    preferred.translate(0, side.sign * .19),
-                    preferred.translate(-.13, side.sign * .19),
-                  ]
-                  .where(
-                    (point) => _deskBookFits(id, point, width, length, support),
-                  )
-                  .firstOrNull;
-        _deskVolume(
-          id,
-          index,
-          z,
-          support,
-          position: position,
-          width: position == null ? .116 : width,
-          length: position == null ? .155 : length,
-        );
-      }
+      final id = recentBookIndex == null && daily != null
+          ? CafeWorld.dailyBookId
+          : CafeWorld.sourceBookId;
+      final index = recentBookIndex ?? daily;
+      const width = .197, length = .215;
+      final position = space.poses.containsKey(id)
+          ? null
+          : [
+                  Offset(-3.966, z + .273),
+                  Offset(-4.055, z + .273),
+                  Offset(-3.966, z + .46),
+                ]
+                .where(
+                  (point) => _deskBookFits(id, point, width, length, support),
+                )
+                .firstOrNull;
+      _deskVolume(
+        id,
+        index,
+        z,
+        support,
+        position: position,
+        width: position == null ? .116 : width,
+        length: position == null ? .155 : length,
+      );
       return;
     }
     const lowerWidth = .196, lowerLength = .300;
@@ -492,26 +482,33 @@ extension _IndividualCafeItems on CafeWorld {
         final ceramic = writingDesk
             ? const Color(0xff87938c)
             : const Color(0xffdfcfb3);
-        _turned(
-          x,
-          z,
-          [
-            (y, 0),
-            (y, .035),
-            (y + .006, .039),
-            (y + .019, baseRadius),
-            (y + .078, .036),
-            (y + .082, .034),
-            (y + .080, .030),
-            (y + .072, .029),
-            (y + .014, .034),
-            (y + .014, 0),
-          ],
-          ceramic,
-          sides: reducedDetail ? 12 : 20,
-          part: 'penholder.glaze',
-          zScale: zScale,
-        );
+        if (!_model(
+          CafeModel.penHolder,
+          center,
+          CafePoint(baseRadius * 2, .082, baseRadius * 2 * zScale),
+          tint: writingDesk ? const Color(0xffffffff) : const Color(0xffffeee0),
+        )) {
+          _turned(
+            x,
+            z,
+            [
+              (y, 0),
+              (y, .035),
+              (y + .006, .039),
+              (y + .019, baseRadius),
+              (y + .078, .036),
+              (y + .082, .034),
+              (y + .080, .030),
+              (y + .072, .029),
+              (y + .014, .034),
+              (y + .014, 0),
+            ],
+            ceramic,
+            sides: reducedDetail ? 12 : 20,
+            part: 'penholder.glaze',
+            zScale: zScale,
+          );
+        }
         final spares = writingDesk
             ? CafeDeskPen.displayOrder.where((pen) => pen != space.deskPen)
             : space.spareDeskPens;
@@ -773,42 +770,53 @@ extension _IndividualCafeItems on CafeWorld {
           Color(0xff82917e),
         ][space.finish(id, fallback: defaultFinish)];
         final sides = reducedDetail || compact ? 12 : 18;
-        _turned(
-          x,
-          z,
-          profile([(-.0015, .038), (.013, .043), (.024, .044)]),
-          const Color(0xff92765f),
-          sides: sides,
-          part: 'vase.foot',
-        );
-        _turned(
-          x,
-          z,
-          profile([
-            (.020, .044),
-            (.035, .054),
-            (.071, .062),
-            (.106, .057),
-            (.124, .045),
-            (.139, .036),
-            (.144, .036),
-            (.146, .032),
-            (.142, .028),
-            (.126, .028),
-          ]),
-          glaze,
-          sides: sides,
-          part: 'vase.glaze',
-        );
-        cylinder(
-          x,
-          height(.123),
-          z,
-          .028 * scale,
-          .006 * scale,
-          const Color(0xff584b3b),
-          sides: sides,
-        );
+        if (!_model(
+          CafeModel.budVase,
+          CafePoint(x, bottom, z),
+          CafePoint(.124 * scale, .146 * scale, .124 * scale),
+          tint: const [
+            Color(0xffffffff),
+            Color(0xffdab09e),
+            Color(0xffaabcaa),
+          ][space.finish(id, fallback: defaultFinish)],
+        )) {
+          _turned(
+            x,
+            z,
+            profile([(-.0015, .038), (.013, .043), (.024, .044)]),
+            const Color(0xff92765f),
+            sides: sides,
+            part: 'vase.foot',
+          );
+          _turned(
+            x,
+            z,
+            profile([
+              (.020, .044),
+              (.035, .054),
+              (.071, .062),
+              (.106, .057),
+              (.124, .045),
+              (.139, .036),
+              (.144, .036),
+              (.146, .032),
+              (.142, .028),
+              (.126, .028),
+            ]),
+            glaze,
+            sides: sides,
+            part: 'vase.glaze',
+          );
+          cylinder(
+            x,
+            height(.123),
+            z,
+            .028 * scale,
+            .006 * scale,
+            const Color(0xff584b3b),
+            sides: sides,
+          );
+        }
         if (space.state(id)) {
           final heightAtSoil = height(.123);
           final leaves = const [

@@ -249,6 +249,36 @@ extension _FrontYardGeometry on CafeWorld {
     }
   }
 
+  void _limestonePathTiles() {
+    if (!models.meshes.containsKey(CafeModel.pathStone)) return;
+    final route = CafeYard.stone
+        .where((p) => p.z > -6.5 && p.z < 1.34)
+        .toList();
+    var next = .28;
+    for (var i = 1; i < route.length; i++) {
+      final a = route[i - 1], b = route[i], delta = b - a;
+      final length = delta.length;
+      final direction = delta * (1 / length);
+      final across = CafePoint(direction.z, 0, -direction.x);
+      final angle = math.atan2(across.z, across.x);
+      while (next < length) {
+        final center = a + direction * next;
+        for (final sign in [-1, 1]) {
+          _model(
+            CafeModel.pathStone,
+            center + across * (sign * .333) + const CafePoint(0, .0234, 0),
+            const CafePoint(.664, .004, .524),
+            turn: angle,
+            layer: 1,
+            include: (_, normal) => normal.y > .38,
+          );
+        }
+        next += .54;
+      }
+      next -= length;
+    }
+  }
+
   void _yardTree(
     double x,
     double z,
@@ -408,7 +438,11 @@ extension _FrontYardGeometry on CafeWorld {
       (-31.0, -16.0, 5.0, 8.0, 9.0, stone),
     ];
     for (var index = 0; index < buildings.length; index++) {
-      final (x, z, width, depth, height, color) = buildings[index];
+      final (streetX, streetZ, width, depth, towerHeight, material) =
+          buildings[index];
+      final x = streetX * 1.32, z = streetZ * 1.53 - 7;
+      final height = towerHeight * .67;
+      final color = Color.lerp(material, const Color(0xffb0b4ab), .32)!;
       _object(
         'city.building.$index',
         '담장 밖 건물',
@@ -417,7 +451,7 @@ extension _FrontYardGeometry on CafeWorld {
         () {
           final start = faces.length;
           box(x, height / 2 - .7, z, width, height, depth, color, layer: 0);
-          if (z > -51 && height > 19) {
+          if (height > 12.7) {
             box(
               x,
               height - .43,
@@ -433,9 +467,9 @@ extension _FrontYardGeometry on CafeWorld {
             face.part = 'city.building';
           }
           final front = z + depth / 2 + .012;
-          final bandSpacing = z < -39 ? 2.9 : 2.04;
+          final bandSpacing = z < -62 ? 2.14 : 1.73;
           final floors = (height / bandSpacing).floor();
-          final bays = reducedDetail || z < -39 ? 2 : 3;
+          final bays = reducedDetail || z < -62 ? 2 : 3;
           for (var floor = 1; floor <= floors; floor++) {
             final sill = floor * bandSpacing - 1.18;
             for (var bay = 0; bay < bays; bay++) {
@@ -526,6 +560,22 @@ extension _FrontYardGeometry on CafeWorld {
     void panel(double x1, double z1, double x2, double z2) {
       final a = CafePoint(x1, 0, z1), b = CafePoint(x2, 0, z2);
       final length = (b - a).length, axis = (b - a).normalized;
+      if (axis.z.abs() < .001 &&
+          models.meshes.containsKey(CafeModel.gardenWall)) {
+        final segments = (length / 2.65).ceil();
+        final span = length / segments;
+        final angle = math.atan2(axis.z, axis.x);
+        for (var i = 0; i < segments; i++) {
+          _model(
+            CafeModel.gardenWall,
+            a + axis * ((i + .5) * span),
+            CafePoint(span + .025, CafeYard.wallHeight, .41),
+            turn: angle + (i.isOdd ? math.pi : 0),
+            layer: 0,
+          );
+        }
+        return;
+      }
       // Recessed mortar fills the wall, while real stones make its silhouette.
       final start = faces.length;
       box(
@@ -626,45 +676,52 @@ extension _FrontYardGeometry on CafeWorld {
         layer: 0,
       ),
     );
-    for (final s in [-1.0, 1.0]) {
+    if (!_model(
+      CafeModel.cafeRoof,
+      const CafePoint(0, 2.955, 7.58),
+      const CafePoint(10.62, 1.18, 9.31),
+      layer: 1,
+    )) {
+      for (final s in [-1.0, 1.0]) {
+        faces.add(
+          CafeFace(
+            [
+              CafePoint(0, 4.05, 2.95),
+              CafePoint(s * 5.3, 3.0, 2.95),
+              CafePoint(s * 5.3, 3.0, 12.2),
+              CafePoint(0, 4.05, 12.2),
+            ],
+            const Color(0xff716657),
+            doubleSided: true,
+            layer: 1,
+            part: 'yard.roof',
+          ),
+        );
+        for (var i = 1; i < 12; i++) {
+          final x = s * i * .42, y = 4.05 - x.abs() * .198 + .012;
+          _rod(
+            CafePoint(x, y, 2.94),
+            CafePoint(x, y, 12.2),
+            .012,
+            const Color(0xff8e806c),
+            sides: 5,
+          );
+        }
+      }
       faces.add(
         CafeFace(
-          [
-            CafePoint(0, 4.05, 2.95),
-            CafePoint(s * 5.3, 3.0, 2.95),
-            CafePoint(s * 5.3, 3.0, 12.2),
-            CafePoint(0, 4.05, 12.2),
+          const [
+            CafePoint(-5.08, 3.0, 3.17),
+            CafePoint(5.08, 3.0, 3.17),
+            CafePoint(0, 4.02, 3.17),
           ],
-          const Color(0xff716657),
+          CafeWorld.wall,
           doubleSided: true,
+          surface: CafeSurface.plaster,
           layer: 1,
-          part: 'yard.roof',
         ),
       );
-      for (var i = 1; i < 12; i++) {
-        final x = s * i * .42, y = 4.05 - x.abs() * .198 + .012;
-        _rod(
-          CafePoint(x, y, 2.94),
-          CafePoint(x, y, 12.2),
-          .012,
-          const Color(0xff8e806c),
-          sides: 5,
-        );
-      }
     }
-    faces.add(
-      CafeFace(
-        const [
-          CafePoint(-5.08, 3.0, 3.17),
-          CafePoint(5.08, 3.0, 3.17),
-          CafePoint(0, 4.02, 3.17),
-        ],
-        CafeWorld.wall,
-        doubleSided: true,
-        surface: CafeSurface.plaster,
-        layer: 1,
-      ),
-    );
     const fascia = CafeWorld._yardDoorZ + CafeWorld._verandaEaveDepth;
     box(0, 2.80, fascia - .018, 1.44, .19, .04, CafeWorld.dark, wood: true);
     faces.add(
@@ -821,8 +878,36 @@ extension _FrontYardGeometry on CafeWorld {
       height: .023,
       surface: CafeSurface.limestone,
     );
+    _limestonePathTiles();
     _yardNaturalDetails();
     if (season == CafeSeason.winter) _winterBanks();
+    if (season != CafeSeason.winter &&
+        models.meshes.containsKey(CafeModel.hydrangea)) {
+      for (final (i, position) in const [
+        CafePoint(-3.20, .006, -.75),
+        CafePoint(4.83, .006, -8.95),
+        CafePoint(-6.8, .006, -4.55),
+      ].indexed) {
+        _object(
+          'garden.hydrangea.$i',
+          '수국',
+          CafeObjectKind.garden,
+          position,
+          () {
+            _model(
+              CafeModel.hydrangea,
+              position,
+              CafePoint(.72 + .09 * i, .60 + .03 * i, .63),
+              turn: i * 1.9,
+              tint: season == CafeSeason.autumn
+                  ? const Color(0xffe3dfc9)
+                  : const Color(0xffffffff),
+            );
+          },
+          type: CafeItemType.plant,
+        );
+      }
+    }
     _yardBoundary();
     // The two nearby lanterns take precedence over distant city lights.
     _yardLantern(-1.52, -.37, item: (id: 'lamp.yard.pond', label: '연못 황동등'));
@@ -905,51 +990,64 @@ extension _FrontYardGeometry on CafeWorld {
     ]) {
       _yardTree(p.x, p.z, 3.4, 135, blossom: true);
     }
-    // The round cushion sits on the deck beyond the through path.
-    for (var i = 0; i < 14; i++) {
-      _roundedSlab(
-        2.8,
-        -10.25 + i * .25,
-        3.25,
-        .235,
-        top: .018,
-        thickness: .018,
-        radius: .03,
-        topCellSize: .08,
-      );
-    }
     for (final x in [1.3, 4.1]) {
       for (final z in [-10.25, -7.0]) {
+        obstacles.add(
+          Rect.fromCenter(center: Offset(x, z), width: .21, height: .21),
+        );
+      }
+    }
+    if (!_model(
+      CafeModel.gardenPavilion,
+      const CafePoint(2.78, 0, -8.63),
+      const CafePoint(3.65, 2.76, 4.00),
+      heightAt: (height) => height < .145
+          ? height * .018 / .145
+          : .018 + (height - .145) * (2.76 - .018) / .855,
+    )) {
+      // The round cushion sits on the deck beyond the through path.
+      for (var i = 0; i < 14; i++) {
+        _roundedSlab(
+          2.8,
+          -10.25 + i * .25,
+          3.25,
+          .235,
+          top: .018,
+          thickness: .018,
+          radius: .03,
+          topCellSize: .08,
+        );
+      }
+      for (final x in [1.3, 4.1]) {
+        for (final z in [-10.25, -7.0]) {
+          _rod(
+            CafePoint(x, 0, z),
+            CafePoint(x, 2.35, z),
+            .065,
+            CafeWorld.dark,
+            sides: 8,
+            surface: CafeSurface.walnut,
+          );
+        }
         _rod(
-          CafePoint(x, 0, z),
-          CafePoint(x, 2.35, z),
+          CafePoint(x, 2.35, -10.4),
+          CafePoint(x, 2.35, -6.85),
           .065,
           CafeWorld.dark,
           sides: 8,
           surface: CafeSurface.walnut,
         );
-        obstacles.add(
-          Rect.fromCenter(center: Offset(x, z), width: .16, height: .16),
+      }
+      for (var i = 0; i < 11; i++) {
+        _rod(
+          CafePoint(1.18, 2.40, -10.25 + i * .32),
+          CafePoint(4.42, 2.40, -10.25 + i * .32),
+          .035,
+          CafeWorld.oak,
+          sides: 6,
+          surface: CafeSurface.oak,
         );
       }
-      _rod(
-        CafePoint(x, 2.35, -10.4),
-        CafePoint(x, 2.35, -6.85),
-        .065,
-        CafeWorld.dark,
-        sides: 8,
-        surface: CafeSurface.walnut,
-      );
-    }
-    for (var i = 0; i < 11; i++) {
-      _rod(
-        CafePoint(1.18, 2.40, -10.25 + i * .32),
-        CafePoint(4.42, 2.40, -10.25 + i * .32),
-        .035,
-        CafeWorld.oak,
-        sides: 6,
-        surface: CafeSurface.oak,
-      );
     }
     const cushionHeight = .017;
     _oval(

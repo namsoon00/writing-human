@@ -258,6 +258,15 @@ extension _CafeTeaGeometry on CafeWorld {
       CafeObjectKind.prop,
       pivot,
       () {
+        if (kettle &&
+            _model(
+              CafeModel.kettle,
+              pivot + const CafePoint(0, 0, -.010),
+              const CafePoint(.198, .267, .132),
+              turn: angle,
+            )) {
+          return;
+        }
         final start = faces.length;
         final glaze = kettle
             ? const Color(0xff657b75)

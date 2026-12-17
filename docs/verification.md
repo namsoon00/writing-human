@@ -1,5 +1,29 @@
 # 검증 기록
 
+## 2026-12-17 · 《작은 아씨들》 6장 〈베스, 아름다운 궁전을 찾다〉
+
+- 한국어판 6장 47문단과 앱 영어판 44문단을 각 저본과 대조했다.
+  이전 한국어판 여섯 버전에서 6장 문단 시작과 끝 94곳씩을 새 위치로 복원했다.
+  앞선 다섯 장은 장마다 대표 위치 한 곳의 복원을 검사했다.
+- Dart 포맷과 Flutter 정적 분석, 작품 읽기·삽화 검사 48개를 통과했다.
+  작업 커밋의 전체 Flutter 검사는 710개를 통과했다. 웹 전용 검사 1개는 로컬 VM 실행에서 건너뛰었다.
+- 로컬과 공개 Chrome의 390×844, 320×640 화면에서 목차로 6장을 열었다.
+  이전 판본의 책갈피를 복원한 뒤 한 쪽 넘겨 새로고침하고 그 쪽으로 돌아왔다.
+  두 필사 구절에서 한국어판과 영어판 6장 전문을 열었다. 두 판본 모두
+  베스가 처음 피아노를 치는 17번째 문단 뒤에 삽화가 나타났다.
+  [한국어판 삽화](../output/little-women-chapter-6-20261217/public-390/02a-first-notes-illustration.png) ·
+  [영어판 삽화](../output/little-women-chapter-6-20261217/public-piano/04a-english-first-notes-illustration.png) ·
+  [책갈피 복원](../output/little-women-chapter-6-20261217/public-320/04-earlier-bookmark-restored.png) ·
+  [필사 구절](../output/little-women-chapter-6-20261217/public-courage/02-reviewed-passage.png)
+- 구현은 `83beb37c`, 공개 배포는 `83beb37c`,
+  실제 열린 앱 번들은 `99683bf8b7df9e7b`이다. 공개 한국어판·영어판·
+  삽화의 SHA-256이 로컬 자산과 일치했다.
+  공개 앱 번들의 SHA-256도 같은 커밋의 로컬 빌드와 일치했다.
+  GitHub Pages의 Flutter·Chrome 검사와 배포가 성공했다.
+  [배포 기록](https://github.com/namsoon00/writing-human/actions/runs/49998003076)
+- iOS·Android 실기기와 독립 번역 감수는 이번에 확인하지 않았다.
+  작품의 머리시와 1~6장까지 교정했다.
+
 ## 2026-12-17 · 《작은 아씨들》 5장 〈이웃이 되어〉
 
 - 한국어판 5장 131문단과 앱 영어판 135문단을 각각 원문 판본과 대조했다.

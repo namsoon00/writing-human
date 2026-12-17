@@ -1811,7 +1811,7 @@ class CafeWorld {
       CafePoint(x, 0, z),
       CafePoint(bounds.height, .75, bounds.width),
       turn: math.pi / 2,
-      tint: finish == 1 ? const Color(0xffbdb0a1) : const Color(0xffffffff),
+      tint: finish == 1 ? const Color(0xffbdb0a1) : const Color(0xffeeeae5),
     );
     if (!imported) {
       _roundedSlab(

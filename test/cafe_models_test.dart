@@ -42,16 +42,20 @@ void main() {
         expect(view.viewCamera, same(initialCamera));
         expect(room.faces.any((face) => face.part == 'model.table'), isTrue);
         final tabletop = room.faces.where(
-          (face) =>
-              face.part == 'model.table' && face.surface == CafeSurface.oak,
+          (face) => face.part == 'model.table' && face.normal.y > .90,
         );
         expect(tabletop, isNotEmpty);
         expect(
-          tabletop.every((face) => face.color != const Color(0xffffffff)),
+          tabletop.every((face) => face.textureCoordinates != null),
           isTrue,
-          reason: 'A close view has a wood color while the material loads',
+          reason:
+              'The timber on the face uses the same loaded atlas as the table',
         );
-
+        final stand = room.objects['lamp.desk.window']!;
+        final lightIndex = room.pendantLights.indexWhere(
+          (point) => (point - stand.pivot).length < .35,
+        );
+        expect(room.pendantGains[lightIndex], closeTo(.42, 1e-8));
         expect(room.faces.any((face) => face.part == 'model.chair'), isTrue);
         expect(
           room

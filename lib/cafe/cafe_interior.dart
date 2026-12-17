@@ -173,7 +173,7 @@ extension _CafeInterior on CafeWorld {
             )!
           : const Color(0xffbaaa8e);
       pendantLights.add(CafePoint(x, 2.13, z));
-      pendantGains.add(gain * .71);
+      pendantGains.add(gain * .53);
       cylinder(x, 2.737, z, .011, .43, CafeWorld.dark, sides: 6);
       cylinder(x, 2.923, z, .048, .032, CafeWorld.brass, sides: 10);
       _turned(

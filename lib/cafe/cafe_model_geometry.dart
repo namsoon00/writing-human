@@ -44,30 +44,14 @@ extension CafeModelGeometry on CafeWorld {
               !include((p + q + r) * (1 / 3), normal.normalized))) {
         continue;
       }
-      final tabletop =
-          model == CafeModel.table &&
-          normal.normalized.y > .90 &&
-          (p.y + q.y + r.y) / 3 > base.y + size.y * .97;
       faces.add(
         CafeFace(
           [p, q, r],
-          tabletop ? const Color(0xffa5784d) : tint,
+          tint,
           layer: layer,
           part: part,
           target: _target,
-          surface: tabletop ? CafeSurface.oak : CafeSurface.plain,
-          materialTint: tabletop
-              ? Color.from(
-                  alpha: 1,
-                  red: tint.r * .76,
-                  green: tint.g * .80,
-                  blue: tint.b * .80,
-                )
-              : tint,
-          grain: CafeGrain.z,
-          textureCoordinates: tabletop
-              ? null
-              : [mesh.uv[a], mesh.uv[b], mesh.uv[c]],
+          textureCoordinates: [mesh.uv[a], mesh.uv[b], mesh.uv[c]],
           vertexNormals: [normals[a], normals[b], normals[c]],
         ),
       );

@@ -146,12 +146,12 @@ extension CafeHomeGeometry on CafeWorld {
             lamp.z,
             .026,
             .008,
-            gain > 0 ? const Color(0xffffdfb2) : const Color(0xffbeac91),
+            gain > 0 ? const Color(0xffefd5aa) : const Color(0xffbeac91),
             sides: 12,
             unlit: gain > 0,
           );
           pendantLights.add(lamp);
-          pendantGains.add(gain * (close ? .68 : .48));
+          pendantGains.add(gain * (close ? .42 : .48));
           return;
         }
         final sides = reducedDetail ? 12 : 20;
@@ -246,7 +246,7 @@ extension CafeHomeGeometry on CafeWorld {
           unlit: gain > 0,
         );
         pendantLights.add(CafePoint(crown.x, lip - .017, crown.z));
-        pendantGains.add(gain * (close ? .68 : .48));
+        pendantGains.add(gain * (close ? .42 : .48));
       },
       type: CafeItemType.lamp,
       support: support,

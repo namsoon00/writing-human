@@ -997,7 +997,7 @@ void main() {
     final field = find.byKey(_editorKey);
     final selected = tester.widget<TextField>(field);
     expect(selected.controller!.text, written);
-    expect(selected.style!.fontFamily, developmentSerif);
+    expect(selected.style!.fontFamily, serif);
     expect(find.text('날장'), findsOneWidget);
     final deskPaper = tester.widget<PaperBackdrop>(find.byKey(_deskKey));
     expect(deskPaper.atDesk, isTrue);

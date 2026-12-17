@@ -1497,8 +1497,16 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     if (readyAt == null) return;
     final delay = readyAt.difference(DateTime.now());
     if (delay > Duration.zero) {
-      _teaReadyTimer = Timer(delay, () {
-        if (mounted && view.atWindowDesk) setState(() {});
+      final milliseconds = (delay.inMicroseconds + 999) ~/ 1000;
+      _teaReadyTimer = Timer(Duration(milliseconds: milliseconds), () {
+        if (!mounted || _scheduledTea != readyAt) return;
+        if (readyAt.isAfter(DateTime.now())) {
+          // A browser timer can fire before the wall-clock deadline.
+          _scheduledTea = null;
+          _scheduleTeaReady();
+          return;
+        }
+        if (view.atWindowDesk) setState(() {});
       });
     }
   }

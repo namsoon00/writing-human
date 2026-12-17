@@ -3,9 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
 import 'package:writing_human/cafe/cafe_checkpoint.dart';
 import 'package:writing_human/cafe/cafe_home.dart';
+import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_space.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/cafe/cafe_yard.dart';
+import 'package:writing_human/cafe/cafe_world.dart';
 import 'package:writing_human/data/demo_store.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/main.dart';
@@ -205,6 +207,10 @@ void main() {
   testWidgets(
     'Restores an open book and keeps a way back to it after closing',
     (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final library = _Library();
       library.room.checkpoint = const CafeCheckpoint(
         camera: CafeCamera.entrance,
@@ -218,22 +224,44 @@ void main() {
         find.byType(CatalogFullWorkPage),
       );
       expect(reader.title, '서시');
-      await tester.tap(find.byTooltip('카페로 돌아가기'));
+      await tester.tap(find.byTooltip('책상'));
       for (var i = 0; i < 5; i++) {
         await tester.pump(const Duration(milliseconds: 200));
       }
       expect(library.room.checkpoint?.reading, isNull);
       expect(find.byType(CafeScreen), findsOneWidget);
       expect(library.room.checkpoint?.recentReading?.key, 'seo-si');
+      expect(library.room.checkpoint?.seat, CafeSeat.window);
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
       await enterCafe(tester, library);
       expect(find.byType(CatalogFullWorkPage), findsNothing);
-      await tester.tap(find.byTooltip('공간 안내'));
-      await tester.pumpAndSettle();
-      final recent = find.text('읽던 책 · 서시');
-      await tester.ensureVisible(recent);
-      await tester.tap(recent);
+      final scene = find.byType(CafeScene);
+      final controller = tester.widget<CafeScene>(scene).controller;
+      final size = tester.getSize(scene);
+      final visibleSpine = controller.world
+          .facesForObject(CafeWorld.sourceBookId)
+          .where((face) => face.part == 'desk-book.spine-title')
+          .map(
+            (face) =>
+                CafeRenderer.project(face.center, controller.viewCamera, size),
+          )
+          .nonNulls
+          .firstWhere(
+            (point) =>
+                CafeRenderer.pick(
+                  point,
+                  controller.viewCamera,
+                  size,
+                  controller.world,
+                )?.objectId ==
+                CafeWorld.sourceBookId,
+          );
+      expect(
+        controller.world.objects[CafeWorld.sourceBookId]?.label,
+        '읽던 책 · 서시',
+      );
+      await tester.tapAt(tester.getTopLeft(scene) + visibleSpine);
       final reopened = find.byType(CatalogFullWorkPage);
       for (var i = 0; i < 10 && reopened.evaluate().isEmpty; i++) {
         await tester.pump(const Duration(milliseconds: 100));

@@ -1,5 +1,30 @@
 # 검증 기록
 
+## 2026-12-17 · 《작은 아씨들》 머리시와 1장 〈순례자 놀이〉
+
+- 머리시 12행과 한국어판 1장 99문단을 영어 원문과 대조했다. 앱 영어판 1장은
+  94문단 그대로이고, 두 판본 전체는 각각 48개 항목과 47장이다.
+  기존 판본의 문단 시작과 끝 102개 지점에서 같은 읽기 위치로 옮겨지는지
+  검사했다. 2장 이후에는 글자 위치가 그대로 이어진다.
+- Dart 포맷과 Flutter 정적 분석, 관련 검사 48개를 통과했다. 전체 Flutter
+  검사는 707개를 통과했고 1개를 건너뛰었다. SQLite 버전 기대값, 버전 13
+  검사 파일의 필드 구성, 카페 글꼴 기대값을 맞췄다. 실제 SQLite 검사 파일을
+  열었고, iOS·Android 위젯 변형에서 나눔명조 선택과 이어쓰기를 확인했다.
+- 로컬과 공개 Chrome에서 두 필사 구절을 찾아 1장 전문과 영어판으로 이동했다.
+  390×844와 320×640에서는 예전 판본의 책갈피를 읽고, 한 쪽을 더 넘긴 뒤
+  새로고침해 그 쪽이 다시 열리는 것을 확인했다. 1장 끝 문장까지 확인했다.
+  난롯가 삽화는 한국어판 여섯째 문단과 영어판 다섯째 문단 바로 뒤에 표시됐다.
+  [한국어판 삽화](../output/little-women-chapter-1-20261217/public-390/02a-hearth-illustration.png) ·
+  [영어판 삽화](../output/little-women-chapter-1-20261217/public-presents/04a-english-hearth-illustration.png) ·
+  [베스의 대사가 있는 필사 구절](../output/little-women-chapter-1-20261217/public-presents/02b-beth-at-the-end-of-the-excerpt.png) ·
+  [320px 책갈피 복원](../output/little-women-chapter-1-20261217/public-320/04-earlier-bookmark-restored.png)
+- 구현은 `c2c77f58`, 공개 배포는 `e0ff34a5`, 실제 열린 앱 번들은
+  `981579536fe87a30`이다. 공개 앱 번들과 한국어판 `4069171d0e320b40`, 영어판,
+  삽화 `4b1e0532fcd28b0f`의 SHA-256이 같은 커밋의 로컬 빌드와 일치했다.
+  GitHub Pages의 전체 Flutter 검사와 Chrome 검사도 통과했다. [배포 기록](https://github.com/namsoon00/writing-human/actions/runs/49958603406)
+- 이번에는 iOS·Android 실기기와 독립 번역 감수를 검증하지 않았다.
+  《작은 아씨들》 2장 이후의 원문 대조는 다음 작업으로 남겼다.
+
 ## 2026-12-17 · 사진 원문 확인의 본문 스크롤
 
 - Dart 포맷과 Flutter 정적 분석을 통과했다. 원문·사진 필사 검사 86개를 통과하고,

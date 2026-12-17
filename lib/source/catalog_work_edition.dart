@@ -263,7 +263,7 @@ class CatalogWorkEdition {
                 '쓰는 인간에서 서른일곱 장을 프랑스어 원문과 대조해 교정했습니다.',
           'shorts-novel-little-women' =>
             'Dao Consulting (lib.txid.uk) 한국어판 · CC BY 4.0\n'
-                '쓰는 인간에서 머리시와 1장을 영어 원문과 대조해 교정했습니다.',
+                '쓰는 인간에서 머리시와 1·2장을 영어 원문과 대조해 교정했습니다.',
           'shorts-novel-christmas-carol' =>
             'Dao Consulting (lib.txid.uk) 한국어판 · CC BY 4.0\n'
                 '쓰는 인간에서 다섯 악장을 원문과 대조해 교정했습니다.',
@@ -359,9 +359,13 @@ const _worldScenes = {
   ],
   '23115': [
     (1, 5, 'little-women-chapter-one-hearth'),
+    (2, 3, 'little-women-chapter-two-dawn'),
     (44, 5, 'shorts-scene-little-women'),
   ],
-  'original-little-women': [(0, 4, 'little-women-chapter-one-hearth')],
+  'original-little-women': [
+    (0, 4, 'little-women-chapter-one-hearth'),
+    (1, 3, 'little-women-chapter-two-dawn'),
+  ],
   '23101': [(57, 22, 'shorts-scene-pride-and-prejudice')],
   '23053': [(5, 17, 'world-shelf-treasure-island')],
   '23113': [(24, 66, 'world-shelf-jane-eyre')],

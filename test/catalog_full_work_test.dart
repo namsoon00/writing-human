@@ -213,7 +213,7 @@ void main() {
   });
 
   test(
-    'Little Women keeps the opening scene and old reading positions',
+    'Little Women keeps the illustrations, excerpts and old reading positions',
     () async {
       const key = 'shorts-novel-little-women';
       final korean = CatalogFullWork.translation(key)!;
@@ -221,13 +221,16 @@ void main() {
       final koreanChapters = await korean.load();
       final englishChapters = await english.load();
       final first = koreanChapters[1];
+      final christmas = koreanChapters[2];
       final work = representativeWorldWorks.singleWhere(
         (item) => item.key == key,
       );
       final passages = worldShelfPassages(work);
       const hearth = 'assets/images/little-women-chapter-one-hearth.webp';
 
-      expect(korean.citation, contains('머리시와 1장을 영어 원문과 대조'));
+      const dawn = 'assets/images/little-women-chapter-two-dawn.webp';
+
+      expect(korean.citation, contains('머리시와 1·2장을 영어 원문과 대조'));
       expect(koreanChapters.first.paragraphs.single.split('\n'), hasLength(12));
       expect(koreanChapters, hasLength(48));
       expect(englishChapters, hasLength(47));
@@ -236,6 +239,13 @@ void main() {
       expect(first.illustrations, {5: hearth});
       expect(englishChapters.first.illustrations, {4: hearth});
       expect((await rootBundle.load(hearth)).lengthInBytes, isPositive);
+      expect(christmas.paragraphs, hasLength(76));
+      expect(englishChapters[1].paragraphs, hasLength(74));
+      expect(christmas.paragraphs[47].split('\n'), hasLength(8));
+      expect(christmas.paragraphs[49].split('\n'), hasLength(6));
+      expect(christmas.illustrations, {3: dawn});
+      expect(englishChapters[1].illustrations, {3: dawn});
+      expect((await rootBundle.load(dawn)).lengthInBytes, isPositive);
       expect(
         koreanChapters[44].illustrations.values,
         contains('assets/images/shorts-scene-little-women.webp'),
@@ -243,9 +253,11 @@ void main() {
       expect(first.paragraphs[17], contains('어후력'));
       expect(first.paragraphs.last, endsWith('그 익숙한 자장가를 여전히 좋아했다.'));
 
-      for (final (label, sourceText) in [
-        ('선물이 없는 크리스마스', first.paragraphs.take(4).join('\n\n')),
-        ('우리 앞에 놓인 길', first.paragraphs[87]),
+      for (final (label, sourceText, chapter) in [
+        ('선물이 없는 크리스마스', first.paragraphs.take(4).join('\n\n'), 1),
+        ('우리 앞에 놓인 길', first.paragraphs[87], 1),
+        ('새벽에 펼친 책', christmas.paragraphs[3], 2),
+        ('작은 꾸러미에 담긴 마음', christmas.paragraphs[38], 2),
       ]) {
         final excerpt = passages.singleWhere((item) => item.label == label);
         expect(
@@ -256,12 +268,15 @@ void main() {
           citation: shelfPassageCitation(work.citation, excerpt),
           text: excerpt.text,
         );
-        expect(catalogOpeningChapter(korean, koreanChapters, opening), 1);
-        expect(catalogOpeningChapter(english, englishChapters, opening), 0);
+        expect(catalogOpeningChapter(korean, koreanChapters, opening), chapter);
+        expect(
+          catalogOpeningChapter(english, englishChapters, opening),
+          chapter - 1,
+        );
       }
 
       final bookmarks = _Bookmarks();
-      expect(korean.textRevisions.currentVersion, 2);
+      expect(korean.textRevisions.currentVersion, 3);
       expect(english.textRevisions.currentVersion, 1);
       await bookmarks.save(korean.bookmarkKey, (
         chapter: 1,
@@ -276,15 +291,25 @@ void main() {
           fontSize: 24,
         ),
       );
-      await bookmarks.save(korean.bookmarkKey, (
-        chapter: 2,
-        offset: 400,
-        fontSize: 24,
-      ));
-      expect(
-        await bookmarks.loadPosition(korean.bookmarkKey, korean.textRevisions),
-        (chapter: 2, offset: 400, fontSize: 24),
-      );
+      for (final version in [1, 2]) {
+        final older = _Bookmarks();
+        const CatalogBookmark saved = (chapter: 2, offset: 3602, fontSize: 24);
+        final oldKey = korean.textRevisions.positionKey(
+          korean.bookmarkKey,
+          version,
+        );
+        await older.save(oldKey, saved);
+        expect(
+          await older.loadPosition(korean.bookmarkKey, korean.textRevisions),
+          (
+            chapter: 2,
+            offset: christmas.paragraphs.take(29).join('\n\n').length + 2,
+            fontSize: 24,
+          ),
+        );
+        expect(await older.load(oldKey), saved);
+      }
+      expect(korean.textRevisions.migrateOffset(400, chapter: 3, from: 2), 400);
     },
   );
 

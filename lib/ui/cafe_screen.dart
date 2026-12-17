@@ -273,7 +273,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   void _rememberReading(CafeReadingVisit? reading) {
     if (!mounted) return;
     _readingBook = reading;
-    if (reading != null) _recentReading = reading;
+    if (reading != null) _rememberDeskBook(reading);
     _saveVisitNow();
   }
 
@@ -293,6 +293,15 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     } else if (visit.deskReader) {
       await _readDeskSource();
     }
+  }
+
+  void _rememberDeskBook(CafeReadingVisit? reading) {
+    if (reading == null) return;
+    _recentReading = reading;
+    final index = cafeRecommendedBooks.indexWhere(
+      (book) => book.key == reading.key,
+    );
+    if (index >= 0) view.changeRecentBook(index);
   }
 
   CafeRecommendedBook? _recommendedBook(String key) =>
@@ -445,7 +454,9 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       if (bookId != null || value.hasNotebookChoice) {
         widget.onNotebookChanged?.call(bookId);
       }
-      _recentReading ??= visit?.recentReading ?? visit?.reading;
+      if (_recentReading == null) {
+        _rememberDeskBook(visit?.recentReading ?? visit?.reading);
+      }
       if (widget.resumeVisit &&
           visit != null &&
           view.restoreCheckpoint(visit)) {
@@ -1178,14 +1189,29 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       unawaited(_handleDeskTeaObject(id, viaWalkways: viaWalkways));
       return true;
     }
+    if (view.world.sparePen(id) case final pen?) {
+      if (view.atWindowDesk) {
+        unawaited(_swapDeskPen(id, pen));
+      } else {
+        unawaited(_choosePenAtDesk(viaWalkways: viaWalkways));
+      }
+      return true;
+    }
     if (view.atWindowDesk) {
       if (id == 'desk.window.pen' && widget.onChooseDeskPen != null) {
         unawaited(_chooseDeskItem(book: false));
         return true;
       }
-      if (id == 'desk.window.sourceBook' && widget.onChooseDeskBook != null) {
-        unawaited(_chooseDeskItem(book: true));
-        return true;
+      if (id == CafeWorld.sourceBookId) {
+        if (_recentReading case final visit?
+            when _recommendedBook(visit.key) != null) {
+          unawaited(_resumeRecommendedBook(visit));
+          return true;
+        }
+        if (widget.onChooseDeskBook != null) {
+          unawaited(_chooseDeskItem(book: true));
+          return true;
+        }
       }
     }
     if (view.world.readingChairBook(id) case final book?) {
@@ -1193,7 +1219,13 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       return true;
     }
     if (id == CafeWorld.dailyBookId) {
-      unawaited(_recommendations(book: _dailyBook));
+      unawaited(
+        _recommendations(
+          book:
+              cafeRecommendedBooks[view.world.deskDailyBookIndex ??
+                  _dailyBookIndex],
+        ),
+      );
       return true;
     }
     if (cafeRecommendedBookForObject(id) case final recommended?) {
@@ -1281,6 +1313,20 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       view.inspect(null);
       view.walkTo(point);
     }
+  }
+
+  Future<void> _swapDeskPen(String id, CafeDeskPen pen) async {
+    if (!await _putDown() ||
+        !mounted ||
+        !view.atWindowDesk ||
+        view.world.sparePen(id) != pen ||
+        ModalRoute.isCurrentOf(context) != true) {
+      return;
+    }
+    if (!await _gesture(id, CafeUseKind.touch)) return;
+    if (!mounted || !view.atWindowDesk) return;
+    view.inspect(null);
+    await _storeUse(view.space.withDeskPen(pen));
   }
 
   Future<bool> _storeUse(CafeSpace next) async {
@@ -2888,7 +2934,11 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
           : openCafeRecommendedBook(
               roomContext,
               book,
-              backLabel: fromReadingChair ? '읽는 자리로 돌아가기' : '카페로 돌아가기',
+              backLabel: fromReadingChair
+                  ? '읽는 자리로 돌아가기'
+                  : view.atWindowDesk
+                  ? '책상'
+                  : '카페로 돌아가기',
               forWindow: fromReadingChair,
               preferOriginal: preferOriginal,
               onSavePassage: onSavePassage,
@@ -3259,9 +3309,6 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                   moment: widget.moment,
                   deskSource: compactDesk ? _preparedOriginal : null,
                   deskLine: line,
-                  deskDailyTitle: compactDesk && line == null
-                      ? _dailyBook.title
-                      : null,
                   deskWriting: widget.deskWriting,
                   deskAction: compactDesk && _showArrival
                       ? _preparedWrite(atDesk: true)
@@ -3289,8 +3336,11 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                       : null,
                   onObjectSelected: (id) async {
                     if (view.using) return;
+                    final object = view.world.sparePen(id) == null
+                        ? id
+                        : CafeWorld.penTrayId;
                     if (!editing) await _editRoom();
-                    if (mounted) _selectDecoration(id);
+                    if (mounted) _selectDecoration(object);
                   },
                   onWalk: _walk,
                   onPutDown: () {

@@ -39,7 +39,14 @@ class CafePose {
   }
 }
 
-enum CafeDeskPen { fountain, ballpoint, pencil }
+enum CafeDeskPen {
+  fountain('만년필'),
+  ballpoint('볼펜'),
+  pencil('연필');
+
+  const CafeDeskPen(this.label);
+  final String label;
+}
 
 enum CafeCharacter { man, woman }
 
@@ -99,9 +106,32 @@ class CafeSpace {
       withState(id, value > 0).copy(amounts: {...amounts, id: value});
   CafeSpace withUse(String id, bool value) => copy(uses: {...uses, id: value});
   final Map<String, int> finishes, accents;
-  CafeDeskPen get deskPen => CafeDeskPen.values[accent('desk.window.pen')];
-  CafeSpace withDeskPen(CafeDeskPen pen) =>
-      withAccent('desk.window.pen', pen.index);
+  static const _penId = 'desk.window.pen';
+  static const _firstSparePen = 'desk.window.penTray.first';
+  CafeDeskPen get deskPen => CafeDeskPen.values[accent(_penId)];
+
+  List<CafeDeskPen> get spareDeskPens {
+    final available = CafeDeskPen.values
+        .where((pen) => pen != deskPen)
+        .toList();
+    if (available.last.index == accents[_firstSparePen]) {
+      return [available.last, available.first];
+    }
+    return available;
+  }
+
+  CafeSpace withDeskPen(CafeDeskPen pen) {
+    if (pen == deskPen) return this;
+    final left = spareDeskPens.first;
+    return copy(
+      accents: {
+        ...accents,
+        _penId: pen.index,
+        _firstSparePen: (left == pen ? deskPen : left).index,
+      },
+    );
+  }
+
   final Map<String, bool> states;
   final Map<String, double> lights;
   int finish(String id, {int fallback = 0}) => finishes[id] ?? fallback;
@@ -151,9 +181,20 @@ class CafeSpace {
         'desk.window.vase' => const CafePose(x: -.380, z: -.535),
         CafeDeskTea.cupId => const CafePose(x: -.150, z: .657),
         CafeDeskTea.kettleId => const CafePose(x: .230, z: .008),
-        CafeDeskTea.potId => const CafePose(x: -.045, z: -.255),
+        CafeDeskTea.potId => const CafePose(x: -.070, z: -.171),
         'ritual.window.today' => CafePose(
-          z: home.lineBookmark == null ? -.027 : -.077,
+          z: home.lineBookmark == null ? -.318 : -.367,
+        ),
+        'lamp.desk.window' => const CafePose(x: -.224, z: -.133),
+        'desk.window.sourceBook' => const CafePose(
+          x: -.614,
+          z: -.102,
+          turn: -.09,
+        ),
+        'desk.window.dailyBook' => const CafePose(
+          x: -.605,
+          z: -.071,
+          turn: .08,
         ),
         'desk.window.pen' => const CafePose(x: -.05, z: -.635, turn: -.10),
         _ => const CafePose(),

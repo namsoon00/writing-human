@@ -512,13 +512,27 @@ void main() {
       final book = world.objects[CafeWorld.dailyBookId]!;
       expect(world.validateLayout(), isNull);
       expect(book.parent, 'desk.window.table');
-      final today = find.byKey(const ValueKey('cafe-daily-book'));
-      expect(today, findsOneWidget);
-      expect(
-        tester.getRect(today).overlaps(tester.getRect(find.byKey(_beginKey))),
-        isFalse,
-      );
-      await tester.tap(today);
+      Future<void> tapVolume(String id) async {
+        final deskScene = find.byKey(const ValueKey('cafe-third-person-view'));
+        final rect = tester.getRect(deskScene);
+        final view = scene.viewCamera;
+        final room = scene.world;
+        final button = tester.getRect(find.byKey(_beginKey));
+        final exposed = room
+            .facesForObject(id)
+            .map((face) => CafeRenderer.project(face.center, view, rect.size))
+            .nonNulls
+            .where(
+              (point) =>
+                  (Offset.zero & rect.size).contains(point) &&
+                  !button.contains(rect.topLeft + point) &&
+                  CafeRenderer.pick(point, view, rect.size, room)?.objectId ==
+                      id,
+            );
+        await tester.tapAt(rect.topLeft + exposed.first);
+      }
+
+      await tapVolume(CafeWorld.dailyBookId);
       await _waitForRecommendedBook(tester);
       expect(find.text('서시').hitTestable(), findsOneWidget);
       expect(
@@ -543,6 +557,20 @@ void main() {
       final resumed = tester.widget<CafeScene>(cafe);
       expect(resumed.controller.viewCamera, same(before));
       expect(resumed.deskSource?.text, startsWith('죽는 날까지'));
+      expect(scene.world.objects[CafeWorld.sourceBookId]!.label, '읽던 책 · 서시');
+      expect(
+        scene.world.objects[CafeWorld.dailyBookId]!.label,
+        isNot(contains('서시')),
+      );
+      await tapVolume(CafeWorld.sourceBookId);
+      await _waitForRecommendedBook(tester);
+      expect(find.text('서시').hitTestable(), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<CafeScene>(cafe).controller.viewCamera,
+        same(before),
+      );
       expect(writes, 0);
       expect(tester.takeException(), isNull);
     },
@@ -1855,11 +1883,29 @@ void main() {
       expect(find.byKey(const ValueKey('cafe-use-controls')), findsNothing);
 
       final worldAtDesk = tester.widget<CafeScene>(cafe).controller.world;
-      final samples = worldAtDesk.faces.where(
-        (face) => face.objectId == CafeWorld.penTrayId,
+      final leftPen = CafeWorld.sparePenId(0);
+      final rightPen = CafeWorld.sparePenId(1);
+      expect(worldAtDesk.sparePen(leftPen), CafeDeskPen.ballpoint);
+      expect(worldAtDesk.sparePen(rightPen), CafeDeskPen.pencil);
+      expect(
+        worldAtDesk
+            .facesForObject(CafeWorld.penTrayId)
+            .any((face) => face.part == 'penholder.glaze'),
+        isTrue,
       );
-      expect(samples.any((face) => face.part == 'pen.ballpoint'), isTrue);
-      expect(samples.any((face) => face.part == 'pen.nib'), isTrue);
+      final savedInk = (await store.load()).style.penIndex;
+      await touchObject(leftPen);
+      final swapped = await store.room.load();
+      expect(swapped.deskPen, CafeDeskPen.ballpoint);
+      expect(
+        CafeSpace.decode(swapped.encode()).spareDeskPens,
+        swapped.spareDeskPens,
+      );
+      expect(swapped.spareDeskPens, [CafeDeskPen.fountain, CafeDeskPen.pencil]);
+      expect((await store.load()).style.penIndex, savedInk);
+      expect(tester.widget<CafeScene>(cafe).controller.atWindowDesk, isTrue);
+      await touchObject(leftPen);
+      expect((await store.room.load()).deskPen, CafeDeskPen.fountain);
       await touchObject(CafeWorld.penTrayId);
       expect(find.text('필기구 고르기'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('cafe-desk-kind-ballpoint')));

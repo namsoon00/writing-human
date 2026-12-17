@@ -116,17 +116,49 @@ extension _IndividualCafeItems on CafeWorld {
     );
   }
 
+  double _deskBookSide(
+    String id,
+    double x,
+    double side,
+    double width,
+    double length,
+  ) {
+    if (space.poses.isEmpty || space.poses.containsKey(id)) return side;
+    final pose = space.pose(id);
+    final c = math.cos(pose.turn).abs(), s = math.sin(pose.turn).abs();
+    final nearby = objects.values.where(
+      (object) => object.parent == _buildingObject,
+    );
+    for (final dz in [0.0, -.18, .18]) {
+      final bounds = Rect.fromCenter(
+        center: Offset(x + pose.x, side + pose.z + dz),
+        width: c * width + s * length,
+        height: c * length + s * width,
+      );
+      if (nearby.every(
+        (object) => object.footprint?.overlaps(bounds) != true,
+      )) {
+        return side + dz;
+      }
+    }
+    return side;
+  }
+
   void _deskSourceBook(double z, Rect support) {
+    if (recentBookIndex case final index?) {
+      _deskVolume(z, support, index, id: CafeWorld.sourceBookId, left: true);
+      return;
+    }
     const x = -3.481;
-    final side = z + .114;
+    final side = _deskBookSide(CafeWorld.sourceBookId, x, z + .114, .112, .151);
     final cloth = const [
       Color(0xff53604e),
       Color(0xff815b4d),
       Color(0xff586674),
-    ][space.finish('desk.window.sourceBook')];
+    ][space.finish(CafeWorld.sourceBookId)];
     _object(
-      'desk.window.sourceBook',
-      '책상 위 작은 책',
+      CafeWorld.sourceBookId,
+      '원문 찾기',
       CafeObjectKind.prop,
       CafePoint(x, .761, side),
       () {
@@ -165,27 +197,12 @@ extension _IndividualCafeItems on CafeWorld {
             foil,
           );
         }
-        box(x + .007, .791, side - .006, .029, .001, .049, foil);
-        box(
-          x + .007,
-          .7918,
-          side - .006,
-          .024,
-          .0008,
-          .043,
-          const Color(0xffe0cfab),
+        _deskBookCover(
+          x,
+          .7924,
+          side,
+          CafeSignAtlas.bookLabel(cafeRecommendedBooks.length).deflate(2),
         );
-        for (final (length, lineX) in [(.031, x + .003), (.019, x + .011)]) {
-          box(
-            lineX,
-            .7924,
-            side - .006,
-            .0017,
-            .0003,
-            length,
-            const Color(0xff8e795d),
-          );
-        }
         for (final face in faces.skip(start)) {
           if (face.surface == CafeSurface.cord) face.materialTint = cloth;
         }
@@ -200,36 +217,27 @@ extension _IndividualCafeItems on CafeWorld {
     );
   }
 
-  void _deskDailyBook(double z, Rect support, int index) {
+  void _deskVolume(
+    double z,
+    Rect support,
+    int index, {
+    String id = CafeWorld.dailyBookId,
+    bool left = false,
+  }) {
     const x = -3.490, width = .116, length = .155;
-    final pose = space.pose(CafeWorld.dailyBookId);
     Rect bounds(double side) =>
         Rect.fromCenter(center: Offset(x, side), width: width, height: length);
-    // Do not cover a prop someone already left in this part of the desk.
-    final side = pose.x != 0 || pose.z != 0 || pose.turn != 0
-        ? z - .084
-        : [-.084, -.31, .32, -.49, .50]
-              .map((offset) => z + offset)
-              .where(
-                (side) => !objects.values.any(
-                  (item) =>
-                      item.parent == _buildingObject &&
-                      item.kind == CafeObjectKind.prop &&
-                      item.footprint?.overlaps(bounds(side)) == true,
-                ),
-              )
-              .firstOrNull;
-    if (side == null) return;
+    final side = _deskBookSide(id, x, z + (left ? .114 : -.084), width, length);
     final title = CafeSignAtlas.bookLabel(index).deflate(2);
     final defaultFinish = index % 3;
     final color = const [
       Color(0xff476052),
       Color(0xff734e45),
       Color(0xff4e5c6c),
-    ][space.finish(CafeWorld.dailyBookId, fallback: defaultFinish)];
+    ][space.finish(id, fallback: defaultFinish)];
     _object(
-      CafeWorld.dailyBookId,
-      '오늘의 한 권',
+      id,
+      '${left ? '읽던 책' : '오늘의 한 권'} · ${cafeRecommendedBooks[index].title}',
       CafeObjectKind.prop,
       CafePoint(x, .762, side),
       () {
@@ -265,44 +273,21 @@ extension _IndividualCafeItems on CafeWorld {
           color,
           surface: CafeSurface.cord,
         );
-        box(
-          x + .050,
-          .767,
-          side + .019,
-          .028,
-          .003,
-          .010,
-          const Color(0xffa76b45),
-        );
+        if (left) {
+          box(
+            x + .050,
+            .767,
+            side + .019,
+            .028,
+            .003,
+            .010,
+            const Color(0xffa76b45),
+          );
+        }
         for (final face in faces.skip(start)) {
           if (face.surface == CafeSurface.cord) face.materialTint = color;
         }
-        if (space.state(CafeWorld.dailyBookId)) {
-          faces.add(
-            CafeFace(
-              [
-                CafePoint(x + .033, .802, side + .063),
-                CafePoint(x + .033, .802, side - .053),
-                CafePoint(x - .032, .802, side - .053),
-                CafePoint(x - .032, .802, side + .063),
-              ],
-              CafeWorld.cream,
-              sign: true,
-              textureCoordinates: [
-                for (final p in [
-                  title.bottomLeft,
-                  title.bottomRight,
-                  title.topRight,
-                  title.topLeft,
-                ])
-                  Offset(
-                    p.dx / CafeSignAtlas.width,
-                    p.dy / CafeSignAtlas.height,
-                  ),
-              ],
-            ),
-          );
-        }
+        if (space.state(id)) _deskBookCover(x, .802, side, title);
       },
       type: CafeItemType.volume,
       defaultFinish: defaultFinish,
@@ -311,56 +296,112 @@ extension _IndividualCafeItems on CafeWorld {
     );
   }
 
-  void _deskPenTray(double deskZ, Rect support) {
-    const x = -3.914, width = .086, depth = .286;
-    Rect trayAt(double z) =>
-        Rect.fromCenter(center: Offset(x, z), width: width, height: depth);
-    final z = [0.0, -.046, .046].map((offset) => deskZ + offset).where((z) {
-      final bounds = trayAt(z);
-      return support.contains(bounds.topLeft) &&
-          support.contains(bounds.bottomRight) &&
-          !objects.values.any(
-            (item) =>
-                item.parent == _buildingObject &&
-                item.footprint?.overlaps(bounds) == true,
-          );
-    }).firstOrNull;
-    if (z == null) return;
-    final desk = _target;
-    _target = CafeTarget.stationery;
+  void _deskBookCover(double x, double y, double z, Rect title) {
+    faces.add(
+      CafeFace(
+        [
+          CafePoint(x + .033, y, z + .063),
+          CafePoint(x + .033, y, z - .053),
+          CafePoint(x - .032, y, z - .053),
+          CafePoint(x - .032, y, z + .063),
+        ],
+        CafeWorld.cream,
+        sign: true,
+        textureCoordinates: [
+          for (final point in [
+            title.bottomLeft,
+            title.bottomRight,
+            title.topRight,
+            title.topLeft,
+          ])
+            Offset(
+              point.dx / CafeSignAtlas.width,
+              point.dy / CafeSignAtlas.height,
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _deskPenHolder(double deskZ, Rect support) {
+    const x = -4.130, y = .752, baseRadius = .043;
+    final z = deskZ - .318;
+    final center = CafePoint(x, y, z);
     _object(
       CafeWorld.penTrayId,
       '필기구 고르기',
       CafeObjectKind.prop,
-      CafePoint(x, .785, z),
+      center,
       () {
-        const wood = Color(0xff6a4831);
-        _roundedSlab(
+        const ceramic = Color(0xffdfcfb3);
+        _turned(
           x,
           z,
-          width,
-          depth,
-          top: .77,
-          thickness: .017,
-          radius: .014,
-          surface: CafeSurface.walnut,
-          color: wood,
+          [
+            (y, 0),
+            (y, .035),
+            (y + .006, .039),
+            (y + .019, baseRadius),
+            (y + .078, .036),
+            (y + .082, .034),
+            (y + .080, .030),
+            (y + .072, .029),
+            (y + .014, .034),
+            (y + .014, 0),
+          ],
+          ceramic,
+          sides: reducedDetail ? 12 : 20,
+          part: 'penholder.glaze',
         );
-        for (final side in [-1, 1]) {
-          box(x + side * .039, .775, z, .009, .013, .255, wood);
-          box(x, .775, z + side * .136, .074, .013, .010, wood);
+        final spares = space.spareDeskPens;
+        for (var index = 0; index < spares.length; index++) {
+          final pen = spares[index], side = index == 0 ? 1.0 : -1.0;
+          final foot = center + CafePoint(.005, .022, side * .011);
+          final cap =
+              center +
+              CafePoint(
+                index == 0 ? .025 : -.017,
+                pen == CafeDeskPen.pencil ? .187 : .201,
+                side * .027,
+              );
+          final kindColor = switch (pen) {
+            CafeDeskPen.fountain => const Color(0xff43594c),
+            CafeDeskPen.ballpoint => const Color(0xff445065),
+            CafeDeskPen.pencil => const Color(0xffb8986d),
+          };
+          final radius = pen == CafeDeskPen.fountain ? .009 : .0068;
+          final metal = pen == CafeDeskPen.fountain
+              ? CafeWorld.brass
+              : const Color(0xffa29a8b);
+          _object(
+            CafeWorld.sparePenId(index),
+            '${pen.label} 꺼내기',
+            CafeObjectKind.prop,
+            CafePoint.lerp(foot, cap, .74),
+            () {
+              CafePoint p(double t) => CafePoint.lerp(foot, cap, t);
+              final sides = reducedDetail ? 7 : 10;
+              _rod(foot, cap, radius, kindColor, sides: sides);
+              _rod(p(.73), p(.76), radius + .0008, metal, sides: sides);
+              if (pen != CafeDeskPen.pencil) {
+                final clip = CafePoint(radius, 0, 0);
+                _rod(p(.77) + clip, p(.96) + clip, .0019, metal, sides: 5);
+              } else {
+                _rod(p(.98), p(1.03), radius * .76, metal, sides: sides);
+              }
+            },
+            type: CafeItemType.pencil,
+          );
         }
-        final start = faces.length;
-        _fountainPen(x, .786, z + .023);
-        _ballpointPen(x, .780, z);
-        _pencil(x, .781, z - .023);
-        _rotateItemFaces(start, CafePoint(x, .785, z), math.pi / 2);
       },
       support: support,
-      footprint: trayAt(z),
+      footprint: Rect.fromCenter(
+        center: Offset(x, z),
+        width: .086,
+        height: .086,
+      ),
       type: CafeItemType.fixture,
     );
-    _target = desk;
   }
 
   void _pencilItem(

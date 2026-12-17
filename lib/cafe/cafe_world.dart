@@ -224,11 +224,29 @@ class CafeWorld {
       id == readingChairId || id == companionChairId;
   static const readingBookId = 'reading.book.0';
   static const penTrayId = 'desk.window.penTray';
+  static const sourceBookId = 'desk.window.sourceBook';
+  static const _sparePenIds = [
+    'desk.window.sparePen.0',
+    'desk.window.sparePen.1',
+  ];
+  static String sparePenId(int index) => _sparePenIds[index];
+
+  CafeDeskPen? sparePen(String id) {
+    final slot = _sparePenIds.indexOf(id);
+    return slot < 0 ? null : space.spareDeskPens[slot];
+  }
 
   CafeRecommendedBook? readingChairBook(String id) =>
       id == readingBookId ? cafeRecommendedBooks[dailyBookIndex ?? 0] : null;
 
-  final int? dailyBookIndex;
+  final int? dailyBookIndex, recentBookIndex;
+  int? get deskDailyBookIndex {
+    final daily = dailyBookIndex;
+    return daily != null && daily == recentBookIndex
+        ? (daily + 1) % cafeRecommendedBooks.length
+        : daily;
+  }
+
   CafeWorld({
     this.courtyard = false,
     this.space = const CafeSpace(),
@@ -237,6 +255,7 @@ class CafeWorld {
     this.reducedDetail = false,
     this.season = CafeSeason.summer,
     this.dailyBookIndex,
+    this.recentBookIndex,
   }) : _distantInterior = false {
     _buildRoom();
     linkedWorld = CafeWorld._room(
@@ -247,6 +266,7 @@ class CafeWorld {
       reducedDetail,
       season,
       dailyBookIndex,
+      recentBookIndex,
     );
     linkedWorld.linkedWorld = this;
   }
@@ -257,7 +277,8 @@ class CafeWorld {
     this.deskInk,
     this.reducedDetail,
     this.season,
-    this.dailyBookIndex, {
+    this.dailyBookIndex,
+    this.recentBookIndex, {
     bool distantInterior = false,
   }) : _distantInterior = distantInterior {
     _buildRoom();
@@ -275,6 +296,7 @@ class CafeWorld {
     reducedDetail,
     season,
     dailyBookIndex,
+    recentBookIndex,
     distantInterior: true,
   )..linkedWorld = linkedWorld;
 
@@ -1989,13 +2011,16 @@ class CafeWorld {
               seat == CafeSeat.window
                   ? space.poses.containsKey('ritual.window.today')
                         ? -3.925
-                        : -4.007
+                        : -3.985
                   : -4.01,
               .770,
               z + (seat == CafeSeat.window ? .067 : -.05),
               support,
               wide: seat == CafeSeat.window,
               lineBookmark: space.home.lineBookmark != null,
+              flat:
+                  seat == CafeSeat.window &&
+                  !space.poses.containsKey('ritual.window.today'),
             );
             _deskLamp(
               'lamp.desk.${seat.name}',
@@ -2027,7 +2052,7 @@ class CafeWorld {
             _pencilItem(
               '$group.pen',
               seat == CafeSeat.window
-                  ? '${seat.label} ${const ['만년필', '볼펜', '연필'][space.deskPen.index]}'
+                  ? '${seat.label} ${space.deskPen.label}'
                   : '${seat.label} 연필',
               -3.75,
               seat == CafeSeat.window ? .767 : .806,
@@ -2045,11 +2070,12 @@ class CafeWorld {
               compact: seat == CafeSeat.window,
             );
             if (seat == CafeSeat.window) {
-              _deskSourceBook(z, support);
-              _deskPenTray(z, support);
+              _deskPenHolder(z, support);
               _windowTeaService(z, support);
-              if (dailyBookIndex case final index?) {
-                _deskDailyBook(z, support, index);
+              _windowTeaTray(z);
+              _deskSourceBook(z, support);
+              if (deskDailyBookIndex case final index?) {
+                _deskVolume(z, support, index);
               }
             }
           });

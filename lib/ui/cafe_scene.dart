@@ -52,7 +52,6 @@ class CafeScene extends StatefulWidget {
     this.clock = DateTime.now,
     this.deskSource,
     this.deskLine,
-    this.deskDailyTitle,
     this.deskWriting = '',
     this.deskAction,
     this.onReadDeskSource,
@@ -70,7 +69,6 @@ class CafeScene extends StatefulWidget {
   final DateTime Function() clock;
   final ({String title, String text, String citation})? deskSource;
   final CafeLineBookmark? deskLine;
-  final String? deskDailyTitle;
   final String deskWriting;
   final Widget? deskAction;
   final VoidCallback? onReadDeskSource;
@@ -965,7 +963,11 @@ class _CafeSceneState extends State<CafeScene>
       title.dispose();
       caption.dispose();
     }
-    for (final (index, book) in cafeRecommendedBooks.indexed) {
+    final bookTitles = [
+      for (final book in cafeRecommendedBooks) book.title,
+      '원문 찾기',
+    ];
+    for (final (index, name) in bookTitles.indexed) {
       final label = CafeSignAtlas.bookLabel(index);
       canvas.drawRect(label, Paint()..color = const Color(0xfff0e3c6));
       canvas.drawRect(
@@ -977,7 +979,7 @@ class _CafeSceneState extends State<CafeScene>
       );
       final title = TextPainter(
         text: TextSpan(
-          text: book.title,
+          text: name,
           style: const TextStyle(
             fontFamily: appFontFamily,
             fontFamilyFallback: appFontFallback,
@@ -1623,9 +1625,7 @@ class _CafeSceneState extends State<CafeScene>
   List<Widget> _itemEdgeSemantics(List<CafeItemEdge> edges) => [
     for (final edge in edges)
       if (edge.action case final String id
-          when (id != 'ritual.window.today' ||
-                  widget.onReadDeskSource == null) &&
-              (id != CafeWorld.dailyBookId || widget.deskDailyTitle == null))
+          when id != 'ritual.window.today' || widget.onReadDeskSource == null)
         Positioned(
           left: edge.anchor.dx - 20,
           top: edge.anchor.dy - 20,
@@ -1737,48 +1737,6 @@ class _CafeSceneState extends State<CafeScene>
       top: placement.top,
       width: placement.width,
       child: child,
-    );
-  }
-
-  Widget _dailyBookLabel(
-    CafeItemEdge edge,
-    Size size,
-    CafeCamera camera,
-    String title,
-  ) {
-    final width = math.min(150.0, size.width - 16);
-    final maxTop = math.max(
-      0.0,
-      widget.deskAction == null
-          ? size.height - 50.0
-          : _deskButtonPlacement(size, camera).top - 52.0,
-    );
-    return Positioned(
-      left: (edge.anchor.dx - width / 2).clamp(8.0, size.width - width - 8),
-      top: (edge.bounds.top - 47).clamp(0.0, maxTop),
-      width: width,
-      child: Center(
-        child: Tooltip(
-          message: title,
-          excludeFromSemantics: true,
-          child: TextButton(
-            key: const ValueKey('cafe-daily-book'),
-            onPressed: () => _activateItem(CafeWorld.dailyBookId),
-            style: TextButton.styleFrom(
-              backgroundColor: const Color(0xeefaf5eb),
-              foregroundColor: brandInk,
-              shape: const StadiumBorder(),
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 5),
-              minimumSize: const Size(48, 48),
-            ),
-            child: Text(
-              '오늘의 한 권',
-              semanticsLabel: '오늘의 한 권 · $title',
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ),
-      ),
     );
   }
 
@@ -2448,10 +2406,6 @@ class _CafeSceneState extends State<CafeScene>
                 pulse: true,
               ),
             ..._itemEdgeSemantics(visibleEdges),
-            if (widget.deskDailyTitle case final title?)
-              for (final edge in visibleEdges)
-                if (edge.action == CafeWorld.dailyBookId)
-                  _dailyBookLabel(edge, size, camera, title),
             ...markers,
             if (widget.deskAction case final action?)
               _deskButton(size, camera, action),

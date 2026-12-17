@@ -95,6 +95,30 @@ extension _CafeTeaGeometry on CafeWorld {
   static const _teaStreamStart = .31;
   static const _teaStreamStop = .74;
 
+  void _windowTeaTray(double z) {
+    final customized = [
+      CafeDeskTea.cupId,
+      CafeDeskTea.kettleId,
+      CafeDeskTea.potId,
+    ].any(space.poses.containsKey);
+    if (customized) return;
+    final start = faces.length;
+    _roundedSlab(
+      -4.109,
+      z + .277,
+      .522,
+      .335,
+      top: .761,
+      thickness: .012,
+      radius: .048,
+      color: const Color(0xff5c4131),
+      surface: CafeSurface.walnut,
+    );
+    for (final face in faces.skip(start)) {
+      face.materialTint = const Color(0xff89705a);
+    }
+  }
+
   void _windowTeaService(double z, Rect support) {
     const y = .768;
     final oldTarget = _target;

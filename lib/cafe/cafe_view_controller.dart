@@ -29,6 +29,7 @@ class CafeViewController extends ChangeNotifier {
     CafeSpace space = const CafeSpace(),
     CafeSeason season = CafeSeason.summer,
     int? dailyBookIndex,
+    this.recentBookIndex,
   }) : seat = seat?.availableSeat,
        camera = seat == null
            ? CafeCamera.entrance
@@ -42,6 +43,7 @@ class CafeViewController extends ChangeNotifier {
          reducedDetail: reducedDetail,
          season: season,
          dailyBookIndex: dailyBookIndex,
+         recentBookIndex: recentBookIndex,
        ) {
     bodyYaw = camera.yaw;
     teaFilled = space.gardenTea;
@@ -313,7 +315,7 @@ class CafeViewController extends ChangeNotifier {
       position: position,
       yaw: camera.yaw + correction.clamp(-.48, .48),
       pitch: (camera.pitch - chair.pitch - .84).clamp(-1.10, .55),
-      lens: .73,
+      lens: .66,
     );
   }
 
@@ -655,6 +657,20 @@ class CafeViewController extends ChangeNotifier {
     );
   }
 
+  int? recentBookIndex;
+
+  void changeRecentBook(int index) {
+    if (recentBookIndex == index) return;
+    recentBookIndex = index;
+    _applySpace(
+      space,
+      deskInk: world.deskInk,
+      validate: false,
+      preserveCamera: true,
+      preserveChaseView: true,
+    );
+  }
+
   void changeDeskInk(int index) {
     _applySpace(space, deskInk: index, validate: false, preserveCamera: true);
   }
@@ -686,7 +702,9 @@ class CafeViewController extends ChangeNotifier {
     required bool validate,
     bool preserveCamera = false,
     CafeSeason? season,
+    bool preserveChaseView = false,
   }) {
+    final previousWorld = world;
     final cafe = CafeWorld(
       space: next,
       deskBookmark: deskBookmark,
@@ -694,6 +712,7 @@ class CafeViewController extends ChangeNotifier {
       reducedDetail: reducedDetail,
       season: season ?? _cafe.season,
       dailyBookIndex: _cafe.dailyBookIndex,
+      recentBookIndex: recentBookIndex,
     );
     final error = validate
         ? cafe.validateLayout() ?? cafe.linkedWorld.validateLayout()
@@ -718,6 +737,11 @@ class CafeViewController extends ChangeNotifier {
             )
           : entry;
       if (!preserveCamera) bodyYaw = camera.yaw;
+    }
+    if (preserveChaseView && identical(_viewWorld, previousWorld)) {
+      // Only the book covers change, so camera obstacles and the seated view
+      // have the same geometry as before.
+      _viewWorld = world;
     }
     notifyListeners();
     return null;

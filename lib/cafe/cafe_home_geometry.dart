@@ -11,6 +11,7 @@ extension CafeHomeGeometry on CafeWorld {
     int row = 0,
     bool wide = false,
     bool lineBookmark = false,
+    bool flat = false,
   }) {
     _object(
       id,
@@ -32,7 +33,7 @@ extension CafeHomeGeometry on CafeWorld {
             : wide
             ? .107
             : .17;
-        if (wide) {
+        if (wide && !flat) {
           _roundedSlab(
             x - .015,
             z,
@@ -45,13 +46,24 @@ extension CafeHomeGeometry on CafeWorld {
             surface: CafeSurface.walnut,
           );
         }
-        final foot = y + (wide ? .014 : 0);
+        final foot = flat ? .755 : y + (wide ? .014 : 0);
         final points = [
           CafePoint(x + .035, foot, z + w / 2),
           CafePoint(x + .035, foot, z - w / 2),
-          CafePoint(x - .025, foot + h, z - w / 2),
-          CafePoint(x - .025, foot + h, z + w / 2),
+          CafePoint(
+            x - (flat ? .044 : .025),
+            foot + (flat ? .008 : h),
+            z - w / 2,
+          ),
+          CafePoint(
+            x - (flat ? .044 : .025),
+            foot + (flat ? .008 : h),
+            z + w / 2,
+          ),
         ];
+        if (flat) {
+          box(x - .004, .7515, z, .079, .006, w, const Color(0xffd5c5a8));
+        }
         faces.add(
           CafeFace(
             points,
@@ -67,27 +79,33 @@ extension CafeHomeGeometry on CafeWorld {
             ],
           ),
         );
-        final top = points.skip(2).toList();
-        faces.add(
-          CafeFace(
-            [
-              top[1],
-              top[0],
-              CafePoint(x - .085, foot, z - w / 2),
-              CafePoint(x - .085, foot, z + w / 2),
-            ],
-            const Color(0xffe0d5bd),
-            doubleSided: true,
-          ),
-        );
-        if (!wide) {
-          _rod(points[0], points[1], .0012, CafeWorld.brass, sides: 6);
+        if (!flat) {
+          final top = points.skip(2).toList();
+          faces.add(
+            CafeFace(
+              [
+                top[1],
+                top[0],
+                CafePoint(x - .085, foot, z - w / 2),
+                CafePoint(x - .085, foot, z + w / 2),
+              ],
+              const Color(0xffe0d5bd),
+              doubleSided: true,
+            ),
+          );
+          if (!wide) {
+            _rod(points[0], points[1], .0012, CafeWorld.brass, sides: 6);
+          }
         }
       },
       support: support,
       footprint: Rect.fromCenter(
-        center: Offset(x - .025, z),
-        width: wide ? .145 : .12,
+        center: Offset(x - (flat ? .004 : .025), z),
+        width: flat
+            ? .081
+            : wide
+            ? .145
+            : .12,
         height: lineBookmark
             ? .357
             : wide

@@ -58,6 +58,10 @@ Future<void> showOriginalPhoto(
               child: OriginalPhoto(
                 id: id,
                 region: region,
+                markedLines:
+                    writingRange == null && original?.photoRegion != null
+                    ? const []
+                    : markedLines,
                 markedRegion: selectedBounds == null
                     ? null
                     : Rect.fromLTRB(
@@ -87,6 +91,7 @@ class OriginalPhoto extends StatefulWidget {
     this.compact = false,
     this.thumbnailSize,
     this.markedRegion,
+    this.markedLines = const [],
   });
 
   final String id;
@@ -94,6 +99,7 @@ class OriginalPhoto extends StatefulWidget {
   final bool fitWidth, compact;
   final Size? thumbnailSize;
   final Rect? markedRegion;
+  final List<Rect> markedLines;
 
   @override
   State<OriginalPhoto> createState() => _OriginalPhotoState();
@@ -205,10 +211,18 @@ class _OriginalPhotoState extends State<OriginalPhoto> {
               Positioned.fill(
                 child: FutureBuilder(
                   future: _slope,
-                  builder: (context, tilt) => PhotoRangeMark(
-                    region: markedRegion,
-                    slope: tilt.data ?? 0,
-                  ),
+                  builder: (context, tilt) {
+                    final slope = tilt.data ?? 0;
+                    return PhotoRangeMark(
+                      region: markedRegion,
+                      corners: widget.markedLines.isEmpty
+                          ? photoRangeCorners(markedRegion, slope)
+                          : photoLineRangeCorners(
+                              widget.markedLines,
+                              slope: slope,
+                            ),
+                    );
+                  },
                 ),
               ),
             ],
@@ -222,49 +236,36 @@ class _OriginalPhotoState extends State<OriginalPhoto> {
   );
 }
 
-/// Shears the selection within its saved bounds to follow a tilted line.
-List<Offset> photoRangeCorners(Rect region, double slope) {
-  final rise = (slope * region.width).clamp(
-    -region.height * .82,
-    region.height * .82,
-  );
-  final left = rise < 0 ? -rise : 0.0;
-  final right = rise > 0 ? rise : 0.0;
-  return [
-    Offset(region.left, region.top + left),
-    Offset(region.right, region.top + right),
-    Offset(region.right, region.bottom - left),
-    Offset(region.left, region.bottom - right),
-  ];
-}
-
 /// Shows a selection in normalized coordinates on the displayed photo.
 class PhotoRangeMark extends StatelessWidget {
-  const PhotoRangeMark({super.key, required this.region, this.slope = 0});
+  const PhotoRangeMark({
+    super.key,
+    required this.region,
+    required this.corners,
+  });
 
   final Rect region;
-  final double slope;
+  final List<Offset> corners;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
     child: CustomPaint(
       key: const ValueKey('photo-range-mark'),
-      painter: _PhotoRangePainter(region, slope),
+      painter: _PhotoRangePainter(corners),
     ),
   );
 }
 
 class _PhotoRangePainter extends CustomPainter {
-  const _PhotoRangePainter(this.region, this.slope);
+  const _PhotoRangePainter(this.corners);
 
-  final Rect region;
-  final double slope;
+  final List<Offset> corners;
 
   @override
   void paint(Canvas canvas, Size size) {
     final area = Path()
       ..addPolygon([
-        for (final corner in photoRangeCorners(region, slope))
+        for (final corner in corners)
           Offset(corner.dx * size.width, corner.dy * size.height),
       ], true);
     canvas.drawPath(area, Paint()..color = const Color(0x35c48732));
@@ -279,5 +280,5 @@ class _PhotoRangePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_PhotoRangePainter oldDelegate) =>
-      oldDelegate.region != region || oldDelegate.slope != slope;
+      !listEquals(oldDelegate.corners, corners);
 }

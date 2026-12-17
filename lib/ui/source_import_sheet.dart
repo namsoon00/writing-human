@@ -608,6 +608,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
   Future<SourceScan?> _recognize(
     SourcePhoto photo, {
     Rect? region,
+    List<Offset> outline = const [],
     Future<SourcePhoto> Function()? preparePhoto,
   }) async {
     final version = ++_recognitionVersion;
@@ -625,14 +626,20 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
         final tilt = await measurePhotoTilt(photo.bytes, region: region);
         if (!current()) return null;
         if (tilt.angle != 0) {
-          leveled = await _recognizeLeveled(photo, region, tilt.angle, current);
+          leveled = await _recognizeLeveled(
+            photo,
+            region,
+            outline,
+            tilt.angle,
+            current,
+          );
         }
       }
       if (!current()) return null;
       final scan =
           leveled ??
           await widget.intake
-              .scan(input, region: region)
+              .scan(input, region: region, outline: outline)
               .timeout(const Duration(seconds: 90));
       if (!current()) return null;
       if (scan.paragraphs.isEmpty) {
@@ -662,6 +669,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
   Future<SourceScan?> _recognizeLeveled(
     SourcePhoto photo,
     Rect? region,
+    List<Offset> outline,
     double angle,
     bool Function() current,
   ) async {
@@ -669,6 +677,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       final normalized = await ScanImage.decode(
         photo.bytes,
         region: region,
+        outline: outline,
         preserveRegionDetail: true,
       );
       if (!current()) return null;
@@ -1304,9 +1313,24 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     final photo = _originalPhoto;
     if (editor == null || photo == null || !_editable) return;
     _focus.unfocus();
+    final projection = _cameraPage?.projection;
+    final scanRegion = _scanRegion;
+    final PhotoLineProjection? projectLine = projection == null
+        ? null
+        : (x, y) {
+            final point = projection(x, y);
+            return scanRegion == null
+                ? point
+                : Offset(
+                    scanRegion.left + point.dx.clamp(0, 1) * scanRegion.width,
+                    scanRegion.top + point.dy.clamp(0, 1) * scanRegion.height,
+                  );
+          };
+    Rect lineBounds(Rect bounds) =>
+        projectLine == null ? _onOriginalPhoto(bounds) : bounds;
     final lines = <Rect>[
       for (final row in _photoLayout.rows)
-        if (row.line.bounds case final bounds?) _onOriginalPhoto(bounds),
+        if (row.line.bounds case final bounds?) lineBounds(bounds),
     ];
     final range = _photoRange;
     final chosen = await chooseOriginalPhotoRegion(
@@ -1315,11 +1339,16 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       color: originalPanelColor,
       current: _photoRegion,
       lines: lines,
+      projectLine: projectLine,
+      wordSlope: projectLine != null
+          ? 0
+          : photoWordSlope(_photoLayout.rows.map((row) => row.line)) *
+                (scanRegion == null ? 1 : scanRegion.height / scanRegion.width),
       markedLines: [
         if (range != null && editor.text == _wholeText)
           for (final row in _photoLayout.rows)
             if (range.start < row.range.end && row.range.start < range.end)
-              if (row.line.bounds case final bounds?) _onOriginalPhoto(bounds),
+              if (row.line.bounds case final bounds?) lineBounds(bounds),
       ],
       fromPhoto: fromPhoto,
     );
@@ -1332,11 +1361,11 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
         !_editable) {
       return;
     }
-    final region = chosen.isEmpty ? null : chosen;
+    final region = chosen.region;
     final box = region == null
         ? null
         : Rect.fromLTRB(region[0], region[1], region[2], region[3]);
-    final scan = await _recognize(photo, region: box);
+    final scan = await _recognize(photo, region: box, outline: chosen.outline);
     if (scan == null || !mounted || _wholeEditor != editor) return;
     _photoRegion = region;
     _scanRegion = box;
@@ -1583,7 +1612,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     if (!mounted || chosen == null || photo != _originalPhoto || !_editable) {
       return;
     }
-    setState(() => _photoRegion = chosen.isEmpty ? null : chosen);
+    setState(() => _photoRegion = chosen.region);
     await _submit(startWriting: true, photoGuide: true);
   }
 
@@ -1596,7 +1625,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     );
     if (!mounted || chosen == null || photo != _originalPhoto) return;
     setState(() {
-      _photoRegion = chosen.isEmpty ? null : chosen;
+      _photoRegion = chosen.region;
       _error = null;
     });
   }

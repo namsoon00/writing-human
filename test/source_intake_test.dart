@@ -14,6 +14,8 @@ import 'package:writing_human/data/library_backup.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/data/original_photo_store.dart';
 import 'package:writing_human/main.dart';
+import 'package:writing_human/source/camera_page.dart';
+import 'package:writing_human/source/photo_lines.dart';
 import 'package:writing_human/source/source_intake.dart';
 import 'package:writing_human/source/representative_shelf.dart';
 import 'package:writing_human/ui/catalog_full_work_page.dart';
@@ -169,6 +171,7 @@ class FakeIntake extends SourceIntake {
   SourcePhoto? recovered;
   SourceScan? positioned;
   Rect? recognizedRegion;
+  List<Offset> recognizedOutline = const [];
   final SourcePhoto photo;
 
   FakeIntake({SourcePhoto? photo})
@@ -200,9 +203,11 @@ class FakeIntake extends SourceIntake {
     SourcePhoto photo, {
     Rect? region,
     List<Rect> mask = const [],
+    List<Offset> outline = const [],
   }) async {
     scans++;
     recognizedRegion = region;
+    recognizedOutline = outline;
     if (region == null && positioned != null) return positioned!;
     return SourceScan.fromText(
       photo.bytes,
@@ -3486,6 +3491,70 @@ void main() {
       () => const OriginalPhotoStore().load(original.photoId!),
     );
     expect(bytes, intake.photo.bytes);
+  });
+
+  testWidgets('Tapping the right end of a tilted row selects that row', (
+    tester,
+  ) async {
+    await preparePhotoStorage(tester);
+    const page = CameraPage([
+      Offset(.08, .12),
+      Offset(.92, .32),
+      Offset(.88, .93),
+      Offset(.10, .80),
+    ]);
+    const first = Rect.fromLTRB(.13, .30, .85, .34);
+    const second = Rect.fromLTRB(.13, .42, .85, .46);
+    const third = Rect.fromLTRB(.13, .54, .85, .58);
+    final intake = FakeIntake();
+    intake.positioned = SourceScan(
+      intake.photo.bytes,
+      const [
+        ScanParagraph([
+          ScanLine('가장 위의 글줄입니다.', bounds: first),
+          ScanLine('가운데 있는 글줄입니다.', bounds: second),
+          ScanLine('가장 아래의 글줄입니다.', bounds: third),
+        ]),
+      ],
+      width: 600,
+      height: 800,
+      projection: page,
+    );
+    await open(tester, MemoryStore()..data = existing(), intake);
+    await openRegistration(tester);
+    await takePhoto(tester);
+    final image = await openDraftPhoto(tester);
+    final rect = tester.getRect(image);
+    final project = page.projection;
+    Offset screen(Offset point) =>
+        rect.topLeft + Offset(rect.width * point.dx, rect.height * point.dy);
+    final mark = find.byType(PhotoRangeMark);
+    void expectLines(List<Rect> lines) {
+      expect(
+        tester.widget<PhotoRangeMark>(mark).corners,
+        photoLineRangeCorners(lines, project: project),
+      );
+    }
+
+    final firstRight = project(.83, first.center.dy);
+    expect(page.originalBounds(second).contains(firstRight), isTrue);
+    await tester.tapAt(screen(firstRight));
+    await tester.pumpAndSettle();
+    expectLines([first]);
+    await tester.tapAt(screen(project(.83, third.center.dy)));
+    await tester.pumpAndSettle();
+    expectLines([first, third]);
+    final end = find.byKey(const ValueKey('photo-range-end'));
+    final secondCenter = screen(project(second.center.dx, second.center.dy));
+    final thirdCenter = screen(project(third.center.dx, third.center.dy));
+    await tester.dragFrom(tester.getCenter(end), secondCenter - thirdCenter);
+    await tester.pumpAndSettle();
+    expectLines([first, second]);
+    final selection = tester.widget<PhotoRangeMark>(mark);
+    await tester.tap(find.text('고른 줄 다시 읽기'));
+    await tester.pumpAndSettle();
+    expect(intake.recognizedRegion, selection.region);
+    expect(intake.recognizedOutline, selection.corners);
   });
 
   testWidgets(

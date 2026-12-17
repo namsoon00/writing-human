@@ -1,5 +1,5 @@
 import 'dart:js_interop';
-import 'dart:ui' show Rect;
+import 'dart:ui' show Offset, Rect;
 
 import 'package:flutter/foundation.dart';
 
@@ -32,6 +32,7 @@ class _WebSourceIntake extends SourceIntake {
     SourcePhoto photo, {
     Rect? region,
     List<Rect> mask = const [],
+    List<Offset> outline = const [],
   }) async {
     final generation = ++_generation;
     try {
@@ -39,6 +40,7 @@ class _WebSourceIntake extends SourceIntake {
         photo.bytes,
         region: region,
         mask: mask,
+        outline: outline,
         preserveRegionDetail: true,
       );
       if (generation != _generation) {

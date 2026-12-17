@@ -1,5 +1,5 @@
 import 'dart:typed_data';
-import 'dart:ui' show Rect;
+import 'dart:ui' show Offset, Rect;
 
 import 'source_scan.dart';
 
@@ -72,6 +72,7 @@ abstract class SourceIntake {
     SourcePhoto photo, {
     Rect? region,
     List<Rect> mask = const [],
+    List<Offset> outline = const [],
   });
 
   void cancelRecognition() {}

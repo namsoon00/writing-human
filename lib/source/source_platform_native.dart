@@ -43,12 +43,14 @@ class _NativeSourceIntake extends SourceIntake {
     SourcePhoto photo, {
     Rect? region,
     List<Rect> mask = const [],
+    List<Offset> outline = const [],
   }) async {
     try {
       final image = await ScanImage.decode(
         photo.bytes,
         region: region,
         mask: mask,
+        outline: outline,
         preserveRegionDetail: true,
       );
       final result = await channel.invokeListMethod<Object?>(

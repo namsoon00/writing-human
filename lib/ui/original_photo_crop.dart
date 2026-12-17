@@ -9,15 +9,24 @@ import 'original_photo.dart';
 import 'photo_handle_drag.dart';
 import 'paper_panel.dart';
 
-Future<List<double>?> chooseOriginalPhotoRegion(
+class PhotoRegionChoice {
+  const PhotoRegionChoice(this.region, {this.outline = const []});
+
+  final List<double>? region;
+  final List<Offset> outline;
+}
+
+Future<PhotoRegionChoice?> chooseOriginalPhotoRegion(
   BuildContext context,
   Uint8List bytes, {
   required Color color,
   required List<double>? current,
   List<Rect> lines = const [],
   List<Rect> markedLines = const [],
+  PhotoLineProjection? projectLine,
+  double wordSlope = 0,
   bool fromPhoto = false,
-}) => Navigator.of(context).push<List<double>>(
+}) => Navigator.of(context).push<PhotoRegionChoice>(
   paperPanelRoute(
     (_) => _OriginalPhotoCrop(
       bytes: bytes,
@@ -25,6 +34,8 @@ Future<List<double>?> chooseOriginalPhotoRegion(
       current: current,
       lines: lines,
       markedLines: markedLines,
+      projectLine: projectLine,
+      wordSlope: wordSlope,
       fromPhoto: fromPhoto,
     ),
     color: color,
@@ -38,6 +49,8 @@ class _OriginalPhotoCrop extends StatefulWidget {
     required this.current,
     required this.lines,
     required this.markedLines,
+    required this.projectLine,
+    required this.wordSlope,
     required this.fromPhoto,
   });
 
@@ -45,6 +58,8 @@ class _OriginalPhotoCrop extends StatefulWidget {
   final Color color;
   final List<double>? current;
   final List<Rect> lines, markedLines;
+  final PhotoLineProjection? projectLine;
+  final double wordSlope;
   final bool fromPhoto;
 
   @override
@@ -53,19 +68,34 @@ class _OriginalPhotoCrop extends StatefulWidget {
 
 class _OriginalPhotoCropState extends State<_OriginalPhotoCrop> {
   late final _image = ScanImage.decode(widget.bytes);
-  late final _slope = _measureSlope();
+  late final _slope = _measureSlope().then((slope) => _resolvedSlope = slope);
+  double _resolvedSlope = 0;
 
   Future<double> _measureSlope() async {
-    final bounds = photoExcerptRegion(widget.lines);
+    if (widget.projectLine != null || widget.lines.isEmpty) return 0;
+    final bounds = _boundsForLines(widget.lines);
     final region = bounds == null
         ? null
         : Rect.fromLTRB(bounds[0], bounds[1], bounds[2], bounds[3]);
-    return (await measurePhotoTilt(widget.bytes, region: region)).slope;
+    final tilt = await measurePhotoTilt(widget.bytes, region: region);
+    return tilt.slope == 0 ? widget.wordSlope : tilt.slope;
+  }
+
+  List<double>? _boundsForLines(List<Rect> lines) {
+    if (lines.isEmpty) return null;
+    final project = widget.projectLine;
+    if (project == null) return photoExcerptRegion(lines);
+    final bounds = photoCornerBounds(
+      photoLineRangeCorners(lines, project: project),
+    );
+    return [bounds.left, bounds.top, bounds.right, bounds.bottom];
   }
 
   late bool _choosingLines = widget.lines.isNotEmpty;
+  late bool _regionFromLines =
+      widget.current == null && widget.markedLines.isNotEmpty;
   late List<double>? _region =
-      widget.current ?? photoExcerptRegion(widget.markedLines);
+      widget.current ?? _boundsForLines(widget.markedLines);
   late List<Rect> _marks = widget.markedLines;
   int? _firstLine;
   Offset? _start, _dragCorner, _lastHandlePoint;
@@ -75,27 +105,47 @@ class _OriginalPhotoCropState extends State<_OriginalPhotoCrop> {
     (offset.dy / size.height).clamp(0, 1),
   );
 
-  int? _nearestLine(Offset normalized, Size size, {double limit = 16}) {
+  List<Offset> _lineCorners(Rect row, double slope) {
+    final project = widget.projectLine;
+    return project == null
+        ? photoRangeCorners(row, slope)
+        : projectPhotoLine(row, project);
+  }
+
+  int? _nearestLine(
+    Offset normalized,
+    Size size,
+    double slope, {
+    double limit = 16,
+  }) {
+    Offset pixels(Offset point) =>
+        Offset(point.dx * size.width, point.dy * size.height);
+    final point = pixels(normalized);
     int? nearest;
     var distance = double.infinity;
     for (final (index, row) in widget.lines.indexed) {
-      final dx =
-          (normalized.dx - normalized.dx.clamp(row.left, row.right)) *
-          size.width;
-      final dy =
-          (normalized.dy - normalized.dy.clamp(row.top, row.bottom)) *
-          size.height;
-      final squared = dx * dx + dy * dy;
-      if (squared < distance) {
-        nearest = index;
-        distance = squared;
+      final corners = _lineCorners(row, slope).map(pixels).toList();
+      if ((Path()..addPolygon(corners, true)).contains(point)) return index;
+      for (final (edge, start) in corners.indexed) {
+        final delta = corners[(edge + 1) % corners.length] - start;
+        final relative = point - start;
+        final length = delta.distanceSquared;
+        final along = length == 0
+            ? 0.0
+            : ((relative.dx * delta.dx + relative.dy * delta.dy) / length)
+                  .clamp(0.0, 1.0);
+        final squared = (relative - delta * along).distanceSquared;
+        if (squared < distance) {
+          nearest = index;
+          distance = squared;
+        }
       }
     }
     return distance <= limit * limit ? nearest : null;
   }
 
-  void _chooseLine(Offset point, Size size) {
-    final nearest = _nearestLine(_point(point, size), size);
+  void _chooseLine(Offset point, Size size, double slope) {
+    final nearest = _nearestLine(_point(point, size), size, slope);
     if (nearest == null) return;
     final first = _firstLine ??= nearest;
     _selectLines(
@@ -105,14 +155,16 @@ class _OriginalPhotoCropState extends State<_OriginalPhotoCrop> {
   }
 
   void _selectLines(int start, int end) {
-    if (_marks.length == end - start + 1 &&
+    if (_regionFromLines &&
+        _marks.length == end - start + 1 &&
         _marks.first == widget.lines[start] &&
         _marks.last == widget.lines[end]) {
       return;
     }
     setState(() {
       _marks = widget.lines.sublist(start, end + 1);
-      _region = photoExcerptRegion(_marks);
+      _region = _boundsForLines(_marks);
+      _regionFromLines = true;
     });
   }
 
@@ -128,7 +180,13 @@ class _OriginalPhotoCropState extends State<_OriginalPhotoCrop> {
     }
   }
 
-  void _updateHandle(bool start, Offset delta, Size size, Rect region) {
+  void _updateHandle(
+    bool start,
+    Offset delta,
+    Size size,
+    Rect region,
+    double slope,
+  ) {
     final current = _dragCorner;
     if (current == null) return;
     final corner = Offset(
@@ -137,7 +195,7 @@ class _OriginalPhotoCropState extends State<_OriginalPhotoCrop> {
     );
     _dragCorner = corner;
     if (_choosingLines) {
-      final index = _nearestLine(corner, size, limit: double.infinity);
+      final index = _nearestLine(corner, size, slope, limit: double.infinity);
       if (index != null) _moveLineHandle(start, index);
       return;
     }
@@ -164,6 +222,7 @@ class _OriginalPhotoCropState extends State<_OriginalPhotoCrop> {
     Rect region,
     Size size,
     Offset corner,
+    double slope,
   ) {
     final horizontal = start ? -1 : 1;
     const handleRadius = 8.0;
@@ -220,7 +279,14 @@ class _OriginalPhotoCropState extends State<_OriginalPhotoCrop> {
                       final photo =
                           photoContext.findRenderObject()! as RenderBox;
                       _lastHandlePoint = photo.globalToLocal(point);
-                      _dragCorner = corner;
+                      _dragCorner = _choosingLines
+                          ? photoCornerBounds(
+                              _lineCorners(
+                                start ? _marks.first : _marks.last,
+                                slope,
+                              ),
+                            ).center
+                          : corner;
                     };
                     recognizer.onUpdate = (point) {
                       final previous = _lastHandlePoint;
@@ -229,7 +295,13 @@ class _OriginalPhotoCropState extends State<_OriginalPhotoCrop> {
                           photoContext.findRenderObject()! as RenderBox;
                       final local = photo.globalToLocal(point);
                       _lastHandlePoint = local;
-                      _updateHandle(start, local - previous, size, region);
+                      _updateHandle(
+                        start,
+                        local - previous,
+                        size,
+                        region,
+                        slope,
+                      );
                     };
                     recognizer.onEnd = (_) => _finishHandle();
                     recognizer.onCancel = _finishHandle;
@@ -281,6 +353,27 @@ class _OriginalPhotoCropState extends State<_OriginalPhotoCrop> {
     _finishHandle();
     _marks = const [];
     _region = null;
+    _regionFromLines = false;
+  }
+
+  PhotoRegionChoice _choice(List<double> region) {
+    final project = widget.projectLine;
+    final slope = _resolvedSlope;
+    if (!_regionFromLines || (project == null && slope == 0)) {
+      return PhotoRegionChoice(region);
+    }
+    final outline = photoLineRangeCorners(
+      _marks,
+      project: project,
+      slope: slope,
+    );
+    final bounds = photoCornerBounds(outline);
+    return PhotoRegionChoice([
+      bounds.left,
+      bounds.top,
+      bounds.right,
+      bounds.bottom,
+    ], outline: outline);
   }
 
   Widget _selectionImage(ScanImage image, {double slope = 0}) => Center(
@@ -295,11 +388,17 @@ class _OriginalPhotoCropState extends State<_OriginalPhotoCrop> {
               : Rect.fromLTRB(bounds[0], bounds[1], bounds[2], bounds[3]);
           final corners = region == null
               ? null
+              : _regionFromLines
+              ? photoLineRangeCorners(
+                  _marks,
+                  project: widget.projectLine,
+                  slope: slope,
+                )
               : photoRangeCorners(region, slope);
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTapUp: _choosingLines
-                ? (event) => _chooseLine(event.localPosition, size)
+                ? (event) => _chooseLine(event.localPosition, size, slope)
                 : null,
             onPanDown: _choosingLines
                 ? null
@@ -327,15 +426,29 @@ class _OriginalPhotoCropState extends State<_OriginalPhotoCrop> {
                   fit: BoxFit.fill,
                   semanticLabel: '인식한 책 사진',
                 ),
-                if (region != null) ...[
-                  PhotoRangeMark(region: region, slope: slope),
+                if (region != null && corners != null) ...[
+                  PhotoRangeMark(region: region, corners: corners),
                   if ((_choosingLines && _marks.isNotEmpty ||
                           !_choosingLines &&
                               region.width >= .02 &&
                               region.height >= .02) &&
                       size.shortestSide >= 48) ...[
-                    _rangeHandle(context, true, region, size, corners!.first),
-                    _rangeHandle(context, false, region, size, corners[2]),
+                    _rangeHandle(
+                      context,
+                      true,
+                      region,
+                      size,
+                      corners.first,
+                      slope,
+                    ),
+                    _rangeHandle(
+                      context,
+                      false,
+                      region,
+                      size,
+                      corners[2],
+                      slope,
+                    ),
                   ],
                 ],
               ],
@@ -428,12 +541,13 @@ class _OriginalPhotoCropState extends State<_OriginalPhotoCrop> {
               ],
               if (!widget.fromPhoto)
                 TextButton(
-                  onPressed: () => Navigator.pop(context, <double>[]),
+                  onPressed: () =>
+                      Navigator.pop(context, const PhotoRegionChoice(null)),
                   child: const Text('사진 전체'),
                 ),
               FilledButton(
                 onPressed: usableRegion
-                    ? () => Navigator.pop(context, region)
+                    ? () => Navigator.pop(context, _choice(region))
                     : null,
                 child: Text(
                   widget.fromPhoto

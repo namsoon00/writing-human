@@ -1,13 +1,70 @@
-import 'dart:ui' show Rect;
+import 'dart:ui' show Offset, Rect;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as image;
+import 'package:writing_human/source/camera_page.dart';
 import 'package:writing_human/source/ocr_photo_adjustment.dart';
-import 'package:writing_human/ui/original_photo.dart';
+import 'package:writing_human/source/photo_lines.dart';
+import 'package:writing_human/source/source_scan.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('The selected band preserves both edges of a perspective photo', () {
+    final project = const CameraPage([
+      Offset(.12, .10),
+      Offset(.94, .26),
+      Offset(.83, .93),
+      Offset(.15, .83),
+    ]).projection;
+    final [a, b, c, d] = photoLineRangeCorners(const [
+      Rect.fromLTRB(.22, .30, .80, .34),
+      Rect.fromLTRB(.08, .42, .85, .46),
+    ], project: project);
+    expect(a, project(.08 - .012, .30 - .012));
+    expect(c, project(.85 + .012, .46 + .012));
+    expect(b.dy, greaterThan(a.dy));
+    expect(c.dy - d.dy, isNot(closeTo(b.dy - a.dy, .001)));
+  });
+
+  test('Negative tilt preserves the edge of an indented first line', () {
+    const slope = -.16;
+    const first = Rect.fromLTRB(.45, .228, .80, .32);
+    const last = Rect.fromLTRB(.10, .272, .90, .44);
+    final [a, b, c, d] = photoLineRangeCorners([first, last], slope: slope);
+    expect(b.dy, lessThan(a.dy));
+    double level(Offset p) => p.dy - slope * p.dx;
+    for (final row in [first, last]) {
+      for (final corner in photoRangeCorners(row, slope)) {
+        expect(level(corner), greaterThan(level(a)));
+        expect(level(corner), lessThan(level(d)));
+      }
+    }
+    expect(level(c), closeTo(level(d), .0001));
+  });
+
+  test('Rereading excludes ink outside the selected slanted band', () async {
+    final photo = image.Image(width: 100, height: 100);
+    image.fill(photo, color: image.ColorRgb8(255, 255, 255));
+    final ink = image.ColorRgb8(20, 20, 20);
+    photo.setPixel(24, 68, ink);
+    photo.setPixel(48, 52, ink);
+    const region = Rect.fromLTRB(.20, .30, .80, .74);
+    final scan = await ScanImage.decode(
+      image.encodePng(photo),
+      region: region,
+      outline: const [
+        Offset(.20, .30),
+        Offset(.80, .54),
+        Offset(.80, .74),
+        Offset(.20, .50),
+      ],
+    );
+    final cropped = image.decodePng(scan.bytes)!;
+    expect(cropped.getPixel(4, 38).luminance, 255);
+    expect(cropped.getPixel(28, 22).luminance, 20);
+  });
   test('A tilted selection follows the photographed rows', () async {
     final photo = image.Image(width: 520, height: 660);
     image.fill(photo, color: image.ColorRgb8(238, 227, 210));

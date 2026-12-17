@@ -189,6 +189,7 @@ class ScanImage {
     Uint8List bytes, {
     Rect? region,
     List<Rect> mask = const [],
+    List<Offset> outline = const [],
     bool preserveRegionDetail = false,
     int? sampleDimension,
   }) async {
@@ -217,6 +218,15 @@ class ScanImage {
         final recorder = PictureRecorder();
         final canvas = Canvas(recorder)
           ..drawColor(const Color(0xffffffff), BlendMode.src);
+        Offset cropPoint(Offset point) => Offset(
+          (point.dx - region.left) * width / region.width,
+          (point.dy - region.top) * height / region.height,
+        );
+        if (outline.isNotEmpty) {
+          canvas.clipPath(
+            Path()..addPolygon(outline.map(cropPoint).toList(), true),
+          );
+        }
         for (final box in mask.isEmpty ? [region] : mask) {
           final area = box.intersect(region);
           if (area.isEmpty) continue;
@@ -228,11 +238,9 @@ class ScanImage {
               area.right * image.width,
               area.bottom * image.height,
             ),
-            Rect.fromLTRB(
-              (area.left - region.left) * width / region.width,
-              (area.top - region.top) * height / region.height,
-              (area.right - region.left) * width / region.width,
-              (area.bottom - region.top) * height / region.height,
+            Rect.fromPoints(
+              cropPoint(area.topLeft),
+              cropPoint(area.bottomRight),
             ),
             Paint(),
           );

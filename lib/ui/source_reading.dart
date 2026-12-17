@@ -384,20 +384,20 @@ class _SourceReadingState extends State<SourceReading> {
         );
         return;
       }
-      final region = await chooseOriginalPhotoRegion(
+      final chosen = await chooseOriginalPhotoRegion(
         context,
         bytes,
         color: originalPanelColor,
         current: original.photoRegion,
       );
-      if (!mounted || region == null) return;
+      if (!mounted || chosen == null) return;
       widget.onTranscribe?.call(
         original.withDetails(
           reflection: original.reflection,
           writingRange: original.writingRange,
           photoGuide: true,
-          photoRegion: region.isEmpty ? null : region,
-          clearPhotoRegion: region.isEmpty,
+          photoRegion: chosen.region,
+          clearPhotoRegion: chosen.region == null,
         ),
       );
     } catch (_) {

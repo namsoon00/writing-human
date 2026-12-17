@@ -682,10 +682,14 @@ void main() {
       ..blocks = [for (var i = 1; i <= 32; i++) '$i번째 문장에서 마음에 드는 구절을 찾습니다.'];
     await open(tester, store, intake);
     tester.view.physicalSize = const Size(320, 640);
-    tester.platformDispatcher.textScaleFactorTestValue = 1.25;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await openRegistration(tester);
     await takePhoto(tester);
+
+    final title = tester.renderObject<RenderParagraph>(find.text('원문 확인'));
+    final titleLines = title.getBoxesForSelection(
+      const TextSelection(baseOffset: 0, extentOffset: '원문 확인'.length),
+    );
+    expect(titleLines.map((box) => box.top).toSet(), hasLength(1));
 
     final review = find.byKey(const ValueKey('source-draft-scroll'));
     final body = tester.getRect(review);

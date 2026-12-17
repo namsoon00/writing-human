@@ -1760,7 +1760,10 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
                   Padding(
                     padding: PaperLayout.headerInsets(context),
                     child: PaperHeaderRow(
-                      compactActions: _wholeEditor == null,
+                      compactActions: !_reviewing,
+                      actionExtent: _reviewing
+                          ? 2 * PaperLayout.minTarget
+                          : null,
                       children: [
                         TextFieldTapRegion(
                           child: PaperBackButton(
@@ -1785,6 +1788,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
                                 ? '공유한 원문'
                                 : '원문 담기',
                             fontSize: PaperLayout.screenTitleSize,
+                            reserveMarkSpace: !_reviewing,
                           ),
                         ),
                         if (_wholeEditor != null) ...[

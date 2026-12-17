@@ -117,10 +117,10 @@ extension _IndividualCafeItems on CafeWorld {
   }
 
   void _deskBooks(double z, Rect support) {
-    const lowerWidth = .144, lowerLength = .171;
-    const upperWidth = .112, upperLength = .141;
-    final lower = Offset(-4.107, z - .023);
-    final upper = Offset(-4.142, z - .044);
+    const lowerWidth = .196, lowerLength = .300;
+    const upperWidth = .160, upperLength = .240;
+    final lower = Offset(-4.070, z);
+    final upper = Offset(-4.116, z - .010);
     final daily = deskDailyBookIndex;
     final stack =
         daily != null &&
@@ -248,18 +248,18 @@ extension _IndividualCafeItems on CafeWorld {
       z: pose.z + base.dy - rest.dy,
     );
     final x = base.dx, side = base.dy;
-    const restingSurface = .7525, lowerHeight = .040;
+    const restingSurface = .7525, lowerHeight = .044;
     final bottom = restingSurface + (elevated ? lowerHeight : 0);
-    final height = elevated ? .031 : lowerHeight;
+    final height = elevated ? .035 : lowerHeight;
     final top = bottom + height;
     final title = CafeSignAtlas.bookLabel(
       index ?? cafeRecommendedBooks.length,
     ).deflate(2);
-    final defaultFinish = index == null || source ? 0 : index % 3;
+    const defaultFinish = 0;
     final color = (source
         ? const [Color(0xff53604e), Color(0xff815b4d), Color(0xff586674)]
         : const [
-            Color(0xff476052),
+            Color(0xffd7c6a6),
             Color(0xff734e45),
             Color(0xff4e5c6c),
           ])[space.finish(id, fallback: defaultFinish)];
@@ -274,36 +274,39 @@ extension _IndividualCafeItems on CafeWorld {
       () {
         final start = faces.length;
         const board = .007;
-        box(
-          x,
-          bottom + board / 2,
-          side,
-          width,
-          board,
-          length,
-          color,
-          surface: CafeSurface.cord,
-        );
-        box(
-          x,
-          (bottom + top) / 2,
-          side,
-          width - .010,
-          height - 2 * board,
-          length - .011,
-          CafeWorld.cream,
-          surface: CafeSurface.paper,
-        );
-        box(
-          x,
-          top - board / 2,
-          side,
-          width,
-          board,
-          length,
-          color,
-          surface: CafeSurface.cord,
-        );
+        for (final (edge, cover) in [
+          (bottom + board, true),
+          (top - board, false),
+          (top, true),
+        ]) {
+          _roundedSlab(
+            x,
+            side,
+            cover ? width : width - .011,
+            cover ? length : length - .012,
+            top: edge,
+            thickness: cover ? board : height - 2 * board,
+            radius: cover ? .009 : .006,
+            cornerSteps: reducedDetail ? 2 : 4,
+            topCellSize: .15,
+            color: cover ? color : const Color(0xffe9d8b6),
+            surface: cover ? CafeSurface.cord : CafeSurface.paper,
+          );
+        }
+        for (final sideSign in [-1, 1]) {
+          final paperEdge = side + sideSign * (length - .012) / 2;
+          for (final fraction in [.24, .45, .66, .81]) {
+            final y = bottom + board + fraction * (height - 2 * board);
+            quad(
+              CafePoint(x - width / 2 + .014, y, paperEdge),
+              CafePoint(x + width / 2 - .014, y, paperEdge),
+              CafePoint(x + width / 2 - .014, y + .0006, paperEdge),
+              CafePoint(x - width / 2 + .014, y + .0006, paperEdge),
+              const Color(0xffc7b79b),
+              doubleSided: true,
+            );
+          }
+        }
         final spineX = x + width / 2 - .003;
         box(
           spineX,
@@ -315,6 +318,20 @@ extension _IndividualCafeItems on CafeWorld {
           color,
           surface: CafeSurface.cord,
         );
+        if (showSpineTitle) {
+          for (final edge in [-1, 1]) {
+            final band = side + edge * (length / 2 - .013);
+            box(
+              spineX + .0039,
+              (bottom + top) / 2,
+              band,
+              .0009,
+              height - .003,
+              .003,
+              CafeWorld.brass,
+            );
+          }
+        }
         if (source && index != null) {
           box(
             x - .012,
@@ -330,12 +347,14 @@ extension _IndividualCafeItems on CafeWorld {
           if (face.surface == CafeSurface.cord) face.materialTint = color;
         }
         if (!space.state(id)) return;
+        final labelDepth = width * .33;
+        final labelWidth = length * .39;
         _deskBookTitle(
           [
-            CafePoint(x + .032, top + .0006, side + .058),
-            CafePoint(x + .032, top + .0006, side - .052),
-            CafePoint(x - .032, top + .0006, side - .052),
-            CafePoint(x - .032, top + .0006, side + .058),
+            CafePoint(x + labelDepth, top + .0006, side + labelWidth),
+            CafePoint(x + labelDepth, top + .0006, side - labelWidth),
+            CafePoint(x - labelDepth, top + .0006, side - labelWidth),
+            CafePoint(x - labelDepth, top + .0006, side + labelWidth),
           ],
           title,
           part: 'desk-book.cover-title',
@@ -344,10 +363,10 @@ extension _IndividualCafeItems on CafeWorld {
           final front = x + width / 2 + .001;
           _deskBookTitle(
             [
-              CafePoint(front, bottom + .007, side + .055),
-              CafePoint(front, bottom + .007, side - .055),
-              CafePoint(front, top - .006, side - .055),
-              CafePoint(front, top - .006, side + .055),
+              CafePoint(front, bottom + .007, side + labelWidth),
+              CafePoint(front, bottom + .007, side - labelWidth),
+              CafePoint(front, top - .006, side - labelWidth),
+              CafePoint(front, top - .006, side + labelWidth),
             ],
             title,
             part: 'desk-book.spine-title',

@@ -23,7 +23,9 @@ extension CafeHomeGeometry on CafeWorld {
       CafeObjectKind.prop,
       CafePoint(x, y, z),
       () {
-        final w = lineBookmark
+        final w = flat
+            ? .380
+            : lineBookmark
             ? .332
             : wide
             ? .222
@@ -106,7 +108,9 @@ extension CafeHomeGeometry on CafeWorld {
             : wide
             ? .145
             : .12,
-        height: lineBookmark
+        height: flat
+            ? .385
+            : lineBookmark
             ? .357
             : wide
             ? .247

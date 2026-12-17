@@ -302,7 +302,7 @@ class CafeViewController extends ChangeNotifier {
     final notebook = world.targetDesk(CafeSeat.window);
     final lean = ((notebook - chair.position).dot(forward) - .26).clamp(
       0.0,
-      .46,
+      .48,
     );
     final position =
         camera.position + forward * lean + const CafePoint(0, .13, 0);
@@ -314,8 +314,8 @@ class CafeViewController extends ChangeNotifier {
     return _deskView = CafeCamera(
       position: position,
       yaw: camera.yaw + correction.clamp(-.48, .48),
-      pitch: (camera.pitch - chair.pitch - .84).clamp(-1.10, .55),
-      lens: .66,
+      pitch: (camera.pitch - chair.pitch - .66).clamp(-1.10, .55),
+      lens: .64,
     );
   }
 

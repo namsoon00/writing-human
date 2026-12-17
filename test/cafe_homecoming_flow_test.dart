@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
+import 'package:writing_human/cafe/cafe_checkpoint.dart';
 import 'package:writing_human/cafe/cafe_home.dart';
 import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_space.dart';
@@ -48,6 +49,19 @@ class _CafeStore extends DemoStore implements CafeSpaceStoreProvider {
 
   @override
   Future<CafeSpaceStore> openSpaceStore(String scope) async => room;
+}
+
+class _CafeVisitStore extends MemoryCafeSpaceStore
+    implements CafeCheckpointStore {
+  _CafeVisitStore(this.visit);
+  CafeCheckpoint visit;
+
+  @override
+  Future<CafeCheckpoint> loadCheckpoint() async => visit;
+
+  @override
+  Future<void> saveCheckpoint(CafeCheckpoint checkpoint) async =>
+      visit = checkpoint;
 }
 
 class _SlowCafeStore extends _CafeStore {
@@ -592,24 +606,26 @@ void main() {
 
     final cafe = find.byType(CafeScene);
     final scene = tester.widget<CafeScene>(cafe).controller;
-    await tester.tap(find.byKey(const ValueKey('cafe-stand')));
-    await tester.pumpAndSettle();
-    tester.widget<CafeScene>(cafe).onItemActivated!(
-      'shelf.recommendations.0.0',
-    );
-    await _waitForRecommendedBook(tester);
+    Future<void> openSeoSi() async {
+      await tester.tap(find.byKey(const ValueKey('cafe-desk-open-shelf')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('cafe-recommended-seo-si')));
+      await _waitForRecommendedBook(tester);
+    }
+
+    await openSeoSi();
     final readingPosition = scene.viewCamera;
     expect(cafe, findsNothing);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(tester.widget<CafeScene>(cafe).controller, same(scene));
-    expect(scene.viewCamera, same(readingPosition));
+    expect(find.text('추천 서가'), findsOneWidget);
     expect(find.byKey(_editorKey), findsNothing);
     expect((await store.load()).activePageId, before.activePageId);
-    tester.widget<CafeScene>(cafe).onItemActivated!(
-      'shelf.recommendations.0.0',
-    );
-    await _waitForRecommendedBook(tester);
+    await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
+    await tester.pumpAndSettle();
+    expect(tester.widget<CafeScene>(cafe).controller, same(scene));
+    expect(scene.viewCamera, same(readingPosition));
+    await openSeoSi();
     await _revealFullWorkTools(tester);
     await tester.tap(
       find.byKey(const ValueKey('catalog-shelf-pin')).hitTestable(),
@@ -978,7 +994,9 @@ void main() {
     final room = tester.widget<CafeScreen>(find.byType(CafeScreen));
     final scene = tester.widget<CafeScene>(find.byType(CafeScene)).controller;
     final camera = scene.viewCamera;
-    await tester.tap(find.byKey(const ValueKey('cafe-desk-choose-notebook')));
+    await tester.tap(find.byTooltip('책상 메뉴'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('쓰는 책 고르기'));
     await tester.pumpAndSettle();
     for (final entry in libraryRects.entries) {
       final rect = tester.getRect(shelved(entry.key));
@@ -1324,6 +1342,49 @@ void main() {
     expect(writingRequests, 0);
   });
 
+  testWidgets('a saved garden visit opens its notebook at the window desk', (
+    tester,
+  ) async {
+    const passage = CafeSentence('saved-garden', '이전 원문', '정원에서 읽던 문장.');
+    final store = _CafeVisitStore(
+      const CafeCheckpoint(
+        camera: CafeCamera.gardenRest,
+        bodyYaw: 0,
+        courtyard: true,
+        seat: CafeSeat.garden,
+        source: passage,
+        notebook: (bookId: 'garden-book', pageId: 'past-page', source: passage),
+      ),
+    );
+    CafeSeat? seat;
+    CafeNotebookVisit? notebook;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CafeScreen(
+          books: const [],
+          deskOnly: true,
+          spaceStore: store,
+          onResumeNotebook: (value, visit) async {
+            seat = value;
+            notebook = visit;
+          },
+          onWrite: (_, _) async => true,
+          onLeave: () {},
+          onRetry: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final scene = tester.widget<CafeScene>(find.byType(CafeScene));
+    expect(scene.controller.atWindowDesk, isTrue);
+    expect(scene.controller.inCourtyard, isFalse);
+    expect(scene.deskSource?.text, passage.text);
+    expect(seat, CafeSeat.window);
+    expect(notebook?.pageId, 'past-page');
+    expect(find.byKey(const ValueKey('cafe-stand')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the cafe button responds while opening one saved room', (
     tester,
   ) async {
@@ -1412,7 +1473,7 @@ void main() {
   });
 
   testWidgets(
-    'the cafe starts seated, can explore, and resumes the same notebook',
+    'the cafe stays at the desk while picking books and resumes the same notebook',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -1496,86 +1557,39 @@ void main() {
       expect(scene.travelling, isFalse);
       expect(find.byKey(_editorKey), findsNothing);
       expect((await store.load()).records.length, earlier.records.length);
-      await tester.tap(find.byKey(const ValueKey('cafe-stand')));
+      expect(find.byKey(const ValueKey('cafe-stand')), findsNothing);
+      expect(find.byTooltip('공간 안내'), findsNothing);
+      final shelfButton = find.byKey(const ValueKey('cafe-desk-open-shelf'));
+      expect(tester.getSize(shelfButton).height, greaterThanOrEqualTo(48));
+      await tester.tapAt(tester.getTopLeft(cafe) + const Offset(170, 225));
       await tester.pumpAndSettle();
-      expect(scene.seat, isNull);
-      expect(scene.firstPerson, isFalse);
-      expect(scene.viewCamera, isNot(same(scene.camera)));
-      expect(find.byKey(_beginKey), findsNothing);
-      Future<void> goTo(String name) async {
-        await tester.tap(find.byTooltip('공간 안내'));
-        await tester.pumpAndSettle();
-        final target = find.byKey(ValueKey(name));
-        await tester.ensureVisible(target);
-        await tester.pumpAndSettle();
-        await tester.tap(target);
-        await tester.pumpAndSettle();
-      }
-
-      await goTo('cafe-guide-recommendations');
+      expect(scene.seat, CafeSeat.window);
+      expect(scene.viewCamera, same(beforeReading));
+      await tester.tap(shelfButton);
+      await tester.pumpAndSettle();
       expect(find.text('추천 서가'), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('cafe-recommended-seo-si')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('cafe-recommended-azaleas')),
-        findsOneWidget,
-      );
-      expect(find.text('웹 검색'), findsNothing);
       final seoSi = find.byKey(const ValueKey('cafe-recommended-seo-si'));
-      await tester.tap(seoSi);
-      await _waitForRecommendedBook(tester);
-      expect(find.textContaining('오늘 밤에도 별이'), findsOneWidget);
-      expect(
-        tester
-            .widget<CafeDeskBook>(
-              find.byKey(const ValueKey('cafe-original-book')),
-            )
-            .openSpread,
-        isTrue,
-      );
-      await _revealFullWorkTools(tester);
+      final azaleas = find.byKey(const ValueKey('cafe-recommended-azaleas'));
+      for (final (volume, text) in [
+        (seoSi, '오늘 밤에도 별이'),
+        (azaleas, '나 보기가 역겨워'),
+      ]) {
+        expect(volume.hitTestable(), findsOneWidget);
+        await tester.tap(volume);
+        await _waitForRecommendedBook(tester);
+        expect(find.textContaining(text), findsOneWidget);
+        await _revealFullWorkTools(tester);
+        await tester.tap(
+          find.byKey(const ValueKey('paper-back')).hitTestable(),
+        );
+        await tester.pumpAndSettle();
+        expect(volume, findsOneWidget);
+      }
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
       await tester.pumpAndSettle();
-      expect(seoSi, findsOneWidget);
-      expect(
-        find.ancestor(
-          of: seoSi,
-          matching: find.byWidgetPredicate(
-            (widget) =>
-                widget is Semantics && widget.properties.selected == true,
-          ),
-        ),
-        findsOneWidget,
-      );
-      await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
-      await tester.pumpAndSettle();
-
-      final shelfCamera = scene.viewCamera;
-      tester.widget<CafeScene>(cafe).onItemActivated!(
-        'shelf.recommendations.0.1',
-      );
-      await _waitForRecommendedBook(tester);
-      expect(find.textContaining('나 보기가 역겨워'), findsOneWidget);
-      await _revealFullWorkTools(tester);
-      await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
-      await tester.pumpAndSettle();
-      expect(scene.viewCamera, same(shelfCamera));
-      expect((await store.load()).records.length, earlier.records.length);
-
-      await goTo('cafe-guide-courtyard');
-      expect(scene.inCourtyard, isTrue);
-      await goTo('cafe-seat-garden');
-      expect(scene.seat, CafeSeat.garden);
-      expect(scene.viewCamera, same(scene.camera));
-      await goTo('cafe-guide-cafeReturn');
-      expect(scene.inCourtyard, isFalse);
-      await goTo('cafe-seat-shared');
-      expect(scene.seat, CafeSeat.shared);
-      expect(scene.viewCamera, same(scene.camera));
-      await goTo('cafe-seat-window');
       expect(scene.atWindowDesk, isTrue);
+      expect(scene.viewCamera, same(beforeReading));
+      expect((await store.load()).records.length, earlier.records.length);
       final deskCamera = scene.viewCamera;
       await _begin(tester);
       expect(find.byKey(const ValueKey('cafe-focus-music')), findsOneWidget);
@@ -1837,12 +1851,7 @@ void main() {
       expect((await store.room.load()).state(lamp), isTrue);
 
       const cup = CafeDeskTea.cupId;
-      await tester.tap(find.byTooltip('공간 안내'));
-      await tester.pumpAndSettle();
-      final tea = find.byKey(const ValueKey('cafe-guide-window-tea'));
-      await tester.ensureVisible(tea);
-      await tester.tap(tea);
-      await tester.pumpAndSettle();
+      await touchObject(CafeDeskTea.potId);
       expect(find.text('찻잎 고르기'), findsOneWidget);
       await tester.tap(find.widgetWithText(ChoiceChip, '볶은 차'));
       await tester.pumpAndSettle();

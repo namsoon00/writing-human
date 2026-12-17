@@ -64,6 +64,7 @@ class CafeScreen extends StatefulWidget {
     this.onNotebookChanged,
     this.canResumeWriting,
     this.resumeVisit = true,
+    this.deskOnly = false,
     this.notebookUpdates,
     this.currentNotebook,
     this.onResumeNotebook,
@@ -88,7 +89,7 @@ class CafeScreen extends StatefulWidget {
   final LibraryController? notebookLibrary;
   final ValueChanged<String?>? onNotebookChanged;
   final bool Function(String? bookId, CafeSentence? source)? canResumeWriting;
-  final bool resumeVisit;
+  final bool resumeVisit, deskOnly;
   final Listenable? notebookUpdates;
   final CafeNotebookVisit? Function()? currentNotebook;
   final Future<void> Function(CafeSeat seat, CafeNotebookVisit notebook)?
@@ -370,8 +371,8 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
 
   void _installRoom(CafeSpace space) {
     final controller = CafeViewController(
-      seat: widget.initialSeat,
-      focusWindowDesk: widget.preparedOriginal != null,
+      seat: widget.deskOnly ? CafeSeat.window : widget.initialSeat,
+      focusWindowDesk: widget.deskOnly || widget.preparedOriginal != null,
       deskBookmark: widget.deskBookmark,
       deskInk: _deskInk,
       reducedDetail: cafeReducedDetail,
@@ -474,11 +475,12 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       }
       if (widget.resumeVisit &&
           visit != null &&
-          view.restoreCheckpoint(visit)) {
+          (widget.deskOnly || view.restoreCheckpoint(visit))) {
         final restored = visit;
         lastCourtyard = view.inCourtyard;
         showIntro = false;
         _deskSentence = restored.source;
+        _showPreparedDeskSource = widget.deskOnly && restored.source != null;
         _pausedTrail = view.inCourtyard ? restored.trail : null;
         _savedVisit = restored.encode();
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -926,17 +928,18 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
   }
 
-  CafeSeat get _favoriteWritingSeat =>
-      CafeSeat.values
-          .where(
-            (s) =>
-                s != CafeSeat.garden &&
-                s != CafeSeat.shared &&
-                s.name == view.space.home.seat,
-          )
-          .firstOrNull
-          ?.availableSeat ??
-      CafeSeat.window;
+  CafeSeat get _favoriteWritingSeat => widget.deskOnly
+      ? CafeSeat.window
+      : CafeSeat.values
+                .where(
+                  (s) =>
+                      s != CafeSeat.garden &&
+                      s != CafeSeat.shared &&
+                      s.name == view.space.home.seat,
+                )
+                .firstOrNull
+                ?.availableSeat ??
+            CafeSeat.window;
 
   Future<void> _openDailyCard() async {
     if (roomLoading ||
@@ -1195,7 +1198,9 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       return true;
     }
     final object = view.world.objects[id];
-    if (object == null) return false;
+    if (object == null || (widget.deskOnly && !object.isWindowDeskProp)) {
+      return false;
+    }
     if (id == CafeWorld.penTrayId && widget.onChooseDeskPen != null) {
       unawaited(_choosePenAtDesk(viaWalkways: viaWalkways));
       return true;
@@ -3324,6 +3329,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                 enabled: !dialogOpen,
                 child: CafeScene(
                   controller: view,
+                  deskOnly: widget.deskOnly,
                   moment: widget.moment,
                   deskSource: compactDesk ? _preparedOriginal : null,
                   deskLine: line,
@@ -3353,7 +3359,11 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                       ? selectedObject
                       : null,
                   onObjectSelected: (id) async {
-                    if (view.using) return;
+                    if (view.using ||
+                        (widget.deskOnly &&
+                            view.world.objects[id]?.isWindowDeskProp != true)) {
+                      return;
+                    }
                     final object = view.world.sparePen(id) == null
                         ? id
                         : CafeWorld.penTrayId;
@@ -3389,19 +3399,32 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                       children: [
                         if (compactDesk)
                           _CafeDeskHeader(
+                            deskOnly: widget.deskOnly,
                             onBack: opening || widget.saveFailed
                                 ? null
                                 : _requestClose,
                             onGuide: canGuide ? _guide : null,
                             onBrowse: showStand && !opening ? _standUp : null,
                             savedOriginals: savedOriginals,
-                            openShelf: widget.onChooseDeskBook == null
+                            searchWorks:
+                                widget.onChooseDeskBook == null ||
+                                    !canGuide ||
+                                    !_deskReady ||
+                                    dialogOpen
+                                ? null
+                                : () => _chooseDeskItem(book: true),
+                            openShelf:
+                                !widget.deskOnly &&
+                                    widget.onChooseDeskBook == null
                                 ? null
                                 : TextButton(
                                     key: const ValueKey('cafe-desk-open-shelf'),
                                     onPressed:
                                         canGuide && _deskReady && !dialogOpen
-                                        ? () => _chooseDeskItem(book: true)
+                                        ? widget.deskOnly
+                                              ? _recommendations
+                                              : () =>
+                                                    _chooseDeskItem(book: true)
                                         : null,
                                     style: TextButton.styleFrom(
                                       backgroundColor: panelSelectedColor(
@@ -3421,10 +3444,15 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                                         ],
                                         Flexible(
                                           child: Text(
-                                            narrowDeskMenu && largeDeskLabels
+                                            widget.deskOnly
+                                                ? '책 고르기'
+                                                : narrowDeskMenu &&
+                                                      largeDeskLabels
                                                 ? '카페\n서가'
                                                 : '카페 서가',
-                                            semanticsLabel: '카페 서가',
+                                            semanticsLabel: widget.deskOnly
+                                                ? '책 고르기'
+                                                : '카페 서가',
                                             textAlign: TextAlign.center,
                                           ),
                                         ),
@@ -3791,17 +3819,20 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
 
 class _CafeDeskHeader extends StatelessWidget {
   const _CafeDeskHeader({
+    required this.deskOnly,
     required this.onBack,
     required this.onGuide,
     required this.onBrowse,
     required this.savedOriginals,
     required this.chooseNotebook,
+    required this.searchWorks,
     required this.openShelf,
   });
 
-  final VoidCallback? onBack, onGuide, onBrowse;
-  final Widget? savedOriginals, openShelf;
-  final Widget chooseNotebook;
+  final bool deskOnly;
+  final VoidCallback? onBack, onGuide, onBrowse, searchWorks;
+  final TextButton? savedOriginals, openShelf;
+  final TextButton chooseNotebook;
 
   @override
   Widget build(BuildContext context) => TextButtonTheme(
@@ -3823,15 +3854,30 @@ class _CafeDeskHeader extends StatelessWidget {
             actionExtent: 2 * PaperLayout.minTarget,
             children: [
               PaperBackButton(onPressed: onBack, enabled: onBack != null),
-              IconButton(
-                tooltip: '공간 안내',
-                onPressed: onGuide,
-                constraints: const BoxConstraints.tightFor(
-                  width: PaperLayout.minTarget,
-                  height: PaperLayout.minTarget,
+              if (deskOnly)
+                PopupMenuButton<VoidCallback>(
+                  tooltip: '책상 메뉴',
+                  icon: const Icon(Icons.more_horiz, color: brandInk),
+                  onSelected: (open) => open(),
+                  itemBuilder: (_) => [
+                    if (searchWorks case final open?)
+                      PopupMenuItem(value: open, child: const Text('작품 검색')),
+                    if (savedOriginals?.onPressed case final open?)
+                      PopupMenuItem(value: open, child: const Text('담은 원문')),
+                    if (chooseNotebook.onPressed case final open?)
+                      PopupMenuItem(value: open, child: const Text('쓰는 책 고르기')),
+                  ],
+                )
+              else
+                IconButton(
+                  tooltip: '공간 안내',
+                  onPressed: onGuide,
+                  constraints: const BoxConstraints.tightFor(
+                    width: PaperLayout.minTarget,
+                    height: PaperLayout.minTarget,
+                  ),
+                  icon: const Icon(Icons.more_horiz, color: brandInk),
                 ),
-                icon: const Icon(Icons.more_horiz, color: brandInk),
-              ),
               Expanded(
                 child: Semantics(
                   header: true,
@@ -3842,20 +3888,25 @@ class _CafeDeskHeader extends StatelessWidget {
                   ),
                 ),
               ),
-              TextButton(
-                key: const ValueKey('cafe-stand'),
-                onPressed: onBrowse,
-                child: const Text('둘러보기', textAlign: TextAlign.center),
-              ),
+              if (deskOnly)
+                ?openShelf
+              else
+                TextButton(
+                  key: const ValueKey('cafe-stand'),
+                  onPressed: onBrowse,
+                  child: const Text('둘러보기', textAlign: TextAlign.center),
+                ),
             ],
           ),
         ),
-        const SizedBox(height: PaperLayout.actionGap),
-        PaperMenuGroup(
-          key: const ValueKey('cafe-desk-quick-actions'),
-          color: _seatMenuPaper,
-          children: [?savedOriginals, chooseNotebook, ?openShelf],
-        ),
+        if (!deskOnly) ...[
+          const SizedBox(height: PaperLayout.actionGap),
+          PaperMenuGroup(
+            key: const ValueKey('cafe-desk-quick-actions'),
+            color: _seatMenuPaper,
+            children: [?savedOriginals, chooseNotebook, ?openShelf],
+          ),
+        ],
       ],
     ),
   );

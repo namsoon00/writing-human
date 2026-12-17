@@ -37,6 +37,7 @@ class CafeScene extends StatefulWidget {
     super.key,
     required this.controller,
     this.interactive = true,
+    this.deskOnly = false,
     this.onSeatSelected,
     this.onTargetSelected,
     this.onWrite,
@@ -74,7 +75,7 @@ class CafeScene extends StatefulWidget {
   final VoidCallback? onReadDeskSource;
   final bool showWritingMarker;
   final CafeViewController controller;
-  final bool interactive;
+  final bool interactive, deskOnly;
   final bool editing;
   final String? placingId, previewObjectId;
   final ValueChanged<String>? onObjectSelected;
@@ -668,6 +669,21 @@ class _CafeSceneState extends State<CafeScene>
     ];
     for (var row = 0; row < 3; row++) {
       final y = row * 512.0;
+      if (row == 0 && widget.deskOnly) {
+        final line = widget.deskLine?.line ?? source ?? sentence.text;
+        _paintAtlasText(
+          drawing,
+          line.trim().replaceAll(RegExp(r'\s+'), ' '),
+          const Offset(40, 162),
+          width: 688,
+          size: 104,
+          lines: 1,
+          color: brandInk,
+          lineHeight: 1.4,
+          align: TextAlign.center,
+        );
+        continue;
+      }
       if (row == 0 && widget.deskLine != null) {
         _paintDeskLine(drawing, widget.deskLine!);
         continue;
@@ -1259,10 +1275,11 @@ class _CafeSceneState extends State<CafeScene>
     final c = widget.controller;
     final object = c.world.objects[hit.objectId];
     if (object != null && _canUseObjectEdge(object)) return object.id;
-    return widget.editing ? null : hit.target;
+    return widget.editing || widget.deskOnly ? null : hit.target;
   }
 
   bool _canUseObjectEdge(CafeObject object) {
+    if (widget.deskOnly && !object.isWindowDeskProp) return false;
     if (widget.editing) return widget.onObjectSelected != null;
     final c = widget.controller;
     return widget.onItemActivated != null &&
@@ -1457,6 +1474,7 @@ class _CafeSceneState extends State<CafeScene>
       c.heldId,
       c.heldBookOpen,
       c.atWindowDesk,
+      widget.deskOnly,
       widget.editing,
       widget.onItemActivated != null,
       widget.onObjectSelected != null,
@@ -1520,7 +1538,7 @@ class _CafeSceneState extends State<CafeScene>
             (object.id == c.heldId ||
                 (object.pivot - near).length <= sightRange))
           object.id,
-      if (!widget.editing)
+      if (!widget.editing && !widget.deskOnly)
         for (final target in world.targets)
           if ((world.targetAnchor(target) - near).length < sightRange) target,
     ];
@@ -1740,13 +1758,22 @@ class _CafeSceneState extends State<CafeScene>
     );
   }
 
-  Widget _deskSourceCard(CafeItemEdge edge, Size size, VoidCallback read) {
+  Widget _deskSourceCard(
+    CafeItemEdge edge,
+    Size size,
+    VoidCallback read, {
+    Rect? bookBounds,
+  }) {
     final bounds = edge.bounds.intersect(Offset.zero & size);
     final width = math.min(size.width, math.max(48.0, bounds.width));
     final height = math.min(size.height, math.max(48.0, bounds.height));
+    final centeredTop = bounds.center.dy - height / 2;
+    final top = bookBounds == null
+        ? centeredTop
+        : math.max(centeredTop, bookBounds.bottom);
     return Positioned(
       left: (bounds.center.dx - width / 2).clamp(0.0, size.width - width),
-      top: (bounds.center.dy - height / 2).clamp(0.0, size.height - height),
+      top: top.clamp(0.0, size.height - height),
       width: width,
       height: height,
       child: TextButton(
@@ -2165,6 +2192,7 @@ class _CafeSceneState extends State<CafeScene>
                                   if (id != null) _activateItem(id);
                                   return;
                                 }
+                                if (widget.deskOnly) return;
                                 if (hit?.target != null) {
                                   final target = hit!.target!;
                                   _flashEdge(target);
@@ -2352,7 +2380,20 @@ class _CafeSceneState extends State<CafeScene>
                     if (widget.onReadDeskSource case final read?)
                       for (final edge in visibleEdges)
                         if (edge.action == 'ritual.window.today')
-                          _deskSourceCard(edge, size, read),
+                          _deskSourceCard(
+                            edge,
+                            size,
+                            read,
+                            bookBounds: visibleEdges
+                                .where(
+                                  (item) =>
+                                      item.action == CafeWorld.sourceBookId &&
+                                      item.bounds.center.dy <
+                                          edge.bounds.center.dy,
+                                )
+                                .firstOrNull
+                                ?.bounds,
+                          ),
                   ],
                 ),
               ),

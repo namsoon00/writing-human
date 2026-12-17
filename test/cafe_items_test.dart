@@ -31,9 +31,24 @@ void main() {
         final top = world.objects[CafeWorld.dailyBookId]!;
         expect(world.validateLayout(), isNull);
         expect(lower.footprint!.overlaps(top.footprint!), isTrue);
-        expect(top.pivot.y - lower.pivot.y, closeTo(.040, 1e-8));
+        expect(top.pivot.y - lower.pivot.y, closeTo(.044, 1e-8));
         expect(top.pivot.x, lessThan(lower.pivot.x));
         for (final size in [const Size(320, 690), const Size(390, 844)]) {
+          final corners = world
+              .facesForObject(lower.id)
+              .take(40)
+              .expand((face) => face.points)
+              .map(
+                (point) =>
+                    CafeRenderer.project(point, controller.viewCamera, size),
+              )
+              .nonNulls
+              .map((point) => point.dx)
+              .toList();
+          expect(
+            corners.reduce(math.max) - corners.reduce(math.min),
+            greaterThan(size.width * .26),
+          );
           for (final (book, part) in [
             (lower, 'desk-book.spine-title'),
             (top, 'desk-book.cover-title'),
@@ -480,7 +495,9 @@ void main() {
     final card = world.objects['ritual.window.today']!,
         stand = world.objects[lamp]!;
     expect((card.pivot - stand.pivot).length, greaterThan(.30));
-    expect(card.footprint!.height, lessThan(.26));
+    expect(card.footprint!.height, inInclusiveRange(.35, .40));
+    expect(card.footprint!.width, lessThan(.09));
+    expect(card.pivot.z, closeTo(world.targetDesk(CafeSeat.window).z, .01));
     final handle = world.faces.where(
       (f) => f.objectId == cup && f.part == 'vessel.handle',
     );

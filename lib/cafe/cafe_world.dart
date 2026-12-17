@@ -1783,7 +1783,7 @@ class CafeWorld {
     if (centralDesk) {
       final tint = finish == 1
           ? const Color(0xffb5a688)
-          : const Color(0xffc5bea9);
+          : const Color(0xffb2b7ae);
       for (final face in faces.skip(timberStart)) {
         face.materialTint = tint;
       }

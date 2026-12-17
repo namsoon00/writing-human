@@ -17,6 +17,9 @@ class CafeObject {
     this.defaultState = true,
     this.defaultFinish = 0,
   });
+  bool get isWindowDeskProp =>
+      parent == 'desk.window.table' || parent == CafeWorld.penTrayId;
+
   final String id, label;
   final CafeObjectKind kind;
   final CafeItemType type;

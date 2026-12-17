@@ -102,8 +102,8 @@ extension _CafeTeaGeometry on CafeWorld {
       CafeDeskTea.potId,
     ].any(space.poses.containsKey);
     if (customized) return;
-    const x = -4.109;
-    final side = z + .277;
+    const x = -4.162;
+    final side = z + .365;
     _object(
       CafeWorld.teaTrayId,
       '차 받침',
@@ -114,8 +114,8 @@ extension _CafeTeaGeometry on CafeWorld {
         _roundedSlab(
           x,
           side,
-          .522,
-          .335,
+          .450,
+          .398,
           top: .761,
           thickness: .012,
           radius: .048,

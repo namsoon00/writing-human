@@ -178,25 +178,25 @@ class CafeSpace {
   CafePose pose(String id) =>
       poses[id] ??
       switch (id) {
-        'desk.window.vase' => const CafePose(x: -.380, z: -.535),
-        CafeDeskTea.cupId => const CafePose(x: -.150, z: .657),
-        CafeDeskTea.kettleId => const CafePose(x: .230, z: .008),
-        CafeDeskTea.potId => const CafePose(x: -.070, z: -.171),
-        'ritual.window.today' => CafePose(
-          z: home.lineBookmark == null ? -.318 : -.367,
-        ),
-        'lamp.desk.window' => const CafePose(x: -.224, z: -.133),
+        'desk.window.vase' => const CafePose(x: -.365, z: -.378),
+        CafeDeskTea.cupId => const CafePose(x: -.203, z: .685),
+        CafeDeskTea.kettleId => const CafePose(x: .069, z: .171),
+        CafeDeskTea.potId => const CafePose(x: -.025, z: -.099),
+        'ritual.window.today' => const CafePose(x: .078, z: -.067),
+        'lamp.desk.window' => const CafePose(x: -.240, z: -.105),
         'desk.window.sourceBook' => const CafePose(
           x: -.614,
           z: -.102,
-          turn: -.09,
+          turn: -.025,
         ),
         'desk.window.dailyBook' => const CafePose(
           x: -.605,
           z: -.071,
-          turn: .08,
+          turn: .035,
         ),
-        'desk.window.pen' => const CafePose(x: -.05, z: -.635, turn: -.10),
+        'desk.window.penTray' => const CafePose(x: .160, z: .026),
+        'desk.window.book' => const CafePose(x: .060),
+        'desk.window.pen' => const CafePose(x: -.015, z: -.635, turn: -.10),
         _ => const CafePose(),
       };
   CafeSpace copy({

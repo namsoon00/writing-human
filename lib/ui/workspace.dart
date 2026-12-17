@@ -1414,6 +1414,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         (_) => AnimatedBuilder(
           animation: roomUpdates,
           builder: (context, _) => CafeScreen(
+            deskOnly: true,
             books: owner.library.books,
             notebookLibrary: owner,
             coverIndexFor: owner.coverIndexFor,

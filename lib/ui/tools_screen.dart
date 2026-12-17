@@ -68,7 +68,6 @@ class _ToolsScreenState extends State<ToolsScreen> {
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: controller,
     builder: (context, _) {
-      final style = controller.library.style;
       final book = controller.library.books
           .where((b) => b.id == widget.bookId)
           .firstOrNull;
@@ -78,6 +77,8 @@ class _ToolsScreenState extends State<ToolsScreen> {
           : () => showBookAppearance(context, controller, book.id);
       final effectiveStyle = controller.styleFor(book);
       final wash = effectiveStyle.bookDetails.pencil;
+      void setTools(BookWritingTools changes) =>
+          controller.setWritingTools(widget.bookId, changes);
       final tool = wash.enabled ? _tool : PaperTool.writing;
       final panel = panelPaperColor(paperColors[effectiveStyle.paperIndex]);
       final preview = Padding(
@@ -85,7 +86,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _tools(tool, style, wash),
+            _tools(tool, effectiveStyle, wash),
             const SizedBox(height: 8),
             _ToolSpecimen(
               style: effectiveStyle.copy(fontSize: _previewFontSize),
@@ -121,7 +122,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 style: TextStyle(fontSize: 14, height: 1.6, color: muted),
               )
             else ...[
-              _penChoices(style, panel),
+              _penChoices(effectiveStyle, panel, setTools),
               const Divider(height: 16),
               _row(
                 '잉크',
@@ -131,31 +132,45 @@ class _ToolsScreenState extends State<ToolsScreen> {
                       _inkSwatch(
                         label: ['먹빛', '브라운', '블루'][i],
                         color: penColors[i],
-                        selected: style.penIndex == i,
-                        onTap: () =>
-                            controller.setStyle(style.copy(penIndex: i)),
+                        selected: effectiveStyle.penIndex == i,
+                        onTap: () => setTools(BookWritingTools(color: i)),
                       ),
                   ],
                 ),
               ),
               const Divider(height: 16),
-              _fontChoices(style),
+              _fontChoices(effectiveStyle, setTools),
               const Divider(height: 12),
               FontSizeControl(
                 style: effectiveStyle,
                 onPreviewChanged: (value) =>
                     setState(() => _previewFontSize = value),
-                onChanged: (value) => controller.setStyle(
-                  controller.library.style.copy(fontSize: value),
-                ),
+                onChanged: (value) {
+                  setState(() => _previewFontSize = null);
+                  setTools(BookWritingTools(fontSize: value));
+                },
               ),
               const Divider(height: 12),
               _toggle(
                 panel,
                 '줄 가이드',
-                style.guides,
-                (value) => controller.setStyle(style.copy(guides: value)),
+                effectiveStyle.guides,
+                (value) => setTools(BookWritingTools(guides: value)),
               ),
+              if (book != null && !book.writingTools.isEmpty)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    key: const ValueKey('reset-book-writing-tools'),
+                    onPressed: controller.saveError == null
+                        ? () {
+                            setState(() => _previewFontSize = null);
+                            controller.resetBookWritingTools(book.id);
+                          }
+                        : null,
+                    child: const Text('서재 기본 쓰기 도구 사용'),
+                  ),
+                ),
             ],
             if (book != null) const SizedBox(height: 12),
             if (book != null)
@@ -246,7 +261,11 @@ class _ToolsScreenState extends State<ToolsScreen> {
     },
   );
 
-  Widget _penChoices(WritingStyle style, Color panel) => Column(
+  Widget _penChoices(
+    WritingStyle style,
+    Color panel,
+    ValueChanged<BookWritingTools> setTools,
+  ) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       const Text('펜 종류', style: TextStyle(fontSize: 14, color: muted)),
@@ -275,12 +294,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 ),
                 onPressed: controller.saveError != null
                     ? null
-                    : () {
-                        final current = controller.library.style;
-                        if (current.penPreset != preset) {
-                          controller.setStyle(current.copy(penPreset: preset));
-                        }
-                      },
+                    : () => setTools(BookWritingTools(pen: preset)),
                 child: InkMarkedLabel(
                   visible: preset == style.penPreset,
                   child: Text(PenSpecimen.of(preset).label),
@@ -292,7 +306,10 @@ class _ToolsScreenState extends State<ToolsScreen> {
     ],
   );
 
-  Widget _fontChoices(WritingStyle style) {
+  Widget _fontChoices(
+    WritingStyle style,
+    ValueChanged<BookWritingTools> setTools,
+  ) {
     Widget option(
       String name,
       TextStyle textStyle,
@@ -331,7 +348,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
           fontSize: 14,
         ),
         style.useDevelopmentTypeface,
-        () => controller.setStyle(style.copy(useDevelopmentTypeface: true)),
+        () => setTools(const BookWritingTools(typeface: 0)),
       ),
       for (var i = 0; i < fontNames.length; i++)
         option(
@@ -343,9 +360,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
             fontWeight: i == 1 ? FontWeight.w700 : FontWeight.w400,
           ),
           !style.useDevelopmentTypeface && style.fontIndex == i,
-          () => controller.setStyle(
-            style.copy(fontIndex: i, useDevelopmentTypeface: false),
-          ),
+          () => setTools(BookWritingTools(typeface: i + 1)),
         ),
     ];
     return Column(

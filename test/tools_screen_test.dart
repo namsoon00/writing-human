@@ -95,9 +95,14 @@ void main() {
           find.byKey(const ValueKey('tool-specimen-text')),
         );
         final style = preview.textSpan!.style!;
-        expect(style, writingInkStyle(store.data.style));
+        expect(
+          style,
+          writingInkStyle(controller.styleFor(store.data.activeBook)),
+        );
         rendered.add(style);
-        expect(store.data.style.penPreset, pen);
+        expect(store.data.activeBook!.writingTools.pen, pen);
+        expect(store.data.style.penPreset, WritingPenPreset.hexagonal);
+        expect(store.data.books.last.writingTools.isEmpty, isTrue);
         expect(store.data.style.penIndex, 2);
         expect(store.data.style.fontSize, 23);
         expect(
@@ -202,9 +207,20 @@ void main() {
       expect(store.writes, 0);
       await gesture.up();
       await tester.pumpAndSettle();
-      expect(store.data.style.fontSize, selectedSize);
+      expect(store.data.style.fontSize, 20);
+      expect(store.data.activeBook!.writingTools.fontSize, selectedSize);
       expect(store.data.pages.single.toJson(), _library.pages.single.toJson());
       expect(tester.getRect(specimen).top, before.top);
+      await open(tester, controller, bookId: 'other');
+      expect(tester.widget<Slider>(sliderFinder).value, 20);
+      await open(tester, controller);
+      expect(tester.widget<Slider>(sliderFinder).value, selectedSize);
+      final reset = find.byKey(const ValueKey('reset-book-writing-tools'));
+      await tester.scrollUntilVisible(reset, 100);
+      await tester.tap(reset);
+      await tester.pumpAndSettle();
+      expect(store.data.activeBook!.writingTools.isEmpty, isTrue);
+      expect(tester.widget<Slider>(sliderFinder).value, 20);
       expect(tester.takeException(), isNull);
     },
   );

@@ -25,7 +25,7 @@ class SqliteLibraryStore implements LibraryStore, CafeSpaceStoreProvider {
     final db = await (factory ?? databaseFactory).openDatabase(
       file,
       options: OpenDatabaseOptions(
-        version: 18,
+        version: 19,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) {
@@ -126,10 +126,15 @@ class SqliteLibraryStore implements LibraryStore, CafeSpaceStoreProvider {
               "ALTER TABLE pages ADD COLUMN ink_runs TEXT NOT NULL DEFAULT '[]'",
             );
           }
+          if (oldVersion < 19) {
+            await db.execute(
+              "ALTER TABLE books ADD COLUMN writing_tools TEXT NOT NULL DEFAULT '{}'",
+            );
+          }
         },
         onCreate: (db, version) async {
           await db.execute(
-            "CREATE TABLE books (id TEXT PRIMARY KEY, title TEXT NOT NULL, author TEXT NOT NULL, owner TEXT NOT NULL DEFAULT '', index_label TEXT NOT NULL DEFAULT '', cover_index INTEGER CHECK(cover_index BETWEEN 0 AND 2), paper_index INTEGER CHECK(paper_index BETWEEN 0 AND 3), detail_overrides TEXT NOT NULL DEFAULT '{}', shelf_placement TEXT, originals TEXT NOT NULL DEFAULT '[]')",
+            "CREATE TABLE books (id TEXT PRIMARY KEY, title TEXT NOT NULL, author TEXT NOT NULL, owner TEXT NOT NULL DEFAULT '', index_label TEXT NOT NULL DEFAULT '', cover_index INTEGER CHECK(cover_index BETWEEN 0 AND 2), paper_index INTEGER CHECK(paper_index BETWEEN 0 AND 3), detail_overrides TEXT NOT NULL DEFAULT '{}', shelf_placement TEXT, writing_tools TEXT NOT NULL DEFAULT '{}', originals TEXT NOT NULL DEFAULT '[]')",
           );
           await db.execute(
             "CREATE TABLE records (id TEXT PRIMARY KEY, book_id TEXT REFERENCES books(id), title TEXT NOT NULL, title_is_manual INTEGER NOT NULL DEFAULT 0, source TEXT NOT NULL DEFAULT '', source_paragraph INTEGER NOT NULL DEFAULT 0, thought TEXT NOT NULL DEFAULT '', originals TEXT NOT NULL DEFAULT '[]', keep_without_book INTEGER NOT NULL DEFAULT 0)",
@@ -178,6 +183,9 @@ class SqliteLibraryStore implements LibraryStore, CafeSpaceStoreProvider {
               ),
               detailOverrides: Book.readDetailOverrides(
                 jsonDecode(j['detail_overrides'] as String),
+              ),
+              writingTools: BookWritingTools.fromJson(
+                jsonDecode(j['writing_tools'] as String) as Json,
               ),
               originals: RegisteredOriginal.read(
                 jsonDecode(j['originals'] as String),
@@ -289,6 +297,7 @@ class SqliteLibraryStore implements LibraryStore, CafeSpaceStoreProvider {
             for (final entry in b.detailOverrides.entries)
               entry.key.name: entry.value.toJson(),
           }),
+          'writing_tools': jsonEncode(b.writingTools.toJson()),
           'originals': jsonEncode(b.originals.map((o) => o.toJson()).toList()),
         });
       }

@@ -72,6 +72,14 @@ function validBookDetails(details) {
       ('tone' in choice && (!integer(choice.tone) || choice.tone < 0 || choice.tone > 3)));
 }
 
+const validBookWritingTools = tools => object(tools) &&
+  Object.keys(tools).every(k => ['pen', 'color', 'typeface', 'fontSize', 'guides'].includes(k)) &&
+  (!('pen' in tools) || ['hexagonal', 'smooth', 'gel', 'fountain', 'light'].includes(tools.pen)) &&
+  (!('color' in tools) || (integer(tools.color) && tools.color >= 0 && tools.color <= 2)) &&
+  (!('typeface' in tools) || (integer(tools.typeface) && tools.typeface >= 0 && tools.typeface <= 3)) &&
+  (!('fontSize' in tools) || (Number.isFinite(tools.fontSize) && tools.fontSize >= 16 && tools.fontSize <= 30)) &&
+  (!('guides' in tools) || typeof tools.guides === 'boolean');
+
 export function validLibrary(l) {
   if (!object(l) || l.version !== 1 || 'sync' in l || !Array.isArray(l.books) || !Array.isArray(l.records) || !Array.isArray(l.pages) || l.books.length > 10000 || l.records.length > 20000 || l.pages.length > 30000 || typeof l.writing !== 'boolean') return false;
   const trash = 'trashedPages' in l ? l.trashedPages : [];
@@ -88,6 +96,7 @@ export function validLibrary(l) {
     if ('coverIndex' in b && (!integer(b.coverIndex) || b.coverIndex < 0 || b.coverIndex > 2)) return false;
     if ('paperIndex' in b && (!integer(b.paperIndex) || b.paperIndex < 0 || b.paperIndex > 3)) return false;
     if ('detailOverrides' in b && !validBookDetails(b.detailOverrides)) return false;
+    if ('writingTools' in b && !validBookWritingTools(b.writingTools)) return false;
     if ('originals' in b && !originals(b.originals)) return false;
     books.add(b.id);
   }

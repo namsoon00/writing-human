@@ -890,7 +890,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       final example = _guidedDraft?.page.id == id ? _guidedDraft : null;
       if (draftBookId == null && example == null) return;
       final next = (example?.page ?? draft).edited(
-        ink: c.library.style.ink,
+        ink: _paperStyle(book).ink,
         text: text,
         base: base,
         extent: extent,
@@ -1456,19 +1456,22 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             onSavePassage: (bookId, text, citation) =>
                 _saveShelfPassage(owner, bookId, text, citation),
             onTools: (bookId) => _openCafeTools(owner, bookId),
-            deskInk: owner.library.style.penIndex,
-            onChooseDeskPen: (deskContext, pen) async {
+            onChooseDeskPen: (deskContext, pen, bookId) async {
+              final book = owner.library.books
+                  .where((book) => book.id == bookId)
+                  .firstOrNull;
+              final ink = owner.styleFor(book).penIndex;
               final choice = paperPanelRoute<({CafeDeskPen pen, int ink})>(
-                (_) => CafeDeskPenChoice(
-                  pen: pen,
-                  ink: owner.library.style.penIndex,
-                ),
+                (_) => CafeDeskPenChoice(pen: pen, ink: ink),
               );
               final picked = await Navigator.of(deskContext).push(choice);
               await choice.completed;
               if (picked == null || !roomCurrent()) return null;
-              if (owner.library.style.penIndex != picked.ink) {
-                owner.setStyle(owner.library.style.copy(penIndex: picked.ink));
+              if (ink != picked.ink) {
+                owner.setWritingTools(
+                  bookId,
+                  BookWritingTools(color: picked.ink),
+                );
                 await owner.settled;
               }
               return owner.saveError == null && roomCurrent()
@@ -3586,11 +3589,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final bookId = record?.bookId ?? (fresh ? draftBookId : null);
     final book =
         previewBook ?? c.library.books.where((b) => b.id == bookId).firstOrNull;
-    final baseStyle = _paperStyle(book);
-    final style =
-        cafePreview || !preview && _cafeFocus?.recordId == currentPage.recordId
-        ? baseStyle.copy(useDevelopmentTypeface: true)
-        : baseStyle;
+    final style = _paperStyle(book);
     final safePadding = MediaQuery.paddingOf(context);
     final sideInset = math.max(safePadding.left, safePadding.right);
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
@@ -3664,10 +3663,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         !preview &&
         (cafeCloseUp || keyboardInset > 0 || mobileWeb && editorFocus.hasFocus);
     final showBindAction =
-        !preview &&
         !typing &&
         !showKeyboardDismiss &&
-        navigationEnabled &&
         !_editorComposing &&
         record != null &&
         record.bookId == null &&
@@ -3782,7 +3779,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             onChanged: _edit,
             onFontSizeChanged: (value) {
               if (!_editorComposing && !c.composing) {
-                c.setStyle(c.library.style.copy(fontSize: value));
+                c.setWritingTools(bookId, BookWritingTools(fontSize: value));
               }
             },
             onEraseHighlight: c.erasePencilMark,
@@ -3953,7 +3950,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 Center(
                   child: TextButton.icon(
                     key: const ValueKey('bind-written-paper'),
-                    onPressed: () => _pages(bindDirectly: true),
+                    onPressed: !preview && navigationEnabled
+                        ? () => _pages(bindDirectly: true)
+                        : null,
                     icon: const Icon(CupertinoIcons.book, size: 17),
                     label: const Text('내 책에 담기'),
                   ),

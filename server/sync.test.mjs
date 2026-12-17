@@ -15,6 +15,21 @@ const origin = 'https://writing-human.test';
 const empty = () => ({version: 1, books: [], records: [], pages: [], activePageId: null, writing: false, style: {paperIndex: 0, penIndex: 0, fontIndex: 1, guides: false, favoriteBookIds: []}});
 const request = (user, method='GET', data, path='/api/sync/library', originHeader=origin) => new Request(origin+path, {method, headers: {...(user ? {'oai-authenticated-user-id': user} : {}), origin: originHeader, 'content-type': 'application/json', 'x-writing-human-sync': '1', 'x-writing-human-account': user ?? ''}, ...(data ? {body: JSON.stringify(data)} : {})});
 
+test('Book writing tools accept partial settings and reject invalid values', () => {
+  const library = empty();
+  const book = {id: 'book', title: '필사 노트', author: ''};
+  library.books = [book];
+  assert.equal(validLibrary(library), true);
+  for (const tools of [{}, {guides: false}, {pen: 'gel', color: 2, typeface: 3, fontSize: 27}]) {
+    book.writingTools = tools;
+    assert.equal(validLibrary(library), true);
+  }
+  for (const tools of [null, {fontSize: 31}, {color: 3}, {typeface: -1}, {guides: 'on'}, {pen: 'unknown'}]) {
+    book.writingTools = tools;
+    assert.equal(validLibrary(library), false);
+  }
+});
+
 test('Book positions must reference a page in the same book', () => {
   const library = empty();
   library.books = [{id: 'a', title: '첫 책', author: ''}, {id: 'b', title: '둘째 책', author: ''}];

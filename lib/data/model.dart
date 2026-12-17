@@ -379,12 +379,14 @@ class Book {
     this.paperIndex,
     this.shelfPlacement,
     this.detailOverrides = const {},
+    this.writingTools = const BookWritingTools(),
     this.originals = const [],
   });
   final String id, title, author, owner;
   final int? coverIndex, paperIndex;
   final ShelfPlacement? shelfPlacement;
   final Map<BookDetailKind, BookDetailChoice> detailOverrides;
+  final BookWritingTools writingTools;
   final List<RegisteredOriginal> originals;
   Book copy({
     String? title,
@@ -394,6 +396,7 @@ class Book {
     bool useDefaultPaper = false,
     ShelfPlacement? shelfPlacement,
     Map<BookDetailKind, BookDetailChoice>? detailOverrides,
+    BookWritingTools? writingTools,
     List<RegisteredOriginal>? originals,
   }) => Book(
     id: id,
@@ -404,6 +407,7 @@ class Book {
     paperIndex: useDefaultPaper ? null : paperIndex ?? this.paperIndex,
     shelfPlacement: shelfPlacement ?? this.shelfPlacement,
     detailOverrides: detailOverrides ?? this.detailOverrides,
+    writingTools: writingTools ?? this.writingTools,
     originals: originals ?? this.originals,
   );
   Json toJson() => {
@@ -421,6 +425,7 @@ class Book {
           if (detailOverrides.containsKey(kind))
             kind.name: detailOverrides[kind]!.toJson(),
       },
+    if (!writingTools.isEmpty) 'writingTools': writingTools.toJson(),
     if (originals.isNotEmpty)
       'originals': originals.map((o) => o.toJson()).toList(),
   };
@@ -442,6 +447,9 @@ class Book {
       detailOverrides: j.containsKey('detailOverrides')
           ? readDetailOverrides(j['detailOverrides'])
           : const {},
+      writingTools: j.containsKey('writingTools')
+          ? BookWritingTools.fromJson(j['writingTools'] as Json)
+          : const BookWritingTools(),
       originals: RegisteredOriginal.read(j['originals']),
     );
   }
@@ -956,6 +964,81 @@ class WritingPage {
   );
 }
 
+/// Only settings explicitly chosen for this book. Missing values inherit
+/// the corresponding library default.
+class BookWritingTools {
+  const BookWritingTools({
+    this.pen,
+    this.color,
+    this.typeface,
+    this.fontSize,
+    this.guides,
+  });
+
+  final WritingPenPreset? pen;
+  // Typeface 0 is 쓰는 인간체. Values 1–3 map to the bundled font choices.
+  final int? color, typeface;
+  final double? fontSize;
+  final bool? guides;
+
+  bool get isEmpty =>
+      pen == null &&
+      color == null &&
+      typeface == null &&
+      fontSize == null &&
+      guides == null;
+
+  bool get isValid =>
+      (color == null || color! >= 0 && color! <= 2) &&
+      (typeface == null || typeface! >= 0 && typeface! <= 3) &&
+      (fontSize == null ||
+          fontSize!.isFinite &&
+              fontSize! >= WritingStyle.minFontSize &&
+              fontSize! <= WritingStyle.maxFontSize);
+
+  WritingStyle applyTo(WritingStyle defaults) => defaults.copy(
+    penPreset: pen,
+    penIndex: color,
+    useDevelopmentTypeface: typeface == null ? null : typeface == 0,
+    fontIndex: typeface != null && typeface! > 0 ? typeface! - 1 : null,
+    fontSize: fontSize,
+    guides: guides,
+  );
+
+  BookWritingTools withChanges(BookWritingTools changes) => BookWritingTools(
+    pen: changes.pen ?? pen,
+    color: changes.color ?? color,
+    typeface: changes.typeface ?? typeface,
+    fontSize: changes.fontSize ?? fontSize,
+    guides: changes.guides ?? guides,
+  );
+
+  Json toJson() => {
+    if (pen != null) 'pen': pen!.name,
+    if (color != null) 'color': color,
+    if (typeface != null) 'typeface': typeface,
+    if (fontSize != null) 'fontSize': fontSize,
+    if (guides != null) 'guides': guides,
+  };
+
+  factory BookWritingTools.fromJson(Json json) {
+    final pen = WritingPenPreset.values
+        .where((value) => value.name == json['pen'])
+        .firstOrNull;
+    final tools = BookWritingTools(
+      pen: pen,
+      color: json['color'] as int?,
+      typeface: json['typeface'] as int?,
+      fontSize: (json['fontSize'] as num?)?.toDouble(),
+      guides: json['guides'] as bool?,
+    );
+    if ((json.containsKey('pen') && pen == null) || !tools.isValid) {
+      throw const FormatException('책의 쓰기 도구 설정을 확인할 수 없습니다.');
+    }
+    return tools;
+  }
+}
+
 class WritingStyle {
   const WritingStyle({
     this.paperIndex = 0,
@@ -1180,6 +1263,42 @@ class Library {
       records.where((r) => r.id == activePage?.recordId).firstOrNull;
   Book? get activeBook =>
       books.where((b) => b.id == activeRecord?.bookId).firstOrNull;
+  Book? bookForRecord(String recordId) {
+    final bookId = records
+        .where((record) => record.id == recordId)
+        .firstOrNull
+        ?.bookId;
+    return books.where((book) => book.id == bookId).firstOrNull;
+  }
+
+  WritingInk inkForRecord(String recordId) =>
+      bookForRecord(recordId)?.writingTools.applyTo(style).ink ?? style.ink;
+
+  Library rememberPageInk(
+    bool Function(Book?) shouldRemember, {
+    String? recordId,
+  }) {
+    final byBook = {for (final book in books) book.id: book};
+    final byRecord = {
+      for (final record in records) record.id: byBook[record.bookId],
+    };
+    WritingPage remember(WritingPage page) {
+      final book = byRecord[page.recordId];
+      if ((recordId != null && page.recordId != recordId) ||
+          !shouldRemember(book)) {
+        return page;
+      }
+      return page.rememberInk(
+        book?.writingTools.applyTo(style).ink ?? style.ink,
+      );
+    }
+
+    return copy(
+      pages: pages.map(remember).toList(),
+      trashedPages: trashedPages.map(remember).toList(),
+    );
+  }
+
   List<WritingPage> volumePages({String? bookId, String? recordId}) {
     final recordIds = bookId == null
         ? [?recordId]
@@ -1320,6 +1439,9 @@ class Library {
       throw const FormatException('알 수 없는 글자 크기입니다.');
     }
     for (final book in books) {
+      if (!book.writingTools.isValid) {
+        throw const FormatException('책의 쓰기 도구 설정을 확인할 수 없습니다.');
+      }
       for (final choice in book.detailOverrides.values) {
         choice.validate();
       }

@@ -10,6 +10,12 @@ export 'paper_palette.dart';
 export 'ink_mark.dart';
 
 const writingSurfaceMaxWidth = 760.0;
+const writingCaretWidth = 1.2;
+// RenderEditable reserves the cursor width plus a logical pixel for its gap.
+const writingCaretGutter = writingCaretWidth + 1;
+
+StrutStyle writingStrutStyle(TextStyle style) =>
+    StrutStyle.fromTextStyle(style, forceStrutHeight: true);
 
 EdgeInsets writingPagePadding(Size size) => EdgeInsets.fromLTRB(
   size.width < 500 ? 30 : 64,

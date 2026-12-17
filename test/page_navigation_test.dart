@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:writing_human/ui/paper_swipe.dart';
 import 'package:writing_human/ui/page_turn.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -800,6 +801,83 @@ void main() {
       TargetPlatform.android,
     }),
   );
+
+  testWidgets('Revealed letters stay in place when the next page opens', (
+    tester,
+  ) async {
+    final fixture = twoPages(bound: true);
+    const text =
+        '쪽을 넘겨도 줄이 달라지지 않아요. ABC 123 — 문장의 높이와 폭을 그대로. '
+        '너비가 꽉 차는 이 줄에서도 쓴 자리가 유지됩니다.\n마지막 한 줄';
+    final target = fixture.pages.last.edited(
+      text: text,
+      base: 4,
+      extent: 7,
+      scroll: 0,
+    );
+    final store = MemoryStore()
+      ..data = fixture.copy(
+        books: [
+          fixture.books.single.copy(
+            writingTools: const BookWritingTools(fontSize: 27, typeface: 3),
+          ),
+        ],
+        pages: [fixture.pages.first, target],
+      );
+    await open(tester, store);
+    tester.view.physicalSize = const Size(328, 720);
+    await tester.pumpAndSettle();
+    final turn = await tester.startGesture(tester.getCenter(field));
+    await turn.moveBy(const Offset(-150, 0));
+    await tester.pump();
+    expect(reveal, findsOneWidget);
+    final preview = find.byKey(const ValueKey('page-preview-text:two'));
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.descendant(of: preview, matching: find.byType(RichText)),
+    );
+    final previewWidth = paragraph.size.width;
+    final glyphs = <int, Rect>{
+      for (var i = 0; i < text.length; i++)
+        if (text[i].trim().isNotEmpty)
+          i: paragraph
+              .getBoxesForSelection(
+                TextSelection(baseOffset: i, extentOffset: i + 1),
+                boxHeightStyle: EditableText.defaultSelectionHeightStyle,
+                boxWidthStyle: EditableText.defaultSelectionWidthStyle,
+              )
+              .map((box) => box.toRect())
+              .reduce((first, second) => first.expandToInclude(second)),
+    };
+    await turn.up();
+    await tester.pumpAndSettle();
+    expect(store.data.activePageId, 'two');
+    final editable = tester
+        .state<EditableTextState>(
+          find.descendant(of: field, matching: find.byType(EditableText)),
+        )
+        .renderEditable;
+    expect(tester.widget<TextField>(field).style!.fontSize, 27);
+    expect(
+      tester.widget<TextField>(field).controller!.selection,
+      const TextSelection(baseOffset: 4, extentOffset: 7),
+    );
+    for (final entry in glyphs.entries) {
+      final rect = editable.getRectForComposingRange(
+        TextRange(start: entry.key, end: entry.key + 1),
+      )!;
+      expect(
+        rect.left,
+        closeTo(entry.value.left, .01),
+        reason: 'glyph ${entry.key}',
+      );
+      expect(
+        rect.top,
+        closeTo(entry.value.top, .01),
+        reason: 'glyph ${entry.key}',
+      );
+    }
+    expect(previewWidth, closeTo(editable.size.width - 2.2, .01));
+  });
 
   testWidgets('A scrolled destination opens directly at its saved position', (
     tester,

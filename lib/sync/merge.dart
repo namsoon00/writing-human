@@ -214,6 +214,18 @@ Map<BookDetailKind, BookDetailChoice> _mergeDetailOverrides(
   return Map.unmodifiable(result);
 }
 
+BookWritingTools _mergeWritingTools(
+  BookWritingTools base,
+  BookWritingTools local,
+  BookWritingTools remote,
+) => BookWritingTools(
+  pen: _field(base.pen, local.pen, remote.pen),
+  color: _field(base.color, local.color, remote.color),
+  typeface: _field(base.typeface, local.typeface, remote.typeface),
+  fontSize: _field(base.fontSize, local.fontSize, remote.fontSize),
+  guides: _field(base.guides, local.guides, remote.guides),
+);
+
 class MergeResult {
   const MergeResult(this.library, this.conflictCopies);
   final Library library;
@@ -252,6 +264,11 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
           r.detailOverrides,
           base.style.bookDetails,
         ),
+        writingTools: _mergeWritingTools(
+          old.writingTools,
+          b.writingTools,
+          r.writingTools,
+        ),
         originals: _mergeOriginals(old.originals, b.originals, r.originals),
       );
     } else if (r == null ||
@@ -266,6 +283,11 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
                 b.detailOverrides,
                 r.detailOverrides,
                 base.style.bookDetails,
+              ),
+              writingTools: _mergeWritingTools(
+                const BookWritingTools(),
+                b.writingTools,
+                r.writingTools,
               ),
               originals: _mergeOriginals(
                 old?.originals ?? const [],
@@ -330,7 +352,8 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
       keepWithoutBook: r.keepWithoutBook,
     );
     for (var i = 0; i < sourcePages.length; i++) {
-      final p = sourcePages[i];
+      final original = sourcePages[i];
+      final p = original.rememberInk(remote.inkForRecord(original.recordId));
       final pageId = '$id-${i + 1}';
       pages[pageId] = WritingPage(
         id: pageId,
@@ -466,7 +489,7 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
                 l.text,
                 r.text,
                 l.inkRuns,
-                remote.style.ink,
+                remote.inkForRecord(r.recordId),
               ),
         passages: _mergePassages(b, l, r, r.text),
         guidedOriginalId: guide,
@@ -493,7 +516,7 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
                       r.text,
                       l.text,
                       r.inkRuns,
-                      local.style.ink,
+                      local.inkForRecord(l.recordId),
                     ),
               passages: _mergePassages(b, l, r, l.text),
               guidedOriginalId: guide,

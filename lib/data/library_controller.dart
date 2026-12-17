@@ -653,21 +653,50 @@ class LibraryController extends ChangeNotifier {
   }
 
   void setStyle(WritingStyle style) {
-    final previousInk = library.style.ink;
-    final inkChanged = style.ink != previousInk;
+    final before = library.style;
+    final next = style.ink == before.ink
+        ? library
+        : library.rememberPageInk(
+            (book) =>
+                book == null ||
+                book.writingTools.applyTo(before).ink !=
+                    book.writingTools.applyTo(style).ink,
+          );
+    _publish(next.copy(style: style));
+  }
+
+  void setWritingTools(String? bookId, BookWritingTools changes) {
+    if (!changes.isValid || changes.isEmpty || composing || saveError != null) {
+      return;
+    }
+    if (bookId == null) {
+      setStyle(changes.applyTo(library.style));
+    } else {
+      final book = library.books.where((b) => b.id == bookId).firstOrNull;
+      if (book != null) {
+        _saveBookWritingTools(book, book.writingTools.withChanges(changes));
+      }
+    }
+  }
+
+  void resetBookWritingTools(String bookId) {
+    if (composing || saveError != null) return;
+    final book = library.books.where((b) => b.id == bookId).firstOrNull;
+    if (book != null && !book.writingTools.isEmpty) {
+      _saveBookWritingTools(book, const BookWritingTools());
+    }
+  }
+
+  void _saveBookWritingTools(Book book, BookWritingTools tools) {
+    final next = tools.applyTo(library.style).ink == styleFor(book).ink
+        ? library
+        : library.rememberPageInk((value) => value?.id == book.id);
     _publish(
-      library.copy(
-        style: style,
-        pages: inkChanged
-            ? library.pages
-                  .map((page) => page.rememberInk(previousInk))
-                  .toList()
-            : null,
-        trashedPages: inkChanged
-            ? library.trashedPages
-                  .map((page) => page.rememberInk(previousInk))
-                  .toList()
-            : null,
+      next.copy(
+        books: [
+          for (final value in next.books)
+            if (value.id == book.id) value.copy(writingTools: tools) else value,
+        ],
       ),
     );
   }
@@ -689,10 +718,9 @@ class LibraryController extends ChangeNotifier {
 
   WritingStyle styleFor(Book? book) {
     if (book == null) return library.style;
-    return library.style.copy(
-      paperIndex: book.paperIndex,
-      bookDetails: detailsFor(book),
-    );
+    return book.writingTools
+        .applyTo(library.style)
+        .copy(paperIndex: book.paperIndex, bookDetails: detailsFor(book));
   }
 
   Library _withShelfPlacements(
@@ -1070,7 +1098,7 @@ class LibraryController extends ChangeNotifier {
     final page = unchanged
         ? old
         : old.edited(
-            ink: library.style.ink,
+            ink: library.inkForRecord(old.recordId),
             text: text,
             base: base,
             extent: extent,
@@ -1575,8 +1603,14 @@ class LibraryController extends ChangeNotifier {
 
   void _bindRecord(String recordId, String bookId, {Book? newBook}) {
     if (!library.records.any((record) => record.id == recordId)) return;
+    final origin = library.bookForRecord(recordId);
+    final target =
+        newBook ?? library.books.where((book) => book.id == bookId).firstOrNull;
+    final next = styleFor(origin).ink == styleFor(target).ink
+        ? library
+        : library.rememberPageInk((_) => true, recordId: recordId);
     _publish(
-      library.copy(
+      next.copy(
         books: newBook == null ? library.books : [...library.books, newBook],
         records: library.records
             .map(

@@ -147,12 +147,11 @@ Library mergeBackup(Library current, Library backup) {
     return backup.copy(sync: current.sync, lastBackupAt: current.lastBackupAt);
   }
   if (backup.style.ink != current.style.ink) {
-    final ink = backup.style.ink;
-    backup = backup.copy(
-      pages: backup.pages.map((page) => page.rememberInk(ink)).toList(),
-      trashedPages: backup.trashedPages
-          .map((page) => page.rememberInk(ink))
-          .toList(),
+    backup = backup.rememberPageInk(
+      (book) =>
+          book == null ||
+          book.writingTools.applyTo(current.style).ink !=
+              book.writingTools.applyTo(backup.style).ink,
     );
   }
   final books = {for (final book in current.books) book.id: book};

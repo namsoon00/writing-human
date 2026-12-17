@@ -163,7 +163,10 @@ void main() {
       await tester.ensureVisible(control);
       await tester.tap(control);
       await tester.pumpAndSettle();
-      expect(Library.decode(store.snapshot).style.fontSize, 23);
+      expect(
+        Library.decode(store.snapshot).activeBook!.writingTools.fontSize,
+        23,
+      );
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(field).controller, same(controller));
@@ -191,7 +194,9 @@ void main() {
       }
 
       await pinch(1.35);
-      final enlarged = Library.decode(store.snapshot).style.fontSize;
+      final enlarged = Library.decode(
+        store.snapshot,
+      ).activeBook!.writingTools.fontSize!;
       expect(enlarged, greaterThan(23));
       expect(enlarged, lessThanOrEqualTo(WritingStyle.maxFontSize));
       expect(tester.widget<TextField>(field).controller, same(controller));
@@ -200,7 +205,9 @@ void main() {
       expect(Library.decode(store.snapshot).pages.length, 2);
       expect(Library.decode(store.snapshot).activePageId, 'p');
       await pinch(.5);
-      final reduced = Library.decode(store.snapshot).style.fontSize;
+      final reduced = Library.decode(
+        store.snapshot,
+      ).activeBook!.writingTools.fontSize!;
       expect(reduced, WritingStyle.minFontSize);
       expect(controller.text, before.text);
       expect(controller.selection, before.selection);
@@ -215,7 +222,10 @@ void main() {
       await tester.pumpAndSettle();
       await pinch(1.35);
       expect(controller.value, composing);
-      expect(Library.decode(store.snapshot).style.fontSize, reduced);
+      expect(
+        Library.decode(store.snapshot).activeBook!.writingTools.fontSize,
+        reduced,
+      );
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
       await tester.pumpWidget(WritingHumanApp(store: store));
@@ -247,7 +257,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(slider);
       await tester.pumpAndSettle();
-      expect(Library.decode(store.snapshot).style.fontSize, 23);
+      expect(
+        Library.decode(store.snapshot).activeBook!.writingTools.fontSize,
+        23,
+      );
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('open-bookshelf')));

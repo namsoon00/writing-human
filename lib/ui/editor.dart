@@ -1059,10 +1059,11 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                         enableSuggestions: false,
                         contextMenuBuilder: _selectionMenu,
                         style: bodyStyle,
+                        strutStyle: writingStrutStyle(bodyStyle),
                         cursorColor: widget.cafeFocus
                             ? penColors[style.penIndex]
                             : brandInk,
-                        cursorWidth: 1.2,
+                        cursorWidth: writingCaretWidth,
                         // Keep the native scroll viewport the height of the
                         // paper, including when the editable has no text.
                         decoration: widget.cafeFocus

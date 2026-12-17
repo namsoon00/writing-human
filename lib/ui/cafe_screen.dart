@@ -58,7 +58,6 @@ class CafeScreen extends StatefulWidget {
     this.onChooseDeskBook,
     this.onSavedOriginals,
     this.onChooseDeskPen,
-    this.deskInk = 0,
     this.showWritingReturn = true,
     this.coverIndexFor,
     this.notebookLibrary,
@@ -100,10 +99,9 @@ class CafeScreen extends StatefulWidget {
   final ({String title, String text, String citation})? preparedOriginal;
   final bool deskBookmark;
   final String deskWriting;
-  final int deskInk;
   final Future<CafeSentence?> Function(BuildContext)? onChooseDeskBook;
   final Future<void> Function(CafeSeat, String?)? onSavedOriginals;
-  final Future<CafeDeskPen?> Function(BuildContext, CafeDeskPen)?
+  final Future<CafeDeskPen?> Function(BuildContext, CafeDeskPen, String?)?
   onChooseDeskPen;
   final bool showWritingReturn;
   final Future<bool> Function(CafeSeat seat, String? bookId) onWrite;
@@ -354,12 +352,28 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   CafeViewController get view => _view!;
   Future<void>? _ready;
 
+  int get _deskInk {
+    final library = widget.notebookLibrary;
+    final book = library?.library.books
+        .where((b) => b.id == bookId)
+        .firstOrNull;
+    return library?.styleFor(book).penIndex ?? 0;
+  }
+
+  void _refreshDeskInk() {
+    final controller = _view;
+    final ink = _deskInk;
+    if (controller != null && controller.world.deskInk != ink) {
+      controller.changeDeskInk(ink);
+    }
+  }
+
   void _installRoom(CafeSpace space) {
     final controller = CafeViewController(
       seat: widget.initialSeat,
       focusWindowDesk: widget.preparedOriginal != null,
       deskBookmark: widget.deskBookmark,
-      deskInk: widget.deskInk,
+      deskInk: _deskInk,
       reducedDetail: cafeReducedDetail,
       season: CafeSeason.at(moment),
       dailyBookIndex: _dailyBookIndex,
@@ -431,6 +445,9 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
               widget.books.any((book) => book.id == initial)
           ? saved.withNotebook(initial)
           : saved;
+      bookId = widget.books.any((b) => b.id == value.selectedBookId)
+          ? value.selectedBookId
+          : null;
       // Schema and storage errors still fail the load. Preserve a prior valid
       // saved arrangement if newer item footprints require a small adjustment.
       if (_view == null) {
@@ -448,9 +465,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
             '\uC800\uC7A5\uD55C \uBC30\uCE58\uB97C \uBD88\uB7EC\uC654\uC5B4\uC694. \uAFB8\uBBF8\uAE30\uC5D0\uC11C \uC0C1\uD310 \uB05D\uACFC \uD1B5\uB85C\uB97C \uD655\uC778\uD574 \uC8FC\uC138\uC694.';
       }
       savedRoom = saved;
-      bookId = widget.books.any((b) => b.id == value.selectedBookId)
-          ? value.selectedBookId
-          : null;
+      _refreshDeskInk();
       if (bookId != null || value.hasNotebookChoice) {
         widget.onNotebookChanged?.call(bookId);
       }
@@ -518,6 +533,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       bookId = books.any((b) => b.id == value.selectedBookId)
           ? value.selectedBookId
           : null;
+      _refreshDeskInk();
       return true;
     } catch (_) {
       if (mounted && character == null && home == null) {
@@ -1150,6 +1166,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         final chosen = await widget.onChooseDeskPen?.call(
           context,
           view.space.deskPen,
+          bookId,
         );
         if (mounted && chosen != null && chosen != view.space.deskPen) {
           await _storeUse(view.space.withDeskPen(chosen));
@@ -2474,7 +2491,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   void didUpdateWidget(CafeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_view == null) return;
-    if (widget.deskInk != oldWidget.deskInk) view.changeDeskInk(widget.deskInk);
+    _refreshDeskInk();
     if (widget.deskBookmark != oldWidget.deskBookmark) {
       view.changeDeskBookmark(widget.deskBookmark);
     }
@@ -2764,6 +2781,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     view.applySpace(updated(view.space), validate: false, preserveCamera: true);
     savedRoom = updated(savedRoom);
     setState(() => bookId = selected);
+    _refreshDeskInk();
   }
 
   Future<void> _write({CafeSeat? notebookSeat}) async {

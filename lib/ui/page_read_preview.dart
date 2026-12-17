@@ -35,6 +35,7 @@ class _PageReadPreviewState extends State<PageReadPreview> {
           ? cafePageWritingPadding(constraints.biggest, closeUp: false)
           : writingPagePadding(constraints.biggest);
       final style = widget.style;
+      final bodyStyle = writingInkStyle(style);
       return ClipRect(
         child: Stack(
           children: [
@@ -56,7 +57,9 @@ class _PageReadPreviewState extends State<PageReadPreview> {
             SingleChildScrollView(
               controller: scroll,
               physics: const NeverScrollableScrollPhysics(),
-              padding: padding,
+              padding: padding.add(
+                const EdgeInsetsDirectional.only(end: writingCaretGutter),
+              ),
               child: SizedBox(
                 width: double.infinity,
                 child: Text.rich(
@@ -68,7 +71,8 @@ class _PageReadPreviewState extends State<PageReadPreview> {
                     choice: style.bookDetails.pencil,
                   ),
                   key: ValueKey('page-preview-text:${widget.page.id}'),
-                  style: writingInkStyle(style),
+                  style: bodyStyle,
+                  strutStyle: writingStrutStyle(bodyStyle),
                 ),
               ),
             ),

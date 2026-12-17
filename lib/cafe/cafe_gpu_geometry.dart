@@ -104,6 +104,7 @@ class CafeGpuGeometry {
         continue;
       }
       final cutout =
+          f.modelMaterial ||
           f.surface == CafeSurface.tree ||
           f.surface == CafeSurface.flowers ||
           f.surface == CafeSurface.blossom;
@@ -304,13 +305,15 @@ class CafeGpuGeometry {
           : p.world.linkedCamera(p.camera);
       if (world.courtyard) {
         final tea = p.teaFilled && p.use?.id != 'garden.cup';
-        final key = (effectTime, tea, p.bellAt, p.teaAt);
+        final fish = world.showsPondMotion(camera);
+        final key = (effectTime, tea, fish, p.bellAt, p.teaAt);
         if (_ambientKeys[room] != key) {
           _ambientKeys[room] = key;
           _ambientBatches[room] = batches(
             world.animatedFaces(
               effectTime,
               teaFilled: tea,
+              pondMotion: fish,
               bellAt: p.bellAt,
               teaAt: p.teaAt,
             ),

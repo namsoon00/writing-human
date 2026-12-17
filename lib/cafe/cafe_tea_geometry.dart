@@ -105,7 +105,7 @@ extension _CafeTeaGeometry on CafeWorld {
     );
   }
 
-  static const _potTip = CafePoint(.118, .113, 0);
+  static const _potTip = CafePoint(.108, .110, 0);
   static const _kettleTip = CafePoint(.106, .142, 0);
   static const _teaStreamStart = .31;
   static const _teaStreamStop = .74;
@@ -125,44 +125,50 @@ extension _CafeTeaGeometry on CafeWorld {
       CafeObjectKind.architecture,
       CafePoint(x, .761, side),
       () {
-        final start = faces.length;
-        _roundedSlab(
-          x,
-          side,
-          writingDesk ? .356 : .450,
-          .400,
-          top: .761,
-          thickness: .012,
-          radius: .048,
-          color: const Color(0xff5c4131),
-          surface: CafeSurface.walnut,
-        );
-        if (writingDesk) {
-          for (final edge in [-1, 1]) {
-            box(
-              x,
-              .769,
-              side + edge * .195,
-              .322,
-              .016,
-              .008,
-              const Color(0xff70513c),
-              surface: CafeSurface.walnut,
-            );
-            box(
-              x + edge * .173,
-              .769,
-              side,
-              .008,
-              .016,
-              .372,
-              const Color(0xff70513c),
-              surface: CafeSurface.walnut,
-            );
+        if (!_model(
+          CafeModel.teaTray,
+          CafePoint(x, .749, side),
+          CafePoint(writingDesk ? .356 : .450, .028, .400),
+        )) {
+          final start = faces.length;
+          _roundedSlab(
+            x,
+            side,
+            writingDesk ? .356 : .450,
+            .400,
+            top: .761,
+            thickness: .012,
+            radius: .048,
+            color: const Color(0xff5c4131),
+            surface: CafeSurface.walnut,
+          );
+          if (writingDesk) {
+            for (final edge in [-1, 1]) {
+              box(
+                x,
+                .769,
+                side + edge * .195,
+                .322,
+                .016,
+                .008,
+                const Color(0xff70513c),
+                surface: CafeSurface.walnut,
+              );
+              box(
+                x + edge * .173,
+                .769,
+                side,
+                .008,
+                .016,
+                .372,
+                const Color(0xff70513c),
+                surface: CafeSurface.walnut,
+              );
+            }
           }
-        }
-        for (final face in faces.skip(start)) {
-          face.materialTint = const Color(0xff89705a);
+          for (final face in faces.skip(start)) {
+            face.materialTint = const Color(0xff89705a);
+          }
         }
       },
     );
@@ -186,6 +192,12 @@ extension _CafeTeaGeometry on CafeWorld {
       support,
       kettle: true,
     );
+    _model(
+      CafeModel.leafDish,
+      CafePoint(-4.347, y, z + .484),
+      const CafePoint(.083, .013, .091),
+      turn: math.pi / 2,
+    );
     if (writingDesk) _wasteBowl(z, support);
     _target = oldTarget;
   }
@@ -200,25 +212,32 @@ extension _CafeTeaGeometry on CafeWorld {
       CafePoint(x, y, z),
       () {
         const glaze = Color(0xff6d6b62);
-        _turned(
-          x,
-          z,
-          [
-            (y, 0),
-            (y + .003, .040),
-            (y + .011, .050),
-            (y + .029, .061),
-            (y + .053, radius),
-            (y + .056, radius - .003),
-            (y + .055, radius - .007),
-            (y + .030, .053),
-            (y + .013, .040),
-            (y + .013, 0),
-          ],
-          glaze,
-          sides: reducedDetail ? 12 : 22,
-          part: 'tea-waste.glaze',
-        );
+        if (!_model(
+          CafeModel.wasteBowl,
+          CafePoint(x, y, z),
+          const CafePoint(.132, .056, .132),
+          component: 'tea-waste.glaze',
+        )) {
+          _turned(
+            x,
+            z,
+            [
+              (y, 0),
+              (y + .003, .040),
+              (y + .011, .050),
+              (y + .029, .061),
+              (y + .053, radius),
+              (y + .056, radius - .003),
+              (y + .055, radius - .007),
+              (y + .030, .053),
+              (y + .013, .040),
+              (y + .013, 0),
+            ],
+            glaze,
+            sides: reducedDetail ? 12 : 22,
+            part: 'tea-waste.glaze',
+          );
+        }
         final amount = space.amount(CafeDeskTea.wasteId, fallback: 0);
         if (amount > 0) {
           cylinder(
@@ -268,20 +287,29 @@ extension _CafeTeaGeometry on CafeWorld {
           return;
         }
         final start = faces.length;
+        final modeledPot =
+            !kettle &&
+            _model(
+              CafeModel.infusionPot,
+              const CafePoint(0, 0, 0),
+              const CafePoint(.216, .113, .127),
+            );
         final glaze = kettle
             ? const Color(0xff657b75)
             : const Color(0xffcbb19a);
         final rim = kettle ? const Color(0xffb38b57) : const Color(0xff745744);
         final h = kettle ? .134 : .091;
-        _turned(0, 0, [
-          (0, .034),
-          (.007, .047),
-          (h * .40, .062),
-          (h * .72, .063),
-          (h - .005, .050),
-          (h, .049),
-        ], glaze);
-        cylinder(0, h + .001, 0, .049, .009, rim, sides: 16, topFace: kettle);
+        if (!modeledPot) {
+          _turned(0, 0, [
+            (0, .034),
+            (.007, .047),
+            (h * .40, .062),
+            (h * .72, .063),
+            (h - .005, .050),
+            (h, .049),
+          ], glaze);
+          cylinder(0, h + .001, 0, .049, .009, rim, sides: 16, topFace: kettle);
+        }
         if (kettle) {
           _turned(0, 0, [
             (h + .003, .048),
@@ -290,7 +318,9 @@ extension _CafeTeaGeometry on CafeWorld {
           ], glaze);
           cylinder(0, h + .023, 0, .012, .009, rim, sides: 10);
         } else {
-          _turned(0, 0, [(h + .005, .044), (.039, .041), (.023, .030)], rim);
+          if (!modeledPot) {
+            _turned(0, 0, [(h + .005, .044), (.039, .041), (.023, .030)], rim);
+          }
           final tea = space.deskTea;
           if (writingDesk) {
             final closed = tea.leaves == null;
@@ -298,29 +328,36 @@ extension _CafeTeaGeometry on CafeWorld {
                 const CafePoint(0, .092, 0) +
                 (closed ? const CafePoint(0, 0, 0) : _teaLidRest);
             final part = closed ? 'tea-lid.closed' : 'tea-lid.rest';
-            _turned(
-              lid.x,
-              lid.z,
-              [
-                (lid.y, .037),
-                (lid.y + .004, .047),
-                (lid.y + .010, .044),
-                (lid.y + .017, .026),
-                (lid.y + .020, .010),
-              ],
-              rim,
-              part: part,
-            );
-            final knob = faces.length;
-            _oval(
-              lid + const CafePoint(0, .024, 0),
-              const CafePoint(.012, .007, .012),
-              rim,
-              segments: 10,
-              rings: 3,
-            );
-            for (final face in faces.skip(knob)) {
-              face.part = part;
+            if (!_model(
+              CafeModel.teapotLid,
+              lid,
+              const CafePoint(.096, .028, .096),
+              component: part,
+            )) {
+              _turned(
+                lid.x,
+                lid.z,
+                [
+                  (lid.y, .037),
+                  (lid.y + .004, .047),
+                  (lid.y + .010, .044),
+                  (lid.y + .017, .026),
+                  (lid.y + .020, .010),
+                ],
+                rim,
+                part: part,
+              );
+              final knob = faces.length;
+              _oval(
+                lid + const CafePoint(0, .024, 0),
+                const CafePoint(.012, .007, .012),
+                rim,
+                segments: 10,
+                rings: 3,
+              );
+              for (final face in faces.skip(knob)) {
+                face.part = part;
+              }
             }
           }
           if (tea.remaining > 0) {
@@ -356,45 +393,47 @@ extension _CafeTeaGeometry on CafeWorld {
             }
           }
         }
-        final tip = kettle ? _kettleTip : _potTip;
-        final elbow = CafePoint(tip.x - .031, tip.y - .021, 0);
-        _rod(CafePoint(.046, h * .53, 0), elbow, .013, glaze, sides: 8);
-        _rod(elbow, tip, .008, glaze, sides: 8);
-        final mouth = tip + const CafePoint(.0013, .0010, 0);
-        final normal = (tip - elbow).normalized;
-        final across = const CafePoint(0, 0, 1);
-        final upright = across.cross(normal);
-        for (var i = 0; i < 10; i++) {
-          CafePoint lip(int step, double radius) {
-            final a = step * math.pi / 5;
-            return mouth +
-                (across * math.cos(a) + upright * math.sin(a)) * radius;
-          }
+        if (!modeledPot) {
+          final tip = kettle ? _kettleTip : _potTip;
+          final elbow = CafePoint(tip.x - .031, tip.y - .021, 0);
+          _rod(CafePoint(.046, h * .53, 0), elbow, .013, glaze, sides: 8);
+          _rod(elbow, tip, .008, glaze, sides: 8);
+          final mouth = tip + const CafePoint(.0013, .0010, 0);
+          final normal = (tip - elbow).normalized;
+          final across = const CafePoint(0, 0, 1);
+          final upright = across.cross(normal);
+          for (var i = 0; i < 10; i++) {
+            CafePoint lip(int step, double radius) {
+              final a = step * math.pi / 5;
+              return mouth +
+                  (across * math.cos(a) + upright * math.sin(a)) * radius;
+            }
 
-          quad(
-            lip(i, .0048),
-            lip(i + 1, .0048),
-            lip(i + 1, .008),
-            lip(i, .008),
-            glaze,
-            doubleSided: true,
-          );
-          faces.add(
-            CafeFace(
-              [mouth - normal * .001, lip(i, .0048), lip(i + 1, .0048)],
-              const Color(0xff594d40),
+            quad(
+              lip(i, .0048),
+              lip(i + 1, .0048),
+              lip(i + 1, .008),
+              lip(i, .008),
+              glaze,
               doubleSided: true,
-              part: 'tea-spout.mouth',
-            ),
+            );
+            faces.add(
+              CafeFace(
+                [mouth - normal * .001, lip(i, .0048), lip(i + 1, .0048)],
+                const Color(0xff594d40),
+                doubleSided: true,
+                part: 'tea-spout.mouth',
+              ),
+            );
+          }
+          CafePoint handle(double t) => CafePoint(
+            -.049 - math.sin(t * math.pi) * .033,
+            h * .58 + math.cos(t * math.pi) * h * .34,
+            0,
           );
-        }
-        CafePoint handle(double t) => CafePoint(
-          -.049 - math.sin(t * math.pi) * .033,
-          h * .58 + math.cos(t * math.pi) * h * .34,
-          0,
-        );
-        for (var i = 0; i < 7; i++) {
-          _rod(handle(i / 7), handle((i + 1) / 7), .007, rim, sides: 6);
+          for (var i = 0; i < 7; i++) {
+            _rod(handle(i / 7), handle((i + 1) / 7), .007, rim, sides: 6);
+          }
         }
         _rotateItemFaces(start, const CafePoint(0, 0, 0), angle);
         for (final f in faces.skip(start)) {
@@ -478,7 +517,8 @@ extension _CafeTeaGeometry on CafeWorld {
       (p - _teaStreamStart) / (_teaStreamStop - _teaStreamStart),
     );
     for (final face in facesForObject(use.id)) {
-      if ((emptyCup && face.part == null) || face.part == 'tea-lid.rest') {
+      if ((emptyCup && (face.part == null || face.part == 'vessel.saucer')) ||
+          face.part == 'tea-lid.rest') {
         // The saucer and the open lid stay on the tray.
         yield face;
         continue;

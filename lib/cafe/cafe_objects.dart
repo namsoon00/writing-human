@@ -153,6 +153,7 @@ extension CafePersonalObjects on CafeWorld {
         materialTint: f.materialTint,
         objectId: f.objectId ?? id,
         part: f.part,
+        modelMaterial: f.modelMaterial,
         artIndex: f.artIndex,
       );
     }

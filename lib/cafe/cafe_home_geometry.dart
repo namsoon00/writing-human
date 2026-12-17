@@ -36,17 +36,24 @@ extension CafeHomeGeometry on CafeWorld {
             ? .107
             : .17;
         if (wide && !flat) {
-          _roundedSlab(
-            x - .015,
-            z,
-            .144,
-            w + .025,
-            top: y + .014,
-            thickness: .016,
-            radius: .012,
-            color: CafeWorld.dark,
-            surface: CafeSurface.walnut,
-          );
+          if (!_model(
+            CafeModel.cardStand,
+            CafePoint(x - .036, y - .002, z),
+            CafePoint(w * .62, h * .77, .104),
+            turn: math.pi / 2,
+          )) {
+            _roundedSlab(
+              x - .015,
+              z,
+              .144,
+              w + .025,
+              top: y + .014,
+              thickness: .016,
+              radius: .012,
+              color: CafeWorld.dark,
+              surface: CafeSurface.walnut,
+            );
+          }
         }
         final foot = flat ? .755 : y + (wide ? .014 : 0);
         final points = [
@@ -63,7 +70,13 @@ extension CafeHomeGeometry on CafeWorld {
             z + w / 2,
           ),
         ];
-        if (flat) {
+        final modeledCard = _model(
+          CafeModel.sourceCard,
+          CafePoint(x - (flat ? .004 : .014), foot - .004, z),
+          CafePoint(w, flat ? .006 : h * .95, flat ? .078 : .105),
+          turn: math.pi / 2,
+        );
+        if (flat && !modeledCard) {
           box(x - .004, .7515, z, .079, .006, w, const Color(0xffd5c5a8));
         }
         faces.add(
@@ -81,7 +94,7 @@ extension CafeHomeGeometry on CafeWorld {
             ],
           ),
         );
-        if (!flat) {
+        if (!flat && !modeledCard) {
           final top = points.skip(2).toList();
           faces.add(
             CafeFace(

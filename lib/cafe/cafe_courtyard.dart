@@ -103,6 +103,10 @@ extension _CourtyardGeometry on CafeWorld {
         obstacles.add(
           Rect.fromCenter(center: Offset(x, z), width: .42, height: .42),
         );
+        if (_gardenTreeModel(CafePoint(x, 0, z), height, seed)) {
+          shadow(x + .06, z + .02, .7, .65, strength: .12);
+          return;
+        }
         final random = math.Random(seed);
         _rod(
           CafePoint(x, .02, z),
@@ -187,6 +191,23 @@ extension _CourtyardGeometry on CafeWorld {
       CafeObjectKind.garden,
       CafePoint(x, 0, z),
       () {
+        if (season != CafeSeason.winter &&
+            _model(
+              CafeModel.daisy,
+              CafePoint(x, 0, z),
+              const CafePoint(.36, .40, .36),
+              turn: _flowerCount * 2.4,
+              tint: _clothModelTint(
+                const [
+                  Color(0xffffffff),
+                  Color(0xffdbb4c0),
+                  Color(0xffe2cc8c),
+                ][space.finish(id, fallback: initialFinish)],
+              ),
+              doubleSided: true,
+            )) {
+          return;
+        }
         final random = math.Random(_flowerCount * 37);
         for (var stem = 0; stem < 5; stem++) {
           final angle = stem * 2.4;
@@ -404,33 +425,50 @@ extension _CourtyardGeometry on CafeWorld {
         obstacles.add(
           Rect.fromCenter(center: Offset(p.x, p.z), width: .24, height: .24),
         );
-        cylinder(p.x, .06, p.z, .12, .12, CafeWorld.dark, sides: 16);
-        for (final x in [-.075, .075]) {
-          for (final z in [-.075, .075]) {
-            _rod(
-              p + CafePoint(x, .12, z),
-              p + CafePoint(x, .37, z),
-              .009,
-              CafeWorld.dark,
-              sides: 6,
-            );
+        if (!_model(
+          CafeModel.gardenLantern,
+          p,
+          const CafePoint(.24, .43, .24),
+          tint: gain > 0 ? const Color(0xffffffff) : const Color(0xff877f74),
+        )) {
+          cylinder(p.x, .06, p.z, .12, .12, CafeWorld.dark, sides: 16);
+          for (final x in [-.075, .075]) {
+            for (final z in [-.075, .075]) {
+              _rod(
+                p + CafePoint(x, .12, z),
+                p + CafePoint(x, .37, z),
+                .009,
+                CafeWorld.dark,
+                sides: 6,
+              );
+            }
           }
+          cylinder(
+            p.x,
+            .245,
+            p.z,
+            .065,
+            .23,
+            gain > 0 ? const Color(0xffffd596) : const Color(0xffa99776),
+            unlit: gain > 0,
+            sides: 16,
+          );
+          _turned(p.x, p.z, [
+            (.365, .15),
+            (.38, .15),
+            (.43, .025),
+          ], CafeWorld.dark);
         }
-        cylinder(
-          p.x,
-          .245,
-          p.z,
-          .065,
-          .23,
-          gain > 0 ? const Color(0xffffd596) : const Color(0xffa99776),
-          unlit: gain > 0,
-          sides: 16,
-        );
-        _turned(p.x, p.z, [
-          (.365, .15),
-          (.38, .15),
-          (.43, .025),
-        ], CafeWorld.dark);
+        if (models.meshes.containsKey(CafeModel.gardenLantern)) {
+          _lanternGlass(
+            p.x,
+            p.z,
+            .145,
+            .322,
+            .081,
+            gain > 0 ? 'yard.lantern.glass' : 'yard.lantern.off',
+          );
+        }
         pendantLights.add(p + const CafePoint(0, .28, 0));
         pendantGains.add(gain * (space.home.mood == 0 ? .18 : .8));
       }, type: CafeItemType.lamp);
@@ -488,6 +526,9 @@ extension _CourtyardGeometry on CafeWorld {
           p - CafePoint(0, radii.y * .85, 0),
           radii * 2,
           turn: a * .67,
+          include: reducedDetail
+              ? (center, normal) => center.y >= .046 || normal.y > .22
+              : null,
         )) {
           _oval(
             p + const CafePoint(0, -.015, 0),
@@ -514,6 +555,35 @@ extension _CourtyardGeometry on CafeWorld {
         rings: 2,
         layer: 1,
       );
+    }
+    for (final (index, p) in const [
+      CafePoint(-3.06, .018, .47),
+      CafePoint(-2.76, .024, 2.1),
+      CafePoint(-1.36, .023, 1.63),
+    ].indexed) {
+      _model(
+        CafeModel.reedClump,
+        p,
+        const CafePoint(.22, .49, .22),
+        turn: index * 2.3,
+        doubleSided: true,
+      );
+    }
+    if (season != CafeSeason.winter) {
+      for (final (index, p) in const [
+        CafePoint(-2.60, 0, 1.05),
+        CafePoint(-2.36, 0, .73),
+        CafePoint(-2.77, 0, .84),
+        CafePoint(-1.70, 0, 1.18),
+      ].indexed) {
+        _model(
+          CafeModel.lilyPad,
+          CafePoint(p.x, center.y + .003, p.z),
+          CafePoint(.17 + index * .019, .013, .15 + index * .018),
+          turn: index * 2.4,
+          doubleSided: true,
+        );
+      }
     }
     _target = null;
     _tree(-3.15, -1.55, 2.55, 18);
@@ -544,15 +614,31 @@ extension _CourtyardGeometry on CafeWorld {
     }
     _target = CafeTarget.bench;
     const seatTop = CafeBody.chairSeatHeight;
-    for (final x in [3.76, 4.32]) {
-      for (final z in [-1.31, 1.21]) {
-        box(x, .18, z, .09, .36, .10, CafeWorld.dark, wood: true);
+    if (!_model(
+      CafeModel.gardenBench,
+      const CafePoint(4.02, 0, -.05),
+      const CafePoint(2.88, seatTop, .74),
+      turn: math.pi / 2,
+    )) {
+      for (final x in [3.76, 4.32]) {
+        for (final z in [-1.31, 1.21]) {
+          box(x, .18, z, .09, .36, .10, CafeWorld.dark, wood: true);
+        }
       }
+      box(
+        4.02,
+        seatTop - .105,
+        -.05,
+        .62,
+        .10,
+        2.84,
+        CafeWorld.dark,
+        wood: true,
+      );
+      box(4.0, seatTop - .035, -.05, .74, .07, 2.87, CafeWorld.sage);
+      box(4.43, seatTop + .29, -.05, .14, .64, 2.9, CafeWorld.sage);
+      box(4.28, seatTop + .20, -1.05, .19, .38, .42, CafeWorld.cream);
     }
-    box(4.02, seatTop - .105, -.05, .62, .10, 2.84, CafeWorld.dark, wood: true);
-    box(4.0, seatTop - .035, -.05, .74, .07, 2.87, CafeWorld.sage);
-    box(4.43, seatTop + .29, -.05, .14, .64, 2.9, CafeWorld.sage);
-    box(4.28, seatTop + .20, -1.05, .19, .38, .42, CafeWorld.cream);
     obstacles.add(const Rect.fromLTWH(3.63, -1.5, .87, 2.9));
     _target = null;
     final bounds = CafeWorld.tableBounds(CafeSeat.garden);
@@ -615,32 +701,44 @@ extension _CourtyardGeometry on CafeWorld {
     // Only the upright opening is a destination. The shared paving stays walkable.
     _target = CafeTarget.bell;
     box(2.53, 1.9, 3.05, .30, .08, .22, CafeWorld.dark, wood: true);
-    cylinder(
-      2.48,
-      1.65,
-      3.03,
-      .075,
-      .16,
-      CafeWorld.brass,
-      topRadius: .025,
-      sides: 16,
-    );
-    cylinder(2.48, 1.5, 3.03, .008, .21, CafeWorld.dark, sides: 6);
-    cylinder(2.48, 1.835, 2.99, .006, .09, CafeWorld.brass, sides: 6);
+    if (!_model(
+      CafeModel.gardenBell,
+      const CafePoint(2.48, 1.49, 3.03),
+      const CafePoint(.153, .37, .15),
+    )) {
+      cylinder(
+        2.48,
+        1.65,
+        3.03,
+        .075,
+        .16,
+        CafeWorld.brass,
+        topRadius: .025,
+        sides: 16,
+      );
+      cylinder(2.48, 1.5, 3.03, .008, .21, CafeWorld.dark, sides: 6);
+      cylinder(2.48, 1.835, 2.99, .006, .09, CafeWorld.brass, sides: 6);
+    }
     _target = null;
   }
 }
 
 extension CafeCourtyardMotion on CafeWorld {
+  bool showsPondMotion(CafeCamera camera) {
+    final delta = CafeLayout.pond - camera.position;
+    return delta.dot(delta) < 81 && delta.dot(camera.forward) > -1.6;
+  }
+
   List<CafeFace> animatedFaces(
     double time, {
     bool teaFilled = false,
+    bool pondMotion = true,
     double? bellAt,
     double? teaAt,
   }) {
     if (!courtyard) return const [];
     final result = <CafeFace>[];
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; pondMotion && i < 3; i++) {
       final t = time * .17 + i * 2.1;
       final p = CafePoint(
         CafeLayout.pond.x + math.cos(t) * (.4 + i * .04),
@@ -649,16 +747,28 @@ extension CafeCourtyardMotion on CafeWorld {
       );
       final yaw = math.atan2(math.cos(t) * .72, -math.sin(t) * .44);
       final color = i == 2 ? const Color(0xffe6dfbb) : const Color(0xffd29648);
-      _oval(
-        p,
-        const CafePoint(.105, .016, .035),
-        color,
+      final imported = _model(
+        CafeModel.goldfish,
+        p - const CafePoint(0, .028, 0),
+        const CafePoint(.227, .056, .082),
+        turn: yaw + .05 * math.sin(time * 4 + i),
+        tint: i == 2 ? const Color(0xffe8dfc1) : const Color(0xffffffff),
         into: result,
         layer: 1,
-        yaw: yaw,
-        segments: 10,
-        rings: 4,
+        doubleSided: true,
       );
+      if (!imported) {
+        _oval(
+          p,
+          const CafePoint(.105, .016, .035),
+          color,
+          into: result,
+          layer: 1,
+          yaw: yaw,
+          segments: 10,
+          rings: 4,
+        );
+      }
       CafePoint rotate(double x, double y, double z) =>
           p +
           CafePoint(
@@ -667,18 +777,20 @@ extension CafeCourtyardMotion on CafeWorld {
             x * math.sin(yaw) + z * math.cos(yaw),
           );
       final swing = math.sin(time * 2 + i) * .015;
-      result.add(
-        CafeFace(
-          [
-            rotate(-.075, 0, 0),
-            rotate(-.16, .006, .045 + swing),
-            rotate(-.15, 0, -.045 + swing),
-          ],
-          color,
-          doubleSided: true,
-          layer: 1,
-        ),
-      );
+      if (!imported) {
+        result.add(
+          CafeFace(
+            [
+              rotate(-.075, 0, 0),
+              rotate(-.16, .006, .045 + swing),
+              rotate(-.15, 0, -.045 + swing),
+            ],
+            color,
+            doubleSided: true,
+            layer: 1,
+          ),
+        );
+      }
       // Short wakes fade behind the fish, at the shared water surface.
       final progress = (time * .29 + i / 3) % 1;
       final radius = .09 + progress * .09;

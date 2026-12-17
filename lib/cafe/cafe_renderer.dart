@@ -338,6 +338,7 @@ class CafeRenderer extends CustomPainter {
       face.color,
       layer: face.layer,
       part: face.part,
+      modelMaterial: face.modelMaterial,
       surface: face.surface,
       materialTint: face.materialTint,
       vertexColors: face.vertexColors,
@@ -554,8 +555,7 @@ class CafeRenderer extends CustomPainter {
   }
 
   ui.Image? _texture(CafeFace face) {
-    if (face.surface == CafeSurface.plain &&
-        face.part?.startsWith('model.') == true) {
+    if (face.modelMaterial) {
       return world.models.texture;
     }
     if (face.objectId == CafeAvatar.id) {
@@ -859,6 +859,7 @@ class CafeRenderer extends CustomPainter {
       ...world.animatedFaces(
         moment,
         teaFilled: tea,
+        pondMotion: world.showsPondMotion(camera),
         bellAt: bellAt,
         teaAt: teaAt,
       ),
@@ -993,7 +994,12 @@ class CafeRenderer extends CustomPainter {
         if (!isTree && !isFlower) continue;
         final delta = obj.pivot - camera.position;
         final distance2 = delta.x * delta.x + delta.z * delta.z;
-        if (!reducedDetail && distance2 <= (isTree ? 4.5 * 4.5 : 2.4 * 2.4)) {
+        final closeDistance = world.models.texture == null && reducedDetail
+            ? 0.0
+            : isTree
+            ? (reducedDetail ? 3.0 : 4.5)
+            : (reducedDetail ? 1.6 : 2.4);
+        if (distance2 < closeDistance * closeDistance) {
           continue;
         }
         distant.add(obj.id);

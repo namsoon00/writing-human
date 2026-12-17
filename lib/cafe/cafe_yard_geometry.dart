@@ -288,10 +288,20 @@ extension _FrontYardGeometry on CafeWorld {
   }) {
     final p = CafePoint(x, 0, z);
     final id = 'garden.canopy.${(x * 100).round()}.${(z * 100).round()}';
+    var modeledCanopy = false;
     _object(id, blossom ? '뜰의 꽃나무' : '뜰의 나무', CafeObjectKind.garden, p, () {
       obstacles.add(
         Rect.fromCenter(center: Offset(x, z), width: .42, height: .42),
       );
+      // The far boundary uses the existing painted foliage in the compact
+      // scene. Keep the pond, pavilion and visible approach fully modeled.
+      if (!reducedDetail || x > -11 || (blossom && z > -2.6)) {
+        modeledCanopy = _gardenTreeModel(p, h, seed, blossom: blossom);
+      }
+      if (modeledCanopy) {
+        shadow(x + .3, z - .1, h * .38, h * .30, strength: .10, y: .018);
+        return;
+      }
       _rod(
         p,
         p + CafePoint(.04, h * .58, .01),
@@ -317,6 +327,7 @@ extension _FrontYardGeometry on CafeWorld {
       }
       shadow(x + .3, z - .1, h * .38, h * .3, strength: .10, y: .018);
     }, type: CafeItemType.plant);
+    if (modeledCanopy) return;
     final anchor = objects[id]!.pivot;
     plants.add(
       CafePlant(
@@ -341,9 +352,43 @@ extension _FrontYardGeometry on CafeWorld {
     }
   }
 
+  bool _gardenTreeModel(
+    CafePoint base,
+    double height,
+    int seed, {
+    bool blossom = false,
+  }) {
+    final model = switch (season) {
+      CafeSeason.spring when blossom => CafeModel.blossomTree,
+      CafeSeason.autumn when !seed.isEven => CafeModel.mapleTree,
+      CafeSeason.winter when !seed.isEven || blossom => CafeModel.winterTree,
+      _ when seed.isEven && !blossom => CafeModel.pineTree,
+      _ => CafeModel.greenTree,
+    };
+    return _model(
+      model,
+      base,
+      CafePoint(height * .81, height, height * .67),
+      layer: 1,
+      turn: seed * .53,
+      doubleSided: true,
+    );
+  }
+
   void _yardFlowerBed(CafePoint p, int index, double width, double height) {
     final id = 'garden.bed.$index';
     _object(id, '뜰의 꽃', CafeObjectKind.garden, p, () {
+      if (index % (reducedDetail ? 11 : 6) == 0 &&
+          season != CafeSeason.winter &&
+          _model(
+            CafeModel.daisy,
+            p,
+            CafePoint(width * .62, height, .50),
+            turn: index * 1.83,
+            doubleSided: true,
+          )) {
+        return;
+      }
       // A small physical sprig anchors the painted bed for ray picking.
       _rod(p, p + const CafePoint(.02, .23, 0), .008, CafeWorld.sage, sides: 4);
       for (final x in [-.08, .08]) {
@@ -379,27 +424,35 @@ extension _FrontYardGeometry on CafeWorld {
     final seatTop = target == CafeTarget.trailRest
         ? CafeBody.chairSeatHeight
         : .46;
-    for (var i = 0; i < 4; i++) {
-      _roundedSlab(
-        x,
-        z + (i - 1.5) * .13,
-        width,
-        .12,
-        top: seatTop,
-        thickness: .07,
-        radius: .025,
-      );
-    }
-    for (final dx in [-width * .36, width * .36]) {
-      for (final dz in [-.19, .19]) {
-        _rod(
-          CafePoint(x + dx, .025, z + dz),
-          CafePoint(x + dx, seatTop - .03, z + dz),
-          .04,
-          CafeWorld.dark,
-          surface: CafeSurface.walnut,
-          sides: 8,
+    if (!_model(
+      target == CafeTarget.barefoot
+          ? CafeModel.shoeRack
+          : CafeModel.gardenBench,
+      CafePoint(x, 0, z),
+      CafePoint(width, seatTop, .58),
+    )) {
+      for (var i = 0; i < 4; i++) {
+        _roundedSlab(
+          x,
+          z + (i - 1.5) * .13,
+          width,
+          .12,
+          top: seatTop,
+          thickness: .07,
+          radius: .025,
         );
+      }
+      for (final dx in [-width * .36, width * .36]) {
+        for (final dz in [-.19, .19]) {
+          _rod(
+            CafePoint(x + dx, .025, z + dz),
+            CafePoint(x + dx, seatTop - .03, z + dz),
+            .04,
+            CafeWorld.dark,
+            surface: CafeSurface.walnut,
+            sides: 8,
+          );
+        }
       }
     }
     obstacles.add(
@@ -560,9 +613,13 @@ extension _FrontYardGeometry on CafeWorld {
     void panel(double x1, double z1, double x2, double z2) {
       final a = CafePoint(x1, 0, z1), b = CafePoint(x2, 0, z2);
       final length = (b - a).length, axis = (b - a).normalized;
-      if (axis.z.abs() < .001 &&
-          models.meshes.containsKey(CafeModel.gardenWall)) {
-        final segments = (length / 2.65).ceil();
+      if (models.meshes.containsKey(CafeModel.gardenWall)) {
+        final segments = (length / (reducedDetail ? 4.6 : 2.65)).ceil();
+        final middle = (a + b) * .5;
+        const yardCenter = CafePoint(-6.0, 0, -8.0);
+        final side = CafePoint(-axis.z, 0, axis.x);
+        final inward = side.dot(yardCenter - middle) > 0 ? side : side * -1;
+
         final span = length / segments;
         final angle = math.atan2(axis.z, axis.x);
         for (var i = 0; i < segments; i++) {
@@ -572,6 +629,9 @@ extension _FrontYardGeometry on CafeWorld {
             CafePoint(span + .025, CafeYard.wallHeight, .41),
             turn: angle + (i.isOdd ? math.pi : 0),
             layer: 0,
+            include: reducedDetail
+                ? (_, n) => n.dot(inward) > .42 || n.y > .56
+                : null,
           );
         }
         return;
@@ -629,6 +689,14 @@ extension _FrontYardGeometry on CafeWorld {
     panel(4.65, 3.165, right, 3.165);
     // The original open entry stays clear, with low timber leaves folded inside.
     for (final x in [-7.25, -4.75]) {
+      if (_model(
+        CafeModel.gardenGate,
+        CafePoint(x, 0, top + .465),
+        const CafePoint(.82, .77, .08),
+        turn: math.pi / 2,
+      )) {
+        continue;
+      }
       for (var j = 0; j < 5; j++) {
         box(
           x,
@@ -744,43 +812,60 @@ extension _FrontYardGeometry on CafeWorld {
   void _yardLantern(double x, double z, {({String id, String label})? item}) {
     final gain = item == null ? 1.5 : 1.5 * space.light(item.id);
     void build() {
-      box(x, .07, z, .20, .14, .20, CafeWorld.dark, wood: true);
-      _lanternGlass(
-        x,
-        z,
-        .14,
-        .35,
-        .077,
-        gain > 0 ? 'yard.lantern.glass' : 'yard.lantern.off',
-      );
-      const brass = Color(0xff876b48);
-      box(
-        x,
-        .37,
-        z,
-        .24,
-        .045,
-        .24,
-        item == null ? const Color(0xff71604c) : brass,
-        surface: item == null ? null : CafeSurface.brass,
-      );
-      if (item != null) {
-        // A folded brass strap reads as one handle even at phone size.
-        void strap(double left, double bottom, double right, double top) {
-          quad(
-            CafePoint(x + left, bottom, z),
-            CafePoint(x + right, bottom, z),
-            CafePoint(x + right, top, z),
-            CafePoint(x + left, top, z),
-            brass,
-            doubleSided: true,
-            surface: CafeSurface.brass,
-          );
-        }
+      if (!_model(
+        CafeModel.gardenLantern,
+        CafePoint(x, 0, z),
+        const CafePoint(.24, .46, .24),
+        tint: gain > 0 ? const Color(0xffffffff) : const Color(0xff877f74),
+      )) {
+        box(x, .07, z, .20, .14, .20, CafeWorld.dark, wood: true);
+        _lanternGlass(
+          x,
+          z,
+          .14,
+          .35,
+          .077,
+          gain > 0 ? 'yard.lantern.glass' : 'yard.lantern.off',
+        );
+        const brass = Color(0xff876b48);
+        box(
+          x,
+          .37,
+          z,
+          .24,
+          .045,
+          .24,
+          item == null ? const Color(0xff71604c) : brass,
+          surface: item == null ? null : CafeSurface.brass,
+        );
+        if (item != null) {
+          // A folded brass strap reads as one handle even at phone size.
+          void strap(double left, double bottom, double right, double top) {
+            quad(
+              CafePoint(x + left, bottom, z),
+              CafePoint(x + right, bottom, z),
+              CafePoint(x + right, top, z),
+              CafePoint(x + left, top, z),
+              brass,
+              doubleSided: true,
+              surface: CafeSurface.brass,
+            );
+          }
 
-        strap(-.044, .392, -.031, .448);
-        strap(.031, .392, .044, .448);
-        strap(-.044, .448, .044, .460);
+          strap(-.044, .392, -.031, .448);
+          strap(.031, .392, .044, .448);
+          strap(-.044, .448, .044, .460);
+        }
+      }
+      if (models.meshes.containsKey(CafeModel.gardenLantern)) {
+        _lanternGlass(
+          x,
+          z,
+          .145,
+          .322,
+          .081,
+          gain > 0 ? 'yard.lantern.glass' : 'yard.lantern.off',
+        );
       }
       wallLights.add(CafePoint(x, .29, z));
       wallGains.add(gain);
@@ -1050,50 +1135,81 @@ extension _FrontYardGeometry on CafeWorld {
       }
     }
     const cushionHeight = .017;
-    _oval(
+    _target = CafeTarget.meditation;
+    if (!_model(
+      CafeModel.meditationMat,
       CafePoint(
         CafeYard.meditation.x,
         CafeBody.meditationMatTop - cushionHeight,
         CafeYard.meditation.z,
       ),
-      const CafePoint(.70, cushionHeight, .70),
-      const Color(0xffc5b79a),
-      segments: 36,
-      rings: 6,
-      target: CafeTarget.meditation,
-      surface: CafeSurface.cord,
-    );
+      const CafePoint(1.4, cushionHeight, 1.4),
+    )) {
+      _oval(
+        CafePoint(
+          CafeYard.meditation.x,
+          CafeBody.meditationMatTop - cushionHeight,
+          CafeYard.meditation.z,
+        ),
+        const CafePoint(.70, cushionHeight, .70),
+        const Color(0xffc5b79a),
+        segments: 36,
+        rings: 6,
+        target: CafeTarget.meditation,
+        surface: CafeSurface.cord,
+      );
+    }
+    _target = null;
     // Shoe bench and closed-tap rinse station sit off the earthen loop.
     _yardSeat(-3.0, -13.6, target: CafeTarget.barefoot, width: 1.55);
     _target = CafeTarget.barefoot;
     for (final x in [-3.25, -3.05]) {
-      _oval(
-        CafePoint(x, .10, -13.58),
-        const CafePoint(.075, .045, .16),
-        const Color(0xffa7815d),
-        segments: 10,
-        rings: 5,
+      if (!_model(
+        CafeModel.gardenSlipper,
+        CafePoint(x, .105, -13.58),
+        const CafePoint(.10, .064, .19),
+        turn: -.18,
+      )) {
+        _oval(
+          CafePoint(x, .10, -13.58),
+          const CafePoint(.075, .045, .16),
+          const Color(0xffa7815d),
+          segments: 10,
+          rings: 5,
+        );
+      }
+    }
+    if (!_model(
+      CafeModel.seatPad,
+      const CafePoint(-2.55, .4725, -13.6),
+      const CafePoint(.28, .035, .38),
+    )) {
+      box(
+        -2.55,
+        .49,
+        -13.6,
+        .28,
+        .035,
+        .38,
+        CafeWorld.cream,
+        surface: CafeSurface.cord,
       );
     }
-    box(
-      -2.55,
-      .49,
-      -13.6,
-      .28,
-      .035,
-      .38,
-      CafeWorld.cream,
-      surface: CafeSurface.cord,
-    );
     _target = null;
-    _turned(
-      -1.8,
-      -13.6,
-      [(0, .22), (.2, .28), (.32, .31), (.36, .28)],
-      const Color(0xffb8b09b),
-      sides: 20,
-    );
-    cylinder(-1.8, .36, -13.6, .23, .01, const Color(0xff746e60), sides: 24);
+    if (!_model(
+      CafeModel.rinseBasin,
+      const CafePoint(-1.80, .16, -13.60),
+      const CafePoint(.59, .20, .57),
+    )) {
+      _turned(
+        -1.8,
+        -13.6,
+        [(0, .22), (.2, .28), (.32, .31), (.36, .28)],
+        const Color(0xffb8b09b),
+        sides: 20,
+      );
+      cylinder(-1.8, .36, -13.6, .23, .01, const Color(0xff746e60), sides: 24);
+    }
     _rod(
       const CafePoint(-1.8, .36, -13.45),
       const CafePoint(-1.8, .90, -13.45),
@@ -1108,27 +1224,58 @@ extension _FrontYardGeometry on CafeWorld {
       CafeWorld.brass,
       sides: 8,
     );
+    _model(
+      CafeModel.washStand,
+      const CafePoint(-1.8, 0, -13.6),
+      const CafePoint(.54, .165, .53),
+    );
+    _model(
+      CafeModel.wateringCan,
+      const CafePoint(-1.61, 0, -13.91),
+      const CafePoint(.23, .31, .15),
+      turn: -.4,
+    );
     obstacles.add(const Rect.fromLTWH(-2.15, -13.95, .7, .7));
     _target = CafeTarget.trail;
-    _rod(
+    if (!_model(
+      CafeModel.trailSign,
       const CafePoint(-5.65, 0, -14.5),
-      const CafePoint(-5.65, .65, -14.5),
-      .04,
-      CafeWorld.dark,
-      sides: 8,
-    );
-    box(-5.65, .57, -14.5, .32, .22, .055, CafeWorld.oak, wood: true);
+      const CafePoint(.36, .70, .14),
+    )) {
+      _rod(
+        const CafePoint(-5.65, 0, -14.5),
+        const CafePoint(-5.65, .65, -14.5),
+        .04,
+        CafeWorld.dark,
+        sides: 8,
+      );
+      box(-5.65, .57, -14.5, .32, .22, .055, CafeWorld.oak, wood: true);
+    }
     _target = null;
     // A second shaded rest stop on the long side of the loop.
     _yardSeat(-11.5, -8.55, target: CafeTarget.trailRest, width: 1.9);
-    _roundedSlab(-10.2, -8.4, .65, .65, top: .65, thickness: .04, radius: .12);
-    _rod(
+    if (!_model(
+      CafeModel.sideTable,
       const CafePoint(-10.2, 0, -8.4),
-      const CafePoint(-10.2, .61, -8.4),
-      .05,
-      CafeWorld.dark,
-      sides: 10,
-    );
+      const CafePoint(.65, .65, .65),
+    )) {
+      _roundedSlab(
+        -10.2,
+        -8.4,
+        .65,
+        .65,
+        top: .65,
+        thickness: .04,
+        radius: .12,
+      );
+      _rod(
+        const CafePoint(-10.2, 0, -8.4),
+        const CafePoint(-10.2, .61, -8.4),
+        .05,
+        CafeWorld.dark,
+        sides: 10,
+      );
+    }
     obstacles.add(const Rect.fromLTWH(-10.55, -8.75, .7, .7));
   }
 }

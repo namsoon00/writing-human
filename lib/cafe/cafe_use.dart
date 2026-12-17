@@ -209,6 +209,7 @@ CafeFace _useFace(
   objectId: id ?? f.objectId,
   artIndex: f.artIndex,
   part: f.part,
+  modelMaterial: f.modelMaterial,
 );
 
 extension CafeUseGeometry on CafeWorld {
@@ -292,7 +293,7 @@ extension CafeUseGeometry on CafeWorld {
             use.kind == CafeUseKind.open ||
             use.kind == CafeUseKind.close);
     for (final f in facesForObject(use.id)) {
-      if (cup && f.part == null) {
+      if (cup && (f.part == null || f.part == 'vessel.saucer')) {
         yield f;
         continue;
       }
@@ -456,6 +457,7 @@ extension CafeUseGeometry on CafeWorld {
           garden: f.garden,
           grain: f.grain,
           part: f.part,
+          modelMaterial: f.modelMaterial,
           materialTint: f.materialTint,
           doubleSided: f.doubleSided,
           layer: f.layer,
@@ -473,20 +475,29 @@ extension CafeUseGeometry on CafeWorld {
   }) {
     final start = faces.length;
     final position = cafePourPoint(camera, target, p);
-    _turned(position.x, position.z, [
-      (position.y, .04),
-      (position.y + .03, .07),
-      (position.y + .15, .05),
-      (position.y + .18, .035),
-    ], CafeWorld.cream);
-    final spout = position + camera.right * .13 + const CafePoint(0, .08, 0);
-    _rod(position + const CafePoint(0, .09, 0), spout, .016, CafeWorld.cream);
-    _rod(
-      position - camera.right * .05 + const CafePoint(0, .14, 0),
-      position - camera.right * .09 + const CafePoint(0, .06, 0),
-      .008,
-      CafeWorld.brass,
+    final modeled = _model(
+      CafeModel.wateringCan,
+      position - const CafePoint(0, .02, 0),
+      const CafePoint(.27, .19, .13),
+      turn: math.atan2(camera.right.z, camera.right.x),
     );
+    final spout =
+        position + camera.right * .133 + CafePoint(0, modeled ? .130 : .08, 0);
+    if (!modeled) {
+      _turned(position.x, position.z, [
+        (position.y, .04),
+        (position.y + .03, .07),
+        (position.y + .15, .05),
+        (position.y + .18, .035),
+      ], CafeWorld.cream);
+      _rod(position + const CafePoint(0, .09, 0), spout, .016, CafeWorld.cream);
+      _rod(
+        position - camera.right * .05 + const CafePoint(0, .14, 0),
+        position - camera.right * .09 + const CafePoint(0, .06, 0),
+        .008,
+        CafeWorld.brass,
+      );
+    }
     if (p > .18 && p < .82) {
       _rod(spout, target, .0035, const Color(0xffb8c8c4), sides: 6);
     }

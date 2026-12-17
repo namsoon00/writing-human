@@ -24,6 +24,56 @@ enum CafeModel {
   cafeRoof,
   windowFrame,
   hydrangea,
+  openNotebook,
+  closedBook,
+  fountainPen,
+  pencil,
+  hexPen,
+  smoothPen,
+  gelPen,
+  lightPen,
+  teaCup,
+  infusionPot,
+  teapotLid,
+  saucer,
+  wasteBowl,
+  teaTray,
+  cardStand,
+  pictureFrame,
+  pendantShade,
+  wallSconce,
+  loungeChair,
+  sideTable,
+  gardenBench,
+  meditationMat,
+  shoeRack,
+  gardenLantern,
+  rinseBasin,
+  stoneTable,
+  pottedPlant,
+  greenTree,
+  blossomTree,
+  daisy,
+  reedClump,
+  mapleTree,
+  pebble,
+  goldfish,
+  lilyPad,
+  wateringCan,
+  gardenBell,
+  teaTin,
+  sourceCard,
+  floralSprig,
+  washStand,
+  seatPad,
+  leafDish,
+  gardenGate,
+  musicBox,
+  winterTree,
+  pineTree,
+  ornamentalGrass,
+  gardenSlipper,
+  trailSign,
 }
 
 /// The build-time Meshy conversion packs all static props into one atlas.
@@ -42,8 +92,8 @@ final class CafeModels {
   static Future<CafeModels> _load() async {
     try {
       const folder = 'assets/cafe_models';
-      final meshes = _decode(await rootBundle.load('$folder/geometry.bin'));
-      final data = await rootBundle.load('$folder/atlas.webp');
+      final meshes = _decode(await rootBundle.load('$folder/geometry-v2.bin'));
+      final data = await rootBundle.load('$folder/atlas-v2.webp');
       final codec = await instantiateImageCodec(
         data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
       );

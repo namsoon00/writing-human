@@ -28,6 +28,56 @@ ASSETS = {
     "cafe-roof": "cafeRoof",
     "window-frame": "windowFrame",
     "hydrangea": "hydrangea",
+    "open-notebook": "openNotebook",
+    "closed-book": "closedBook",
+    "fountain-pen": "fountainPen",
+    "pencil": "pencil",
+    "hex-pen": "hexPen",
+    "smooth-pen": "smoothPen",
+    "gel-pen": "gelPen",
+    "light-pen": "lightPen",
+    "tea-cup": "teaCup",
+    "infusion-pot": "infusionPot",
+    "teapot-lid": "teapotLid",
+    "saucer": "saucer",
+    "waste-bowl": "wasteBowl",
+    "tea-tray": "teaTray",
+    "card-stand": "cardStand",
+    "picture-frame": "pictureFrame",
+    "pendant-shade": "pendantShade",
+    "wall-sconce": "wallSconce",
+    "lounge-chair": "loungeChair",
+    "side-table": "sideTable",
+    "garden-bench": "gardenBench",
+    "meditation-mat": "meditationMat",
+    "shoe-rack": "shoeRack",
+    "garden-lantern": "gardenLantern",
+    "rinse-basin": "rinseBasin",
+    "stone-table": "stoneTable",
+    "potted-plant": "pottedPlant",
+    "green-tree": "greenTree",
+    "blossom-tree": "blossomTree",
+    "daisy": "daisy",
+    "reed-clump": "reedClump",
+    "maple-tree": "mapleTree",
+    "pebble": "pebble",
+    "goldfish": "goldfish",
+    "lily-pad": "lilyPad",
+    "watering-can": "wateringCan",
+    "garden-bell": "gardenBell",
+    "tea-tin": "teaTin",
+    "source-card": "sourceCard",
+    "floral-sprig": "floralSprig",
+    "wash-stand": "washStand",
+    "seat-pad": "seatPad",
+    "leaf-dish": "leafDish",
+    "garden-gate": "gardenGate",
+    "music-box": "musicBox",
+    "winter-tree": "winterTree",
+    "pine-tree": "pineTree",
+    "ornamental-grass": "ornamentalGrass",
+    "garden-slipper": "gardenSlipper",
+    "trail-sign": "trailSign",
 }
 DTYPES = {5123: "<u2", 5125: "<u4", 5126: "<f4"}
 COMPONENTS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3}
@@ -81,7 +131,37 @@ def load_model(path):
 
 
 def orient(name, p, n, indices):
-    if name in ("kettle", "teapot"):
+    if name == "pencil" or name.endswith("-pen"):
+        mean = p.mean(axis=0)
+        centered = p - mean
+        _, _, axes = np.linalg.svd(centered, full_matrices=False)
+        along = axes[0]
+        projected = centered @ along
+        radial = np.linalg.norm(centered - projected[:, None] * along[None, :], axis=1)
+        negative = radial[projected < np.quantile(projected, .12)]
+        positive = radial[projected > np.quantile(projected, .88)]
+        if negative.mean() > positive.mean():
+            along = -along
+        side = axes[1]
+        basis = np.vstack((side, along, np.cross(side, along)))
+        p[:] = centered @ basis.T
+        n[:] = n @ basis.T
+        if name == "hex-pen":
+            # Tuck the generated clip into the barrel without changing the nib.
+            radial = np.median(p[:, 0])
+            p[:, 0] = radial + np.clip(p[:, 0] - radial, -.065, .065)
+    if name in ("open-notebook", "goldfish", "garden-bench", "shoe-rack", "garden-gate") and np.ptp(p[:, 2]) > np.ptp(p[:, 0]):
+        for v in (p, n):
+            v[:, (0, 2)] = v[:, (2, 0)] * (-1, 1)
+    if name == "open-notebook":
+        # The live bookmark is chosen in Flutter. The reference has a built-in
+        # ribbon; trim its protrusion so it cannot appear as a second bookmark.
+        outside_binding = np.abs(p[:, 0]) > .20 * np.ptp(p[:, 0])
+        p[:, 2] = np.maximum(p[:, 2], p[outside_binding, 2].min())
+    if name in ("garden-slipper", "picture-frame", "wall-sconce", "source-card") and np.ptp(p[:, 2]) > np.ptp(p[:, 0]):
+        for v in (p, n):
+            v[:, (0, 2)] = v[:, (2, 0)] * (-1, 1)
+    if name in ("kettle", "teapot", "goldfish", "watering-can"):
         p[:, (0, 2)] *= -1
         n[:, (0, 2)] *= -1
     if name == "cafe-roof":
@@ -92,7 +172,7 @@ def orient(name, p, n, indices):
     if name == "window-frame" and np.ptp(p[:, 2]) > np.ptp(p[:, 0]):
         for v in (p, n):
             v[:, (0, 2)] = v[:, (2, 0)] * (-1, 1)
-    if name == "chair":
+    if name in ("chair", "lounge-chair"):
         # Seat angles in the room point away from the back (+Z).
         back = p[p[:, 1] > np.quantile(p[:, 1], .84), 2]
         if back.mean() < 0:
@@ -109,16 +189,53 @@ def orient(name, p, n, indices):
             n[:, (0, 2)] *= -1
 
 
+FOLIAGE_CUTOUTS = {
+    "blossom-tree", "daisy", "green-tree", "maple-tree", "pine-tree",
+    "winter-tree", "floral-sprig", "ornamental-grass", "hydrangea",
+}
+
+
+def strip_neutral_bake_background(image):
+    # The Meshy foliage atlas stores the empty parts of leaf cards as neutral
+    # gray RGB. Keep white petals, warm bark and colored foliage.
+    rgb = np.asarray(image).astype(np.float32)
+    chroma = np.ptp(rgb, axis=-1)
+    luminance = rgb.mean(axis=-1)
+    alpha = np.maximum((chroma - 7) / 15, (np.abs(luminance - 128) - 17) / 19)
+    image = image.convert("RGBA")
+    image.putalpha(Image.fromarray(np.rint(np.clip(alpha, 0, 1) * 255).astype(np.uint8)))
+    return image
+
+
+SIMPLIFIED_ASSETS = {"closed-book", "garden-lantern", "seat-pad", "path-stone", "pond-rock"}
+
+
 def pack(source, out):
-    tile = 256
-    column_count = 5
-    width = tile * column_count
-    height = tile * ((len(ASSETS) + column_count - 1) // column_count)
-    atlas = Image.new("RGB", (width, height), (128, 128, 128))
+    large = (
+        "table", "chair", "desk-lamp", "bookshelf", "sideboard",
+        "open-notebook", "closed-book", "lounge-chair", "garden-pavilion",
+        "garden-wall", "cafe-roof", "window-frame", "green-tree", "blossom-tree",
+        "maple-tree", "winter-tree", "pine-tree", "daisy",
+    )
+    size = 1536
+    atlas = Image.new("RGBA", (size, size), (128, 128, 128, 0))
     models = bytearray(b"CFM1")
     models.extend(struct.pack("<H", len(ASSETS)))
-    for slot, (name, key) in enumerate(ASSETS.items()):
-        path = source / (name + ".glb")
+    small_slot = 0
+    for name, key in ASSETS.items():
+        if name in large:
+            slot = large.index(name)
+            tile = 256
+            x, y = slot % 6 * tile, slot // 6 * tile
+        else:
+            tile = 128
+            x, y = small_slot % 12 * tile, 768 + small_slot // 12 * tile
+            small_slot += 1
+        if y + tile > size:
+            raise ValueError(f"{name}: enlarge the cafe material atlas")
+        # Use Meshy's simplified output for frequently repeated pieces.
+        variant = ".lod" if name in SIMPLIFIED_ASSETS else ""
+        path = source / f"{name}{variant}.glb"
         p, n, uv, indices, image = load_model(path)
         if len(indices) > 1000:
             raise ValueError(f"{path.name}: reduce geometry to at most 1,000 triangles")
@@ -127,11 +244,12 @@ def pack(source, out):
         p = (p - lo) / (hi - lo)
         p[:, (0, 2)] -= .5
         # UVs use glTF's top-left image origin, as does Flutter's image atlas.
-        x, y = slot % column_count * tile, slot // column_count * tile
-        size = tile - 2
-        image = image.resize((size, size), Image.Resampling.LANCZOS)
+        tile_inner = tile - 2
+        if name in FOLIAGE_CUTOUTS:
+            image = strip_neutral_bake_background(image)
+        image = image.resize((tile_inner, tile_inner), Image.Resampling.LANCZOS)
         atlas.paste(image, (x + 1, y + 1))
-        uv = (np.clip(uv, 0, 1) * (size - 1) + (x + 1.5, y + 1.5)) / (width, height)
+        uv = (np.clip(uv, 0, 1) * (tile_inner - 1) + (x + 1.5, y + 1.5)) / size
         key = key.encode("ascii")
         models.extend(struct.pack("<BHH", len(key), len(p), len(indices)))
         models.extend(key)
@@ -141,8 +259,8 @@ def pack(source, out):
         models.extend(indices.astype("<u2").tobytes())
         print(f"{name:16} {len(indices):4} triangles")
     out.mkdir(parents=True, exist_ok=True)
-    atlas.save(out / "atlas.webp", "WEBP", quality=86, method=5)
-    (out / "geometry.bin").write_bytes(models)
+    atlas.save(out / "atlas-v2.webp", "WEBP", quality=86, method=5)
+    (out / "geometry-v2.bin").write_bytes(models)
 
 
 if __name__ == "__main__":

@@ -88,6 +88,23 @@ extension _NaturalYard on CafeWorld {
   }
 
   void _yardNaturalDetails() {
+    for (final (index, p) in const [
+      CafePoint(-3.22, .003, -1.18),
+      CafePoint(-8.27, .003, -5.19),
+      CafePoint(4.11, .003, -9.0),
+      CafePoint(-11.92, .003, -9.34),
+      CafePoint(-15.5, .003, -12.7),
+    ].indexed) {
+      _model(
+        CafeModel.ornamentalGrass,
+        p,
+        const CafePoint(.37, .44, .32),
+        turn: index * 2.4,
+        tint: season.lawn,
+        doubleSided: true,
+      );
+    }
+
     final random = math.Random(281129);
     void tuft(CafePoint p) {
       if (!CafeYard.bounds.deflate(.4).contains(Offset(p.x, p.z)) ||

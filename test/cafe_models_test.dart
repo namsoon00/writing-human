@@ -1,9 +1,11 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:writing_human/cafe/cafe_atmosphere.dart';
 import 'package:writing_human/cafe/cafe_models.dart';
 import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_space.dart';
+import 'package:writing_human/cafe/cafe_tea.dart';
 import 'package:writing_human/cafe/cafe_view_controller.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/cafe/cafe_world.dart';
@@ -14,7 +16,7 @@ void main() {
     (tester) async {
       await tester.runAsync(() async {
         final models = await CafeModels.load();
-        expect(models.texture!.width, 1280);
+        expect(models.texture!.width, 1536);
         expect(models.meshes.keys, unorderedEquals(CafeModel.values));
         final view = CafeViewController(
           seat: CafeSeat.window,
@@ -71,16 +73,69 @@ void main() {
           yard.faces.any((face) => face.part == 'model.pathStone'),
           isTrue,
         );
+        // Locate each referenced atlas region without relying on the object
+        // part. Pens and other moving pieces keep the part used by the action.
+        int atlasCell(Offset uv) => uv.dy < 1 / 2
+            ? (uv.dy * 6).floor() * 6 + (uv.dx * 6).floor()
+            : 18 + ((uv.dy * 12).floor() - 6) * 12 + (uv.dx * 12).floor();
+
+        final visibleCells = <int>{};
+        void collect(Iterable<CafeFace> faces) {
+          visibleCells.addAll(
+            faces
+                .where((face) => face.modelMaterial)
+                .map((face) => atlasCell(face.textureCoordinates!.first)),
+          );
+        }
+
+        collect(room.faces);
+        collect(yard.faces);
+        collect(yard.animatedFaces(.2));
+        for (final season in CafeSeason.values) {
+          final seasonal = CafeWorld(
+            models: models,
+            season: season,
+            reducedDetail: true,
+            space: const CafeSpace(
+              poses: {'ritual.window.today': CafePose(z: .015)},
+            ),
+          );
+          collect(seasonal.faces);
+          collect(seasonal.linkedWorld.faces);
+        }
         for (final model in CafeModel.values) {
           expect(
-            [
-              ...room.faces,
-              ...yard.faces,
-            ].any((face) => face.part == 'model.${model.name}'),
-            isTrue,
+            visibleCells,
+            contains(atlasCell(models.meshes[model]!.uv.first)),
             reason: model.name,
           );
         }
+
+        final stationarySaucer = room
+            .facesForObject(CafeDeskTea.cupId)
+            .where((face) => face.part == 'vessel.saucer');
+        expect(stationarySaucer, isNotEmpty);
+        final lifted = room
+            .presentedObjectFaces(
+              initialCamera,
+              const CafeUseFrame(
+                CafeDeskTea.cupId,
+                CafeUseKind.sipDeskTea,
+                progress: .45,
+              ),
+            )
+            .toList();
+        expect(
+          lifted.where((face) => face.part == 'vessel.saucer'),
+          orderedEquals(stationarySaucer),
+        );
+        expect(
+          lifted.any((face) => face.modelMaterial && face.part == 'vessel'),
+          isTrue,
+        );
+        expect(lifted.any((face) => face.part == 'drink'), isTrue);
+
+        expect(room.faces.length, lessThan(35000));
         expect(yard.faces.length, lessThan(35000));
         expect(room.obstacles, original.obstacles);
         expect(room.validateLayout(), isNull);

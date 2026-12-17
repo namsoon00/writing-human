@@ -32,27 +32,33 @@ extension _CafeInterior on CafeWorld {
       const CafePoint(x, 0, z),
       () {
         obstacles.add(footprint);
-        _roundedSlab(
-          x,
-          z,
-          radius * 2,
-          radius * 2,
-          top: .436,
-          thickness: .040,
-          radius: .235,
-          topCellSize: .13,
-        );
-        for (final angle in [0.0, math.pi * 2 / 3, math.pi * 4 / 3]) {
-          final k = CafePoint(math.cos(angle), 0, math.sin(angle));
-          const pivot = CafePoint(x, 0, z);
-          _rod(
-            pivot + k * .19 + const CafePoint(0, .010, 0),
-            pivot + k * .12 + const CafePoint(0, .405, 0),
-            .025,
-            CafeWorld.oak,
-            surface: CafeSurface.oak,
-            sides: 7,
+        if (!_model(
+          CafeModel.sideTable,
+          const CafePoint(x, 0, z),
+          const CafePoint(.50, .436, .50),
+        )) {
+          _roundedSlab(
+            x,
+            z,
+            radius * 2,
+            radius * 2,
+            top: .436,
+            thickness: .040,
+            radius: .235,
+            topCellSize: .13,
           );
+          for (final angle in [0.0, math.pi * 2 / 3, math.pi * 4 / 3]) {
+            final k = CafePoint(math.cos(angle), 0, math.sin(angle));
+            const pivot = CafePoint(x, 0, z);
+            _rod(
+              pivot + k * .19 + const CafePoint(0, .010, 0),
+              pivot + k * .12 + const CafePoint(0, .405, 0),
+              .025,
+              CafeWorld.oak,
+              surface: CafeSurface.oak,
+              sides: 7,
+            );
+          }
         }
         shadow(x, z, .29, .29, strength: .11);
         _cupItem(
@@ -118,26 +124,37 @@ extension _CafeInterior on CafeWorld {
           );
         }
 
-        for (final dx in [-.28, .28]) {
-          for (final dz in [-.26, .27]) {
-            _rod(
-              origin + CafePoint(dx * 1.10, .015, dz * 1.08),
-              origin + CafePoint(dx, .24, dz),
-              .028,
-              wood,
-              surface: CafeSurface.oak,
-              sides: 8,
-            );
+        if (!_model(
+          CafeModel.loungeChair,
+          origin,
+          const CafePoint(.76, .82, .73),
+          tint: Color.lerp(const Color(0xffffffff), fabric, .37)!,
+          heightAt: (h) => h < .46
+              ? h / .46 * CafeBody.chairSeatHeight
+              : CafeBody.chairSeatHeight +
+                    (h - .46) / .54 * (.82 - CafeBody.chairSeatHeight),
+        )) {
+          for (final dx in [-.28, .28]) {
+            for (final dz in [-.26, .27]) {
+              _rod(
+                origin + CafePoint(dx * 1.10, .015, dz * 1.08),
+                origin + CafePoint(dx, .24, dz),
+                .028,
+                wood,
+                surface: CafeSurface.oak,
+                sides: 8,
+              );
+            }
           }
-        }
-        cushion(0, 0, .72, .69, .345, .14);
-        cushion(0, -.054, .58, .48, CafeBody.chairSeatHeight, .087);
-        cushion(0, .27, .69, .21, .82, .49);
-        for (final side in [-.302, .302]) {
-          cushion(side, .011, .168, .62, .55, .244);
-        }
-        for (final face in faces.skip(start)) {
-          if (face.surface == CafeSurface.cord) face.materialTint = fabric;
+          cushion(0, 0, .72, .69, .345, .14);
+          cushion(0, -.054, .58, .48, CafeBody.chairSeatHeight, .087);
+          cushion(0, .27, .69, .21, .82, .49);
+          for (final side in [-.302, .302]) {
+            cushion(side, .011, .168, .62, .55, .244);
+          }
+          for (final face in faces.skip(start)) {
+            if (face.surface == CafeSurface.cord) face.materialTint = fabric;
+          }
         }
         _rotateItemFaces(start, origin, yaw);
         final c = math.cos(yaw).abs(), s = math.sin(yaw).abs();
@@ -174,24 +191,31 @@ extension _CafeInterior on CafeWorld {
           : const Color(0xffbaaa8e);
       pendantLights.add(CafePoint(x, 2.13, z));
       pendantGains.add(gain * .53);
-      cylinder(x, 2.737, z, .011, .43, CafeWorld.dark, sides: 6);
-      cylinder(x, 2.923, z, .048, .032, CafeWorld.brass, sides: 10);
-      _turned(
-        x,
-        z,
-        [
-          (2.115, radius * .34),
-          (2.142, radius * .56),
-          (2.193, radius * .86),
-          (2.292, radius),
-          (2.386, radius * .90),
-          (2.477, radius * .62),
-          (2.515, radius * .24),
-        ],
-        finish,
-        sides: reducedDetail ? 12 : 20,
-        unlit: gain > 0,
-      );
+      if (!_model(
+        CafeModel.pendantShade,
+        CafePoint(x, 2.114, z),
+        CafePoint(radius * 2, .82, radius * 2),
+        tint: gain > 0 ? const Color(0xffffffff) : finish,
+      )) {
+        cylinder(x, 2.737, z, .011, .43, CafeWorld.dark, sides: 6);
+        cylinder(x, 2.923, z, .048, .032, CafeWorld.brass, sides: 10);
+        _turned(
+          x,
+          z,
+          [
+            (2.115, radius * .34),
+            (2.142, radius * .56),
+            (2.193, radius * .86),
+            (2.292, radius),
+            (2.386, radius * .90),
+            (2.477, radius * .62),
+            (2.515, radius * .24),
+          ],
+          finish,
+          sides: reducedDetail ? 12 : 20,
+          unlit: gain > 0,
+        );
+      }
       cylinder(
         x,
         2.117,
@@ -278,6 +302,17 @@ extension _CafeInterior on CafeWorld {
             ? .135 + .014 * (book % 3)
             : .23 + .026 * ((book + index * 2) % 4);
         final cloth = spineColors[(book + index * 2) % spineColors.length];
+        final thick = .085 + .008 * (book % 3);
+        if (_model(
+          CafeModel.closedBook,
+          CafePoint(x - thick / 2, y + .025 + height / 2, 3.59),
+          CafePoint(.217, thick, height),
+          axis: const CafePoint(1, 0, 0),
+          tint: _clothModelTint(cloth),
+          include: reducedDetail ? (_, n) => n.z < -.28 || n.y > .50 : null,
+        )) {
+          continue;
+        }
         final spineStart = faces.length;
         box(
           x,
@@ -294,19 +329,25 @@ extension _CafeInterior on CafeWorld {
         }
       }
       if (index == 1) {
-        _turned(
-          center,
-          3.65,
-          [
-            (y + .028, .068),
-            (y + .074, .090),
-            (y + .167, .086),
-            (y + .247, .045),
-            (y + .268, .045),
-          ],
-          const Color(0xffe2d0ad),
-          sides: reducedDetail ? 8 : 12,
-        );
+        if (!_model(
+          CafeModel.budVase,
+          CafePoint(center, y + .028, 3.65),
+          const CafePoint(.16, .24, .15),
+        )) {
+          _turned(
+            center,
+            3.65,
+            [
+              (y + .028, .068),
+              (y + .074, .090),
+              (y + .167, .086),
+              (y + .247, .045),
+              (y + .268, .045),
+            ],
+            const Color(0xffe2d0ad),
+            sides: reducedDetail ? 8 : 12,
+          );
+        }
       }
     }
     _target = null;
@@ -388,6 +429,7 @@ extension _CafeInterior on CafeWorld {
               signRow: face.signRow,
               objectId: face.objectId,
               part: face.part,
+              modelMaterial: face.modelMaterial,
               artIndex: face.artIndex,
               target: face.target,
               unlit: face.unlit,
@@ -514,42 +556,53 @@ extension _CafeInterior on CafeWorld {
         final mat = matStyle == 1
             ? const Color(0xfff2eee4)
             : const Color(0xffe7decc);
+        final importedFrame = _model(
+          CafeModel.pictureFrame,
+          CafePoint(x, y - h / 2, z + s * .018),
+          CafePoint(w, h, .030),
+          turn: front ? 0 : math.pi,
+          tint: Color.lerp(const Color(0xffffffff), woodColor, .26)!,
+          include: (p, _) =>
+              (p.x - x).abs() > w * .37 || (p.y - y).abs() > h * .37,
+        );
         for (var i = 0; i < 4; i++) {
           final j = (i + 1) % 4, grain = i.isEven ? CafeGrain.x : CafeGrain.y;
           // Mitred trapezoids meet exactly at each corner; side returns supply depth.
-          strip(
-            [
-              point(a[i], .034),
-              point(a[j], .034),
-              point(b[j], .034),
-              point(b[i], .034),
-            ],
-            woodColor,
-            wood: style != 2,
-            grain: grain,
-          );
-          strip(
-            [
-              point(a[i], -.008),
-              point(a[j], -.008),
-              point(a[j], .034),
-              point(a[i], .034),
-            ],
-            woodColor,
-            wood: style != 2,
-            grain: grain,
-          );
-          strip(
-            [
-              point(b[i], .034),
-              point(b[j], .034),
-              point(b[j], .023),
-              point(b[i], .023),
-            ],
-            woodColor,
-            wood: style != 2,
-            grain: grain,
-          );
+          if (!importedFrame) {
+            strip(
+              [
+                point(a[i], .034),
+                point(a[j], .034),
+                point(b[j], .034),
+                point(b[i], .034),
+              ],
+              woodColor,
+              wood: style != 2,
+              grain: grain,
+            );
+            strip(
+              [
+                point(a[i], -.008),
+                point(a[j], -.008),
+                point(a[j], .034),
+                point(a[i], .034),
+              ],
+              woodColor,
+              wood: style != 2,
+              grain: grain,
+            );
+            strip(
+              [
+                point(b[i], .034),
+                point(b[j], .034),
+                point(b[j], .023),
+                point(b[i], .023),
+              ],
+              woodColor,
+              wood: style != 2,
+              grain: grain,
+            );
+          }
           strip([
             point(b[i], .022),
             point(b[j], .022),
@@ -638,28 +691,36 @@ extension _CafeInterior on CafeWorld {
     wallLights.add(CafePoint(x, y + .19, z + (front ? .18 : -.18)));
     wallGains.add(gain);
     final s = front ? 1.0 : -1.0;
-    box(x, y, z, .09, .22, .04, CafeWorld.brass);
-    box(x, y - .03, z + s * .08, .025, .025, .16, CafeWorld.brass);
-    cylinder(
-      x,
-      y + .04,
-      z + s * .16,
-      .10,
-      .19,
-      CafeWorld.cream,
-      topRadius: .075,
-      sides: 16,
-    );
-    cylinder(
-      x,
-      y + .139,
-      z + s * .16,
-      .073,
-      .006,
-      gain == 0 ? const Color(0xffa79c81) : const Color(0xffffe1ab),
-      sides: 16,
-      unlit: gain != 0,
-    );
+    if (!_model(
+      CafeModel.wallSconce,
+      CafePoint(x, y - .105, z + s * .087),
+      const CafePoint(.21, .31, .22),
+      turn: front ? math.pi / 2 : -math.pi / 2,
+      tint: gain > 0 ? const Color(0xffffffff) : const Color(0xffb5aba0),
+    )) {
+      box(x, y, z, .09, .22, .04, CafeWorld.brass);
+      box(x, y - .03, z + s * .08, .025, .025, .16, CafeWorld.brass);
+      cylinder(
+        x,
+        y + .04,
+        z + s * .16,
+        .10,
+        .19,
+        CafeWorld.cream,
+        topRadius: .075,
+        sides: 16,
+      );
+      cylinder(
+        x,
+        y + .139,
+        z + s * .16,
+        .073,
+        .006,
+        gain == 0 ? const Color(0xffa79c81) : const Color(0xffffe1ab),
+        sides: 16,
+        unlit: gain != 0,
+      );
+    }
     // A feathered, wall-bound light pool drawn beneath solid fixtures.
     for (var band = gain == 0 ? 0 : 6; band > 0; band--) {
       final radius = band / 6;
@@ -700,7 +761,6 @@ extension _CafeInterior on CafeWorld {
   }) {
     final id = _buildingObject ?? '';
     final amount = space.amount(id, fallback: filled ? 3 : 0);
-    filled = amount > 0;
     final colorIndex = space.finish(id, fallback: space.mug);
     final saucer = [
       CafeWorld.cream,
@@ -716,6 +776,23 @@ extension _CafeInterior on CafeWorld {
       strength: .08,
       layer: 2,
     );
+    if (_model(
+      CafeModel.teaCup,
+      CafePoint(x + .017, bottom + .013, z),
+      CafePoint(radius * 2.68, .089, radius * 2),
+      tint: Color.lerp(const Color(0xffffffff), saucer, .64)!,
+      component: 'vessel',
+    )) {
+      _model(
+        CafeModel.saucer,
+        CafePoint(x, bottom, z),
+        CafePoint(radius * 2.8, .015, radius * 2.8),
+        tint: Color.lerp(const Color(0xffffffff), saucer, .55)!,
+        component: 'vessel.saucer',
+      );
+      _cupLiquid(x, bottom, z, radius, amount, id);
+      return;
+    }
     // Only the exposed annulus is opaque: a full cap under the cup can sort
     // across its foot and produce teeth in close painter-order views.
     cylinder(
@@ -750,19 +827,7 @@ extension _CafeInterior on CafeWorld {
       (bottom + .089, radius),
       (bottom + .102, radius),
     ], ceramic);
-    final drinkStart = faces.length;
-    cylinder(
-      x,
-      bottom + (filled ? .038 + amount * .061 / 3 : .034),
-      z,
-      radius * .87,
-      .004,
-      filled ? _teaColor(id) : const Color(0xffc6bba6),
-      sides: 28,
-    );
-    for (final f in faces.skip(drinkStart)) {
-      f.part = 'drink';
-    }
+    _cupLiquid(x, bottom, z, radius, amount, id);
     for (var i = 0; i < 28; i++) {
       final a = i * math.pi / 14, b = (i + 1) * math.pi / 14;
       CafePoint edge(double t, double r) =>
@@ -843,6 +908,29 @@ extension _CafeInterior on CafeWorld {
     }
     for (final f in faces.skip(vesselStart)) {
       f.part ??= 'vessel';
+    }
+  }
+
+  void _cupLiquid(
+    double x,
+    double bottom,
+    double z,
+    double radius,
+    int amount,
+    String id,
+  ) {
+    final start = faces.length;
+    cylinder(
+      x,
+      bottom + (amount > 0 ? .038 + amount * .061 / 3 : .034),
+      z,
+      radius * (amount == 0 ? .65 : .70 + amount * .048),
+      .004,
+      amount > 0 ? _teaColor(id) : const Color(0xffc6bba6),
+      sides: 24,
+    );
+    for (final face in faces.skip(start)) {
+      face.part = 'drink';
     }
   }
 

@@ -104,26 +104,32 @@ extension CafeStoneGarden on CafeWorld {
       CafeObjectKind.garden,
       _stackTable,
       () {
-        box(
-          _stackTable.x,
-          .205,
-          _stackTable.z,
-          .69,
-          .41,
-          .38,
-          stone,
-          surface: CafeSurface.fieldstone,
-        );
-        box(
-          _stackTable.x,
-          .448,
-          _stackTable.z,
-          .98,
-          .084,
-          .57,
-          cap,
-          surface: CafeSurface.fieldstone,
-        );
+        if (!_model(
+          CafeModel.stoneTable,
+          CafePoint(_stackTable.x, 0, _stackTable.z),
+          const CafePoint(.98, .49, .57),
+        )) {
+          box(
+            _stackTable.x,
+            .205,
+            _stackTable.z,
+            .69,
+            .41,
+            .38,
+            stone,
+            surface: CafeSurface.fieldstone,
+          );
+          box(
+            _stackTable.x,
+            .448,
+            _stackTable.z,
+            .98,
+            .084,
+            .57,
+            cap,
+            surface: CafeSurface.fieldstone,
+          );
+        }
         cylinder(
           _stackTable.x - .24,
           .49,
@@ -136,20 +142,28 @@ extension CafeStoneGarden on CafeWorld {
         for (var i = 0; i < _stoneRadii.length; i++) {
           final first = faces.length;
           final radii = _stoneRadii[i];
-          _oval(
-            i < stack ? _placedStone(i) : _looseStone(i),
-            radii,
-            const [
-              Color(0xff9b9180),
-              Color(0xffbbb1a4),
-              Color(0xff8d9286),
-              Color(0xffc7b299),
-            ][i],
-            yaw: .18 + i * 1.1,
-            segments: 12,
-            rings: 5,
-            surface: CafeSurface.fieldstone,
-          );
+          final center = i < stack ? _placedStone(i) : _looseStone(i);
+          if (!_model(
+            CafeModel.pebble,
+            center - CafePoint(0, radii.y, 0),
+            radii * 2,
+            turn: .18 + i * 1.1,
+          )) {
+            _oval(
+              i < stack ? _placedStone(i) : _looseStone(i),
+              radii,
+              const [
+                Color(0xff9b9180),
+                Color(0xffbbb1a4),
+                Color(0xff8d9286),
+                Color(0xffc7b299),
+              ][i],
+              yaw: .18 + i * 1.1,
+              segments: 12,
+              rings: 5,
+              surface: CafeSurface.fieldstone,
+            );
+          }
           for (var j = first; j < faces.length; j++) {
             faces[j].part = i == stack
                 ? 'stone.next'

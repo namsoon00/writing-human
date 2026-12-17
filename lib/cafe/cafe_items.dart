@@ -302,51 +302,61 @@ extension _IndividualCafeItems on CafeWorld {
       CafePoint(x, bottom + .010, side),
       () {
         final start = faces.length;
-        const board = .007;
-        for (final (edge, cover) in [
-          (bottom + board, true),
-          (top - board, false),
-          (top, true),
-        ]) {
-          _roundedSlab(
-            x,
-            side,
-            cover ? width : width - .011,
-            cover ? length : length - .012,
-            top: edge,
-            thickness: cover ? board : height - 2 * board,
-            radius: cover ? .009 : .006,
-            cornerSteps: reducedDetail ? 2 : 4,
-            topCellSize: .15,
-            color: cover ? color : const Color(0xffe9d8b6),
-            surface: cover ? CafeSurface.cord : CafeSurface.paper,
-          );
-        }
-        for (final sideSign in [-1, 1]) {
-          final paperEdge = side + sideSign * (length - .012) / 2;
-          for (final fraction in [.24, .45, .66, .81]) {
-            final y = bottom + board + fraction * (height - 2 * board);
-            quad(
-              CafePoint(x - width / 2 + .014, y, paperEdge),
-              CafePoint(x + width / 2 - .014, y, paperEdge),
-              CafePoint(x + width / 2 - .014, y + .0006, paperEdge),
-              CafePoint(x - width / 2 + .014, y + .0006, paperEdge),
-              const Color(0xffc7b79b),
-              doubleSided: true,
+        final modeled = _model(
+          CafeModel.closedBook,
+          CafePoint(x, bottom, side),
+          CafePoint(width, height, length),
+          tint: Color.lerp(const Color(0xffffffff), color, .34)!,
+        );
+        if (!modeled) {
+          const board = .007;
+          for (final (edge, cover) in [
+            (bottom + board, true),
+            (top - board, false),
+            (top, true),
+          ]) {
+            _roundedSlab(
+              x,
+              side,
+              cover ? width : width - .011,
+              cover ? length : length - .012,
+              top: edge,
+              thickness: cover ? board : height - 2 * board,
+              radius: cover ? .009 : .006,
+              cornerSteps: reducedDetail ? 2 : 4,
+              topCellSize: .15,
+              color: cover ? color : const Color(0xffe9d8b6),
+              surface: cover ? CafeSurface.cord : CafeSurface.paper,
             );
+          }
+          for (final sideSign in [-1, 1]) {
+            final paperEdge = side + sideSign * (length - .012) / 2;
+            for (final fraction in [.24, .45, .66, .81]) {
+              final y = bottom + board + fraction * (height - 2 * board);
+              quad(
+                CafePoint(x - width / 2 + .014, y, paperEdge),
+                CafePoint(x + width / 2 - .014, y, paperEdge),
+                CafePoint(x + width / 2 - .014, y + .0006, paperEdge),
+                CafePoint(x - width / 2 + .014, y + .0006, paperEdge),
+                const Color(0xffc7b79b),
+                doubleSided: true,
+              );
+            }
           }
         }
         final spineX = x + width / 2 - .003;
-        box(
-          spineX,
-          (bottom + top) / 2,
-          side,
-          .007,
-          height,
-          length - .004,
-          color,
-          surface: CafeSurface.cord,
-        );
+        if (!modeled) {
+          box(
+            spineX,
+            (bottom + top) / 2,
+            side,
+            .007,
+            height,
+            length - .004,
+            color,
+            surface: CafeSurface.cord,
+          );
+        }
         if (showSpineTitle) {
           for (final edge in [-1, 1]) {
             final band = side + edge * (length / 2 - .013);
@@ -454,7 +464,44 @@ extension _IndividualCafeItems on CafeWorld {
     );
   }
 
+  CafeModel _penModel(CafeDeskPen pen) => switch (pen) {
+    CafeDeskPen.fountain => CafeModel.fountainPen,
+    CafeDeskPen.pencil => CafeModel.pencil,
+    CafeDeskPen.ballpoint => CafeModel.hexPen,
+    CafeDeskPen.smooth => CafeModel.smoothPen,
+    CafeDeskPen.gel => CafeModel.gelPen,
+    CafeDeskPen.light => CafeModel.lightPen,
+  };
+
+  bool _modeledPen(
+    CafeDeskPen pen,
+    CafePoint tip,
+    CafePoint end,
+    double width,
+  ) => _model(
+    _penModel(pen),
+    tip,
+    CafePoint(width, (end - tip).length, width),
+    axis: end - tip,
+    component: switch (pen) {
+      CafeDeskPen.fountain => 'pen.nib',
+      CafeDeskPen.pencil => 'pen.pencil',
+      _ => 'pen.ballpoint',
+    },
+  );
+
+  bool _modeledPenOnDesk(CafeDeskPen pen, double x, double y, double z) {
+    final diameter = pen == CafeDeskPen.fountain ? .020 : .015;
+    return _modeledPen(
+      pen,
+      CafePoint(x + .124, y, z),
+      CafePoint(x - .118, y, z),
+      diameter,
+    );
+  }
+
   void _deskPenShape(CafeDeskPen pen, double x, double y, double z) {
+    if (_modeledPenOnDesk(pen, x, y, z)) return;
     switch (pen) {
       case CafeDeskPen.fountain:
         _fountainPen(x, y, z, display: true);
@@ -533,6 +580,7 @@ extension _IndividualCafeItems on CafeWorld {
               ? CafeWorld.brass
               : const Color(0xffa29a8b);
           void drawPen() {
+            if (_modeledPen(pen, foot, cap, radius * 2.16)) return;
             CafePoint p(double t) => CafePoint.lerp(foot, cap, t);
             final sides = reducedDetail || pen == CafeDeskPen.ballpoint
                 ? 6
@@ -599,6 +647,15 @@ extension _IndividualCafeItems on CafeWorld {
       CafePoint(x, y, z),
       () {
         final start = faces.length;
+        if (_modeledPenOnDesk(
+          fountain ? space.deskPen : CafeDeskPen.pencil,
+          x,
+          y,
+          z,
+        )) {
+          _rotateItemFaces(start, CafePoint(x, y, z), angle);
+          return;
+        }
         if (fountain) {
           switch (space.deskPen) {
             case CafeDeskPen.fountain:
@@ -819,12 +876,51 @@ extension _IndividualCafeItems on CafeWorld {
         }
         if (space.state(id)) {
           final heightAtSoil = height(.123);
+          final accent = space.accent(id);
+          final branch = switch (accent) {
+            1 => CafeModel.ornamentalGrass,
+            2 => CafeModel.reedClump,
+            _ => CafeModel.floralSprig,
+          };
+          final root = CafePoint(x, heightAtSoil, z);
+          if (_model(
+            branch,
+            root,
+            CafePoint(.16 * scale, (.24 + .024 * accent) * scale, .12 * scale),
+            turn: accent * 1.37,
+            tint: const [
+              Color(0xffffffff),
+              Color(0xffd7ab8e),
+              Color(0xffe4dcc5),
+            ][accent],
+            doubleSided: true,
+          )) {
+            if (branch == CafeModel.floralSprig) {
+              // Keep the fine stem visible from the mouth of the vase even
+              // when downsampling the flower card's narrow painted pixels.
+              final elbow = root + CafePoint(.009, .092, -.002) * scale;
+              _rod(
+                root,
+                elbow,
+                .0018 * scale,
+                const Color(0xff77724c),
+                sides: 5,
+              );
+              _rod(
+                elbow,
+                root + CafePoint(.029, .219, -.005) * scale,
+                .0012 * scale,
+                const Color(0xff898258),
+                sides: 5,
+              );
+            }
+            return;
+          }
           final leaves = const [
             (Color(0xff556b51), Color(0xff74866a)),
             (Color(0xff996c54), Color(0xffb38468)),
             (Color(0xffa4a078), Color(0xffc0b98c)),
           ][space.accent(id)];
-          final accent = space.accent(id);
           final stems = switch (accent) {
             1 => const [
               (.25, .095, .11, 4),

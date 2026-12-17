@@ -146,7 +146,7 @@ void main() {
       const reviewedWorkCounts = {
         'translated-novel-23022': 37,
         'world-i-am-a-cat': 24,
-        'shorts-novel-little-women': 9,
+        'shorts-novel-little-women': 11,
       };
       for (final work in excerpts) {
         final passages = worldShelfPassages(work);

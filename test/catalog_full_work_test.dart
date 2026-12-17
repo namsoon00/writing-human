@@ -224,6 +224,7 @@ void main() {
       final christmas = koreanChapters[2];
       final laurence = koreanChapters[3];
       final burdens = koreanChapters[4];
+      final neighborly = koreanChapters[5];
       final work = representativeWorldWorks.singleWhere(
         (item) => item.key == key,
       );
@@ -233,8 +234,9 @@ void main() {
       const dawn = 'assets/images/little-women-chapter-two-dawn.webp';
       const curtain = 'assets/images/little-women-chapter-three-curtain.webp';
       const winter = 'assets/images/little-women-chapter-four-winter-path.webp';
+      const window = 'assets/images/little-women-chapter-five-open-window.webp';
 
-      expect(korean.citation, contains('머리시와 1~4장을 영어 원문과 대조'));
+      expect(korean.citation, contains('머리시와 1~5장을 영어 원문과 대조'));
       expect(koreanChapters.first.paragraphs.single.split('\n'), hasLength(12));
       expect(koreanChapters, hasLength(48));
       expect(englishChapters, hasLength(47));
@@ -262,6 +264,13 @@ void main() {
       expect((await rootBundle.load(winter)).lengthInBytes, isPositive);
       expect(burdens.paragraphs[17], endsWith('바람에 날아가려는 모자를 붙잡았다.'));
       expect(burdens.paragraphs.last, endsWith('그 말을 마음에 새겼다.'));
+      expect(neighborly.paragraphs, hasLength(131));
+      expect(englishChapters[4].paragraphs, hasLength(135));
+      expect(neighborly.illustrations, {12: window});
+      expect(englishChapters[4].illustrations, {13: window});
+      expect((await rootBundle.load(window)).lengthInBytes, isPositive);
+      expect(neighborly.paragraphs[43], contains('떨리는 입술'));
+      expect(neighborly.paragraphs.last, endsWith('재미있겠다는 듯 말했다.'));
       expect(
         laurence.paragraphs[70],
         contains('Quel nom a cette jeune demoiselle'),
@@ -283,6 +292,8 @@ void main() {
         ('아무도 없는 복도', laurence.paragraphs.sublist(95, 97).join('\n\n'), 3),
         ('힘있고 뜻이 분명한 말', burdens.paragraphs[17], 4),
         ('모퉁이를 돌기 전에', burdens.paragraphs[14], 4),
+        ('창문 너머의 식탁', neighborly.paragraphs[43], 5),
+        ('우린 서로 이웃이잖아요', neighborly.paragraphs[47], 5),
       ]) {
         final excerpt = passages.singleWhere((item) => item.label == label);
         expect(
@@ -313,77 +324,40 @@ void main() {
         (title: work.title, scene: hatPassage.scene!),
       );
 
-      final bookmarks = _Bookmarks();
-      expect(korean.textRevisions.currentVersion, 5);
+      final revisions = korean.textRevisions;
+      expect(revisions.currentVersion, 6);
       expect(english.textRevisions.currentVersion, 1);
-      await bookmarks.save(korean.bookmarkKey, (
-        chapter: 1,
-        offset: 3807,
-        fontSize: 24,
-      ));
-      expect(
-        await bookmarks.loadPosition(korean.bookmarkKey, korean.textRevisions),
-        (
-          chapter: 1,
-          offset: first.paragraphs.take(34).join('\n\n').length + 2,
-          fontSize: 24,
-        ),
-      );
-      for (final version in [1, 2]) {
-        final older = _Bookmarks();
-        const CatalogBookmark saved = (chapter: 2, offset: 3602, fontSize: 24);
-        final oldKey = korean.textRevisions.positionKey(
-          korean.bookmarkKey,
-          version,
-        );
-        await older.save(oldKey, saved);
-        expect(
-          await older.loadPosition(korean.bookmarkKey, korean.textRevisions),
-          (
-            chapter: 2,
-            offset: christmas.paragraphs.take(29).join('\n\n').length + 2,
+      for (final (chapter, earlierOffset, precedingParagraphs) in [
+        (1, 3807, 34),
+        (2, 3602, 29),
+        (3, 7225, 76),
+        (4, 9645, 40),
+        (5, 6463, 56),
+      ]) {
+        final revisedOffset =
+            koreanChapters[chapter].paragraphs
+                .take(precedingParagraphs)
+                .join('\n\n')
+                .length +
+            2;
+        for (var version = 1; version <= chapter; version++) {
+          final bookmarks = _Bookmarks();
+          final CatalogBookmark saved = (
+            chapter: chapter,
+            offset: earlierOffset,
             fontSize: 24,
-          ),
-        );
-        expect(await older.load(oldKey), saved);
-      }
-      for (final version in [1, 2, 3]) {
-        final older = _Bookmarks();
-        const CatalogBookmark saved = (chapter: 3, offset: 7225, fontSize: 24);
-        final oldKey = korean.textRevisions.positionKey(
-          korean.bookmarkKey,
-          version,
-        );
-        await older.save(oldKey, saved);
-        expect(
-          await older.loadPosition(korean.bookmarkKey, korean.textRevisions),
-          (
-            chapter: 3,
-            offset: laurence.paragraphs.take(76).join('\n\n').length + 2,
+          );
+          final oldKey = revisions.positionKey(korean.bookmarkKey, version);
+          await bookmarks.save(oldKey, saved);
+          expect(await bookmarks.loadPosition(korean.bookmarkKey, revisions), (
+            chapter: chapter,
+            offset: revisedOffset,
             fontSize: 24,
-          ),
-        );
-        expect(await older.load(oldKey), saved);
+          ));
+          expect(await bookmarks.load(oldKey), saved);
+        }
       }
-      for (final version in [1, 2, 3, 4]) {
-        final older = _Bookmarks();
-        const CatalogBookmark saved = (chapter: 4, offset: 9645, fontSize: 24);
-        final oldKey = korean.textRevisions.positionKey(
-          korean.bookmarkKey,
-          version,
-        );
-        await older.save(oldKey, saved);
-        expect(
-          await older.loadPosition(korean.bookmarkKey, korean.textRevisions),
-          (
-            chapter: 4,
-            offset: burdens.paragraphs.take(40).join('\n\n').length + 2,
-            fontSize: 24,
-          ),
-        );
-        expect(await older.load(oldKey), saved);
-      }
-      expect(korean.textRevisions.migrateOffset(400, chapter: 5, from: 4), 400);
+      expect(revisions.migrateOffset(400, chapter: 6, from: 5), 400);
     },
   );
 

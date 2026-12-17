@@ -143,20 +143,13 @@ def verify_build(artifact, hashes):
         raise RuntimeError("The built app does not contain the reviewed assets")
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("edition", type=Path, help="Private, completed app edition ZIP")
-    parser.add_argument("output", type=Path, help="New private output directory")
-    parser.add_argument("targets", nargs="+", choices=sorted(BUILDS))
-    parser.add_argument("--verify-reader", action="store_true")
-    args = parser.parse_args()
-    edition, output = args.edition.resolve(), args.output.resolve()
+def build_edition(edition, output, targets, revision, verify_reader=False):
+    edition, output = edition.resolve(), output.resolve()
     if output == ROOT or ROOT in output.parents or output.exists():
-        parser.error("Choose a new private output directory outside this source checkout")
+        raise ValueError("Choose a new private output directory outside this source checkout")
     if shutil.disk_usage(ROOT).free < 10 * 1024**3:
-        parser.error("Free at least 10 GiB before building an app")
+        raise ValueError("Free at least 10 GiB before building an app")
 
-    revision = run("git", "rev-parse", "HEAD", capture=True).strip()
     output.mkdir(parents=True, mode=0o700)
     with tempfile.TemporaryDirectory(prefix="writing-human-demian-") as temp:
         scratch = Path(temp)
@@ -168,17 +161,17 @@ def main():
         run("tar", "-xf", str(archive), "-C", str(checkout))
         archive.unlink()
         hashes = stage_edition(edition, checkout)
-        if any(target.startswith("ios-") for target in args.targets):
+        if any(target.startswith("ios-") for target in targets):
             prepare_ios(checkout, revision)
         else:
             prepare_native_hook(checkout)
-        if args.verify_reader:
+        if verify_reader:
             run(
                 "flutter", "test", DEFINE, "test/bookshelf_test.dart",
                 "--plain-name", "The private Demian bundle opens the complete Korean edition",
                 cwd=checkout,
             )
-        for target in dict.fromkeys(args.targets):
+        for target in dict.fromkeys(targets):
             flags, relative = BUILDS[target]
             run("flutter", "build", *flags, DEFINE, cwd=checkout)
             artifact = checkout / "build" / relative
@@ -200,6 +193,20 @@ def main():
                 "bundledAssetSha256": hashes,
             }, indent=2) + "\n")
             print(destination, flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("edition", type=Path, help="Private, completed app edition ZIP")
+    parser.add_argument("output", type=Path, help="New private output directory")
+    parser.add_argument("targets", nargs="+", choices=sorted(BUILDS))
+    parser.add_argument("--verify-reader", action="store_true")
+    args = parser.parse_args()
+    revision = run("git", "rev-parse", "HEAD", capture=True).strip()
+    try:
+        build_edition(args.edition, args.output, args.targets, revision, args.verify_reader)
+    except ValueError as error:
+        parser.error(str(error))
 
 
 if __name__ == "__main__":

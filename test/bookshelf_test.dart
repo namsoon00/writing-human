@@ -762,6 +762,27 @@ void main() {
       find.byKey(const ValueKey('works-order-wikisource-1508')),
       findsOneWidget,
     );
+
+    final list = find.descendant(
+      of: find.byType(ReorderableListView),
+      matching: find.byType(Scrollable),
+    );
+    final distant = find.byKey(const ValueKey('works-order-world-don-quixote'));
+    await tester.scrollUntilVisible(distant, 360, scrollable: list);
+    await tester.pumpAndSettle();
+    await tester.tap(distant);
+    await tester.pumpAndSettle();
+    final position = tester.state<ScrollableState>(list).position;
+    final before = position.pixels;
+    expect(before, greaterThan(500));
+    await tester.tap(find.text('맨 앞으로'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 275));
+    expect(position.pixels, inExclusiveRange(0, before));
+    await tester.pumpAndSettle();
+    expect(position.pixels, 0);
+    expect(distant.hitTestable(), findsOneWidget);
+    expect(store.data.worksShelfOrder.first, 'wikisource-1508');
   });
 
   testWidgets('Works move between shelves and undo expires', (tester) async {
@@ -1359,7 +1380,7 @@ void main() {
         extent: 3,
       );
       final store = MemoryStore()
-        ..data = const Library(
+        ..data = Library(
           books: [
             Book(
               id: 'a',
@@ -1382,10 +1403,24 @@ void main() {
               title: '아래쪽 책',
               shelfPlacement: (row: 6, order: 0, display: ShelfDisplay.cover),
             ),
+            for (final row in [3, 4, 5, 7, 8, 9, 10, 11, 12])
+              Book(
+                id: 'shelf-$row',
+                title: '선반 $row',
+                shelfPlacement: (
+                  row: row,
+                  order: 0,
+                  display: ShelfDisplay.cover,
+                ),
+              ),
             Book(
               id: 'f',
               title: '마지막 선반',
-              shelfPlacement: (row: 7, order: 0, display: ShelfDisplay.cover),
+              shelfPlacement: const (
+                row: 13,
+                order: 0,
+                display: ShelfDisplay.cover,
+              ),
             ),
           ],
           records: [WritingRecord(id: 'r', bookId: 'a', title: '필사')],
@@ -1426,7 +1461,8 @@ void main() {
       await attempted.moveTo(
         Offset(shelfViewport.center.dx, shelfViewport.bottom - 3),
       );
-      await tester.pump(const Duration(milliseconds: 650));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
       expect(scrollPosition.pixels, greaterThan(0));
       await attempted.cancel();
       await tester.pumpAndSettle();
@@ -1455,6 +1491,40 @@ void main() {
       await tester.pumpAndSettle();
       expect(placement('b'), source);
       expect(placement('d')!.order, 1);
+
+      await tester.scrollUntilVisible(cover('f'), 400, scrollable: scroll);
+      await tester.pumpAndSettle();
+      final dragFromBottom = await tester.startGesture(
+        tester.getCenter(cover('f')),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      await dragFromBottom.moveTo(
+        Offset(shelfViewport.center.dx, shelfViewport.top + 8),
+      );
+      await tester.pump();
+      final bottomOffset = scrollPosition.pixels;
+      expect(bottomOffset, greaterThan(shelfViewport.height));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(
+        scrollPosition.pixels,
+        inExclusiveRange(bottomOffset - 20, bottomOffset),
+      );
+      for (var frame = 0; frame < 240 && scrollPosition.pixels > 0; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(scrollPosition.pixels, 0);
+      expect(placement('f')!.row, 13);
+      final first = tester.getRect(cover('a').hitTestable().last);
+      await dragFromBottom.moveTo(Offset(first.left + 8, first.center.dy));
+      await tester.pump();
+      expect(marker, findsOneWidget);
+      await dragFromBottom.up();
+      await tester.pumpAndSettle();
+      expect(placement('f'), (row: 1, order: 0, display: ShelfDisplay.cover));
+      await tester.tap(find.text('되돌리기'));
+      await tester.pumpAndSettle();
+      expect(placement('f')!.row, 13);
+      expect(store.data.activePage!.toJson(), page.toJson());
 
       await tester.tap(find.byTooltip('책장 정리'));
       await tester.pumpAndSettle();

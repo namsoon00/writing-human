@@ -89,6 +89,13 @@ iPhone 도구는 같은 커밋의 유효한 서명본이나 전용 작업 폴더
 공개 웹과 비교하는 검수 결과에는 위 도구가 확인한 커밋과 시험한 기기를 남긴다.
 스토어에 올릴 Android 앱은 배포용 AAB로 별도 준비한다.
 
+《데미안》 한국어 완역이 필요한 국내 검수용 iOS 앱은 같은 도구에 비공개 판본 ZIP과
+새 출력 폴더를 지정한다. `--simulator`와 `--device`도 같이 쓸 수 있다.
+
+```sh
+python3 tool/build_published_ios.py --demian-edition <private-edition.zip> --private-output <private-directory>
+```
+
 ## 검사
 
 ```sh

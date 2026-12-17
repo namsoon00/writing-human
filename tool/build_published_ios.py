@@ -315,12 +315,28 @@ def main():
     parser.add_argument("--show-source", action="store_true")
     parser.add_argument("--simulator", action="store_true", help="Build for an iOS simulator")
     parser.add_argument("--device", help="Install and launch on this iPhone or simulator")
+    parser.add_argument("--demian-edition", type=Path, help="Private Korean Demian edition ZIP")
+    parser.add_argument("--private-output", type=Path, help="New private folder for the edition build")
+    parser.add_argument("--verify-reader", action="store_true", help="Test the bundled Korean edition")
     args = parser.parse_args()
+    if bool(args.demian_edition) != bool(args.private_output):
+        parser.error("--demian-edition and --private-output must be supplied together")
+    if args.verify_reader and not args.demian_edition:
+        parser.error("--verify-reader requires --demian-edition")
     commit = published_commit()
     print(f"Public Pages source: {commit}", flush=True)
     if args.show_source:
         return
-    app = simulator_app(commit) if args.simulator else iphone_app(commit)
+    if args.demian_edition:
+        from build_korean_demian import build_edition
+
+        fetch_release(commit)
+        target = "ios-simulator" if args.simulator else "ios-device"
+        build_edition(args.demian_edition, args.private_output, [target], commit, args.verify_reader)
+        app = args.private_output.resolve() / target / "Runner.app"
+        require_bundle_revision(app, commit)
+    else:
+        app = simulator_app(commit) if args.simulator else iphone_app(commit)
     require_current_release(commit)
     print(f"iOS build: {app}", flush=True)
     if args.device:

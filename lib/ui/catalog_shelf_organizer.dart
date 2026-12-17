@@ -32,6 +32,7 @@ class _CatalogShelfOrganizer extends StatefulWidget {
 
 class _CatalogShelfOrganizerState extends State<_CatalogShelfOrganizer> {
   late final _entries = [...widget.entries];
+  final _scroll = ScrollController();
   String? _selected;
   bool _saving = false, _failed = false;
 
@@ -42,6 +43,27 @@ class _CatalogShelfOrganizerState extends State<_CatalogShelfOrganizer> {
       _selected = entry.key;
       _failed = false;
     });
+  }
+
+  Future<void> _moveToFront(int from) async {
+    _move(from, 0);
+    if (!_scroll.hasClients) return;
+    final start = _scroll.position.minScrollExtent;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _scroll.jumpTo(start);
+      return;
+    }
+    await _scroll.animateTo(
+      start,
+      duration: const Duration(milliseconds: 550),
+      curve: Curves.easeInOutCubic,
+    );
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
   }
 
   Future<void> _save() async {
@@ -85,12 +107,13 @@ class _CatalogShelfOrganizerState extends State<_CatalogShelfOrganizer> {
                 trailing: TextButton(
                   onPressed: _saving || selectedIndex == 0
                       ? null
-                      : () => _move(selectedIndex, 0),
+                      : () => _moveToFront(selectedIndex),
                   child: const Text('맨 앞으로'),
                 ),
               ),
             Expanded(
               child: ReorderableListView.builder(
+                scrollController: _scroll,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 buildDefaultDragHandles: false,
                 itemCount: _entries.length,

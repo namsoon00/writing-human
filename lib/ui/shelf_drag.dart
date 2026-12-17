@@ -1,7 +1,7 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 /// One hold, insertion guide and edge-scroll behavior for both bookshelves.
 mixin ShelfDragInteraction<W extends StatefulWidget> on State<W> {
@@ -11,7 +11,8 @@ mixin ShelfDragInteraction<W extends StatefulWidget> on State<W> {
   List<List<String>> shelfDragRows = const [];
   _ShelfDrag? _drag;
   ShelfDrop? _preview;
-  Timer? _edgeScroll;
+  late final Ticker _edgeScroll = Ticker(_scrollWhileHolding);
+  Duration _lastScrollFrame = Duration.zero;
 
   ScrollController get shelfDragScroll;
   bool get shelfPlacementEnabled;
@@ -54,6 +55,7 @@ mixin ShelfDragInteraction<W extends StatefulWidget> on State<W> {
   @override
   void dispose() {
     clearShelfDrag();
+    _edgeScroll.dispose();
     super.dispose();
   }
 
@@ -131,31 +133,54 @@ mixin ShelfDragInteraction<W extends StatefulWidget> on State<W> {
     drag.pointer = global;
     if ((global - drag.start).distance >= 10) drag.moved = true;
     setState(() => _preview = drag.moved ? shelfDropAt(global, id) : null);
-    _edgeScroll ??= Timer.periodic(
-      const Duration(milliseconds: 34),
-      (_) => _scrollWhileHolding(),
-    );
+    if (drag.moved && _edgeSpeed(global) != 0) {
+      if (!_edgeScroll.isActive) _edgeScroll.start();
+    } else {
+      _stopEdgeScroll();
+    }
   }
 
-  void _scrollWhileHolding() {
-    final drag = _drag;
+  double _edgeSpeed(Offset global) {
     final stage = shelfDragStage.currentContext?.findRenderObject();
-    if (drag == null ||
-        !drag.moved ||
-        stage is! RenderBox ||
-        !shelfDragScroll.hasClients) {
+    if (stage is! RenderBox || !stage.hasSize) return 0;
+    final point = stage.globalToLocal(global);
+    const overhang = 24.0;
+    final height = stage.size.height;
+    if (point.dx < 0 ||
+        point.dx >= stage.size.width ||
+        point.dy < -overhang ||
+        point.dy > height + overhang) {
+      return 0;
+    }
+    final edge = (height * .16).clamp(56.0, 104.0);
+    final penetration = point.dy < edge
+        ? -(edge - point.dy)
+        : math.max(0.0, point.dy - (height - edge));
+    final fraction = (penetration / edge).clamp(-1.0, 1.0);
+    return fraction * (350 + 530 * fraction.abs());
+  }
+
+  void _scrollWhileHolding(Duration elapsed) {
+    final drag = _drag;
+    if (drag == null || !shelfDragScroll.hasClients) {
+      _stopEdgeScroll();
       return;
     }
-    final point = _onShelf(drag.pointer);
-    if (point == null) return;
-    final dy = point.dy;
-    const edge = 46.0;
-    final delta = dy < edge
-        ? -(edge - dy)
-        : math.max(0.0, dy - (stage.size.height - edge));
-    if (delta == 0) return;
+    final seconds = math.min(
+      (elapsed - _lastScrollFrame).inMicroseconds /
+          Duration.microsecondsPerSecond,
+      1 / 30,
+    );
+    _lastScrollFrame = elapsed;
+    final speed = _edgeSpeed(drag.pointer);
     final position = shelfDragScroll.position;
-    final target = (position.pixels + delta * .24).clamp(
+    if (speed == 0 ||
+        (speed < 0 && position.pixels <= position.minScrollExtent) ||
+        (speed > 0 && position.pixels >= position.maxScrollExtent)) {
+      _stopEdgeScroll();
+      return;
+    }
+    final target = (position.pixels + speed * seconds).clamp(
       position.minScrollExtent,
       position.maxScrollExtent,
     );
@@ -163,14 +188,19 @@ mixin ShelfDragInteraction<W extends StatefulWidget> on State<W> {
     shelfDragScroll.jumpTo(target);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _drag == drag) {
-        setState(() => _preview = shelfDropAt(drag.pointer, drag.id));
+        final preview = shelfDropAt(drag.pointer, drag.id);
+        if (preview != _preview) setState(() => _preview = preview);
       }
     });
   }
 
+  void _stopEdgeScroll() {
+    _edgeScroll.stop();
+    _lastScrollFrame = Duration.zero;
+  }
+
   void clearShelfDrag() {
-    _edgeScroll?.cancel();
-    _edgeScroll = null;
+    _stopEdgeScroll();
     _drag = null;
     _preview = null;
   }
@@ -194,8 +224,9 @@ mixin ShelfDragInteraction<W extends StatefulWidget> on State<W> {
         : drag.origin;
     // Keep the lower part of the insertion marker visible below the hand.
     final lift = drag.moved ? drag.bounds.bottom - drag.origin.dy + 12 : 9.0;
+    final rect = drag.bounds.shift(point - drag.origin - Offset(0, lift));
     return Positioned.fromRect(
-      rect: drag.bounds.shift(point - drag.origin - Offset(0, lift)),
+      rect: rect.shift(Offset(0, math.max(0, 4 - rect.top))),
       child: IgnorePointer(
         child: ExcludeSemantics(
           child: Material(
@@ -210,6 +241,7 @@ mixin ShelfDragInteraction<W extends StatefulWidget> on State<W> {
   }
 
   List<Widget> get shelfDragLayers => [
+    if (_drag case final drag?) _heldBook(drag),
     if (_preview case final preview?)
       Positioned.fromRect(
         rect: preview.marker,
@@ -226,7 +258,6 @@ mixin ShelfDragInteraction<W extends StatefulWidget> on State<W> {
           ),
         ),
       ),
-    if (_drag case final drag?) _heldBook(drag),
   ];
 }
 

@@ -723,22 +723,14 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                 ),
               FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.format_list_bulleted, size: 15),
-                    const SizedBox(width: 4),
-                    Text(
-                      '${index + 1} / $total쪽',
-                      key: const ValueKey('full-work-page-number'),
-                      semanticsLabel:
-                          '목차 열기. $chapter, ${index + 1}쪽, 모두 $total쪽',
-                      style: const TextStyle(
-                        decoration: TextDecoration.underline,
-                        fontSize: 14,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  '${index + 1} / $total쪽',
+                  key: const ValueKey('full-work-page-number'),
+                  semanticsLabel: '목차 열기. $chapter, ${index + 1}쪽, 모두 $total쪽',
+                  style: const TextStyle(
+                    decoration: TextDecoration.underline,
+                    fontSize: 14,
+                  ),
                 ),
               ),
             ],

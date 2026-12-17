@@ -135,6 +135,21 @@
   390×844·320×640에서 한국어판 11장의 삽화, 새로고침 뒤 책갈피와 마지막
   문단을 확인했다. 390×844에서 새 필사 구절 두 편을 통해 양쪽 판본의
   11장을 열고 일본어판 삽화도 확인했다.
+- [GitHub Pages 검사와 배포](https://github.com/namsoon00/writing-human/actions/runs/49950477518)가 성공했다.
+  교정본을 포함한 배포 커밋은 `4166fd79`이다. 같은 커밋으로
+  다시 빌드한 앱 실행 파일 `09e968a36ec1f7fc`, 한국어 본문
+  `80d02cc9075f9145`, 삽화 `97befa574175d185`가 공개 파일과
+  일치했다. 일본어판도 로컬 파일과 일치했다.
+- 공개 Chrome 390×844·320×640에서 목차, 한국어판 삽화, 구판 책갈피
+  복원, 다음 쪽, 새로고침과 마지막 문단을 확인했다. 390×844 첫 검사에서
+  새 쪽이 보이기 전에 본문을 읽었으므로, 화면과 저장 위치가 함께 바뀔
+  때까지 기다려 다시 검사했다. 새 필사 구절 두 편은 양쪽 판본의 11장을
+  열었고 일본어판 바둑 삽화도 확인했다.
+- 화면 기록 · [한국어판 삽화](../output/i-am-a-cat-chapter-11-20261217/public-390/02a-go-illustration.png) ·
+  [일본어판 삽화](../output/i-am-a-cat-chapter-11-20261217/public-palace/04a-japanese-go-illustration.png) ·
+  [320px 책갈피 복원](../output/i-am-a-cat-chapter-11-20261217/public-320/04-earlier-bookmark-restored.png) ·
+  [마지막 문단](../output/i-am-a-cat-chapter-11-20261217/public-390/06-last-paragraph.png) ·
+  [필사 구절](../output/i-am-a-cat-chapter-11-20261217/public-sound/02-reviewed-passage.png)
 - iOS·Android 실기기와 독립 번역 감수는 이번 검수 범위에 포함되지 않았다.
 
 ## 2026-12-17 · 《나는 고양이로소이다》 10장 교정본과 아침 삽화

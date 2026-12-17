@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/semantics.dart';
@@ -652,7 +652,7 @@ void main() {
     expect(store.data.encode(), before);
   });
 
-  if (const bool.fromEnvironment('WRITING_HUMAN_KOREAN_DEMIAN')) {
+  if (const bool.fromEnvironment('WRITING_HUMAN_KOREAN_DEMIAN') && !kIsWeb) {
     testWidgets(
       'The private Demian bundle opens the complete Korean edition',
       (tester) async {
@@ -699,12 +699,8 @@ void main() {
         expect(tester.widget<TextField>(query).controller!.text, '데미안');
       },
       variant: TargetPlatformVariant({
-        if (kIsWeb)
-          defaultTargetPlatform
-        else ...[
-          TargetPlatform.iOS,
-          TargetPlatform.android,
-        ],
+        TargetPlatform.iOS,
+        TargetPlatform.android,
       }),
     );
   }

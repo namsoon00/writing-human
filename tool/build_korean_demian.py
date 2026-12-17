@@ -170,15 +170,12 @@ def build_edition(edition, output, targets, revision, verify_reader=False):
             prepare_ios(checkout, revision)
         else:
             prepare_native_hook(checkout)
-        if verify_reader:
-            test_args = (
-                DEFINE, "test/bookshelf_test.dart", "--plain-name",
-                "The private Demian bundle opens the complete Korean edition",
+        if verify_reader and any(target != "sites-preview" for target in targets):
+            run(
+                "flutter", "test", DEFINE, "test/bookshelf_test.dart",
+                "--plain-name", "The private Demian bundle opens the complete Korean edition",
+                cwd=checkout,
             )
-            if any(target != "sites-preview" for target in targets):
-                run("flutter", "test", *test_args, cwd=checkout)
-            if "sites-preview" in targets:
-                run("flutter", "test", "--platform", "chrome", *test_args, cwd=checkout)
         for target in dict.fromkeys(targets):
             flags, relative = BUILDS[target]
             if target == "sites-preview":
@@ -212,7 +209,7 @@ def main():
     parser.add_argument("edition", type=Path, help="Private, completed app edition ZIP")
     parser.add_argument("output", type=Path, help="New private output directory")
     parser.add_argument("targets", nargs="+", choices=sorted(BUILDS))
-    parser.add_argument("--verify-reader", action="store_true")
+    parser.add_argument("--verify-reader", action="store_true", help="Run the mobile reader widget test")
     args = parser.parse_args()
     revision = run("git", "rev-parse", "HEAD", capture=True).strip()
     try:

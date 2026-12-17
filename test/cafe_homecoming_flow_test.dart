@@ -1925,7 +1925,12 @@ void main() {
         isTrue,
       );
 
-      await touchObject('desk.window.sourceBook');
+      expect(deskView.world.objects[CafeWorld.sourceBookId], isNull);
+      expect(deskView.world.objects[CafeWorld.dailyBookId], isNotNull);
+      await tester.tap(find.byTooltip('책상 메뉴'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('작품 검색'));
+      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('cafe-reading-shelf')), findsOneWidget);
       expect(find.byType(CafeScene), findsOneWidget);
       expect(find.text('웹 검색'), findsNothing);

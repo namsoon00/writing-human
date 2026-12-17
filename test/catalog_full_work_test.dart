@@ -212,6 +212,82 @@ void main() {
     expect(CatalogFullWork.world('world-the-little-prince'), isNull);
   });
 
+  test(
+    'Little Women keeps the opening scene and old reading positions',
+    () async {
+      const key = 'shorts-novel-little-women';
+      final korean = CatalogFullWork.translation(key)!;
+      final english = CatalogFullWork.original(key)!;
+      final koreanChapters = await korean.load();
+      final englishChapters = await english.load();
+      final first = koreanChapters[1];
+      final work = representativeWorldWorks.singleWhere(
+        (item) => item.key == key,
+      );
+      final passages = worldShelfPassages(work);
+      const hearth = 'assets/images/little-women-chapter-one-hearth.webp';
+
+      expect(korean.citation, contains('머리시와 1장을 영어 원문과 대조'));
+      expect(koreanChapters.first.paragraphs.single.split('\n'), hasLength(12));
+      expect(koreanChapters, hasLength(48));
+      expect(englishChapters, hasLength(47));
+      expect(first.paragraphs, hasLength(99));
+      expect(englishChapters.first.paragraphs, hasLength(94));
+      expect(first.illustrations, {5: hearth});
+      expect(englishChapters.first.illustrations, {4: hearth});
+      expect((await rootBundle.load(hearth)).lengthInBytes, isPositive);
+      expect(
+        koreanChapters[44].illustrations.values,
+        contains('assets/images/shorts-scene-little-women.webp'),
+      );
+      expect(first.paragraphs[17], contains('어후력'));
+      expect(first.paragraphs.last, endsWith('그 익숙한 자장가를 여전히 좋아했다.'));
+
+      for (final (label, sourceText) in [
+        ('선물이 없는 크리스마스', first.paragraphs.take(4).join('\n\n')),
+        ('우리 앞에 놓인 길', first.paragraphs[87]),
+      ]) {
+        final excerpt = passages.singleWhere((item) => item.label == label);
+        expect(
+          sourceText,
+          startsWith(excerpt.text.replaceFirst(RegExp(r'”$'), '')),
+        );
+        final opening = (
+          citation: shelfPassageCitation(work.citation, excerpt),
+          text: excerpt.text,
+        );
+        expect(catalogOpeningChapter(korean, koreanChapters, opening), 1);
+        expect(catalogOpeningChapter(english, englishChapters, opening), 0);
+      }
+
+      final bookmarks = _Bookmarks();
+      expect(korean.textRevisions.currentVersion, 2);
+      expect(english.textRevisions.currentVersion, 1);
+      await bookmarks.save(korean.bookmarkKey, (
+        chapter: 1,
+        offset: 3807,
+        fontSize: 24,
+      ));
+      expect(
+        await bookmarks.loadPosition(korean.bookmarkKey, korean.textRevisions),
+        (
+          chapter: 1,
+          offset: first.paragraphs.take(34).join('\n\n').length + 2,
+          fontSize: 24,
+        ),
+      );
+      await bookmarks.save(korean.bookmarkKey, (
+        chapter: 2,
+        offset: 400,
+        fontSize: 24,
+      ));
+      expect(
+        await bookmarks.loadPosition(korean.bookmarkKey, korean.textRevisions),
+        (chapter: 2, offset: 400, fontSize: 24),
+      );
+    },
+  );
+
   test('I Am a Cat keeps revised excerpts, art and bookmarks', () async {
     const key = 'world-i-am-a-cat';
     final korean = CatalogFullWork.translation(key)!;

@@ -2009,7 +2009,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   }
 
   void _rotateDecoration(String id, double delta) {
-    final space = view.space, pose = space.pose(id);
+    final space = view.space, pose = view.world.placementPose(id);
     _changeRoom(
       space.copy(
         poses: {

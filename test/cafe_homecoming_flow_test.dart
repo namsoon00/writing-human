@@ -512,7 +512,7 @@ void main() {
       final book = world.objects[CafeWorld.dailyBookId]!;
       expect(world.validateLayout(), isNull);
       expect(book.parent, 'desk.window.table');
-      Future<void> tapVolume(String id) async {
+      Future<void> tapVolume(String id, String surface) async {
         final deskScene = find.byKey(const ValueKey('cafe-third-person-view'));
         final rect = tester.getRect(deskScene);
         final view = scene.viewCamera;
@@ -520,6 +520,7 @@ void main() {
         final button = tester.getRect(find.byKey(_beginKey));
         final exposed = room
             .facesForObject(id)
+            .where((face) => face.part == surface)
             .map((face) => CafeRenderer.project(face.center, view, rect.size))
             .nonNulls
             .where(
@@ -532,7 +533,7 @@ void main() {
         await tester.tapAt(rect.topLeft + exposed.first);
       }
 
-      await tapVolume(CafeWorld.dailyBookId);
+      await tapVolume(CafeWorld.dailyBookId, 'desk-book.cover-title');
       await _waitForRecommendedBook(tester);
       expect(find.text('서시').hitTestable(), findsOneWidget);
       expect(
@@ -562,7 +563,7 @@ void main() {
         scene.world.objects[CafeWorld.dailyBookId]!.label,
         isNot(contains('서시')),
       );
-      await tapVolume(CafeWorld.sourceBookId);
+      await tapVolume(CafeWorld.sourceBookId, 'desk-book.spine-title');
       await _waitForRecommendedBook(tester);
       expect(find.text('서시').hitTestable(), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());

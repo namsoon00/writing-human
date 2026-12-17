@@ -518,6 +518,13 @@ extension CafePersonalObjects on CafeWorld {
             o.footprint != null &&
             (o.pivot.y - obj.pivot.y).abs() < .08,
       )) {
+        if (_stackedDeskBooks &&
+            ((obj.id == CafeWorld.sourceBookId &&
+                    other.id == CafeWorld.dailyBookId) ||
+                (obj.id == CafeWorld.dailyBookId &&
+                    other.id == CafeWorld.sourceBookId))) {
+          continue;
+        }
         if (_itemsOverlap(obj, other, gap: -.005)) return 'overlap';
       }
     }
@@ -603,8 +610,11 @@ extension CafePersonalObjects on CafeWorld {
     return null;
   }
 
+  CafePose placementPose(String id) =>
+      _deskBookPlacementPoses[id] ?? space.pose(id);
+
   CafeSpace placed(String id, CafePoint point) {
-    final object = objects[id]!, current = space.pose(id);
+    final object = objects[id]!, current = placementPose(id);
     var delta = point - object.pivot;
     final parent = object.parent;
     if (parent != null) {

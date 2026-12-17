@@ -16,6 +16,63 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
+    'Stacked window books expose both titles and remain separate to pick',
+    () {
+      for (final recent in [null, 0]) {
+        final controller = CafeViewController(
+          seat: CafeSeat.window,
+          focusWindowDesk: true,
+          dailyBookIndex: 1,
+          recentBookIndex: recent,
+        );
+        addTearDown(controller.dispose);
+        final world = controller.world;
+        final lower = world.objects[CafeWorld.sourceBookId]!;
+        final top = world.objects[CafeWorld.dailyBookId]!;
+        expect(world.validateLayout(), isNull);
+        expect(lower.footprint!.overlaps(top.footprint!), isTrue);
+        expect(top.pivot.y - lower.pivot.y, closeTo(.040, 1e-8));
+        expect(top.pivot.x, lessThan(lower.pivot.x));
+        for (final size in [const Size(320, 690), const Size(390, 844)]) {
+          for (final (book, part) in [
+            (lower, 'desk-book.spine-title'),
+            (top, 'desk-book.cover-title'),
+          ]) {
+            final camera = controller.viewCamera;
+            final points = world
+                .facesForObject(book.id)
+                .where((face) => face.part == part)
+                .map((face) => CafeRenderer.project(face.center, camera, size))
+                .nonNulls;
+            expect(
+              points.any(
+                (pixel) =>
+                    (Offset.zero & size).deflate(8).contains(pixel) &&
+                    CafeRenderer.pick(pixel, camera, size, world)?.objectId ==
+                        book.id,
+              ),
+              isTrue,
+              reason: '$part in $size',
+            );
+          }
+        }
+
+        final destination = top.pivot + const CafePoint(-.105, 0, -.145);
+        final arranged = CafeWorld(
+          space: CafeSpace.decode(world.placed(top.id, destination).encode()),
+          dailyBookIndex: 1,
+          recentBookIndex: recent,
+        );
+        final placed = arranged.objects[top.id]!.pivot;
+        expect(placed.x, closeTo(destination.x, 1e-8));
+        expect(placed.z, closeTo(destination.z, 1e-8));
+        expect(placed.y, closeTo(lower.pivot.y, 1e-8));
+        expect(arranged.validateLayout(), isNull);
+      }
+    },
+  );
+
+  test(
     'Recommended shelf meshes identify the bundled editions on their covers',
     () {
       final world = CafeWorld();

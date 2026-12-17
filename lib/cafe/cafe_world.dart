@@ -385,6 +385,8 @@ class CafeWorld {
   final int deskInk;
   final Map<String, CafeObject> objects = {};
   String? _buildingObject, layoutError;
+  bool _stackedDeskBooks = false;
+  final Map<String, CafePose> _deskBookPlacementPoses = {};
   int _flowerCount = 0;
   final bool courtyard;
   Iterable<CafeTarget> get targets => CafeTarget.values.where(
@@ -2074,10 +2076,7 @@ class CafeWorld {
               _deskPenHolder(z, support);
               _windowTeaService(z, support);
               _windowTeaTray(z);
-              _deskSourceBook(z, support);
-              if (deskDailyBookIndex case final index?) {
-                _deskVolume(z, support, index);
-              }
+              _deskBooks(z, support);
             }
           });
           _target = CafeTarget.forSeat(seat);

@@ -1,5 +1,29 @@
 # 검증 기록
 
+## 2026-12-17 · 《작은 아씨들》 9장 〈메그, 허영의 시장에 가다〉
+
+- 한국어판 9장 150문단과 앱 영어판 143문단을 각 저본과 대조했다.
+  이전 한국어판 아홉 버전에서 9장의 문단 시작과 끝 300곳씩 복원을 검사했다.
+  앞선 여덟 장은 장마다 대표 위치 한 곳의 복원을 확인했다.
+- Dart 포맷과 Flutter 정적 분석, 작품 읽기·삽화 검사 48개를 통과했다.
+  작업 커밋의 전체 Flutter 검사는 711개를 통과했다. 로컬 VM에서 웹 전용 검사 1개를 건너뛰었다.
+- 로컬과 공개 Chrome의 390×844, 320×640 화면에서 목차로 9장을 열었다.
+  이전 판본의 책갈피로 읽던 위치를 열어 한 쪽 넘긴 뒤 새로고침해 같은 쪽으로 돌아왔다.
+  두 필사 구절에서 한국어판과 영어판 9장 전문을 열었다. 두 판본 모두
+  메그가 꽃을 나눈 뒤 치장하는 장면의 삽화가 28번째 문단 뒤에 나타났다.
+  [한국어판 삽화](../output/little-women-chapter-9-20261217/public-390/02a-roses-illustration.png) ·
+  [영어판 삽화](../output/little-women-chapter-9-20261217/public-roses/04a-english-roses-illustration.png) ·
+  [책갈피 복원](../output/little-women-chapter-9-20261217/public-320/04-earlier-bookmark-restored.png) ·
+  [필사 구절](../output/little-women-chapter-9-20261217/public-home/02-reviewed-passage.png)
+- 구현은 `e5dc8e94`, 공개 배포는 `e5dc8e94`,
+  실제 열린 앱 번들은 `4a052b81c7f9dc7d`이다. 공개 한국어판·영어판·
+  삽화의 SHA-256은 로컬 자산과 일치했다.
+  공개 앱 번들의 SHA-256도 같은 커밋의 로컬 빌드와 일치했다.
+  GitHub Pages의 Flutter·Chrome 검사와 배포가 성공했다.
+  [배포 기록](https://github.com/namsoon00/writing-human/actions/runs/50067593604)
+- iOS·Android 실기기와 독립 번역 감수는 이번에 확인하지 않았다.
+  작품의 머리시와 1~9장까지 교정했다.
+
 ## 2026-12-17 · 펜통에 꽂힌 펜 바로 고르기
 
 - 320×690과 390×844에서 실제 펜 몸통이 앉은 시점과 가까이 보기에서 각각 선택되는지 검사했다. 펜은 두 시점에서 동일한 3D 위치와 펜통의 자식 ID를 쓴다.

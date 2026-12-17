@@ -1,5 +1,31 @@
 # 검증 기록
 
+## 2026-12-17 · 《작은 아씨들》 4장 〈짐〉
+
+- 한국어판 4장 67문단을 영어 원문과 대조했다. 앱 영어판의 70문단도
+  출처와 대조했다. 이전 한국어판 네 버전에서 문단 시작과 끝 134곳씩을
+  같은 문단의 위치로 옮겨 확인했다. 예전 문장으로 담은 모자 구절이
+  지금도 같은 장면 설명을 찾는지 검사했다.
+- Dart 포맷과 Flutter 정적 분석, 작품 읽기·삽화 검사 48개를 통과했다.
+  작업 커밋의 전체 Flutter 검사는 710개를 통과했고 1개를 건너뛰었다.
+  배포에 들어간 커밋에서도 정적 분석과 작품 검사 48개를 다시 확인했다.
+- 로컬·공개 Chrome 390×844와 320×640에서 목차로 4장을 열었다.
+  이전 판본의 책갈피를 복원하고 한 쪽 넘긴 뒤 새로고침해 같은 쪽으로
+  돌아오는 것을 확인했다. 두 필사 구절이 양쪽 판본의 4장으로 이어졌고,
+  삽화는 한국어판 18번째 문단과 영어판 21번째 문단 직후에 나타났다.
+  [한국어판 삽화](../output/little-women-chapter-4-20261217/public-390/02a-winter-path-illustration.png) ·
+  [영어판 삽화](../output/little-women-chapter-4-20261217/public-hat/04a-english-winter-path-illustration.png) ·
+  [책갈피 복원](../output/little-women-chapter-4-20261217/public-320/04-earlier-bookmark-restored.png) ·
+  [필사 구절](../output/little-women-chapter-4-20261217/public-window/02-reviewed-passage.png)
+- 구현은 `9f1734ce`, 공개 배포는 `e1dcc1a1`,
+  실제 열린 앱 번들은 `23ea5a06cc2213b2`이다. 공개 한국어판·영어판·
+  삽화의 SHA-256이 로컬 자산과 일치했다.
+  공개 앱 번들의 SHA-256도 같은 커밋의 로컬 빌드와 일치했다.
+  GitHub Pages의 Flutter·Chrome 검사와 배포가 성공했다.
+  [배포 기록](https://github.com/namsoon00/writing-human/actions/runs/49986904262)
+- iOS·Android 실기기와 독립 번역 감수는 이번에 확인하지 않았다.
+  《작은 아씨들》은 머리시와 1~4장까지 교정했다.
+
 ## 2026-12-17 · 《작은 아씨들》 3장 〈로런스가의 소년〉
 
 - 한국어판 3장 129문단을 영어 원문과 대조했다. 앱 영어판은 124문단이다.

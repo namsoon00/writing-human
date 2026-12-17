@@ -51,7 +51,7 @@ extension CafeModelGeometry on CafeWorld {
       faces.add(
         CafeFace(
           [p, q, r],
-          tint,
+          tabletop ? const Color(0xffa5784d) : tint,
           layer: layer,
           part: part,
           target: _target,

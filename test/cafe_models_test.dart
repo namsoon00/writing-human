@@ -41,6 +41,17 @@ void main() {
         final yard = room.linkedWorld;
         expect(view.viewCamera, same(initialCamera));
         expect(room.faces.any((face) => face.part == 'model.table'), isTrue);
+        final tabletop = room.faces.where(
+          (face) =>
+              face.part == 'model.table' && face.surface == CafeSurface.oak,
+        );
+        expect(tabletop, isNotEmpty);
+        expect(
+          tabletop.every((face) => face.color != const Color(0xffffffff)),
+          isTrue,
+          reason: 'A close view has a wood color while the material loads',
+        );
+
         expect(room.faces.any((face) => face.part == 'model.chair'), isTrue);
         expect(
           room

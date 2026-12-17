@@ -1,5 +1,31 @@
 # 검증 기록
 
+## 2026-12-17 · 《작은 아씨들》 3장 〈로런스가의 소년〉
+
+- 한국어판 3장 129문단을 영어 원문과 대조했다. 앱 영어판은 124문단이다.
+  이전 한국어판 세 버전에서 문단 시작과 끝 258곳씩을 같은 문단의
+  위치로 옮겨 확인했다.
+- Dart 포맷과 Flutter 정적 분석, 작품 읽기·삽화 검사 48개를 통과했다.
+  전체 Flutter 검사는 708개를 통과했고 1개를 건너뛰었다. 앞 장의
+  구절을 포함한 필사 구절 여덟 편을 검증했다.
+- 로컬·공개 Chrome 390×844와 320×640에서 목차로 3장을 열었다.
+  옛 책갈피에서 한 쪽 더 넘기고 새로고침해 넘긴 쪽이 다시 열리는 것을
+  확인했다. 두 필사 구절은 각 판본의 3장으로 이어졌다. 양쪽 판본의
+  39번째 문단 뒤에서 삽화를, 한국어판 마지막 쪽에서 맺음 문장을 확인했다.
+  좁은 화면에서 발견한 삽화 바깥 얼룩을 지운 뒤 두 판본에서 다시 열었다.
+  [한국어판 삽화](../output/little-women-chapter-3-20261217/public-390/02a-curtain-illustration.png) ·
+  [영어판 삽화](../output/little-women-chapter-3-20261217/public-names/04a-english-curtain-illustration.png) ·
+  [책갈피 복원](../output/little-women-chapter-3-20261217/public-320/04-earlier-bookmark-restored.png) ·
+  [필사 구절](../output/little-women-chapter-3-20261217/public-dance/02-reviewed-passage.png)
+- 구현은 `67bafc36`, 삽화 투명도 수정은 `326f1a65`, 공개 배포는 `1e709c61`이며
+  실제 열린 앱 번들은 `1f8e81fe72d72ca1`이다.
+  공개 한국어판·영어판·삽화의 SHA-256이 로컬 자산과 일치했다.
+  공개 앱 번들의 SHA-256도 같은 커밋의 로컬 빌드와 일치했다.
+  GitHub Pages의 Flutter·Chrome 검사와 배포가 성공했다.
+  [배포 기록](https://github.com/namsoon00/writing-human/actions/runs/49982063788)
+- iOS·Android 실기기와 독립 번역 감수는 이번에 확인하지 않았다.
+  《작은 아씨들》은 머리시와 1~3장을 교정했다.
+
 ## 2026-12-17 · 《데미안》 비공개 웹 미리보기와 설치형 판본
 
 - 검토한 판본 ZIP에서 머리말과 1–8장, 삽화 5장을 묶었다. 모바일 위젯 검사에서

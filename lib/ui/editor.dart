@@ -1092,6 +1092,10 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                                   useDevelopmentTypeface:
                                       style.useDevelopmentTypeface,
                                 ),
+                                // The paper margins also position the read-only
+                                // neighbour. Desktop density shifts this input
+                                // four pixels above those margins by default.
+                                visualDensity: VisualDensity.standard,
                                 contentPadding: EdgeInsets.only(
                                   top: visiblePadding.top,
                                   bottom: visiblePadding.bottom,

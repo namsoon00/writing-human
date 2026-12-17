@@ -667,6 +667,73 @@ void main() {
     },
   );
 
+  testWidgets('Only the photo review draft scrolls before saving a passage', (
+    tester,
+  ) async {
+    await preparePhotoStorage(tester);
+    final store = MemoryStore()..data = existing();
+    final before = store.data.activePage!.toJson();
+    final intake = FakeIntake()
+      ..blocks = [for (var i = 1; i <= 32; i++) '$i번째 문장에서 마음에 드는 구절을 찾습니다.'];
+    await open(tester, store, intake);
+    tester.view.physicalSize = const Size(320, 640);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.25;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await openRegistration(tester);
+    await takePhoto(tester);
+
+    final review = find.byKey(const ValueKey('source-draft-scroll'));
+    final body = tester.getRect(review);
+    final fixed = [
+      find.text('원문 확인'),
+      find.byTooltip('사진 크게 보기'),
+      find.text('전체 선택'),
+      find.text('다시 고르기'),
+      find.text('사진에서 다시 고르기'),
+      confirm,
+      find.byKey(const ValueKey('source-save-and-write')),
+      find.text('글 고치기'),
+    ];
+    final positions = fixed.map(tester.getRect).toList();
+    expect(positions[4].bottom, lessThanOrEqualTo(body.top));
+    expect(positions[5].top, greaterThanOrEqualTo(body.bottom));
+
+    await tester.tapAt(photoCharacter(tester, 1));
+    await tester.pumpAndSettle();
+    final firstSelection = tester
+        .widget<PhotoExcerptPaper>(find.byType(PhotoExcerptPaper))
+        .range!;
+    final originalTextTop = tester.getTopLeft(photoPaper).dy;
+    await tester.dragFrom(body.center, Offset(0, -body.height * .65));
+    await tester.pumpAndSettle();
+
+    expect(tester.getTopLeft(photoPaper).dy, lessThan(originalTextTop));
+    expect(fixed.map(tester.getRect), positions);
+    expect(
+      tester.widget<PhotoExcerptPaper>(find.byType(PhotoExcerptPaper)).range,
+      firstSelection,
+    );
+    final text = tester.renderObject<RenderParagraph>(photoPaper);
+    final later = text.getPositionForOffset(text.globalToLocal(body.center));
+    expect(later.offset, greaterThan(firstSelection.end));
+    await tester.tapAt(photoCharacter(tester, later.offset));
+    await tester.pumpAndSettle();
+    final excerpt = tester
+        .widget<PhotoExcerptPaper>(find.byType(PhotoExcerptPaper))
+        .range!;
+    expect(excerpt.start, firstSelection.start);
+    expect(excerpt.end, greaterThan(firstSelection.end));
+    expect(fixed.map(tester.getRect), positions);
+
+    await saveWithPhoto(tester);
+    await settleSourceSheets(tester);
+    expect(store.data.activePage!.toJson(), before);
+    expect(
+      store.data.activeRecord!.originals.single.text,
+      excerpt.textInside(intake.blocks.join('\n\n')).trim(),
+    );
+  });
+
   testWidgets(
     'Photo correction selects a word, preserves composing and saves the whole text',
     (tester) async {

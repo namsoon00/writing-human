@@ -1451,25 +1451,37 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     }
   }
 
-  List<Widget> _wholeReviewPanel(TextEditingController editor) {
-    final theme = Theme.of(context);
-    final style = theme.textTheme.bodyLarge!.copyWith(
-      inherit: false,
-      color: theme.colorScheme.onSurface,
-      height: 1.65,
-    );
-    return [
-      if (_pickingPhotoExcerpt) ...[
-        Text(
-          _photoTapAnchor == null
-              ? '글줄을 긋거나 첫 문장을 눌러 보세요.'
-              : '더 담으려면 마지막 문장을 눌러 보세요.',
+  static final _photoToolStyle = TextButton.styleFrom(
+    minimumSize: const Size(PaperLayout.minTarget, PaperLayout.minTarget),
+    padding: const EdgeInsets.symmetric(horizontal: 6),
+  );
+
+  Widget _photoReviewTools(TextEditingController editor) {
+    if (!_pickingPhotoExcerpt) {
+      return Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton.icon(
+          onPressed: _editable ? _chooseReviewedPhotoRegion : null,
+          icon: const Icon(CupertinoIcons.crop, size: 17),
+          label: Text(_photoRegion == null ? '글자 영역 고르기' : '글자 영역 바꾸기'),
         ),
-        Wrap(
-          spacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        IndexedStack(
+          index: _photoTapAnchor == null ? 0 : 1,
+          alignment: AlignmentDirectional.centerStart,
+          children: const [
+            Text('글줄을 긋거나 첫 문장을 눌러 보세요.'),
+            Text('더 담으려면 마지막 문장을 눌러 보세요.'),
+          ],
+        ),
+        PaperActionBar(
           children: [
             TextButton(
+              style: _photoToolStyle,
               onPressed: _editable && editor.text.isNotEmpty
                   ? () => _selectPhotoRange(
                       TextRange(start: 0, end: editor.text.length),
@@ -1478,28 +1490,34 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
               child: const Text('전체 선택'),
             ),
             TextButton(
+              style: _photoToolStyle,
               onPressed: _editable && _photoRange != null
                   ? () => _selectPhotoRange(null)
                   : null,
               child: const Text('다시 고르기'),
             ),
             TextButton.icon(
+              style: _photoToolStyle,
               onPressed: _editable ? _chooseReviewedPhotoRegion : null,
               icon: const Icon(CupertinoIcons.crop, size: 17),
               label: const Text('사진에서 다시 고르기'),
             ),
           ],
         ),
-      ] else
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: TextButton.icon(
-            onPressed: _editable ? _chooseReviewedPhotoRegion : null,
-            icon: const Icon(CupertinoIcons.crop, size: 17),
-            label: Text(_photoRegion == null ? '글자 영역 고르기' : '글자 영역 바꾸기'),
-          ),
-        ),
+      ],
+    );
+  }
+
+  List<Widget> _wholeReviewPanel(TextEditingController editor) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodyLarge!.copyWith(
+      inherit: false,
+      color: theme.colorScheme.onSurface,
+      height: 1.65,
+    );
+    return [
       SourceSlip(
+        key: const ValueKey('photo-review-paper'),
         choice: widget.style.bookDetails.sourceSlip,
         compact: true,
         showCaption: false,
@@ -1698,257 +1716,289 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
         ),
         child: SafeArea(
           child: LayoutBuilder(
-            builder: (context, constraints) => Column(
-              children: [
-                Padding(
-                  padding: PaperLayout.headerInsets(context),
-                  child: PaperHeaderRow(
-                    compactActions: _wholeEditor == null,
-                    children: [
-                      TextFieldTapRegion(
-                        child: PaperBackButton(
-                          enabled:
-                              !_savingPhoto && !_composing && !_changingDraft,
-                          onPressed: _close,
-                          focusNode: _backFocus,
-                          label: _backToIntakeHome
-                              ? (_pickingPhotoExcerpt ? '원문 담기로 돌아가기' : '원문 담기')
-                              : null,
-                        ),
-                      ),
-                      Expanded(
-                        child: PaperPanelTitle(
-                          _reviewing
-                              ? '원문 확인'
-                              : _extractionOnly
-                              ? '사진에서 글자 읽기'
-                              : widget.shared
-                              ? '공유한 원문'
-                              : '원문 담기',
-                          fontSize: PaperLayout.screenTitleSize,
-                        ),
-                      ),
-                      if (_wholeEditor != null) ...[
-                        IconButton(
-                          tooltip: '사진 크게 보기',
-                          onPressed: _editable
-                              ? () => _showOriginalPhoto(_originalPhoto!)
-                              : null,
-                          icon: const Icon(CupertinoIcons.photo, size: 20),
-                        ),
-                        _photoEditingMenu(),
-                      ],
-                      if (!_reviewing && !widget.shared && !_extractionOnly)
-                        _otherImports(),
-                    ],
-                  ),
-                ),
-                if (intakeHome)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 20),
-                    child: Divider(height: 1, color: line),
-                  ),
-                if (_busy)
+            builder: (context, constraints) {
+              final editor = _wholeEditor;
+              final reviewTools = editor == null
+                  ? null
+                  : _photoReviewTools(editor);
+              // Leave a usable editing area with a keyboard or large text.
+              final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+              final pinReviewTools =
+                  reviewTools != null &&
+                  constraints.maxHeight >= 280 + 100 * textScale;
+              return Column(
+                children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    padding: PaperLayout.headerInsets(context),
+                    child: PaperHeaderRow(
+                      compactActions: _wholeEditor == null,
                       children: [
-                        const LinearProgressIndicator(),
-                        const SizedBox(height: 8),
-                        Text(
-                          _readingPhoto ? '사진 속 글자를 읽고 있어요' : '원문을 가져오고 있어요',
+                        TextFieldTapRegion(
+                          child: PaperBackButton(
+                            enabled:
+                                !_savingPhoto && !_composing && !_changingDraft,
+                            onPressed: _close,
+                            focusNode: _backFocus,
+                            label: _backToIntakeHome
+                                ? (_pickingPhotoExcerpt
+                                      ? '원문 담기로 돌아가기'
+                                      : '원문 담기')
+                                : null,
+                          ),
                         ),
+                        Expanded(
+                          child: PaperPanelTitle(
+                            _reviewing
+                                ? '원문 확인'
+                                : _extractionOnly
+                                ? '사진에서 글자 읽기'
+                                : widget.shared
+                                ? '공유한 원문'
+                                : '원문 담기',
+                            fontSize: PaperLayout.screenTitleSize,
+                          ),
+                        ),
+                        if (_wholeEditor != null) ...[
+                          IconButton(
+                            tooltip: '사진 크게 보기',
+                            onPressed: _editable
+                                ? () => _showOriginalPhoto(_originalPhoto!)
+                                : null,
+                            icon: const Icon(CupertinoIcons.photo, size: 20),
+                          ),
+                          _photoEditingMenu(),
+                        ],
+                        if (!_reviewing && !widget.shared && !_extractionOnly)
+                          _otherImports(),
                       ],
                     ),
                   ),
-                Expanded(
-                  child: ListView(
-                    controller: _bodyScroll,
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                    children: [
-                      const SizedBox(height: 12),
-                      if (_error case final error?)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              error,
-                              style: const TextStyle(color: burgundy),
-                            ),
+                  if (intakeHome)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 20),
+                      child: Divider(height: 1, color: line),
+                    ),
+                  if (_busy)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const LinearProgressIndicator(),
+                          const SizedBox(height: 8),
+                          Text(
+                            _readingPhoto ? '사진 속 글자를 읽고 있어요' : '원문을 가져오고 있어요',
                           ),
-                        ),
-                      if (intakeHome)
-                        SourceIntakeHome(
-                          enabled: _editable,
-                          shelfLibrary: widget.shelfLibrary,
-                          onBrowse: _searchSources,
-                          onWork: (work) => _searchSources(work: work),
-                          onCamera: widget.intake.canUseCamera
-                              ? () => _choosePhoto(camera: true)
-                              : null,
-                          onPhoto: () => _choosePhoto(camera: false),
-                          onPaste: _paste,
-                          onWrite: () => _openDraft(focus: true),
-                        )
-                      else if (_wholeEditor case final editor?)
-                        ..._wholeReviewPanel(editor)
-                      else if (!_readingPhoto) ...[
-                        if (!_extractionOnly) _importTools(),
-                        const SizedBox(height: 8),
-                        if (_originalPhoto case final photo?) ...[
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton.icon(
-                              onPressed: _editable
-                                  ? () => _chooseRegion(photo)
-                                  : null,
-                              icon: const Icon(CupertinoIcons.crop, size: 16),
-                              label: Text(
-                                _photoRegion == null
-                                    ? '글자 영역 고르기'
-                                    : '글자 영역 바꾸기',
+                        ],
+                      ),
+                    ),
+                  if (pinReviewTools)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        PaperLayout.pageGutter,
+                        8,
+                        PaperLayout.pageGutter,
+                        0,
+                      ),
+                      child: Column(
+                        children: [
+                          reviewTools,
+                          const Divider(height: 1, color: line),
+                        ],
+                      ),
+                    ),
+                  Expanded(
+                    child: ListView(
+                      key: const ValueKey('source-draft-scroll'),
+                      controller: _bodyScroll,
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                      children: [
+                        SizedBox(height: pinReviewTools ? 6 : 12),
+                        if (_error case final error?)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                error,
+                                style: const TextStyle(color: burgundy),
                               ),
                             ),
                           ),
-                          Image.memory(
-                            photo.bytes,
-                            key: const ValueKey('original-photo-preview'),
-                            height: (constraints.maxHeight * .5).clamp(
-                              100,
-                              300,
-                            ),
-                            fit: BoxFit.contain,
-                            semanticLabel: '담을 원본 사진',
-                            errorBuilder: (_, _, _) =>
-                                const Text('이 사진을 표시할 수 없어요.'),
-                          ),
-                          Wrap(
-                            children: [
-                              if (!_offerExtraction)
-                                TextButton(
-                                  onPressed: _editable ? _extractPhoto : null,
-                                  child: const Text('사진에서 글자 읽기'),
-                                ),
-                              if (!_extractionOnly &&
-                                  !_showPhotoText &&
-                                  _text.text.isEmpty)
-                                TextButton(
-                                  onPressed: _editable
-                                      ? () {
-                                          setState(() => _showPhotoText = true);
-                                          WidgetsBinding.instance
-                                              .addPostFrameCallback((_) {
-                                                if (mounted) {
-                                                  _focus.requestFocus();
-                                                }
-                                              });
-                                        }
-                                      : null,
-                                  child: const Text('글 적기'),
-                                ),
-                              if (!_extractionOnly)
-                                TextButton(
-                                  onPressed: _editable
-                                      ? () => setState(() {
-                                          _originalPhoto = null;
-                                          _photoRegion = null;
-                                          _error = null;
-                                        })
-                                      : null,
-                                  child: const Text('사진 빼기'),
-                                ),
-                            ],
-                          ),
-                        ],
-                        if (_originalPhoto == null ||
-                            _showPhotoText ||
-                            _text.text.isNotEmpty) ...[
-                          _field(),
-                          OriginalTextCleanup(
-                            controller: _text,
+                        if (intakeHome)
+                          SourceIntakeHome(
                             enabled: _editable,
+                            shelfLibrary: widget.shelfLibrary,
+                            onBrowse: _searchSources,
+                            onWork: (work) => _searchSources(work: work),
+                            onCamera: widget.intake.canUseCamera
+                                ? () => _choosePhoto(camera: true)
+                                : null,
+                            onPhoto: () => _choosePhoto(camera: false),
+                            onPaste: _paste,
+                            onWrite: () => _openDraft(focus: true),
+                          )
+                        else if (editor != null) ...[
+                          if (!pinReviewTools) reviewTools!,
+                          ..._wholeReviewPanel(editor),
+                        ] else if (!_readingPhoto) ...[
+                          if (!_extractionOnly) _importTools(),
+                          const SizedBox(height: 8),
+                          if (_originalPhoto case final photo?) ...[
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                onPressed: _editable
+                                    ? () => _chooseRegion(photo)
+                                    : null,
+                                icon: const Icon(CupertinoIcons.crop, size: 16),
+                                label: Text(
+                                  _photoRegion == null
+                                      ? '글자 영역 고르기'
+                                      : '글자 영역 바꾸기',
+                                ),
+                              ),
+                            ),
+                            Image.memory(
+                              photo.bytes,
+                              key: const ValueKey('original-photo-preview'),
+                              height: (constraints.maxHeight * .5).clamp(
+                                100,
+                                300,
+                              ),
+                              fit: BoxFit.contain,
+                              semanticLabel: '담을 원본 사진',
+                              errorBuilder: (_, _, _) =>
+                                  const Text('이 사진을 표시할 수 없어요.'),
+                            ),
+                            Wrap(
+                              children: [
+                                if (!_offerExtraction)
+                                  TextButton(
+                                    onPressed: _editable ? _extractPhoto : null,
+                                    child: const Text('사진에서 글자 읽기'),
+                                  ),
+                                if (!_extractionOnly &&
+                                    !_showPhotoText &&
+                                    _text.text.isEmpty)
+                                  TextButton(
+                                    onPressed: _editable
+                                        ? () {
+                                            setState(
+                                              () => _showPhotoText = true,
+                                            );
+                                            WidgetsBinding.instance
+                                                .addPostFrameCallback((_) {
+                                                  if (mounted) {
+                                                    _focus.requestFocus();
+                                                  }
+                                                });
+                                          }
+                                        : null,
+                                    child: const Text('글 적기'),
+                                  ),
+                                if (!_extractionOnly)
+                                  TextButton(
+                                    onPressed: _editable
+                                        ? () => setState(() {
+                                            _originalPhoto = null;
+                                            _photoRegion = null;
+                                            _error = null;
+                                          })
+                                        : null,
+                                    child: const Text('사진 빼기'),
+                                  ),
+                              ],
+                            ),
+                          ],
+                          if (_originalPhoto == null ||
+                              _showPhotoText ||
+                              _text.text.isNotEmpty) ...[
+                            _field(),
+                            OriginalTextCleanup(
+                              controller: _text,
+                              enabled: _editable,
+                            ),
+                          ],
+                        ],
+                        if (!intakeHome &&
+                            !_reviewing &&
+                            !_extractionOnly &&
+                            _originalPhoto != null)
+                          TextButton.icon(
+                            onPressed: _editable || _readingPhoto
+                                ? () => _writeFromPhoto(_originalPhoto!)
+                                : null,
+                            icon: const Icon(Icons.photo_outlined),
+                            label: const Text('사진 보며 필사하기'),
                           ),
+                        if (savingText.length > sourceLengthLimit)
+                          const Text('원문이 너무 길어요. 글을 줄여 주세요.'),
+                        if (!intakeHome &&
+                            (widget.registration || widget.shared)) ...[
+                          const SizedBox(height: 12),
+                          _details(),
                         ],
                       ],
-                      if (!intakeHome &&
-                          !_reviewing &&
-                          !_extractionOnly &&
-                          _originalPhoto != null)
-                        TextButton.icon(
-                          onPressed: _editable || _readingPhoto
-                              ? () => _writeFromPhoto(_originalPhoto!)
-                              : null,
-                          icon: const Icon(Icons.photo_outlined),
-                          label: const Text('사진 보며 필사하기'),
-                        ),
-                      if (savingText.length > sourceLengthLimit)
-                        const Text('원문이 너무 길어요. 글을 줄여 주세요.'),
-                      if (!intakeHome &&
-                          (widget.registration || widget.shared)) ...[
-                        const SizedBox(height: 12),
-                        _details(),
-                      ],
-                    ],
-                  ),
-                ),
-                if (!intakeHome)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: PaperLayout.pageGutter,
                     ),
-                    child: PaperActionFooter(
-                      child: TextFieldTapRegion(
-                        enabled: _wholeEditor != null,
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (photoWriting)
-                                _completionActions(
-                                  confirm,
-                                  showWriting: true,
-                                  writingPrimary: false,
-                                  canWrite: canSubmit,
-                                )
-                              else if (_wholeEditor != null)
-                                Row(
-                                  children: [
-                                    _photoCorrectionButton(),
-                                    const SizedBox(width: 8),
-                                    Expanded(child: confirm),
-                                  ],
-                                )
-                              else
-                                _completionActions(
-                                  confirm,
-                                  showWriting: showWriting,
-                                  writingPrimary: writingPrimary,
-                                  canWrite: canSubmit && text.isNotEmpty,
-                                ),
-                              if (photoWriting && _wholeEditor != null)
-                                Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: _photoCorrectionButton(),
-                                ),
-                              if (_offerExtraction &&
-                                  !_readingPhoto &&
-                                  !_extractionOnly)
-                                TextButton(
-                                  onPressed: canSubmit ? _submit : null,
-                                  child: const Text('사진만 담기'),
-                                ),
-                            ],
+                  ),
+                  if (!intakeHome)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: PaperLayout.pageGutter,
+                      ),
+                      child: PaperActionFooter(
+                        child: TextFieldTapRegion(
+                          enabled: _wholeEditor != null,
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (photoWriting)
+                                  _completionActions(
+                                    confirm,
+                                    showWriting: true,
+                                    writingPrimary: false,
+                                    canWrite: canSubmit,
+                                  )
+                                else if (_wholeEditor != null)
+                                  Row(
+                                    children: [
+                                      _photoCorrectionButton(),
+                                      const SizedBox(width: 8),
+                                      Expanded(child: confirm),
+                                    ],
+                                  )
+                                else
+                                  _completionActions(
+                                    confirm,
+                                    showWriting: showWriting,
+                                    writingPrimary: writingPrimary,
+                                    canWrite: canSubmit && text.isNotEmpty,
+                                  ),
+                                if (photoWriting && _wholeEditor != null)
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: _photoCorrectionButton(),
+                                  ),
+                                if (_offerExtraction &&
+                                    !_readingPhoto &&
+                                    !_extractionOnly)
+                                  TextButton(
+                                    onPressed: canSubmit ? _submit : null,
+                                    child: const Text('사진만 담기'),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-              ],
-            ),
+                ],
+              );
+            },
           ),
         ),
       ),

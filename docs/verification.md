@@ -1,5 +1,29 @@
 # 검증 기록
 
+## 2026-12-17 · 《작은 아씨들》 5장 〈이웃이 되어〉
+
+- 한국어판 5장 131문단과 앱 영어판 135문단을 각각 원문 판본과 대조했다.
+  이전 한국어판 다섯 버전에서 문단 시작과 끝 262곳씩을 같은 문단의
+  위치로 옮겨 확인했다. 앞선 네 장은 장마다 책갈피 한 곳을 골라 각 판본에서 복원했다.
+- Dart 포맷과 Flutter 정적 분석, 작품 읽기·삽화 검사 48개를 통과했다.
+  작업 커밋의 전체 Flutter 검사는 710개를 통과했다. 1개는 건너뛰었다.
+- 로컬·공개 Chrome 390×844와 320×640에서 목차로 5장을 열었다.
+  이전 판본의 책갈피를 복원하고 한 쪽 넘긴 뒤 새로고침해 넘긴 쪽으로
+  돌아왔다. 두 구절로 양쪽 판본의 5장 전문을 열었다. 열린 창 삽화는
+  한국어판 13번째 문단과 영어판 14번째 문단 뒤에 나타났다.
+  [한국어판 삽화](../output/little-women-chapter-5-20261217/public-390/02a-open-window-illustration.png) ·
+  [영어판 삽화](../output/little-women-chapter-5-20261217/public-table/04a-english-open-window-illustration.png) ·
+  [책갈피 복원](../output/little-women-chapter-5-20261217/public-320/04-earlier-bookmark-restored.png) ·
+  [필사 구절](../output/little-women-chapter-5-20261217/public-neighbor/02-reviewed-passage.png)
+- 구현은 `a11098df`, 공개 배포는 `a11098df`,
+  실제 열린 앱 번들은 `d5d4d7f79fb56a15`이다. 공개 한국어판·영어판·
+  삽화의 SHA-256이 로컬 자산과 일치했다.
+  공개 앱 번들의 SHA-256도 같은 커밋의 로컬 빌드와 일치했다.
+  GitHub Pages의 Flutter·Chrome 검사와 배포가 성공했다.
+  [배포 기록](https://github.com/namsoon00/writing-human/actions/runs/49992068994)
+- iOS·Android 실기기와 독립 번역 감수는 이번에 확인하지 않았다.
+  《작은 아씨들》은 머리시와 1~5장까지 교정했다.
+
 ## 2026-12-17 · 양옆의 책과 가운데 필기구, 차를 다시 우리기
 
 - 승인한 C안으로 창가 책상의 표지 두 권을 떨어뜨리고, 만년필·볼펜·연필의 모양을 가운데 받침에 펼쳤다. 원문은 책상 메뉴에서 열고 노트 위에 종이 띠를 두지 않는다. 겹치지 않는 두 책과 세 필기구, 다구 네 개를 320px와 390px에서 개별 선택했다.

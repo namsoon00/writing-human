@@ -143,13 +143,15 @@ void main() {
         '오디세이아': 8,
         '난중일기': 8,
       };
+      const reviewedWorkCounts = {
+        'translated-novel-23022': 37,
+        'world-i-am-a-cat': 24,
+        'shorts-novel-little-women': 8,
+      };
       for (final work in excerpts) {
         final passages = worldShelfPassages(work);
-        final originalCount = work.key == 'translated-novel-23022'
-            ? 37
-            : work.key == 'world-i-am-a-cat'
-            ? 24
-            : newWorks[work.title];
+        final originalCount =
+            reviewedWorkCounts[work.key] ?? newWorks[work.title];
         final restored = restoredBooks[work.key];
         final count = restored == null
             ? originalCount

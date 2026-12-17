@@ -281,23 +281,18 @@ class CatalogWorkEdition {
         license: Uri.https('creativecommons.org', '/licenses/by/4.0/deed.ko'),
       );
     }
-    final automatic = _automaticTranslations.contains(key);
-    if (original == null ||
-        (!automatic && !_directTranslations.contains(key))) {
+    if (original == null || !_directTranslations.contains(key)) {
       return null;
     }
     final source = Uri.parse(original.link);
-    final method = automatic ? '자동 번역' : '번역';
     return CatalogWorkEdition._(
       workKey: key,
       citation: key == 'world-i-am-a-cat'
           ? '쓰는 인간 한국어판 · ${original.credit}\n'
-                '1–10장은 일본어 원문과 대조해 교정했습니다. 11장은 기존 자동 번역입니다.'
-          : '쓰는 인간 한국어 $method · ${original.credit}',
+                '전 11장을 일본어 원문과 대조해 교정했습니다.'
+          : '쓰는 인간 한국어 번역 · ${original.credit}',
       source: source,
-      kind: automatic
-          ? CatalogEditionKind.automatic
-          : CatalogEditionKind.editorial,
+      kind: CatalogEditionKind.editorial,
       parts: List.unmodifiable([CatalogEditionPart('ko-${original.asset}')]),
       bookmarkKey: source.replace(fragment: 'korean-translation'),
     );
@@ -324,6 +319,7 @@ const _catScenes = [
   (7, 8, 'i-am-a-cat-chapter-eight-fence-climb'),
   (8, 11, 'i-am-a-cat-chapter-nine-study-mirror'),
   (9, 7, 'i-am-a-cat-chapter-ten-morning'),
+  (10, 13, 'i-am-a-cat-chapter-eleven-go'),
 ];
 
 // The chapter and paragraph coordinates refer to the bundled editions above.

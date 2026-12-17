@@ -241,11 +241,10 @@ void main() {
     expect(secondChapter.paragraphs[86], contains('오치 도후가 아니라 오치 고치'));
     expect(secondChapter.paragraphs[125], contains('네 시 십오 분 전'));
     expect(secondChapter.paragraphs[137], contains('나무 묘예신녀'));
-    expect(korean.isAutomaticTranslation, isTrue);
-    expect(korean.citation, contains('1–10장은 일본어 원문과 대조'));
-    expect(korean.citation, contains('11장은 기존 자동 번역'));
+    expect(korean.isAutomaticTranslation, isFalse);
+    expect(korean.citation, contains('전 11장을 일본어 원문과 대조'));
     expect(japanese.textRevisions.currentVersion, 1);
-    expect(korean.textRevisions.currentVersion, 11);
+    expect(korean.textRevisions.currentVersion, 12);
     expect(text, contains(work.passage.text));
 
     for (final label in ['인간의 얼굴을 처음 보다', '고양이가 본 선생님']) {
@@ -710,14 +709,64 @@ void main() {
         fontSize: 24,
       ),
     );
-    await bookmarks.save(tenthEdition, (
-      chapter: 10,
-      offset: 400,
+    final eleventhChapter = koreanChapters.last;
+    final eleventhText = eleventhChapter.paragraphs.join('\n\n');
+    expect(eleventhChapter.paragraphs, hasLength(668));
+    expect(japaneseChapters.last.paragraphs, hasLength(668));
+    expect(eleventhChapter.paragraphs.last, endsWith('고맙다, 고맙다.'));
+    expect(eleventhChapter.paragraphs[663], contains('까마귀 간자 양반'));
+    expect(koreanChapters[6].paragraphs[1], contains('까마귀 간자 양반'));
+    expect(koreanChapters[5].paragraphs[2], contains('부인, 구샤미 군은'));
+    expect(koreanChapters[8].paragraphs[187], contains('탐정이라는'));
+    expect(eleventhChapter.paragraphs[446], contains('형사는 형사고 탐정은 탐정'));
+    const go = 'assets/images/i-am-a-cat-chapter-eleven-go.webp';
+    expect(eleventhChapter.illustrations, {13: go});
+    expect(japaneseChapters.last.illustrations, {13: go});
+    expect((await rootBundle.load(go)).lengthInBytes, isPositive);
+    for (final (label, paragraph) in [
+      ('한밤의 수정 궁전', 374),
+      ('마음 밑바닥의 소리', 657),
+      ('뜻밖에 찾아온 평온', 667),
+    ]) {
+      final excerpt = passages.singleWhere((passage) => passage.label == label);
+      expect(eleventhChapter.paragraphs[paragraph], contains(excerpt.text));
+      final opening = (
+        citation: shelfPassageCitation(work.citation, excerpt),
+        text: excerpt.text,
+      );
+      expect(catalogOpeningChapter(korean, koreanChapters, opening), 10);
+      expect(catalogOpeningChapter(japanese, japaneseChapters, opening), 10);
+    }
+
+    final eleventhEdition = korean.textRevisions.positionKey(
+      korean.bookmarkKey,
+      11,
+    );
+    await bookmarks.save(eleventhEdition, (
+      chapter: 5,
+      offset: 3329,
       fontSize: 24,
     ));
     expect(
       await bookmarks.loadPosition(korean.bookmarkKey, korean.textRevisions),
-      (chapter: 10, offset: 400, fontSize: 24),
+      (
+        chapter: 5,
+        offset: koreanChapters[5].paragraphs.take(4).join('\n\n').length + 2,
+        fontSize: 24,
+      ),
+    );
+    await bookmarks.save(eleventhEdition, (
+      chapter: 10,
+      offset: 21835,
+      fontSize: 24,
+    ));
+    expect(
+      await bookmarks.loadPosition(korean.bookmarkKey, korean.textRevisions),
+      (
+        chapter: 10,
+        offset: eleventhText.indexOf(eleventhChapter.paragraphs[374]),
+        fontSize: 24,
+      ),
     );
   });
 
@@ -1888,7 +1937,6 @@ void main() {
     );
     expect(works, hasLength(24));
     final korean = RegExp(r'[가-힣]');
-    var automaticEditions = 0;
     for (final work in works) {
       final source = CatalogFullWork.original(work.key)!;
       final koreanEdition = CatalogFullWork.translation(work.key)!;
@@ -1909,7 +1957,7 @@ void main() {
           reason: work.title,
         );
       }
-      if (koreanEdition.isAutomaticTranslation) automaticEditions++;
+      expect(koreanEdition.isAutomaticTranslation, isFalse, reason: work.title);
       if (koreanEdition.source != source.source) continue;
       expect(translated, hasLength(original.length), reason: work.title);
       for (var chapter = 0; chapter < original.length; chapter++) {
@@ -1925,7 +1973,6 @@ void main() {
         );
       }
     }
-    expect(automaticEditions, 1);
     expect(CatalogFullWork.original('world-the-little-prince'), isNull);
     expect(CatalogFullWork.translation('world-the-little-prince'), isNull);
     expect(CatalogFullWork.original('world-demian'), isNull);

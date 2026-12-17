@@ -148,7 +148,7 @@ void main() {
         final originalCount = work.key == 'translated-novel-23022'
             ? 37
             : work.key == 'world-i-am-a-cat'
-            ? 22
+            ? 24
             : newWorks[work.title];
         final restored = restoredBooks[work.key];
         final count = restored == null

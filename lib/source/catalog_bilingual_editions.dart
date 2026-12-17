@@ -18,9 +18,8 @@ const _directTranslations = {
   'shorts-novel-secret-garden',
   'world-heidi',
   'world-pinocchio',
+  'world-i-am-a-cat',
 };
-
-const _automaticTranslations = {'world-i-am-a-cat'};
 
 const _companionOriginals = <String, _OriginalEdition>{
   'translated-novel-23000': (

@@ -1,5 +1,28 @@
 # 검증 기록
 
+## 2026-12-17 · 《작은 아씨들》 2장 〈즐거운 크리스마스〉
+
+- 한국어 2장의 산문 74문단과 두 노래를 영어 원문과 대조했다. 두 노래의
+  여덟 행·여섯 행을 유지했다. 이전 두 한국어 판본에서 2장의 문단 시작과
+  끝 152곳을 검사해 같은 위치를 가리키는지 확인했다.
+- Dart 포맷과 Flutter 정적 분석, 작품 읽기 검사 39개를 통과했다. 전체 Flutter
+  검사는 707개 통과, 1개 건너뜀으로 마쳤다.
+- 로컬·공개 Chrome에서 폭 390px과 320px으로 목차에서 2장을 열고,
+  옛 판본의 책갈피에서 한 쪽 더 넘긴 뒤 새로고침해 같은 쪽으로 복귀했다.
+  두 필사 구절에서 양쪽 판본의 2장으로 이동했고, 두 판본 모두 넷째 문단
+  직후에 새벽 삽화가 보였다. 2장의 마지막 문장까지 확인했다.
+  [한국어판 삽화](../output/little-women-chapter-2-20261217/public-390/02a-dawn-illustration.png) ·
+  [영어판 삽화](../output/little-women-chapter-2-20261217/public-dawn/04a-english-dawn-illustration.png) ·
+  [320px 책갈피 복원](../output/little-women-chapter-2-20261217/public-320/04-earlier-bookmark-restored.png) ·
+  [필사 구절](../output/little-women-chapter-2-20261217/public-parcels/02-reviewed-passage.png)
+- 구현은 `c4e39fcd`, 공개 배포는 `c4e39fcd`, 실제 열린 앱 번들은 `f3ee487c0a5662f1`이다.
+  공개 한국어판·영어판·삽화의 SHA-256을 로컬 자산과 대조했다.
+  공개 앱 번들의 SHA-256도 같은 커밋의 로컬 빌드와 일치했다.
+  GitHub Pages의 Flutter·Chrome 검사와 배포가 성공했다.
+  [배포 기록](https://github.com/namsoon00/writing-human/actions/runs/49974456676)
+- iOS·Android 실기기와 독립 번역 감수는 이번에 확인하지 않았다.
+  번역 교정은 머리시와 1·2장까지 마쳤다.
+
 ## 2026-12-17 · 창가 책상에 포개 놓은 책 두 권
 
 - 아래는 읽던 책이나 원문 찾기, 위는 오늘 펼칠 책으로 눕혀 포갰다. Flutter에서 320×690·390×844 창가 시점으로 위 책 표지와 아래 책등에 닿은 광선이 서로 다른 책 ID를 고르는 것을 확인했다. 윗책을 직접 옮긴 뒤 공간 데이터를 다시 읽으면 지정한 자리에 상판 높이로 놓이는 것을 확인했다.

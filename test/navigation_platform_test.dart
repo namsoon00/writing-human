@@ -1,12 +1,70 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:writing_human/data/model.dart';
 import 'package:writing_human/main.dart';
+import 'package:writing_human/ui/editor.dart';
 import 'package:writing_human/ui/paper_panel.dart';
 import 'package:writing_human/ui/source_reading.dart';
 import 'navigation_flow_test.dart' show fixture;
 import 'widget_test.dart' show MemoryStore;
 
 void main() {
+  testWidgets(
+    'Short web paper scrolls on touch without selecting existing writing',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 360);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final body = List.filled(30, '창가에서 쓰던 글을 이어 씁니다.').join('\n');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PageEditor(
+              page: WritingPage(
+                id: 'paper',
+                recordId: 'record',
+                number: 1,
+                text: body,
+              ),
+              onChanged: (_, _, _, _, _) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final field = tester.widget<TextField>(
+        find.byKey(const ValueKey('page-text')),
+      );
+
+      final start = tester.getCenter(find.byKey(const ValueKey('page-text')));
+      for (var i = 0; i < 3; i++) {
+        await tester.timedDragFrom(
+          start,
+          const Offset(0, -144),
+          const Duration(milliseconds: 250),
+        );
+        await tester.pumpAndSettle();
+      }
+      expect(field.scrollController!.offset, greaterThan(100));
+      expect(field.controller!.selection.isCollapsed, isTrue);
+      expect(field.controller!.text, body);
+
+      final held = await tester.startGesture(
+        start,
+        kind: PointerDeviceKind.touch,
+      );
+      await tester.pump(const Duration(milliseconds: 650));
+      await held.up();
+      await tester.pumpAndSettle();
+      expect(field.controller!.selection.isCollapsed, isFalse);
+    },
+    skip: !kIsWeb,
+    variant: const TargetPlatformVariant({TargetPlatform.macOS}),
+  );
+
   testWidgets(
     'Edge back follows a local source/list step before leaving the route',
     (tester) async {

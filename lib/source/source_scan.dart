@@ -133,7 +133,7 @@ List<ScanLine> _lines(List<Object?> block) => [
   for (final row in block)
     if (row case {'text': final String text} when text.trim().isNotEmpty)
       ScanLine(
-        text.trim(),
+        _readKoreanOrdinals(text.trim()),
         bounds: _bounds((row as Map)['bounds']),
         confidence: _confidence(row['confidence']),
         words: [
@@ -147,6 +147,16 @@ List<ScanLine> _lines(List<Object?> block) => [
         ],
       ),
 ];
+
+// Correct two observed OCR confusions only in a standalone Korean ordinal.
+final _misreadKoreanOrdinal = RegExp(
+  r'(^|[ \t])(여덜|아홈)(?=[ \t]+번째(?![가-힣A-Za-z0-9]))',
+);
+
+String _readKoreanOrdinals(String line) => line.replaceAllMapped(
+  _misreadKoreanOrdinal,
+  (match) => '${match[1]}${match[2] == '여덜' ? '여덟' : '아홉'}',
+);
 
 double? _confidence(Object? value) =>
     value is num && value.isFinite && value >= 0 && value <= 1

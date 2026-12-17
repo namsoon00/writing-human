@@ -1109,10 +1109,10 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             Positioned.fill(
               left: writingMargins.left,
               right: writingMargins.right,
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                excludeFromSemantics: true,
-                supportedDevices: const {PointerDeviceKind.touch},
+              child: _WritingTouchRegion(
+                scroll: kIsWeb && !marking && savedThought == null
+                    ? scroll
+                    : null,
                 onTapUp: preciseSelection || focus.hasFocus
                     ? _placeCaret
                     : null,
@@ -1427,6 +1427,99 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         );
       },
     );
+  }
+}
+
+// A vertical finger drag must win before the desktop web TextField can
+// treat it as range selection. Taps, mouse selection and long presses
+// still compete through Flutter's usual gesture arena.
+class _WritingTouchRegion extends StatefulWidget {
+  const _WritingTouchRegion({required this.scroll, required this.onTapUp});
+
+  final ScrollController? scroll;
+  final GestureTapUpCallback? onTapUp;
+
+  @override
+  State<_WritingTouchRegion> createState() => _WritingTouchRegionState();
+}
+
+class _WritingTouchRegionState extends State<_WritingTouchRegion> {
+  Drag? _drag;
+
+  void _startDrag(DragStartDetails details) {
+    final controller = widget.scroll;
+    if (controller == null || !controller.hasClients) return;
+    final position = controller.position;
+    if (!position.physics.shouldAcceptUserOffset(position)) return;
+    _drag = position.drag(details, () => _drag = null);
+  }
+
+  @override
+  void dispose() {
+    _drag?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RawGestureDetector(
+    behavior: HitTestBehavior.translucent,
+    excludeFromSemantics: true,
+    gestures: {
+      if (widget.onTapUp != null)
+        TapGestureRecognizer:
+            GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
+              () => TapGestureRecognizer(
+                supportedDevices: const {PointerDeviceKind.touch},
+              ),
+              (recognizer) => recognizer.onTapUp = widget.onTapUp,
+            ),
+      if (widget.scroll != null)
+        _WritingVerticalDrag:
+            GestureRecognizerFactoryWithHandlers<_WritingVerticalDrag>(
+              _WritingVerticalDrag.new,
+              (recognizer) => recognizer
+                ..onlyAcceptDragOnThreshold = true
+                ..dragStartBehavior = DragStartBehavior.down
+                ..onStart = _startDrag
+                ..onUpdate = (details) {
+                  _drag?.update(details);
+                }
+                ..onEnd = (details) {
+                  _drag?.end(details);
+                }
+                ..onCancel = () {
+                  _drag?.cancel();
+                },
+            ),
+    },
+  );
+}
+
+class _WritingVerticalDrag extends VerticalDragGestureRecognizer {
+  _WritingVerticalDrag()
+    : super(supportedDevices: const {PointerDeviceKind.touch});
+
+  double _horizontalTravel = 0;
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event is PointerMoveEvent) _horizontalTravel += event.delta.dx;
+    super.handleEvent(event);
+  }
+
+  @override
+  bool hasSufficientGlobalDistanceToAccept(
+    PointerDeviceKind kind,
+    double? touchSlop,
+  ) {
+    final verticalTravel = globalDistanceMoved.abs();
+    return verticalTravel > 6 && verticalTravel > _horizontalTravel.abs();
+  }
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {
+    _horizontalTravel = 0;
+    super.didStopTrackingLastPointer(pointer);
   }
 }
 

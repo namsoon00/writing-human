@@ -6,6 +6,46 @@ import 'package:writing_human/source/photo_text_layout.dart';
 import 'package:writing_human/source/source_scan.dart';
 
 void main() {
+  test('OCR corrects Korean ordinals and preserves photo coordinates', () {
+    final photo = Uint8List.fromList([1, 2, 3]);
+    final scan = SourceScan.fromPlatform(ScanImage(photo, 640, 480), [
+      [
+        {
+          'text': '여덜 번째 문장과 아홈 번째 문장',
+          'bounds': [.1, .2, .8, .3],
+          'confidence': .58,
+          'words': [
+            {
+              'text': '여덜',
+              'bounds': [.1, .2, .22, .3],
+              'confidence': .5,
+            },
+          ],
+        },
+        {'text': '아홈마을, 여덜과 아홈'},
+        {'text': '여덟 번째와 아홉 번째'},
+      ],
+    ]);
+
+    final lines = scan.paragraphs.single.lines;
+    expect(lines.map((line) => line.text), [
+      '여덟 번째 문장과 아홉 번째 문장',
+      '아홈마을, 여덜과 아홈',
+      '여덟 번째와 아홉 번째',
+    ]);
+    expect(scan.photo, same(photo));
+    expect(lines.first.bounds, const Rect.fromLTRB(.1, .2, .8, .3));
+    expect(
+      lines.first.words.single.bounds,
+      const Rect.fromLTRB(.1, .2, .22, .3),
+    );
+    expect(lines.first.needsReview, isTrue);
+    expect(
+      SourceScan.fromText(photo, ['여덜 번째']).paragraphs.single.text,
+      '여덜 번째',
+    );
+  });
+
   test('Photo reading joins evidenced wraps and preserves rows and verse', () {
     const top = '창가의 조용한 책상에 앉아 어제 마음에 남았던 문';
     const middle = '장을 한 글자씩 또박또박 노트에 옮겨 둔 다음';

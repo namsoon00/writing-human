@@ -12,7 +12,7 @@ Flutter로 만든 타이핑 전용 필사 앱. iOS·Android 대상이며 같은 
 
 GitHub Pages는 로그인 없이 열 수 있으며 이 브라우저에 기록을 저장한다. 열 가지 스타일 요소는 일반 화면에 적용되며 Aa → 책의 디테일에서 즉시 바꿀 수 있다. 이전 데모 링크로 들어와도 같은 실제 기록을 연다.
 
-[계정 동기화 버전](https://writing-human.giving-box-8515.chatgpt.site)은 소유자 ChatGPT 로그인으로 접근하는 별도의 비공개 Sites다. 두 주소의 기록 저장 위치는 다르다.
+소유자 ChatGPT 계정으로 로그인하면 작품 목록에서 《데미안》 한국어 전문을 읽을 수 있다. 공개 웹과 미리보기의 기록 저장 위치는 다르다. [비공개 웹 미리보기](https://writing-human.giving-box-8515.chatgpt.site)
 
 ## 실행
 
@@ -94,6 +94,13 @@ iPhone 도구는 같은 커밋의 유효한 서명본이나 전용 작업 폴더
 
 ```sh
 python3 tool/build_published_ios.py --demian-edition <private-edition.zip> --private-output <private-directory>
+```
+
+비공개 미리보기와 iOS·Android 검수 빌드를 같은 소스로 만들 때는 다음 명령을
+사용한다. `sites-preview`의 결과는 소유자 전용 Site에만 배포한다.
+
+```sh
+python3 tool/build_korean_demian.py <private-edition.zip> <private-directory> sites-preview ios-device android-apk --verify-reader
 ```
 
 ## 검사

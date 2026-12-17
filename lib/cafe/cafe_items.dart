@@ -465,109 +465,69 @@ extension _IndividualCafeItems on CafeWorld {
   }
 
   void _deskPenTray(double z, Rect support) {
-    const x = -3.981, floor = .765;
-    final center = CafePoint(x, floor, z);
+    const x = -3.981, floor = .765, spacing = .092;
     _object(
-      CafeWorld.penTrayId,
-      '필기구 고르기',
+      CafeWorld.penDisplayId,
+      '펜 받침',
       CafeObjectKind.prop,
-      center,
+      CafePoint(x, floor, z),
       () {
-        const walnut = Color(0xff715342);
         _roundedSlab(
           x,
           z,
           .286,
-          .204,
+          .570,
           top: floor,
-          thickness: .014,
-          radius: .016,
-          color: walnut,
-          surface: CafeSurface.walnut,
-          cornerSteps: reducedDetail ? 3 : 5,
-          topCellSize: .14,
+          thickness: .006,
+          radius: .009,
+          color: const Color(0xff736f5f),
+          cornerSteps: 3,
+          topCellSize: .16,
         );
-        for (final edge in [-1, 1]) {
-          box(
-            x,
-            floor + .005,
-            z + edge * .097,
-            .262,
-            .011,
-            .009,
-            walnut,
-            surface: CafeSurface.walnut,
-          );
-          box(
-            x + edge * .137,
-            floor + .005,
-            z,
-            .009,
-            .011,
-            .183,
-            walnut,
-            surface: CafeSurface.walnut,
-          );
-        }
-        for (final pen in CafeDeskPen.values) {
-          final lane = z + (1 - pen.index) * .061;
-          final selected = pen == space.deskPen;
+        for (final (index, pen) in CafeDeskPen.displayOrder.indexed) {
+          final lane = z + (2.5 - index) * spacing;
           _object(
             CafeWorld.deskPenId(pen),
-            selected ? '${pen.label} · 선택됨' : '${pen.label} 고르기',
+            pen == space.deskPen ? '${pen.label} · 선택됨' : pen.label,
             CafeObjectKind.prop,
-            CafePoint(x, floor + .015, lane),
-            () {
-              _roundedSlab(
-                x,
-                lane,
-                .259,
-                .055,
-                top: floor + .001,
-                thickness: .001,
-                radius: .007,
-                cornerSteps: 2,
-                topCellSize: .15,
-                color: selected
-                    ? const Color(0xff9d8564)
-                    : const Color(0xff5d493c),
-              );
-              switch (pen) {
-                case CafeDeskPen.fountain:
-                  _fountainPen(x, floor + .017, lane, display: true);
-                case CafeDeskPen.ballpoint:
-                  _ballpointPen(x, floor + .009, lane, display: true);
-                case CafeDeskPen.pencil:
-                  _pencil(x, floor + .012, lane);
-              }
-            },
+            CafePoint(x, floor + .016, lane),
+            () => _deskPenShape(pen, x, floor + .015, lane),
             type: CafeItemType.pencil,
           );
         }
       },
       support: support,
-      footprint: Rect.fromCenter(
-        center: Offset(x, z),
-        width: .286,
-        height: .204,
-      ),
       type: CafeItemType.fixture,
     );
   }
 
+  void _deskPenShape(CafeDeskPen pen, double x, double y, double z) {
+    switch (pen) {
+      case CafeDeskPen.fountain:
+        _fountainPen(x, y, z, display: true);
+      case CafeDeskPen.pencil:
+        _pencil(x, y - .003, z);
+      default:
+        _ballpointPen(x, y - .004, z, preset: pen);
+    }
+  }
+
   void _deskPenHolder(double deskZ, Rect support) {
-    const x = -4.130, y = .752, baseRadius = .043;
-    final z = deskZ - .318;
+    final x = writingDesk ? -3.775 : -4.130;
+    const y = .752, baseRadius = .043;
+    final z = deskZ - (writingDesk ? .295 : .318);
     final center = CafePoint(x, y, z);
     final desk = _target;
     _target = CafeTarget.stationery;
     _object(
       CafeWorld.penTrayId,
-      '필기구 고르기',
+      writingDesk ? '펜통' : '필기구 고르기',
       CafeObjectKind.prop,
       center,
       () {
-        const ceramic = Color(0xffdfcfb3);
+        final ceramic = writingDesk
+            ? const Color(0xff87938c)
+            : const Color(0xffdfcfb3);
         _turned(
           x,
           z,
@@ -587,45 +547,60 @@ extension _IndividualCafeItems on CafeWorld {
           sides: reducedDetail ? 12 : 20,
           part: 'penholder.glaze',
         );
-        final spares = space.spareDeskPens;
-        for (var index = 0; index < spares.length; index++) {
-          final pen = spares[index], side = index == 0 ? 1.0 : -1.0;
-          final foot = center + CafePoint(.005, .022, side * .011);
+        if (selectingDeskPen) return;
+        final spares = writingDesk
+            ? CafeDeskPen.displayOrder.where((pen) => pen != space.deskPen)
+            : space.spareDeskPens;
+        for (final (index, pen) in spares.indexed) {
+          final turn = index * 2.4;
+          final dx = math.cos(turn), dz = math.sin(turn);
+          final foot = center + CafePoint(dx * .010, .019, dz * .010);
           final cap =
               center +
-              CafePoint(
-                index == 0 ? .025 : -.017,
-                pen == CafeDeskPen.pencil ? .187 : .201,
-                side * .027,
-              );
-          final kindColor = switch (pen) {
-            CafeDeskPen.fountain => const Color(0xff43594c),
-            CafeDeskPen.ballpoint => const Color(0xff445065),
-            CafeDeskPen.pencil => const Color(0xffb8986d),
-          };
-          final radius = pen == CafeDeskPen.fountain ? .009 : .0068;
+              CafePoint(dx * .028, .181 + (index % 3) * .009, dz * .028);
+          final radius = pen == CafeDeskPen.fountain ? .008 : .0063;
           final metal = pen == CafeDeskPen.fountain
               ? CafeWorld.brass
               : const Color(0xffa29a8b);
-          _object(
-            CafeWorld.sparePenId(index),
-            '${pen.label} 꺼내기',
-            CafeObjectKind.prop,
-            CafePoint.lerp(foot, cap, .74),
-            () {
-              CafePoint p(double t) => CafePoint.lerp(foot, cap, t);
-              final sides = reducedDetail ? 7 : 10;
-              _rod(foot, cap, radius, kindColor, sides: sides);
-              _rod(p(.73), p(.76), radius + .0008, metal, sides: sides);
-              if (pen != CafeDeskPen.pencil) {
-                final clip = CafePoint(radius, 0, 0);
-                _rod(p(.77) + clip, p(.96) + clip, .0019, metal, sides: 5);
-              } else {
-                _rod(p(.98), p(1.03), radius * .76, metal, sides: sides);
-              }
-            },
-            type: CafeItemType.pencil,
-          );
+          void drawPen() {
+            CafePoint p(double t) => CafePoint.lerp(foot, cap, t);
+            final sides = reducedDetail || pen == CafeDeskPen.ballpoint
+                ? 6
+                : 10;
+            _rod(
+              foot,
+              pen == CafeDeskPen.pencil ? p(.94) : cap,
+              radius,
+              Color(pen.barrelColor),
+              sides: sides,
+            );
+            _rod(p(.73), p(.77), radius + .0008, metal, sides: sides);
+            if (pen == CafeDeskPen.pencil) {
+              _rod(
+                p(.94),
+                cap,
+                radius * .85,
+                const Color(0xffb67868),
+                sides: sides,
+              );
+            } else {
+              final clip = CafePoint(dx * radius, 0, dz * radius);
+              _rod(p(.77) + clip, p(.96) + clip, .0019, metal, sides: 5);
+            }
+          }
+
+          if (writingDesk) {
+            drawPen();
+          } else {
+            _object(
+              CafeWorld.sparePenId(index),
+              '${pen.label} 꺼내기',
+              CafeObjectKind.prop,
+              CafePoint.lerp(foot, cap, .74),
+              drawPen,
+              type: CafeItemType.pencil,
+            );
+          }
         }
       },
       support: support,
@@ -660,10 +635,10 @@ extension _IndividualCafeItems on CafeWorld {
           switch (space.deskPen) {
             case CafeDeskPen.fountain:
               _fountainPen(x, y, z);
-            case CafeDeskPen.ballpoint:
-              _ballpointPen(x, y - .005, z);
             case CafeDeskPen.pencil:
               _pencil(x, y - .006, z);
+            default:
+              _ballpointPen(x, y - .005, z, preset: space.deskPen);
           }
         } else {
           _pencil(x, y, z);
@@ -680,20 +655,31 @@ extension _IndividualCafeItems on CafeWorld {
     );
   }
 
-  void _ballpointPen(double x, double y, double z, {bool display = false}) {
+  void _ballpointPen(
+    double x,
+    double y,
+    double z, {
+    CafeDeskPen preset = CafeDeskPen.ballpoint,
+  }) {
     const metal = Color(0xffa8a3a0);
-    final barrel = display
-        ? const Color(0xff332d2f)
-        : const [
-            Color(0xff332d2f),
-            Color(0xff785548),
-            Color(0xff405875),
-          ][deskInk];
-    final sides = reducedDetail ? 8 : 12;
+    final barrel = Color(preset.barrelColor);
+    final hexagonal = preset == CafeDeskPen.ballpoint;
+    final sides = hexagonal
+        ? 6
+        : reducedDetail
+        ? 8
+        : 12;
     final start = faces.length;
     CafePoint at(double dx) => CafePoint(x + dx, y, z);
-    _rod(at(-.109), at(.086), .0062, barrel, sides: sides);
-    _rod(at(-.122), at(-.105), .0035, metal, sides: sides);
+    _rod(at(-.109), at(.081), .0062, barrel, sides: sides);
+    if (hexagonal) {
+      _rod(at(-.117), at(-.087), .0067, const Color(0xff303033), sides: sides);
+    } else {
+      _rod(at(-.122), at(-.105), .0035, metal, sides: sides);
+    }
+    if (preset == CafeDeskPen.gel) {
+      _rod(at(.034), at(.073), .0065, const Color(0xffb5a8bf), sides: sides);
+    }
     _rod(at(.069), at(.088), .0064, metal, sides: sides);
     box(x - .082, y + .006, z, .046, .0025, .004, metal);
     for (var i = 0; i < sides; i++) {
@@ -719,7 +705,7 @@ extension _IndividualCafeItems on CafeWorld {
   void _fountainPen(double x, double y, double z, {bool display = false}) {
     final finish = space.finishes[_buildingObject];
     final barrel = display
-        ? const Color(0xff30493b)
+        ? Color(CafeDeskPen.fountain.barrelColor)
         : finish == null
         ? const [
             Color(0xff302923),

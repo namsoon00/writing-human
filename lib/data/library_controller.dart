@@ -1088,6 +1088,7 @@ class LibraryController extends ChangeNotifier {
     int extent,
     double scroll, {
     bool fromEditor = false,
+    WritingInk? ink,
   }) {
     final old = library.pages.firstWhere((p) => p.id == id);
     final unchanged =
@@ -1098,7 +1099,7 @@ class LibraryController extends ChangeNotifier {
     final page = unchanged
         ? old
         : old.edited(
-            ink: library.inkForRecord(old.recordId),
+            ink: ink ?? library.inkForRecord(old.recordId),
             text: text,
             base: base,
             extent: extent,

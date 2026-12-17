@@ -884,13 +884,20 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     }
   }
 
-  void _edit(String id, String text, int base, int extent, double scroll) {
+  void _edit(
+    String id,
+    String text,
+    int base,
+    int extent,
+    double scroll, {
+    WritingInk? ink,
+  }) {
     if (!c.library.pages.any((p) => p.id == id)) {
       if (text.isEmpty) return;
       final example = _guidedDraft?.page.id == id ? _guidedDraft : null;
       if (draftBookId == null && example == null) return;
       final next = (example?.page ?? draft).edited(
-        ink: _paperStyle(book).ink,
+        ink: ink ?? _paperStyle(book).ink,
         text: text,
         base: base,
         extent: extent,
@@ -909,7 +916,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       );
     } else {
       if (c.library.activePageId != id || !c.library.writing) c.openPage(id);
-      c.editPage(id, text, base, extent, scroll, fromEditor: true);
+      c.editPage(id, text, base, extent, scroll, fromEditor: true, ink: ink);
     }
   }
 
@@ -3777,7 +3784,19 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             reveal: _reveal?.pageId == currentPage.id
                 ? (offset: _reveal!.offset, request: _reveal!.request)
                 : null,
-            onChanged: _edit,
+            onChanged: cafeBack == null
+                ? _edit
+                : (id, text, base, extent, scroll) => _edit(
+                    id,
+                    text,
+                    base,
+                    extent,
+                    scroll,
+                    ink: (
+                      pen: deskPen.writingPreset,
+                      color: _paperStyle(book).penIndex,
+                    ),
+                  ),
             onFontSizeChanged: (value) {
               if (!_editorComposing && !c.composing) {
                 c.setWritingTools(bookId, BookWritingTools(fontSize: value));

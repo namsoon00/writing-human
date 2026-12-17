@@ -1874,50 +1874,40 @@ void main() {
       expect(secondInfusion.deskTea.remaining, CafeDeskTea.potCapacity);
       expect(secondInfusion.amount(CafeDeskTea.wasteId), greaterThan(0));
 
-      final worldAtDesk = tester.widget<CafeScene>(cafe).controller.world;
-      final ballpoint = CafeWorld.deskPenId(CafeDeskPen.ballpoint);
-      final fountain = CafeWorld.deskPenId(CafeDeskPen.fountain);
-      expect(
-        worldAtDesk.objects.keys,
-        containsAll(CafeDeskPen.values.map(CafeWorld.deskPenId)),
-      );
+      final deskView = tester.widget<CafeScene>(cafe).controller;
+      final beforePick = deskView.viewCamera;
       final savedInk = (await store.load()).style.penIndex;
-      await touchObject(ballpoint);
-      final swapped = await store.room.load();
-      expect(swapped.deskPen, CafeDeskPen.ballpoint);
-      expect((await store.load()).style.penIndex, savedInk);
-      expect(tester.widget<CafeScene>(cafe).controller.atWindowDesk, isTrue);
-      await touchObject(fountain);
-      expect((await store.room.load()).deskPen, CafeDeskPen.fountain);
+      final pens = CafeDeskPen.displayOrder.map(CafeWorld.deskPenId);
+      expect(deskView.world.objects.keys, isNot(containsAll(pens)));
+      expect(find.text('필기구 고르기'), findsNothing);
+      await touchObject(CafeWorld.activeDeskPenId);
+      expect(find.text('필기구 고르기'), findsNothing);
+
       await touchObject(CafeWorld.penTrayId);
       expect(find.text('필기구 고르기'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('cafe-desk-kind-ballpoint')));
-      final blue = find.byKey(const ValueKey('cafe-desk-pen-2'));
-      await tester.ensureVisible(blue);
-      await tester.tap(blue);
-      final paper = find.byKey(const ValueKey('cafe-pen-sample-paper'));
-      await tester.scrollUntilVisible(paper, 135);
-      await tester.ensureVisible(paper);
+      final picker = find.byKey(const ValueKey('cafe-3d-pen-choice'));
+      final pickerView = tester.widget<CafeScene>(picker).controller;
+      expect(pickerView.world.objects.keys, containsAll(pens));
+      expect(pickerView.viewCamera.position, isNot(beforePick.position));
+      await tester.tap(find.byTooltip('카페 책상으로'));
       await tester.pumpAndSettle();
-      expect(find.text('가는 선이 또렷하게 남아요.'), findsOneWidget);
-      final sample = await tester.startGesture(tester.getCenter(paper));
-      await sample.moveBy(const Offset(28, 3));
-      await sample.moveBy(const Offset(32, 8));
-      await sample.up();
-      await tester.pump();
-      final erase = find.widgetWithText(TextButton, '지우기');
-      expect(tester.widget<TextButton>(erase).onPressed, isNotNull);
+      expect((await store.room.load()).deskPen, CafeDeskPen.fountain);
+      expect(deskView.viewCamera, same(beforePick));
+
+      await touchObject(CafeWorld.penTrayId);
+      await touchObject(CafeWorld.deskPenId(CafeDeskPen.smooth));
+      expect(picker, findsNothing);
+      expect((await store.room.load()).deskPen, CafeDeskPen.smooth);
+      expect((await store.load()).style.penIndex, savedInk);
       expect((await store.load()).records.length, before.records.length);
-      await tester.tap(erase);
-      await tester.pump();
-      expect(tester.widget<TextButton>(erase).onPressed, isNull);
-      await tester.tap(find.byKey(const ValueKey('cafe-desk-pen-confirm')));
-      await tester.pumpAndSettle();
-      expect((await store.load()).style.penIndex, 2);
-      expect((await store.room.load()).deskPen, CafeDeskPen.ballpoint);
-      final world = tester.widget<CafeScene>(cafe).controller.world;
-      expect(world.deskInk, 2);
-      expect(world.faces.any((f) => f.part == 'pen.ballpoint'), isTrue);
+      expect(deskView.atWindowDesk, isTrue);
+      expect(deskView.viewCamera, same(beforePick));
+      expect(
+        deskView.world
+            .facesForObject(CafeWorld.activeDeskPenId)
+            .any((face) => face.part == 'pen.ballpoint'),
+        isTrue,
+      );
 
       await touchObject('desk.window.sourceBook');
       expect(find.byKey(const ValueKey('cafe-reading-shelf')), findsOneWidget);
@@ -1978,7 +1968,7 @@ void main() {
       await _begin(tester);
       final editor = find.byKey(_editorKey);
       final field = tester.widget<TextField>(editor);
-      expect(field.style!.color, penColors[2]);
+      expect(field.style!.color, penColors[savedInk]);
       final notebook = find.byKey(const ValueKey('cafe-desk-notebook'));
       final sourceBook = find.byKey(const ValueKey('cafe-desk-original'));
       final writingTop = tester.getTopLeft(editor);
@@ -2049,6 +2039,9 @@ void main() {
       expect(saved.passages.single.source, source.text);
       expect(saved.passages.single.citation, source.citation);
       expect(saved.text, '창가에서 고른 문장을 쓴다.');
+      expect(saved.inkRuns.map((run) => run.ink).toSet(), {
+        (pen: WritingPenPreset.smooth, color: savedInk),
+      });
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
     },

@@ -1238,6 +1238,7 @@ class _CafeSceneState extends State<CafeScene>
       final welcome =
           !widget.editing &&
           controller.atWindowDesk &&
+          !controller.selectingDeskPen &&
           !_deskWelcomeShown &&
           (wood != null || !widget.hardwareRendering);
       if (_scenePresented && !welcome) return;
@@ -1270,9 +1271,11 @@ class _CafeSceneState extends State<CafeScene>
   }
 
   bool _canUseObjectEdge(CafeObject object) {
+    final c = widget.controller;
+    if (c.selectingDeskPen) return c.world.deskPenFor(object.id) != null;
+    if (object.id == CafeWorld.activeDeskPenId) return false;
     if (widget.deskOnly && !object.isWindowDeskProp) return false;
     if (widget.editing) return widget.onObjectSelected != null;
-    final c = widget.controller;
     return widget.onItemActivated != null &&
         object.canUseFrom(c.camera.position, heldId: c.heldId);
   }
@@ -1582,6 +1585,12 @@ class _CafeSceneState extends State<CafeScene>
     for (final edge in _visibleItemEdges(camera, size)) {
       final action = edge.action;
       if (action is! String) continue;
+      if (action == CafeWorld.penTrayId && widget.controller.writingDesk) {
+        // The penholder is hollow. A tap between its rim and pens can land
+        // behind it on the tabletop, though it is still on the cup outline.
+        if (edge.bounds.deflate(2).contains(touch)) return action;
+        continue;
+      }
       final next = (edge.anchor - touch).distanceSquared;
       if (next >= distance) continue;
       closest = action;
@@ -1887,7 +1896,7 @@ class _CafeSceneState extends State<CafeScene>
               return;
             }
             if (event is! KeyDownEvent && event is! KeyRepeatEvent) return;
-            if (widget.previewObjectId != null) return;
+            if (widget.previewObjectId != null || c.selectingDeskPen) return;
             if (key == LogicalKeyboardKey.arrowLeft) c.lookAround(.10, 0);
             if (key == LogicalKeyboardKey.arrowRight) c.lookAround(-.10, 0);
             if (key == LogicalKeyboardKey.escape && c.heldId != null) {
@@ -1907,7 +1916,8 @@ class _CafeSceneState extends State<CafeScene>
         final camera = preview ?? _teaView(c, c.viewCamera);
         final infusion = c.useFrame ?? _visibleInfusion(c, preview != null);
         final firstPerson = preview != null || c.firstPerson;
-        final canLook = widget.interactive && preview == null;
+        final canLook =
+            widget.interactive && preview == null && !c.selectingDeskPen;
         final useCamera = firstPerson ? null : c.actorCamera;
         final still =
             !looking &&
@@ -2174,7 +2184,10 @@ class _CafeSceneState extends State<CafeScene>
                                 }
                                 if (c.atWindowDesk &&
                                     (hit?.objectId == 'desk.window.table' ||
-                                        hit?.objectId == CafeWorld.teaTrayId)) {
+                                        hit?.objectId == CafeWorld.teaTrayId ||
+                                        (c.selectingDeskPen &&
+                                            hit?.objectId ==
+                                                CafeWorld.penDisplayId))) {
                                   final id = _nearbyDeskItem(
                                     details.localPosition,
                                     camera,
@@ -2201,6 +2214,7 @@ class _CafeSceneState extends State<CafeScene>
                   if (widget.interactive &&
                       !widget.editing &&
                       !c.travelling &&
+                      !c.selectingDeskPen &&
                       _stick.value == null)
                     _CafeSceneLongPress:
                         GestureRecognizerFactoryWithHandlers<

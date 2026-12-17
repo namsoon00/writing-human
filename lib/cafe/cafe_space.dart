@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../data/writing_ink.dart';
 import 'cafe_home.dart';
 import 'cafe_tea.dart';
 import 'cafe_atmosphere.dart';
@@ -41,11 +42,35 @@ class CafePose {
 
 enum CafeDeskPen {
   fountain('만년필'),
-  ballpoint('볼펜'),
-  pencil('연필');
+  ballpoint('육각 볼펜'),
+  pencil('연필'),
+  smooth('매끄러운 볼펜'),
+  gel('젤펜'),
+  light('옅은 볼펜');
 
   const CafeDeskPen(this.label);
   final String label;
+
+  static const displayOrder = [ballpoint, smooth, gel, fountain, light, pencil];
+
+  bool get usesAlternateTip => this != fountain;
+
+  WritingPenPreset get writingPreset => switch (this) {
+    fountain => WritingPenPreset.fountain,
+    ballpoint => WritingPenPreset.hexagonal,
+    smooth => WritingPenPreset.smooth,
+    gel => WritingPenPreset.gel,
+    light || pencil => WritingPenPreset.light,
+  };
+
+  int get barrelColor => switch (this) {
+    fountain => 0xff4d3328,
+    ballpoint => 0xffe8dfce,
+    pencil => 0xffbd976b,
+    smooth => 0xff526963,
+    gel => 0xff75678d,
+    light => 0xffc69c80,
+  };
 }
 
 enum CafeCharacter { man, woman }
@@ -65,6 +90,7 @@ class CafeSpace {
     this.uses = const {},
     this.finishes = const {},
     this.accents = const {},
+    this.selectedDeskPen,
     this.states = const {},
     this.lights = const {},
     this.frames = const {},
@@ -108,11 +134,20 @@ class CafeSpace {
   final Map<String, int> finishes, accents;
   static const _penId = 'desk.window.pen';
   static const _firstSparePen = 'desk.window.penTray.first';
-  CafeDeskPen get deskPen => CafeDeskPen.values[accent(_penId)];
+  final CafeDeskPen? selectedDeskPen;
+  CafeDeskPen get deskPen =>
+      selectedDeskPen ??
+      CafeDeskPen.values[accent(_penId).clamp(0, CafeDeskPen.pencil.index)];
 
   List<CafeDeskPen> get spareDeskPens {
-    final available = CafeDeskPen.values
+    const legacyPens = [
+      CafeDeskPen.fountain,
+      CafeDeskPen.ballpoint,
+      CafeDeskPen.pencil,
+    ];
+    final available = legacyPens
         .where((pen) => pen != deskPen)
+        .take(2)
         .toList();
     if (available.last.index == accents[_firstSparePen]) {
       return [available.last, available.first];
@@ -124,10 +159,13 @@ class CafeSpace {
     if (pen == deskPen) return this;
     final left = spareDeskPens.first;
     return copy(
+      selectedDeskPen: pen,
       accents: {
         ...accents,
-        _penId: pen.index,
-        _firstSparePen: (left == pen ? deskPen : left).index,
+        if (pen.index <= CafeDeskPen.pencil.index) _penId: pen.index,
+        _firstSparePen: left == pen && deskPen.index <= CafeDeskPen.pencil.index
+            ? deskPen.index
+            : left.index,
       },
     );
   }
@@ -212,6 +250,7 @@ class CafeSpace {
     Map<String, bool>? uses,
     Map<String, int>? finishes,
     Map<String, int>? accents,
+    CafeDeskPen? selectedDeskPen,
     Map<String, bool>? states,
     Map<String, double>? lights,
     Map<String, int>? frames,
@@ -242,6 +281,7 @@ class CafeSpace {
     uses: uses ?? this.uses,
     finishes: finishes ?? this.finishes,
     accents: accents ?? this.accents,
+    selectedDeskPen: selectedDeskPen ?? this.selectedDeskPen,
     states: states ?? this.states,
     lights: lights ?? this.lights,
     frames: frames ?? this.frames,
@@ -276,6 +316,7 @@ class CafeSpace {
     'uses': uses,
     'finishes': finishes,
     'accents': accents,
+    if (selectedDeskPen case final pen?) 'deskPen': pen.name,
     'states': states,
     'lights': lights,
     'poses': poses.map((k, v) => MapEntry(k, v.toJson())),
@@ -382,6 +423,9 @@ class CafeSpace {
       }),
       finishes: map('finishes', index),
       accents: map('accents', index),
+      selectedDeskPen: CafeDeskPen.values
+          .where((pen) => pen.name == j['deskPen'])
+          .firstOrNull,
       states: map('states', (v) {
         if (v is! bool) throw const FormatException('Invalid item state');
         return v;

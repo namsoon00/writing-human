@@ -17,7 +17,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
-    'The writing desk exposes two separate covers, all pens and the tea bowl',
+    'The writing desk exposes both covers, the pen holder and the tea bowl',
     () {
       final view = CafeViewController(
         seat: CafeSeat.window,
@@ -38,7 +38,7 @@ void main() {
         for (final id in [
           left.id,
           right.id,
-          ...CafeDeskPen.values.map(CafeWorld.deskPenId),
+          CafeWorld.penTrayId,
           CafeDeskTea.kettleId,
           CafeDeskTea.potId,
           CafeDeskTea.cupId,
@@ -65,6 +65,55 @@ void main() {
                 ),
             isTrue,
             reason: '$id can be touched in $size',
+          );
+        }
+      }
+    },
+  );
+
+  test(
+    'All six pens are separately selectable only in the close desk view',
+    () {
+      final selected = const CafeSpace().withDeskPen(CafeDeskPen.gel);
+      expect(CafeSpace.decode(selected.encode()).deskPen, CafeDeskPen.gel);
+      expect(
+        CafeSpace.decode(
+          const CafeSpace(accents: {'desk.window.pen': 1}).encode(),
+        ).deskPen,
+        CafeDeskPen.ballpoint,
+      );
+      final view = CafeViewController(
+        seat: CafeSeat.window,
+        focusWindowDesk: true,
+        writingDesk: true,
+        selectingDeskPen: true,
+        space: selected,
+      );
+      addTearDown(view.dispose);
+      final world = view.world;
+      for (final size in [const Size(320, 690), const Size(390, 844)]) {
+        for (final pen in CafeDeskPen.displayOrder) {
+          final id = CafeWorld.deskPenId(pen);
+          expect(world.deskPenFor(id), pen);
+          expect(
+            world.facesForObject(id).any((face) {
+              final point = CafeRenderer.project(
+                face.center,
+                view.viewCamera,
+                size,
+              );
+              return point != null &&
+                  (Offset.zero & size).deflate(12).contains(point) &&
+                  CafeRenderer.pick(
+                        point,
+                        view.viewCamera,
+                        size,
+                        world,
+                      )?.objectId ==
+                      id;
+            }),
+            isTrue,
+            reason: '${pen.label} can be tapped at $size',
           );
         }
       }

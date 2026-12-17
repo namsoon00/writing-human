@@ -243,10 +243,10 @@ class _CafeDeskPenChoiceState extends State<CafeDeskPenChoice> {
                   key: ValueKey('cafe-desk-kind-${kind.name}'),
                   leading: Icon(switch (kind) {
                     CafeDeskPen.fountain => Icons.draw_outlined,
-                    CafeDeskPen.ballpoint => Icons.edit_outlined,
                     CafeDeskPen.pencil => Icons.create_outlined,
+                    _ => Icons.edit_outlined,
                   }),
-                  title: Text(const ['만년필', '볼펜', '연필'][kind.index]),
+                  title: Text(kind.label),
                   selected: kind == pen,
                   trailing: kind == pen ? const Icon(Icons.check) : null,
                   onTap: () => setState(() => pen = kind),
@@ -323,8 +323,10 @@ class _CafePenSampleState extends State<_CafePenSample> {
   Widget build(BuildContext context) {
     final hint = switch (widget.pen) {
       CafeDeskPen.fountain => '가장자리가 부드럽게 스며들어요.',
-      CafeDeskPen.ballpoint => '가는 선이 또렷하게 남아요.',
       CafeDeskPen.pencil => '연한 흑연 자국이 남아요.',
+      CafeDeskPen.gel => '잉크가 조금 더 도톰하게 남아요.',
+      CafeDeskPen.light => '옅고 가는 선이 남아요.',
+      _ => '가는 선이 또렷하게 남아요.',
     };
     return Container(
       decoration: BoxDecoration(
@@ -407,11 +409,16 @@ class _CafePenMarkPainter extends CustomPainter {
         ..strokeJoin = StrokeJoin.round
         ..strokeWidth = switch (mark.pen) {
           CafeDeskPen.fountain => 2.9,
-          CafeDeskPen.ballpoint => 1.45,
           CafeDeskPen.pencil => 2.1,
+          CafeDeskPen.gel => 1.85,
+          _ => 1.45,
         }
         ..color = mark.ink.withValues(
-          alpha: mark.pen == CafeDeskPen.pencil ? .56 : .92,
+          alpha: switch (mark.pen) {
+            CafeDeskPen.pencil => .56,
+            CafeDeskPen.light => .74,
+            _ => .92,
+          },
         );
       if (mark.pen == CafeDeskPen.fountain) {
         canvas.drawPath(

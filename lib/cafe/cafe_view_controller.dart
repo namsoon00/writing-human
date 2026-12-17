@@ -25,6 +25,7 @@ class CafeViewController extends ChangeNotifier {
     this.focusWindowDesk = false,
     this.deskBookmark = false,
     this.writingDesk = false,
+    this.selectingDeskPen = false,
     this.reducedDetail = false,
     int deskInk = 0,
     CafeSpace space = const CafeSpace(),
@@ -41,6 +42,7 @@ class CafeViewController extends ChangeNotifier {
          space: space,
          deskBookmark: deskBookmark,
          writingDesk: writingDesk,
+         selectingDeskPen: selectingDeskPen,
          deskInk: deskInk,
          reducedDetail: reducedDetail,
          season: season,
@@ -289,7 +291,7 @@ class CafeViewController extends ChangeNotifier {
   bool get steering => _steeringYaw != null;
   CafeCamera? _viewBench;
   bool _viewDeskTransfer = false;
-  final bool focusWindowDesk, reducedDetail, writingDesk;
+  final bool focusWindowDesk, reducedDetail, writingDesk, selectingDeskPen;
   bool deskBookmark;
   bool get firstPerson => seat != null;
   bool get atWindowDesk => focusWindowDesk && seat == CafeSeat.window;
@@ -321,7 +323,17 @@ class CafeViewController extends ChangeNotifier {
     );
   }
 
+  late final _penPickerCamera = CafeCamera(
+    position:
+        world.objects[CafeWorld.penDisplayId]!.pivot +
+        const CafePoint(.46, .66, 0),
+    yaw: -math.pi / 2,
+    pitch: -math.atan2(.66, .46),
+    lens: .94,
+  );
+
   CafeCamera get viewCamera {
+    if (selectingDeskPen) return _penPickerCamera;
     if (atWindowDesk) return _windowDeskCamera;
     if (firstPerson) return camera;
     final room = world;
@@ -711,6 +723,7 @@ class CafeViewController extends ChangeNotifier {
       space: next,
       deskBookmark: deskBookmark,
       writingDesk: writingDesk,
+      selectingDeskPen: selectingDeskPen,
       deskInk: deskInk,
       reducedDetail: reducedDetail,
       season: season ?? _cafe.season,

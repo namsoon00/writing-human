@@ -123,8 +123,7 @@ class CafeInkStroke {
       final contact = baseline + tip * scale;
       if (deskPen != null) {
         paintDeskPen(canvas, deskPen, contact, viewport: viewport, lift: lift);
-      } else if (penKind == CafeDeskPen.pencil ||
-          penKind == CafeDeskPen.ballpoint) {
+      } else if (penKind?.usesAlternateTip == true) {
         paintAlternatePen(
           canvas,
           penKind!,
@@ -157,10 +156,7 @@ class CafeInkStroke {
       const Rect.fromLTRB(9, -3, 32, 3),
       const Radius.circular(1.8),
     );
-    canvas.drawRRect(
-      shaft,
-      fill..color = pencil ? const Color(0xff6e8267) : const Color(0xff514e55),
-    );
+    canvas.drawRRect(shaft, fill..color = Color(kind.barrelColor));
     final point = Path()
       ..moveTo(0, 0)
       ..lineTo(10, -3)

@@ -224,6 +224,8 @@ class CafeWorld {
       id == readingChairId || id == companionChairId;
   static const readingBookId = 'reading.book.0';
   static const penTrayId = 'desk.window.penTray';
+  static const penDisplayId = 'desk.window.penDisplay';
+  static const activeDeskPenId = 'desk.window.activePen';
   static const teaTrayId = 'desk.window.teaTray';
   static const sourceBookId = 'desk.window.sourceBook';
   static const _sparePenIds = [
@@ -242,8 +244,10 @@ class CafeWorld {
 
   static String deskPenId(CafeDeskPen pen) => 'desk.window.tray.${pen.name}';
 
-  CafeDeskPen? deskPenFor(String id) => writingDesk
+  CafeDeskPen? deskPenFor(String id) => selectingDeskPen
       ? CafeDeskPen.values.where((pen) => deskPenId(pen) == id).firstOrNull
+      : writingDesk
+      ? null
       : sparePen(id);
 
   final int? dailyBookIndex, recentBookIndex;
@@ -259,6 +263,7 @@ class CafeWorld {
     this.space = const CafeSpace(),
     this.deskBookmark = false,
     this.writingDesk = false,
+    this.selectingDeskPen = false,
     this.deskInk = 0,
     this.reducedDetail = false,
     this.season = CafeSeason.summer,
@@ -290,7 +295,8 @@ class CafeWorld {
     this.recentBookIndex, {
     bool distantInterior = false,
     this.writingDesk = false,
-  }) : _distantInterior = distantInterior {
+  }) : selectingDeskPen = false,
+       _distantInterior = distantInterior {
     _buildRoom();
   }
   late CafeWorld linkedWorld;
@@ -389,7 +395,7 @@ class CafeWorld {
   );
   final CafeSpace space;
   final CafeSeason season;
-  final bool deskBookmark, reducedDetail, writingDesk;
+  final bool deskBookmark, reducedDetail, writingDesk, selectingDeskPen;
   static const letterRows = 4;
   static const windowFloorPlant = 'plant.-3.9_3.75';
   final int deskInk;
@@ -2087,14 +2093,30 @@ class CafeWorld {
               compact: seat == CafeSeat.window,
             );
             if (seat == CafeSeat.window) {
-              if (writingDesk) {
+              _deskPenHolder(z, support);
+              if (selectingDeskPen) {
                 _deskPenTray(z, support);
-              } else {
-                _deskPenHolder(z, support);
+              } else if (writingDesk) {
+                _object(
+                  activeDeskPenId,
+                  space.deskPen.label,
+                  CafeObjectKind.prop,
+                  CafePoint(-3.972, .767, z),
+                  () {
+                    final start = faces.length;
+                    _deskPenShape(space.deskPen, -3.972, .770, z);
+                    _rotateItemFaces(
+                      start,
+                      CafePoint(-3.972, .770, z),
+                      math.pi / 2,
+                    );
+                  },
+                  type: CafeItemType.pencil,
+                );
               }
               _windowTeaService(z, support);
               _windowTeaTray(z);
-              _deskBooks(z, support);
+              if (!selectingDeskPen) _deskBooks(z, support);
             }
           });
           _target = CafeTarget.forSeat(seat);

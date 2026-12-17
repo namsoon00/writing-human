@@ -21,6 +21,7 @@ import '../data/model.dart';
 import 'cafe_scene.dart';
 import 'cafe_character_picker.dart';
 import 'cafe_desk.dart';
+import 'cafe_pen_picker.dart';
 import 'cafe_guide.dart';
 import 'cafe_tea.dart';
 import 'cafe_reading.dart';
@@ -1167,11 +1168,20 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
           _queueVisit();
         }
       } else {
-        final chosen = await widget.onChooseDeskPen?.call(
-          context,
-          view.space.deskPen,
-          bookId,
-        );
+        final CafeDeskPen? chosen;
+        if (widget.deskOnly) {
+          final route = paperPanelRoute<CafeDeskPen>(
+            (_) => CafePenPicker(atDesk: view, moment: widget.moment),
+          );
+          chosen = await Navigator.of(context).push(route);
+          await route.completed;
+        } else {
+          chosen = await widget.onChooseDeskPen?.call(
+            context,
+            view.space.deskPen,
+            bookId,
+          );
+        }
         if (mounted && chosen != null && chosen != view.space.deskPen) {
           await _storeUse(view.space.withDeskPen(chosen));
         }
@@ -1202,7 +1212,8 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     if (object == null || (widget.deskOnly && !object.isWindowDeskProp)) {
       return false;
     }
-    if (id == CafeWorld.penTrayId && widget.onChooseDeskPen != null) {
+    if (id == CafeWorld.penTrayId &&
+        (widget.deskOnly || widget.onChooseDeskPen != null)) {
       unawaited(_choosePenAtDesk(viaWalkways: viaWalkways));
       return true;
     }

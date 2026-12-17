@@ -208,8 +208,7 @@ class _InkRevealState extends State<InkReveal>
     final style = widget.strokeStyle;
     if ((paths == null || style == null) &&
         _deskPen == null &&
-        widget.penKind != CafeDeskPen.ballpoint &&
-        widget.penKind != CafeDeskPen.pencil) {
+        widget.penKind?.usesAlternateTip != true) {
       return;
     }
     _range = TextRange(start: start, end: end);
@@ -433,8 +432,7 @@ class _RenderInkPaint extends RenderProxyBox {
               deskPen: deskPen,
               penKind: _penKind,
             );
-          } else if (_penKind == CafeDeskPen.pencil ||
-              _penKind == CafeDeskPen.ballpoint) {
+          } else if (_penKind?.usesAlternateTip == true) {
             CafeInkStroke.paintAlternatePen(
               context.canvas,
               _penKind!,

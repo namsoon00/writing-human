@@ -301,6 +301,10 @@ final _classicPassages = [
 // Identifies the exact first-release texts so a saved excerpt still finds its
 // scene after the translated wording or the published line range is corrected.
 const _previousClassicPassages = <(String, String), (String, String?)>{
+  ('shorts-novel-little-women', '힘있고 뜻이 분명한 말'): (
+    '22b46948778cc79afcb65f05ac5d30d19bb5d4755c724603e72c05cdbf6ac1fe',
+    null,
+  ),
   ('world-don-quixote', '자유롭게 태어났어요'): (
     '6af8cb5b1892a4cccf99a119e2b17d8a7798f35c8fb6a2f3c864ccd2686a92fe',
     null,

@@ -223,6 +223,7 @@ void main() {
       final first = koreanChapters[1];
       final christmas = koreanChapters[2];
       final laurence = koreanChapters[3];
+      final burdens = koreanChapters[4];
       final work = representativeWorldWorks.singleWhere(
         (item) => item.key == key,
       );
@@ -231,8 +232,9 @@ void main() {
 
       const dawn = 'assets/images/little-women-chapter-two-dawn.webp';
       const curtain = 'assets/images/little-women-chapter-three-curtain.webp';
+      const winter = 'assets/images/little-women-chapter-four-winter-path.webp';
 
-      expect(korean.citation, contains('머리시와 1~3장을 영어 원문과 대조'));
+      expect(korean.citation, contains('머리시와 1~4장을 영어 원문과 대조'));
       expect(koreanChapters.first.paragraphs.single.split('\n'), hasLength(12));
       expect(koreanChapters, hasLength(48));
       expect(englishChapters, hasLength(47));
@@ -253,6 +255,13 @@ void main() {
       expect(laurence.illustrations, {38: curtain});
       expect(englishChapters[2].illustrations, {38: curtain});
       expect((await rootBundle.load(curtain)).lengthInBytes, isPositive);
+      expect(burdens.paragraphs, hasLength(67));
+      expect(englishChapters[3].paragraphs, hasLength(70));
+      expect(burdens.illustrations, {17: winter});
+      expect(englishChapters[3].illustrations, {20: winter});
+      expect((await rootBundle.load(winter)).lengthInBytes, isPositive);
+      expect(burdens.paragraphs[17], endsWith('바람에 날아가려는 모자를 붙잡았다.'));
+      expect(burdens.paragraphs.last, endsWith('그 말을 마음에 새겼다.'));
       expect(
         laurence.paragraphs[70],
         contains('Quel nom a cette jeune demoiselle'),
@@ -272,6 +281,8 @@ void main() {
         ('작은 꾸러미에 담긴 마음', christmas.paragraphs[38], 2),
         ('그냥 조, 그냥 로리', laurence.paragraphs.sublist(52, 55).join('\n\n'), 3),
         ('아무도 없는 복도', laurence.paragraphs.sublist(95, 97).join('\n\n'), 3),
+        ('힘있고 뜻이 분명한 말', burdens.paragraphs[17], 4),
+        ('모퉁이를 돌기 전에', burdens.paragraphs[14], 4),
       ]) {
         final excerpt = passages.singleWhere((item) => item.label == label);
         expect(
@@ -289,8 +300,21 @@ void main() {
         );
       }
 
+      final hatPassage = passages.singleWhere(
+        (item) => item.label == '힘있고 뜻이 분명한 말',
+      );
+      const savedHatText =
+          '“나는 힘있고 뜻이 분명한 말이 좋아.” 조는 그렇게 대답하며 머리 위로 훌쩍 뛰어올라 날아가려는 모자를 붙잡았다.';
+      expect(
+        worldPassageScene(
+          savedHatText,
+          shelfPassageCitation(work.citation, hatPassage),
+        ),
+        (title: work.title, scene: hatPassage.scene!),
+      );
+
       final bookmarks = _Bookmarks();
-      expect(korean.textRevisions.currentVersion, 4);
+      expect(korean.textRevisions.currentVersion, 5);
       expect(english.textRevisions.currentVersion, 1);
       await bookmarks.save(korean.bookmarkKey, (
         chapter: 1,
@@ -341,7 +365,25 @@ void main() {
         );
         expect(await older.load(oldKey), saved);
       }
-      expect(korean.textRevisions.migrateOffset(400, chapter: 4, from: 3), 400);
+      for (final version in [1, 2, 3, 4]) {
+        final older = _Bookmarks();
+        const CatalogBookmark saved = (chapter: 4, offset: 9645, fontSize: 24);
+        final oldKey = korean.textRevisions.positionKey(
+          korean.bookmarkKey,
+          version,
+        );
+        await older.save(oldKey, saved);
+        expect(
+          await older.loadPosition(korean.bookmarkKey, korean.textRevisions),
+          (
+            chapter: 4,
+            offset: burdens.paragraphs.take(40).join('\n\n').length + 2,
+            fontSize: 24,
+          ),
+        );
+        expect(await older.load(oldKey), saved);
+      }
+      expect(korean.textRevisions.migrateOffset(400, chapter: 5, from: 4), 400);
     },
   );
 

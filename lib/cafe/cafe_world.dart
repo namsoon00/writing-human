@@ -240,6 +240,12 @@ class CafeWorld {
   CafeRecommendedBook? readingChairBook(String id) =>
       id == readingBookId ? cafeRecommendedBooks[dailyBookIndex ?? 0] : null;
 
+  static String deskPenId(CafeDeskPen pen) => 'desk.window.tray.${pen.name}';
+
+  CafeDeskPen? deskPenFor(String id) => writingDesk
+      ? CafeDeskPen.values.where((pen) => deskPenId(pen) == id).firstOrNull
+      : sparePen(id);
+
   final int? dailyBookIndex, recentBookIndex;
   int? get deskDailyBookIndex {
     final daily = dailyBookIndex;
@@ -252,6 +258,7 @@ class CafeWorld {
     this.courtyard = false,
     this.space = const CafeSpace(),
     this.deskBookmark = false,
+    this.writingDesk = false,
     this.deskInk = 0,
     this.reducedDetail = false,
     this.season = CafeSeason.summer,
@@ -268,6 +275,7 @@ class CafeWorld {
       season,
       dailyBookIndex,
       recentBookIndex,
+      writingDesk: writingDesk,
     );
     linkedWorld.linkedWorld = this;
   }
@@ -281,6 +289,7 @@ class CafeWorld {
     this.dailyBookIndex,
     this.recentBookIndex, {
     bool distantInterior = false,
+    this.writingDesk = false,
   }) : _distantInterior = distantInterior {
     _buildRoom();
   }
@@ -299,6 +308,7 @@ class CafeWorld {
     dailyBookIndex,
     recentBookIndex,
     distantInterior: true,
+    writingDesk: writingDesk,
   )..linkedWorld = linkedWorld;
 
   void _buildRoom() {
@@ -379,7 +389,7 @@ class CafeWorld {
   );
   final CafeSpace space;
   final CafeSeason season;
-  final bool deskBookmark, reducedDetail;
+  final bool deskBookmark, reducedDetail, writingDesk;
   static const letterRows = 4;
   static const windowFloorPlant = 'plant.-3.9_3.75';
   final int deskInk;
@@ -2009,22 +2019,24 @@ class CafeWorld {
         CafePoint(-3.4, 0, z),
         () {
           _tableItem('$group.table', '${seat.label} 책상', seat, (support) {
-            _sentenceCard(
-              'ritual.${seat.name}.today',
-              seat == CafeSeat.window
-                  ? space.poses.containsKey('ritual.window.today')
-                        ? -3.925
-                        : -3.985
-                  : -4.01,
-              .770,
-              z + (seat == CafeSeat.window ? .067 : -.05),
-              support,
-              wide: seat == CafeSeat.window,
-              lineBookmark: space.home.lineBookmark != null,
-              flat:
-                  seat == CafeSeat.window &&
-                  !space.poses.containsKey('ritual.window.today'),
-            );
+            if (!writingDesk) {
+              _sentenceCard(
+                'ritual.${seat.name}.today',
+                seat == CafeSeat.window
+                    ? space.poses.containsKey('ritual.window.today')
+                          ? -3.925
+                          : -3.985
+                    : -4.01,
+                .770,
+                z + (seat == CafeSeat.window ? .067 : -.05),
+                support,
+                wide: seat == CafeSeat.window,
+                lineBookmark: space.home.lineBookmark != null,
+                flat:
+                    seat == CafeSeat.window &&
+                    !space.poses.containsKey('ritual.window.today'),
+              );
+            }
             _deskLamp(
               'lamp.desk.${seat.name}',
               -4.035,
@@ -2052,17 +2064,19 @@ class CafeWorld {
               radius: seat == CafeSeat.window ? .049 : .052,
               filled: seat != CafeSeat.window,
             );
-            _pencilItem(
-              '$group.pen',
-              seat == CafeSeat.window
-                  ? '${seat.label} ${space.deskPen.label}'
-                  : '${seat.label} 연필',
-              -3.75,
-              seat == CafeSeat.window ? .767 : .806,
-              z + .38,
-              support: support,
-              fountain: seat == CafeSeat.window,
-            );
+            if (!writingDesk) {
+              _pencilItem(
+                '$group.pen',
+                seat == CafeSeat.window
+                    ? '${seat.label} ${space.deskPen.label}'
+                    : '${seat.label} 연필',
+                -3.75,
+                seat == CafeSeat.window ? .767 : .806,
+                z + .38,
+                support: support,
+                fountain: seat == CafeSeat.window,
+              );
+            }
             _vaseItem(
               '$group.vase',
               seat == CafeSeat.window ? '작은 화병' : '${seat.label} 화병',
@@ -2073,7 +2087,11 @@ class CafeWorld {
               compact: seat == CafeSeat.window,
             );
             if (seat == CafeSeat.window) {
-              _deskPenHolder(z, support);
+              if (writingDesk) {
+                _deskPenTray(z, support);
+              } else {
+                _deskPenHolder(z, support);
+              }
               _windowTeaService(z, support);
               _windowTeaTray(z);
               _deskBooks(z, support);

@@ -84,6 +84,15 @@ Future<void> _room(WidgetTester tester) async {
   expect(find.byKey(_beginKey).hitTestable(), findsOneWidget);
 }
 
+Future<void> _openDeskOriginal(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('책상 메뉴'));
+  await tester.pumpAndSettle();
+  final read = find.text('원문 읽기');
+  expect(read.hitTestable(), findsOneWidget);
+  await tester.tap(read);
+  await tester.pumpAndSettle();
+}
+
 Future<void> _begin(WidgetTester tester) async {
   await tester.tap(find.byKey(_beginKey));
   await tester.pumpAndSettle();
@@ -1413,31 +1422,9 @@ void main() {
     expect(find.byKey(_beginKey), findsOneWidget);
     final cafe = find.byType(CafeScene);
     final desk = tester.widget<CafeScene>(cafe).controller;
-    final print = desk.world
-        .facesForObject('ritual.window.today')
-        .firstWhere((face) => face.part == 'ritual.print');
-    final position = CafeRenderer.project(
-      print.center,
-      desk.viewCamera,
-      tester.getSize(cafe),
-    )!;
-    final read = find.byKey(const ValueKey('cafe-read-desk-original'));
+    expect(desk.world.objects.containsKey('ritual.window.today'), isFalse);
     expect(find.text('원문 읽기'), findsNothing);
-    final semantics = tester.ensureSemantics();
-    try {
-      await tester.pump();
-      expect(find.bySemanticsLabel('원문 읽기'), findsOneWidget);
-      expect(tester.getSemantics(read).getSemanticsData().label, '원문 읽기');
-    } finally {
-      semantics.dispose();
-    }
-    expect(tester.getSize(read).height, greaterThanOrEqualTo(48));
-    expect(
-      tester.getRect(read).contains(tester.getTopLeft(cafe) + position),
-      isTrue,
-    );
-    await tester.tapAt(tester.getTopLeft(cafe) + position);
-    await tester.pumpAndSettle();
+    await _openDeskOriginal(tester);
     expect(find.byKey(const ValueKey('cafe-reading-original')), findsOneWidget);
     expect((await store.load()).pages, isEmpty);
     final firstWrite = find.byKey(const ValueKey('cafe-reading-write'));
@@ -1516,33 +1503,9 @@ void main() {
         tester.getTopLeft(find.byKey(_beginKey)).dy,
         greaterThan(notebookPixel.dy),
       );
-      final cardPoints = scene.world.faces
-          .where(
-            (face) =>
-                face.objectId == 'ritual.window.today' &&
-                face.part == 'ritual.print',
-          )
-          .expand((face) => face.points)
-          .toList();
-      final cardPixel = CafeRenderer.project(
-        cardPoints.reduce((a, b) => a + b) * (1 / cardPoints.length),
-        scene.viewCamera,
-        viewport,
-      )!;
-      expect(cardPixel.dy, lessThan(notebookPixel.dy));
-      expect(
-        CafeRenderer.pick(
-          cardPixel,
-          scene.viewCamera,
-          viewport,
-          scene.world,
-        )?.objectId,
-        'ritual.window.today',
-        reason: 'Card center projected at $cardPixel',
-      );
+      expect(scene.world.objects.containsKey('ritual.window.today'), isFalse);
       final beforeReading = scene.viewCamera;
-      await tester.tapAt(tester.getTopLeft(cafe) + cardPixel);
-      await tester.pumpAndSettle();
+      await _openDeskOriginal(tester);
       expect(
         find.byKey(const ValueKey('cafe-reading-original')),
         findsOneWidget,
@@ -1729,13 +1692,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      final openOriginal = find.byKey(
-        const ValueKey('cafe-read-desk-original'),
-      );
-      expect(openOriginal.hitTestable(), findsOneWidget);
-      expect(tester.getSize(openOriginal).height, greaterThanOrEqualTo(48));
-      await tester.tap(openOriginal);
-      await tester.pumpAndSettle();
+      await _openDeskOriginal(tester);
       expect(
         find.byKey(const ValueKey('cafe-reading-original')),
         findsOneWidget,
@@ -1892,29 +1849,34 @@ void main() {
       expect((await store.room.load()).deskTea.remaining, 2);
       expect(find.byKey(const ValueKey('cafe-use-controls')), findsNothing);
 
+      await touchObject(CafeDeskTea.wasteId);
+      final afterDiscard = await store.room.load();
+      expect(afterDiscard.amount(cup, fallback: 0), 0);
+      expect(afterDiscard.deskTea.cupTea, isNull);
+      expect(afterDiscard.deskTea.remaining, 2);
+      await touchObject(CafeDeskTea.potId);
+      expect((await store.room.load()).amount(cup, fallback: 0), 2);
+      expect((await store.room.load()).deskTea.remaining, 0);
+      await touchObject(CafeDeskTea.kettleId);
+      final secondInfusion = await store.room.load();
+      expect(secondInfusion.deskTea.leaves, CafeTea.hojicha);
+      expect(secondInfusion.deskTea.remaining, CafeDeskTea.potCapacity);
+      expect(secondInfusion.amount(CafeDeskTea.wasteId), greaterThan(0));
+
       final worldAtDesk = tester.widget<CafeScene>(cafe).controller.world;
-      final leftPen = CafeWorld.sparePenId(0);
-      final rightPen = CafeWorld.sparePenId(1);
-      expect(worldAtDesk.sparePen(leftPen), CafeDeskPen.ballpoint);
-      expect(worldAtDesk.sparePen(rightPen), CafeDeskPen.pencil);
+      final ballpoint = CafeWorld.deskPenId(CafeDeskPen.ballpoint);
+      final fountain = CafeWorld.deskPenId(CafeDeskPen.fountain);
       expect(
-        worldAtDesk
-            .facesForObject(CafeWorld.penTrayId)
-            .any((face) => face.part == 'penholder.glaze'),
-        isTrue,
+        worldAtDesk.objects.keys,
+        containsAll(CafeDeskPen.values.map(CafeWorld.deskPenId)),
       );
       final savedInk = (await store.load()).style.penIndex;
-      await touchObject(leftPen);
+      await touchObject(ballpoint);
       final swapped = await store.room.load();
       expect(swapped.deskPen, CafeDeskPen.ballpoint);
-      expect(
-        CafeSpace.decode(swapped.encode()).spareDeskPens,
-        swapped.spareDeskPens,
-      );
-      expect(swapped.spareDeskPens, [CafeDeskPen.fountain, CafeDeskPen.pencil]);
       expect((await store.load()).style.penIndex, savedInk);
       expect(tester.widget<CafeScene>(cafe).controller.atWindowDesk, isTrue);
-      await touchObject(leftPen);
+      await touchObject(fountain);
       expect((await store.room.load()).deskPen, CafeDeskPen.fountain);
       await touchObject(CafeWorld.penTrayId);
       expect(find.text('필기구 고르기'), findsOneWidget);

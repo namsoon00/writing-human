@@ -239,9 +239,9 @@ void main() {
       final scene = find.byType(CafeScene);
       final controller = tester.widget<CafeScene>(scene).controller;
       final size = tester.getSize(scene);
-      final visibleSpine = controller.world
+      final visibleCover = controller.world
           .facesForObject(CafeWorld.sourceBookId)
-          .where((face) => face.part == 'desk-book.spine-title')
+          .where((face) => face.part == 'desk-book.cover-title')
           .map(
             (face) =>
                 CafeRenderer.project(face.center, controller.viewCamera, size),
@@ -261,7 +261,7 @@ void main() {
         controller.world.objects[CafeWorld.sourceBookId]?.label,
         '읽던 책 · 서시',
       );
-      await tester.tapAt(tester.getTopLeft(scene) + visibleSpine);
+      await tester.tapAt(tester.getTopLeft(scene) + visibleCover);
       final reopened = find.byType(CatalogFullWorkPage);
       for (var i = 0; i < 10 && reopened.evaluate().isEmpty; i++) {
         await tester.pump(const Duration(milliseconds: 100));

@@ -373,6 +373,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     final controller = CafeViewController(
       seat: widget.deskOnly ? CafeSeat.window : widget.initialSeat,
       focusWindowDesk: widget.deskOnly || widget.preparedOriginal != null,
+      writingDesk: widget.deskOnly,
       deskBookmark: widget.deskBookmark,
       deskInk: _deskInk,
       reducedDetail: cafeReducedDetail,
@@ -1207,11 +1208,12 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
     if (id == CafeDeskTea.potId ||
         id == CafeDeskTea.kettleId ||
+        id == CafeDeskTea.wasteId ||
         id == CafeDeskTea.cupId) {
       unawaited(_handleDeskTeaObject(id, viaWalkways: viaWalkways));
       return true;
     }
-    if (view.world.sparePen(id) case final pen?) {
+    if (view.world.deskPenFor(id) case final pen?) {
       if (view.atWindowDesk) {
         unawaited(_swapDeskPen(id, pen));
       } else {
@@ -1341,7 +1343,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     if (!await _putDown() ||
         !mounted ||
         !view.atWindowDesk ||
-        view.world.sparePen(id) != pen ||
+        view.world.deskPenFor(id) != pen ||
         ModalRoute.isCurrentOf(context) != true) {
       return;
     }
@@ -1508,6 +1510,12 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     view.inspect(null);
     final tea = view.space.deskTea;
     final amount = view.space.amount(CafeDeskTea.cupId, fallback: 0);
+    if (id == CafeDeskTea.wasteId) {
+      if (amount > 0 || tea.remaining > 0) {
+        await _emptyDeskTea(cup: amount > 0);
+      }
+      return;
+    }
     if (id == CafeDeskTea.cupId && amount > 0) {
       await _sipDeskTea(amount);
       return;
@@ -1550,7 +1558,11 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       return;
     }
     if (amount > 0 && tea.cupTea != tea.leaves) {
-      setState(() => calmHint = '잔에 남은 차를 마신 뒤 새 차를 따라요.');
+      setState(
+        () => calmHint = widget.deskOnly
+            ? '잔에 남은 차를 비우고 새 차를 따라요.'
+            : '잔에 남은 차를 마신 뒤 새 차를 따라요.',
+      );
       return;
     }
     final poured = math.min(CafeDeskTea.cupCapacity - amount, tea.remaining);
@@ -1564,11 +1576,38 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> _emptyDeskTea({required bool cup}) async {
+    if (!_deskReady || dialogOpen || view.using) return;
+    final space = view.space;
+    final tea = space.deskTea;
+    if (cup
+        ? space.amount(CafeDeskTea.cupId, fallback: 0) == 0
+        : tea.remaining == 0) {
+      return;
+    }
+    setState(() => calmHint = null);
+    final finished = await _gesture(
+      cup ? CafeDeskTea.cupId : CafeDeskTea.potId,
+      cup ? CafeUseKind.emptyDeskCup : CafeUseKind.emptyTeapot,
+    );
+    if (!finished) return;
+    view.inspect(null);
+    final next = space.withAmount(CafeDeskTea.wasteId, CafeDeskTea.cupCapacity);
+    await _storeUse(
+      cup
+          ? next.withAmount(CafeDeskTea.cupId, 0).copy(deskTea: tea.emptyCup())
+          : next.copy(deskTea: tea.emptyPot()),
+    );
+  }
+
   Future<void> _sipDeskTea(int amount) async {
     setState(() => calmHint = null);
     if (!await _gesture(CafeDeskTea.cupId, CafeUseKind.sipDeskTea)) return;
     view.inspect(null);
-    await _storeUse(view.space.withAmount(CafeDeskTea.cupId, amount - 1));
+    final next = view.space.withAmount(CafeDeskTea.cupId, amount - 1);
+    await _storeUse(
+      amount == 1 ? next.copy(deskTea: next.deskTea.emptyCup()) : next,
+    );
   }
 
   Widget _deskTeaAction() {
@@ -1582,6 +1621,8 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       CafeUseKind.addTeaLeaves => '찻잎 담는 중',
       CafeUseKind.fillTeapot => '다관에 물 붓는 중',
       CafeUseKind.pourDeskTea => '잔에 차 따르는 중',
+      CafeUseKind.emptyDeskCup => '잔 비우는 중',
+      CafeUseKind.emptyTeapot => '다관 비우는 중',
       _ => tea.steeping(now) ? '차 우리는 중' : null,
     };
     if (stage != null) {
@@ -1610,11 +1651,24 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       (_, _, true) => ('다관에 물 붓기', CafeDeskTea.kettleId),
       _ => ('찻잎 고르기', CafeDeskTea.potId),
     };
-    return TextButton(
+    final action = TextButton(
       key: const ValueKey('cafe-desk-tea-action'),
       onPressed: () => _handleDeskTeaObject(id),
       style: _sceneActionStyle,
       child: Text(label),
+    );
+    if (!widget.deskOnly || (amount == 0 && tea.remaining == 0)) return action;
+    return Wrap(
+      spacing: 6,
+      children: [
+        action,
+        TextButton(
+          key: const ValueKey('cafe-desk-tea-discard'),
+          onPressed: () => _handleDeskTeaObject(CafeDeskTea.wasteId),
+          style: _sceneActionStyle,
+          child: Text(amount > 0 ? '잔 비우기' : '다관 비우기'),
+        ),
+      ],
     );
   }
 
@@ -3282,6 +3336,13 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
     final compactDesk = view.atWindowDesk && !editing;
     final line = compactDesk ? _deskLine : null;
+    final VoidCallback? readDesk = compactDesk && _showArrival && _deskReady
+        ? line != null
+              ? _readDeskLine
+              : _preparedOriginal != null
+              ? _readDeskSource
+              : null
+        : null;
     final size = MediaQuery.sizeOf(context);
     final narrowDeskMenu = size.width < 360;
     final largeDeskLabels = MediaQuery.textScalerOf(context).scale(14) > 18;
@@ -3337,13 +3398,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                   deskAction: compactDesk && _showArrival
                       ? _preparedWrite(atDesk: true)
                       : null,
-                  onReadDeskSource: compactDesk && _showArrival && _deskReady
-                      ? line != null
-                            ? _readDeskLine
-                            : _preparedOriginal != null
-                            ? _readDeskSource
-                            : null
-                      : null,
+                  onReadDeskSource: widget.deskOnly ? null : readDesk,
                   showWritingMarker:
                       widget.preparedOriginal == null &&
                       view.seat != CafeSeat.shared,
@@ -3364,7 +3419,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                             view.world.objects[id]?.isWindowDeskProp != true)) {
                       return;
                     }
-                    final object = view.world.sparePen(id) == null
+                    final object = view.world.deskPenFor(id) == null
                         ? id
                         : CafeWorld.penTrayId;
                     if (!editing) await _editRoom();
@@ -3406,6 +3461,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                             onGuide: canGuide ? _guide : null,
                             onBrowse: showStand && !opening ? _standUp : null,
                             savedOriginals: savedOriginals,
+                            readDesk: readDesk,
                             searchWorks:
                                 widget.onChooseDeskBook == null ||
                                     !canGuide ||
@@ -3826,11 +3882,12 @@ class _CafeDeskHeader extends StatelessWidget {
     required this.savedOriginals,
     required this.chooseNotebook,
     required this.searchWorks,
+    required this.readDesk,
     required this.openShelf,
   });
 
   final bool deskOnly;
-  final VoidCallback? onBack, onGuide, onBrowse, searchWorks;
+  final VoidCallback? onBack, onGuide, onBrowse, searchWorks, readDesk;
   final TextButton? savedOriginals, openShelf;
   final TextButton chooseNotebook;
 
@@ -3860,6 +3917,8 @@ class _CafeDeskHeader extends StatelessWidget {
                   icon: const Icon(Icons.more_horiz, color: brandInk),
                   onSelected: (open) => open(),
                   itemBuilder: (_) => [
+                    if (readDesk case final open?)
+                      PopupMenuItem(value: open, child: const Text('원문 읽기')),
                     if (searchWorks case final open?)
                       PopupMenuItem(value: open, child: const Text('작품 검색')),
                     if (savedOriginals?.onPressed case final open?)

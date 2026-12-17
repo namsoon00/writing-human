@@ -121,7 +121,7 @@ extension CafePersonalObjects on CafeWorld {
     _buildingObject = id;
     build();
     _buildingObject = parent;
-    final pose = space.pose(id);
+    final pose = _itemPose(id);
     final base = CafeLayout.offset(id);
     CafePoint at(CafePoint p) => _transform(p + base, pivot + base, pose);
     CafePoint normal(CafePoint n) => CafePoint(
@@ -613,8 +613,19 @@ extension CafePersonalObjects on CafeWorld {
     return null;
   }
 
+  CafePose _itemPose(String id) {
+    if (!writingDesk || space.poses.containsKey(id)) return space.pose(id);
+    return switch (id) {
+      CafeDeskTea.cupId => const CafePose(x: -.404, z: .805),
+      CafeDeskTea.kettleId => const CafePose(x: -.016, z: .157),
+      CafeDeskTea.potId => const CafePose(x: -.163, z: -.113),
+      CafeWorld.penTrayId => const CafePose(),
+      _ => space.pose(id),
+    };
+  }
+
   CafePose placementPose(String id) =>
-      _deskBookPlacementPoses[id] ?? space.pose(id);
+      _deskBookPlacementPoses[id] ?? _itemPose(id);
 
   CafeSpace placed(String id, CafePoint point) {
     final object = objects[id]!, current = placementPose(id);

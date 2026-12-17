@@ -9,11 +9,67 @@ import 'package:writing_human/cafe/cafe_sign_atlas.dart';
 import 'package:writing_human/cafe/cafe_space.dart';
 import 'package:writing_human/cafe/cafe_view_controller.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
+import 'package:writing_human/cafe/cafe_tea.dart';
 import 'package:writing_human/cafe/cafe_world.dart';
 import 'package:writing_human/source/cafe_recommended_books.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'The writing desk exposes two separate covers, all pens and the tea bowl',
+    () {
+      final view = CafeViewController(
+        seat: CafeSeat.window,
+        focusWindowDesk: true,
+        writingDesk: true,
+        dailyBookIndex: 1,
+        recentBookIndex: 0,
+      );
+      addTearDown(view.dispose);
+      final world = view.world;
+      expect(world.validateLayout(), isNull);
+      final left = world.objects[CafeWorld.sourceBookId]!;
+      final right = world.objects[CafeWorld.dailyBookId]!;
+      expect(left.footprint!.overlaps(right.footprint!), isFalse);
+      expect(left.pivot.y, right.pivot.y);
+      expect(world.objects.containsKey('ritual.window.today'), isFalse);
+      for (final size in [const Size(320, 690), const Size(390, 844)]) {
+        for (final id in [
+          left.id,
+          right.id,
+          ...CafeDeskPen.values.map(CafeWorld.deskPenId),
+          CafeDeskTea.kettleId,
+          CafeDeskTea.potId,
+          CafeDeskTea.cupId,
+          CafeDeskTea.wasteId,
+        ]) {
+          expect(
+            world
+                .facesForObject(id)
+                .map(
+                  (face) =>
+                      CafeRenderer.project(face.center, view.viewCamera, size),
+                )
+                .nonNulls
+                .any(
+                  (point) =>
+                      (Offset.zero & size).deflate(8).contains(point) &&
+                      CafeRenderer.pick(
+                            point,
+                            view.viewCamera,
+                            size,
+                            world,
+                          )?.objectId ==
+                          id,
+                ),
+            isTrue,
+            reason: '$id can be touched in $size',
+          );
+        }
+      }
+    },
+  );
 
   test(
     'Stacked window books expose both titles and remain separate to pick',

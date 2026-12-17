@@ -192,6 +192,7 @@ class CafeDeskTea {
   static const cupId = 'desk.window.cup';
   static const potId = 'desk.window.teapot';
   static const kettleId = 'desk.window.kettle';
+  static const wasteId = 'desk.window.teaWaste';
   static const cupCapacity = 3;
   static const potCapacity = 6;
 
@@ -222,6 +223,11 @@ class CafeDeskTea {
     remaining: potCapacity,
     cupTea: cupTea,
   );
+
+  CafeDeskTea emptyCup() =>
+      CafeDeskTea(leaves: leaves, readyAt: readyAt, remaining: remaining);
+
+  CafeDeskTea emptyPot() => CafeDeskTea(leaves: leaves, cupTea: cupTea);
 
   CafeDeskTea pour(int amount) => CafeDeskTea(
     leaves: leaves,

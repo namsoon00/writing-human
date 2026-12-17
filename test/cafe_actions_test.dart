@@ -324,6 +324,51 @@ void main() {
     }
   });
 
+  test('Tea lid lifts and a cup empties without moving its saucer', () {
+    final camera = CafeCamera.seated(CafeSeat.window);
+    final empty = CafeWorld(writingDesk: true);
+    Iterable<CafeFace> leaves(double progress) => empty.presentedObjectFaces(
+      camera,
+      CafeUseFrame(
+        CafeDeskTea.potId,
+        CafeUseKind.addTeaLeaves,
+        progress: progress,
+      ),
+    );
+    CafePoint lid(double progress) => leaves(
+      progress,
+    ).firstWhere((face) => face.part == 'tea-lid.closed').center;
+    expect(lid(.12).y, greaterThan(lid(0).y));
+    expect(lid(.75).y, lessThan(lid(0).y));
+
+    final tea = const CafeDeskTea()
+        .withLeaves(CafeTea.hojicha)
+        .addWater(DateTime(2026, 12, 17))
+        .pour(3);
+    final full = CafeWorld(
+      writingDesk: true,
+      space: CafeSpace(deskTea: tea).withAmount(CafeDeskTea.cupId, 3),
+    );
+    Iterable<CafeFace> drain(double progress) => full.presentedObjectFaces(
+      camera,
+      CafeUseFrame(
+        CafeDeskTea.cupId,
+        CafeUseKind.emptyDeskCup,
+        progress: progress,
+      ),
+    );
+    expect(drain(.10).any((face) => face.part == 'tea-stream'), isFalse);
+    expect(drain(.52).any((face) => face.part == 'tea-stream'), isTrue);
+    expect(drain(.52).any((face) => face.part == 'tea-ripple'), isTrue);
+    expect(
+      drain(.52).firstWhere((face) => face.part == null).center,
+      drain(0).firstWhere((face) => face.part == null).center,
+    );
+    expect(drain(.99).any((face) => face.part == 'tea-stream'), isFalse);
+    expect(tea.emptyPot().leaves, CafeTea.hojicha);
+    expect(tea.emptyCup().remaining, 3);
+  });
+
   test('Steeping changes the water and leaves without rebuilding the room', () {
     final now = DateTime(2026, 12, 16, 10);
     final tea = const CafeDeskTea().withLeaves(CafeTea.hojicha).addWater(now);

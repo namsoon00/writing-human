@@ -425,6 +425,8 @@ class _CafeSceneState extends State<CafeScene>
     final destination = switch (use.kind) {
       CafeUseKind.addTeaLeaves || CafeUseKind.fillTeapot => CafeDeskTea.potId,
       CafeUseKind.pourDeskTea => CafeDeskTea.cupId,
+      CafeUseKind.emptyDeskCup ||
+      CafeUseKind.emptyTeapot => CafeDeskTea.wasteId,
       _ => null,
     };
     final prop = controller.world.objects[destination];
@@ -618,6 +620,8 @@ class _CafeSceneState extends State<CafeScene>
               CafeUseKind.addTeaLeaves ||
               CafeUseKind.fillTeapot ||
               CafeUseKind.pourDeskTea ||
+              CafeUseKind.emptyDeskCup ||
+              CafeUseKind.emptyTeapot ||
               CafeUseKind.sipDeskTea => true,
               _ => false,
             };
@@ -669,25 +673,7 @@ class _CafeSceneState extends State<CafeScene>
     ];
     for (var row = 0; row < 3; row++) {
       final y = row * 512.0;
-      if (row == 0 && widget.deskOnly) {
-        final line = widget.deskLine?.line ?? source ?? sentence.text;
-        // The strip maps a full atlas row onto shallow paper on the desk.
-        drawing.save();
-        drawing.scale(1, 2.55);
-        _paintAtlasText(
-          drawing,
-          line.trim().replaceAll(RegExp(r'\s+'), ' '),
-          const Offset(40, 51),
-          width: 688,
-          size: 73,
-          lines: 1,
-          color: brandInk,
-          lineHeight: 1.3,
-          align: TextAlign.center,
-        );
-        drawing.restore();
-        continue;
-      }
+      if (row == 0 && widget.deskOnly) continue;
       if (row == 0 && widget.deskLine != null) {
         _paintDeskLine(drawing, widget.deskLine!);
         continue;
@@ -1180,7 +1166,8 @@ class _CafeSceneState extends State<CafeScene>
             CafeUseKind.sip => 3100,
             CafeUseKind.sipDeskTea => 6100,
             CafeUseKind.addTeaLeaves => 2000,
-            CafeUseKind.fillTeapot || CafeUseKind.pourDeskTea => 4800,
+            CafeUseKind.fillTeapot || CafeUseKind.pourDeskTea => 5500,
+            CafeUseKind.emptyDeskCup || CafeUseKind.emptyTeapot => 4400,
             CafeUseKind.refill => 4800,
             CafeUseKind.water => 3900,
             CafeUseKind.putDown => cup ? 2200 : 1700,

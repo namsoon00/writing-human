@@ -24,6 +24,7 @@ class CafeViewController extends ChangeNotifier {
     CafeSeat? seat,
     this.focusWindowDesk = false,
     this.deskBookmark = false,
+    this.writingDesk = false,
     this.reducedDetail = false,
     int deskInk = 0,
     CafeSpace space = const CafeSpace(),
@@ -39,6 +40,7 @@ class CafeViewController extends ChangeNotifier {
        _cafe = CafeWorld(
          space: space,
          deskBookmark: deskBookmark,
+         writingDesk: writingDesk,
          deskInk: deskInk,
          reducedDetail: reducedDetail,
          season: season,
@@ -287,7 +289,7 @@ class CafeViewController extends ChangeNotifier {
   bool get steering => _steeringYaw != null;
   CafeCamera? _viewBench;
   bool _viewDeskTransfer = false;
-  final bool focusWindowDesk, reducedDetail;
+  final bool focusWindowDesk, reducedDetail, writingDesk;
   bool deskBookmark;
   bool get firstPerson => seat != null;
   bool get atWindowDesk => focusWindowDesk && seat == CafeSeat.window;
@@ -708,6 +710,7 @@ class CafeViewController extends ChangeNotifier {
     final cafe = CafeWorld(
       space: next,
       deskBookmark: deskBookmark,
+      writingDesk: writingDesk,
       deskInk: deskInk,
       reducedDetail: reducedDetail,
       season: season ?? _cafe.season,

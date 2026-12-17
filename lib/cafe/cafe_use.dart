@@ -11,6 +11,8 @@ enum CafeUseKind {
   fillTeapot,
   watchInfusion,
   pourDeskTea,
+  emptyDeskCup,
+  emptyTeapot,
   sipDeskTea,
   open,
   close,
@@ -240,12 +242,14 @@ extension CafeUseGeometry on CafeWorld {
       return;
     }
     if (use.kind == CafeUseKind.addTeaLeaves) {
-      yield* facesForObject(use.id);
+      yield* _presentTeaLid(use, obj);
       yield* _presentTeaLeaves(use, obj.pivot);
       return;
     }
     if (use.kind == CafeUseKind.fillTeapot ||
-        use.kind == CafeUseKind.pourDeskTea) {
+        use.kind == CafeUseKind.pourDeskTea ||
+        use.kind == CafeUseKind.emptyDeskCup ||
+        use.kind == CafeUseKind.emptyTeapot) {
       yield* _presentTeaPour(camera, use, obj);
       return;
     }

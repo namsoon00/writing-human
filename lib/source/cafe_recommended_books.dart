@@ -76,10 +76,7 @@ CatalogFullWork _poem(WikisourceWork work, List<String> stanzas) =>
         FullWorkChapter(
           work.title,
           stanzas,
-          illustrations: {
-            if (reviewedWorkIllustration(work) case final artwork?)
-              stanzas.length - 1: artwork,
-          },
+          illustrations: {stanzas.length - 1: ?reviewedWorkIllustration(work)},
         ),
       ],
     );

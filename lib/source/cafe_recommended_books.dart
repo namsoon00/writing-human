@@ -1,5 +1,6 @@
 import 'catalog_full_work.dart';
 import 'wikisource_preview.dart';
+import 'work_illustrations.dart';
 
 class CafeRecommendedBook {
   CafeRecommendedBook(this.key, this.title, this.author, this.cover);
@@ -71,7 +72,16 @@ CatalogFullWork _poem(WikisourceWork work, List<String> stanzas) =>
     CatalogFullWork(
       work.citation,
       work.url,
-      () async => [FullWorkChapter(work.title, stanzas)],
+      () async => [
+        FullWorkChapter(
+          work.title,
+          stanzas,
+          illustrations: {
+            if (reviewedWorkIllustration(work) case final artwork?)
+              stanzas.length - 1: artwork,
+          },
+        ),
+      ],
     );
 
 // The checked Wikisource transcription in revision 387685 (PD-old-70).

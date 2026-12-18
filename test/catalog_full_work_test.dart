@@ -164,6 +164,13 @@ void main() {
           isTrue,
           reason: book.title,
         );
+        if (book.key == 'seo-si' || book.key == 'azaleas') {
+          expect(
+            chapters.single.illustrations.keys,
+            orderedEquals([chapters.single.paragraphs.length - 1]),
+            reason: book.title,
+          );
+        }
       }
       final novel = cafeRecommendedBookForObject('shelf.recommendations.1.0')!;
       expect(await novel.edition.load(), hasLength(greaterThan(1)));

@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:image/image.dart' as image;
 import 'package:writing_human/data/library_backup.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/data/original_photo_store.dart';
@@ -3559,6 +3560,85 @@ void main() {
     await tester.pumpAndSettle();
     expect(intake.recognizedRegion, selection.region);
     expect(intake.recognizedOutline, selection.corners);
+  });
+
+  testWidgets('Archived photo keeps the selected rows tilted when reopened', (
+    tester,
+  ) async {
+    await preparePhotoStorage(tester);
+    final photo = image.Image(width: 600, height: 800);
+    image.fill(photo, color: image.ColorRgb8(225, 216, 197));
+    final ink = image.ColorRgb8(40, 37, 33);
+    for (final y in [200, 260]) {
+      for (var x = 120; x < 480; x += 12) {
+        final rise = ((x - 120) * .08).round();
+        image.fillRect(
+          photo,
+          x1: x,
+          y1: y + rise,
+          x2: x + 7,
+          y2: y + rise + 12,
+          color: ink,
+        );
+      }
+    }
+    final bytes = image.encodePng(photo);
+    final id = await tester.runAsync(
+      () => const OriginalPhotoStore().save(bytes),
+    );
+    final original = RegisteredOriginal(
+      'saved',
+      '첫 줄\n둘째 줄',
+      photoId: id!,
+      photoRegion: const [.14, .20, .88, .44],
+      photoLines: const [
+        OriginalPhotoLine(PencilMark(0, 3), 2000, 2500, 8000, 3013),
+        OriginalPhotoLine(PencilMark(4, 8), 2000, 3250, 8000, 3763),
+      ],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showOriginalPhoto(
+                context,
+                id,
+                color: originalPanelColor,
+                original: original,
+              ),
+              child: const Text('원본 사진 열기'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('원본 사진 열기'));
+    await tester.pump();
+    final marker = find.byType(PhotoRangeMark);
+    for (
+      var attempt = 0;
+      attempt < 80 && marker.evaluate().isEmpty;
+      attempt++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 25)),
+      );
+      await tester.pump(const Duration(milliseconds: 25));
+    }
+    expect(marker, findsOneWidget);
+    final corners = tester.widget<PhotoRangeMark>(marker).corners;
+    expect(corners.first.dx, closeTo(.188, .0001));
+    expect(corners[1].dx, closeTo(.812, .0001));
+    expect(corners[1].dy - corners.first.dy, greaterThan(.025));
+    expect(
+      corners[2].dy - corners[3].dy,
+      closeTo(corners[1].dy - corners.first.dy, .0001),
+    );
+    final saved = await tester.runAsync(
+      () => const OriginalPhotoStore().load(id),
+    );
+    expect(saved, bytes);
   });
 
   testWidgets(

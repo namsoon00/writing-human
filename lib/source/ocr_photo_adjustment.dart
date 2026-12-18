@@ -29,26 +29,30 @@ PhotoTilt _samplePhotoTilt((Uint8List, Rect?) input) {
   final (bytes, region) = input;
   final original = image.decodePng(bytes);
   if (original == null) return (angle: 0.0, slope: 0.0);
-  var sample = original;
-  if (region != null) {
-    final focus = region
-        .inflate(.047)
-        .intersect(const Rect.fromLTWH(0, 0, 1, 1));
+  image.Image crop(Rect focus) {
     final x = (focus.left * original.width).floor();
     final y = (focus.top * original.height).floor();
     final width = (focus.right * original.width).ceil() - x;
     final height = (focus.bottom * original.height).ceil() - y;
-    if (width >= 60 && height >= 38) {
-      sample = image.copyCrop(
-        original,
-        x: x,
-        y: y,
-        width: width,
-        height: height,
-      );
-    }
+    if (width < 60 || height < 38) return original;
+    return image.copyCrop(original, x: x, y: y, width: width, height: height);
   }
-  final angle = _deskewAngle(sample, _PaperLight(sample));
+
+  double angle;
+  if (region != null) {
+    const frame = Rect.fromLTWH(0, 0, 1, 1);
+    // The selected print is a stronger signal than page edges, shadows or
+    // horizontal rules just outside the excerpt. Use surrounding text only
+    // if the selected area cannot establish a tilt.
+    final selected = crop(region.intersect(frame));
+    angle = _deskewAngle(selected, _PaperLight(selected));
+    if (angle == 0) {
+      final surrounding = crop(region.inflate(.047).intersect(frame));
+      angle = _deskewAngle(surrounding, _PaperLight(surrounding));
+    }
+  } else {
+    angle = _deskewAngle(original, _PaperLight(original));
+  }
   return (
     angle: angle,
     slope: -math.tan(angle * math.pi / 180) * original.width / original.height,

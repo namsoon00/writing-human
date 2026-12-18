@@ -104,6 +104,46 @@ void main() {
     expect(image.decodePng(bytes)!.width, photo.width);
   });
 
+  test(
+    'The saved excerpt angle ignores straight borders outside the print',
+    () async {
+      final photo = image.Image(width: 588, height: 785);
+      image.fill(photo, color: image.ColorRgb8(210, 199, 174));
+      final ink = image.ColorRgb8(40, 34, 28);
+      // Broad horizontal borders distract from the faint slanted print.
+      for (final y in [116, 123, 130, 137, 365, 372, 379, 386]) {
+        image.drawLine(
+          photo,
+          x1: 40,
+          y1: y,
+          x2: 550,
+          y2: y,
+          color: ink,
+          thickness: 4,
+        );
+      }
+      for (var y = 173; y <= 304; y += 30) {
+        for (var x = 118; x <= 474; x += 13) {
+          final rise = ((x - 118) * .08).round();
+          image.fillRect(
+            photo,
+            x1: x,
+            y1: y + rise,
+            x2: x + 7,
+            y2: y + rise + 11 + x % 4,
+            color: ink,
+          );
+        }
+      }
+      final tilt = await measurePhotoTilt(
+        image.encodePng(photo),
+        region: const Rect.fromLTRB(.17, .18, .85, .46),
+      );
+      expect(tilt.angle, closeTo(-4.5, 1));
+      expect(tilt.slope, greaterThan(.04));
+    },
+  );
+
   test('Clean, level paper keeps the same OCR input', () {
     final page = image.Image(width: 360, height: 240);
     image.fill(page, color: image.ColorRgb8(245, 245, 245));

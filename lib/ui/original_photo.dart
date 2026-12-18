@@ -58,10 +58,7 @@ Future<void> showOriginalPhoto(
               child: OriginalPhoto(
                 id: id,
                 region: region,
-                markedLines:
-                    writingRange == null && original?.photoRegion != null
-                    ? const []
-                    : markedLines,
+                markedLines: markedLines,
                 markedRegion: selectedBounds == null
                     ? null
                     : Rect.fromLTRB(
@@ -110,7 +107,15 @@ class _OriginalPhotoState extends State<OriginalPhoto> {
   late var _slope = _measureSlope();
 
   Future<double> _measureSlope() async {
-    final region = widget.markedRegion;
+    final storedLines = photoExcerptRegion(widget.markedLines);
+    final region = storedLines == null
+        ? widget.markedRegion
+        : Rect.fromLTRB(
+            storedLines[0],
+            storedLines[1],
+            storedLines[2],
+            storedLines[3],
+          );
     if (region == null) return 0;
     final bytes = await _bytes;
     return bytes == null
@@ -137,7 +142,9 @@ class _OriginalPhotoState extends State<OriginalPhoto> {
         oldWidget.id != widget.id ||
         !listEquals(oldWidget.region, widget.region);
     if (photoChanged) _bytes = _load();
-    if (photoChanged || oldWidget.markedRegion != widget.markedRegion) {
+    if (photoChanged ||
+        oldWidget.markedRegion != widget.markedRegion ||
+        !listEquals(oldWidget.markedLines, widget.markedLines)) {
       _slope = _measureSlope();
     }
   }
@@ -212,6 +219,9 @@ class _OriginalPhotoState extends State<OriginalPhoto> {
                 child: FutureBuilder(
                   future: _slope,
                   builder: (context, tilt) {
+                    if (tilt.connectionState != ConnectionState.done) {
+                      return const SizedBox.shrink();
+                    }
                     final slope = tilt.data ?? 0;
                     return PhotoRangeMark(
                       region: markedRegion,

@@ -92,8 +92,7 @@ class _OriginalPhotoCropState extends State<_OriginalPhotoCrop> {
   }
 
   late bool _choosingLines = widget.lines.isNotEmpty;
-  late bool _regionFromLines =
-      widget.current == null && widget.markedLines.isNotEmpty;
+  late bool _regionFromLines = widget.markedLines.isNotEmpty;
   late List<double>? _region =
       widget.current ?? _boundsForLines(widget.markedLines);
   late List<Rect> _marks = widget.markedLines;

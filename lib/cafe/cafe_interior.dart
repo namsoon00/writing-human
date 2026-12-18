@@ -303,14 +303,15 @@ extension _CafeInterior on CafeWorld {
             : .23 + .026 * ((book + index * 2) % 4);
         final cloth = spineColors[(book + index * 2) % spineColors.length];
         final thick = .085 + .008 * (book % 3);
-        if (_model(
-          CafeModel.closedBook,
-          CafePoint(x - thick / 2, y + .025 + height / 2, 3.59),
-          CafePoint(.217, thick, height),
-          axis: const CafePoint(1, 0, 0),
-          tint: _clothModelTint(cloth),
-          include: reducedDetail ? (_, n) => n.z < -.28 || n.y > .50 : null,
-        )) {
+        if (!(writingDesk && reducedDetail) &&
+            _model(
+              CafeModel.closedBook,
+              CafePoint(x - thick / 2, y + .025 + height / 2, 3.59),
+              CafePoint(.217, thick, height),
+              axis: const CafePoint(1, 0, 0),
+              tint: _clothModelTint(cloth),
+              include: reducedDetail ? (_, n) => n.z < -.28 || n.y > .50 : null,
+            )) {
           continue;
         }
         final spineStart = faces.length;
@@ -777,17 +778,21 @@ extension _CafeInterior on CafeWorld {
       layer: 2,
     );
     if (_model(
-      CafeModel.teaCup,
-      CafePoint(x + .017, bottom + .013, z),
-      CafePoint(radius * 2.68, .089, radius * 2),
-      tint: Color.lerp(const Color(0xffffffff), saucer, .64)!,
+      _teaSetModel(CafeModel.teaCup),
+      CafePoint(x, bottom + .013, z),
+      CafePoint(radius * 2, .089, radius * 2),
+      tint: writingDesk
+          ? const Color(0xffffffff)
+          : Color.lerp(const Color(0xffffffff), saucer, .64)!,
       component: 'vessel',
     )) {
       _model(
-        CafeModel.saucer,
+        _teaSetModel(CafeModel.saucer),
         CafePoint(x, bottom, z),
         CafePoint(radius * 2.8, .015, radius * 2.8),
-        tint: Color.lerp(const Color(0xffffffff), saucer, .55)!,
+        tint: writingDesk
+            ? const Color(0xffffffff)
+            : Color.lerp(const Color(0xffffffff), saucer, .55)!,
         component: 'vessel.saucer',
       );
       _cupLiquid(x, bottom, z, radius, amount, id);

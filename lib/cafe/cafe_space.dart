@@ -170,6 +170,13 @@ class CafeSpace {
     );
   }
 
+  static const teaSetAccent = 'desk.window.teaSet';
+  static const penHolderAccent = 'desk.window.penHolder';
+  int get teaSetIndex => accent(teaSetAccent);
+  int get penHolderIndex => accent(penHolderAccent);
+  CafeSpace withTeaSet(int index) => withAccent(teaSetAccent, index);
+  CafeSpace withPenHolder(int index) => withAccent(penHolderAccent, index);
+
   final Map<String, bool> states;
   final Map<String, double> lights;
   int finish(String id, {int fallback = 0}) => finishes[id] ?? fallback;

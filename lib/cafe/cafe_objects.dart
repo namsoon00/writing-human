@@ -224,7 +224,9 @@ extension CafePersonalObjects on CafeWorld {
       if (parent == 'desk.window.table' && footprint != null) {
         final top = RRect.fromRectAndRadius(
           safe,
-          const Radius.circular(CafeLayout.writingTableRadius - .015),
+          Radius.circular(
+            (writingDesk ? .06 : CafeLayout.writingTableRadius) - .015,
+          ),
         );
         restsOnTop = corners(
           footprint,
@@ -235,7 +237,9 @@ extension CafePersonalObjects on CafeWorld {
             safe.contains(bounds.topLeft) &&
             safe.contains(bounds.bottomRight);
       }
-      if (!restsOnTop) layoutError = 'support';
+      if (!restsOnTop) {
+        layoutError = 'support';
+      }
     }
     objects[id] = CafeObject(
       id,
@@ -282,7 +286,10 @@ extension CafePersonalObjects on CafeWorld {
   CafePoint _tablePoint(CafePoint p, CafeTarget t) {
     final id = _tableId(t);
     if (id == null) return _targetPoint(p, t);
-    final bounds = CafeWorld.tableBounds(t.seat ?? CafeSeat.garden);
+    final bounds = CafeWorld.tableBounds(
+      t.seat ?? CafeSeat.garden,
+      compact: compactWritingDesk,
+    );
     return _targetPoint(
       _transform(
         p,
@@ -529,7 +536,9 @@ extension CafePersonalObjects on CafeWorld {
                     other.id == CafeWorld.sourceBookId))) {
           continue;
         }
-        if (_itemsOverlap(obj, other, gap: -.005)) return 'overlap';
+        if (_itemsOverlap(obj, other, gap: -.005)) {
+          return 'overlap';
+        }
       }
     }
     for (final obj in objects.values.where(
@@ -616,6 +625,18 @@ extension CafePersonalObjects on CafeWorld {
 
   CafePose _itemPose(String id) {
     if (!writingDesk || space.poses.containsKey(id)) return space.pose(id);
+    if (compactWritingDesk) {
+      return switch (id) {
+        'desk.window.book' => const CafePose(x: .015),
+        'desk.window.vase' => const CafePose(x: -.19, z: -.45),
+        'lamp.desk.window' => const CafePose(x: -.15, z: -.19),
+        CafeDeskTea.cupId => const CafePose(x: -.045, z: .74),
+        CafeDeskTea.kettleId => const CafePose(x: .14, z: .15),
+        CafeDeskTea.potId => const CafePose(x: .16, z: -.015),
+        CafeWorld.penTrayId => const CafePose(),
+        _ => space.pose(id),
+      };
+    }
     return switch (id) {
       CafeDeskTea.cupId => const CafePose(x: -.404, z: .805),
       CafeDeskTea.kettleId => const CafePose(x: -.016, z: .157),

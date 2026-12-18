@@ -13,3 +13,14 @@
 종이에 남긴 글, 작품 제목, 차와 물줄기, 연못의 물결과 등불은 앱에서 그리고 움직인다. 노트의 기록, 펜 선택, 찻잔의 내용량을 물건의 상태와 같이 표시한다. 경량 장면은 먼 나무에 그림 질감을 사용하고 돌담에서 뜰 안쪽과 윗면을 그린다.
 
 원본은 [Meshy Pro](https://www.meshy.ai/)에서 내려받은 GLB다. [모델 이용 조건](https://help.meshy.ai/en/articles/16102098-can-i-use-meshy-assets-commercially)을 따른다. 여러 번 배치하는 닫힌 책, 정원등, 방석, 판석과 연못 돌은 같은 모델의 경량 GLB를 `<이름>.lod.glb`로 저장한다. 원본 폴더를 `python3 tool/pack_cafe_meshy.py <원본 폴더> assets/cafe_models`에 전달하면 Pillow와 NumPy로 메시를 정규화하고 색과 투명도를 한 장의 WebP에 묶는다. 기기는 번들에 포함된 모델을 불러와 계정 연결 없이 표시한다. 모델 자산의 버전이 달라질 때는 두 파일의 경로를 같이 바꿔 공개 웹에서 이전 형식의 메시와 색을 함께 읽지 않게 한다.
+
+
+## 2026-12-18 창가 모델 교체
+
+승인받은 A 책상, B 차 세트(아이보리·청자·갈색 유약), A 펜통과 원목·청자 대안,
+6종 필기구와 책 표지·종이별 노트 구성품을 기존 장면에 연결했다. 노트 구성품은 이전 모델을
+바탕으로 제작한 파생 자산이다. 원본은 `output/cafe-table-meshy-A-20261218`,
+`output/cafe-tea-set-meshy-B-20261218`, `output/cafe-stationery-meshy-20261218`,
+`output/cafe-notebook-models-20261218`에 보관한다.
+`python3 tool/refresh_cafe_desk_models.py <output 폴더> assets/cafe_models`는 기존 v2 묶음에서
+새 v3 묶음을 조합한다. 기존 필사 편집기의 페이지 넘김은 같은 입력·저장 구조를 사용한다.

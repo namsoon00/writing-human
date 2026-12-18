@@ -11,12 +11,21 @@ import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/cafe/cafe_world.dart';
 
 void main() {
+  test('desk material choices survive a cafe visit', () {
+    final preferences = const CafeSpace().withTeaSet(2).withPenHolder(1);
+    final restored = CafeSpace.decode(preferences.encode());
+    expect(restored.teaSetIndex, 2);
+    expect(restored.penHolderIndex, 1);
+    expect(const CafeSpace().teaSetIndex, 0);
+    expect(const CafeSpace().penHolderIndex, 0);
+  });
+
   testWidgets(
     'The actual Meshy bundle joins both rooms and retains pen picks',
     (tester) async {
       await tester.runAsync(() async {
         final models = await CafeModels.load();
-        expect(models.texture!.width, 1536);
+        expect(models.texture!.width, 2048);
         expect(models.meshes.keys, unorderedEquals(CafeModel.values));
         final view = CafeViewController(
           seat: CafeSeat.window,
@@ -73,19 +82,13 @@ void main() {
           yard.faces.any((face) => face.part == 'model.pathStone'),
           isTrue,
         );
-        // Locate each referenced atlas region without relying on the object
-        // part. Pens and other moving pieces keep the part used by the action.
-        int atlasCell(Offset uv) => uv.dy < 1 / 2
-            ? (uv.dy * 6).floor() * 6 + (uv.dx * 6).floor()
-            : 18 + ((uv.dy * 12).floor() - 6) * 12 + (uv.dx * 12).floor();
-
-        final visibleCells = <int>{};
+        // The expanded atlas includes actual alternative materials, visible
+        // only when the corresponding choice is selected.
+        final visibleUv = <Offset>{};
         void collect(Iterable<CafeFace> faces) {
-          visibleCells.addAll(
-            faces
-                .where((face) => face.modelMaterial)
-                .map((face) => atlasCell(face.textureCoordinates!.first)),
-          );
+          for (final face in faces.where((face) => face.modelMaterial)) {
+            visibleUv.addAll(face.textureCoordinates!);
+          }
         }
 
         collect(room.faces);
@@ -103,10 +106,21 @@ void main() {
           collect(seasonal.faces);
           collect(seasonal.linkedWorld.faces);
         }
+        for (var i = 0; i < 4; i++) {
+          final alternative = CafeWorld(
+            models: models,
+            writingDesk: true,
+            deskBookmark: true,
+            deskCover: i % 3,
+            deskPaper: i,
+            space: const CafeSpace().withTeaSet(i % 3).withPenHolder(i % 3),
+          );
+          collect(alternative.faces);
+        }
         for (final model in CafeModel.values) {
           expect(
-            visibleCells,
-            contains(atlasCell(models.meshes[model]!.uv.first)),
+            models.meshes[model]!.uv.any(visibleUv.contains),
+            isTrue,
             reason: model.name,
           );
         }

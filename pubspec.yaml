@@ -116,8 +116,8 @@ flutter:
   # see https://flutter.dev/to/font-from-package
 
   assets:
-    - assets/cafe_models/geometry-v2.bin
-    - assets/cafe_models/atlas-v2.webp
+    - assets/cafe_models/geometry-v3.bin
+    - assets/cafe_models/atlas-v3.webp
     - assets/images/
     - assets/full_works/
     - assets/audio/page-turn.mp3

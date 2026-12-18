@@ -24,6 +24,8 @@ class _CafePenPickerState extends State<CafePenPicker> {
     deskBookmark: widget.atDesk.deskBookmark,
     reducedDetail: widget.atDesk.reducedDetail,
     deskInk: widget.atDesk.world.deskInk,
+    deskCover: widget.atDesk.deskCover,
+    deskPaper: widget.atDesk.deskPaper,
     space: widget.atDesk.space,
     season: widget.atDesk.world.season,
     dailyBookIndex: widget.atDesk.world.dailyBookIndex,

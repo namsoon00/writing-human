@@ -21,6 +21,7 @@ import '../data/model.dart';
 import 'cafe_scene.dart';
 import 'cafe_character_picker.dart';
 import 'cafe_desk.dart';
+import 'cafe_desk_appearance.dart';
 import 'cafe_pen_picker.dart';
 import 'cafe_guide.dart';
 import 'cafe_tea.dart';
@@ -364,10 +365,19 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
 
   void _refreshDeskInk() {
     final controller = _view;
-    final ink = _deskInk;
-    if (controller != null && controller.world.deskInk != ink) {
-      controller.changeDeskInk(ink);
-    }
+    final library = widget.notebookLibrary;
+    final book = (library?.library.books ?? widget.books)
+        .where((b) => b.id == bookId)
+        .firstOrNull;
+    final cover =
+        (library?.coverIndexFor(book) ??
+                widget.coverIndexFor?.call(book) ??
+                book?.coverIndex ??
+                0)
+            .clamp(0, 2);
+    final paper = (library?.styleFor(book).paperIndex ?? book?.paperIndex ?? 0)
+        .clamp(0, 3);
+    controller?.changeDeskAppearance(cover, paper, _deskInk);
   }
 
   void _installRoom(CafeSpace space) {
@@ -1135,6 +1145,52 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     if (!await _putDown() || !mounted) return;
     pending = null;
     view.stand();
+  }
+
+  Future<void> _chooseDeskAppearance({required bool teaSet}) async {
+    if (dialogOpen ||
+        roomSaving ||
+        roomLoadFailed ||
+        !await _putDown() ||
+        !mounted) {
+      return;
+    }
+    final route = paperPanelRoute<int>(
+      (_) => CafeDeskAppearance(
+        teaSet: teaSet,
+        current: teaSet ? view.space.teaSetIndex : view.space.penHolderIndex,
+      ),
+    );
+    setState(() => dialogOpen = true);
+    try {
+      final selected = await Navigator.of(context).push(route);
+      await route.completed;
+      if (selected == null || !mounted) return;
+      await _storeUse(
+        teaSet
+            ? view.space.withTeaSet(selected)
+            : view.space.withPenHolder(selected),
+      );
+    } finally {
+      if (mounted) setState(() => dialogOpen = false);
+    }
+  }
+
+  Future<void> _tryDeskPen() async {
+    if (dialogOpen || !mounted || widget.onChooseDeskPen == null) return;
+    setState(() => dialogOpen = true);
+    try {
+      final picked = await widget.onChooseDeskPen!.call(
+        context,
+        view.space.deskPen,
+        bookId,
+      );
+      if (picked != null && mounted) {
+        await _storeUse(view.space.withDeskPen(picked));
+      }
+    } finally {
+      if (mounted) setState(() => dialogOpen = false);
+    }
   }
 
   Future<void> _choosePenAtDesk({required bool viaWalkways}) async {
@@ -3474,6 +3530,18 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                         if (compactDesk)
                           _CafeDeskHeader(
                             deskOnly: widget.deskOnly,
+                            onTeaSet: !dialogOpen && _deskReady
+                                ? () => _chooseDeskAppearance(teaSet: true)
+                                : null,
+                            onPenHolder: !dialogOpen && _deskReady
+                                ? () => _chooseDeskAppearance(teaSet: false)
+                                : null,
+                            onTryPen:
+                                !dialogOpen &&
+                                    _deskReady &&
+                                    widget.onChooseDeskPen != null
+                                ? _tryDeskPen
+                                : null,
                             onBack: opening || widget.saveFailed
                                 ? null
                                 : _requestClose,
@@ -3929,6 +3997,9 @@ class _CafeDeskHeader extends StatelessWidget {
     required this.onBack,
     required this.onGuide,
     required this.onBrowse,
+    this.onTeaSet,
+    this.onPenHolder,
+    this.onTryPen,
     required this.savedOriginals,
     required this.chooseNotebook,
     required this.searchWorks,
@@ -3938,6 +4009,7 @@ class _CafeDeskHeader extends StatelessWidget {
 
   final bool deskOnly;
   final VoidCallback? onBack, onGuide, onBrowse, searchWorks, readDesk;
+  final VoidCallback? onTeaSet, onPenHolder, onTryPen;
   final TextButton? savedOriginals, openShelf;
   final TextButton chooseNotebook;
 
@@ -3975,6 +4047,12 @@ class _CafeDeskHeader extends StatelessWidget {
                       PopupMenuItem(value: open, child: const Text('담은 원문')),
                     if (chooseNotebook.onPressed case final open?)
                       PopupMenuItem(value: open, child: const Text('쓰는 책 고르기')),
+                    if (onTeaSet case final open?)
+                      PopupMenuItem(value: open, child: const Text('차 세트 고르기')),
+                    if (onPenHolder case final open?)
+                      PopupMenuItem(value: open, child: const Text('펜통 고르기')),
+                    if (onTryPen case final open?)
+                      PopupMenuItem(value: open, child: const Text('필기구 시필')),
                   ],
                 )
               else

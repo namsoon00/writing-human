@@ -1742,8 +1742,10 @@ class _CafeSceneState extends State<CafeScene>
     final depth = CafePoint(math.sin(desk.yaw), 0, -math.cos(desk.yaw));
     final center = desk.pivot + const CafePoint(0, .031, 0);
     final corners = [
-      for (final side in [-.215, .215])
-        for (final end in [-.15, .15])
+      for (final side
+          in (widget.controller.writingDesk ? [-.151, .151] : [-.215, .215]))
+        for (final end
+            in (widget.controller.writingDesk ? [-.105, .105] : [-.15, .15]))
           CafeRenderer.project(
             center + across * side + depth * end,
             camera,

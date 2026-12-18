@@ -58,8 +58,10 @@ extension _IndividualCafeItems on CafeWorld {
     bool bookmark = false,
     bool blank = false,
   }) {
-    final w = math.cos(angle).abs() * .43 + math.sin(angle).abs() * .30;
-    final d = math.sin(angle).abs() * .43 + math.cos(angle).abs() * .30;
+    final width = writingDesk && blank ? .302 : .43;
+    final depth = writingDesk && blank ? .210 : .30;
+    final w = math.cos(angle).abs() * width + math.sin(angle).abs() * depth;
+    final d = math.sin(angle).abs() * width + math.cos(angle).abs() * depth;
     _object(
       id,
       label,
@@ -123,10 +125,13 @@ extension _IndividualCafeItems on CafeWorld {
           ? CafeWorld.dailyBookId
           : CafeWorld.sourceBookId;
       final index = recentBookIndex ?? daily;
-      const width = .197, length = .215;
+      final width = compactWritingDesk ? .150 : .197;
+      final length = compactWritingDesk ? .210 : .215;
       final position = space.poses.containsKey(id)
           ? null
           : [
+                  if (compactWritingDesk) Offset(-3.79, z - .35),
+                  if (compactWritingDesk) Offset(-3.80, z - .45),
                   Offset(-3.966, z + .273),
                   Offset(-4.055, z + .273),
                   Offset(-3.966, z + .46),
@@ -229,7 +234,9 @@ extension _IndividualCafeItems on CafeWorld {
     );
     final roundedTop = RRect.fromRectAndRadius(
       support,
-      const Radius.circular(CafeLayout.writingTableRadius - .015),
+      Radius.circular(
+        (writingDesk ? .06 : CafeLayout.writingTableRadius) - .015,
+      ),
     );
     return roundedTop.contains(bounds.topLeft) &&
         roundedTop.contains(bounds.topRight) &&
@@ -303,7 +310,7 @@ extension _IndividualCafeItems on CafeWorld {
       () {
         final start = faces.length;
         final modeled = _model(
-          CafeModel.closedBook,
+          writingDesk ? CafeModel.deskClosedBook : CafeModel.closedBook,
           CafePoint(x, bottom, side),
           CafePoint(width, height, length),
           tint: Color.lerp(const Color(0xffffffff), color, .34)!,
@@ -491,11 +498,16 @@ extension _IndividualCafeItems on CafeWorld {
   );
 
   bool _modeledPenOnDesk(CafeDeskPen pen, double x, double y, double z) {
-    final diameter = pen == CafeDeskPen.fountain ? .020 : .015;
+    final diameter = writingDesk
+        ? _deskPenDiameter(pen)
+        : pen == CafeDeskPen.fountain
+        ? .020
+        : .015;
+    final halfLength = writingDesk ? _deskPenLength(pen) / 2 : .121;
     return _modeledPen(
       pen,
-      CafePoint(x + .124, y, z),
-      CafePoint(x - .118, y, z),
+      CafePoint(x + halfLength, y, z),
+      CafePoint(x - halfLength, y, z),
       diameter,
     );
   }
@@ -512,11 +524,38 @@ extension _IndividualCafeItems on CafeWorld {
     }
   }
 
+  double _deskPenLength(CafeDeskPen pen) => switch (pen) {
+    CafeDeskPen.ballpoint => .142,
+    CafeDeskPen.smooth => .143,
+    CafeDeskPen.gel => .144,
+    CafeDeskPen.fountain => .146,
+    CafeDeskPen.light => .140,
+    CafeDeskPen.pencil => .165,
+  };
+
+  double _deskPenDiameter(CafeDeskPen pen) => switch (pen) {
+    CafeDeskPen.ballpoint => .012,
+    CafeDeskPen.smooth || CafeDeskPen.gel => .014,
+    CafeDeskPen.fountain => .015,
+    CafeDeskPen.light => .011,
+    CafeDeskPen.pencil => .008,
+  };
+
   void _deskPenHolder(double deskZ, Rect support) {
-    final x = writingDesk ? -3.935 : -4.130;
+    final x = compactWritingDesk
+        ? -4.02
+        : writingDesk
+        ? -3.935
+        : -4.130;
     const y = .752, baseRadius = .043;
-    final zScale = writingDesk ? 1.85 : 1.0;
-    final z = deskZ - (writingDesk ? .295 : .318);
+    final zScale = writingDesk ? .140 / .086 : 1.0;
+    final z =
+        deskZ -
+        (compactWritingDesk
+            ? .32
+            : writingDesk
+            ? .295
+            : .318);
     final center = CafePoint(x, y, z);
     final desk = _target;
     _target = CafeTarget.stationery;
@@ -530,10 +569,15 @@ extension _IndividualCafeItems on CafeWorld {
             ? const Color(0xff87938c)
             : const Color(0xffdfcfb3);
         if (!_model(
-          CafeModel.penHolder,
+          const [
+            CafeModel.penHolder,
+            CafeModel.penHolderOak,
+            CafeModel.penHolderCeladon,
+          ][writingDesk ? space.penHolderIndex : 0],
           center,
-          CafePoint(baseRadius * 2, .082, baseRadius * 2 * zScale),
-          tint: writingDesk ? const Color(0xffffffff) : const Color(0xffffeee0),
+          CafePoint(baseRadius * 2 * zScale, .080, baseRadius * 2),
+          turn: math.pi / 2,
+          tint: const Color(0xffffffff),
         )) {
           _turned(
             x,
@@ -562,20 +606,32 @@ extension _IndividualCafeItems on CafeWorld {
         for (final (index, pen) in spares.indexed) {
           final turn = index * 2.4;
           final dx = math.cos(turn), dz = math.sin(turn);
-          // Seat each point inside the rim and fan the exposed ends without
-          // changing the positions or poses when the camera moves closer.
-          final lane = 2 - index;
+          // The approved pens cluster at the bottom and lean irregularly.
+          // The same positions are used at the writing desk and in the close-up.
+          final (width, depth, leanWidth, leanDepth) = switch (pen) {
+            CafeDeskPen.ballpoint => (-.025, .010, -.16, .13),
+            CafeDeskPen.gel => (-.016, -.011, .08, -.055),
+            CafeDeskPen.fountain => (.001, -.009, .16, -.035),
+            CafeDeskPen.pencil => (-.003, .015, .14, .115),
+            CafeDeskPen.smooth => (.018, -.009, .24, -.05),
+            CafeDeskPen.light => (.016, .008, .27, .105),
+          };
           final foot =
               center +
               (writingDesk
-                  ? CafePoint(.003, .019, lane * .014)
+                  ? CafePoint(depth, .010, width)
                   : CafePoint(dx * .010, .019, dz * .010));
-          final cap =
-              center +
-              (writingDesk
-                  ? CafePoint(-.015, .181 + (index % 3) * .010, lane * .047)
-                  : CafePoint(dx * .028, .181 + (index % 3) * .009, dz * .028));
-          final radius = pen == CafeDeskPen.fountain ? .008 : .0063;
+          final cap = writingDesk
+              ? foot +
+                    CafePoint(leanDepth, 1, leanWidth).normalized *
+                        _deskPenLength(pen)
+              : center +
+                    CafePoint(dx * .028, .181 + (index % 3) * .009, dz * .028);
+          final radius = writingDesk
+              ? _deskPenDiameter(pen) / 2
+              : pen == CafeDeskPen.fountain
+              ? .008
+              : .0063;
           final metal = pen == CafeDeskPen.fountain
               ? CafeWorld.brass
               : const Color(0xffa29a8b);
@@ -1042,7 +1098,7 @@ extension _IndividualCafeItems on CafeWorld {
     CafeSeat seat,
     void Function(Rect) props,
   ) {
-    final bounds = CafeWorld.tableBounds(seat);
+    final bounds = CafeWorld.tableBounds(seat, compact: compactWritingDesk);
     _object(
       id,
       label,

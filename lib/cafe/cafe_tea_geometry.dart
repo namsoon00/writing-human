@@ -110,6 +110,41 @@ extension _CafeTeaGeometry on CafeWorld {
   static const _teaStreamStart = .31;
   static const _teaStreamStop = .74;
 
+  CafeModel _teaSetModel(CafeModel ivory) {
+    if (!writingDesk || space.teaSetIndex == 0) return ivory;
+    return switch (ivory) {
+      CafeModel.kettle =>
+        space.teaSetIndex == 1
+            ? CafeModel.kettleCeladon
+            : CafeModel.kettleChestnut,
+      CafeModel.infusionPot =>
+        space.teaSetIndex == 1
+            ? CafeModel.infusionPotCeladon
+            : CafeModel.infusionPotChestnut,
+      CafeModel.teapotLid =>
+        space.teaSetIndex == 1
+            ? CafeModel.teapotLidCeladon
+            : CafeModel.teapotLidChestnut,
+      CafeModel.teaCup =>
+        space.teaSetIndex == 1
+            ? CafeModel.teaCupCeladon
+            : CafeModel.teaCupChestnut,
+      CafeModel.saucer =>
+        space.teaSetIndex == 1
+            ? CafeModel.saucerCeladon
+            : CafeModel.saucerChestnut,
+      CafeModel.wasteBowl =>
+        space.teaSetIndex == 1
+            ? CafeModel.wasteBowlCeladon
+            : CafeModel.wasteBowlChestnut,
+      CafeModel.leafDish =>
+        space.teaSetIndex == 1
+            ? CafeModel.leafDishCeladon
+            : CafeModel.leafDishChestnut,
+      _ => ivory,
+    };
+  }
+
   void _windowTeaTray(double z) {
     final customized = [
       CafeDeskTea.cupId,
@@ -117,7 +152,11 @@ extension _CafeTeaGeometry on CafeWorld {
       CafeDeskTea.potId,
     ].any(space.poses.containsKey);
     if (customized) return;
-    final x = writingDesk ? -4.281 : -4.162;
+    final x = compactWritingDesk
+        ? -4.105
+        : writingDesk
+        ? -4.281
+        : -4.162;
     final side = z + .365;
     _object(
       CafeWorld.teaTrayId,
@@ -193,8 +232,12 @@ extension _CafeTeaGeometry on CafeWorld {
       kettle: true,
     );
     _model(
-      CafeModel.leafDish,
-      CafePoint(-4.347, y, z + .484),
+      _teaSetModel(CafeModel.leafDish),
+      CafePoint(
+        compactWritingDesk ? -4.22 : -4.347,
+        y,
+        z + (compactWritingDesk ? .59 : .484),
+      ),
       const CafePoint(.083, .013, .091),
       turn: math.pi / 2,
     );
@@ -203,8 +246,9 @@ extension _CafeTeaGeometry on CafeWorld {
   }
 
   void _wasteBowl(double deskZ, Rect support) {
-    const x = -4.199, y = .767, radius = .066;
-    final z = deskZ + .233;
+    final x = compactWritingDesk ? -4.16 : -4.199;
+    const y = .767, radius = .066;
+    final z = deskZ + (compactWritingDesk ? .16 : .233);
     _object(
       CafeDeskTea.wasteId,
       '차 비우기',
@@ -213,7 +257,7 @@ extension _CafeTeaGeometry on CafeWorld {
       () {
         const glaze = Color(0xff6d6b62);
         if (!_model(
-          CafeModel.wasteBowl,
+          _teaSetModel(CafeModel.wasteBowl),
           CafePoint(x, y, z),
           const CafePoint(.132, .056, .132),
           component: 'tea-waste.glaze',
@@ -279,7 +323,7 @@ extension _CafeTeaGeometry on CafeWorld {
       () {
         if (kettle &&
             _model(
-              CafeModel.kettle,
+              _teaSetModel(CafeModel.kettle),
               pivot + const CafePoint(0, 0, -.010),
               const CafePoint(.198, .267, .132),
               turn: angle,
@@ -290,7 +334,7 @@ extension _CafeTeaGeometry on CafeWorld {
         final modeledPot =
             !kettle &&
             _model(
-              CafeModel.infusionPot,
+              _teaSetModel(CafeModel.infusionPot),
               const CafePoint(0, 0, 0),
               const CafePoint(.216, .113, .127),
             );
@@ -329,7 +373,7 @@ extension _CafeTeaGeometry on CafeWorld {
                 (closed ? const CafePoint(0, 0, 0) : _teaLidRest);
             final part = closed ? 'tea-lid.closed' : 'tea-lid.rest';
             if (!_model(
-              CafeModel.teapotLid,
+              _teaSetModel(CafeModel.teapotLid),
               lid,
               const CafePoint(.096, .028, .096),
               component: part,

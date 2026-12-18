@@ -29,6 +29,8 @@ class CafeViewController extends ChangeNotifier {
     this.selectingDeskPen = false,
     this.reducedDetail = false,
     int deskInk = 0,
+    this.deskCover = 0,
+    this.deskPaper = 0,
     CafeSpace space = const CafeSpace(),
     CafeSeason season = CafeSeason.summer,
     int? dailyBookIndex,
@@ -44,6 +46,8 @@ class CafeViewController extends ChangeNotifier {
          deskBookmark: deskBookmark,
          writingDesk: writingDesk,
          deskInk: deskInk,
+         deskCover: deskCover,
+         deskPaper: deskPaper,
          reducedDetail: reducedDetail,
          season: season,
          dailyBookIndex: dailyBookIndex,
@@ -293,6 +297,7 @@ class CafeViewController extends ChangeNotifier {
   bool _viewDeskTransfer = false;
   final bool focusWindowDesk, reducedDetail, writingDesk, selectingDeskPen;
   bool deskBookmark;
+  int deskCover, deskPaper;
   bool get firstPerson => seat != null;
   bool get atWindowDesk => focusWindowDesk && seat == CafeSeat.window;
 
@@ -319,7 +324,7 @@ class CafeViewController extends ChangeNotifier {
       position: position,
       yaw: camera.yaw + correction.clamp(-.48, .48),
       pitch: (camera.pitch - chair.pitch - .645).clamp(-1.10, .55),
-      lens: .63,
+      lens: world.compactWritingDesk ? .55 : .63,
     );
   }
 
@@ -329,7 +334,7 @@ class CafeViewController extends ChangeNotifier {
     final holder = world.objects[CafeWorld.penTrayId]!;
     final yaw = -math.pi / 2 + holder.yaw;
     final forward = CafePoint(math.sin(yaw), 0, -math.cos(yaw));
-    const distance = .245, rise = .105;
+    const distance = .225, rise = .175;
     return CafeCamera(
       position:
           holder.pivot -
@@ -698,6 +703,15 @@ class CafeViewController extends ChangeNotifier {
     _applySpace(space, deskInk: index, validate: false, preserveCamera: true);
   }
 
+  void changeDeskAppearance(int cover, int paper, int ink) {
+    if (deskCover == cover && deskPaper == paper && world.deskInk == ink) {
+      return;
+    }
+    deskCover = cover;
+    deskPaper = paper;
+    _applySpace(space, deskInk: ink, validate: false, preserveCamera: true);
+  }
+
   void updateSeason(CafeSeason season) {
     if (_cafe.season == season || travelling || using) return;
     _applySpace(
@@ -746,6 +760,8 @@ class CafeViewController extends ChangeNotifier {
       deskBookmark: deskBookmark,
       writingDesk: writingDesk,
       deskInk: deskInk,
+      deskCover: deskCover,
+      deskPaper: deskPaper,
       reducedDetail: reducedDetail,
       season: season ?? _cafe.season,
       dailyBookIndex: _cafe.dailyBookIndex,

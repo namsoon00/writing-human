@@ -264,6 +264,8 @@ class CafeWorld {
     this.deskBookmark = false,
     this.writingDesk = false,
     this.deskInk = 0,
+    this.deskCover = 0,
+    this.deskPaper = 0,
     this.reducedDetail = false,
     this.season = CafeSeason.summer,
     this.dailyBookIndex,
@@ -282,6 +284,8 @@ class CafeWorld {
       recentBookIndex,
       models: models,
       writingDesk: writingDesk,
+      deskCover: deskCover,
+      deskPaper: deskPaper,
     );
     linkedWorld.linkedWorld = this;
   }
@@ -296,6 +300,8 @@ class CafeWorld {
     this.recentBookIndex, {
     bool distantInterior = false,
     this.writingDesk = false,
+    this.deskCover = 0,
+    this.deskPaper = 0,
     required this.models,
   }) : _distantInterior = distantInterior {
     _buildRoom();
@@ -317,6 +323,8 @@ class CafeWorld {
     recentBookIndex,
     distantInterior: true,
     writingDesk: writingDesk,
+    deskCover: deskCover,
+    deskPaper: deskPaper,
     models: models,
   )..linkedWorld = linkedWorld;
 
@@ -401,7 +409,16 @@ class CafeWorld {
   final bool deskBookmark, reducedDetail, writingDesk;
   static const letterRows = 4;
   static const windowFloorPlant = 'plant.-3.9_3.75';
-  final int deskInk;
+  final int deskInk, deskCover, deskPaper;
+  // Saved customised placements retain their original surface.
+  bool get compactWritingDesk =>
+      writingDesk &&
+      !space.poses.keys.any(
+        (id) =>
+            id.startsWith('desk.window') ||
+            id == 'lamp.desk.window' ||
+            id == 'ritual.window.today',
+      );
   final Map<String, CafeObject> objects = {};
   String? _buildingObject, layoutError;
   bool _stackedDeskBooks = false;
@@ -722,14 +739,21 @@ class CafeWorld {
     ),
     CafeTarget.trailRest => CafeYard.readingApproach,
   };
-  static Rect tableBounds(CafeSeat seat) => switch (seat) {
-    CafeSeat.window => const Rect.fromLTWH(-4.48, .84, 1.08, 2.12),
-    CafeSeat.shared => Rect.zero,
-    CafeSeat.quiet => const Rect.fromLTWH(-2.40, -4.42, 1.4, .8),
-    CafeSeat.windowMiddle => const Rect.fromLTWH(-4.12, -.98, .72, 1.36),
-    CafeSeat.windowRear => const Rect.fromLTWH(-4.15, -2.36, .72, 1.02),
-    CafeSeat.garden => const Rect.fromLTWH(2.68, .08, .9, 1.0),
-  };
+  static Rect tableBounds(CafeSeat seat, {bool compact = false}) =>
+      switch (seat) {
+        CafeSeat.window when compact => const Rect.fromLTWH(
+          -4.315,
+          1.15,
+          .75,
+          1.50,
+        ),
+        CafeSeat.window => const Rect.fromLTWH(-4.48, .84, 1.08, 2.12),
+        CafeSeat.shared => Rect.zero,
+        CafeSeat.quiet => const Rect.fromLTWH(-2.40, -4.42, 1.4, .8),
+        CafeSeat.windowMiddle => const Rect.fromLTWH(-4.12, -.98, .72, 1.36),
+        CafeSeat.windowRear => const Rect.fromLTWH(-4.15, -2.36, .72, 1.02),
+        CafeSeat.garden => const Rect.fromLTWH(2.68, .08, .9, 1.0),
+      };
   Rect get walkBounds => courtyard
       ? CafeYard.bounds
       : const Rect.fromLTRB(
@@ -1442,11 +1466,34 @@ class CafeWorld {
         )];
     final firstFace = faces.length;
     shadow(x + .012, z + .015, .29, .20, y: y - .014, layer: 2, strength: .13);
-    final imported = _model(
-      CafeModel.openNotebook,
-      CafePoint(x, y - .008, z),
-      const CafePoint(.43, .044, .30),
-    );
+    final smallNote = writingDesk && blank;
+    final noteBase = CafePoint(x, y - .008, z);
+    const noteSize = CafePoint(.302, .024, .210);
+    final imported = smallNote
+        ? _model(
+                const [
+                  CafeModel.notebookCoverBrown,
+                  CafeModel.notebookCoverIvory,
+                  CafeModel.notebookCoverBlue,
+                ][deskCover],
+                noteBase,
+                noteSize,
+              ) &&
+              _model(
+                const [
+                  CafeModel.notebookPaperCotton,
+                  CafeModel.notebookPaperWarm,
+                  CafeModel.notebookPaperGray,
+                  CafeModel.notebookPaperCream,
+                ][deskPaper],
+                noteBase,
+                noteSize,
+              )
+        : _model(
+            CafeModel.openNotebook,
+            noteBase,
+            const CafePoint(.43, .044, .30),
+          );
     if (!imported) {
       if (blank) {
         final coverStart = faces.length;
@@ -1539,10 +1586,13 @@ class CafeWorld {
                 ? .008 * (1 - math.exp(-5 * fromBinding)) +
                       .004 * math.sin(math.pi * fromBinding)
                 : .003 * (1 - across * across);
+            final scale = smallNote && imported ? .70 : 1.0;
             return CafePoint(
-              center - .095 + u * .19,
-              y + .0275 + (imported ? .012 : 0) + rise,
-              z + .138 - v * .276,
+              x + (center - x - .095 + u * .19) * scale,
+              smallNote && imported
+                  ? y + .0088
+                  : y + .0275 + (imported ? .012 : 0) + rise,
+              z + (.138 - v * .276) * scale,
             );
           }
 
@@ -1571,7 +1621,35 @@ class CafeWorld {
         box(x, y + .027, z, .007, .009, .28, const Color(0xffbfb29b));
       }
     }
-    if (bookmark) _bookmarkRibbon(x, y, z);
+    if (bookmark) {
+      if (smallNote && imported) {
+        _model(
+          const [
+            CafeModel.notebookRibbonBrown,
+            CafeModel.notebookRibbonIvory,
+            CafeModel.notebookRibbonBlue,
+          ][deskCover],
+          noteBase,
+          noteSize,
+          doubleSided: true,
+          component: 'desk.bookmark',
+        );
+      } else {
+        _bookmarkRibbon(x, y, z);
+      }
+    }
+    if (smallNote && !imported) {
+      for (final face in faces.skip(firstFace)) {
+        for (var i = 0; i < face.points.length; i++) {
+          final p = face.points[i];
+          face.points[i] = CafePoint(
+            x + (p.x - x) * .70,
+            y + (p.y - y) * .60,
+            z + (p.z - z) * .70,
+          );
+        }
+      }
+    }
     if (angle != 0) {
       final c = math.cos(angle), s = math.sin(angle);
       for (final face in faces.skip(firstFace)) {
@@ -1855,11 +1933,12 @@ class CafeWorld {
     final timberStart = faces.length;
     final centralDesk = target == CafeTarget.window;
     final imported = _model(
-      CafeModel.table,
+      writingDesk && centralDesk ? CafeModel.deskTable : CafeModel.table,
       CafePoint(x, 0, z),
       CafePoint(bounds.height, .75, bounds.width),
       turn: math.pi / 2,
-      tint: finish == 1 ? const Color(0xffbdb0a1) : const Color(0xffeeeae5),
+      component: 'model.table',
+      tint: finish == 1 ? const Color(0xffbdb0a1) : const Color(0xffffffff),
     );
     if (!imported) {
       _roundedSlab(
@@ -1867,7 +1946,9 @@ class CafeWorld {
         z,
         bounds.width,
         bounds.height,
-        radius: centralDesk ? CafeLayout.writingTableRadius : .10,
+        radius: centralDesk
+            ? (writingDesk ? .06 : CafeLayout.writingTableRadius)
+            : .10,
         topCellSize: centralDesk ? (reducedDetail ? .18 : .085) : .05,
         surface: finish == 1 ? CafeSurface.walnut : CafeSurface.oak,
         color: finish == 1 ? dark : oak,
@@ -2187,13 +2268,19 @@ class CafeWorld {
                   activeDeskPenId,
                   space.deskPen.label,
                   CafeObjectKind.prop,
-                  CafePoint(-3.972, .767, z),
+                  CafePoint(
+                    compactWritingDesk ? -3.73 : -3.972,
+                    .767,
+                    z - (compactWritingDesk ? .205 : 0),
+                  ),
                   () {
                     final start = faces.length;
-                    _deskPenShape(space.deskPen, -3.972, .770, z);
+                    final penX = compactWritingDesk ? -3.73 : -3.972;
+                    final penZ = z - (compactWritingDesk ? .205 : 0);
+                    _deskPenShape(space.deskPen, penX, .770, penZ);
                     _rotateItemFaces(
                       start,
-                      CafePoint(-3.972, .770, z),
+                      CafePoint(penX, .770, penZ),
                       math.pi / 2,
                     );
                   },
@@ -2383,14 +2470,17 @@ class CafeWorld {
             ][space.finish(id, fallback: recommended.cover)];
             final x = faceOut ? 3.83 : 3.91;
             final width = faceOut ? .34 : .25;
-            if (!_model(
-              CafeModel.closedBook,
-              CafePoint(x + (faceOut ? .0425 : .0325), y + .144, bookZ),
-              CafePoint(width, faceOut ? .085 : .065, .246),
-              axis: const CafePoint(-1, 0, 0),
-              tint: _clothModelTint(color),
-              include: reducedDetail ? (_, n) => n.x < .42 && n.y > -.65 : null,
-            )) {
+            if ((writingDesk && reducedDetail) ||
+                !_model(
+                  CafeModel.closedBook,
+                  CafePoint(x + (faceOut ? .0425 : .0325), y + .144, bookZ),
+                  CafePoint(width, faceOut ? .085 : .065, .246),
+                  axis: const CafePoint(-1, 0, 0),
+                  tint: _clothModelTint(color),
+                  include: reducedDetail
+                      ? (_, n) => n.x < .42 && n.y > -.65
+                      : null,
+                )) {
               final coverStart = faces.length;
               box(
                 x,

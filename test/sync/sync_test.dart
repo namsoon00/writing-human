@@ -59,6 +59,68 @@ class DeviceRemote implements CloudRemote {
 }
 
 void main() {
+  test('Moving a page survives concurrent text and caret changes', () {
+    const oldPage = WritingPage(
+      id: 'moved',
+      recordId: 'r',
+      number: 2,
+      text: '기존 글',
+    );
+    const base = Library(
+      books: [
+        Book(id: 'a', title: '첫 책'),
+        Book(id: 'b', title: '둘째 책'),
+      ],
+      records: [WritingRecord(id: 'r', bookId: 'a', title: '기록')],
+      pages: [
+        WritingPage(id: 'kept', recordId: 'r', number: 1),
+        oldPage,
+      ],
+    );
+    final moved = base.copy(
+      records: [
+        ...base.records,
+        const WritingRecord(id: 's', bookId: 'b', title: '기록'),
+      ],
+      pages: [
+        base.pages.first,
+        oldPage.withDetails(recordId: 's', number: 1),
+      ],
+    );
+    for (final text in ['기존 글', '기존 글과 새 문장']) {
+      final edited = base.copy(
+        pages: [
+          base.pages.first,
+          oldPage.edited(text: text, base: 1, extent: 1, scroll: 4),
+        ],
+      );
+      for (final (local, remote) in [(moved, edited), (edited, moved)]) {
+        final result = mergeLibraries(base, local, remote);
+        expect(result.conflictCopies, 0);
+        expect(result.library.volumePages(bookId: 'a').single.id, 'kept');
+        final received = result.library.volumePages(bookId: 'b').single;
+        expect(received.id, oldPage.id);
+        expect(received.text, text);
+        expect(received.extent, 1);
+      }
+    }
+
+    // A previously trashed page stays in the old record when its final visible
+    // page is moved.
+    final withTrash = base.copy(
+      pages: [oldPage],
+      trashedPages: [base.pages.first],
+    );
+    final movedLast = moved.copy(
+      pages: [moved.pages.last],
+      trashedPages: [base.pages.first],
+    );
+    final result = mergeLibraries(withTrash, movedLast, withTrash).library;
+    expect(result.volumePages(bookId: 'a'), isEmpty);
+    expect(result.volumePages(bookId: 'b').single.id, oldPage.id);
+    expect(result.trashedPages.single.id, 'kept');
+  });
+
   test('A saved photo crop merges independently of the original text', () {
     const original = RegisteredOriginal(
       'o',

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../data/model.dart';
@@ -29,6 +31,7 @@ class PagesSheet extends StatelessWidget {
     required this.onDiscardDraft,
     this.inCafe = false,
     required this.onTrash,
+    required this.onMove,
   });
   final List<WritingPage> pages;
   final String currentId;
@@ -43,6 +46,7 @@ class PagesSheet extends StatelessWidget {
   final bool canAppend;
   final ValueChanged<WritingPage> onDiscardDraft;
   final Future<bool> Function(WritingPage) onTrash;
+  final ValueChanged<WritingPage> onMove;
 
   Future<void> _confirmRemoval(
     BuildContext context,
@@ -103,15 +107,9 @@ class PagesSheet extends StatelessWidget {
             ),
           ),
         Expanded(
-          child: GridView.builder(
-            key: const PageStorageKey('page-overview'),
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 200,
-              childAspectRatio: .72,
-              mainAxisSpacing: 18,
-              crossAxisSpacing: 16,
-            ),
+          child: _PageOverviewGrid(
+            currentIndex:
+                pages.indexWhere((page) => page.id == currentId) + coverOffset,
             itemCount: pages.length + coverOffset * 2 + (canAppend ? 1 : 0),
             itemBuilder: (context, index) {
               if (title != null && (index == 0 || index == pages.length + 1)) {
@@ -302,20 +300,30 @@ class PagesSheet extends StatelessWidget {
                     right: 0,
                     width: PaperLayout.minTarget,
                     height: PaperLayout.minTarget,
-                    child: PopupMenuButton<bool>(
+                    child: PopupMenuButton<_PageAction>(
                       tooltip: '$label 메뉴',
                       icon: const Icon(
                         CupertinoIcons.ellipsis,
                         color: brandInk,
                       ),
                       itemBuilder: (_) => [
+                        if (!isDraft)
+                          const PopupMenuItem(
+                            value: _PageAction.move,
+                            child: Text('이 쪽 옮기기'),
+                          ),
                         PopupMenuItem(
-                          value: true,
+                          value: _PageAction.remove,
                           child: Text(isDraft ? '이 쪽 지우기' : '휴지통으로 이동'),
                         ),
                       ],
-                      onSelected: (_) =>
-                          _confirmRemoval(context, page, label, isDraft),
+                      onSelected: (action) {
+                        if (action == _PageAction.move) {
+                          onMove(page);
+                        } else {
+                          _confirmRemoval(context, page, label, isDraft);
+                        }
+                      },
                     ),
                   ),
                 ],
@@ -326,6 +334,69 @@ class PagesSheet extends StatelessWidget {
       ],
     );
   }
+}
+
+enum _PageAction { move, remove }
+
+class _PageOverviewGrid extends StatefulWidget {
+  const _PageOverviewGrid({
+    required this.currentIndex,
+    required this.itemCount,
+    required this.itemBuilder,
+  });
+
+  final int currentIndex, itemCount;
+  final IndexedWidgetBuilder itemBuilder;
+
+  @override
+  State<_PageOverviewGrid> createState() => _PageOverviewGridState();
+}
+
+class _PageOverviewGridState extends State<_PageOverviewGrid> {
+  ScrollController? _scroll;
+
+  @override
+  void dispose() {
+    _scroll?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      const padding = EdgeInsets.fromLTRB(24, 0, 24, 24);
+      const gap = 16.0, rowGap = 18.0, aspect = .72;
+      final width = math.max(0.0, box.maxWidth - padding.horizontal);
+      final columns = math.max(1, (width / (200 + gap)).ceil());
+      final tileHeight =
+          math.max(0.0, width - gap * (columns - 1)) / columns / aspect;
+      final rowStride = tileHeight + rowGap;
+      final rows = (widget.itemCount / columns).ceil();
+      final maxOffset = math.max(
+        0.0,
+        rows * rowStride - rowGap + padding.vertical - box.maxHeight,
+      );
+      _scroll ??= ScrollController(
+        initialScrollOffset:
+            (math.max(0, widget.currentIndex) ~/ columns * rowStride)
+                .clamp(0.0, maxOffset)
+                .toDouble(),
+      );
+      return GridView.builder(
+        key: const PageStorageKey('page-overview'),
+        controller: _scroll,
+        padding: padding,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: columns,
+          childAspectRatio: aspect,
+          mainAxisSpacing: rowGap,
+          crossAxisSpacing: gap,
+        ),
+        itemCount: widget.itemCount,
+        itemBuilder: widget.itemBuilder,
+      );
+    },
+  );
 }
 
 class _RemovePageDialog extends StatefulWidget {

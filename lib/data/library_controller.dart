@@ -1592,6 +1592,131 @@ class LibraryController extends ChangeNotifier {
     return committed;
   }
 
+  Future<bool> movePageToBook(WritingPage expected, String bookId) =>
+      _movePage(expected, bookId);
+
+  Future<bool> movePageToNewBook(
+    WritingPage expected,
+    String title,
+    String author,
+  ) {
+    final book = Book(id: _id(), title: title.trim(), author: author.trim());
+    return _movePage(expected, book.id, newBook: book);
+  }
+
+  Future<bool> _movePage(
+    WritingPage expected,
+    String bookId, {
+    Book? newBook,
+  }) async {
+    await settled;
+    if (_disposed || composing || editorFocused || saveError != null) {
+      return false;
+    }
+    final target = library.pages.where((p) => p.id == expected.id).firstOrNull;
+    final destination =
+        newBook ?? library.books.where((b) => b.id == bookId).firstOrNull;
+    if (target == null ||
+        target.recordId != expected.recordId ||
+        target.text != expected.text ||
+        destination == null) {
+      return false;
+    }
+    final record = library.records.firstWhere((r) => r.id == target.recordId);
+    if (record.bookId == bookId) return false;
+    final origin = library.bookForRecord(record.id);
+    final split = [
+      ...library.pages,
+      ...library.trashedPages,
+    ].any((p) => p.recordId == record.id && p.id != target.id);
+
+    // A page may still reference an original registered with its old book.
+    final originals = originalsFor(
+      library,
+      bookId: origin?.id,
+      recordId: record.id,
+      preferredOriginalId: target.guidedOriginalId,
+    );
+    final linkedIds = {
+      target.guidedOriginalId,
+      target.originalSlip?.id,
+      for (final passage in target.passages) passage.original?.id,
+    };
+    final carried = <String, RegisteredOriginal>{
+      if (!split)
+        for (final original in record.originals) original.id: original,
+      for (final original in originals)
+        if (linkedIds.contains(original.id)) original.id: original,
+    };
+    final movedRecord = split
+        ? WritingRecord(
+            id: _id(),
+            bookId: bookId,
+            title: record.title,
+            titleIsManual: record.titleIsManual,
+            source: record.source,
+            sourceParagraph: record.sourceParagraph,
+            originals: carried.values.toList(),
+          )
+        : record.copy(
+            bookId: bookId,
+            keepWithoutBook: false,
+            originals: carried.values.toList(),
+          );
+    final moved = target
+        .rememberInk(styleFor(origin).ink)
+        .withDetails(
+          recordId: movedRecord.id,
+          number: split ? 1 : target.number,
+          passages: pageOriginals(target, originals),
+        );
+
+    final positions = {...library.bookPositions};
+    if (origin != null && positions[origin.id] == target.id) {
+      final volume = library.volumePages(bookId: origin.id);
+      final index = volume.indexWhere((p) => p.id == target.id);
+      final neighbor = index + 1 < volume.length
+          ? volume[index + 1]
+          : index > 0
+          ? volume[index - 1]
+          : null;
+      if (neighbor == null) {
+        positions.remove(origin.id);
+      } else {
+        positions[origin.id] = neighbor.id;
+      }
+    }
+    positions[bookId] = moved.id;
+    final next = library.copy(
+      books: newBook == null ? library.books : [...library.books, newBook],
+      records: [
+        for (final existing in library.records)
+          if (!split && existing.id == record.id) movedRecord else existing,
+        if (split) movedRecord,
+      ],
+      pages: [
+        for (final page in library.pages)
+          if (page.id == target.id) moved else page,
+      ],
+      originalRemovals: [
+        ...library.originalRemovals,
+        if (split)
+          for (final removal in library.originalRemovals)
+            if (!removal.book && removal.ownerId == record.id)
+              (
+                ownerId: movedRecord.id,
+                originalId: removal.originalId,
+                book: false,
+              ),
+      ],
+      activePageId: moved.id,
+      writing: true,
+      bookPositions: positions,
+      sync: library.sync.copy(positionDirty: true),
+    );
+    return _saveBeforePublishing(next, error: null, activeChanged: true);
+  }
+
   void bindRecord(String recordId, String bookId) {
     if (!library.books.any((book) => book.id == bookId)) return;
     _bindRecord(recordId, bookId);

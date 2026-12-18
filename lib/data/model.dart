@@ -845,6 +845,8 @@ class WritingPage {
   }
 
   WritingPage withDetails({
+    String? recordId,
+    int? number,
     String? writtenOn,
     List<PencilMark>? pencilMarks,
     List<WritingInkRun>? inkRuns,
@@ -857,8 +859,8 @@ class WritingPage {
     bool clearOriginalSlip = false,
   }) => WritingPage(
     id: id,
-    recordId: recordId,
-    number: number,
+    recordId: recordId ?? this.recordId,
+    number: number ?? this.number,
     text: text,
     base: base,
     extent: extent,

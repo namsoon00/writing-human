@@ -20,6 +20,60 @@ void main() {
     await dir.delete(recursive: true);
   });
 
+  test('Moving a page to a new book survives SQLite reopen', () async {
+    const original = RegisteredOriginal('source', '옮겨 쓰는 글', citation: '출처');
+    const active = WritingPage(
+      id: 'active',
+      recordId: 'r',
+      number: 2,
+      text: '옮겨 쓰는',
+      base: 1,
+      extent: 3,
+      scroll: 20,
+      guidedOriginalId: 'source',
+    );
+    const initial = Library(
+      books: [
+        Book(id: 'a', title: '첫 책', originals: [original]),
+      ],
+      records: [WritingRecord(id: 'r', bookId: 'a', title: '필사')],
+      pages: [active],
+      trashedPages: [WritingPage(id: 'old', recordId: 'r', number: 1)],
+      bookPositions: {'a': 'active'},
+      activePageId: 'active',
+      writing: true,
+    );
+    final path = '${dir.path}/move-page.db';
+    final store = await SqliteLibraryStore.open(
+      path,
+      factory: databaseFactoryFfi,
+    );
+    await store.save(initial);
+    final controller = LibraryController(store, initial);
+    expect(await controller.movePageToNewBook(active, '옮긴 책', ''), isTrue);
+    controller.dispose();
+    await store.close();
+
+    final reopened = await SqliteLibraryStore.open(
+      path,
+      factory: databaseFactoryFfi,
+    );
+    addTearDown(reopened.close);
+    final saved = await reopened.load();
+    final destination = saved.books.singleWhere((book) => book.title == '옮긴 책');
+    expect(saved.volumePages(bookId: 'a'), isEmpty);
+    final page = saved.volumePages(bookId: destination.id).single;
+    expect(page.id, active.id);
+    expect(page.text, active.text);
+    expect(page.base, active.base);
+    expect(page.extent, active.extent);
+    expect(page.scroll, active.scroll);
+    expect(page.passages.single.original?.text, original.text);
+    expect(saved.trashedPages.single.recordId, 'r');
+    expect(saved.activePageId, active.id);
+    expect(saved.bookPositions, {destination.id: active.id});
+  });
+
   test(
     'The first confirmed transcription survives reopen and restore',
     () async {

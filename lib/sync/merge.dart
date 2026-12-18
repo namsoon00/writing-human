@@ -450,6 +450,15 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
       }
       continue;
     }
+    // A notebook move is independent of the device that edited text or caret.
+    final movedRecord = l.recordId == r.recordId
+        ? null
+        : _field(b?.recordId, l.recordId, r.recordId);
+    final movedNumber = movedRecord == null
+        ? null
+        : movedRecord == l.recordId
+        ? l.number
+        : r.number;
     final guide = _field(
       b?.guidedOriginalId,
       l.guidedOriginalId,
@@ -468,6 +477,8 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
           l.scroll == b.scroll;
       // Annotation changes are independent of caret/scroll changes.
       pages[l.id] = (useRemotePosition ? r : l).withDetails(
+        recordId: movedRecord,
+        number: movedNumber,
         writtenOn: b?.writtenOn ?? l.writtenOn ?? r.writtenOn,
         pencilMarks: _mergeMarks(b, l, r, l.text),
         inkRuns: _mergeSameTextInk(b, l, r),
@@ -481,6 +492,8 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
       );
     } else if (b != null && l.text == b.text) {
       pages[l.id] = r.withDetails(
+        recordId: movedRecord,
+        number: movedNumber,
         writtenOn: b.writtenOn ?? l.writtenOn ?? r.writtenOn,
         pencilMarks: _mergeMarks(b, l, r, r.text),
         inkRuns: r.inkRuns.isNotEmpty || l.inkRuns.isEmpty
@@ -508,6 +521,8 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
       }
       pages[l.id] = b != null && r.text == b.text
           ? l.withDetails(
+              recordId: movedRecord,
+              number: movedNumber,
               writtenOn: b.writtenOn ?? l.writtenOn ?? r.writtenOn,
               pencilMarks: _mergeMarks(b, l, r, l.text),
               inkRuns: l.inkRuns.isNotEmpty || r.inkRuns.isEmpty
@@ -527,6 +542,8 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
               clearGuide: guide == null,
             )
           : l.withDetails(
+              recordId: movedRecord,
+              number: movedNumber,
               originalCitations: citations,
               originalSlip: slip,
               clearOriginalSlip: slip == null,
@@ -546,8 +563,15 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
         : here ?? there;
     if (item != null) trash[id] = item;
   }
-  // Concurrent moves must leave at least one visible page per record.
-  final survivingRecords = pages.values.map((page) => page.recordId).toSet();
+  // Resolve competing trash operations without undoing a page moved to a
+  // different notebook.
+  final survivingRecords = {
+    for (final page in pages.values) page.recordId,
+    for (final previous in base.pages)
+      if (pages[previous.id] case final moved?
+          when moved.recordId != previous.recordId)
+        previous.recordId,
+  };
   for (final previous in [...base.pages, ...trash.values]) {
     if (!purged.contains(previous.id) &&
         survivingRecords.add(previous.recordId)) {

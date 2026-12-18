@@ -107,6 +107,118 @@ void expectBoard(
 }
 
 void main() {
+  testWidgets('Opening a long page list reveals the current page immediately', (
+    tester,
+  ) async {
+    final fixture = twoPages(bound: true);
+    final store = MemoryStore()
+      ..data = fixture.copy(
+        pages: [
+          for (var i = 1; i <= 26; i++)
+            WritingPage(id: 'page-$i', recordId: 'r', number: i, text: '쪽 $i'),
+        ],
+        activePageId: 'page-24',
+      );
+    await open(tester, store);
+    await tester.tap(find.byKey(const ValueKey('page-number')));
+    await tester.pumpAndSettle();
+    expect(find.text('24쪽 현재').hitTestable(), findsOneWidget);
+    expect(find.byTooltip('1쪽 메뉴').hitTestable(), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
+    await tester.pumpAndSettle();
+    expect(store.data.activePageId, 'page-24');
+  });
+
+  testWidgets('A page menu moves only that page and retries a failed save', (
+    tester,
+  ) async {
+    const source = RegisteredOriginal('source', '옮겨 쓸 원문', citation: '원래 책');
+    final fixture = twoPages(bound: true);
+    final first = fixture.pages.first;
+    final second = const WritingPage(
+      id: 'two',
+      recordId: 'r',
+      number: 2,
+      text: '둘째 페이지',
+      base: 1,
+      extent: 3,
+      guidedOriginalId: 'source',
+      pencilMarks: [PencilMark(0, 2)],
+    );
+    final store = MemoryStore()
+      ..data = fixture.copy(
+        books: [
+          fixture.books.single.copy(originals: [source]),
+          const Book(id: 'target', title: '다른 노트'),
+        ],
+        records: [
+          fixture.records.single,
+          const WritingRecord(id: 'existing', bookId: 'target', title: '기존 글'),
+        ],
+        pages: [
+          first,
+          second,
+          const WritingPage(
+            id: 'existing-page',
+            recordId: 'existing',
+            number: 1,
+            text: '기존 글',
+          ),
+        ],
+        bookPositions: {'book': first.id, 'target': 'existing-page'},
+      );
+    await open(tester, store);
+    await tester.tap(find.byKey(const ValueKey('page-number')));
+    await tester.pumpAndSettle();
+
+    Future<void> pick() async {
+      await tester.tap(find.byTooltip('2쪽 메뉴').hitTestable());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('이 쪽 옮기기'));
+      await tester.pumpAndSettle();
+      expect(find.text('이 쪽을 옮길 책'), findsOneWidget);
+    }
+
+    await pick();
+    await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
+    await tester.pumpAndSettle();
+    expect(store.data.activePageId, first.id);
+
+    await pick();
+    store.fail = true;
+    await tester.tap(find.text('다른 노트'));
+    await tester.pumpAndSettle();
+    expect(find.text('쪽을 옮기지 못했어요. 다시 선택해 주세요.'), findsOneWidget);
+    expect(store.data.volumePages(bookId: 'book').map((p) => p.id), [
+      'one',
+      'two',
+    ]);
+
+    store.fail = false;
+    await tester.tap(find.text('다른 노트'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PagesSheet), findsNothing);
+    expect(store.data.volumePages(bookId: 'book').map((p) => p.id), ['one']);
+    expect(store.data.volumePages(bookId: 'target').map((p) => p.id), [
+      'existing-page',
+      'two',
+    ]);
+    final saved = store.data.activePage!;
+    expect(saved.id, second.id);
+    expect(saved.text, second.text);
+    expect(saved.base, second.base);
+    expect(saved.extent, second.extent);
+    expect(
+      saved.pencilMarks.single.toJson(),
+      second.pencilMarks.single.toJson(),
+    );
+    expect(saved.passages.single.original?.text, source.text);
+    expect(store.data.activeRecord?.originals.single.id, source.id);
+    expect(store.data.bookPositions, {'book': 'one', 'target': 'two'});
+    expect(tester.widget<TextField>(field).controller!.text, second.text);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('The notebook plus saves a blank page in the current record', (
     tester,
   ) async {

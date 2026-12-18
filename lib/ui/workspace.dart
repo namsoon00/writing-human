@@ -2939,9 +2939,17 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final owner = c;
     final fromCafe = _cafeNotebookRoute?.isCurrent == true;
     final selectedRecord = record;
-    bool choosingBook = bindDirectly, binding = false;
+    bool choosingBook = bindDirectly, binding = false, moveFailed = false;
+    WritingPage? movingPage;
     late final PageRoute<void> route;
     late StateSetter updatePanel;
+
+    void backToPageList() => updatePanel(() {
+      choosingBook = false;
+      movingPage = null;
+      moveFailed = false;
+    });
+
     Future<void> discardDraft(WritingPage target) async {
       if (!mounted || !fresh || draft.id != target.id || !_canLeaveInput()) {
         return;
@@ -2989,13 +2997,22 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           !route.isCurrent) {
         return;
       }
-      updatePanel(() => binding = true);
+      final moving = movingPage;
+      updatePanel(() {
+        binding = true;
+        moveFailed = false;
+      });
       try {
+        bool? pageMoved;
         if (id == 'new') {
           final values = await showDialog<(String, String)>(
             context: context,
             builder: (_) => NewBookDialog(
-              submitLabel: bindDirectly ? '책 만들고 담기' : '책 만들고 쓰기',
+              submitLabel: moving != null
+                  ? '책 만들고 옮기기'
+                  : bindDirectly
+                  ? '책 만들고 담기'
+                  : '책 만들고 쓰기',
             ),
           );
           if (values == null ||
@@ -3005,23 +3022,51 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               !route.isCurrent) {
             return;
           }
-          if (selectedRecord != null) {
+          if (moving != null) {
+            pageMoved = await owner.movePageToNewBook(
+              moving,
+              values.$1,
+              values.$2,
+            );
+          } else if (selectedRecord != null) {
             owner.bindRecordToNewBook(selectedRecord.id, values.$1, values.$2);
           } else {
             final target = owner.addBook(values.$1, values.$2).id;
             setState(() => draftBookId = target);
           }
+        } else if (moving != null) {
+          pageMoved = await owner.movePageToBook(moving, id);
         } else if (selectedRecord != null) {
           owner.bindRecord(selectedRecord.id, id);
         } else {
           setState(() => draftBookId = id);
         }
         await owner.settled;
-        if (mounted &&
-            c == owner &&
-            !_accountLocked &&
-            owner.saveError == null &&
-            route.isCurrent) {
+        if (!mounted || c != owner || _accountLocked || !route.isCurrent) {
+          return;
+        }
+        if (pageMoved == false) {
+          updatePanel(() => moveFailed = true);
+          return;
+        }
+        if (pageMoved == true) {
+          setState(() {
+            fresh = false;
+            userFresh = false;
+            _bookLeaf = null;
+            _firstPageView = null;
+            _reveal = null;
+            _directPageChange++;
+            if (_cafeFocus case final session? when fromCafe) {
+              _cafeFocus = (
+                recordId: page.recordId,
+                room: session.room,
+                seat: session.seat,
+              );
+            }
+          });
+        }
+        if (owner.saveError == null) {
           route.navigator!.pop();
           if (fromCafe) {
             _cafeNotebookUpdates.value++;
@@ -3057,7 +3102,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                       !bindDirectly &&
                       !binding &&
                       owner.saveError == null) {
-                    updatePanel(() => choosingBook = false);
+                    backToPageList();
                   }
                 },
                 child: PaperPanel(
@@ -3068,7 +3113,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                           child: Column(
                             children: [
                               PaperPanelHeader(
-                                bindDirectly
+                                movingPage != null
+                                    ? '이 쪽을 옮길 책'
+                                    : bindDirectly
                                     ? '내 책에 담기'
                                     : book == null
                                     ? '책에 넣기'
@@ -3076,11 +3123,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                                 backLabel: bindDirectly ? '쓰던 쪽' : '쪽 목록',
                                 allowWritingReturn: false,
                                 canClose: !binding && owner.saveError == null,
-                                onBack: bindDirectly
-                                    ? null
-                                    : () => updatePanel(
-                                        () => choosingBook = false,
-                                      ),
+                                onBack: bindDirectly ? null : backToPageList,
                               ),
                               Expanded(
                                 child: ListView(
@@ -3111,6 +3154,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                                   ],
                                 ),
                               ),
+                              if (moveFailed)
+                                const Padding(
+                                  padding: EdgeInsets.all(12),
+                                  child: Text('쪽을 옮기지 못했어요. 다시 선택해 주세요.'),
+                                ),
                               if (owner.saveError != null)
                                 PaperSettingsSaveNotice(
                                   onRetry: () async {
@@ -3195,6 +3243,18 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                           draftId: fresh ? draft.id : null,
                           canAppend: !fresh || activeBook != null,
                           onDiscardDraft: discardDraft,
+                          onMove: (target) {
+                            if (route.isCurrent &&
+                                c == owner &&
+                                !_accountLocked &&
+                                owner.saveError == null &&
+                                _canLeaveInput()) {
+                              updatePanel(() {
+                                movingPage = target;
+                                choosingBook = true;
+                              });
+                            }
+                          },
                           onTrash: (target) async {
                             if (!mounted ||
                                 c != owner ||

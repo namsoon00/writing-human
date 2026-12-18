@@ -376,9 +376,11 @@ class _PageOverviewGridState extends State<_PageOverviewGrid> {
         0.0,
         rows * rowStride - rowGap + padding.vertical - box.maxHeight,
       );
+      final currentTop =
+          math.max(0, widget.currentIndex) ~/ columns * rowStride;
       _scroll ??= ScrollController(
         initialScrollOffset:
-            (math.max(0, widget.currentIndex) ~/ columns * rowStride)
+            (currentTop + tileHeight <= box.maxHeight ? 0.0 : currentTop)
                 .clamp(0.0, maxOffset)
                 .toDouble(),
       );

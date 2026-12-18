@@ -8,12 +8,14 @@ import 'package:writing_human/data/library_controller.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/main.dart';
 import 'package:writing_human/source/catalog_full_work.dart';
+import 'package:writing_human/source/catalog_bookmark.dart';
+import 'package:writing_human/source/shelf_source_catalog.dart';
 import 'package:writing_human/ui/book_details.dart';
-import 'package:writing_human/ui/bookshelf.dart'
-    show Bookshelf, ShelfBookSpine, WalnutShelf;
+import 'package:writing_human/ui/bookshelf.dart' show Bookshelf, WalnutShelf;
 import 'package:writing_human/ui/catalog_bookshelf.dart';
 import 'package:writing_human/ui/paper.dart' show BookCover;
 
+import 'source_intake_test.dart' show preparePhotoStorage;
 import 'widget_test.dart' show MemoryStore;
 
 void main() {
@@ -489,47 +491,15 @@ void main() {
     expect(searchRect.height, greaterThanOrEqualTo(48));
     expect(find.byTooltip('책장'), findsOneWidget);
     expect(ModalRoute.of(tester.element(query)), isNot(same(route)));
-    final firstShelf = find.byKey(const ValueKey('catalog-shelf-row-0'));
-    expect(tester.widget(firstShelf), isA<WalnutShelf>());
+    final recommended = find.byKey(const ValueKey('recommended-works-shelf'));
+    expect(tester.widget(recommended), isA<WalnutShelf>());
     expect(
-      find.descendant(of: firstShelf, matching: find.byType(ShelfBookSpine)),
-      findsNWidgets(6),
+      find.descendant(of: recommended, matching: find.byType(CatalogCover)),
+      findsNWidgets(3),
     );
-    final books = tester.widget<CatalogBookshelf>(
-      find.byType(CatalogBookshelf),
-    );
-    final assets = await tester.runAsync(
-      () => AssetManifest.loadFromAssetBundle(rootBundle),
-    );
-    for (final book in books.books) {
-      if (book.artwork case final path?) {
-        expect(assets!.listAssets(), contains(path), reason: book.title);
-      }
-    }
-    expect(
-      find.descendant(
-        of: find.descendant(
-          of: firstShelf,
-          matching: find.byType(ShelfBookSpine),
-        ),
-        matching: artwork,
-      ),
-      findsNWidgets(6),
-    );
+    expect(find.text('이번 주 추천 작품'), findsOneWidget);
+    expect(find.text('모든 작품'), findsOneWidget);
     expect(find.byTooltip('책장 정리'), findsNothing);
-    expect(
-      find.descendant(
-        of: firstShelf,
-        matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is Image &&
-              widget.image is AssetImage &&
-              (widget.image as AssetImage).assetName ==
-                  'assets/images/spine-counting-stars.webp',
-        ),
-      ),
-      findsOneWidget,
-    );
     final catalog = find.byKey(const PageStorageKey('source-catalog-list'));
     await tester.drag(catalog, const Offset(0, -240));
     await tester.pumpAndSettle();
@@ -705,6 +675,59 @@ void main() {
     );
   }
 
+  testWidgets(
+    'Recent reading from disk opens the same edition without starting a new writing',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      await preparePhotoStorage(tester);
+      final book = shelfSourceEditions('wikisource-1508')!.initial;
+      await tester.runAsync(() async {
+        const bookmarks = CatalogBookmarkStore();
+        await bookmarks.save(book.bookmarkKey, (
+          chapter: 0,
+          offset: 0,
+          fontSize: 20,
+        ));
+        await bookmarks.saveRecentWork('wikisource-1508', book.bookmarkKey);
+        expect((await bookmarks.loadRecentWork())?.workKey, 'wikisource-1508');
+      });
+      final store = MemoryStore();
+      await tester.pumpWidget(WritingHumanApp(store: store));
+      await tester.pumpAndSettle();
+      await shelf(tester);
+      final pages = store.data.pages.length;
+      final resume = find.byKey(const ValueKey('resume-catalog-work'));
+      await tester.runAsync(() async {
+        await tester.tap(openWorks);
+        for (var frame = 0; frame < 100 && resume.evaluate().isEmpty; frame++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          await tester.pump(const Duration(milliseconds: 30));
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(resume, findsOneWidget);
+      expect(
+        find.descendant(of: resume, matching: find.text('진달래꽃')),
+        findsOneWidget,
+      );
+      await openEdition(tester, resume, '나 보기가 역겨워');
+      expect(find.byTooltip('읽기 도구').hitTestable(), findsNothing);
+      expect(store.data.pages.length, pages);
+      await revealReaderControls(tester);
+      await openReaderTools(tester);
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('full-work-font-size')))
+            .data,
+        '20',
+      );
+    },
+    skip: kIsWeb,
+  );
+
   testWidgets('The works shelf opens with its saved favorite at the front', (
     tester,
   ) async {
@@ -715,7 +738,7 @@ void main() {
 
     final store = MemoryStore();
     final first = find.byKey(const ValueKey('wikisource-work-1515'));
-    final favorite = find.byKey(const ValueKey('wikisource-work-1508'));
+    final favorite = find.byKey(const ValueKey('wikisource-work-1866'));
     Future<void> openShelf() async {
       await tester.pumpWidget(WritingHumanApp(store: store));
       await tester.pumpAndSettle();
@@ -726,13 +749,13 @@ void main() {
 
     await openShelf();
     expect(
-      tester.getCenter(favorite).dx,
-      greaterThan(tester.getCenter(first).dx),
+      tester.getCenter(favorite).dy,
+      greaterThan(tester.getCenter(first).dy),
     );
     await tester.tap(find.byTooltip('작품 순서 바꾸기'));
     await tester.pumpAndSettle();
     expect(find.text('작품 순서'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('works-order-wikisource-1508')));
+    await tester.tap(find.byKey(const ValueKey('works-order-wikisource-1866')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('맨 앞으로'));
     await tester.pumpAndSettle();
@@ -747,19 +770,19 @@ void main() {
     store.fail = false;
     await tester.tap(find.text('다시 저장'));
     await tester.pumpAndSettle();
-    expect(store.data.worksShelfOrder.first, 'wikisource-1508');
+    expect(store.data.worksShelfOrder.first, 'wikisource-1866');
     expect(store.data.sourceBooks, isEmpty);
-    expect(tester.getCenter(favorite).dx, lessThan(tester.getCenter(first).dx));
+    expect(tester.getCenter(favorite).dy, lessThan(tester.getCenter(first).dy));
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
     await openShelf();
-    expect(tester.getCenter(favorite).dx, lessThan(tester.getCenter(first).dx));
+    expect(tester.getCenter(favorite).dy, lessThan(tester.getCenter(first).dy));
     await tester.tap(find.byTooltip('작품 순서 바꾸기'));
     await tester.pumpAndSettle();
     expect(find.text('작품 순서'), findsOneWidget);
     expect(
-      find.byKey(const ValueKey('works-order-wikisource-1508')),
+      find.byKey(const ValueKey('works-order-wikisource-1866')),
       findsOneWidget,
     );
 
@@ -782,7 +805,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(position.pixels, 0);
     expect(distant.hitTestable(), findsOneWidget);
-    expect(store.data.worksShelfOrder.first, 'wikisource-1508');
+    expect(store.data.worksShelfOrder.first, 'wikisource-1866');
   });
 
   testWidgets('Works move between shelves and undo expires', (tester) async {
@@ -793,7 +816,7 @@ void main() {
 
     final store = MemoryStore();
     final first = find.byKey(const ValueKey('wikisource-work-1515'));
-    final favorite = find.byKey(const ValueKey('wikisource-work-1923'));
+    final favorite = find.byKey(const ValueKey('wikisource-work-1866'));
     final marker = find.byKey(const ValueKey('shelf-insertion-marker'));
     final undo = find.text('되돌리기');
     Future<void> openShelf() async {
@@ -809,7 +832,7 @@ void main() {
       expect(tester.getCenter(favorite).dy, greaterThan(destination.center.dy));
       final drag = await tester.startGesture(tester.getCenter(favorite));
       await tester.pump(const Duration(milliseconds: 600));
-      await drag.moveTo(Offset(destination.left + 6, destination.center.dy));
+      await drag.moveTo(Offset(destination.center.dx, destination.top + 6));
       await tester.pump();
       expect(marker, findsOneWidget);
       expect(store.data.worksShelfOrder, isEmpty);
@@ -819,7 +842,7 @@ void main() {
 
     await openShelf();
     await moveToFront();
-    expect(store.data.worksShelfOrder.first, 'wikisource-1923');
+    expect(store.data.worksShelfOrder.first, 'wikisource-1866');
     expect(find.text('작품을 옮겼어요'), findsOneWidget);
     expect(tester.widget<SnackBar>(find.byType(SnackBar)).persist, isFalse);
     await tester.tap(undo);
@@ -835,8 +858,8 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
     await openShelf();
-    expect(store.data.worksShelfOrder.first, 'wikisource-1923');
-    expect(tester.getCenter(favorite).dx, lessThan(tester.getCenter(first).dx));
+    expect(store.data.worksShelfOrder.first, 'wikisource-1866');
+    expect(tester.getCenter(favorite).dy, lessThan(tester.getCenter(first).dy));
   });
 
   testWidgets('The narrow works shelf reads poems and saves to a first book', (
@@ -859,9 +882,9 @@ void main() {
     expect(find.byTooltip('책장'), findsOneWidget);
     expect(tester.getSize(query).width, closeTo(288, 1));
     expect(tester.getSize(query).height, greaterThanOrEqualTo(48));
-    final firstShelf = find.byKey(const ValueKey('catalog-shelf-row-0'));
+    final firstShelf = find.byKey(const ValueKey('recommended-works-shelf'));
     expect(
-      find.descendant(of: firstShelf, matching: find.byType(ShelfBookSpine)),
+      find.descendant(of: firstShelf, matching: find.byType(CatalogCover)),
       findsNWidgets(3),
     );
     await tester.enterText(query, '빼앗긴 들에도 봄은 오는가');

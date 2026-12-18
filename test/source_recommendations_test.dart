@@ -28,6 +28,34 @@ void main() {
   );
 
   test(
+    'Recommendations keep all three genres and include a seasonal title',
+    () {
+      for (var week = 0; week < 26; week++) {
+        final date = monday.add(Duration(days: week * 7));
+        final works = recommendedOriginalWorks(const Library(), today: date);
+        expect(works, hasLength(3));
+        expect(
+          works.where((work) => work.korean?.prose == false),
+          hasLength(1),
+        );
+        expect(works.where((work) => work.korean?.prose == true), hasLength(1));
+        expect(works.where((work) => work.world != null), hasLength(1));
+        expect(
+          titles(const Library(), date.add(const Duration(days: 6))),
+          titles(const Library(), date),
+        );
+      }
+      expect(
+        recommendedOriginalWorks(
+          const Library(),
+          today: DateTime(2026, 12, 14),
+        ).map((work) => work.shelfKey),
+        contains('shorts-novel-christmas-carol'),
+      );
+    },
+  );
+
+  test(
     'Started transcriptions are excluded, including older guided copies',
     () {
       const poem = RegisteredOriginal(

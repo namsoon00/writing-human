@@ -66,6 +66,24 @@ class CatalogBookmarkStore {
     }),
   );
 
+  Future<({String workKey, String edition})?> loadRecentWork() async {
+    final raw = await _read('recent-work');
+    if (raw == null) return null;
+    final data = jsonDecode(raw);
+    if (data case {
+      'workKey': final String workKey,
+      'edition': final String edition,
+    }) {
+      return (workKey: workKey, edition: edition);
+    }
+    throw const FormatException('Invalid recent work');
+  }
+
+  Future<void> saveRecentWork(String key, Uri edition) => _write(
+    'recent-work',
+    jsonEncode({'workKey': key, 'edition': edition.toString()}),
+  );
+
   Future<bool> loadHangulReading(Uri edition) async {
     final raw = await _read('hangul-${_key(edition)}');
     return switch (raw) {

@@ -16,6 +16,7 @@ mixin ShelfDragInteraction<W extends StatefulWidget> on State<W> {
 
   ScrollController get shelfDragScroll;
   bool get shelfPlacementEnabled;
+  bool get shelfDragVertical => false;
   void onShelfDrop(String id, ShelfDrop drop);
 
   String? get heldShelfBook => _drag?.id;
@@ -104,16 +105,25 @@ mixin ShelfDragInteraction<W extends StatefulWidget> on State<W> {
       if (closest == null || neighbor == null || neighbor == movingId) {
         return null;
       }
-      final after = point.dx >= closest.center.dx;
+      final after = shelfDragVertical
+          ? point.dy >= closest.center.dy
+          : point.dx >= closest.center.dx;
       return (
         neighbor: neighbor,
         after: after,
-        marker: Rect.fromLTWH(
-          after ? closest.right + 1 : closest.left - 4,
-          closest.top + 2,
-          3,
-          closest.height - 4,
-        ),
+        marker: shelfDragVertical
+            ? Rect.fromLTWH(
+                closest.left + 2,
+                after ? closest.bottom - 1 : closest.top,
+                closest.width - 4,
+                3,
+              )
+            : Rect.fromLTWH(
+                after ? closest.right + 1 : closest.left - 4,
+                closest.top + 2,
+                3,
+                closest.height - 4,
+              ),
       );
     }
     return null;

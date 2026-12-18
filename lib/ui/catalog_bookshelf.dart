@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../data/book_detail_style.dart';
 import 'bookshelf.dart';
 import 'book_details.dart';
+import 'paper.dart';
+import '../source/shelf_source_catalog.dart';
 import 'paper_layout.dart';
 import 'shelf_drag.dart';
 
@@ -176,4 +178,93 @@ class _CatalogSpine extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A front-facing edition uses the same material and artwork as a shelf book.
+class CatalogCover extends StatelessWidget {
+  const CatalogCover({super.key, required this.book, required this.width});
+
+  final CatalogShelfBook book;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: BookCover(
+      title: width >= 64 ? book.title : '',
+      width: width,
+      variant: sourceBookCover(book.id),
+      materialPreview: true,
+      bookmarked: book.onShelf,
+      illustration: switch (sourceBookArtwork(book.id, cover: true)) {
+        final path? => Image.asset(path, excludeFromSemantics: true),
+        null => null,
+      },
+    ),
+  );
+}
+
+class CatalogRecommendedShelf extends StatelessWidget {
+  const CatalogRecommendedShelf({super.key, required this.books});
+
+  final List<CatalogShelfBook> books;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final width = math.min(
+        125.0,
+        (box.maxWidth - 24 - 8 * (books.length - 1)) / books.length,
+      );
+      return Column(
+        children: [
+          WalnutShelf(
+            key: const ValueKey('recommended-works-shelf'),
+            minimumHeight: width * 1.36,
+            inCabinet: false,
+            sidePadding: 12,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: 8,
+              children: [
+                for (final book in books)
+                  Semantics(
+                    button: true,
+                    label: '${book.title} · ${book.author}',
+                    child: Tooltip(
+                      message: '${book.title} · ${book.author}',
+                      excludeFromSemantics: true,
+                      child: InkWell(
+                        key: ValueKey('recommended-${book.id}'),
+                        onTap: book.onTap,
+                        child: CatalogCover(book: book, width: width),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 8,
+              children: [
+                for (final book in books)
+                  SizedBox(
+                    width: width,
+                    child: Text(
+                      book.author,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      );
+    },
+  );
 }

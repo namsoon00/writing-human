@@ -13,6 +13,7 @@ import '../data/library_controller.dart';
 import '../data/model.dart';
 
 import '../source/catalog_full_work.dart';
+import '../source/catalog_bookmark.dart';
 import '../source/source_intake.dart';
 import '../source/source_recommendations.dart';
 import '../source/novel_passages.dart';
@@ -451,6 +452,9 @@ class _SourceSearchState extends State<_SourceSearch>
   ScrollController get shelfDragScroll => _catalogScroll;
 
   @override
+  bool get shelfDragVertical => widget.isWorksShelf;
+
+  @override
   bool get shelfPlacementEnabled {
     final controller = widget.shelfLibrary;
     return widget.isWorksShelf &&
@@ -462,6 +466,18 @@ class _SourceSearchState extends State<_SourceSearch>
         !_webSearch &&
         _novel == null &&
         _selected == null;
+  }
+
+  ({String workKey, String edition})? _recentWork;
+
+  Future<void> _refreshRecentWork() async {
+    if (!widget.isWorksShelf) return;
+    try {
+      final recent = await const CatalogBookmarkStore().loadRecentWork();
+      if (mounted) setState(() => _recentWork = recent);
+    } on Object {
+      // Keep browsing available even if the reading history cannot be opened.
+    }
   }
 
   String? _searched, _linkError;
@@ -497,6 +513,7 @@ class _SourceSearchState extends State<_SourceSearch>
     _focus.addListener(_queueCompletions);
     _catalogText = _catalogQuery.text;
     _catalogQuery.addListener(_catalogChanged);
+    unawaited(_refreshRecentWork());
     if (widget.initialWork case final work?) {
       _openCatalogWork(work);
     } else if (widget.initialWorldWork case final work?) {
@@ -760,6 +777,7 @@ class _SourceSearchState extends State<_SourceSearch>
         title: novel.title,
         author: novel.author,
         work: edition,
+        catalogKey: novel.key,
         openingPassage: passage == null
             ? null
             : (
@@ -789,11 +807,18 @@ class _SourceSearchState extends State<_SourceSearch>
             ? '책상에 펼치기'
             : widget.catalogSelectionLabel ?? '구절 가져오기',
       );
+      final recent = _recentWork;
+      final alternate = novel.alternate;
+      final resumeAlternate =
+          alternate != null &&
+          recent?.workKey == novel.key &&
+          alternate.bookmarkKey.toString() == recent?.edition;
       return catalogEditionReader(
-        initial: work,
-        alternate: novel.alternate,
+        initial: resumeAlternate ? alternate : work,
+        alternate: resumeAlternate ? work : alternate,
         reader: reader,
         shelf: shelf,
+        useShelfEdition: recent?.workKey != novel.key,
       );
     };
   }
@@ -814,6 +839,7 @@ class _SourceSearchState extends State<_SourceSearch>
           );
     final choice = await Navigator.of(context).push(route);
     await route.completed;
+    if (mounted) unawaited(_refreshRecentWork());
     if (choice != null && mounted && parent?.isCurrent == true) {
       Navigator.pop(context, choice);
     }
@@ -1556,6 +1582,42 @@ class _SourceSearchState extends State<_SourceSearch>
     );
   }
 
+  CatalogShelfBook _coverEntry(Object entry, Set<String> pinned) {
+    final order = _orderEntry(entry);
+    return (
+      id: order.key,
+      key: ValueKey(
+        entry is WikisourceWork ? 'wikisource-work-${entry.pageId}' : order.key,
+      ),
+      title: order.title,
+      author: order.author,
+      editions: '',
+      onShelf: pinned.contains(order.key),
+      artwork: sourceBookArtwork(order.key, cover: true),
+      coverIndex: sourceBookCover(order.key),
+      onTap: _importing
+          ? null
+          : () {
+              if (entry is ShelfWorldWork) {
+                _openWorldWork(entry);
+              } else {
+                _selectCatalogWork(entry as WikisourceWork);
+              }
+            },
+    );
+  }
+
+  Widget _catalogRow(CatalogShelfBook book, {bool resume = false}) =>
+      CatalogWorkRow(
+        key: resume ? const ValueKey('resume-catalog-work') : book.key,
+        title: book.title,
+        subtitle: book.author,
+        statusLabel: resume ? '이어 읽기' : null,
+        leading: CatalogCover(book: book, width: 44),
+        onShelf: book.onShelf,
+        onTap: book.onTap,
+      );
+
   Widget _catalogContents(Set<String> pinned) {
     final query = _words(_catalogText);
     final terms = query.split(' ');
@@ -1610,6 +1672,24 @@ class _SourceSearchState extends State<_SourceSearch>
         ? _bookshelfOrder(entries, savedOrder: savedOrder)
         : entries;
 
+    final showDiscovery = widget.isWorksShelf && query.isEmpty && genre == null;
+    final recommendations = widget.isWorksShelf && widget.shelfLibrary != null
+        ? recommendedOriginalWorks(
+            widget.shelfLibrary!.library,
+            today: DateTime.now(),
+          )
+        : widget.recommendations;
+    final resumeEntry = shelfEntries
+        .where((entry) => _orderEntry(entry).key == _recentWork?.workKey)
+        .firstOrNull;
+    final coverEntries = widget.isWorksShelf
+        ? shelfEntries.map((entry) => _coverEntry(entry, pinned)).toList()
+        : const <CatalogShelfBook>[];
+    if (widget.isWorksShelf) {
+      shelfDragRows = [
+        for (final book in coverEntries) [book.id],
+      ];
+    }
     final scrollView = CustomScrollView(
       key: const PageStorageKey('source-catalog-list'),
       controller: _catalogScroll,
@@ -1638,19 +1718,38 @@ class _SourceSearchState extends State<_SourceSearch>
                     children: [
                       for (final filter in [null, ..._ShelfGenre.values])
                         ChoiceChip(
-                          label: Text(filter?.label ?? '전체'),
+                          label: widget.isWorksShelf
+                              ? InkMarkedLabel(
+                                  visible: genre == filter,
+                                  emphasized: true,
+                                  child: Text(
+                                    filter == _ShelfGenre.fiction
+                                        ? '한국 소설'
+                                        : filter?.label ?? '전체',
+                                  ),
+                                )
+                              : Text(filter?.label ?? '전체'),
                           selected: genre == filter,
                           showCheckmark: false,
-                          selectedColor: brandInk,
+                          selectedColor: widget.isWorksShelf
+                              ? Colors.transparent
+                              : brandInk,
                           backgroundColor: Colors.transparent,
-                          side: BorderSide(
-                            color: genre == filter ? brandInk : line,
-                          ),
+                          shape: widget.isWorksShelf
+                              ? const RoundedRectangleBorder()
+                              : null,
+                          side: widget.isWorksShelf
+                              ? BorderSide.none
+                              : BorderSide(
+                                  color: genre == filter ? brandInk : line,
+                                ),
                           labelPadding: const EdgeInsets.symmetric(
                             horizontal: 5,
                           ),
                           labelStyle: TextStyle(
-                            color: genre == filter ? Colors.white : brandInk,
+                            color: genre == filter && !widget.isWorksShelf
+                                ? Colors.white
+                                : brandInk,
                           ),
                           materialTapTargetSize: MaterialTapTargetSize.padded,
                           onSelected: _importing
@@ -1670,7 +1769,49 @@ class _SourceSearchState extends State<_SourceSearch>
             ),
           ),
         ),
-        if (query.isEmpty && genre == null && widget.recommendations.isNotEmpty)
+        if (showDiscovery)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (resumeEntry != null) ...[
+                    _catalogRow(_coverEntry(resumeEntry, pinned), resume: true),
+                    const SizedBox(height: 16),
+                  ],
+                  if (recommendations.isNotEmpty) ...[
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        '이번 주 추천 작품',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                    CatalogRecommendedShelf(
+                      books: [
+                        for (final work in recommendations)
+                          _coverEntry(work.world ?? work.korean!, pinned),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                  ],
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      '모든 작품',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  const Divider(height: 12, color: line),
+                ],
+              ),
+            ),
+          ),
+        if (!widget.isWorksShelf &&
+            query.isEmpty &&
+            genre == null &&
+            widget.recommendations.isNotEmpty)
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             sliver: SliverToBoxAdapter(
@@ -1732,6 +1873,42 @@ class _SourceSearchState extends State<_SourceSearch>
                     ? '다른 제목이나 작가로 찾아보세요.'
                     : '다른 제목이나 작가로 찾거나 갈래를 바꿔 보세요.',
               ),
+            ),
+          )
+        else if (widget.isWorksShelf)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            sliver: SliverList.builder(
+              itemCount: coverEntries.length,
+              itemBuilder: (context, index) {
+                final book = coverEntries[index];
+                final face = _catalogRow(book);
+                if (!shelfPlacementEnabled) return face;
+                return KeyedSubtree(
+                  key: shelfDragRowKey(index),
+                  child: KeyedSubtree(
+                    key: shelfDragBookKey(book.id),
+                    child: holdShelfBook(
+                      book.id,
+                      _catalogRow((
+                        id: book.id,
+                        key: ValueKey('held-${book.id}'),
+                        title: book.title,
+                        author: book.author,
+                        editions: book.editions,
+                        onShelf: book.onShelf,
+                        artwork: book.artwork,
+                        coverIndex: book.coverIndex,
+                        onTap: null,
+                      )),
+                      Opacity(
+                        opacity: heldShelfBook == book.id ? .25 : 1,
+                        child: face,
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
           )
         else if (widget.readOnlyShelf)

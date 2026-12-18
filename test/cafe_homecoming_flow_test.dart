@@ -558,6 +558,7 @@ void main() {
 
       await tapVolume(CafeWorld.dailyBookId, 'desk-book.cover-title');
       await _waitForRecommendedBook(tester);
+      await _revealFullWorkTools(tester);
       expect(find.text('서시').hitTestable(), findsOneWidget);
       expect(
         tester.getRect(find.byKey(const ValueKey('cafe-original-book'))),

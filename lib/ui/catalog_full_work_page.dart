@@ -41,6 +41,7 @@ class CatalogFullWorkPage extends StatefulWidget {
     this.cafeCover,
     this.editionControls,
     this.shelf,
+    this.catalogKey,
   });
 
   final String title, author, collectLabel, placeOnDeskLabel, backLabel;
@@ -51,6 +52,7 @@ class CatalogFullWorkPage extends StatefulWidget {
   final CatalogBookmarkStore bookmarks;
   final CatalogOpeningPassage? openingPassage;
   final CatalogShelfLink? shelf;
+  final String? catalogKey;
   final Future<bool?> Function(String text, String citation)? onCollect,
       onTranscribe,
       onPlaceOnDesk;
@@ -168,7 +170,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
   bool _savingShelf = false;
   var _saving = false, _bookmarkReadFailed = false, _pinching = false;
   var _underlining = false, _nativeSelection = false;
-  bool _toolsVisible = true;
+  bool _toolsVisible = false;
   final _chapterPositions = <int, int>{};
   final _pageScroll = ScrollController(keepScrollOffset: false);
   ({int pointer, Offset position, Duration time})? _toolTap;
@@ -209,6 +211,15 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
         _chapter = catalogOpeningChapter(widget.work, chapters, passage) ?? 0;
       }
       _bookmarkReadFailed = false;
+      final key = widget.catalogKey ?? widget.shelf?.book.key;
+      if (key != null) {
+        unawaited(_remember());
+        try {
+          await widget.bookmarks.saveRecentWork(key, widget.work.bookmarkKey);
+        } on Object {
+          // The edition bookmark is still stored independently.
+        }
+      }
     } on Object {
       _bookmarkReadFailed = true;
     }
@@ -467,6 +478,26 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
           event.timeStamp - tap.time < kLongPressTimeout &&
           (tap.position - event.position).distance < 12) {
         _toggleReadingTools();
+      } else if (event is PointerUpEvent &&
+          _canUnderline &&
+          (tap.position - event.position).distance < 12) {
+        final character = _characterAt(event, text);
+        if (character != null) {
+          final sentence = _sentences
+              .allMatches(text)
+              .where(
+                (match) =>
+                    match.start <= character.start &&
+                    character.start < match.end,
+              )
+              .firstOrNull;
+          if (sentence != null) {
+            setState(() {
+              _underlining = true;
+              _selection = TextRange(start: sentence.start, end: sentence.end);
+            });
+          }
+        }
       }
     }
     final stroke = _stroke;
@@ -751,7 +782,8 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     final total = layout.pages.length;
     final collectable = widget.onCollect != null;
     final canPlace = widget.onPlaceOnDesk != null;
-    return PaperActionFooter(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
       child: SizedBox(
         height: controlsHeight,
         child: Row(
@@ -1302,38 +1334,51 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
           .merge(theme.bodyLarge)
           .copyWith(color: ink, fontSize: _fontSize, height: 1.75),
     );
-    return Padding(
-      padding: widget.cafeCover == null
-          ? const EdgeInsets.symmetric(horizontal: PaperLayout.pageGutter)
-          : const EdgeInsets.symmetric(horizontal: 13),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Stack(
-            alignment: AlignmentDirectional.topEnd,
-            children: [
-              Visibility(
-                visible: _toolsVisible && !_underlining,
-                maintainState: true,
-                maintainAnimation: true,
-                maintainSize: true,
-                child: _readingHeader(
-                  chapterTitle: chapter.title == widget.title
-                      ? widget.author
-                      : chapter.title,
+    return LayoutBuilder(
+      builder: (context, box) {
+        final gutter = (box.maxWidth * .055).clamp(14.0, 24.0);
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: gutter),
+              child: _readingPaper(chapters, style),
+            ),
+            if (_toolsVisible && !_underlining)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: PaperMenuSurface(
+                  color: widget.cafeCover == null
+                      ? paper
+                      : const Color(0xfff7f1e6),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: gutter),
+                    child: _readingHeader(
+                      chapterTitle: chapter.title == widget.title
+                          ? widget.author
+                          : chapter.title,
+                    ),
+                  ),
                 ),
               ),
-              if (_underlining)
-                IconButton(
-                  tooltip: '긋기 끝내기',
-                  onPressed: _saving ? null : _toggleUnderline,
-                  icon: const Icon(Icons.close),
+            if (_underlining)
+              Positioned(
+                top: 0,
+                right: 0,
+                child: PaperMenuSurface(
+                  color: paper,
+                  child: IconButton(
+                    tooltip: '긋기 끝내기',
+                    onPressed: _saving ? null : _toggleUnderline,
+                    icon: const Icon(Icons.close),
+                  ),
                 ),
-            ],
-          ),
-          Expanded(child: _readingPaper(chapters, style)),
-        ],
-      ),
+              ),
+          ],
+        );
+      },
     );
   }
 
@@ -1341,13 +1386,13 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     final chapter = chapters[_chapter];
     return LayoutBuilder(
       builder: (context, box) {
-        const pagePadding = EdgeInsets.only(top: 16, bottom: 8);
+        const pagePadding = EdgeInsets.only(top: 8, bottom: 4);
         final scaler = MediaQuery.textScalerOf(context);
         final controlsHeight = math.max(
           PaperLayout.minTarget,
           math.max(scaler.scale(12) * 3.6, scaler.scale(14) * 2.4 + 8),
         );
-        final footerHeight = controlsHeight + PaperActionFooter.insets.vertical;
+        final footerHeight = controlsHeight + 4;
         // Reserve the same paper margins with the controls open or closed.
         final height = math.max(
           1.0,
@@ -1399,7 +1444,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                 math.min(mark.end, bounds.end) - bounds.start,
               ),
         ];
-        final showFooter = _toolsVisible && (!_underlining || selected != null);
+        final showFooter = (_toolsVisible && !_underlining) || selected != null;
         final controlsPaper = widget.cafeCover == null
             ? paper
             : const Color(0xfff7f1e6);
@@ -1476,20 +1521,39 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                 bottom: 0,
                 left: 0,
                 right: 0,
-                child: PaperActionFooter(
-                  child: SizedBox(
-                    height: controlsHeight,
-                    child: Center(
-                      child: _pageNumber(
-                        chapters,
-                        layout,
-                        index,
-                        showChapter: true,
-                      ),
+                child: SizedBox(
+                  height: controlsHeight,
+                  child: Center(
+                    child: _pageNumber(
+                      chapters,
+                      layout,
+                      index,
+                      showChapter: false,
                     ),
                   ),
                 ),
               ),
+            if (!showFooter)
+              if (_statusMessage case final message?)
+                Positioned(
+                  bottom: footerHeight,
+                  left: 0,
+                  right: 0,
+                  child: IgnorePointer(
+                    child: Center(
+                      child: ColoredBox(
+                        color: controlsPaper,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          child: _readingNotice(message),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
             if (showFooter)
               Positioned(
                 bottom: 0,

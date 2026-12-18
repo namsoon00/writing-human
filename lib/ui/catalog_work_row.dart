@@ -13,6 +13,7 @@ class CatalogWorkRow extends StatelessWidget {
     this.statusLabel,
     this.illustration,
     this.thumbnail,
+    this.leading,
     this.onShelf = false,
   });
 
@@ -20,7 +21,7 @@ class CatalogWorkRow extends StatelessWidget {
   final bool onShelf;
   final String? subtitle, statusLabel, illustration;
   final VoidCallback? onTap;
-  final Widget? thumbnail;
+  final Widget? thumbnail, leading;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -30,10 +31,13 @@ class CatalogWorkRow extends StatelessWidget {
         minVerticalPadding: 8,
         visualDensity: VisualDensity.standard,
         contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+        leading: leading,
         title: Text(
           title,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
+          maxLines: leading == null ? 2 : null,
+          overflow: leading == null
+              ? TextOverflow.ellipsis
+              : TextOverflow.visible,
           style: Theme.of(context).textTheme.titleMedium,
         ),
         subtitle: _metadata(context),

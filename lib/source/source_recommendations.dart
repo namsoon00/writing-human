@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import '../data/model.dart';
 import '../data/shelf_placements.dart';
 import 'shelf_source_catalog.dart';
@@ -55,50 +53,76 @@ List<SourceRecommendation> worksOnShelf(Library library) {
   return [for (final book in books) ?_worksByShelfKey[book.key]];
 }
 
-/// Keep the same choices within the local week, advancing in sets of three.
+/// Rotate one work from each genre on local Mondays, with an occasional
+/// seasonally curated work. The rotation does not depend on server time.
 List<SourceRecommendation> recommendedOriginalWorks(
   Library library, {
   required DateTime today,
 }) {
   final written = _writtenTitles(library);
-  final available = _recommendationOrder
-      .where((work) => !written.contains(work.title))
-      .toList(growable: false);
-  const count = 3;
-  if (available.length <= count) return available;
-
-  // Construct UTC from the local date so daylight saving cannot shift the week.
   final day = DateTime.utc(today.year, today.month, today.day);
   final monday = day.subtract(Duration(days: today.weekday - DateTime.monday));
-  final weeks = monday.difference(DateTime.utc(2026, 11, 30)).inDays ~/ 7;
-  final start = (weeks * count) % available.length;
+  final week = monday.difference(DateTime.utc(2026, 11, 30)).inDays ~/ 7;
+  final seasonalKey = week % 4 == 2
+      ? switch (monday.month) {
+          3 || 4 || 5 => 'wikisource-1508',
+          6 || 7 || 8 => 'wikisource-2584',
+          9 || 10 || 11 => 'wikisource-1866',
+          12 || 1 || 2 => 'shorts-novel-christmas-carol',
+          _ => null,
+        }
+      : null;
+  final result = <SourceRecommendation>[];
+  final remaining = <SourceRecommendation>[];
+  for (final group in _recommendationGroups) {
+    final rotated = [
+      for (var i = 0; i < group.length; i++) group[(week + i) % group.length],
+    ];
+    final eligible = rotated
+        .where((work) => !written.contains(work.title))
+        .toList();
+    if (eligible.isEmpty) continue;
+    final seasonal = eligible
+        .where((work) => work.shelfKey == seasonalKey)
+        .firstOrNull;
+    final chosen = seasonal ?? eligible.first;
+    result.add(chosen);
+    remaining.addAll(eligible.where((work) => work != chosen));
+  }
+  for (final work in remaining) {
+    if (result.length == 3) break;
+    result.add(work);
+  }
+  return result;
+}
+
+List<SourceRecommendation> _alternateAuthors(List<SourceRecommendation> works) {
+  final byAuthor = <String, List<SourceRecommendation>>{};
+  for (final work in works) {
+    byAuthor.putIfAbsent(work.author, () => []).add(work);
+  }
   return [
-    for (var i = 0; i < count; i++) available[(start + i) % available.length],
+    for (var index = 0; index < works.length; index++)
+      for (final authorWorks in byAuthor.values)
+        if (index < authorWorks.length) authorWorks[index],
   ];
 }
 
-final _recommendationOrder = _catalogueInReadingOrder();
-
-List<SourceRecommendation> _catalogueInReadingOrder() {
-  final poems = representativeKoreanWorks.where(
-    (work) => !work.prose && reviewedWorkIllustration(work) != null,
-  );
-  final novels = representativeKoreanWorks.where((work) => work.prose).toList();
-  final world = representativeWorldWorks
-      .where((work) => !work.readingNote)
-      .toList();
-  final groups = [
-    poems.map(SourceRecommendation.korean).toList(),
-    novels.map(SourceRecommendation.korean).toList(),
-    world.map(SourceRecommendation.world).toList(),
-  ];
-  final longest = groups.map((group) => group.length).reduce(math.max);
-  return [
-    for (var i = 0; i < longest; i++)
-      for (final group in groups)
-        if (i < group.length) group[i],
-  ];
-}
+final _recommendationGroups = [
+  _alternateAuthors([
+    for (final work in representativeKoreanWorks)
+      if (!work.prose && reviewedWorkIllustration(work) != null)
+        SourceRecommendation.korean(work),
+  ]),
+  _alternateAuthors([
+    for (final work in representativeKoreanWorks)
+      if (work.prose) SourceRecommendation.korean(work),
+  ]),
+  _alternateAuthors([
+    for (final work in representativeWorldWorks)
+      if (!work.readingNote) SourceRecommendation.world(work),
+  ]),
+];
 
 Set<String> _writtenTitles(Library library) {
   final titles = <String>{};

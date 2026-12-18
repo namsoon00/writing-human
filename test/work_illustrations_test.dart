@@ -356,6 +356,8 @@ void main() {
       }
     });
     await tester.pumpAndSettle();
+    await tester.tap(reader);
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('읽기 도구').hitTestable());
     await tester.pumpAndSettle();
     final edition = find.byKey(const ValueKey('full-work-edition'));
@@ -377,6 +379,8 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(find.textContaining('When Mary Lennox'), findsOneWidget);
+    await tester.tap(reader);
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('읽던 대목으로 돌아가기').hitTestable());
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('작품 목록'));

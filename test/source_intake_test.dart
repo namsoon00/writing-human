@@ -3126,14 +3126,22 @@ void main() {
       await preparePhotoStorage(tester);
       final store = MemoryStore()..data = existing();
       final intake = FakeIntake();
-      const first = '눈을 감고 떠올린 어린 시절의 작은 방에서 마음에 남은';
-      const last = '한 문장을 노트에 조용히 옮겼다.';
+      const first = '이 책은 삶의 의미와 시간의 짧';
+      const last = '음에 관한 글.';
       intake.positioned = SourceScan(
         intake.photo.bytes,
         const [
           ScanParagraph([
-            ScanLine(first, bounds: Rect.fromLTWH(.1, .15, .8, .035)),
-            ScanLine(last, bounds: Rect.fromLTWH(.1, .2, .48, .035)),
+            ScanLine(
+              first,
+              confidence: .42,
+              bounds: Rect.fromLTWH(.1, .15, .8, .035),
+            ),
+            ScanLine(
+              last,
+              confidence: .6,
+              bounds: Rect.fromLTWH(.1, .2, .3, .035),
+            ),
           ]),
         ],
         width: 800,
@@ -3143,7 +3151,7 @@ void main() {
       await openRegistration(tester);
       await takePhoto(tester);
 
-      expect(photoDraft(tester), '$first $last');
+      expect(photoDraft(tester), '$first$last');
       await tester.tapAt(photoCharacter(tester, first.length + 4));
       await tester.pumpAndSettle();
       final paper = find.byType(PhotoExcerptPaper);
@@ -3151,7 +3159,7 @@ void main() {
           .widget<PhotoExcerptPaper>(paper)
           .range!
           .textInside(photoDraft(tester));
-      expect(chosen(), '$first $last');
+      expect(chosen(), '$first$last');
       await openPhotoMenu(tester);
       await tester.tap(find.text('사진 속 줄바꿈 보기'));
       await tester.pumpAndSettle();
@@ -3159,11 +3167,11 @@ void main() {
       await openPhotoMenu(tester);
       await tester.tap(find.text('읽기 좋게 줄 잇기'));
       await tester.pumpAndSettle();
-      expect(chosen(), '$first $last');
+      expect(chosen(), '$first$last');
 
       await saveWithPhoto(tester);
       final original = store.data.activeRecord!.originals.single;
-      expect(original.text, '$first $last');
+      expect(original.text, '$first$last');
       expect(
         original.photoLines.map(
           (line) => original.text.substring(line.range.start, line.range.end),

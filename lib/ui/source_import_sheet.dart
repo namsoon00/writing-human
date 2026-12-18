@@ -810,8 +810,8 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     setState(() {
       _clearWholeEditor();
       _scan = scan;
-      _printedLayout = PhotoTextLayout.fromScan(scan);
-      _readingLayout = PhotoTextLayout.fromScan(scan, joinWraps: true);
+      _printedLayout = PhotoTextLayout.fromScan(scan, joinWraps: false);
+      _readingLayout = PhotoTextLayout.fromScan(scan);
       _showPrintedLines = false;
       _cameraPage = cameraPage ?? scan.projection;
       _error = null;

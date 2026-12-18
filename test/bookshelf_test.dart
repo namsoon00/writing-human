@@ -489,6 +489,10 @@ void main() {
     expect(searchRect.left, closeTo(16, 1));
     expect(searchRect.right, closeTo(374, 1));
     expect(searchRect.height, greaterThanOrEqualTo(48));
+    expect(
+      tester.getCenter(find.widgetWithText(ChoiceChip, '전체')).dy,
+      closeTo(tester.getCenter(find.widgetWithText(ChoiceChip, '세계문학')).dy, 1),
+    );
     expect(find.byTooltip('책장'), findsOneWidget);
     expect(ModalRoute.of(tester.element(query)), isNot(same(route)));
     final recommended = find.byKey(const ValueKey('recommended-works-shelf'));

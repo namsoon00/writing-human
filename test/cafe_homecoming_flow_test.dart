@@ -589,6 +589,7 @@ void main() {
       );
       await tapVolume(CafeWorld.sourceBookId, 'desk-book.spine-title');
       await _waitForRecommendedBook(tester);
+      await _revealFullWorkTools(tester);
       expect(find.text('서시').hitTestable(), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
       await tester.pumpAndSettle();

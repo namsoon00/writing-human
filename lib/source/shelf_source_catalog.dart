@@ -50,11 +50,19 @@ ShelfSourceEditions? shelfSourceEditions(String key) {
       : (initial: initial, alternate: translation == null ? null : original);
 }
 
-int sourceBookCover(String key) => (switch (key) {
-  'world-happy-prince' => 1,
-  'world-last-leaf' => 2,
-  _ => key.codeUnits.fold(0, (sum, unit) => sum + unit) % 3,
-});
+int sourceBookCover(String key) {
+  const prefix = 'wikisource-';
+  if (key.startsWith(prefix)) {
+    final work =
+        WikisourceWork.reviewed[int.tryParse(key.substring(prefix.length))];
+    if (work != null) return work.prose ? 0 : 1;
+  }
+  return switch (key) {
+    'world-happy-prince' => 1,
+    'world-last-leaf' => 2,
+    _ => key.codeUnits.fold(0, (sum, unit) => sum + unit) % 3,
+  };
+}
 
 final _worldShelfWorks = {
   for (final work in representativeWorldWorks) work.key: work,

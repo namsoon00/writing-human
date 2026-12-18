@@ -1731,6 +1731,9 @@ class _SourceSearchState extends State<_SourceSearch>
                               : Text(filter?.label ?? '전체'),
                           selected: genre == filter,
                           showCheckmark: false,
+                          color: widget.isWorksShelf
+                              ? const WidgetStatePropertyAll(Colors.transparent)
+                              : null,
                           selectedColor: widget.isWorksShelf
                               ? Colors.transparent
                               : brandInk,
@@ -1743,8 +1746,9 @@ class _SourceSearchState extends State<_SourceSearch>
                               : BorderSide(
                                   color: genre == filter ? brandInk : line,
                                 ),
-                          labelPadding: const EdgeInsets.symmetric(
-                            horizontal: 5,
+                          padding: widget.isWorksShelf ? EdgeInsets.zero : null,
+                          labelPadding: EdgeInsets.symmetric(
+                            horizontal: widget.isWorksShelf ? 1 : 5,
                           ),
                           labelStyle: TextStyle(
                             color: genre == filter && !widget.isWorksShelf

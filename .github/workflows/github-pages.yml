@@ -33,20 +33,63 @@ jobs:
       - run: flutter test --no-pub --concurrency=2
       - name: Check the single narration voice DSP in Chrome
         run: node tool/test_narration_web.mjs
-      - name: Check cafe image lifetime and room persistence in Chrome
-        run: flutter test --no-pub --platform chrome test/navigation_fullscreen_test.dart test/navigation_flow_test.dart test/navigation_platform_test.dart test/audio_session_policy_test.dart test/audio_session_web_test.dart test/cafe_avatar_test.dart test/cafe_cozy_space_test.dart test/cafe_small_central_test.dart test/cafe_gpu_geometry_test.dart test/cafe_gpu_web_test.dart test/cafe_yard_test.dart test/cafe_yard_controls_test.dart test/cafe_courtyard_test.dart test/cafe_context_hint_test.dart test/cafe_walk_test.dart test/cafe_walk_stick_test.dart test/cafe_motion_rig_test.dart test/cafe_item_controls_test.dart test/cafe_image_lifetime_test.dart test/cafe_space_web_test.dart test/cafe_watercolor_test.dart test/cafe_entry_test.dart test/cafe_items_test.dart test/cafe_material_test.dart test/cafe_actions_test.dart test/cafe_homecoming_test.dart
-      - name: Check cafe homecoming flow in a fresh Chrome process
-        run: flutter test --no-pub --platform chrome test/cafe_homecoming_flow_test.dart
-      - name: Check cafe rendering in a fresh Chrome process
-        run: flutter test --no-pub --platform chrome test/cafe_occlusion_test.dart test/cafe_render_cache_test.dart test/cafe_atmosphere_test.dart test/cafe_seasons_test.dart
       - name: Build Flutter preview
         run: node tool/build_github_pages.mjs
       - uses: actions/upload-pages-artifact@v4
         with:
           path: build/github-pages
 
+  browser-check:
+    name: Chrome / ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: navigation-and-avatar
+            files: >-
+              test/navigation_fullscreen_test.dart test/navigation_flow_test.dart test/navigation_platform_test.dart test/audio_session_policy_test.dart test/audio_session_web_test.dart test/cafe_avatar_test.dart test/cafe_cozy_space_test.dart test/cafe_small_central_test.dart test/cafe_gpu_geometry_test.dart test/cafe_gpu_web_test.dart test/cafe_yard_test.dart test/cafe_yard_controls_test.dart test/cafe_courtyard_test.dart
+            pattern: '.*'
+          - name: cafe-interactions
+            files: >-
+              test/cafe_context_hint_test.dart test/cafe_walk_test.dart test/cafe_walk_stick_test.dart test/cafe_motion_rig_test.dart test/cafe_item_controls_test.dart test/cafe_image_lifetime_test.dart test/cafe_space_web_test.dart test/cafe_watercolor_test.dart test/cafe_entry_test.dart test/cafe_items_test.dart test/cafe_material_test.dart test/cafe_actions_test.dart test/cafe_homecoming_test.dart
+            pattern: '.*'
+          - name: cafe-reading-flow
+            files: >-
+              test/cafe_homecoming_flow_test.dart
+            pattern: '^(Reading a physical|Tea notes|Cafe spines|Window desk|A seated|The window book|Bring a marked|Turn the cafe|Even blank)'
+          - name: cafe-return-flow
+            files: >-
+              test/cafe_homecoming_flow_test.dart
+            pattern: '^(?!(Reading a physical|Tea notes|Cafe spines|Window desk|A seated|The window book|Bring a marked|Turn the cafe|Even blank|the window desk can pour|Completing the original|a bundled book))'
+          - name: cafe-tea-and-writing-flow
+            files: >-
+              test/cafe_homecoming_flow_test.dart
+            pattern: '^(the window desk can pour|Completing the original|a bundled book)'
+          - name: cafe-rendering
+            files: >-
+              test/cafe_occlusion_test.dart test/cafe_render_cache_test.dart test/cafe_atmosphere_test.dart test/cafe_seasons_test.dart
+            pattern: '.*'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.41.2'
+          cache: true
+      - run: flutter pub get
+      - name: Run Chrome tests
+        env:
+          TEST_FILES: ${{ matrix.files }}
+          TEST_PATTERN: ${{ matrix.pattern }}
+        run: |
+          read -r -a files <<< "$TEST_FILES"
+          flutter test --no-pub --platform chrome --reporter expanded --name "$TEST_PATTERN" "${files[@]}"
+
   deploy:
-    needs: build
+    needs: [build, browser-check]
     runs-on: ubuntu-latest
     permissions:
       pages: write

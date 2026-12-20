@@ -1570,7 +1570,11 @@ void main() {
       );
       expect(
         tester.getTopLeft(reference).dy - tester.getTopLeft(editor).dy,
-        lessThan(120),
+        greaterThan(viewport.height * .24),
+      );
+      expect(
+        tester.getBottomLeft(reference).dy,
+        lessThanOrEqualTo(viewport.height - 48),
       );
       final field = tester.widget<TextField>(editor);
       expect(field.focusNode!.hasFocus, isFalse);

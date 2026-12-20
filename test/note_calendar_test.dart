@@ -143,9 +143,126 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('사진 기록'),
+      100,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('calendar-scroll')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('사진 기록'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('사진 기록'));
     expect(opened, 'p');
   });
+
+  testWidgets(
+    'Wall calendar sheet follows a vertical drag and keeps date records',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final store = MemoryStore()..data = library;
+      final controller = LibraryController(store, library);
+      addTearDown(controller.dispose);
+      String? opened;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: NoteCalendar(
+              controller: controller,
+              initialDate: DateTime(2026, 12, 20),
+              onOpenPage: (_, id) => opened = id,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final sheet = find.byKey(const ValueKey('calendar-turn-edge'));
+      final bottom = tester.getBottomLeft(sheet) + const Offset(140, -18);
+      final drag = await tester.startGesture(bottom);
+      await drag.moveBy(const Offset(0, -20));
+      await drag.moveBy(const Offset(0, -110));
+      await tester.pump();
+      expect(find.text('2027년'), findsOneWidget);
+      expect(find.text('12월 20일 일요일'), findsOneWidget);
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(find.text('1월 1일 금요일'), findsOneWidget);
+      expect(find.byKey(const ValueKey('calendar-2027-01-31')), findsOneWidget);
+
+      await tester.dragFrom(bottom, const Offset(0, 125));
+      await tester.pumpAndSettle();
+      expect(find.text('12월 1일 화요일'), findsOneWidget);
+      final cancel = await tester.startGesture(bottom);
+      await cancel.moveBy(const Offset(0, -20));
+      await cancel.moveBy(const Offset(0, -100));
+      await tester.pump();
+      await cancel.cancel();
+      await tester.pumpAndSettle();
+      expect(find.text('12월 1일 화요일'), findsOneWidget);
+      expect(find.text('2027년'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('calendar-2026-12-20')));
+      await tester.pumpAndSettle();
+      expect(find.text('12월 20일 일요일'), findsOneWidget);
+      await tester.ensureVisible(find.text(note.text));
+      await tester.tap(find.text(note.text));
+      expect(opened, 'p');
+      expect(store.data.pages.single.text, note.text);
+      await tester.tap(find.byTooltip('다음 달'));
+      await tester.pumpAndSettle();
+      expect(find.text('1월 1일 금요일'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Short large-text calendar scrolls and the bottom edge turns with reduced motion',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 690);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final store = MemoryStore()..data = library;
+      final controller = LibraryController(store, library);
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(320, 690),
+                textScaler: TextScaler.linear(1.6),
+                disableAnimations: true,
+              ),
+              child: NoteCalendar(
+                controller: controller,
+                initialDate: DateTime(2026, 12, 20),
+                onOpenPage: (_, _) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final edge = find.byKey(const ValueKey('calendar-turn-edge'));
+      await tester.ensureVisible(edge);
+      await tester.pumpAndSettle();
+      final scroll = find.descendant(
+        of: find.byKey(const ValueKey('calendar-scroll')),
+        matching: find.byType(Scrollable),
+      );
+      final position = tester.state<ScrollableState>(scroll).position;
+      expect(position.pixels, greaterThan(0));
+      await tester.drag(edge, const Offset(0, -100));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('calendar-2027-01-31')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'Note review saves, opens calendar, returns to source and shelf',

@@ -1,12 +1,21 @@
+import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import '../data/library_controller.dart';
 import '../data/model.dart';
+import 'browser_motion_stub.dart'
+    if (dart.library.js_interop) 'browser_motion_web.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
 
 const _eventInk = Color(0xff69734b);
-const _sundayInk = Color(0xff893e35);
+const _sundayInk = Color(0xffa05c53);
+const _saturdayInk = Color(0xff5f7480);
+const _calendarInk = Color(0xff51453e);
+const _calendarStock = Color(0xfffcf9f2);
+const _calendarRule = Color(0xffdfd5ca);
+const _calendarBinding = Color(0xffa36a5e);
 const _weekdays = ['월', '화', '수', '목', '금', '토', '일'];
 
 String _dayLabel(DateTime day) =>
@@ -70,14 +79,93 @@ class NoteCalendar extends StatefulWidget {
   State<NoteCalendar> createState() => _NoteCalendarState();
 }
 
-class _NoteCalendarState extends State<NoteCalendar> {
+class _NoteCalendarState extends State<NoteCalendar>
+    with SingleTickerProviderStateMixin {
   late DateTime selected = widget.initialDate ?? DateTime.now();
   late DateTime month = DateTime(selected.year, selected.month);
+  late final AnimationController _turn = AnimationController(vsync: this);
+  int _turnOffset = 0;
+  double _dragDistance = 0;
+  bool _settling = false;
 
-  void _changeMonth(int offset) => setState(() {
-    month = DateTime(month.year, month.month + offset);
-    selected = month;
-  });
+  bool get _reduceMotion =>
+      MediaQuery.disableAnimationsOf(context) ||
+      browserRequestsReducedMotion() ||
+      !widget.controller.library.style.pageMotion;
+
+  @override
+  void dispose() {
+    _turn.dispose();
+    super.dispose();
+  }
+
+  void _startDrag(DragStartDetails _) {
+    if (_settling) return;
+    _dragDistance = 0;
+  }
+
+  void _updateDrag(DragUpdateDetails details) {
+    if (_settling) return;
+    _dragDistance += details.primaryDelta ?? 0;
+    final offset = _dragDistance < 0 ? 1 : -1;
+    if (_turnOffset != offset) setState(() => _turnOffset = offset);
+    if (!_reduceMotion) {
+      _turn.value = (_dragDistance.abs() / 260).clamp(0.0, 1.0);
+    }
+  }
+
+  void _endDrag(DragEndDetails details) {
+    final speed = details.primaryVelocity ?? 0;
+    final forward = speed * _dragDistance > 0;
+    final commit =
+        !(speed.abs() >= 450 && !forward) &&
+        (_dragDistance.abs() >= 70 ||
+            (_dragDistance.abs() >= 24 && forward && speed.abs() >= 450));
+    _finishTurn(commit: commit);
+  }
+
+  void _changeMonth(int offset) {
+    if (_settling || _turnOffset != 0) return;
+    setState(() => _turnOffset = offset);
+    _finishTurn(commit: true);
+  }
+
+  Future<void> _finishTurn({required bool commit}) async {
+    if (_settling || _turnOffset == 0) return;
+    setState(() => _settling = true);
+    try {
+      if (!_reduceMotion) {
+        await _turn
+            .animateTo(
+              commit ? 1 : 0,
+              duration: const Duration(milliseconds: 290),
+              curve: Curves.easeOutCubic,
+            )
+            .orCancel;
+      }
+      if (!mounted) return;
+      setState(() {
+        if (commit) {
+          month = DateTime(month.year, month.month + _turnOffset);
+          selected = month;
+        }
+        _turnOffset = 0;
+        _dragDistance = 0;
+        _settling = false;
+        _turn.value = 0;
+      });
+    } on TickerCanceled {
+      // Disposal ends an in-progress turn without changing the selected date.
+    }
+  }
+
+  void _today() {
+    if (_settling || _turnOffset != 0) return;
+    setState(() {
+      selected = DateTime.now();
+      month = DateTime(selected.year, selected.month);
+    });
+  }
 
   Future<void> _edit(NoteSchedule entry) async {
     await Navigator.of(context).push(
@@ -108,9 +196,6 @@ class _NoteCalendarState extends State<NoteCalendar> {
           (byDate[date] ??= []).add(page);
         }
       }
-      final start = month.weekday % 7;
-      final length = DateTime(month.year, month.month + 1, 0).day;
-      final weeks = (start + length + 6) ~/ 7;
       final dateKey = scheduleDate(selected);
       final dayPages = byDate[dateKey] ?? [];
       final dayEvents =
@@ -123,151 +208,369 @@ class _NoteCalendarState extends State<NoteCalendar> {
           action: (
             label: '오늘',
             icon: CupertinoIcons.calendar_today,
-            onPressed: () => setState(() {
-              selected = DateTime.now();
-              month = DateTime(selected.year, selected.month);
-            }),
+            onPressed: _settling || _turnOffset != 0 ? null : _today,
             key: const ValueKey('calendar-today'),
           ),
         ),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
-          children: [
-            const _DoubleRule(),
-            Row(
-              children: [
-                IconButton(
-                  tooltip: '이전 달',
-                  onPressed: () => _changeMonth(-1),
-                  icon: const Icon(CupertinoIcons.chevron_left, size: 19),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final metrics = _CalendarMetrics(context);
+            // On short screens (including enlarged text), the dates remain
+            // scrollable. The sheet's lower edge always turns the month.
+            final wholeSheetTurns =
+                constraints.maxHeight >= metrics.height + 100;
+            final turns = _turnOffset != 0;
+            Widget sheet(DateTime date, {required bool live}) => _CalendarSheet(
+              month: date,
+              selected: live ? selected : date,
+              metrics: metrics,
+              byDate: byDate,
+              events: events,
+              onSelect: live && !turns
+                  ? (day) => setState(() => selected = day)
+                  : null,
+              onPrevious: live && !turns ? () => _changeMonth(-1) : null,
+              onNext: live && !turns ? () => _changeMonth(1) : null,
+            );
+            final currentSheet = sheet(month, live: true);
+            final neighbour = turns
+                ? sheet(
+                    DateTime(month.year, month.month + _turnOffset),
+                    live: false,
+                  )
+                : null;
+            final calendar = DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: const BorderRadius.vertical(
+                  bottom: Radius.circular(3),
                 ),
-                Expanded(
-                  child: Center(
-                    child: Wrap(
-                      alignment: WrapAlignment.center,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 7,
-                      children: [
-                        Text(
-                          '${month.year}년',
-                          style: const TextStyle(
-                            fontFamily: 'NanumMyeongjo',
-                            fontSize: 19,
-                            color: brandInk,
-                          ),
-                        ),
-                        Text(
-                          '${month.month}',
-                          style: const TextStyle(
-                            fontFamily: 'NanumMyeongjo',
-                            fontSize: 42,
-                            color: brandInk,
-                          ),
-                        ),
-                        const Text(
-                          '월',
-                          style: TextStyle(fontSize: 23, color: brandInk),
-                        ),
-                      ],
-                    ),
+                boxShadow: [
+                  BoxShadow(
+                    color: brandInk.withValues(alpha: .13),
+                    blurRadius: 8,
+                    offset: const Offset(0, 4),
                   ),
-                ),
-                IconButton(
-                  tooltip: '다음 달',
-                  onPressed: () => _changeMonth(1),
-                  icon: const Icon(CupertinoIcons.chevron_right, size: 19),
-                ),
-              ],
-            ),
-            const _DoubleRule(),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                for (final label in ['일', ..._weekdays.take(6)])
-                  Expanded(
-                    child: Center(
-                      child: Text(
-                        label,
-                        style: TextStyle(
-                          color: label == '일' ? _sundayInk : brandInk,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            for (var week = 0; week < weeks; week++)
-              Row(
-                children: [
-                  for (var column = 0; column < 7; column++)
-                    Expanded(
-                      child: Builder(
-                        builder: (context) {
-                          final number = week * 7 + column - start + 1;
-                          final day = DateTime(month.year, month.month, number);
-                          final key = scheduleDate(day);
-                          final valid = number >= 1 && number <= length;
-                          return _CalendarCell(
-                            day: valid ? day : null,
-                            sunday: column == 0,
-                            lastColumn: column == 6,
-                            lastRow: week == weeks - 1,
-                            selected: valid && key == dateKey,
-                            hasRecord: valid && byDate.containsKey(key),
-                            hasEvent:
-                                valid &&
-                                events.any((event) => event.occursOn(day)),
-                            onSelect: () => setState(() => selected = day),
-                          );
-                        },
-                      ),
-                    ),
                 ],
               ),
-            const SizedBox(height: 14),
-            const Wrap(
-              spacing: 20,
-              children: [_Legend(brandInk, '기록'), _Legend(_eventInk, '일정')],
-            ),
-            const SizedBox(height: 16),
-            const _DoubleRule(),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Text(
-                _dayLabel(selected),
-                style: const TextStyle(fontSize: 20, color: brandInk),
-              ),
-            ),
-            if (dayEvents.isEmpty && dayPages.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: Text('이날의 기록과 일정이 없어요.', style: TextStyle(color: muted)),
-              ),
-            for (final entry in dayEvents) ...[
-              Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const _CalendarBinding(),
+                  SizedBox(
+                    height: metrics.height,
+                    child: AnimatedBuilder(
+                      animation: _turn,
+                      builder: (context, _) {
+                        if (neighbour == null || _reduceMotion) {
+                          return currentSheet;
+                        }
+                        final progress = _turnOffset > 0
+                            ? _turn.value
+                            : 1 - _turn.value;
+                        return Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            IgnorePointer(
+                              child: ExcludeSemantics(
+                                child: _turnOffset > 0
+                                    ? neighbour
+                                    : currentSheet,
+                              ),
+                            ),
+                            if (progress < 1)
+                              ClipPath(
+                                clipper: _CalendarLeafClipper(progress),
+                                child: IgnorePointer(
+                                  child: ExcludeSemantics(
+                                    child: _turnOffset > 0
+                                        ? currentSheet
+                                        : neighbour,
+                                  ),
+                                ),
+                              ),
+                            if (progress > 0 && progress < 1)
+                              IgnorePointer(
+                                child: CustomPaint(
+                                  painter: _CalendarFoldPainter(progress),
+                                ),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            );
+            return ListView(
+              key: const ValueKey('calendar-scroll'),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
+              children: [
+                if (wholeSheetTurns)
+                  _dragRegion(calendar)
+                else
+                  Stack(
+                    children: [
+                      calendar,
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        height: metrics.footerHeight,
+                        child: _dragRegion(const SizedBox.expand()),
+                      ),
+                    ],
+                  ),
+                const SizedBox(height: 24),
+                const Divider(color: _calendarRule, height: 1),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Text(
+                    _dayLabel(selected),
+                    style: const TextStyle(fontSize: 20, color: brandInk),
+                  ),
+                ),
+                if (dayEvents.isEmpty && dayPages.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Text(
+                      '이날의 기록과 일정이 없어요.',
+                      style: TextStyle(color: muted),
+                    ),
+                  ),
+                for (final entry in dayEvents) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: InkWell(
+                          onTap: () => widget.onOpenPage(context, entry.pageId),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  entry.title,
+                                  style: const TextStyle(fontSize: 19),
+                                ),
+                                Text(
+                                  '${_timeLabel(entry.minute)}${entry.weekly ? ' · 매주' : ''}',
+                                  style: const TextStyle(color: _eventInk),
+                                ),
+                                Text(
+                                  _sourceLabel(library, entry.pageId),
+                                  style: const TextStyle(
+                                    color: muted,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: '${entry.title} 일정 수정',
+                        onPressed: () => _edit(entry),
+                        icon: const Icon(CupertinoIcons.pencil, size: 20),
+                      ),
+                    ],
+                  ),
+                  const Divider(color: line, height: 1),
+                ],
+                for (final page in dayPages) ...[
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: _recordCover(library, page),
+                    title: Text(
+                      page.text.trim().isEmpty ? '사진 기록' : page.text.trim(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(_sourceLabel(library, page.id)),
+                    trailing: const Icon(
+                      CupertinoIcons.chevron_right,
+                      size: 16,
+                    ),
+                    onTap: () => widget.onOpenPage(context, page.id),
+                  ),
+                  const Divider(color: line, height: 1),
+                ],
+              ],
+            );
+          },
+        ),
+      );
+    },
+  );
+
+  Widget _dragRegion(Widget child) => Listener(
+    // An accepted drag can report a pointer cancellation as a drag end.
+    // Restore the sheet before that callback can commit a different month.
+    onPointerCancel: (_) => _finishTurn(commit: false),
+    child: GestureDetector(
+      key: const ValueKey('calendar-turn-edge'),
+      behavior: HitTestBehavior.opaque,
+      dragStartBehavior: DragStartBehavior.down,
+      onVerticalDragStart: _startDrag,
+      onVerticalDragUpdate: _updateDrag,
+      onVerticalDragEnd: _endDrag,
+      onVerticalDragCancel: () => _finishTurn(commit: false),
+      child: child,
+    ),
+  );
+
+  Widget _recordCover(Library library, WritingPage page) {
+    final book = library.bookForRecord(page.recordId);
+    if (book == null) {
+      return const Icon(CupertinoIcons.doc_text, color: brandInk, size: 25);
+    }
+    return ExcludeSemantics(
+      child: BookCover(
+        title: '',
+        width: 38,
+        variant: widget.controller.coverIndexFor(book),
+        details: widget.controller.detailsFor(book),
+      ),
+    );
+  }
+}
+
+class _CalendarMetrics {
+  _CalendarMetrics(BuildContext context)
+    : monthHeight = math.max(
+        96,
+        MediaQuery.textScalerOf(context).scale(68) * 1.25,
+      ),
+      weekHeight = math.max(
+        52,
+        MediaQuery.textScalerOf(context).scale(26) * 1.35 + 16,
+      ),
+      weekdayHeight = math.max(
+        37,
+        MediaQuery.textScalerOf(context).scale(16) + 14,
+      ),
+      footerHeight = math.max(
+        48,
+        MediaQuery.textScalerOf(context).scale(14) + 22,
+      );
+
+  final double monthHeight, weekHeight, weekdayHeight, footerHeight;
+  double get gridHeight => weekHeight * 6;
+  double get height =>
+      monthHeight + weekdayHeight + gridHeight + footerHeight + 2;
+}
+
+class _CalendarBinding extends StatelessWidget {
+  const _CalendarBinding();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 10,
+    decoration: BoxDecoration(
+      color: _calendarBinding,
+      image: paperGrain(_calendarBinding, .13),
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(2)),
+    ),
+    alignment: Alignment.center,
+    child: Container(
+      width: 7,
+      height: 7,
+      decoration: BoxDecoration(
+        color: paper,
+        shape: BoxShape.circle,
+        border: Border.all(color: const Color(0xff916258), width: .6),
+      ),
+    ),
+  );
+}
+
+class _CalendarSheet extends StatelessWidget {
+  const _CalendarSheet({
+    required this.month,
+    required this.selected,
+    required this.metrics,
+    required this.byDate,
+    required this.events,
+    required this.onSelect,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  final DateTime month, selected;
+  final _CalendarMetrics metrics;
+  final Map<String, List<WritingPage>> byDate;
+  final List<NoteSchedule> events;
+  final ValueChanged<DateTime>? onSelect;
+  final VoidCallback? onPrevious, onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    final start = month.weekday % 7;
+    final length = DateTime(month.year, month.month + 1, 0).day;
+    final weeks = (start + length + 6) ~/ 7;
+    final selectedKey = scheduleDate(selected);
+    final footer = SizedBox(
+      height: metrics.footerHeight,
+      child: const Align(
+        alignment: Alignment.centerLeft,
+        child: Wrap(
+          spacing: 16,
+          children: [_Legend(brandInk, '기록'), _Legend(_eventInk, '일정')],
+        ),
+      ),
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: _calendarStock,
+        image: paperGrain(_calendarStock, .12),
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(3)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 9),
+        child: Column(
+          children: [
+            SizedBox(
+              height: metrics.monthHeight,
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: '이전 달',
+                    onPressed: onPrevious,
+                    icon: const Icon(CupertinoIcons.chevron_left, size: 19),
+                  ),
                   Expanded(
-                    child: InkWell(
-                      onTap: () => widget.onOpenPage(context, entry.pageId),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
                           children: [
                             Text(
-                              entry.title,
-                              style: const TextStyle(fontSize: 19),
-                            ),
-                            Text(
-                              '${_timeLabel(entry.minute)}${entry.weekly ? ' · 매주' : ''}',
-                              style: const TextStyle(color: _eventInk),
-                            ),
-                            Text(
-                              _sourceLabel(library, entry.pageId),
+                              '${month.year}년',
                               style: const TextStyle(
-                                color: muted,
-                                fontSize: 13,
+                                fontSize: 17,
+                                color: _calendarInk,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '${month.month}',
+                              style: const TextStyle(
+                                fontFamily: 'NanumGothic',
+                                fontWeight: FontWeight.w400,
+                                fontSize: 68,
+                                height: 1.08,
+                                color: _calendarInk,
+                              ),
+                            ),
+                            const SizedBox(width: 7),
+                            const Text(
+                              '월',
+                              style: TextStyle(
+                                fontSize: 20,
+                                color: _calendarInk,
                               ),
                             ),
                           ],
@@ -276,44 +579,99 @@ class _NoteCalendarState extends State<NoteCalendar> {
                     ),
                   ),
                   IconButton(
-                    tooltip: '${entry.title} 일정 수정',
-                    onPressed: () => _edit(entry),
-                    icon: const Icon(CupertinoIcons.pencil, size: 20),
+                    tooltip: '다음 달',
+                    onPressed: onNext,
+                    icon: const Icon(CupertinoIcons.chevron_right, size: 19),
                   ),
                 ],
               ),
-              const Divider(color: line, height: 1),
-            ],
-            for (final page in dayPages) ...[
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(
-                  CupertinoIcons.book,
-                  color: brandInk,
-                  size: 20,
-                ),
-                title: Text(
-                  page.text.trim().isEmpty ? '사진 기록' : page.text.trim(),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text(_sourceLabel(library, page.id)),
-                trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
-                onTap: () => widget.onOpenPage(context, page.id),
+            ),
+            const Divider(color: _calendarBinding, height: 1, thickness: 1),
+            SizedBox(
+              height: metrics.weekdayHeight,
+              child: Row(
+                children: [
+                  for (final label in ['일', ..._weekdays.take(6)])
+                    Expanded(
+                      child: Center(
+                        child: Text(
+                          label,
+                          style: TextStyle(
+                            color: label == '일'
+                                ? _sundayInk
+                                : label == '토'
+                                ? _saturdayInk
+                                : _calendarInk,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
-              const Divider(color: line, height: 1),
-            ],
+            ),
+            SizedBox(
+              height: metrics.gridHeight,
+              child: Column(
+                children: [
+                  for (var week = 0; week < weeks; week++)
+                    Expanded(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var column = 0; column < 7; column++)
+                            Expanded(
+                              child: Builder(
+                                builder: (context) {
+                                  final number = week * 7 + column - start + 1;
+                                  final day = DateTime(
+                                    month.year,
+                                    month.month,
+                                    number,
+                                  );
+                                  final key = scheduleDate(day);
+                                  final valid = number >= 1 && number <= length;
+                                  return _CalendarCell(
+                                    day: valid ? day : null,
+                                    color: column == 0
+                                        ? _sundayInk
+                                        : column == 6
+                                        ? _saturdayInk
+                                        : _calendarInk,
+                                    lastColumn: column == 6,
+                                    lastRow: week == weeks - 1,
+                                    selected: valid && key == selectedKey,
+                                    hasRecord: valid && byDate.containsKey(key),
+                                    hasEvent:
+                                        valid &&
+                                        events.any(
+                                          (event) => event.occursOn(day),
+                                        ),
+                                    onSelect: onSelect == null
+                                        ? null
+                                        : () => onSelect!(day),
+                                  );
+                                },
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            SizedBox(height: 1),
+            footer,
           ],
         ),
-      );
-    },
-  );
+      ),
+    );
+  }
 }
 
 class _CalendarCell extends StatelessWidget {
   const _CalendarCell({
     required this.day,
-    required this.sunday,
+    required this.color,
     required this.lastColumn,
     required this.lastRow,
     required this.selected,
@@ -322,24 +680,22 @@ class _CalendarCell extends StatelessWidget {
     required this.onSelect,
   });
   final DateTime? day;
-  final bool sunday, lastColumn, lastRow, selected, hasRecord, hasEvent;
-  final VoidCallback onSelect;
+  final Color color;
+  final bool lastColumn, lastRow, selected, hasRecord, hasEvent;
+  final VoidCallback? onSelect;
 
   @override
   Widget build(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(19);
-    final height = (textScale * 1.4 + 25).clamp(52.0, 160.0);
     final date = day;
     return Container(
-      height: height,
       decoration: BoxDecoration(
         border: Border(
-          top: const BorderSide(color: line, width: .6),
+          top: const BorderSide(color: _calendarRule, width: .65),
           right: lastColumn
               ? BorderSide.none
-              : const BorderSide(color: line, width: .5),
+              : const BorderSide(color: _calendarRule, width: .6),
           bottom: lastRow
-              ? const BorderSide(color: line, width: .6)
+              ? const BorderSide(color: _calendarRule, width: .65)
               : BorderSide.none,
         ),
       ),
@@ -351,48 +707,67 @@ class _CalendarCell extends StatelessWidget {
               label:
                   '${_dayLabel(date)}${hasRecord ? ', 기록 있음' : ''}${hasEvent ? ', 일정 있음' : ''}',
               child: InkWell(
-                key: ValueKey('calendar-${scheduleDate(date)}'),
+                key: onSelect == null
+                    ? null
+                    : ValueKey('calendar-${scheduleDate(date)}'),
                 onTap: onSelect,
                 child: Center(
-                  child: Container(
-                    constraints: const BoxConstraints(
-                      minWidth: 32,
-                      minHeight: 40,
-                    ),
-                    decoration: selected
-                        ? BoxDecoration(
-                            border: Border.all(color: brandInk),
-                            borderRadius: BorderRadius.circular(28),
-                          )
-                        : null,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 2,
-                      vertical: 3,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        ExcludeSemantics(
-                          child: Text(
-                            '${date.day}',
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontFamily: serif,
-                              fontSize: 19,
-                              color: sunday ? _sundayInk : brandInk,
-                            ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(2),
+                    child: AspectRatio(
+                      aspectRatio: 1,
+                      child: DecoratedBox(
+                        decoration: selected
+                            ? BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: _sundayInk,
+                                  width: 1.15,
+                                ),
+                              )
+                            : const BoxDecoration(),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 3,
+                            vertical: 3,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Flexible(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: ExcludeSemantics(
+                                    child: Text(
+                                      '${date.day}',
+                                      style: TextStyle(
+                                        fontFamily: 'NanumGothic',
+                                        fontWeight: FontWeight.w400,
+                                        fontSize: 25,
+                                        height: 1.08,
+                                        color: color,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              SizedBox(
+                                height: 6,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (hasRecord) const _Dot(brandInk),
+                                    if (hasRecord && hasEvent)
+                                      const SizedBox(width: 3),
+                                    if (hasEvent) const _Dot(_eventInk),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (hasRecord) const _Dot(brandInk),
-                            if (hasRecord && hasEvent) const SizedBox(width: 3),
-                            if (hasEvent) const _Dot(_eventInk),
-                          ],
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -400,6 +775,59 @@ class _CalendarCell extends StatelessWidget {
             ),
     );
   }
+}
+
+/// The top edge stays attached to the calendar binding. The printed front
+/// recedes along the curved fold, revealing the already laid-out next sheet.
+class _CalendarLeafClipper extends CustomClipper<Path> {
+  const _CalendarLeafClipper(this.progress);
+  final double progress;
+
+  @override
+  Path getClip(Size size) {
+    final y = size.height * (1 - progress);
+    final bend = size.height * .075 * math.sin(math.pi * progress);
+    return Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width, y - bend)
+      ..quadraticBezierTo(size.width * .55, y + bend, 0, y + bend * .45)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(_CalendarLeafClipper oldClipper) =>
+      progress != oldClipper.progress;
+}
+
+class _CalendarFoldPainter extends CustomPainter {
+  const _CalendarFoldPainter(this.progress);
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final y = size.height * (1 - progress);
+    final bend = size.height * .075 * math.sin(math.pi * progress);
+    final fold = Path()
+      ..moveTo(0, y + bend * .45)
+      ..quadraticBezierTo(size.width * .55, y + bend, size.width, y - bend)
+      ..quadraticBezierTo(size.width * .65, y + bend * 3, 0, y + bend * .45)
+      ..close();
+    canvas.drawShadow(fold, const Color(0x6b51453e), 9, true);
+    canvas.drawPath(
+      fold,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xffd6c9b7), Color(0xfff4efe5), Color(0xfffffcf6)],
+        ).createShader(Rect.fromLTRB(0, y - bend, size.width, y + bend * 3)),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CalendarFoldPainter oldDelegate) =>
+      progress != oldDelegate.progress;
 }
 
 class _Dot extends StatelessWidget {
@@ -424,18 +852,6 @@ class _Legend extends StatelessWidget {
       _Dot(color),
       const SizedBox(width: 6),
       Text(label, style: const TextStyle(color: muted)),
-    ],
-  );
-}
-
-class _DoubleRule extends StatelessWidget {
-  const _DoubleRule();
-  @override
-  Widget build(BuildContext context) => const Column(
-    children: [
-      Divider(height: 1, thickness: .8, color: line),
-      SizedBox(height: 3),
-      Divider(height: 1, thickness: .5, color: line),
     ],
   );
 }

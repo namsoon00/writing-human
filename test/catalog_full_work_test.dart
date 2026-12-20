@@ -277,6 +277,7 @@ void main() {
       final apollyon = koreanChapters[8];
       final vanityFair = koreanChapters[9];
       final pickwick = koreanChapters[10];
+      final experiments = koreanChapters[11];
       final work = representativeWorldWorks.singleWhere(
         (item) => item.key == key,
       );
@@ -295,8 +296,9 @@ void main() {
       const roses = 'assets/images/little-women-chapter-nine-roses.webp';
       const postOffice =
           'assets/images/little-women-chapter-ten-post-office.webp';
+      const porch = 'assets/images/little-women-chapter-eleven-porch.webp';
 
-      expect(korean.citation, contains('머리시와 1~10장을 영어 원문과 대조'));
+      expect(korean.citation, contains('머리시와 1~11장을 영어 원문과 대조'));
       expect(koreanChapters.first.paragraphs.single.split('\n'), hasLength(12));
       expect(koreanChapters, hasLength(48));
       expect(englishChapters, hasLength(47));
@@ -384,6 +386,17 @@ void main() {
       expect(pickwick.paragraphs[94], contains('기회의 발목'));
       expect(pickwick.paragraphs[103], contains('지붕이 열리도록'));
       expect(pickwick.paragraphs.last, endsWith('꿈에도 모른 채로 말이다.'));
+      expect(experiments.paragraphs, hasLength(82));
+      expect(englishChapters[10].paragraphs, hasLength(83));
+      expect(experiments.illustrations, {67: porch});
+      expect(englishChapters[10].illustrations, {68: porch});
+      expect((await rootBundle.load(porch)).lengthInBytes, isPositive);
+      expect(experiments.paragraphs[58].split('\n'), hasLength(4));
+      expect(experiments.paragraphs[58], contains('6월 7일'));
+      expect(experiments.paragraphs[55], contains('점심 모임'));
+      expect(experiments.paragraphs[67], contains('꽃이 햇빛을 향하듯'));
+      expect(experiments.paragraphs[78], contains('셔츠 여러 벌'));
+      expect(experiments.paragraphs.last, endsWith('그 말을 마음에 새겼다.'));
       expect(
         laurence.paragraphs[70],
         contains('Quel nom a cette jeune demoiselle'),
@@ -417,6 +430,8 @@ void main() {
         ('화려하지 않아도 좋은 곳', vanityFair.paragraphs[120], 9),
         ('함께 걷는 문학의 길', pickwick.paragraphs.sublist(15, 17).join('\n\n'), 10),
         ('우리가 내어 줄 자리', pickwick.paragraphs[89], 10),
+        ('웃음으로 끝난 점심', experiments.paragraphs[55], 11),
+        ('하루를 보람 있고 즐겁게', experiments.paragraphs[80], 11),
       ]) {
         final excerpt = passages.singleWhere((item) => item.label == label);
         expect(
@@ -448,7 +463,7 @@ void main() {
       );
 
       final revisions = korean.textRevisions;
-      expect(revisions.currentVersion, 11);
+      expect(revisions.currentVersion, 12);
       expect(english.textRevisions.currentVersion, 1);
       for (final (chapter, earlierOffset, precedingParagraphs) in [
         (1, 3807, 34),
@@ -461,6 +476,7 @@ void main() {
         (8, 9249, 71),
         (9, 9602, 68),
         (10, 7518, 89),
+        (11, 11078, 67),
       ]) {
         final revisedOffset =
             koreanChapters[chapter].paragraphs
@@ -485,7 +501,7 @@ void main() {
           expect(await bookmarks.load(oldKey), saved);
         }
       }
-      expect(revisions.migrateOffset(400, chapter: 11, from: 10), 400);
+      expect(revisions.migrateOffset(400, chapter: 12, from: 11), 400);
     },
   );
 

@@ -46,6 +46,8 @@ SQLite 18의 `pages.ink_runs`와 웹·백업 JSON의 `inkRuns`가 이 범위를 
 잔량을 저장한다. 다관을 비워도 찻잎 선택은 보존한다. 물줄기·움직인 뚜껑·물결과 액면은
 재생 중의 지오메트리이며 저장된 기준 좌표를 쓴다.
 
+창가의 차 상세 화면은 `CafeTeaDetail`에서 별도 `CafeViewController`를 만들어 실제 모델을 가까이 보인다. 책상과 상세 화면은 같은 `_prepareTea` 동작 및 공간 저장을 사용한다. 담기·물 붓기·따르기·마시기·비우기가 끝난 뒤 양과 완료 시각을 반영한다. 상세의 시점 변경은 책상 카메라를 움직이지 않는다. 저장에 실패하면 같은 화면에서 재시도한다.
+
 차를 고르는 화면은 산지, 향과 맛, 찻잎 이야기, 첫 잔의 온도·시간, 맛보는 법, 카페인을 담는다. 집에서 우리는 조건은 차와 제품별 출처를 따른다. 카페에서는 7~13초로 줄이며, 우리기를 기다리는 동안 원문을 읽을 수 있다. [TeaSource 우리기 안내](https://www.teasource.com/pages/preparing-tea) · [보이차 종류와 향](https://www.teasource.com/pages/preparing-puer-tea) · [스리랑카 녹차](https://www.teasource.com/collections/shop-all-tea/products/ceylon-rainforest-green-tea) · [윈난 홍차](https://www.teasource.com/products/high-noon-yunnan-black-tea)
 추가 출처는 [제주 세작](https://www.osulloc.com/kr/ko/shop/item/teashop/16359),
 [우지차 우리기](https://ujicha.kyoto/wp-content/themes/ujicha/pdfs/love-eng.pdf#page=19),

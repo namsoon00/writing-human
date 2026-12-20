@@ -14,6 +14,7 @@ import 'cafe_world.dart';
 import 'cafe_walk.dart';
 import 'cafe_yard.dart';
 import 'cafe_space.dart';
+import 'cafe_tea.dart';
 import 'cafe_atmosphere.dart';
 
 bool get cafeReducedDetail =>
@@ -27,6 +28,7 @@ class CafeViewController extends ChangeNotifier {
     this.deskBookmark = false,
     this.writingDesk = false,
     this.selectingDeskPen = false,
+    this.preparingDeskTea = false,
     this.reducedDetail = false,
     int deskInk = 0,
     this.deskCover = 0,
@@ -296,6 +298,7 @@ class CafeViewController extends ChangeNotifier {
   CafeCamera? _viewBench;
   bool _viewDeskTransfer = false;
   final bool focusWindowDesk, reducedDetail, writingDesk, selectingDeskPen;
+  final bool preparingDeskTea;
   bool deskBookmark;
   int deskCover, deskPaper;
   bool get firstPerson => seat != null;
@@ -346,7 +349,31 @@ class CafeViewController extends ChangeNotifier {
     );
   }
 
+  late final CafeCamera _teaPreparationCamera = _teaCloseUp();
+
+  CafeCamera _teaCloseUp() {
+    final items = [
+      for (final id in [
+        CafeDeskTea.kettleId,
+        CafeDeskTea.potId,
+        CafeDeskTea.cupId,
+        CafeDeskTea.wasteId,
+      ])
+        world.objects[id]!.pivot,
+    ];
+    final center = items.reduce((a, b) => a + b) * (1 / items.length);
+    final target = center + const CafePoint(0, .07, 0);
+    const distance = .52, rise = .40;
+    return CafeCamera(
+      position: target + const CafePoint(distance, rise, 0),
+      yaw: -math.pi / 2,
+      pitch: -math.atan2(rise, distance),
+      lens: 1.15,
+    );
+  }
+
   CafeCamera get viewCamera {
+    if (preparingDeskTea) return _teaPreparationCamera;
     if (selectingDeskPen) return _penPickerCamera;
     if (atWindowDesk) return _windowDeskCamera;
     if (firstPerson) return camera;

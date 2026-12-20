@@ -405,7 +405,7 @@ class _CafeSceneState extends State<CafeScene>
     if (!controller.atWindowDesk ||
         preview ||
         widget.editing ||
-        !widget.interactive ||
+        (!widget.interactive && !controller.preparingDeskTea) ||
         MediaQuery.disableAnimationsOf(context)) {
       return null;
     }
@@ -422,7 +422,11 @@ class _CafeSceneState extends State<CafeScene>
 
   CafeCamera _teaView(CafeViewController controller, CafeCamera normal) {
     final use = controller.useFrame;
-    if (!controller.atWindowDesk || use == null) return normal;
+    if (!controller.atWindowDesk ||
+        use == null ||
+        controller.preparingDeskTea) {
+      return normal;
+    }
     final destination = switch (use.kind) {
       CafeUseKind.addTeaLeaves || CafeUseKind.fillTeapot => CafeDeskTea.potId,
       CafeUseKind.pourDeskTea => CafeDeskTea.cupId,
@@ -1681,14 +1685,9 @@ class _CafeSceneState extends State<CafeScene>
                 _activateItem(id);
               }
             },
-            child: widget.controller.selectingDeskPen
-                ? GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    excludeFromSemantics: true,
-                    onTap: () => _activateItem(id),
-                    child: const SizedBox.expand(),
-                  )
-                : const SizedBox.expand(),
+            // The geometry gesture owns pointer hits. Overlapping accessible
+            // bounds must not intercept a tap on a neighbouring pen.
+            child: const SizedBox.expand(),
           ),
         ),
   ];

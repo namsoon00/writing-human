@@ -25,6 +25,7 @@ import 'cafe_desk_appearance.dart';
 import 'cafe_pen_picker.dart';
 import 'cafe_guide.dart';
 import 'cafe_tea.dart';
+import 'cafe_tea_detail.dart';
 import 'cafe_reading.dart';
 import 'cafe_room_object_picker.dart';
 import 'cafe_recommendation_shelf.dart';
@@ -1274,11 +1275,19 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       unawaited(_choosePenAtDesk(viaWalkways: viaWalkways));
       return true;
     }
+    if (id == CafeWorld.teaTrayId && widget.deskOnly && view.atWindowDesk) {
+      unawaited(_openTeaDetail(id));
+      return true;
+    }
     if (id == CafeDeskTea.potId ||
         id == CafeDeskTea.kettleId ||
         id == CafeDeskTea.wasteId ||
         id == CafeDeskTea.cupId) {
-      unawaited(_handleDeskTeaObject(id, viaWalkways: viaWalkways));
+      unawaited(
+        widget.deskOnly && view.atWindowDesk
+            ? _openTeaDetail(id)
+            : _handleDeskTeaObject(id, viaWalkways: viaWalkways),
+      );
       return true;
     }
     if (view.world.deskPenFor(id) case final pen?) {
@@ -1593,7 +1602,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       return;
     }
     if (id == CafeDeskTea.cupId && amount > 0) {
-      await _sipDeskTea(amount);
+      await _sipDeskTea();
       return;
     }
     if (tea.leaves == null) {
@@ -1615,13 +1624,110 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _addTeaWater() async {
-    final tea = view.space.deskTea;
-    if (!tea.canAddWater(DateTime.now())) return;
-    setState(() => calmHint = null);
-    if (!await _gesture(CafeDeskTea.kettleId, CafeUseKind.fillTeapot)) return;
+  Future<void> _openTeaDetail(String id) async {
+    if (!_deskReady ||
+        dialogOpen ||
+        view.using ||
+        !await _putDown() ||
+        !mounted ||
+        ModalRoute.isCurrentOf(context) != true) {
+      return;
+    }
     view.inspect(null);
-    await _storeUse(view.space.copy(deskTea: tea.addWater(DateTime.now())));
+    final route = paperPanelRoute<void>(
+      (_) => CafeTeaDetail(
+        atDesk: view,
+        moment: widget.moment,
+        fromCup: id == CafeDeskTea.cupId,
+        onAction: _prepareTea,
+        saveFailed: () => roomSaveFailed,
+        onRetry: _saveRoom,
+      ),
+    );
+    setState(() {
+      dialogOpen = true;
+      _readingAtCafe = true;
+      calmHint = null;
+    });
+    try {
+      await Navigator.of(context).push(route);
+      await route.completed;
+    } finally {
+      if (mounted) {
+        setState(() {
+          dialogOpen = false;
+          _readingAtCafe = false;
+        });
+      }
+    }
+  }
+
+  /// Both the close-up and the desk shortcuts use the same action, animation,
+  /// amount calculation and persistent room. The close-up has its own camera.
+  Future<bool> _prepareTea(
+    CafeViewController desk,
+    CafeTeaAction action,
+    CafeTea? leaves,
+  ) async {
+    if (!_deskReady || desk.using) return false;
+    final space = desk.space;
+    final tea = space.deskTea;
+    final amount = space.amount(CafeDeskTea.cupId, fallback: 0);
+    final now = DateTime.now();
+    if (switch (action) {
+      CafeTeaAction.leaves => leaves == null,
+      CafeTeaAction.water => !tea.canAddWater(now),
+      CafeTeaAction.pour =>
+        !tea.canPour(now) ||
+            amount >= CafeDeskTea.cupCapacity ||
+            (amount > 0 && tea.cupTea != tea.leaves),
+      CafeTeaAction.sip || CafeTeaAction.emptyCup => amount == 0,
+      CafeTeaAction.emptyPot => tea.remaining == 0,
+    }) {
+      return false;
+    }
+    final (id, kind) = switch (action) {
+      CafeTeaAction.leaves => (CafeDeskTea.potId, CafeUseKind.addTeaLeaves),
+      CafeTeaAction.water => (CafeDeskTea.kettleId, CafeUseKind.fillTeapot),
+      CafeTeaAction.pour => (CafeDeskTea.potId, CafeUseKind.pourDeskTea),
+      CafeTeaAction.sip => (CafeDeskTea.cupId, CafeUseKind.sipDeskTea),
+      CafeTeaAction.emptyCup => (CafeDeskTea.cupId, CafeUseKind.emptyDeskCup),
+      CafeTeaAction.emptyPot => (CafeDeskTea.potId, CafeUseKind.emptyTeapot),
+    };
+    if (!await desk.performUse(id, kind) || !mounted) return false;
+    desk.inspect(null);
+    final poured = math.min(CafeDeskTea.cupCapacity - amount, tea.remaining);
+    final next = switch (action) {
+      CafeTeaAction.leaves => space.copy(deskTea: tea.withLeaves(leaves!)),
+      CafeTeaAction.water => space.copy(deskTea: tea.addWater(DateTime.now())),
+      CafeTeaAction.pour =>
+        space
+            .withAmount(CafeDeskTea.cupId, amount + poured)
+            .copy(deskTea: tea.pour(poured)),
+      CafeTeaAction.sip =>
+        space
+            .withAmount(CafeDeskTea.cupId, amount - 1)
+            .copy(deskTea: amount == 1 ? tea.emptyCup() : tea),
+      CafeTeaAction.emptyCup =>
+        space
+            .withAmount(CafeDeskTea.wasteId, CafeDeskTea.cupCapacity)
+            .withAmount(CafeDeskTea.cupId, 0)
+            .copy(deskTea: tea.emptyCup()),
+      CafeTeaAction.emptyPot =>
+        space
+            .withAmount(CafeDeskTea.wasteId, CafeDeskTea.cupCapacity)
+            .copy(deskTea: tea.emptyPot()),
+    };
+    if (!identical(desk, view)) {
+      desk.applySpace(next, validate: false, preserveCamera: true);
+    }
+    return _storeUse(next);
+  }
+
+  Future<void> _addTeaWater() async {
+    if (!view.space.deskTea.canAddWater(DateTime.now())) return;
+    setState(() => calmHint = null);
+    await _prepareTea(view, CafeTeaAction.water, null);
   }
 
   Future<void> _pourDeskTea() async {
@@ -1641,49 +1747,23 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       );
       return;
     }
-    final poured = math.min(CafeDeskTea.cupCapacity - amount, tea.remaining);
     setState(() => calmHint = null);
-    if (!await _gesture(CafeDeskTea.potId, CafeUseKind.pourDeskTea)) return;
-    view.inspect(null);
-    await _storeUse(
-      view.space
-          .withAmount(CafeDeskTea.cupId, amount + poured)
-          .copy(deskTea: tea.pour(poured)),
-    );
+    await _prepareTea(view, CafeTeaAction.pour, null);
   }
 
   Future<void> _emptyDeskTea({required bool cup}) async {
     if (!_deskReady || dialogOpen || view.using) return;
-    final space = view.space;
-    final tea = space.deskTea;
-    if (cup
-        ? space.amount(CafeDeskTea.cupId, fallback: 0) == 0
-        : tea.remaining == 0) {
-      return;
-    }
     setState(() => calmHint = null);
-    final finished = await _gesture(
-      cup ? CafeDeskTea.cupId : CafeDeskTea.potId,
-      cup ? CafeUseKind.emptyDeskCup : CafeUseKind.emptyTeapot,
-    );
-    if (!finished) return;
-    view.inspect(null);
-    final next = space.withAmount(CafeDeskTea.wasteId, CafeDeskTea.cupCapacity);
-    await _storeUse(
-      cup
-          ? next.withAmount(CafeDeskTea.cupId, 0).copy(deskTea: tea.emptyCup())
-          : next.copy(deskTea: tea.emptyPot()),
+    await _prepareTea(
+      view,
+      cup ? CafeTeaAction.emptyCup : CafeTeaAction.emptyPot,
+      null,
     );
   }
 
-  Future<void> _sipDeskTea(int amount) async {
+  Future<void> _sipDeskTea() async {
     setState(() => calmHint = null);
-    if (!await _gesture(CafeDeskTea.cupId, CafeUseKind.sipDeskTea)) return;
-    view.inspect(null);
-    final next = view.space.withAmount(CafeDeskTea.cupId, amount - 1);
-    await _storeUse(
-      amount == 1 ? next.copy(deskTea: next.deskTea.emptyCup()) : next,
-    );
+    await _prepareTea(view, CafeTeaAction.sip, null);
   }
 
   Widget _deskTeaAction() {
@@ -1727,11 +1807,13 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       (_, _, true) => ('다관에 물 붓기', CafeDeskTea.kettleId),
       _ => ('찻잎 고르기', CafeDeskTea.potId),
     };
+    final openDetail = widget.deskOnly && tea.leaves == null && amount == 0;
     final action = TextButton(
       key: const ValueKey('cafe-desk-tea-action'),
-      onPressed: () => _handleDeskTeaObject(id),
+      onPressed: () =>
+          openDetail ? _openTeaDetail(id) : _handleDeskTeaObject(id),
       style: _sceneActionStyle,
-      child: Text(label),
+      child: Text(openDetail ? '차 우리기' : label),
     );
     if (!widget.deskOnly || (amount == 0 && tea.remaining == 0)) return action;
     return Wrap(
@@ -3043,12 +3125,12 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         !fromShelf || await _goToSeat(CafeSeat.window, viaWalkways: true);
     if (!mounted || roomRoute?.isCurrent != true) return;
     if (atDesk) {
-      if (!await _gesture(CafeDeskTea.potId, CafeUseKind.addTeaLeaves)) return;
-      view.inspect(null);
+      await _prepareTea(view, CafeTeaAction.leaves, tea);
+    } else {
+      await _storeUse(
+        view.space.copy(deskTea: view.space.deskTea.withLeaves(tea)),
+      );
     }
-    await _storeUse(
-      view.space.copy(deskTea: view.space.deskTea.withLeaves(tea)),
-    );
   }
 
   Future<void> _recommendations({

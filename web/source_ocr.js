@@ -89,7 +89,8 @@
       const initializing = window.Tesseract.createWorker(['kor'], 1, {
         workerPath: asset('worker.min.js'),
         corePath: directory.href,
-        langPath: directory.href.replace(/\/$/, ''),
+        langPath: (singleLine ? new URL('review/', directory).href : directory.href).replace(/\/$/, ''),
+        cachePath: singleLine ? 'writing-human-review-v1' : undefined,
         workerBlobURL: false,
         legacyCore: false,
         errorHandler: () => job.cancel(new Error('OCR worker failed')),

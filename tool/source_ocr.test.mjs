@@ -98,3 +98,18 @@ test('separate still-photo requests release their worker and reuse the loaded en
   assert.equal(state.scripts.length, 1);
   assert.equal(state.terminated, 2);
 });
+
+test('single-line review loads the precision model with a separate cache', async () => {
+  const {window, state} = environment(async () => ({
+    data: {text: '다시 읽은 줄', blocks: []},
+  }));
+  const input = new Uint8Array([1, 2, 3]);
+  await window.writingHumanScanPhoto(input, 100, 100, false, true);
+  assert.equal(state.options.langPath, 'https://example.test/writing-human/vendor/ocr/review');
+  assert.equal(state.options.cachePath, 'writing-human-review-v1');
+  assert.deepEqual(state.modes, ['7']);
+  await window.writingHumanScanPhoto(input, 100, 100, false);
+  assert.equal(state.options.langPath, 'https://example.test/writing-human/vendor/ocr');
+  assert.equal(state.options.cachePath, undefined);
+  assert.deepEqual(state.modes, ['7', '4']);
+});

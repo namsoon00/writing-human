@@ -5,6 +5,8 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import 'model.dart';
+import 'original_photo_store.dart';
+import '../source/source_scan.dart';
 import 'writing_title.dart';
 
 List<WritingPage> _orderedPages(Library library, String recordId) =>
@@ -25,26 +27,43 @@ Future<Uint8List> exportBookPdf(Library library, Book book) async {
     rootBundle.load('assets/fonts/NanumMyeongjo-Regular.ttf'),
     rootBundle.load('assets/fonts/NanumGothic-Regular.ttf'),
   ).wait;
-  return compute(_buildPdf, (
-    book: book,
-    fonts: fonts,
-    entries: [
-      for (final record in library.records.where((r) => r.bookId == book.id))
-        if (_orderedPages(library, record.id) case final pages
-            when pages.isNotEmpty)
-          (
-            title: writingTitle(record, pages),
-            pages: pages.map((p) => p.text).toList(),
-          ),
-    ],
-  ));
+  final entries =
+      <({String title, List<({String text, List<Uint8List> images})> pages})>[];
+  for (final record in library.records.where((r) => r.bookId == book.id)) {
+    final pages = _orderedPages(library, record.id);
+    if (pages.isEmpty) continue;
+    final bodies = <({String text, List<Uint8List> images})>[];
+    for (final page in pages) {
+      final images = <Uint8List>[];
+      if (page.notebookPhoto case final photo?) {
+        final original = await const OriginalPhotoStore().load(photo.photoId);
+        if (original == null) {
+          throw const FormatException('이 기기에서 노트 사진을 찾을 수 없어요.');
+        }
+        for (final region in photo.displayRegions) {
+          final image = await ScanImage.decode(
+            original,
+            region: region == null
+                ? null
+                : Rect.fromLTRB(region[0], region[1], region[2], region[3]),
+            sampleDimension: 1600,
+          );
+          images.add(image.bytes);
+        }
+      }
+      bodies.add((text: page.text, images: images));
+    }
+    entries.add((title: writingTitle(record, pages), pages: bodies));
+  }
+  return compute(_buildPdf, (book: book, fonts: fonts, entries: entries));
 }
 
 Future<Uint8List> _buildPdf(
   ({
     Book book,
     (ByteData, ByteData, ByteData) fonts,
-    List<({String title, List<String> pages})> entries,
+    List<({String title, List<({String text, List<Uint8List> images})> pages})>
+    entries,
   })
   input,
 ) async {
@@ -95,10 +114,21 @@ Future<Uint8List> _buildPdf(
           pw.SizedBox(height: 12),
           for (final body in entry.pages) ...[
             pw.Text(
-              body,
+              body.text,
               style: style(13, ink),
               overflow: pw.TextOverflow.span,
             ),
+            for (final image in body.images) ...[
+              pw.NewPage(freeSpace: 360),
+              pw.Center(
+                child: pw.Image(
+                  pw.MemoryImage(image),
+                  height: 340,
+                  fit: pw.BoxFit.contain,
+                ),
+              ),
+              pw.SizedBox(height: 8),
+            ],
             pw.SizedBox(height: 14),
           ],
           pw.SizedBox(height: 12),

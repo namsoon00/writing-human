@@ -20,6 +20,67 @@ void main() {
     await dir.delete(recursive: true);
   });
 
+  test(
+    'Imported notebook survives editing, page movement, backup and SQLite reopen',
+    () async {
+      final store = await SqliteLibraryStore.open(
+        '${dir.path}/imported-note.db',
+        factory: databaseFactoryFfi,
+      );
+      const initial = Library(
+        books: [
+          Book(id: 'a', title: '노트'),
+          Book(id: 'b', title: '다른 노트'),
+        ],
+      );
+      await store.save(initial);
+      final controller = LibraryController(store, initial);
+      const photo = NotebookPhoto(
+        'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        clips: [
+          [.2, .3, .7, .8],
+          [.05, .05, .15, .2],
+        ],
+      );
+      expect(
+        await controller.saveImportedNotebook(
+          draft: const WritingPage(id: 'p', recordId: 'r', number: 1),
+          bookId: 'a',
+          text: '내 글',
+          photo: photo,
+        ),
+        isTrue,
+      );
+      controller.editPage('p', '고친 내 글', 4, 4, 0);
+      await controller.settled;
+      expect(
+        await controller.movePageToBook(controller.library.activePage!, 'b'),
+        isTrue,
+      );
+      final moved = controller.library.activePage!;
+      expect(moved.notebookPhoto!.toJson(), photo.toJson());
+      final backup = LibraryBackup.decode(
+        LibraryBackup(controller.library, DateTime.utc(2026, 12, 20)).encode(),
+      ).library;
+      expect(LibraryBackup.photoIds(backup), {photo.photoId});
+      expect(backup.pages.single.notebookPhoto!.toJson(), photo.toJson());
+      expect(backup.books.expand((b) => b.originals), isEmpty);
+      controller.dispose();
+      await store.close();
+      final reopened = await SqliteLibraryStore.open(
+        '${dir.path}/imported-note.db',
+        factory: databaseFactoryFfi,
+      );
+      final saved = await reopened.load();
+      expect(saved.activePage!.text, '고친 내 글');
+      expect(saved.activePage!.notebookPhoto!.toJson(), photo.toJson());
+      expect(saved.activeRecord!.bookId, 'b');
+      final merged = mergeLibraries(backup, backup, saved).library;
+      expect(merged.activePage!.notebookPhoto!.toJson(), photo.toJson());
+      await reopened.close();
+    },
+  );
+
   test('Book trash survives backup ID collisions and repeated imports', () {
     const source = Library(
       books: [Book(id: 'b', title: '삭제된 책')],

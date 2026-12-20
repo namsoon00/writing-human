@@ -37,6 +37,7 @@ class LibraryBackup {
       for (final original in record.originals) ?original.photoId,
     for (final page in [...library.pages, ...library.trashedPages]) ...{
       ?page.originalSlip?.photoId,
+      ?page.notebookPhoto?.photoId,
       for (final passage in page.passages) ?passage.original?.photoId,
     },
   };

@@ -20,6 +20,7 @@ import 'paper.dart';
 import 'photo_excerpt_paper.dart';
 import 'photo_content_review.dart';
 import 'photo_original_paper.dart';
+import 'notebook_photo_import.dart';
 import 'paper_panel.dart';
 import 'original_photo_crop.dart';
 import 'original_text_cleanup.dart';
@@ -65,6 +66,7 @@ class SourceImportSheet extends StatefulWidget {
     this.onSaveExtraction,
     this.onSaveOriginal,
     this.onSaveTranscription,
+    this.onSaveNotebook,
     this.initialPhotoRegion,
     this.initialCitation = '',
     this.shared = false,
@@ -86,6 +88,7 @@ class SourceImportSheet extends StatefulWidget {
   final Future<bool> Function(SourceImportResult)? onSaveExtraction;
   final Future<bool> Function(SourceImportResult)? onSaveOriginal;
   final Future<bool> Function(SourceImportResult)? onSaveTranscription;
+  final Future<bool> Function(NotebookPhotoImportResult)? onSaveNotebook;
   final List<double>? initialPhotoRegion;
   final bool shared, registration, allowUnbound;
   final Map<String, String> books;
@@ -2095,6 +2098,44 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     child: Text(_correctingPhoto ? '고치기 마치기' : '글 고치기'),
   );
 
+  Future<void> _openNotebookImport() async {
+    final photo = _originalPhoto;
+    final save = widget.onSaveNotebook;
+    if (photo == null || save == null || _composing || _extractionOnly) return;
+    if (_readingPhoto) {
+      _recognitionVersion++;
+      widget.intake.cancelRecognition();
+      setState(() {
+        _busy = false;
+        _readingPhoto = false;
+      });
+    }
+    if (!_editable) return;
+    _focus.unfocus();
+    _citationFocus.unfocus();
+    final route = paperPanelRoute<bool>(
+      (_) => NotebookPhotoImport(
+        source: photo,
+        text: _photoExcerpt?.text ?? _confirmedText,
+        books: widget.books,
+        bookId: _bookId,
+        allowUnbound: widget.allowUnbound,
+        backLabel: _reviewing ? '원문 확인' : '원문 담기',
+        onSave: save,
+      ),
+      color: originalPanelColor,
+    );
+    final saved = await Navigator.of(context).push(route);
+    await route.completed;
+    if (saved != true || !mounted) return;
+    setState(() => _allowClose = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.of(context).pop();
+      }
+    });
+  }
+
   Future<void> _writeFromPhoto(SourcePhoto photo) async {
     if (_readingPhoto) {
       _recognitionVersion++;
@@ -2513,10 +2554,27 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
                                     writingPrimary: writingPrimary,
                                     canWrite: canSubmit && text.isNotEmpty,
                                   ),
-                                if (photoWriting && _wholeEditor != null)
-                                  Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: _photoCorrectionButton(),
+                                if (photoWriting && _wholeEditor != null ||
+                                    (widget.onSaveNotebook != null &&
+                                        _originalPhoto != null &&
+                                        !_extractionOnly))
+                                  PaperActionBar(
+                                    children: [
+                                      if (photoWriting && _wholeEditor != null)
+                                        _photoCorrectionButton(),
+                                      if (widget.onSaveNotebook != null &&
+                                          _originalPhoto != null &&
+                                          !_extractionOnly)
+                                        TextButton(
+                                          key: const ValueKey(
+                                            'source-import-notebook',
+                                          ),
+                                          onPressed: _editable || _readingPhoto
+                                              ? _openNotebookImport
+                                              : null,
+                                          child: const Text('내 노트에 담기'),
+                                        ),
+                                    ],
                                   ),
                                 if (_offerExtraction &&
                                     !_readingPhoto &&

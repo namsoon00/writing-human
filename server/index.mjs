@@ -127,6 +127,12 @@ export function validLibrary(l) {
       if ('writtenOn' in p && (typeof p.writtenOn !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(p.writtenOn) || !Number.isFinite(Date.parse(p.writtenOn)) || new Date(p.writtenOn).toISOString().slice(0, 10) !== p.writtenOn)) return false;
       if ('pencilMarks' in p && (!Array.isArray(p.pencilMarks) || p.pencilMarks.length > p.text.length || p.pencilMarks.some(m => !object(m) || !integer(m.start) || !integer(m.end) || m.start < 0 || m.end <= m.start || m.end > p.text.length))) return false;
       if ('originalSlip' in p && !originals([p.originalSlip])) return false;
+      if ('notebookPhoto' in p) {
+        const photo = p.notebookPhoto;
+        if (!object(photo) || !photoId(photo.photoId) || ('clips' in photo &&
+            (!Array.isArray(photo.clips) || photo.clips.length > 64 || photo.clips.some(region =>
+              !Array.isArray(region) || region.length !== 4 || region.some(n => typeof n !== 'number' || n < 0 || n > 1) || region[0] >= region[2] || region[1] >= region[3])))) return false;
+      }
       if ('guidedOriginalId' in p && !id(p.guidedOriginalId)) return false;
       if ('referenceOnly' in p && typeof p.referenceOnly !== 'boolean') return false;
       if ('originalCitations' in p && (!Array.isArray(p.originalCitations) ||

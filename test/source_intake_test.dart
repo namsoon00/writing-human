@@ -40,6 +40,9 @@ import 'package:writing_human/ui/original_list_item.dart';
 import 'package:writing_human/ui/original_photo.dart';
 import 'package:writing_human/ui/reading_details.dart';
 import 'package:writing_human/ui/source_import_sheet.dart';
+import 'package:writing_human/ui/notebook_photo_import.dart';
+import 'package:writing_human/ui/notebook_photo_panel.dart';
+import 'package:writing_human/data/writing_export.dart';
 import 'package:writing_human/ui/source_intake_home.dart';
 import 'package:writing_human/ui/source_reading.dart';
 import 'package:writing_human/ui/writing_chrome.dart';
@@ -458,6 +461,185 @@ void main() {
       expect(typeset.rowsFor(PhotoContentFilter.solution), {2, 3, 5});
     },
   );
+
+  testWidgets(
+    'Handwriting and a clipped drawing become a note, not a transcription source',
+    (tester) async {
+      await preparePhotoStorage(tester);
+      final scan = _mixedPhoto();
+      final intake = FakeIntake(photo: SourcePhoto('notebook.png', scan.photo))
+        ..positioned = scan;
+      const book = Book(id: 'notes', title: '종이 노트');
+      final store = MemoryStore()
+        ..data = existing().copy(
+          books: [book],
+          records: [
+            const WritingRecord(id: 'r', title: '기존 필사', bookId: 'notes'),
+          ],
+        );
+      await open(tester, store, intake);
+      await openRegistration(tester);
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(const ValueKey('source-camera-direct')));
+        for (
+          var i = 0;
+          i < 100 && find.byType(PhotoContentReview).evaluate().isEmpty;
+          i++
+        ) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(FilledButton, '원문 담기'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('photo-filter-handwriting')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('source-import-notebook')));
+      await tester.pumpAndSettle();
+      expect(find.byType(NotebookPhotoImport), findsOneWidget);
+      expect(find.text('다시 읽고 싶은 문장\n\n오늘의 나에게 필요한 말'), findsOneWidget);
+      final crop = find.byKey(const ValueKey('notebook-import-crop'));
+      await tester.ensureVisible(crop);
+      await tester.tap(crop);
+      await tester.pump();
+      final photo = find.byKey(const ValueKey('photo-region-image'));
+      for (var i = 0; i < 50 && photo.evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+        );
+        await tester.pump(const Duration(milliseconds: 25));
+      }
+      expect(photo, findsOneWidget);
+      final frame = tester.getRect(photo);
+      await tester.dragFrom(
+        frame.topLeft + Offset(frame.width * .1, frame.height * .2),
+        Offset(frame.width * .3, frame.height * .25),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('이 부분 사용'));
+      await tester.pumpAndSettle();
+      expect(find.text('1개 조각을 담아요.'), findsOneWidget);
+      await tester.tap(find.byTooltip('원문 확인'));
+      await tester.pumpAndSettle();
+      expect(find.text('노트 가져오기를 닫을까요?'), findsOneWidget);
+      await tester.tap(find.text('계속 담기'));
+      await tester.pumpAndSettle();
+      expect(find.text('1개 조각을 담아요.'), findsOneWidget);
+      store.fail = true;
+      final save = find.byKey(const ValueKey('notebook-import-save'));
+      await saveWithPhoto(tester, action: save);
+      expect(find.text('노트를 저장하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+      expect(store.data.pages, hasLength(1));
+      store.fail = false;
+      await saveWithPhoto(tester, action: save);
+      await tester.pumpAndSettle();
+      final page = store.data.activePage!;
+      expect(page.text, '다시 읽고 싶은 문장\n\n오늘의 나에게 필요한 말');
+      expect(page.notebookPhoto!.clips, hasLength(1));
+      expect(page.notebookPhoto!.clips.single[0], closeTo(.1, .03));
+      expect(page.passages, isEmpty);
+      expect(store.data.books.single.originals, isEmpty);
+      expect(store.data.pages.firstWhere((p) => p.id == 'p').text, '기존에 적은 문장');
+      expect(find.byType(NotebookPhotoPanel), findsOneWidget);
+      expect(
+        await tester.runAsync(
+          () => const OriginalPhotoStore().load(page.notebookPhoto!.photoId),
+        ),
+        scan.photo,
+      );
+      final backup = await tester.runAsync(
+        () => LibraryBackup.collect(store.data, DateTime.utc(2026, 12, 20)),
+      );
+      expect(
+        backup!.photos[page.notebookPhoto!.photoId],
+        base64Encode(scan.photo),
+      );
+      final pdf = await tester.runAsync(() => exportBookPdf(store.data, book));
+      expect(pdf, isNotNull);
+      expect(String.fromCharCodes(pdf!.take(4)), '%PDF');
+      final openPhoto = find.byKey(
+        const ValueKey('notebook-open-original-photo'),
+      );
+      final backPhoto = find.byTooltip('쓰던 쪽');
+      await tester.runAsync(() async {
+        await tester.tap(openPhoto);
+        for (var i = 0; i < 50 && backPhoto.evaluate().isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+      });
+      expect(backPhoto, findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(backPhoto);
+      await tester.pumpAndSettle();
+      expect(store.data.activePage!.id, page.id);
+    },
+  );
+
+  testWidgets('A shared photograph can be saved as a personal notebook once', (
+    tester,
+  ) async {
+    await preparePhotoStorage(tester);
+    final intake = FakeIntake()
+      ..blocks = []
+      ..shares.add(const IncomingSource('shared-note', '', hasPhoto: true));
+    final store = MemoryStore()..data = existing();
+    await open(tester, store, intake);
+    for (
+      var i = 0;
+      i < 50 &&
+          find
+              .byKey(const ValueKey('source-import-notebook'))
+              .evaluate()
+              .isEmpty;
+      i++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(
+      find.byKey(const ValueKey('source-import-notebook')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('source-import-notebook')));
+    await tester.pumpAndSettle();
+    await saveWithPhoto(
+      tester,
+      action: find.byKey(const ValueKey('notebook-import-save')),
+    );
+    await tester.pumpAndSettle();
+    expect(store.data.pages, hasLength(2));
+    expect(store.data.activePage!.notebookPhoto, isNotNull);
+    expect(intake.acknowledged, ['shared-note']);
+    expect(store.data.activeRecord!.originals, isEmpty);
+  });
+
+  testWidgets('A drawing can be imported even when OCR finds no text', (
+    tester,
+  ) async {
+    await preparePhotoStorage(tester);
+    final intake = FakeIntake()..blocks = [];
+    final store = MemoryStore();
+    await open(tester, store, intake);
+    await openRegistration(tester);
+    await takePhoto(tester);
+    await tester.tap(find.byKey(const ValueKey('source-import-notebook')));
+    await tester.pumpAndSettle();
+    expect(find.byType(NotebookPhotoImport), findsOneWidget);
+    await saveWithPhoto(
+      tester,
+      action: find.byKey(const ValueKey('notebook-import-save')),
+    );
+    await tester.pumpAndSettle();
+    final page = store.data.activePage!;
+    expect(page.text, isEmpty);
+    expect(page.hasContent, isTrue);
+    expect(page.notebookPhoto!.clips, isEmpty);
+    expect(store.data.activeRecord!.originals, isEmpty);
+    expect(find.byType(NotebookPhotoPanel), findsOneWidget);
+  });
 
   testWidgets(
     'Photo filters select nonadjacent rows and save the original coordinates',

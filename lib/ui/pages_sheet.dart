@@ -191,7 +191,10 @@ class PagesSheet extends StatelessWidget {
               final ribbon = style.bookDetails.ribbon;
               final showRibbon = selected && ribbon.enabled;
               const ribbonHeight = 25.0;
-              final excerpt = String.fromCharCodes(page.text.runes.take(360));
+              final excerpt =
+                  page.notebookPhoto != null && page.text.trim().isEmpty
+                  ? '사진 기록'
+                  : String.fromCharCodes(page.text.runes.take(360));
               return Stack(
                 fit: StackFit.expand,
                 children: [
@@ -444,7 +447,9 @@ class _RemovePageDialogState extends State<_RemovePageDialog> {
     final text = widget.page.text.trimLeft();
     final end = text.indexOf('\n');
     final firstLine = end < 0 ? text : text.substring(0, end);
-    final excerpt = firstLine.isEmpty ? '빈 종이' : firstLine;
+    final excerpt = firstLine.isEmpty
+        ? (widget.page.notebookPhoto != null ? '사진 기록' : '빈 종이')
+        : firstLine;
     final isDraft = widget.onTrash == null;
     return PopScope(
       canPop: !saving,

@@ -509,6 +509,62 @@ class LibraryController extends ChangeNotifier {
     );
   }
 
+  static const _notebookImportError = '노트를 저장하지 못했어요. 다시 시도해 주세요.';
+
+  /// A photograph of the writer's own page is a new writing record, without
+  /// registering it as a transcription source or replacing existing writing.
+  Future<bool> saveImportedNotebook({
+    required WritingPage draft,
+    required String? bookId,
+    required String text,
+    required NotebookPhoto photo,
+  }) async {
+    await settled;
+    if (_disposed ||
+        editorFocused ||
+        composing ||
+        (saveError != null && saveError != _notebookImportError) ||
+        !photo.isValid ||
+        text.length > 50000 ||
+        library.records.any((record) => record.id == draft.recordId) ||
+        (bookId != null &&
+            !library.visibleBooks.any((book) => book.id == bookId))) {
+      return false;
+    }
+    final page = WritingPage(
+      id: draft.id,
+      recordId: draft.recordId,
+      number: 1,
+      text: text,
+      base: text.length,
+      extent: text.length,
+      writtenOn: _today(),
+      notebookPhoto: photo,
+    );
+    final record = WritingRecord(
+      id: page.recordId,
+      title: '',
+      bookId: bookId,
+      keepWithoutBook: bookId == null,
+    );
+    final next = _touchBooks(
+      library
+          .copy(
+            records: [...library.records, record],
+            pages: [...library.pages, page],
+            activePageId: page.id,
+            writing: true,
+          )
+          .rememberActiveBookPosition(),
+      [bookId],
+    );
+    return _saveBeforePublishing(
+      next,
+      error: _notebookImportError,
+      activeChanged: true,
+    );
+  }
+
   static const _originalDeleteError = '원문 삭제를 저장하지 못했어요. 다시 시도해 주세요.';
 
   Future<bool> deleteOriginal({

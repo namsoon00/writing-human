@@ -33,5 +33,6 @@ String writingTitle(WritingRecord record, List<WritingPage> pages) {
     final text = page.text.trim();
     if (text.isNotEmpty) return text.split('\n').first.trim();
   }
+  if (pages.any((page) => page.notebookPhoto != null)) return '사진 기록';
   return '제목 없는 글';
 }

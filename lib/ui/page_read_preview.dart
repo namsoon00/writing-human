@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../data/model.dart';
 import 'paper.dart';
 import 'pencil_marks.dart';
+import 'notebook_photo_panel.dart';
 
 /// A painted neighbour, never another editor or a source of save events.
 class PageReadPreview extends StatefulWidget {
@@ -62,17 +63,32 @@ class _PageReadPreviewState extends State<PageReadPreview> {
               ),
               child: SizedBox(
                 width: double.infinity,
-                child: Text.rich(
-                  pencilTextSpan(
-                    value: TextEditingValue(text: widget.page.text),
-                    marks: widget.page.pencilMarks,
-                    inkRuns: widget.page.inkRuns,
-                    inkSize: style.fontSize,
-                    choice: style.bookDetails.pencil,
-                  ),
-                  key: ValueKey('page-preview-text:${widget.page.id}'),
-                  style: bodyStyle,
-                  strutStyle: writingStrutStyle(bodyStyle),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text.rich(
+                      pencilTextSpan(
+                        value: TextEditingValue(text: widget.page.text),
+                        marks: widget.page.pencilMarks,
+                        inkRuns: widget.page.inkRuns,
+                        inkSize: style.fontSize,
+                        choice: style.bookDetails.pencil,
+                      ),
+                      key: ValueKey('page-preview-text:${widget.page.id}'),
+                      style: bodyStyle,
+                      strutStyle: writingStrutStyle(bodyStyle),
+                    ),
+                    if (widget.page.notebookPhoto case final photo?)
+                      NotebookPhotoPanel(
+                        photo: photo,
+                        height:
+                            (constraints.maxHeight *
+                                    (widget.page.text.trim().isEmpty
+                                        ? .6
+                                        : .35))
+                                .clamp(90.0, 360.0),
+                      ),
+                  ],
                 ),
               ),
             ),

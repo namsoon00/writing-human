@@ -33,6 +33,7 @@ import 'editable_geometry.dart';
 import 'page_originals_panel.dart';
 import 'paper_panel.dart';
 import 'original_photo.dart';
+import 'notebook_photo_panel.dart';
 
 class PageEditor extends StatefulWidget {
   const PageEditor({
@@ -266,7 +267,17 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _openWritingPhoto(RegisteredOriginal source) async {
+  Future<void> _openWritingPhoto(RegisteredOriginal source) => _openPagePhoto(
+    source.photoId!,
+    region: source.photoRegion,
+    original: source,
+  );
+
+  Future<void> _openPagePhoto(
+    String photoId, {
+    List<double>? region,
+    RegisteredOriginal? original,
+  }) async {
     if (_openingPhoto ||
         _composing ||
         ModalRoute.isCurrentOf(context) != true) {
@@ -293,10 +304,10 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
       focus.unfocus();
       await showOriginalPhoto(
         context,
-        source.photoId!,
+        photoId,
         color: originalPanelColor,
-        region: source.photoRegion,
-        original: source,
+        region: region,
+        original: original,
         backLabel: widget.cafeFocus ? '필사 노트' : '쓰던 쪽',
       );
       if (mounted && resumeInput && ModalRoute.isCurrentOf(context) == true) {
@@ -1319,6 +1330,14 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         } else {
           sourceBook = null;
         }
+        final notebookPhoto = widget.page.notebookPhoto;
+        final notebookPhotoHeight =
+            notebookPhoto == null || keyboardVisible || _composing
+            ? 0.0
+            : math.min(
+                paperHeight * (value.text.trim().isEmpty ? .67 : .38),
+                math.max(0.0, spaceBelowWriting - reservedSourceHeight),
+              );
         final paper = Padding(
           padding: EdgeInsets.only(
             bottom: math.min(overlap, constraints.maxHeight),
@@ -1375,6 +1394,29 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                         ),
                       ),
               ),
+              if (notebookPhoto != null && notebookPhotoHeight >= 90)
+                Padding(
+                  padding: writingMargins,
+                  child: NotebookPhotoPanel(
+                    photo: notebookPhoto,
+                    height: notebookPhotoHeight,
+                    onOpen: () => _openPagePhoto(notebookPhoto.photoId),
+                  ),
+                ),
+              if (notebookPhoto != null &&
+                  notebookPhotoHeight < 90 &&
+                  !keyboardVisible &&
+                  !_composing &&
+                  spaceBelowWriting - reservedSourceHeight >= 48)
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton.icon(
+                    key: const ValueKey('notebook-open-original-photo'),
+                    onPressed: () => _openPagePhoto(notebookPhoto.photoId),
+                    icon: const Icon(Icons.photo_outlined, size: 16),
+                    label: const Text('원본 사진'),
+                  ),
+                ),
               ?sourceBook,
               if (canWriteOwn || canReviewOriginal)
                 ValueListenableBuilder(

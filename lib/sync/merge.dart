@@ -343,6 +343,8 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
               if (p.referenceOnly) 'referenceOnly': true,
               if (p.originalSlip != null)
                 'originalSlip': p.originalSlip!.toJson(),
+              if (p.notebookPhoto != null)
+                'notebookPhoto': p.notebookPhoto!.toJson(),
               if (p.originalCitations.isNotEmpty)
                 'originalCitations': p.originalCitations,
               if (p.passages.isNotEmpty)
@@ -385,6 +387,7 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
         referenceOnly: p.referenceOnly,
         originalCitations: p.originalCitations,
         originalSlip: p.originalSlip,
+        notebookPhoto: p.notebookPhoto,
       );
     }
     copies++;
@@ -479,6 +482,9 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
       r.guidedOriginalId,
     );
     final slip = _field(b?.originalSlip, l.originalSlip, r.originalSlip);
+    // Imported photographs are immutable page contents. Older clients may
+    // omit the optional field when editing text, so absence is not deletion.
+    final notebookPhoto = l.notebookPhoto ?? r.notebookPhoto;
     final referenceOnly = l.guidedOriginalId == guide
         ? l.referenceOnly
         : r.referenceOnly;
@@ -501,6 +507,7 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
         referenceOnly: referenceOnly,
         originalCitations: citations,
         originalSlip: slip,
+        notebookPhoto: notebookPhoto,
         clearOriginalSlip: slip == null,
         clearGuide: guide == null,
       );
@@ -523,6 +530,7 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
         referenceOnly: referenceOnly,
         originalCitations: citations,
         originalSlip: slip,
+        notebookPhoto: notebookPhoto,
         clearOriginalSlip: slip == null,
         clearGuide: guide == null,
       );
@@ -552,6 +560,7 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
               referenceOnly: referenceOnly,
               originalCitations: citations,
               originalSlip: slip,
+              notebookPhoto: notebookPhoto,
               clearOriginalSlip: slip == null,
               clearGuide: guide == null,
             )
@@ -560,6 +569,7 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
               number: movedNumber,
               originalCitations: citations,
               originalSlip: slip,
+              notebookPhoto: notebookPhoto,
               clearOriginalSlip: slip == null,
             );
     }
@@ -622,6 +632,7 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
         referenceOnly: p.referenceOnly,
         originalCitations: p.originalCitations,
         originalSlip: p.originalSlip,
+        notebookPhoto: p.notebookPhoto,
       ),
   ];
   final allFavorites = {

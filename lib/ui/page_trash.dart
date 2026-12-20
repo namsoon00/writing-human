@@ -28,7 +28,7 @@ class _PageTrashState extends State<PageTrash> {
     final text = page.text.trimLeft();
     final end = text.indexOf('\n');
     return text.isEmpty
-        ? '빈 종이'
+        ? (page.notebookPhoto != null ? '사진 기록' : '빈 종이')
         : end < 0
         ? text
         : text.substring(0, end);

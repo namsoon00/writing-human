@@ -29,6 +29,23 @@ test('The private Demian assets require a signed-in reader', async () => {
   assert.equal(await signedIn.text(), 'edition');
 });
 
+test('Imported note photographs preserve crop regions without requiring a source', () => {
+  const library = empty();
+  library.records = [{id: 'record', bookId: null, title: '', source: ''}];
+  const page = {id: 'page', recordId: 'record', number: 1, text: '', base: 0, extent: 0, scroll: 0,
+    notebookPhoto: {photoId: 'a'.repeat(64), clips: [[.1, .2, .3, .4], [.5, .6, .8, .9]]}};
+  library.pages = [page];
+  assert.equal(validLibrary(library), true);
+  page.notebookPhoto.clips = [];
+  assert.equal(validLibrary(library), true);
+  page.notebookPhoto.clips = [[.3, .2, .1, .4]];
+  assert.equal(validLibrary(library), false);
+  page.notebookPhoto.clips = [[.1, .2, .3, 1.2]];
+  assert.equal(validLibrary(library), false);
+  page.notebookPhoto = {photoId: 'invalid'};
+  assert.equal(validLibrary(library), false);
+});
+
 test('Book writing tools accept partial settings and reject invalid values', () => {
   const library = empty();
   const book = {id: 'book', title: '필사 노트', author: ''};

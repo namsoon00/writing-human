@@ -17,6 +17,7 @@ import '../source/source_intake.dart';
 import '../source/originals.dart';
 import '../source/source_platform.dart';
 import 'source_import_sheet.dart';
+import 'notebook_photo_import.dart';
 import 'source_reading.dart';
 import 'source_search.dart';
 import '../source/page_originals.dart';
@@ -58,7 +59,7 @@ const _firstExampleOriginal = RegisteredOriginal(
 
 typedef _SavedOriginal = ({
   String? bookId,
-  RegisteredOriginal original,
+  RegisteredOriginal? original,
   bool startWriting,
   String? transcriptionPageId,
 });
@@ -683,6 +684,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   bool _canUseBlankPage(WritingPage target) =>
       target.text.isEmpty &&
+      target.notebookPhoto == null &&
       target.guidedOriginalId == null &&
       target.originalSlip == null &&
       !target.passages.any((passage) => passageOriginal(passage) != null);
@@ -2236,6 +2238,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     Future<bool> Function(SourceImportResult)? onSaveExtraction,
     Future<bool> Function(SourceImportResult)? onSaveOriginal,
     Future<bool> Function(SourceImportResult)? onSaveTranscription,
+    Future<bool> Function(NotebookPhotoImportResult)? onSaveNotebook,
     String? bookId,
     bool allowUnbound = true,
   }) async {
@@ -2273,6 +2276,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               onSaveExtraction: onSaveExtraction,
               onSaveOriginal: onSaveOriginal,
               onSaveTranscription: onSaveTranscription,
+              onSaveNotebook: onSaveNotebook,
               initialPhotoRegion: extractFrom?.photoRegion,
               style: style,
               shared: shared != null,
@@ -2352,7 +2356,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         return null;
       }
       RegisteredOriginal? registered;
-      String? transcriptionPageId;
+      String? transcriptionPageId, notebookPageId, notebookBookId;
       final origin = page;
       final originalId = const Uuid().v4();
       final registeredAt = DateTime.now().millisecondsSinceEpoch;
@@ -2388,6 +2392,21 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           );
           return registered != null;
         },
+        onSaveNotebook: (result) async {
+          if (!canSave()) return false;
+          final next = fresh ? draft : _blank();
+          final saved = await owner.saveImportedNotebook(
+            draft: next,
+            bookId: result.bookId,
+            text: result.text,
+            photo: result.photo,
+          );
+          if (!saved || !mounted || c != owner || _accountLocked) return false;
+          notebookPageId = next.id;
+          notebookBookId = result.bookId;
+          _showImportedTranscription();
+          return true;
+        },
         onSaveTranscription: (result) async {
           if (!canSave()) return false;
           final original = originalFor(result);
@@ -2405,6 +2424,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           return true;
         },
       );
+      if (notebookPageId != null && mounted && c == owner && !_accountLocked) {
+        return (
+          bookId: notebookBookId,
+          original: null,
+          startWriting: true,
+          transcriptionPageId: notebookPageId,
+        );
+      }
       if (result == null ||
           registered == null ||
           !mounted ||
@@ -2468,6 +2495,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       final SourceImportResult? result;
       RegisteredOriginal? registered;
       String? transcriptionPageId;
+      bool notebookImported = false;
       final registeredAt = DateTime.now().millisecondsSinceEpoch;
       final sharedPage = WritingPage(id: '$id-page', recordId: id, number: 1);
       bool canSave() =>
@@ -2502,6 +2530,21 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             );
             return registered != null;
           },
+          onSaveNotebook: (result) async {
+            if (!canSave()) return false;
+            final saved = await owner.saveImportedNotebook(
+              draft: sharedPage,
+              bookId: result.bookId,
+              text: result.text,
+              photo: result.photo,
+            );
+            if (!saved || !mounted || c != owner || _accountLocked) {
+              return false;
+            }
+            notebookImported = true;
+            _showImportedTranscription();
+            return true;
+          },
           onSaveTranscription: (result) async {
             if (!canSave()) return false;
             final original = originalFor(result);
@@ -2522,6 +2565,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         );
       } on SourceIntakeException catch (error) {
         if (mounted) _sourceNotice(error.message);
+        return;
+      }
+      if (notebookImported && mounted && c == owner && !_accountLocked) {
+        await _pollSources(openAutomatically: false);
         return;
       }
       if (result == null ||
@@ -2614,13 +2661,15 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     WritingPage origin,
     _SavedOriginal saved,
   ) async {
+    final original = saved.original;
+    if (original == null) return;
     if (saved.transcriptionPageId case final target?) {
       _focusTranscription(c, target);
       return;
     }
     if (page.id != origin.id) return;
     if (saved.startWriting) {
-      await _startTranscription(saved.original, saved.bookId, origin);
+      await _startTranscription(original, saved.bookId, origin);
       return;
     }
     final destination = c.library.visibleBooks
@@ -2628,7 +2677,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         .firstOrNull;
     await _showOriginals(
       originalBook: destination,
-      revealOriginalId: saved.original.id,
+      revealOriginalId: original.id,
       unbound: saved.bookId == null,
     );
   }
@@ -3809,7 +3858,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         !_editorComposing &&
         record != null &&
         record.bookId == null &&
-        currentPage.text.trim().isNotEmpty;
+        currentPage.hasContent;
     final status = c.saveError != null
         ? '저장 실패'
         : record == null

@@ -820,6 +820,31 @@ class PagePassage {
   }
 }
 
+/// A photographed page from the writer's notebook. Crops reference the same
+/// original bytes; an empty crop list displays the whole photograph.
+class NotebookPhoto {
+  const NotebookPhoto(this.photoId, {this.clips = const []});
+  static const clipLimit = 64;
+  final String photoId;
+  final List<List<double>> clips;
+  bool get isValid =>
+      validOriginalPhotoId(photoId) &&
+      clips.length <= clipLimit &&
+      clips.every(validPhotoRegion);
+  List<List<double>?> get displayRegions => clips.isEmpty ? [null] : clips;
+  Json toJson() => {'photoId': photoId, if (clips.isNotEmpty) 'clips': clips};
+  factory NotebookPhoto.fromJson(Json json) => NotebookPhoto(
+    json['photoId'] as String,
+    clips: (json['clips'] as List? ?? [])
+        .map(
+          (region) => (region as List)
+              .map((number) => (number as num).toDouble())
+              .toList(),
+        )
+        .toList(),
+  );
+}
+
 class WritingPage {
   const WritingPage({
     required this.id,
@@ -837,6 +862,7 @@ class WritingPage {
     this.referenceOnly = false,
     this.originalCitations = const [],
     this.originalSlip,
+    this.notebookPhoto,
   });
   final String id, recordId, text;
   final int number, base, extent;
@@ -849,6 +875,8 @@ class WritingPage {
   final bool referenceOnly;
   final List<String> originalCitations;
   final RegisteredOriginal? originalSlip;
+  final NotebookPhoto? notebookPhoto;
+  bool get hasContent => text.trim().isNotEmpty || notebookPhoto != null;
 
   WritingPage rememberOriginalCitation(String citation) =>
       citation.trim().isEmpty || originalCitations.contains(citation)
@@ -879,6 +907,7 @@ class WritingPage {
     List<String>? originalCitations,
     RegisteredOriginal? originalSlip,
     bool clearOriginalSlip = false,
+    NotebookPhoto? notebookPhoto,
   }) => WritingPage(
     id: id,
     recordId: recordId ?? this.recordId,
@@ -897,6 +926,7 @@ class WritingPage {
     referenceOnly: !clearGuide && (referenceOnly ?? this.referenceOnly),
     originalCitations: originalCitations ?? this.originalCitations,
     originalSlip: clearOriginalSlip ? null : originalSlip ?? this.originalSlip,
+    notebookPhoto: notebookPhoto ?? this.notebookPhoto,
   );
   WritingPage rememberInk(WritingInk ink) => text.isEmpty || inkRuns.isNotEmpty
       ? this
@@ -941,6 +971,7 @@ class WritingPage {
     referenceOnly: referenceOnly,
     originalCitations: originalCitations,
     originalSlip: originalSlip,
+    notebookPhoto: notebookPhoto,
   );
   Json toJson() => {
     'id': id,
@@ -958,6 +989,7 @@ class WritingPage {
     if (referenceOnly) 'referenceOnly': true,
     if (originalCitations.isNotEmpty) 'originalCitations': originalCitations,
     if (originalSlip != null) 'originalSlip': originalSlip!.toJson(),
+    if (notebookPhoto != null) 'notebookPhoto': notebookPhoto!.toJson(),
     if (passages.isNotEmpty)
       'passages': passages.map((entry) => entry.toJson()).toList(),
   };
@@ -973,6 +1005,9 @@ class WritingPage {
     guidedOriginalId: j['guidedOriginalId'] as String?,
     referenceOnly: j['referenceOnly'] as bool? ?? false,
     originalCitations: List<String>.from(j['originalCitations'] as List? ?? []),
+    notebookPhoto: j['notebookPhoto'] == null
+        ? null
+        : NotebookPhoto.fromJson(j['notebookPhoto'] as Json),
     originalSlip: j['originalSlip'] == null
         ? null
         : RegisteredOriginal.fromJson(j['originalSlip'] as Json),
@@ -1607,6 +1642,7 @@ class Library {
               p.number < 1 ||
               (p.originalSlip != null &&
                   !RegisteredOriginal.validList([p.originalSlip!])) ||
+              (p.notebookPhoto != null && !p.notebookPhoto!.isValid) ||
               p.originalCitations.any(
                 (item) => item.trim().isEmpty || item.length > 500,
               ) ||

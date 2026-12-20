@@ -25,7 +25,7 @@ class SqliteLibraryStore implements LibraryStore, CafeSpaceStoreProvider {
     final db = await (factory ?? databaseFactory).openDatabase(
       file,
       options: OpenDatabaseOptions(
-        version: 19,
+        version: 20,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) {
@@ -131,6 +131,11 @@ class SqliteLibraryStore implements LibraryStore, CafeSpaceStoreProvider {
               "ALTER TABLE books ADD COLUMN writing_tools TEXT NOT NULL DEFAULT '{}'",
             );
           }
+          if (oldVersion < 20) {
+            await db.execute(
+              'ALTER TABLE pages ADD COLUMN notebook_photo TEXT',
+            );
+          }
         },
         onCreate: (db, version) async {
           await db.execute(
@@ -140,7 +145,7 @@ class SqliteLibraryStore implements LibraryStore, CafeSpaceStoreProvider {
             "CREATE TABLE records (id TEXT PRIMARY KEY, book_id TEXT REFERENCES books(id), title TEXT NOT NULL, title_is_manual INTEGER NOT NULL DEFAULT 0, source TEXT NOT NULL DEFAULT '', source_paragraph INTEGER NOT NULL DEFAULT 0, thought TEXT NOT NULL DEFAULT '', originals TEXT NOT NULL DEFAULT '[]', keep_without_book INTEGER NOT NULL DEFAULT 0)",
           );
           await db.execute(
-            "CREATE TABLE pages (id TEXT PRIMARY KEY, record_id TEXT NOT NULL REFERENCES records(id), number INTEGER NOT NULL, text TEXT NOT NULL, selection_base INTEGER NOT NULL, selection_extent INTEGER NOT NULL, scroll REAL NOT NULL, written_on TEXT, pencil_marks TEXT NOT NULL DEFAULT '[]', ink_runs TEXT NOT NULL DEFAULT '[]', passages TEXT NOT NULL DEFAULT '[]', guided_original_id TEXT, reference_only INTEGER NOT NULL DEFAULT 0, original_citations TEXT NOT NULL DEFAULT '[]', original_slip TEXT, UNIQUE(record_id, number))",
+            "CREATE TABLE pages (id TEXT PRIMARY KEY, record_id TEXT NOT NULL REFERENCES records(id), number INTEGER NOT NULL, text TEXT NOT NULL, selection_base INTEGER NOT NULL, selection_extent INTEGER NOT NULL, scroll REAL NOT NULL, written_on TEXT, pencil_marks TEXT NOT NULL DEFAULT '[]', ink_runs TEXT NOT NULL DEFAULT '[]', passages TEXT NOT NULL DEFAULT '[]', guided_original_id TEXT, reference_only INTEGER NOT NULL DEFAULT 0, original_citations TEXT NOT NULL DEFAULT '[]', original_slip TEXT, notebook_photo TEXT, UNIQUE(record_id, number))",
           );
           await db.execute(
             "CREATE TABLE app_state (id INTEGER PRIMARY KEY CHECK(id = 1), active_page_id TEXT REFERENCES pages(id), writing INTEGER NOT NULL, settings TEXT NOT NULL DEFAULT '{}', sync_state TEXT NOT NULL DEFAULT '{}')",
@@ -231,6 +236,11 @@ class SqliteLibraryStore implements LibraryStore, CafeSpaceStoreProvider {
               writtenOn: j['written_on'] as String?,
               guidedOriginalId: j['guided_original_id'] as String?,
               referenceOnly: j['reference_only'] == 1,
+              notebookPhoto: j['notebook_photo'] == null
+                  ? null
+                  : NotebookPhoto.fromJson(
+                      jsonDecode(j['notebook_photo'] as String) as Json,
+                    ),
               originalSlip: j['original_slip'] == null
                   ? null
                   : RegisteredOriginal.fromJson(
@@ -337,6 +347,9 @@ class SqliteLibraryStore implements LibraryStore, CafeSpaceStoreProvider {
           'written_on': p.writtenOn,
           'guided_original_id': p.guidedOriginalId,
           'reference_only': p.referenceOnly ? 1 : 0,
+          'notebook_photo': p.notebookPhoto == null
+              ? null
+              : jsonEncode(p.notebookPhoto),
           'original_slip': p.originalSlip == null
               ? null
               : jsonEncode(p.originalSlip),

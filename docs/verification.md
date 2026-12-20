@@ -25,6 +25,8 @@
 
 - 기존 150×75cm 책상과 Meshy 모델을 사용해 중앙 노트를 넓히고 차 도구, 읽던 책, 펜통, 스탠드, 화병을 다시 배치했다. 320×690와 390×844에서 노트가 화면 폭 60% 이상을 차지하고 실제 메시의 책·노트·차 세트·펜통과 선택한 펜·조명·화병이 화면 경계 안에 들어오는지, 누를 수 있는 소품을 실제 표면에서 찾아 고를 수 있는지 검사했다.
 - [승인 시안](../output/cafe-desk-layout-concepts-20261220/desk-layout-A-B.png)과 [실제 Flutter 모델 렌더링](../output/cafe-desk-layout-concepts-20261220/desk-ivory.png)을 대조했다. Dart 포맷, Flutter 정적 분석, 실제 메시 및 소품 배치 검사 14개와 차·책·필사 복귀 검사 39개가 통과했다. 로컬 웹 빌드에도 성공했다. 실기기 검수와 공개 웹 반영은 별도로 기록한다.
+- 로컬 웹 Chrome 320×690와 390×844에서 정원·노트·차 세트·원문 책·스탠드·화병·필기구를 실제 렌더링하고, 다관 상세와 펜통 선택, 볼펜을 고른 뒤 같은 책상으로 복귀하는 동작을 확인했다. 공개 웹 390×844에서는 최초 차가운 시작이 글꼴과 앱 자산 로딩 중 120초 검사 제한에 걸려 재시도했고, 카페와 차 상세, 펜 선택 및 복귀가 완료됐으며 런타임 오류는 없었다. [공개 책상](../output/cafe-desk-layout-concepts-20261220/public-390-retry/01-window-desk.png) · [작은 화면 로컬 검수](../output/cafe-desk-layout-concepts-20261220/local-browser-320/01-window-desk.png) · [검사 결과](../output/cafe-desk-layout-concepts-20261220/verification.json). 설치 앱 실기기 조작은 이번 변경에서 확인하지 않았다.
+- 공개 소스 `f4faf63d`의 [Pages 전체 검사 및 배포](https://github.com/namsoon00/writing-human/actions/runs/50605995038)가 성공했다. Flutter 741개, 카페 Chrome 263개, 음성 검사 6개가 통과했고 Flutter 및 Chrome에서 기존 조건부 검사 각 1개를 건너뛰었다. 공개 앱 번들의 실제 응답 SHA-256은 `bb384fd4c26b8bbef0b5dbfeb4a50997a14b685b90d18d52124e69ada5c0a057`이다.
 
 ## 2026-12-20 · 사진 속 인쇄된 글·손글씨, 문제·풀이 고르기
 

@@ -89,8 +89,13 @@ void main() {
         final flower = find.byType(PressedFlower);
         expect(flower, enabled ? findsOneWidget : findsNothing);
         if (enabled) {
+          final renderedTitle = find.byWidgetPredicate(
+            (widget) =>
+                widget is Text &&
+                (widget.data == title || widget.semanticsLabel == title),
+          );
           expect(
-            tester.getRect(find.text(title)).bottom,
+            tester.getRect(renderedTitle).bottom,
             lessThan(tester.getRect(flower).top),
           );
         }

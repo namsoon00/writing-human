@@ -627,12 +627,12 @@ extension CafePersonalObjects on CafeWorld {
     if (!writingDesk || space.poses.containsKey(id)) return space.pose(id);
     if (compactWritingDesk) {
       return switch (id) {
-        'desk.window.book' => const CafePose(x: .015),
-        'desk.window.vase' => const CafePose(x: -.19, z: -.45),
-        'lamp.desk.window' => const CafePose(x: -.15, z: -.19),
-        CafeDeskTea.cupId => const CafePose(x: -.045, z: .74),
-        CafeDeskTea.kettleId => const CafePose(x: .14, z: .15),
-        CafeDeskTea.potId => const CafePose(x: .16, z: -.015),
+        'desk.window.book' => const CafePose(x: -.02),
+        'desk.window.vase' => const CafePose(x: -.15, z: -.405),
+        'lamp.desk.window' => const CafePose(x: -.165, z: -.19),
+        CafeDeskTea.cupId => const CafePose(x: -.035, z: .71),
+        CafeDeskTea.kettleId => const CafePose(x: .155, z: .065),
+        CafeDeskTea.potId => const CafePose(x: .20, z: -.012),
         CafeWorld.penTrayId => const CafePose(),
         _ => space.pose(id),
       };

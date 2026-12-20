@@ -155,6 +155,72 @@ void main() {
         expect(room.validateLayout(), isNull);
 
         for (final size in [const Size(320, 690), const Size(390, 844)]) {
+          final viewport = (Offset.zero & size).deflate(4);
+          for (final id in [
+            'desk.window.book',
+            CafeWorld.sourceBookId,
+            CafeWorld.penTrayId,
+            CafeWorld.activeDeskPenId,
+            CafeWorld.teaTrayId,
+            CafeDeskTea.kettleId,
+            CafeDeskTea.potId,
+            CafeDeskTea.cupId,
+            CafeDeskTea.wasteId,
+            'desk.window.vase',
+            'lamp.desk.window',
+          ]) {
+            final modelPoints = room
+                .facesForObject(id)
+                .where((face) => face.modelMaterial)
+                .expand((face) => face.points)
+                .toList();
+            expect(modelPoints, isNotEmpty, reason: id);
+            final onScreen = modelPoints.map(
+              (point) => CafeRenderer.project(point, initialCamera, size),
+            );
+            expect(
+              onScreen.every(
+                (point) => point != null && viewport.contains(point),
+              ),
+              isTrue,
+              reason: '$id fully fits the seated view at $size',
+            );
+            if (id != CafeWorld.activeDeskPenId && id != CafeWorld.teaTrayId) {
+              expect(
+                room.facesForObject(id).where((face) => face.modelMaterial).any(
+                  (face) {
+                    final projected = CafeRenderer.project(
+                      face.center,
+                      initialCamera,
+                      size,
+                    );
+                    return projected != null &&
+                        viewport.contains(projected) &&
+                        CafeRenderer.pick(
+                              projected,
+                              initialCamera,
+                              size,
+                              room,
+                            )?.objectId ==
+                            id;
+                  },
+                ),
+                isTrue,
+                reason: '$id can be selected directly at $size',
+              );
+            }
+            if (id == 'desk.window.book') {
+              final bounds = onScreen.nonNulls.fold<Rect?>(null, (
+                bounds,
+                point,
+              ) {
+                final edge = Rect.fromPoints(point, point);
+                return bounds?.expandToInclude(edge) ?? edge;
+              })!;
+              expect(bounds.width, greaterThan(size.width * .60));
+              expect(bounds.center.dx, closeTo(size.width / 2, 2));
+            }
+          }
           for (final camera in [initialCamera, closeUp.viewCamera]) {
             for (final pen in CafeDeskPen.displayOrder.where(
               (pen) => pen != room.space.deskPen,

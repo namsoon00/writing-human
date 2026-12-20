@@ -58,8 +58,13 @@ extension _IndividualCafeItems on CafeWorld {
     bool bookmark = false,
     bool blank = false,
   }) {
-    final width = writingDesk && blank ? .302 : .43;
-    final depth = writingDesk && blank ? .210 : .30;
+    final focusedNote = id == 'desk.window.book';
+    final width = writingDesk && blank
+        ? (focusedNote ? windowNotebookWidth : .302)
+        : .43;
+    final depth = writingDesk && blank
+        ? (focusedNote ? windowNotebookDepth : .210)
+        : .30;
     final w = math.cos(angle).abs() * width + math.sin(angle).abs() * depth;
     final d = math.sin(angle).abs() * width + math.cos(angle).abs() * depth;
     _object(
@@ -125,12 +130,12 @@ extension _IndividualCafeItems on CafeWorld {
           ? CafeWorld.dailyBookId
           : CafeWorld.sourceBookId;
       final index = recentBookIndex ?? daily;
-      final width = compactWritingDesk ? .150 : .197;
+      final width = compactWritingDesk ? .155 : .197;
       final length = compactWritingDesk ? .210 : .215;
       final position = space.poses.containsKey(id)
           ? null
           : [
-                  if (compactWritingDesk) Offset(-3.79, z - .35),
+                  if (compactWritingDesk) Offset(-3.965, z - .285),
                   if (compactWritingDesk) Offset(-3.80, z - .45),
                   Offset(-3.966, z + .273),
                   Offset(-4.055, z + .273),
@@ -543,7 +548,7 @@ extension _IndividualCafeItems on CafeWorld {
 
   void _deskPenHolder(double deskZ, Rect support) {
     final x = compactWritingDesk
-        ? -4.02
+        ? -4.15
         : writingDesk
         ? -3.935
         : -4.130;
@@ -552,7 +557,7 @@ extension _IndividualCafeItems on CafeWorld {
     final z =
         deskZ -
         (compactWritingDesk
-            ? .32
+            ? .285
             : writingDesk
             ? .295
             : .318);

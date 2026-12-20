@@ -157,7 +157,9 @@ extension _CafeTeaGeometry on CafeWorld {
         : writingDesk
         ? -4.281
         : -4.162;
-    final side = z + .365;
+    final side = z + (compactWritingDesk ? .26 : .365);
+    final width = compactWritingDesk ? .388 : (writingDesk ? .356 : .450);
+    final depth = compactWritingDesk ? .435 : .400;
     _object(
       CafeWorld.teaTrayId,
       '차 받침',
@@ -167,14 +169,14 @@ extension _CafeTeaGeometry on CafeWorld {
         if (!_model(
           CafeModel.teaTray,
           CafePoint(x, .749, side),
-          CafePoint(writingDesk ? .356 : .450, .028, .400),
+          CafePoint(width, .028, depth),
         )) {
           final start = faces.length;
           _roundedSlab(
             x,
             side,
-            writingDesk ? .356 : .450,
-            .400,
+            width,
+            depth,
             top: .761,
             thickness: .012,
             radius: .048,
@@ -186,20 +188,20 @@ extension _CafeTeaGeometry on CafeWorld {
               box(
                 x,
                 .769,
-                side + edge * .195,
-                .322,
+                side + edge * (depth / 2 - .005),
+                width - .034,
                 .016,
                 .008,
                 const Color(0xff70513c),
                 surface: CafeSurface.walnut,
               );
               box(
-                x + edge * .173,
+                x + edge * (width / 2 - .005),
                 .769,
                 side,
                 .008,
                 .016,
-                .372,
+                depth - .028,
                 const Color(0xff70513c),
                 surface: CafeSurface.walnut,
               );
@@ -234,9 +236,9 @@ extension _CafeTeaGeometry on CafeWorld {
     _model(
       _teaSetModel(CafeModel.leafDish),
       CafePoint(
-        compactWritingDesk ? -4.22 : -4.347,
+        compactWritingDesk ? -3.995 : -4.347,
         y,
-        z + (compactWritingDesk ? .59 : .484),
+        z + (compactWritingDesk ? .135 : .484),
       ),
       const CafePoint(.083, .013, .091),
       turn: math.pi / 2,
@@ -246,9 +248,9 @@ extension _CafeTeaGeometry on CafeWorld {
   }
 
   void _wasteBowl(double deskZ, Rect support) {
-    final x = compactWritingDesk ? -4.16 : -4.199;
+    final x = compactWritingDesk ? -4.205 : -4.199;
     const y = .767, radius = .066;
-    final z = deskZ + (compactWritingDesk ? .16 : .233);
+    final z = deskZ + (compactWritingDesk ? .165 : .233);
     _object(
       CafeDeskTea.wasteId,
       '차 비우기',

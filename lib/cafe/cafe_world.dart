@@ -419,6 +419,8 @@ class CafeWorld {
             id == 'lamp.desk.window' ||
             id == 'ritual.window.today',
       );
+  double get windowNotebookWidth => compactWritingDesk ? .387 : .302;
+  double get windowNotebookDepth => compactWritingDesk ? .270 : .210;
   final Map<String, CafeObject> objects = {};
   String? _buildingObject, layoutError;
   bool _stackedDeskBooks = false;
@@ -1468,7 +1470,14 @@ class CafeWorld {
     shadow(x + .012, z + .015, .29, .20, y: y - .014, layer: 2, strength: .13);
     final smallNote = writingDesk && blank;
     final noteBase = CafePoint(x, y - .008, z);
-    const noteSize = CafePoint(.302, .024, .210);
+    final focusedNote =
+        compactWritingDesk && _buildingObject == 'desk.window.book';
+    final noteScale = focusedNote ? .90 : .70;
+    final noteSize = CafePoint(
+      focusedNote ? windowNotebookWidth : .302,
+      .024,
+      focusedNote ? windowNotebookDepth : .210,
+    );
     final imported = smallNote
         ? _model(
                 const [
@@ -1586,7 +1595,7 @@ class CafeWorld {
                 ? .008 * (1 - math.exp(-5 * fromBinding)) +
                       .004 * math.sin(math.pi * fromBinding)
                 : .003 * (1 - across * across);
-            final scale = smallNote && imported ? .70 : 1.0;
+            final scale = smallNote && imported ? noteScale : 1.0;
             return CafePoint(
               x + (center - x - .095 + u * .19) * scale,
               smallNote && imported
@@ -1643,9 +1652,9 @@ class CafeWorld {
         for (var i = 0; i < face.points.length; i++) {
           final p = face.points[i];
           face.points[i] = CafePoint(
-            x + (p.x - x) * .70,
+            x + (p.x - x) * noteScale,
             y + (p.y - y) * .60,
-            z + (p.z - z) * .70,
+            z + (p.z - z) * noteScale,
           );
         }
       }
@@ -1938,7 +1947,11 @@ class CafeWorld {
       CafePoint(bounds.height, .75, bounds.width),
       turn: math.pi / 2,
       component: 'model.table',
-      tint: finish == 1 ? const Color(0xffbdb0a1) : const Color(0xffffffff),
+      tint: finish == 1
+          ? const Color(0xffbdb0a1)
+          : writingDesk && centralDesk
+          ? const Color(0xffdce0e3)
+          : const Color(0xffffffff),
     );
     if (!imported) {
       _roundedSlab(
@@ -2271,17 +2284,17 @@ class CafeWorld {
                   CafePoint(
                     compactWritingDesk ? -3.73 : -3.972,
                     .767,
-                    z - (compactWritingDesk ? .205 : 0),
+                    z - (compactWritingDesk ? .245 : 0),
                   ),
                   () {
                     final start = faces.length;
                     final penX = compactWritingDesk ? -3.73 : -3.972;
-                    final penZ = z - (compactWritingDesk ? .205 : 0);
+                    final penZ = z - (compactWritingDesk ? .245 : 0);
                     _deskPenShape(space.deskPen, penX, .770, penZ);
                     _rotateItemFaces(
                       start,
                       CafePoint(penX, .770, penZ),
-                      math.pi / 2,
+                      compactWritingDesk ? -.08 : math.pi / 2,
                     );
                   },
                   type: CafeItemType.pencil,

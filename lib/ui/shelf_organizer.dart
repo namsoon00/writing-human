@@ -86,7 +86,7 @@ class _ShelfOrganizerState extends State<_ShelfOrganizer> {
           .firstOrNull;
       final title =
           source?.title ??
-          _controller.library.books
+          _controller.library.visibleBooks
               .where((book) => book.id == _selected)
               .firstOrNull
               ?.title;

@@ -120,7 +120,7 @@ class _CafeNotebookChoiceState extends State<_CafeNotebookChoice> {
 
   Widget _picker(BuildContext context) {
     final library = widget.library;
-    final books = library?.library.books ?? widget.books;
+    final books = library?.library.visibleBooks ?? widget.books;
     final blocked =
         _creating || library?.saving == true || library?.saveError != null;
     return SafeArea(

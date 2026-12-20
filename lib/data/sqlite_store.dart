@@ -190,6 +190,13 @@ class SqliteLibraryStore implements LibraryStore, CafeSpaceStoreProvider {
               originals: RegisteredOriginal.read(
                 jsonDecode(j['originals'] as String),
               ),
+              trashedPageIds: switch ((settings['bookTrash']
+                  as Map?)?[j['id']]) {
+                final List ids => List<String>.from(ids),
+                _ => null,
+              },
+              modifiedAt:
+                  (settings['bookModifiedAt'] as Map?)?[j['id']] as int? ?? 0,
             ),
           )
           .toList(),
@@ -263,7 +270,7 @@ class SqliteLibraryStore implements LibraryStore, CafeSpaceStoreProvider {
       lastBackupAt: DateTime.tryParse(
         settings['lastBackupAt'] as String? ?? '',
       ),
-    );
+    ).reconcileBookTrash();
     library.validate();
     return library;
   }
@@ -353,6 +360,16 @@ class SqliteLibraryStore implements LibraryStore, CafeSpaceStoreProvider {
                 .toList(),
           if (library.worksShelfOrder.isNotEmpty)
             'worksShelfOrder': library.worksShelfOrder,
+          if (library.trashedBooks.isNotEmpty)
+            'bookTrash': {
+              for (final book in library.trashedBooks)
+                book.id: book.trashedPageIds,
+            },
+          if (library.books.any((book) => book.modifiedAt != 0))
+            'bookModifiedAt': {
+              for (final book in library.books)
+                if (book.modifiedAt != 0) book.id: book.modifiedAt,
+            },
           ...library.style.toJson(),
           if (library.trashedPages.isNotEmpty)
             'trashedPages': library.trashedPages

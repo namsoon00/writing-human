@@ -20,6 +20,61 @@ void main() {
     await dir.delete(recursive: true);
   });
 
+  test('Book trash survives backup ID collisions and repeated imports', () {
+    const source = Library(
+      books: [Book(id: 'b', title: '삭제된 책')],
+      records: [WritingRecord(id: 'r', bookId: 'b', title: '글')],
+      pages: [WritingPage(id: 'p', recordId: 'r', number: 1, text: '보존할 글')],
+    );
+    final deleted = source
+        .copy(books: [source.books.single.copy(trashedPageIds: const [])])
+        .reconcileBookTrash();
+    final backup = LibraryBackup.decode(
+      LibraryBackup(deleted, DateTime.utc(2026, 12, 19)).encode(),
+    ).library;
+    const current = Library(
+      books: [Book(id: 'b', title: '다른 책')],
+      records: [WritingRecord(id: 'r', bookId: 'b', title: '다른 글')],
+      pages: [WritingPage(id: 'p', recordId: 'r', number: 1, text: '다른 글')],
+    );
+    final merged = mergeBackup(current, backup);
+    expect(merged.visibleBooks.single.title, '다른 책');
+    final deletedBook = merged.trashedBooks.single;
+    expect(deletedBook.trashedPageIds, [merged.trashedPages.single.id]);
+    expect(merged.trashedPages.single.text, '보존할 글');
+    expect(mergeBackup(merged, backup).books, hasLength(2));
+  });
+
+  test(
+    'Recent book order records writing changes but not cursor movement',
+    () async {
+      final store = await SqliteLibraryStore.open(
+        '${dir.path}/book-recency.db',
+        factory: databaseFactoryFfi,
+      );
+      const before = Library(
+        books: [
+          Book(id: 'a', title: '첫 책', modifiedAt: 1),
+          Book(id: 'b', title: '둘째 책', modifiedAt: 2),
+        ],
+        records: [WritingRecord(id: 'r', bookId: 'a', title: '글')],
+        pages: [WritingPage(id: 'p', recordId: 'r', number: 1, text: '기존 글')],
+      );
+      await store.save(before);
+      final controller = LibraryController(store, before);
+      controller.openPage('p');
+      controller.editPage('p', '기존 글', 1, 1, 0);
+      expect(controller.library.recentlyModifiedBooks.first.id, 'b');
+      controller.editPage('p', '새로 쓴 글', 1, 1, 0);
+      await controller.settled;
+      final saved = await store.load();
+      expect(saved.recentlyModifiedBooks.first.id, 'a');
+      expect(saved.books.first.modifiedAt, greaterThan(2));
+      controller.dispose();
+      await store.close();
+    },
+  );
+
   test('Moving a page to a new book survives SQLite reopen', () async {
     const original = RegisteredOriginal('source', '옮겨 쓰는 글', citation: '출처');
     const active = WritingPage(
@@ -750,6 +805,78 @@ void main() {
       expect(data.activePage!.scroll, 326.5);
       expect(data.writing, isTrue);
       await reopened.close();
+    },
+  );
+
+  test(
+    'A deleted book and its pages restore together after SQLite reopening',
+    () async {
+      final file = '${dir.path}/delete-book.db';
+      final store = await SqliteLibraryStore.open(
+        file,
+        factory: databaseFactoryFfi,
+      );
+      final controller = LibraryController(store, await store.load());
+      controller.createBook('지울 책', '');
+      final bookId = controller.library.activeBook!.id;
+      final first = controller.library.activePage!;
+      controller.editPage(first.id, '보존할 글', 1, 3, 0);
+      controller.addPage();
+      final alreadyTrashed = controller.library.activePage!;
+      controller.editPage(alreadyTrashed.id, '먼저 지운 쪽', 0, 0, 0);
+      expect(
+        await controller.trashPage(controller.library.activePage!),
+        isTrue,
+      );
+      controller.createBook('남길 책', '');
+      final other = controller.library.activePage!;
+      controller.openPage(first.id);
+      expect(await controller.trashBook(bookId), isTrue);
+      controller.dispose();
+      await store.close();
+
+      final reopened = await SqliteLibraryStore.open(
+        file,
+        factory: databaseFactoryFfi,
+      );
+      try {
+        final saved = await reopened.load();
+        expect(saved.visibleBooks.single.title, '남길 책');
+        expect(saved.trashedBooks.single.trashedPageIds, [first.id]);
+        expect(saved.pages.single.id, other.id);
+        expect(saved.activePageId, isNull);
+        expect(
+          saved.trashedPages.map((page) => page.id),
+          containsAll([first.id, alreadyTrashed.id]),
+        );
+        final restored = LibraryController(reopened, saved);
+        expect(await restored.restoreBook(bookId), isTrue);
+        expect(
+          await restored.trashBook(restored.addBook('빈 책', '').id),
+          isTrue,
+        );
+        expect(
+          await restored.restoreBook(restored.library.trashedBooks.single.id),
+          isTrue,
+        );
+        final result = await reopened.load();
+        expect(
+          result.visibleBooks.map((book) => book.title),
+          containsAll(['지울 책', '남길 책', '빈 책']),
+        );
+        expect(
+          result.pages.singleWhere((page) => page.id == first.id).text,
+          '보존할 글',
+        );
+        expect(
+          result.pages.singleWhere((page) => page.id == first.id).extent,
+          3,
+        );
+        expect(result.trashedPages.single.id, alreadyTrashed.id);
+        restored.dispose();
+      } finally {
+        await reopened.close();
+      }
     },
   );
 

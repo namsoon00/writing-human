@@ -79,6 +79,7 @@ CatalogFullWork _poem(WikisourceWork work, List<String> stanzas) =>
           illustrations: {stanzas.length - 1: ?reviewedWorkIllustration(work)},
         ),
       ],
+      isPoem: true,
     );
 
 // The checked Wikisource transcription in revision 387685 (PD-old-70).

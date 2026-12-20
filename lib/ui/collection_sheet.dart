@@ -151,6 +151,50 @@ class _CollectionSheetState extends State<CollectionSheet> {
     }
   }
 
+  Future<void> _deleteBook(Book book) async {
+    final owner = c;
+    final count = owner.library.volumePages(bookId: book.id).length;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: const Text('이 책을 삭제할까요?'),
+        content: Text(
+          '‘${book.title}’와 글 $count쪽을 휴지통으로 옮겨요.\n휴지통에서 책을 다시 복원할 수 있어요.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('취소'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('휴지통으로 이동'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || owner != c) return;
+    searchFocus.unfocus();
+    final saved = await owner.trashBook(book.id);
+    if (!mounted || owner != c) return;
+    if (!saved) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('책을 휴지통으로 옮기지 못했어요. 다시 시도해 주세요.')),
+      );
+      return;
+    }
+    if (widget.initialBookId != null &&
+        ModalRoute.isCurrentOf(context) == true) {
+      Navigator.of(context).pop();
+    } else {
+      setState(() {
+        bookId = null;
+        _clearSearch();
+      });
+    }
+  }
+
   Future<void> _renameWriting(WritingRecord record, String title) async {
     final owner = c;
     final name = await showDialog<String>(
@@ -180,7 +224,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
             animation: c,
             builder: (_, _) {
               final current =
-                  c.library.books
+                  c.library.visibleBooks
                       .where((item) => item.id == book.id)
                       .firstOrNull ??
                   book;
@@ -245,6 +289,11 @@ class _CollectionSheetState extends State<CollectionSheet> {
             value: () => widget.onArchiveBook!(book),
             child: const Text('책 PDF 내보내기'),
           ),
+        PopupMenuItem(
+          value: () => _deleteBook(book),
+          enabled: !c.saving,
+          child: const Text('책 삭제'),
+        ),
       ],
     );
   }
@@ -577,7 +626,9 @@ class _CollectionSheetState extends State<CollectionSheet> {
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: c,
     builder: (context, _) {
-      final book = c.library.books.where((b) => b.id == bookId).firstOrNull;
+      final book = c.library.visibleBooks
+          .where((b) => b.id == bookId)
+          .firstOrNull;
       final paperIndex = book?.paperIndex ?? c.library.style.paperIndex;
       final bookPaper = paperColors[paperIndex];
       final topLevel = bookId == null;
@@ -603,7 +654,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
           topLevel &&
           showSearch &&
           widget.onOpenSourceBook != null &&
-          c.library.books.isNotEmpty &&
+          c.library.visibleBooks.isNotEmpty &&
           c.library.sourceBooks.isNotEmpty;
       final filter = mixedShelf ? _shelfFilter : ShelfFilter.all;
       final results = searching && filter != ShelfFilter.reading
@@ -689,7 +740,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
                   if (topLevel)
                     ...searchCompletions(query, [
                       if (filter != ShelfFilter.reading)
-                        for (final book in c.library.books) book.title,
+                        for (final book in c.library.visibleBooks) book.title,
                       if (filter != ShelfFilter.writing)
                         for (final book in c.library.sourceBooks) ...[
                           book.title,
@@ -850,7 +901,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
                         ),
                       ),
                       if (!showSearch &&
-                          (c.library.books.isNotEmpty ||
+                          (c.library.visibleBooks.isNotEmpty ||
                               c.library.sourceBooks.isNotEmpty) &&
                           shelfHasMore)
                         IconButton(

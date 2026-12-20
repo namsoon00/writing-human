@@ -24,7 +24,10 @@ class LibraryController extends ChangeNotifier {
         .firstOrNull;
     bool isLegacyLoose(WritingRecord record) =>
         record.bookId == null && !record.keepWithoutBook;
-    final loose = includeLoose && input.records.any(isLegacyLoose);
+    final loose =
+        includeLoose &&
+        previous?.isTrashed != true &&
+        input.records.any(isLegacyLoose);
     final rename = previous?.title == '연습장';
     if (!loose && !rename) return input;
     final converted = input.copy(
@@ -86,6 +89,18 @@ class LibraryController extends ChangeNotifier {
   String _id() => const Uuid().v4();
   String _today() => DateTime.now().toIso8601String().substring(0, 10);
   Future<void> get settled => _tail;
+
+  Library _touchBooks(Library snapshot, Iterable<String?> ids) {
+    final affected = ids.nonNulls.toSet();
+    if (affected.isEmpty) return snapshot;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return snapshot.copy(
+      books: [
+        for (final book in snapshot.books)
+          if (affected.contains(book.id)) book.copy(modifiedAt: now) else book,
+      ],
+    );
+  }
 
   void editThought(String recordId, String text) {
     final record = library.records.where((r) => r.id == recordId).firstOrNull;
@@ -270,7 +285,7 @@ class LibraryController extends ChangeNotifier {
     );
     if (!registered) return null;
     final originals = bookId != null
-        ? library.books.firstWhere((book) => book.id == bookId).originals
+        ? library.visibleBooks.firstWhere((book) => book.id == bookId).originals
         : library.records
               .firstWhere((record) => record.id == page!.recordId)
               .originals;
@@ -308,7 +323,9 @@ class LibraryController extends ChangeNotifier {
       return false;
     }
     if (bookId != null) {
-      final book = library.books.where((b) => b.id == bookId).firstOrNull;
+      final book = library.visibleBooks
+          .where((b) => b.id == bookId)
+          .firstOrNull;
       if (book == null ||
           (deliveryId != null &&
               book.originals.any((o) => o.id == deliveryId))) {
@@ -373,7 +390,9 @@ class LibraryController extends ChangeNotifier {
       );
       next = library.copy(books: [...library.books, book]);
     } else if (bookId != null) {
-      final book = library.books.where((b) => b.id == bookId).firstOrNull;
+      final book = library.visibleBooks
+          .where((b) => b.id == bookId)
+          .firstOrNull;
       if (book == null || book.originals.any((o) => o.id == original.id)) {
         return null;
       }
@@ -448,7 +467,9 @@ class LibraryController extends ChangeNotifier {
         library.records.any((record) => record.id == draft.recordId)) {
       return false;
     }
-    final book = library.books.where((item) => item.id == bookId).firstOrNull;
+    final book = library.visibleBooks
+        .where((item) => item.id == bookId)
+        .firstOrNull;
     if (bookId != null && book == null) return false;
 
     final page = attachedPage(draft, original).withDetails(writtenOn: _today());
@@ -605,7 +626,9 @@ class LibraryController extends ChangeNotifier {
     required RegisteredOriginal updated,
   }) async {
     if (!RegisteredOriginal.validList([updated])) return false;
-    final book = library.books.where((book) => book.id == bookId).firstOrNull;
+    final book = library.visibleBooks
+        .where((book) => book.id == bookId)
+        .firstOrNull;
     final records = library.records.where(
       (record) =>
           bookId == null ? record.id == recordId : record.bookId == bookId,
@@ -672,7 +695,9 @@ class LibraryController extends ChangeNotifier {
     if (bookId == null) {
       setStyle(changes.applyTo(library.style));
     } else {
-      final book = library.books.where((b) => b.id == bookId).firstOrNull;
+      final book = library.visibleBooks
+          .where((b) => b.id == bookId)
+          .firstOrNull;
       if (book != null) {
         _saveBookWritingTools(book, book.writingTools.withChanges(changes));
       }
@@ -681,7 +706,7 @@ class LibraryController extends ChangeNotifier {
 
   void resetBookWritingTools(String bookId) {
     if (composing || saveError != null) return;
-    final book = library.books.where((b) => b.id == bookId).firstOrNull;
+    final book = library.visibleBooks.where((b) => b.id == bookId).firstOrNull;
     if (book != null && !book.writingTools.isEmpty) {
       _saveBookWritingTools(book, const BookWritingTools());
     }
@@ -802,7 +827,9 @@ class LibraryController extends ChangeNotifier {
     required bool useDefaultPaper,
     required Map<BookDetailKind, BookDetailChoice?> changes,
   }) async {
-    final book = library.books.where((entry) => entry.id == id).firstOrNull;
+    final book = library.visibleBooks
+        .where((entry) => entry.id == id)
+        .firstOrNull;
     if (book == null) return false;
     final overrides = {...book.detailOverrides};
     for (final entry in changes.entries) {
@@ -876,13 +903,21 @@ class LibraryController extends ChangeNotifier {
 
   void setBookTitle(String id, String title) {
     final name = title.trim();
-    final book = library.books.where((book) => book.id == id).firstOrNull;
+    final book = library.visibleBooks
+        .where((book) => book.id == id)
+        .firstOrNull;
     if (book == null || name.isEmpty || book.title == name) return;
     _publish(
       library.copy(
         books: [
           for (final entry in library.books)
-            if (entry.id == id) entry.copy(title: name) else entry,
+            if (entry.id == id)
+              entry.copy(
+                title: name,
+                modifiedAt: DateTime.now().millisecondsSinceEpoch,
+              )
+            else
+              entry,
         ],
       ),
     );
@@ -972,6 +1007,11 @@ class LibraryController extends ChangeNotifier {
       return;
     }
     if (page.text.isEmpty && source.isEmpty && !keepBlank) return;
+    if (bookId != null &&
+        !library.visibleBooks.any((book) => book.id == bookId)) {
+      bookId = null;
+      keepWithoutBook = true;
+    }
     final record = WritingRecord(
       id: page.recordId,
       title: title ?? '필사 ${library.records.length + 1}',
@@ -980,14 +1020,17 @@ class LibraryController extends ChangeNotifier {
       bookId: bookId,
       keepWithoutBook: bookId == null && keepWithoutBook,
     );
-    final next = library.copy(
-      records: [...library.records, record],
-      pages: [
-        ...library.pages,
-        page.withDetails(writtenOn: page.writtenOn ?? _today()),
-      ],
-      activePageId: page.id,
-      writing: true,
+    final next = _touchBooks(
+      library.copy(
+        records: [...library.records, record],
+        pages: [
+          ...library.pages,
+          page.withDetails(writtenOn: page.writtenOn ?? _today()),
+        ],
+        activePageId: page.id,
+        writing: true,
+      ),
+      [bookId],
     );
     _publish(
       fromEditor ? _rememberFirstTranscription(next, page) : next,
@@ -996,7 +1039,12 @@ class LibraryController extends ChangeNotifier {
   }
 
   Book addBook(String title, String author) {
-    final book = Book(id: _id(), title: title.trim(), author: author.trim());
+    final book = Book(
+      id: _id(),
+      title: title.trim(),
+      author: author.trim(),
+      modifiedAt: DateTime.now().millisecondsSinceEpoch,
+    );
     _publish(library.copy(books: [...library.books, book]));
     return book;
   }
@@ -1008,6 +1056,10 @@ class LibraryController extends ChangeNotifier {
 
   void createRecord([String? bookId]) => _createRecord(bookId, library);
   void _createRecord(String? bookId, Library source) {
+    if (bookId != null &&
+        !source.visibleBooks.any((book) => book.id == bookId)) {
+      return;
+    }
     final number = source.records.where((r) => r.bookId == bookId).length + 1;
     final record = WritingRecord(
       id: _id(),
@@ -1021,11 +1073,14 @@ class LibraryController extends ChangeNotifier {
       writtenOn: _today(),
     );
     _publish(
-      source.copy(
-        records: [...source.records, record],
-        pages: [...source.pages, page],
-        activePageId: page.id,
-        writing: true,
+      _touchBooks(
+        source.copy(
+          records: [...source.records, record],
+          pages: [...source.pages, page],
+          activePageId: page.id,
+          writing: true,
+        ),
+        [bookId],
       ),
       positionChanged: true,
     );
@@ -1111,6 +1166,9 @@ class LibraryController extends ChangeNotifier {
             pages: library.pages.map((p) => p.id == id ? page : p).toList(),
           );
     if (fromEditor) next = _rememberFirstTranscription(next, page);
+    if (old.text != text) {
+      next = _touchBooks(next, [library.bookForRecord(old.recordId)?.id]);
+    }
     if (identical(next, library)) return;
     _publish(next, positionChanged: !unchanged && id == library.activePageId);
   }
@@ -1380,7 +1438,9 @@ class LibraryController extends ChangeNotifier {
     final record = recordId == null
         ? library.activeRecord
         : library.records.where((item) => item.id == recordId).firstOrNull;
-    if (record == null) return;
+    if (record == null || library.bookForRecord(record.id)?.isTrashed == true) {
+      return;
+    }
     final previous = library.activePage;
     // Adding a page keeps the writing, but sources belong to their own page.
     final chosen = guidedOriginalId == null || previous == null
@@ -1419,16 +1479,79 @@ class LibraryController extends ChangeNotifier {
           1,
     ).rememberOriginalCitation(originalCitation ?? '');
     _publish(
-      library.copy(
-        pages: [...library.pages, page],
-        activePageId: page.id,
-        writing: true,
+      _touchBooks(
+        library.copy(
+          pages: [...library.pages, page],
+          activePageId: page.id,
+          writing: true,
+        ),
+        [record.bookId],
       ),
       positionChanged: true,
     );
   }
 
   static const _trashSaveError = '휴지통 변경을 저장하지 못했어요. 다시 시도해 주세요.';
+
+  Future<bool> trashBook(String id) async {
+    await settled;
+    if (!_canChangeTrash) return false;
+    final book = library.visibleBooks
+        .where((book) => book.id == id)
+        .firstOrNull;
+    if (book == null) return false;
+    var next = library
+        .copy(
+          books: [
+            for (final item in library.books)
+              if (item.id == id) item.copy(trashedPageIds: const []) else item,
+          ],
+        )
+        .reconcileBookTrash();
+    final activeChanged = next.activePageId != library.activePageId;
+    if (activeChanged) {
+      next = next.copy(sync: next.sync.copy(positionDirty: true));
+    }
+    return _saveBeforePublishing(
+      next,
+      error: _trashSaveError,
+      activeChanged: activeChanged,
+    );
+  }
+
+  Future<bool> restoreBook(String id) async {
+    await settled;
+    if (!_canChangeTrash) return false;
+    final book = library.trashedBooks
+        .where((item) => item.id == id)
+        .firstOrNull;
+    if (book == null) return false;
+    final restoredIds = book.trashedPageIds!.toSet();
+    final records = library.records
+        .where((record) => record.bookId == id)
+        .map((record) => record.id)
+        .toSet();
+    final restored = library.trashedPages
+        .where(
+          (page) =>
+              restoredIds.contains(page.id) && records.contains(page.recordId),
+        )
+        .toList();
+    final ids = restored.map((page) => page.id).toSet();
+    return _saveBeforePublishing(
+      library.copy(
+        books: [
+          for (final item in library.books)
+            if (item.id == id) item.copy(restoreFromTrash: true) else item,
+        ],
+        pages: [...library.pages, ...restored],
+        trashedPages: library.trashedPages
+            .where((page) => !ids.contains(page.id))
+            .toList(),
+      ),
+      error: _trashSaveError,
+    );
+  }
 
   /// Keep the paper on screen until the store has committed the move.
   Future<bool> trashPage(WritingPage expected) async {
@@ -1499,6 +1622,7 @@ class LibraryController extends ChangeNotifier {
         .where((page) => page.id == id)
         .firstOrNull;
     if (page == null) return false;
+    if (library.bookForRecord(page.recordId)?.isTrashed == true) return false;
     final next = library.copy(
       pages: restore ? [...library.pages, page] : null,
       trashedPages: library.trashedPages
@@ -1615,7 +1739,8 @@ class LibraryController extends ChangeNotifier {
     }
     final target = library.pages.where((p) => p.id == expected.id).firstOrNull;
     final destination =
-        newBook ?? library.books.where((b) => b.id == bookId).firstOrNull;
+        newBook ??
+        library.visibleBooks.where((b) => b.id == bookId).firstOrNull;
     if (target == null ||
         target.recordId != expected.recordId ||
         target.text != expected.text ||
@@ -1714,11 +1839,15 @@ class LibraryController extends ChangeNotifier {
       bookPositions: positions,
       sync: library.sync.copy(positionDirty: true),
     );
-    return _saveBeforePublishing(next, error: null, activeChanged: true);
+    return _saveBeforePublishing(
+      _touchBooks(next, [origin?.id, bookId]),
+      error: null,
+      activeChanged: true,
+    );
   }
 
   void bindRecord(String recordId, String bookId) {
-    if (!library.books.any((book) => book.id == bookId)) return;
+    if (!library.visibleBooks.any((book) => book.id == bookId)) return;
     _bindRecord(recordId, bookId);
   }
 
@@ -1731,7 +1860,8 @@ class LibraryController extends ChangeNotifier {
     if (!library.records.any((record) => record.id == recordId)) return;
     final origin = library.bookForRecord(recordId);
     final target =
-        newBook ?? library.books.where((book) => book.id == bookId).firstOrNull;
+        newBook ??
+        library.visibleBooks.where((book) => book.id == bookId).firstOrNull;
     final next = styleFor(origin).ink == styleFor(target).ink
         ? library
         : library.rememberPageInk((_) => true, recordId: recordId);

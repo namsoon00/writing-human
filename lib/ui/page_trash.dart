@@ -75,6 +75,20 @@ class _PageTrashState extends State<PageTrash> {
     });
   }
 
+  Future<void> _restoreBook(Book book) async {
+    if (_saving || !widget.canAccess()) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final saved = await widget.controller.restoreBook(book.id);
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _error = saved ? null : '책을 복원하지 못했어요. 다시 시도해 주세요.';
+    });
+  }
+
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_saving,
@@ -84,6 +98,13 @@ class _PageTrashState extends State<PageTrash> {
         final library = widget.controller.library;
         final records = {for (final item in library.records) item.id: item};
         final books = {for (final item in library.books) item.id: item.title};
+        final deletedBooks = library.trashedBooks;
+        final deletedIds = deletedBooks.map((book) => book.id).toSet();
+        final pages = library.trashedPages
+            .where(
+              (page) => !deletedIds.contains(records[page.recordId]?.bookId),
+            )
+            .toList();
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Column(
@@ -96,15 +117,38 @@ class _PageTrashState extends State<PageTrash> {
                   liveRegion: true,
                   child: Text(error, style: const TextStyle(color: burgundy)),
                 ),
-              if (library.trashedPages.isEmpty)
+              if (pages.isEmpty && deletedBooks.isEmpty)
                 const Text('휴지통이 비어 있어요.')
               else
                 Expanded(
                   child: ListView.separated(
-                    itemCount: library.trashedPages.length,
+                    itemCount: deletedBooks.length + pages.length,
                     separatorBuilder: (_, _) => const Divider(color: line),
                     itemBuilder: (_, index) {
-                      final page = library.trashedPages[index];
+                      if (index < deletedBooks.length) {
+                        final book = deletedBooks[index];
+                        final count = library.trashedPages
+                            .where(
+                              (page) =>
+                                  records[page.recordId]?.bookId == book.id &&
+                                  book.trashedPageIds!.contains(page.id),
+                            )
+                            .length;
+                        return ListTile(
+                          key: ValueKey('trashed-book-${book.id}'),
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(CupertinoIcons.book),
+                          title: Text(book.title),
+                          subtitle: Text('책 · $count쪽'),
+                          trailing: TextButton(
+                            onPressed: _saving
+                                ? null
+                                : () => _restoreBook(book),
+                            child: const Text('복원'),
+                          ),
+                        );
+                      }
+                      final page = pages[index - deletedBooks.length];
                       final record = records[page.recordId];
                       final book = books[record?.bookId];
                       return ListTile(

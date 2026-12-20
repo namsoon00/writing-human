@@ -357,7 +357,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
 
   int get _deskInk {
     final library = widget.notebookLibrary;
-    final book = library?.library.books
+    final book = library?.library.visibleBooks
         .where((b) => b.id == bookId)
         .firstOrNull;
     return library?.styleFor(book).penIndex ?? 0;
@@ -366,7 +366,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   void _refreshDeskInk() {
     final controller = _view;
     final library = widget.notebookLibrary;
-    final book = (library?.library.books ?? widget.books)
+    final book = (library?.library.visibleBooks ?? widget.books)
         .where((b) => b.id == bookId)
         .firstOrNull;
     final cover =
@@ -543,7 +543,8 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       if (home != null) {
         view.applySpace(value, validate: false, preserveCamera: true);
       }
-      final books = widget.notebookLibrary?.library.books ?? widget.books;
+      final books =
+          widget.notebookLibrary?.library.visibleBooks ?? widget.books;
       bookId = books.any((b) => b.id == value.selectedBookId)
           ? value.selectedBookId
           : null;
@@ -2986,7 +2987,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       );
       if (!mounted ||
           selected == null ||
-          !(widget.notebookLibrary?.library.books ?? widget.books).any(
+          !(widget.notebookLibrary?.library.visibleBooks ?? widget.books).any(
             (book) => book.id == selected,
           )) {
         return false;

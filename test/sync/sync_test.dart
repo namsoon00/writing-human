@@ -59,6 +59,56 @@ class DeviceRemote implements CloudRemote {
 }
 
 void main() {
+  test('Two deleted copies retain every page moved with their book', () {
+    const base = Library(
+      books: [Book(id: 'b', title: '책')],
+      records: [WritingRecord(id: 'r', bookId: 'b', title: '글')],
+      pages: [WritingPage(id: 'p', recordId: 'r', number: 1)],
+    );
+    final marked = base.copy(
+      books: [base.books.single.copy(trashedPageIds: const [])],
+    );
+    final left = marked.reconcileBookTrash();
+    final right = marked
+        .copy(
+          pages: [
+            ...base.pages,
+            const WritingPage(id: 'new', recordId: 'r', number: 2, text: '새 쪽'),
+          ],
+        )
+        .reconcileBookTrash();
+    final merged = mergeLibraries(base, left, right).library;
+    expect(
+      merged.trashedBooks.single.trashedPageIds,
+      unorderedEquals(['p', 'new']),
+    );
+    expect(
+      merged.trashedPages.map((page) => page.id),
+      unorderedEquals(['p', 'new']),
+    );
+  });
+  test('A deleted book retains concurrent edits in the trash', () {
+    const base = Library(
+      books: [Book(id: 'b', title: '책')],
+      records: [WritingRecord(id: 'r', bookId: 'b', title: '글')],
+      pages: [WritingPage(id: 'p', recordId: 'r', number: 1, text: '원래 글')],
+    );
+    final deleted = base
+        .copy(books: [base.books.single.copy(trashedPageIds: const [])])
+        .reconcileBookTrash();
+    final edited = base.copy(
+      pages: [
+        base.pages.single.edited(text: '수정한 글', base: 2, extent: 2, scroll: 0),
+      ],
+    );
+    for (final (local, remote) in [(deleted, edited), (edited, deleted)]) {
+      final merged = mergeLibraries(base, local, remote).library;
+      expect(merged.visibleBooks, isEmpty);
+      expect(merged.trashedBooks.single.trashedPageIds, ['p']);
+      expect(merged.pages, isEmpty);
+      expect(merged.trashedPages.single.text, '수정한 글');
+    }
+  });
   test('Moving a page survives concurrent text and caret changes', () {
     const oldPage = WritingPage(
       id: 'moved',

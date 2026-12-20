@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 
 import '../data/library_controller.dart';
+import '../data/library_search.dart';
 import '../data/model.dart';
 import '../data/shelf_placements.dart';
 import '../source/shelf_source_catalog.dart';
@@ -245,7 +246,7 @@ class _BookshelfState extends State<Bookshelf>
     if (!mounted || _pull != pull) return;
     setState(() => _pull = null);
     if (ModalRoute.isCurrentOf(context) == false) return;
-    if (controller.library.books.any((book) => book.id == id) ||
+    if (controller.library.visibleBooks.any((book) => book.id == id) ||
         controller.library.sourceBooks.any((book) => book.id == id)) {
       onOpen();
     }
@@ -291,7 +292,7 @@ class _BookshelfState extends State<Bookshelf>
         for (final book in library.sourceBooks) book.id: book,
     };
     final books = {
-      for (final book in library.books) book.id: book,
+      for (final book in library.visibleBooks) book.id: book,
       for (final book in sources.values)
         book.id: Book(
           id: book.id,
@@ -305,15 +306,20 @@ class _BookshelfState extends State<Bookshelf>
       includeSources: includeSources,
     );
     final term = widget.query.trim().toLowerCase();
+    final initials = hasKoreanInitials(term)
+        ? koreanInitialSearchPattern(term.replaceAll(RegExp(r'\s+'), ''))
+        : null;
+    bool matches(String text) => initials == null
+        ? text.toLowerCase().contains(term)
+        : initials.hasMatch(text.toLowerCase().replaceAll(RegExp(r'\s+'), ''));
     final ids =
         placements.keys.where((id) {
           final reading = sources.containsKey(id);
           if (widget.filter == ShelfFilter.reading && !reading) return false;
           if (widget.filter == ShelfFilter.writing && reading) return false;
           final book = books[id]!;
-          return book.title.toLowerCase().contains(term) ||
-              (sources.containsKey(id) &&
-                  book.author.toLowerCase().contains(term));
+          return matches(book.title) ||
+              (sources.containsKey(id) && matches(book.author));
         }).toList()..sort((left, right) {
           final a = placements[left]!, b = placements[right]!;
           final row = a.row.compareTo(b.row);
@@ -504,7 +510,7 @@ class _BookshelfState extends State<Bookshelf>
                 } else if (sources[id] case final source?) {
                   widget.onOpenSourceBook?.call(source);
                 } else {
-                  final current = controller?.library.books
+                  final current = controller?.library.visibleBooks
                       .where((candidate) => candidate.id == id)
                       .firstOrNull;
                   widget.onOpen(current ?? book);
@@ -633,7 +639,7 @@ class _BookshelfState extends State<Bookshelf>
           );
         }
 
-        final featuredBook = activeBook ?? library.books.lastOrNull;
+        final featuredBook = activeBook ?? library.visibleBooks.lastOrNull;
         final featuredWithSlip =
             slipShelfCount == 1 && featuredBook != null && slipBesideCover;
         final featuredWidth = math.min(158.0, inside - slipWidth - gap);

@@ -1422,6 +1422,10 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
           _layoutKey = layoutKey;
         }
         final layout = _layout!;
+        final centerPoem =
+            widget.work.isPoem &&
+            chapters.length == 1 &&
+            layout.pages.length == 1;
         final index = layout.pageAt(_offset);
         final page = layout.pages[index];
         final bounds = layout.pageTextRange(page);
@@ -1482,33 +1486,42 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                         physics: _underlining
                             ? const NeverScrollableScrollPhysics()
                             : null,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _text(
-                              text,
-                              style,
-                              ValueKey((
-                                'full-work-text',
-                                _chapter,
-                                page.start,
-                                page.end,
-                              )),
-                              savedMarks,
-                            ),
-                            if (page.illustration case final illustration?) ...[
-                              const SizedBox(
-                                height: CatalogReadingLayout.artGap,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: centerPoem ? height : 0,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: centerPoem
+                                ? MainAxisAlignment.center
+                                : MainAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _text(
+                                text,
+                                style,
+                                ValueKey((
+                                  'full-work-text',
+                                  _chapter,
+                                  page.start,
+                                  page.end,
+                                )),
+                                savedMarks,
                               ),
-                              Center(
-                                child: WorkIllustration(
-                                  illustration,
-                                  width: box.maxWidth,
-                                  height: layout.artHeight,
+                              if (page.illustration
+                                  case final illustration?) ...[
+                                const SizedBox(
+                                  height: CatalogReadingLayout.artGap,
                                 ),
-                              ),
+                                Center(
+                                  child: WorkIllustration(
+                                    illustration,
+                                    width: box.maxWidth,
+                                    height: layout.artHeight,
+                                  ),
+                                ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
                       ),
                     ),

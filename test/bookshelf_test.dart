@@ -206,6 +206,12 @@ void main() {
       '오스카 와일드',
     );
     await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('shelf-title-search')),
+      'ㅇㅅㅋㅇㅇㄷ',
+    );
+    await tester.pumpAndSettle();
+    expect(source, findsOneWidget);
     expect(cover('b'), findsNothing);
     await openEdition(tester, source, 'High above the city');
     await revealReaderControls(tester);

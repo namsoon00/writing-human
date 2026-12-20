@@ -23,6 +23,7 @@ class CatalogFullWork {
     this.otherVolumes = const [],
     this.bookmarkId,
     this.isAutomaticTranslation = false,
+    this.isPoem = false,
     this.edition,
   });
 
@@ -31,6 +32,7 @@ class CatalogFullWork {
   final Future<List<FullWorkChapter>> Function() load;
   final Uri? license, bookmarkId;
   final bool isAutomaticTranslation;
+  final bool isPoem;
   final CatalogWorkEdition? edition;
 
   Uri get bookmarkKey => bookmarkId ?? source;
@@ -78,7 +80,7 @@ class CatalogFullWork {
           illustrations: {if (art != null && index >= 0) index: art},
         ),
       ];
-    });
+    }, isPoem: !work.prose);
   }
 
   static CatalogFullWork? world(String key) =>

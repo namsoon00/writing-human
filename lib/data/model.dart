@@ -381,6 +381,8 @@ class Book {
     this.detailOverrides = const {},
     this.writingTools = const BookWritingTools(),
     this.originals = const [],
+    this.trashedPageIds,
+    this.modifiedAt = 0,
   });
   final String id, title, author, owner;
   final int? coverIndex, paperIndex;
@@ -388,6 +390,11 @@ class Book {
   final Map<BookDetailKind, BookDetailChoice> detailOverrides;
   final BookWritingTools writingTools;
   final List<RegisteredOriginal> originals;
+
+  /// Null for a book on the shelf; otherwise the pages moved with the book.
+  final List<String>? trashedPageIds;
+  bool get isTrashed => trashedPageIds != null;
+  final int modifiedAt;
   Book copy({
     String? title,
     String? owner,
@@ -398,6 +405,9 @@ class Book {
     Map<BookDetailKind, BookDetailChoice>? detailOverrides,
     BookWritingTools? writingTools,
     List<RegisteredOriginal>? originals,
+    List<String>? trashedPageIds,
+    bool restoreFromTrash = false,
+    int? modifiedAt,
   }) => Book(
     id: id,
     title: title ?? this.title,
@@ -409,6 +419,10 @@ class Book {
     detailOverrides: detailOverrides ?? this.detailOverrides,
     writingTools: writingTools ?? this.writingTools,
     originals: originals ?? this.originals,
+    trashedPageIds: restoreFromTrash
+        ? null
+        : trashedPageIds ?? this.trashedPageIds,
+    modifiedAt: modifiedAt ?? this.modifiedAt,
   );
   Json toJson() => {
     'id': id,
@@ -428,6 +442,8 @@ class Book {
     if (!writingTools.isEmpty) 'writingTools': writingTools.toJson(),
     if (originals.isNotEmpty)
       'originals': originals.map((o) => o.toJson()).toList(),
+    if (trashedPageIds != null) 'trashedPageIds': trashedPageIds,
+    if (modifiedAt != 0) 'modifiedAt': modifiedAt,
   };
   factory Book.fromJson(Json j) {
     final cover = j['coverIndex'] as int?;
@@ -451,6 +467,10 @@ class Book {
           ? BookWritingTools.fromJson(j['writingTools'] as Json)
           : const BookWritingTools(),
       originals: RegisteredOriginal.read(j['originals']),
+      trashedPageIds: j.containsKey('trashedPageIds')
+          ? List<String>.from(j['trashedPageIds'] as List)
+          : null,
+      modifiedAt: j['modifiedAt'] as int? ?? 0,
     );
   }
 
@@ -1247,6 +1267,32 @@ class Library {
     this.lastBackupAt,
   });
   final List<Book> books;
+  List<Book> get visibleBooks =>
+      books.where((book) => !book.isTrashed).toList();
+  List<Book> get trashedBooks => books.where((book) => book.isTrashed).toList();
+  List<Book> get recentlyModifiedBooks {
+    final recordBooks = {
+      for (final record in records) record.id: record.bookId,
+    };
+    final dates = <String, int>{};
+    for (final page in pages) {
+      final bookId = recordBooks[page.recordId];
+      final date = DateTime.tryParse(
+        page.writtenOn ?? '',
+      )?.millisecondsSinceEpoch;
+      if (bookId != null && date != null && date > (dates[bookId] ?? 0)) {
+        dates[bookId] = date;
+      }
+    }
+    final order = {for (final (index, book) in books.indexed) book.id: index};
+    int time(Book book) =>
+        book.modifiedAt > 0 ? book.modifiedAt : dates[book.id] ?? 0;
+    return visibleBooks..sort((a, b) {
+      final timeOrder = time(b).compareTo(time(a));
+      return timeOrder == 0 ? order[b.id]!.compareTo(order[a.id]!) : timeOrder;
+    });
+  }
+
   final List<ShelfSourceBook> sourceBooks;
   final List<String> worksShelfOrder;
   final List<WritingRecord> records;
@@ -1407,7 +1453,7 @@ class Library {
       style: WritingStyle.fromJson(j['style'] as Json? ?? {}),
       sync: SyncMetadata.fromJson(j['sync'] as Json? ?? {}),
       lastBackupAt: DateTime.tryParse(j['lastBackupAt'] as String? ?? ''),
-    );
+    ).reconcileBookTrash();
     result.validate();
     return result;
   }
@@ -1433,6 +1479,45 @@ class Library {
     return copy(bookPositions: {...bookPositions, bookId: activePageId!});
   }
 
+  /// Preserve concurrently added or edited pages when a book is in the trash.
+  Library reconcileBookTrash() {
+    final deleted = trashedBooks.map((book) => book.id).toSet();
+    if (deleted.isEmpty) return this;
+    final recordBooks = {
+      for (final record in records) record.id: record.bookId,
+    };
+    final moved = pages
+        .where((page) => deleted.contains(recordBooks[page.recordId]))
+        .toList();
+    if (moved.isEmpty) return this;
+    final movedIds = moved.map((page) => page.id).toSet();
+    final activeMoved = movedIds.contains(activePageId);
+    final next = copy(
+      books: [
+        for (final book in books)
+          if (book.isTrashed)
+            book.copy(
+              trashedPageIds: [
+                ...{
+                  ...book.trashedPageIds!,
+                  for (final page in moved)
+                    if (recordBooks[page.recordId] == book.id) page.id,
+                },
+              ],
+            )
+          else
+            book,
+      ],
+      pages: pages.where((page) => !movedIds.contains(page.id)).toList(),
+      trashedPages: [...moved, ...trashedPages],
+      clearActive: activeMoved,
+      writing: activeMoved ? false : null,
+    );
+    return next.copy(
+      bookPositions: next.validBookPositions(next.bookPositions),
+    );
+  }
+
   void validate() {
     style.bookDetails.validate();
     if (!style.fontSize.isFinite ||
@@ -1450,12 +1535,18 @@ class Library {
     }
     final bookIds = books.map((b) => b.id).toSet();
     final recordIds = records.map((r) => r.id).toSet();
+    final deletedBookIds = trashedBooks.map((book) => book.id).toSet();
+    final deletedRecordIds = records
+        .where((record) => deletedBookIds.contains(record.bookId))
+        .map((record) => record.id)
+        .toSet();
     final pageIds = pages.map((p) => p.id).toSet();
     final allPages = [...pages, ...trashedPages];
     final allIds = allPages.map((page) => page.id).toSet();
     final purged = purgedPageIds.toSet();
     final numbers = allPages.map((p) => '${p.recordId}::${p.number}').toSet();
-    if (bookIds.length != books.length ||
+    if (pages.any((page) => deletedRecordIds.contains(page.recordId)) ||
+        bookIds.length != books.length ||
         sourceBooks.map((book) => book.key).toSet().length !=
             sourceBooks.length ||
         sourceBooks.any((book) => !book.isValid || bookIds.contains(book.id)) ||
@@ -1474,7 +1565,12 @@ class Library {
         ) ||
         books.any(
           (b) =>
-              b.owner.length > 80 || !RegisteredOriginal.validList(b.originals),
+              b.owner.length > 80 ||
+              b.modifiedAt < 0 ||
+              !RegisteredOriginal.validList(b.originals) ||
+              (b.trashedPageIds?.any((id) => id.isEmpty || id.length > 250) ??
+                  false) ||
+              (b.trashedPageIds?.toSet().length != b.trashedPageIds?.length),
         ) ||
         records.any(
           (r) =>

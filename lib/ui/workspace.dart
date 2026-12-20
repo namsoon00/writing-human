@@ -89,7 +89,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   Book? get _leafBook {
     final target = _bookLeaf;
     if (target == null || target.anchor != page.id) return null;
-    return c.library.books
+    return c.library.visibleBooks
         .where((book) => book.id == target.bookId)
         .firstOrNull;
   }
@@ -364,7 +364,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   }
 
   Future<void> _resumeBook(Book book, {bool paperTurn = true}) async {
-    if (!c.library.books.any((entry) => entry.id == book.id)) return;
+    if (!c.library.visibleBooks.any((entry) => entry.id == book.id)) return;
     final target = c.resumePageForBook(book.id);
     if (target == null) {
       await _newWriting(book.id);
@@ -479,7 +479,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       : c.library.activePage ?? c.library.pages.lastOrNull ?? draft;
   WritingRecord? get record =>
       c.library.records.where((r) => r.id == page.recordId).firstOrNull;
-  Book? get book => c.library.books
+  Book? get book => c.library.visibleBooks
       .where((b) => b.id == (record?.bookId ?? (fresh ? draftBookId : null)))
       .firstOrNull;
 
@@ -787,7 +787,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       final record = owner.library.records
           .where((record) => record.id == resumePage?.recordId)
           .firstOrNull;
-      final destination = owner.library.books
+      final destination = owner.library.visibleBooks
           .where((book) => book.id == record?.bookId)
           .firstOrNull;
       final enabled = !owner.saving && owner.saveError == null;
@@ -827,7 +827,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           _guidedDraft == null &&
           _canUseBlankPage(origin);
       final selectedBook =
-          book ?? owner.library.activeBook ?? owner.library.books.lastOrNull;
+          book ??
+          owner.library.activeBook ??
+          owner.library.visibleBooks.lastOrNull;
       String? opened;
       await _navigatePage(() async {
         if (!canStart()) return;
@@ -921,7 +923,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   }
 
   Future<void> _newWriting(String bookId) => _navigatePage(() async {
-    if (!c.library.books.any((book) => book.id == bookId)) {
+    if (!c.library.visibleBooks.any((book) => book.id == bookId)) {
       return;
     }
     setState(() => _prepareBlankDraft(bookId));
@@ -1328,7 +1330,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             !_canLeaveInput() ||
             owner.saveError != null ||
             (bookId != null &&
-                !owner.library.books.any((book) => book.id == bookId))) {
+                !owner.library.visibleBooks.any((book) => book.id == bookId))) {
           return false;
         }
         final space = await room.load();
@@ -1422,7 +1424,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           animation: roomUpdates,
           builder: (context, _) => CafeScreen(
             deskOnly: true,
-            books: owner.library.books,
+            books: owner.library.visibleBooks,
             notebookLibrary: owner,
             coverIndexFor: owner.coverIndexFor,
             onNotebookChanged: (bookId) {
@@ -1465,7 +1467,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 _saveShelfPassage(owner, bookId, text, citation),
             onTools: (bookId) => _openCafeTools(owner, bookId),
             onChooseDeskPen: (deskContext, pen, bookId) async {
-              final book = owner.library.books
+              final book = owner.library.visibleBooks
                   .where((book) => book.id == bookId)
                   .firstOrNull;
               final ink = owner.styleFor(book).penIndex;
@@ -1489,7 +1491,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             onSavedOriginals: (seat, destination) async {
               if (!roomCurrent() || owner.saveError != null) return;
               final originals = <String, RegisteredOriginal>{
-                for (final b in owner.library.books)
+                for (final b in owner.library.visibleBooks)
                   for (final o in originalsFor(owner.library, bookId: b.id))
                     o.id: o,
                 for (final record in owner.library.records.where(
@@ -1756,14 +1758,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (!current() || owner.saveError != null) return;
     final bookId = await chooseCafeNotebook(
       route.subtreeContext!,
-      books: owner.library.books,
+      books: owner.library.visibleBooks,
       selectedId: previous,
       coverIndexFor: owner.coverIndexFor,
       library: owner,
     );
     if (!current() ||
         bookId == null ||
-        !owner.library.books.any((book) => book.id == bookId)) {
+        !owner.library.visibleBooks.any((book) => book.id == bookId)) {
       return;
     }
     try {
@@ -1838,7 +1840,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     );
     await _navigatePage(() async {
       if (selectedBookId != null &&
-          !owner.library.books.any((book) => book.id == selectedBookId)) {
+          !owner.library.visibleBooks.any(
+            (book) => book.id == selectedBookId,
+          )) {
         return;
       }
       setState(() {
@@ -1897,7 +1901,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   Future<void> _openCafeTools(LibraryController owner, String? bookId) async {
     if (!mounted || c != owner || _accountLocked) return;
-    final target = owner.library.books
+    final target = owner.library.visibleBooks
         .where((book) => book.id == bookId)
         .firstOrNull;
     await Navigator.of(context).push<void>(
@@ -2003,7 +2007,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   }
 
   void _chooseWritingBook() {
-    if (c.library.books.isNotEmpty) {
+    if (c.library.visibleBooks.isNotEmpty) {
       _collection();
     } else {
       _createBook();
@@ -2073,7 +2077,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final id = _sharedRecordId(share);
     return c.library.records.any((record) => record.id == id) ||
         c.library.originalRemovals.any((entry) => entry.originalId == id) ||
-        c.library.books.any(
+        c.library.visibleBooks.any(
           (book) => book.originals.any((original) => original.id == id),
         );
   }
@@ -2187,8 +2191,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     String? bookId,
     bool allowUnbound = true,
   }) async {
-    final books = {for (final book in c.library.books) book.id: book.title};
-    final targetBook = c.library.books
+    final books = {
+      for (final book in c.library.visibleBooks) book.id: book.title,
+    };
+    final targetBook = c.library.visibleBooks
         .where((item) => item.id == bookId)
         .firstOrNull;
     final style = _paperStyle(targetBook);
@@ -2254,9 +2260,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (!canSave()) return false;
     final library = owner.library;
     final book =
-        library.books.where((book) => book.id == preferredBookId).firstOrNull ??
+        library.visibleBooks
+            .where((book) => book.id == preferredBookId)
+            .firstOrNull ??
         library.activeBook ??
-        library.books.firstOrNull;
+        library.visibleBooks.firstOrNull;
     final page = library.activePage;
     (String, String)? newBook;
     if (book == null && library.activeRecord == null) {
@@ -2567,7 +2575,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       await _startTranscription(saved.original, saved.bookId, origin);
       return;
     }
-    final destination = c.library.books
+    final destination = c.library.visibleBooks
         .where((item) => item.id == saved.bookId)
         .firstOrNull;
     await _showOriginals(
@@ -2588,7 +2596,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     String? target;
     final owner = c;
     await _navigatePage(() async {
-      if (bookId != null && !c.library.books.any((item) => item.id == bookId)) {
+      if (bookId != null &&
+          !c.library.visibleBooks.any((item) => item.id == bookId)) {
         return;
       }
       if (bookId == null &&
@@ -2768,7 +2777,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                       return null;
                     }
                     if (saved.bookId != bookId) {
-                      final title = owner.library.books
+                      final title = owner.library.visibleBooks
                           .where((item) => item.id == saved.bookId)
                           .firstOrNull
                           ?.title;
@@ -3087,6 +3096,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             animation: owner,
             builder: (_, _) {
               final activeBook = book;
+              final moving = movingPage;
+              final destinationBooks = moving == null
+                  ? owner.library.visibleBooks
+                  : owner.library.recentlyModifiedBooks;
+              final sourceBookId = moving == null
+                  ? activeBook?.id
+                  : owner.library.bookForRecord(moving.recordId)?.id;
               final pages = fresh && activeBook != null
                   ? [page, ...owner.library.volumePages(bookId: activeBook.id)]
                   : _volumePages;
@@ -3128,10 +3144,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                               Expanded(
                                 child: ListView(
                                   children: [
-                                    for (final target
-                                        in owner.library.books.where(
-                                          (b) => b.id != book?.id,
-                                        ))
+                                    for (final target in destinationBooks.where(
+                                      (b) => b.id != sourceBookId,
+                                    ))
                                       ListTile(
                                         title: Text(target.title),
                                         leading: BookCover(
@@ -3656,7 +3671,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         .firstOrNull;
     final bookId = record?.bookId ?? (fresh ? draftBookId : null);
     final book =
-        previewBook ?? c.library.books.where((b) => b.id == bookId).firstOrNull;
+        previewBook ??
+        c.library.visibleBooks.where((b) => b.id == bookId).firstOrNull;
     final style = _paperStyle(book);
     final safePadding = MediaQuery.paddingOf(context);
     final sideInset = math.max(safePadding.left, safePadding.right);
@@ -3707,7 +3723,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final showFirstExample =
         needsWritingBook &&
         !userFresh &&
-        c.library.books.isEmpty &&
+        c.library.visibleBooks.isEmpty &&
         c.library.records.isEmpty &&
         c.library.pages.isEmpty &&
         c.library.trashedPages.isEmpty;
@@ -3796,7 +3812,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           Center(
             child: FilledButton(
               onPressed: _chooseWritingBook,
-              child: Text(c.library.books.isNotEmpty ? '책 고르기' : '새 책 만들기'),
+              child: Text(
+                c.library.visibleBooks.isNotEmpty ? '책 고르기' : '새 책 만들기',
+              ),
             ),
           )
         else

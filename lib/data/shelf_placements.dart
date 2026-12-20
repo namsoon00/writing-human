@@ -33,7 +33,7 @@ Map<String, ShelfPlacement> _resolvePlacements(
   List<ShelfSourceBook> sources, {
   bool useSourcePlacements = true,
 }) {
-  final books = library.books;
+  final books = library.visibleBooks;
   final placements = {
     for (final book in books) book.id: ?book.shelfPlacement,
     if (useSourcePlacements)

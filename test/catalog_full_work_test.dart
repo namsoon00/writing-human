@@ -60,6 +60,45 @@ class _Bookmarks extends CatalogBookmarkStore {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  testWidgets('A one-page poem and its artwork stay vertically centered', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final work = CatalogFullWork(
+      '시',
+      Uri.https('example.org', '/poem'),
+      () async => const [
+        FullWorkChapter(
+          '짧은 시',
+          ['첫 행\n둘째 행'],
+          illustrations: {0: 'assets/images/source-azalea.webp'},
+        ),
+      ],
+      isPoem: true,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CatalogFullWorkPage(
+            title: '짧은 시',
+            author: '작가',
+            work: work,
+            bookmarks: _Bookmarks(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final text = tester.getRect(find.text('첫 행\n둘째 행'));
+    final illustration = tester.getRect(find.byType(WorkIllustration));
+    final page = tester.getRect(_workPage);
+    expect((text.top + illustration.bottom) / 2, closeTo(page.center.dy, 10));
+    expect(find.byKey(const ValueKey('full-work-page-number')), findsOneWidget);
+  });
+
   const classicEndings = {
     'world-don-quixote': (128, 'Fin'),
     'world-zhuangzi': (33, '悲夫！'),

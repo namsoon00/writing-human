@@ -18,7 +18,7 @@ Future<void> showBookAppearance(
   LibraryController controller,
   String bookId,
 ) {
-  final book = controller.library.books
+  final book = controller.library.visibleBooks
       .where((b) => b.id == bookId)
       .firstOrNull;
   if (book == null) return Future.value();
@@ -73,7 +73,7 @@ class _BookAppearanceState extends State<BookAppearance> {
       setState(() => _detailsBySection[section] = kind);
 
   Book get current =>
-      controller.library.books
+      controller.library.visibleBooks
           .where((b) => b.id == widget.book.id)
           .firstOrNull ??
       widget.book;

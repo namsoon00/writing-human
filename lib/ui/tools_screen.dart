@@ -68,7 +68,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: controller,
     builder: (context, _) {
-      final book = controller.library.books
+      final book = controller.library.visibleBooks
           .where((b) => b.id == widget.bookId)
           .firstOrNull;
       final VoidCallback? openAppearance =

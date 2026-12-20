@@ -160,3 +160,29 @@ RegExp? originalSearchPattern(String query) {
   if (terms.first.isEmpty) return null;
   return RegExp(terms.map(RegExp.escape).join(r'\s+'), caseSensitive: false);
 }
+
+const _koreanInitials = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+
+int _initialIndex(int code) => code >= 0x1100 && code <= 0x1112
+    ? code - 0x1100
+    : _koreanInitials.indexOf(String.fromCharCode(code));
+
+bool hasKoreanInitials(String query) =>
+    query.runes.any((code) => _initialIndex(code) >= 0);
+
+RegExp koreanInitialSearchPattern(String term) {
+  final pattern = StringBuffer();
+  for (final code in term.runes) {
+    final initial = _initialIndex(code);
+    if (initial < 0) {
+      pattern.write(RegExp.escape(String.fromCharCode(code)));
+      continue;
+    }
+    final first = 0xac00 + initial * 588;
+    pattern.write(
+      '[${String.fromCharCode(first)}-${String.fromCharCode(first + 587)}'
+      '${_koreanInitials[initial]}${String.fromCharCode(0x1100 + initial)}]',
+    );
+  }
+  return RegExp(pattern.toString());
+}

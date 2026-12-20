@@ -270,6 +270,12 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
           r.writingTools,
         ),
         originals: _mergeOriginals(old.originals, b.originals, r.originals),
+        modifiedAt: b.modifiedAt > r.modifiedAt ? b.modifiedAt : r.modifiedAt,
+        trashedPageIds: b.isTrashed && r.isTrashed
+            ? [
+                ...{...b.trashedPageIds!, ...r.trashedPageIds!},
+              ]
+            : _field(old.trashedPageIds, b.trashedPageIds, r.trashedPageIds),
       );
     } else if (r == null ||
         old == null ||
@@ -277,6 +283,14 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
       books[b.id] = r == null
           ? b
           : b.copy(
+              trashedPageIds: b.isTrashed || r.isTrashed
+                  ? [
+                      ...{...?b.trashedPageIds, ...?r.trashedPageIds},
+                    ]
+                  : null,
+              modifiedAt: b.modifiedAt > r.modifiedAt
+                  ? b.modifiedAt
+                  : r.modifiedAt,
               shelfPlacement: b.shelfPlacement ?? r.shelfPlacement,
               detailOverrides: _mergeDetailOverrides(
                 const {},
@@ -720,18 +734,19 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
     ),
     originalRemovals,
   );
+  final reconciled = merged.reconcileBookTrash();
   final positions = <String, String>{};
-  final localPositions = merged.validBookPositions(local.bookPositions);
-  final remotePositions = merged.validBookPositions(remote.bookPositions);
-  for (final book in merged.books) {
+  final localPositions = reconciled.validBookPositions(local.bookPositions);
+  final remotePositions = reconciled.validBookPositions(remote.bookPositions);
+  for (final book in reconciled.visibleBooks) {
     final previous = base.bookPositions[book.id];
     final here = localPositions[book.id];
     final there = remotePositions[book.id];
     final position = here == null || here == previous ? there ?? here : here;
     if (position != null) positions[book.id] = position;
   }
-  final result = merged.copy(
-    bookPositions: merged.validBookPositions(positions),
+  final result = reconciled.copy(
+    bookPositions: reconciled.validBookPositions(positions),
   );
   result.validate();
   return MergeResult(result, copies);

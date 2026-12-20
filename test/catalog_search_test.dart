@@ -17,6 +17,35 @@ import 'source_intake_test.dart'
 import 'widget_test.dart' show MemoryStore;
 
 void main() {
+  testWidgets('Catalog matches Korean initials across work names and authors', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    await open(tester, store, FakeIntake());
+    await openRegistration(tester);
+    await openSourceSearch(tester);
+    final field = find.byKey(const ValueKey('source-catalog-query'));
+    final garden = find.byKey(const ValueKey('shorts-novel-secret-garden'));
+    for (final query in ['ㅂㅁㅇㅎㅇ', 'ㅂㅁㅇ ㅎㅇ', '비ㅁㅇ ㅎㅇ', 'ᄇᄆᄋᄒᄋ']) {
+      await tester.enterText(field, query);
+      await tester.pumpAndSettle();
+      expect(garden, findsOneWidget, reason: query);
+    }
+    await tester.enterText(field, 'ㅂㅁㅇㅎㅇ');
+    await tester.pumpAndSettle();
+    final suggestion = find.widgetWithText(TextButton, '비밀의 화원');
+    expect(suggestion, findsOneWidget);
+    await tester.tap(suggestion);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).controller!.text, '비밀의 화원');
+    await tester.tap(find.widgetWithText(ChoiceChip, '시'));
+    await tester.enterText(field, 'ㄱㅅㅇ ㅈㄷㄹㄲ');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('wikisource-work-1508')), findsOneWidget);
+    expect(garden, findsNothing);
+    expect(store.writes, 0);
+  });
+
   const poems = {
     -1: ('돌담에 속삭이는 햇발', 1, 8),
     -2: ('유언', 1, 8),

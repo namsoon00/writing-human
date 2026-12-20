@@ -210,8 +210,33 @@ String _compact(String value) => _words(value).replaceAll(' ', '');
 
 String _words(String value) => value
     .toLowerCase()
-    .replaceAll(RegExp(r'[^가-힣ㄱ-ㅎㅏ-ㅣ一-龯a-z0-9]+'), ' ')
+    .replaceAll(RegExp(r'[^가-힣ㄱ-ㅎㅏ-ㅣᄀ-ᄒ一-龯a-z0-9]+'), ' ')
     .trim();
+
+Iterable<String> _catalogCompletions(
+  String query,
+  Iterable<String> fields,
+) sync* {
+  final prefix = searchWordPrefix(query);
+  if (!hasKoreanInitials(prefix)) {
+    yield* searchCompletions(query, fields);
+    return;
+  }
+  final previous = _words(query.substring(0, query.length - prefix.length));
+  final earlier = previous.split(' ').map(koreanInitialSearchPattern).toList();
+  final pattern = koreanInitialSearchPattern(_compact(prefix));
+  final seen = <String>{};
+  for (final field in fields) {
+    final normalized = _compact(field);
+    if (!earlier.every((term) => term.hasMatch(normalized))) continue;
+    final candidates = previous.isEmpty ? [field] : field.split(RegExp(r'\s+'));
+    for (final candidate in candidates) {
+      if (pattern.hasMatch(_compact(candidate)) && seen.add(candidate)) {
+        yield candidate;
+      }
+    }
+  }
+}
 
 class SourceSearchChoice {
   const SourceSearchChoice({this.citation, this.text, this.photo});
@@ -1620,7 +1645,7 @@ class _SourceSearchState extends State<_SourceSearch>
 
   Widget _catalogContents(Set<String> pinned) {
     final query = _words(_catalogText);
-    final terms = query.split(' ');
+    final terms = query.split(' ').map(koreanInitialSearchPattern).toList();
     final genre = _catalogGenre;
     bool matches(
       String title,
@@ -1631,9 +1656,9 @@ class _SourceSearchState extends State<_SourceSearch>
       final searchableAuthor = _compact(author);
       return terms.every(
         (term) =>
-            searchableTitle.contains(term) ||
-            searchableAuthor.contains(term) ||
-            aliases.any((alias) => _compact(alias).contains(term)),
+            term.hasMatch(searchableTitle) ||
+            term.hasMatch(searchableAuthor) ||
+            aliases.any((alias) => term.hasMatch(_compact(alias))),
       );
     }
 
@@ -1704,7 +1729,7 @@ class _SourceSearchState extends State<_SourceSearch>
                 SearchCompletions(
                   controller: _catalogQuery,
                   focusNode: _catalogFocus,
-                  options: (query) => searchCompletions(query, [
+                  options: (query) => _catalogCompletions(query, [
                     for (final work in koreanWorks) ...[
                       work.title,
                       work.author,

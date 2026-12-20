@@ -97,6 +97,8 @@ export function validLibrary(l) {
     if ('paperIndex' in b && (!integer(b.paperIndex) || b.paperIndex < 0 || b.paperIndex > 3)) return false;
     if ('detailOverrides' in b && !validBookDetails(b.detailOverrides)) return false;
     if ('writingTools' in b && !validBookWritingTools(b.writingTools)) return false;
+    if ('trashedPageIds' in b && (!Array.isArray(b.trashedPageIds) || b.trashedPageIds.length > 30000 || b.trashedPageIds.some(v => !id(v)) || new Set(b.trashedPageIds).size !== b.trashedPageIds.length)) return false;
+    if ('modifiedAt' in b && (!integer(b.modifiedAt) || b.modifiedAt < 0)) return false;
     if ('originals' in b && !originals(b.originals)) return false;
     books.add(b.id);
   }

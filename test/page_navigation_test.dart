@@ -149,7 +149,8 @@ void main() {
       ..data = fixture.copy(
         books: [
           fixture.books.single.copy(originals: [source]),
-          const Book(id: 'target', title: '다른 노트'),
+          const Book(id: 'target', title: '다른 노트', modifiedAt: 100),
+          const Book(id: 'recent', title: '최근 수정 노트', modifiedAt: 200),
         ],
         records: [
           fixture.records.single,
@@ -177,6 +178,10 @@ void main() {
       await tester.tap(find.text('이 쪽 옮기기'));
       await tester.pumpAndSettle();
       expect(find.text('이 쪽을 옮길 책'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('최근 수정 노트')).dy,
+        lessThan(tester.getTopLeft(find.text('다른 노트')).dy),
+      );
     }
 
     await pick();
@@ -217,6 +222,61 @@ void main() {
     expect(store.data.bookPositions, {'book': 'one', 'target': 'two'});
     expect(tester.widget<TextField>(field).controller!.text, second.text);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('A notebook can be deleted and restored from the trash', (
+    tester,
+  ) async {
+    final store = MemoryStore()..data = twoPages(bound: true);
+    await open(tester, store);
+    final id = store.data.books.single.id;
+    await tester.tap(find.byKey(const ValueKey('open-book-contents')));
+    await tester.pumpAndSettle();
+    Future<void> prompt() async {
+      await tester.tap(find.byTooltip('책 더 보기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('책 삭제'));
+      await tester.pumpAndSettle();
+      expect(find.text('이 책을 삭제할까요?'), findsOneWidget);
+    }
+
+    await prompt();
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    expect(store.data.visibleBooks.single.id, id);
+    await prompt();
+    store.fail = true;
+    await tester.tap(find.text('휴지통으로 이동'));
+    await tester.pumpAndSettle();
+    expect(store.data.visibleBooks.single.id, id);
+    expect(store.data.pages, hasLength(2));
+    store.fail = false;
+    await prompt();
+    await tester.tap(find.text('휴지통으로 이동'));
+    await tester.pumpAndSettle();
+    expect(store.data.visibleBooks, isEmpty);
+    expect(store.data.trashedBooks.single.id, id);
+    expect(store.data.trashedPages, hasLength(2));
+    await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey('shelf-book-$id')), findsNothing);
+    await tester.tap(find.byTooltip('설정'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('기록 관리'));
+    await tester.tap(find.text('기록 관리'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('휴지통'));
+    await tester.pumpAndSettle();
+    final bookRow = find.byKey(ValueKey('trashed-book-$id'));
+    expect(bookRow, findsOneWidget);
+    await tester.tap(find.descendant(of: bookRow, matching: find.text('복원')));
+    await tester.pumpAndSettle();
+    expect(store.data.visibleBooks.single.id, id);
+    expect(
+      store.data.pages.map((page) => page.id),
+      containsAll(['one', 'two']),
+    );
+    expect(store.data.trashedBooks, isEmpty);
   });
 
   testWidgets('The notebook plus saves a blank page in the current record', (

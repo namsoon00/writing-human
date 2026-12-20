@@ -11,7 +11,8 @@
 - 구텐베르크 37106의 13장을 한국어판 93문단과 대조해 90문단을 교정했다. 앱 영어판 93문단은 구텐베르크 514와 영문자·숫자 순서가 일치했다. 다른 장과 영어판 파일을 보존했다. [원문 대조](catalog-translation-review.md#작은-아씨들-13장-공중누각)
 - ImageGen으로 숲속의 네 자매와 로리를 그려 900×600 WebP로 저장했다. 네 모서리 알파가 0이고 두 판본의 동일한 대목 뒤에 삽화를 연결했다. 교정 본문에서 필사 구절 두 개를 골랐다. [자산 검증](../output/little-women-chapter-13-20261220/source-audit.json)
 - 개정 전후 93문단 시작 위치와 장 끝을 대조했다. [책갈피 위치](../output/little-women-chapter-13-20261220/bookmark-offsets.json)
-- 변경 Dart 파일 5개의 포맷, 전체 Flutter 정적 분석과 전문·판본·필사 구절·삽화·책갈피·쇼츠 검사 51개가 통과했다.
+- 변경 Dart 파일 5개의 포맷, 전체 Flutter 정적 분석과 전문·판본·필사 구절·삽화·책갈피·쇼츠 검사 51개가 통과했다. 로컬 전체 검사는 684개 통과 이후 같은 소스의 배포 CI 전체 검사가 통과해 중복 실행을 취소했다.
+- 공개 빌드 `52629288`의 Flutter 검사 756개 통과 및 조건부 검사 1개 건너뜀, Chrome 검사 여섯 묶음, 음성 DSP 검사 6개, 웹 빌드 및 Pages 배포 성공. 공개 주소의 한국어판 `505a479849c14355`, 영어판 `55a6449159b4eb9c`, 삽화 `c8c0e4743a25516d`의 SHA-256이 검증값과 일치했다. 실제 공개 Chrome 390×844의 독립 프로필에서 합성 책갈피로 13장의 5/29쪽을 열고 숲속 이야기 본문과 삽화를 같은 화면에서 확인했다. 공개 앱 스크립트 `369622bfa7c7c2d0`. [Pages 배포](https://github.com/namsoon00/writing-human/actions/runs/50632804472) · [공개 자산 대조](../output/little-women-chapter-13-20261220/public-release.json) · [실제 읽기 화면](../output/little-women-chapter-13-20261220/public-390-chapter/02-busy-bees.png). 설치형 iOS·Android 실기기 검수와 독립 번역 감수는 남아 있다.
 
 ## 2026-12-20 · 카페 노트 조작 정리
 

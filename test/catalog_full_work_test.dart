@@ -279,6 +279,7 @@ void main() {
       final pickwick = koreanChapters[10];
       final experiments = koreanChapters[11];
       final camp = koreanChapters[12];
+      final castles = koreanChapters[13];
       final work = representativeWorldWorks.singleWhere(
         (item) => item.key == key,
       );
@@ -300,7 +301,9 @@ void main() {
       const porch = 'assets/images/little-women-chapter-eleven-porch.webp';
       const campArt = 'assets/images/little-women-chapter-twelve-camp.webp';
 
-      expect(korean.citation, contains('머리시와 1~12장을 영어 원문과 대조'));
+      const busyBees =
+          'assets/images/little-women-chapter-thirteen-busy-bees.webp';
+      expect(korean.citation, contains('머리시와 1~13장을 영어 원문과 대조'));
       expect(koreanChapters.first.paragraphs.single.split('\n'), hasLength(12));
       expect(koreanChapters, hasLength(48));
       expect(englishChapters, hasLength(47));
@@ -410,6 +413,14 @@ void main() {
       expect(camp.paragraphs[178], contains('베스는 자신을 잊었다'));
       expect(camp.paragraphs[186].split('\n'), hasLength(2));
       expect(camp.paragraphs.last, contains('진심으로 동의합니다'));
+      expect(castles.paragraphs, hasLength(93));
+      expect(englishChapters[12].paragraphs, hasLength(93));
+      expect(castles.illustrations, {5: busyBees});
+      expect(englishChapters[12].illustrations, {5: busyBees});
+      expect((await rootBundle.load(busyBees)).lengthInBytes, isPositive);
+      expect(castles.paragraphs[5], contains('자작나무 뒤로 그리움이 가득한 얼굴'));
+      expect(castles.paragraphs[51], contains('내가 죽은 뒤에도 잊히지 않을'));
+      expect(castles.paragraphs.last, endsWith('사랑하는 할아버지께는 나밖에 없으니까.”'));
       expect(
         laurence.paragraphs[70],
         contains('Quel nom a cette jeune demoiselle'),
@@ -447,6 +458,8 @@ void main() {
         ('하루를 보람 있고 즐겁게', experiments.paragraphs[80], 11),
         ('끈기 있고 용감하게', camp.paragraphs[12], 12),
         ('남을 즐겁게 하려는 마음', camp.paragraphs[178], 12),
+        ('잊히지 않을 꿈', castles.paragraphs[51], 13),
+        ('곁에 머물자', castles.paragraphs[92], 13),
       ]) {
         final excerpt = passages.singleWhere((item) => item.label == label);
         expect(
@@ -478,7 +491,7 @@ void main() {
       );
 
       final revisions = korean.textRevisions;
-      expect(revisions.currentVersion, 13);
+      expect(revisions.currentVersion, 14);
       expect(english.textRevisions.currentVersion, 1);
       for (final (chapter, earlierOffset, precedingParagraphs) in [
         (1, 3807, 34),
@@ -493,6 +506,7 @@ void main() {
         (10, 7518, 89),
         (11, 11078, 67),
         (12, 21031, 178),
+        (13, 5609, 51),
       ]) {
         final revisedOffset =
             koreanChapters[chapter].paragraphs
@@ -517,7 +531,7 @@ void main() {
           expect(await bookmarks.load(oldKey), saved);
         }
       }
-      expect(revisions.migrateOffset(400, chapter: 13, from: 12), 400);
+      expect(revisions.migrateOffset(400, chapter: 14, from: 13), 400);
     },
   );
 

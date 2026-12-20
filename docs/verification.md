@@ -10,6 +10,9 @@
 
 ## 2026-12-20 · 문제집 사진의 문항별 문제·공식 해설·내 풀이
 
+- 최종 소스 `aceb4a8d`의 로컬 전체 Flutter 검사는 755건 통과·1건 건너뜀을 확인했다. [최종 전체 검사](../output/exercise-photo-parts-20261220/final-all-test.log) · [SQLite·이전 스키마 재검수](../output/exercise-photo-parts-20261220/sqlite.log). GitHub에서도 Flutter 755건 통과·1건 건너뜀, 내레이션 6건 및 독립 Chrome 6개 작업 통과, Pages 배포 성공을 확인했다. 공개 커밋과 `flutter_bootstrap.js` 버전 `6200cbedda8f4256`, 본문 번들 `bd1bf1b8657baf58`의 SHA-256을 대조했다. [배포](https://github.com/namsoon00/writing-human/actions/runs/50613110052)
+- 공개 Chrome 390×844에서 실제 Tesseract로 같은 시험 문제집 이미지를 읽었다. 두 문항의 일곱 줄에 대한 분류, 필사 저장, 원본 사진 ID와 문항별 범위의 재실행 복원, 저장 원문의 문항별 보기를 검사했다. 실제 OCR 글자의 일부 오류는 위와 같고 런타임 오류는 없었다. 먼저 저장이 확인된 실행의 재실행에서 접근성 화면 로딩이 지연되어 다시 실행했고, 브라우저 기본 캐시를 사용한 마지막 실행은 저장 데이터와 화면 모두 일치했다. [공개 결과](../output/exercise-photo-parts-20261220/public-verified/browser-result.json) · [문항별 읽기](../output/exercise-photo-parts-20261220/public-verified/07-open-original.png)
+
 - 로컬 Chrome에서 실제 Tesseract로 인쇄체와 파란 손글씨체가 들어간 시험 이미지를 읽으니 빠른 인식 자체는 일곱 줄을 반환했지만 넓은 여백 때문에 두 문항의 첫 줄만 연결되었다. 같은 단의 인접 글줄 간격을 기준으로 연결을 유지하고 손글씨가 아래로 이어지는 경우를 보강했다. 정적 분석과 회귀 검사 3건이 통과했고 동일한 시험 이미지의 실제 OCR을 다시 실행해 첫 문항 (문제 2줄·내 풀이 1줄·공식 해설 2줄), 두 번째 문항 (문제만 2줄)의 저장, 새 쪽 원문 사본 및 재실행 후 문항별 읽기를 확인했다. OCR에는 `x`와 `×`, `뺍니다`와 `삐다` 같은 오인식이 남았다. [보강 전](../output/exercise-photo-parts-20261220/local-real-ocr/browser-result.json) · [보강 후](../output/exercise-photo-parts-20261220/local-real-ocr-final/browser-result.json)
 
 - 합성 사진의 알려진 OCR 좌표와 글줄 색·명암을 사용했다. 첫 문항의 문제·손글씨 풀이·인쇄 해설을 연결하고 다음 문항은 문제만 저장했다. 해설이 없는 문제, 분리된 번호의 해설, 종류 및 문항 선택, 수정, 원본 사진과 선택한 글의 저장을 검사했다.

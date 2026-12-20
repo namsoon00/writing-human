@@ -29,6 +29,13 @@ final representativeKoreanWorks = List<WikisourceWork>.unmodifiable([
     WikisourceWork.reviewed[id]!,
 ]);
 
+// The illustrated recommendations retain their curated set. All newly
+// collected poems are available in the searchable works shelf.
+final koreanCatalogWorks = List<WikisourceWork>.unmodifiable([
+  ...representativeKoreanWorks,
+  ...WikisourceWork.expandedPoems.values,
+]);
+
 class _KoreanScene {
   const _KoreanScene(this.label, this.description, this.start, {this.end});
   final String label, description, start;

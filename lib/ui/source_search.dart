@@ -1664,7 +1664,7 @@ class _SourceSearchState extends State<_SourceSearch>
 
     final koreanWorks = <WikisourceWork>[
       if (genre != _ShelfGenre.world)
-        for (final work in representativeKoreanWorks)
+        for (final work in koreanCatalogWorks)
           if (genre == null ||
               (genre == _ShelfGenre.poem ? !work.prose : work.prose))
             work,
@@ -1967,7 +1967,7 @@ class _SourceSearchState extends State<_SourceSearch>
                     artwork: sourceBookArtwork(
                       koreanShelfSourceKey(work.pageId),
                     ),
-                    coverIndex: representativeKoreanWorks.indexOf(work),
+                    coverIndex: koreanCatalogWorks.indexOf(work),
                     onTap: _importing ? null : () => _selectCatalogWork(work),
                   ),
                   _ => throw StateError('Unknown catalog work'),
@@ -2054,7 +2054,7 @@ class _SourceSearchState extends State<_SourceSearch>
     _catalogFocus.unfocus();
     clearShelfDrag();
     final entries = _bookshelfOrder([
-      ...representativeKoreanWorks,
+      ...koreanCatalogWorks,
       ...representativeWorldWorks,
     ], savedOrder: controller.library.worksShelfOrder);
     await showCatalogShelfOrganizer(
@@ -2076,7 +2076,7 @@ class _SourceSearchState extends State<_SourceSearch>
     final controller = widget.shelfLibrary!;
     final previous = controller.library.worksShelfOrder;
     final order = _bookshelfOrder([
-      ...representativeKoreanWorks,
+      ...koreanCatalogWorks,
       ...representativeWorldWorks,
     ], savedOrder: previous).map((entry) => _orderEntry(entry).key).toList();
     final from = order.indexOf(id);

@@ -9,6 +9,7 @@ import 'source_intake.dart';
 part 'wikisource_catalog.dart';
 part 'wikisource_catalog_info.dart';
 part 'bundled_korean_poems.dart';
+part 'korean_poem_expansion.dart';
 
 enum WikisourceGenre {
   poem('시'),
@@ -129,7 +130,10 @@ class WikisourceWork {
     3045: WikisourceWork(3045, 381039, '나의 침실로', '이상화'),
     ..._additionalWorks,
     ..._newBundledPoems,
+    ...expandedPoems,
   };
+
+  static const expandedPoems = _expandedKoreanPoems;
 
   final int pageId, revisionId;
   final String title, author;

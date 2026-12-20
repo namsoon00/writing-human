@@ -9,12 +9,33 @@ RegisteredOriginal originalSnapshot(
   bool useLegacyRange = false,
 }) {
   final range = useLegacyRange ? original.writingRange : null;
+  final start = range?.start ?? 0;
+  final end = range?.end ?? original.text.length;
+  final text = original.text.substring(start, end);
+  final parts = <OriginalExercisePart>[];
+  for (final part in original.exerciseParts) {
+    if (part.range.start >= end || part.range.end <= start) continue;
+    final range = PencilMark(
+      (part.range.start - start).clamp(0, text.length),
+      (part.range.end - start).clamp(0, text.length),
+    );
+    if (validOriginalRange(text, range)) parts.add(part.withRange(range));
+  }
   return RegisteredOriginal(
     original.id,
-    original.text.substring(range?.start ?? 0, range?.end),
+    text,
     citation: original.citation,
     photoId: original.photoId,
     photoGuide: original.photoGuide,
+    exerciseParts: parts,
+    isFullPage: parts.isNotEmpty,
+    photoLines: parts.isEmpty
+        ? const []
+        : photoLinesWithin(
+            original.photoLines,
+            start,
+            end - start,
+          ).where((line) => validOriginalRange(text, line.range)).toList(),
     photoRegion: original.photoGuide
         ? original.photoRegion
         : originalPhotoPreviewRegion(original, useWritingRange: useLegacyRange),

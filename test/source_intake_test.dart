@@ -428,6 +428,48 @@ SourceScan _mixedPhoto({bool exercise = false}) {
   );
 }
 
+SourceScan _threePartExercise() {
+  const texts = [
+    '3. 다음 식의 값을 구하세요.',
+    '2x + 3 = 11',
+    '2x = 8',
+    '해설: 양변에서 3을 뺍니다.',
+    'x = 4',
+    '4. 다음 식을 계산하세요.',
+    '6 + 2',
+  ];
+  final photo = image.Image(width: 260, height: 450);
+  image.fill(photo, color: image.ColorRgb8(250, 246, 238));
+  final lines = <ScanLine>[];
+  for (final (index, text) in texts.indexed) {
+    final y = 22 + index * 60;
+    final color = index == 2
+        ? image.ColorRgb8(24, 45, 145)
+        : image.ColorRgb8(20, 20, 20);
+    for (var x = 26; x < 230; x += 12) {
+      image.fillRect(
+        photo,
+        x1: x,
+        y1: y + 2,
+        x2: x + 6,
+        y2: y + 20,
+        color: color,
+      );
+    }
+    lines.add(
+      ScanLine(text, bounds: Rect.fromLTRB(.1, y / 450, .9, (y + 24) / 450)),
+    );
+  }
+  return SourceScan(
+    image.encodePng(photo, level: 9),
+    [
+      for (final line in lines) ScanParagraph([line]),
+    ],
+    width: 260,
+    height: 450,
+  );
+}
+
 void main() {
   test(
     'Photo content analysis proposes disjoint ink rows and workbook sections',
@@ -449,6 +491,15 @@ void main() {
       expect(exercise.hasExercise, isTrue);
       expect(exercise.rowsFor(PhotoContentFilter.problem), {0, 1});
       expect(exercise.rowsFor(PhotoContentFilter.solution), {2, 3});
+      expect(exercise.rowsFor(PhotoContentFilter.personalSolution), {2, 3});
+      expect(exercise.rowsFor(PhotoContentFilter.explanation), isEmpty);
+      expect(exercise.questions, [1, 1, 1, 1]);
+      final problemOnly = analyzePhotoContent(
+        selectPhotoContent(_mixedPhoto(exercise: true), {0, 1}),
+      );
+      expect(problemOnly.hasExercise, isTrue);
+      expect(problemOnly.rowsFor(PhotoContentFilter.problem), {0, 1});
+      expect(problemOnly.rowsFor(PhotoContentFilter.solution), isEmpty);
       final typeset = analyzePhotoContent(
         SourceScan.fromText(note.photo, [
           '문제 1. 다음 문장을 완성하세요.\n빈칸에 알맞은 말을 쓰세요.',
@@ -459,6 +510,27 @@ void main() {
       );
       expect(typeset.rowsFor(PhotoContentFilter.problem), {0, 1, 4});
       expect(typeset.rowsFor(PhotoContentFilter.solution), {2, 3, 5});
+      expect(typeset.rowsFor(PhotoContentFilter.explanation, question: 1), {
+        2,
+        3,
+      });
+      expect(typeset.rowsFor(PhotoContentFilter.explanation, question: 2), {5});
+      expect(typeset.questions, [1, 1, 1, 1, 2, 2]);
+      final separated = analyzePhotoContent(
+        SourceScan.fromText(note.photo, [
+          '문제 3. 값을 구하세요.',
+          '문제 4. 식을 계산하세요.',
+          '3. 해설: 먼저 정리합니다.',
+          '해설: 4번 다음과 같이 계산합니다.',
+        ]),
+      );
+      expect(separated.questions, [1, 2, 1, 2]);
+      expect(separated.rowsFor(PhotoContentFilter.explanation, question: 1), {
+        2,
+      });
+      expect(separated.rowsFor(PhotoContentFilter.explanation, question: 2), {
+        3,
+      });
     },
   );
 
@@ -731,6 +803,125 @@ void main() {
     },
   );
 
+  testWidgets('Workbook saves optional linked parts and reopens their groups', (
+    tester,
+  ) async {
+    await preparePhotoStorage(tester);
+    final scan = _threePartExercise();
+    final analysis = analyzePhotoContent(scan);
+    expect(analysis.questionLabels, {1: '3번', 2: '4번'});
+    expect(analysis.rowsFor(PhotoContentFilter.problem), {0, 1, 5, 6});
+    expect(analysis.rowsFor(PhotoContentFilter.personalSolution), {2});
+    expect(analysis.rowsFor(PhotoContentFilter.explanation), {3, 4});
+    final intake = FakeIntake(photo: SourcePhoto('three-parts.png', scan.photo))
+      ..positioned = scan;
+    final store = MemoryStore();
+    await open(tester, store, intake);
+    tester.view.physicalSize = const Size(390, 844);
+    await openRegistration(tester);
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const ValueKey('source-camera-direct')));
+      for (
+        var i = 0;
+        i < 100 && find.byType(PhotoContentReview).evaluate().isEmpty;
+        i++
+      ) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+    });
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('photo-filter-explanation')));
+    await tester.pumpAndSettle();
+    expect(photoDraft(tester), contains('해설: 양변에서 3을 뺍니다.'));
+    expect(photoDraft(tester), isNot(contains('2x = 8')));
+    await tester.tap(
+      find.byKey(const ValueKey('photo-filter-personalSolution')),
+    );
+    await tester.pumpAndSettle();
+    expect(photoDraft(tester), '2x = 8');
+    await tester.tap(find.byKey(const ValueKey('photo-filter-all')));
+    await tester.pumpAndSettle();
+    final questionPicker = find.byKey(
+      const ValueKey('photo-exercise-question'),
+    );
+    await tester.tap(questionPicker);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('4번').last);
+    await tester.pumpAndSettle();
+    expect(photoDraft(tester), contains('4. 다음 식을 계산하세요.'));
+    expect(photoDraft(tester), isNot(contains('3. 다음 식')));
+    await tester.tap(questionPicker);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('전체 문항').last);
+    await tester.pumpAndSettle();
+    await saveWithPhoto(tester);
+    await settleSourceSheets(tester);
+    final original = store.data.activeRecord!.originals.single;
+    expect(original.exerciseParts, hasLength(7));
+    final groups = {for (final part in original.exerciseParts) part.question};
+    expect(groups, {1, 2});
+    expect(
+      original.exerciseParts
+          .where((part) => part.question == 2)
+          .map((part) => part.kind)
+          .toSet(),
+      {ExercisePartKind.problem},
+    );
+    expect(
+      original.exerciseParts
+          .where((part) => part.question == 1)
+          .map((part) => part.kind)
+          .toSet(),
+      ExercisePartKind.values.toSet(),
+    );
+    final saved = RegisteredOriginal.fromJson(
+      jsonDecode(jsonEncode(original.toJson())) as Json,
+    );
+    expect(RegisteredOriginal.validList([saved]), isTrue);
+    expect(
+      saved.exerciseParts.map((part) => part.toJson()).toList(),
+      original.exerciseParts.map((part) => part.toJson()).toList(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SourceReading(
+            originals: [saved],
+            initialOriginalId: saved.id,
+            transcribeLabel: '필사하기',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('문항별 보기'), findsOneWidget);
+    expect(find.text('3번'), findsOneWidget);
+    expect(find.text('공식 해설'), findsOneWidget);
+    expect(find.text('내 풀이'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('original-exercise-whole')));
+    await tester.pumpAndSettle();
+    expect(readingText, findsOneWidget);
+    await tester.pumpWidget(
+      MaterialApp(
+        key: const ValueKey('exercise-matched-original'),
+        home: Scaffold(
+          body: SourceReading(
+            originals: [saved],
+            initialOriginalId: saved.id,
+            match: OriginalMatch(saved, 0, 1),
+            transcribeLabel: '필사하기',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(readingText, findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('original-exercise-grouped')));
+    await tester.pumpAndSettle();
+    expect(find.text('공식 해설'), findsOneWidget);
+  });
+
   testWidgets(
     'Workbook filters display and transcribe only the chosen problem',
     (tester) async {
@@ -754,7 +945,9 @@ void main() {
         }
       });
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('photo-filter-solution')));
+      await tester.tap(
+        find.byKey(const ValueKey('photo-filter-personalSolution')),
+      );
       await tester.pumpAndSettle();
       expect(photoDraft(tester), '2x = 8\n\nx = 4');
       await tester.tap(find.byKey(const ValueKey('photo-filter-problem')));
@@ -780,9 +973,24 @@ void main() {
         page.passages.single.original!.text,
         '3. 다음 식의 값을 구하세요.\n\n2x + 3 = 12',
       );
+      final saved = store.data.activeRecord!.originals.single;
+      expect(saved.photoLines, hasLength(2));
+      expect(saved.exerciseParts.map((part) => part.kind), [
+        ExercisePartKind.problem,
+        ExercisePartKind.problem,
+      ]);
+      expect(saved.exerciseParts.map((part) => part.question).toSet(), {1});
+      final snapshot = page.passages.single.original!;
       expect(
-        store.data.activeRecord!.originals.single.photoLines,
-        hasLength(2),
+        snapshot.exerciseParts.map((part) => part.toJson()).toList(),
+        saved.exerciseParts.map((part) => part.toJson()).toList(),
+      );
+      final decoded = RegisteredOriginal.fromJson(
+        jsonDecode(jsonEncode(saved.toJson())) as Json,
+      );
+      expect(
+        decoded.exerciseParts.map((part) => part.toJson()).toList(),
+        saved.exerciseParts.map((part) => part.toJson()).toList(),
       );
       if (previous != null && previous.isNotEmpty) {
         expect(store.data.pages.any((p) => p.text == previous), isTrue);

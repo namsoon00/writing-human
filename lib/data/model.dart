@@ -46,6 +46,7 @@ class RegisteredOriginal {
     this.isFullPage = false,
     this.writingRange,
     this.photoLines = const [],
+    this.exerciseParts = const [],
   });
 
   final String id, text, citation;
@@ -73,6 +74,7 @@ class RegisteredOriginal {
   final bool isFullPage;
   final PencilMark? writingRange;
   final List<OriginalPhotoLine> photoLines;
+  final List<OriginalExercisePart> exerciseParts;
 
   RegisteredOriginal withDetails({
     required OriginalReflection? reflection,
@@ -83,6 +85,7 @@ class RegisteredOriginal {
     List<double>? photoRegion,
     bool clearPhotoRegion = false,
     List<OriginalPhotoLine>? photoLines,
+    List<OriginalExercisePart>? exerciseParts,
     int? registeredAt,
   }) => RegisteredOriginal(
     id,
@@ -96,6 +99,7 @@ class RegisteredOriginal {
     isFullPage: isFullPage ?? this.isFullPage,
     writingRange: writingRange,
     photoLines: photoLines ?? this.photoLines,
+    exerciseParts: exerciseParts ?? this.exerciseParts,
   );
 
   RegisteredOriginal withReflection(OriginalReflection? value) =>
@@ -126,6 +130,14 @@ class RegisteredOriginal {
       writingRange: range != null && validOriginalRange(text, range)
           ? range
           : null,
+      exerciseParts: change == null
+          ? exerciseParts
+          : [
+              for (final part in exerciseParts)
+                if (change.partRange(part.range) case final range?
+                    when validOriginalRange(text, range))
+                  part.withRange(range),
+            ],
       photoLines: change == null
           ? photoLines
           : [
@@ -156,6 +168,8 @@ class RegisteredOriginal {
     if (writingRange != null) 'writingRange': writingRange!.toJson(),
     if (photoLines.isNotEmpty)
       'photoLines': photoLines.map((line) => line.toJson()).toList(),
+    if (exerciseParts.isNotEmpty)
+      'exerciseParts': exerciseParts.map((part) => part.toJson()).toList(),
   };
 
   factory RegisteredOriginal.fromJson(Json j) => RegisteredOriginal(
@@ -178,6 +192,10 @@ class RegisteredOriginal {
     photoLines: [
       for (final line in (j['photoLines'] as List?) ?? const [])
         OriginalPhotoLine.fromJson(line as List),
+    ],
+    exerciseParts: [
+      for (final part in (j['exerciseParts'] as List?) ?? const [])
+        OriginalExercisePart.fromJson(part as Json),
     ],
   );
 
@@ -213,6 +231,13 @@ class RegisteredOriginal {
                       value.text,
                       value.photoLines,
                     ))) &&
+            (value.exerciseParts.isEmpty ||
+                (value.isFullPage &&
+                    value.photoId != null &&
+                    OriginalExercisePart.validList(
+                      value.text,
+                      value.exerciseParts,
+                    ))) &&
             (value.reflection?.isValidFor(value.text) ?? true),
       );
 }
@@ -236,6 +261,57 @@ bool validOriginalRange(String text, PencilMark range) {
       atCharacterBoundary(range.start) &&
       atCharacterBoundary(range.end) &&
       text.substring(range.start, range.end).trim().isNotEmpty;
+}
+
+enum ExercisePartKind { problem, explanation, personalSolution }
+
+/// A classified passage on a photographed page. A question may have any
+/// combination of these parts. The range uses the saved original's text.
+class OriginalExercisePart {
+  const OriginalExercisePart(this.question, this.label, this.kind, this.range);
+
+  final int question;
+  final String label;
+  final ExercisePartKind kind;
+  final PencilMark range;
+
+  OriginalExercisePart withRange(PencilMark value) =>
+      OriginalExercisePart(question, label, kind, value);
+
+  Json toJson() => {
+    'question': question,
+    'label': label,
+    'kind': kind.name,
+    'range': range.toJson(),
+  };
+
+  factory OriginalExercisePart.fromJson(Json json) => OriginalExercisePart(
+    json['question'] as int,
+    json['label'] as String,
+    ExercisePartKind.values.byName(json['kind'] as String),
+    PencilMark.fromJson(json['range'] as Json),
+  );
+
+  static bool validList(String text, List<OriginalExercisePart> parts) {
+    if (parts.length > OriginalPhotoLine.limit) return false;
+    var end = 0;
+    final labels = <int, String>{};
+    for (final part in parts) {
+      if (part.question < 1 ||
+          part.question > 100000 ||
+          part.label.trim().isEmpty ||
+          part.label.length > 40 ||
+          (labels[part.question] != null &&
+              labels[part.question] != part.label) ||
+          part.range.start < end ||
+          !validOriginalRange(text, part.range)) {
+        return false;
+      }
+      labels[part.question] = part.label;
+      end = part.range.end;
+    }
+    return true;
+  }
 }
 
 /// Text offsets and the rectangle of a line in the oriented original photo.
@@ -525,6 +601,12 @@ class PencilMark {
     return _TextChange.between(before, after).updatedRange(this);
   }
 
+  /// Retain an exercise section only when a correction is unambiguous.
+  PencilMark? afterSectionCorrection(String before, String after) =>
+      before == after
+      ? this
+      : _TextChange.between(before, after).partRange(this);
+
   /// Preserve unaffected characters; freshly replaced text is left unmarked.
   static List<PencilMark> afterEdit(
     String before,
@@ -590,6 +672,16 @@ class _TextChange {
       return PencilMark(range.start + delta, range.end + delta);
     }
     return null;
+  }
+
+  // Preserve a category when the correction is contained in that part. A
+  // replacement crossing categories cannot reliably inherit either label.
+  PencilMark? partRange(PencilMark range) {
+    if ((start < oldEnd && range.start <= start && oldEnd <= range.end) ||
+        (range.start < start && oldEnd < range.end)) {
+      return updatedRange(range);
+    }
+    return unchangedRange(range);
   }
 
   PencilMark updatedRange(PencilMark range) {

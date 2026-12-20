@@ -6,34 +6,56 @@ import 'source_scan.dart';
 
 enum PhotoTextKind { printed, handwriting, uncertain }
 
-enum PhotoTextRole { problem, solution, uncertain }
+// The printed explanation and the learner’s solution are separate roles.
+enum PhotoTextRole { problem, solution, personalSolution, uncertain }
 
-enum PhotoContentFilter { all, printed, handwriting, problem, solution }
+enum PhotoContentFilter {
+  all,
+  printed,
+  handwriting,
+  problem,
+  solution,
+  explanation,
+  personalSolution,
+}
 
 /// Suggestions made from the actual OCR rows and their image pixels. The
 /// original scan remains available, including rows that cannot be classified.
 class PhotoContentAnalysis {
-  const PhotoContentAnalysis(this.kinds, this.roles);
+  const PhotoContentAnalysis(
+    this.kinds,
+    this.roles,
+    this.questions,
+    this.questionLabels,
+  );
 
   final List<PhotoTextKind> kinds;
   final List<PhotoTextRole> roles;
+  final List<int?> questions;
+  final Map<int, String> questionLabels;
 
   bool get hasMixedText =>
       kinds.contains(PhotoTextKind.printed) &&
       kinds.contains(PhotoTextKind.handwriting);
-  bool get hasExercise =>
-      roles.contains(PhotoTextRole.problem) &&
-      roles.contains(PhotoTextRole.solution);
+  bool get hasExercise => roles.contains(PhotoTextRole.problem);
 
-  Set<int> rowsFor(PhotoContentFilter filter) => {
+  Set<int> rowsFor(PhotoContentFilter filter, {int? question}) => {
     for (var i = 0; i < kinds.length; i++)
-      if (switch (filter) {
-        PhotoContentFilter.all => true,
-        PhotoContentFilter.printed => kinds[i] == PhotoTextKind.printed,
-        PhotoContentFilter.handwriting => kinds[i] == PhotoTextKind.handwriting,
-        PhotoContentFilter.problem => roles[i] == PhotoTextRole.problem,
-        PhotoContentFilter.solution => roles[i] == PhotoTextRole.solution,
-      })
+      if ((question == null || questions[i] == question) &&
+          (switch (filter) {
+            PhotoContentFilter.all => true,
+            PhotoContentFilter.printed => kinds[i] == PhotoTextKind.printed,
+            PhotoContentFilter.handwriting =>
+              kinds[i] == PhotoTextKind.handwriting,
+            PhotoContentFilter.problem => roles[i] == PhotoTextRole.problem,
+            PhotoContentFilter.solution =>
+              roles[i] == PhotoTextRole.solution ||
+                  roles[i] == PhotoTextRole.personalSolution,
+            PhotoContentFilter.explanation =>
+              roles[i] == PhotoTextRole.solution,
+            PhotoContentFilter.personalSolution =>
+              roles[i] == PhotoTextRole.personalSolution,
+          }))
         i,
   };
 }
@@ -71,6 +93,15 @@ SourceScan selectPhotoContent(SourceScan scan, Set<int> selected) {
 
 final _exerciseStart = RegExp(
   r'^\s*(?:문제\s*\d*\s*[:.)]?|(?:\d{1,3}|[①-⑳])[.)번]?\s+[가-힣(])',
+);
+final _questionNumber = RegExp(r'^\s*(?:문제\s*)?(\d{1,3}|[①-⑳])');
+final _numberedExplanation = RegExp(
+  r'^\s*(?:문제\s*)?(\d{1,3}|[①-⑳])\s*[.)번:]?\s*(?:풀이|해설|정답|해답|답안)(?:\s|[:.)]|$)',
+);
+final _explicitQuestion = RegExp(r'^\s*(?:문제\s*\d*|\d{1,3}[.)번]\s+)');
+final _standaloneQuestion = RegExp(r'^\s*(?:다음|아래|위의|주어진|물음에)');
+final _explanationNumberAfter = RegExp(
+  r'^\s*(?:풀이|해설|정답|해답|답안)\s*[:.)]?\s*(?:문제\s*)?(\d{1,3}|[①-⑳])\s*(?:번|[.)]\s)',
 );
 final _instruction = RegExp(
   r'구하|계산하|풀어|고르|고르시오|쓰시오|설명하|나타내|맞는|옳은|물음|답하|시오[.!?]?$|\?$',
@@ -132,39 +163,65 @@ PhotoContentAnalysis analyzePhotoContent(SourceScan scan) {
   }
 
   final roles = List.filled(rows.length, PhotoTextRole.uncertain);
+  final questions = List<int?>.filled(rows.length, null);
+  final labels = <int, String>{};
   var role = PhotoTextRole.uncertain;
+  int? currentQuestion;
   ScanLine? previous;
   for (final (i, row) in rows.indexed) {
     final text = row.text.trim();
+    final handwritten = kinds[i] == PhotoTextKind.handwriting;
     final numbered = _exerciseStart.hasMatch(text);
     final question =
-        numbered && (_instruction.hasMatch(text) || text.startsWith('문제'));
-    if (question ||
-        (role != PhotoTextRole.uncertain &&
-            numbered &&
-            kinds[i] != PhotoTextKind.handwriting)) {
-      role = PhotoTextRole.problem;
+        (numbered && (_instruction.hasMatch(text) || text.startsWith('문제'))) ||
+        (currentQuestion == null &&
+            _standaloneQuestion.hasMatch(text) &&
+            _instruction.hasMatch(text));
+    final numberedExplanation =
+        _numberedExplanation.firstMatch(text) ??
+        _explanationNumberAfter.firstMatch(text);
+    if (numberedExplanation != null) {
+      final number = numberedExplanation.group(1)!;
+      final matches = labels.entries.where(
+        (entry) => entry.value == '$number번',
+      );
+      currentQuestion = matches.length == 1 ? matches.single.key : null;
+      role = handwritten
+          ? PhotoTextRole.personalSolution
+          : PhotoTextRole.solution;
     } else if (_solutionStart.hasMatch(text)) {
-      role = PhotoTextRole.solution;
-    } else if (role == PhotoTextRole.problem &&
-        kinds[i] == PhotoTextKind.handwriting) {
-      role = PhotoTextRole.solution;
-    } else if (role != PhotoTextRole.uncertain &&
+      role = handwritten
+          ? PhotoTextRole.personalSolution
+          : PhotoTextRole.solution;
+    } else if (!handwritten &&
+        (question ||
+            (currentQuestion != null && _explicitQuestion.hasMatch(text)))) {
+      currentQuestion = labels.length + 1;
+      final number = _questionNumber.firstMatch(text)?.group(1);
+      labels[currentQuestion] = number == null
+          ? '문항 $currentQuestion'
+          : '$number번';
+      role = PhotoTextRole.problem;
+    } else if (currentQuestion != null &&
         previous?.bounds != null &&
         row.bounds != null) {
       final before = previous!.bounds!;
       final current = row.bounds!;
-      // Leave a disconnected footer, heading or column outside the exercise.
+      // A disconnected footer or column should not inherit a question.
       if (current.top - before.bottom >
               math.max(current.height, before.height) * 4 ||
           current.bottom < before.top) {
         role = PhotoTextRole.uncertain;
+        currentQuestion = null;
       }
     }
-    roles[i] = role;
+    roles[i] = handwritten && currentQuestion != null
+        ? PhotoTextRole.personalSolution
+        : role;
+    questions[i] = currentQuestion;
     previous = row;
   }
-  return PhotoContentAnalysis(kinds, roles);
+  return PhotoContentAnalysis(kinds, roles, questions, labels);
 }
 
 double _median(Iterable<double> values) {

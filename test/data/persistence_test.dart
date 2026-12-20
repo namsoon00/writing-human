@@ -622,6 +622,20 @@ void main() {
           OriginalPhotoLine(PencilMark(0, 3), 0, 0, 100, 100),
           OriginalPhotoLine(PencilMark(4, 9), 0, 200, 100, 300),
         ],
+        exerciseParts: const [
+          OriginalExercisePart(
+            1,
+            '1번',
+            ExercisePartKind.problem,
+            PencilMark(0, 3),
+          ),
+          OriginalExercisePart(
+            1,
+            '1번',
+            ExercisePartKind.personalSolution,
+            PencilMark(4, 9),
+          ),
+        ],
       );
       final before = Library(
         books: [
@@ -687,6 +701,12 @@ void main() {
         expect(saved.reflection?.mark?.start, 7);
         expect(saved.writingRange?.toJson(), {'start': 7, 'end': 12});
         expect(saved.photoLines.map((line) => line.range.start), [3, 7]);
+        expect(saved.exerciseParts.map((part) => part.range.start), [3, 7]);
+        expect(saved.exerciseParts.map((part) => part.kind), [
+          ExercisePartKind.problem,
+          ExercisePartKind.personalSolution,
+        ]);
+        expect(saved.exerciseParts.map((part) => part.question), [1, 1]);
         expect(library.activePage!.guidedOriginalId, 'source');
         expect(library.activePage!.text, '필사 그대로');
       }

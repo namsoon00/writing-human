@@ -33,6 +33,7 @@ typedef SourceImportResult = ({
   String text,
   bool isFullPage,
   List<OriginalPhotoLine> photoLines,
+  List<OriginalExercisePart> exerciseParts,
   String? photoId,
   List<double>? photoRegion,
   String citation,
@@ -126,6 +127,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
   ({SourceScan scan, PhotoContentAnalysis analysis})? _recognizedContent;
   PhotoContentFilter? _contentFilter;
   bool _exerciseContent = false;
+  int? _exerciseQuestion;
   Set<int> _contentRows = {};
   bool get _contentReview => _contentFilter != null;
 
@@ -440,6 +442,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
         bookId: _bookId,
         isFullPage: false,
         photoLines: const [],
+        exerciseParts: const [],
         photoId: null,
         photoGuide: false,
         photoRegion: null,
@@ -794,6 +797,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     _contentFilter = null;
     _contentRows = {};
     _exerciseContent = false;
+    _exerciseQuestion = null;
     if (editor == null) return;
     _wholeEditor = null;
     _correctingPhoto = false;
@@ -1203,6 +1207,56 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     );
   }
 
+  List<OriginalExercisePart> _exerciseParts(
+    String fullText,
+    int start,
+    String text,
+  ) {
+    final content = _contentAnalysis;
+    final scan = _scan;
+    if (content == null || scan == null || !content.hasExercise) {
+      return const [];
+    }
+    final indexes = {
+      for (final (i, row) in photoContentRows(scan).indexed) row: i,
+    };
+    final parts = <OriginalExercisePart>[];
+    for (final row in _photoLayout.rows) {
+      final index = indexes[row.line];
+      if (index == null) continue;
+      final question = content.questions[index];
+      final kind = switch (content.roles[index]) {
+        PhotoTextRole.problem => ExercisePartKind.problem,
+        PhotoTextRole.solution => ExercisePartKind.explanation,
+        PhotoTextRole.personalSolution => ExercisePartKind.personalSolution,
+        PhotoTextRole.uncertain => null,
+      };
+      if (question == null || kind == null) continue;
+      final adjusted = PencilMark(
+        row.range.start,
+        row.range.end,
+      ).afterSectionCorrection(_wholeText, fullText);
+      if (adjusted == null) continue;
+      final from = (adjusted.start - start).clamp(
+        parts.lastOrNull?.range.end ?? 0,
+        text.length,
+      );
+      final to = (adjusted.end - start).clamp(from, text.length);
+      final range = PencilMark(from, to);
+      if (!validOriginalRange(text, range)) continue;
+      parts.add(
+        OriginalExercisePart(
+          question,
+          content.questionLabels[question]!,
+          kind,
+          range,
+        ),
+      );
+      if (parts.length == OriginalPhotoLine.limit) break;
+    }
+    return parts;
+  }
+
   Future<void> _submit({
     bool startWriting = false,
     bool photoOnly = false,
@@ -1230,6 +1284,9 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     final photoLines = isExcerpt
         ? photoLinesWithin(fullLines, excerpt.start, text.length)
         : fullLines;
+    final exerciseParts = isFullPage
+        ? _exerciseParts(fullText, excerpt?.start ?? 0, text)
+        : const <OriginalExercisePart>[];
     final photoRegion =
         _contentReview && _contentRows.length != _contentAnalysis!.kinds.length
         ? photoExcerptRegion([
@@ -1275,6 +1332,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       bookId: bookId,
       isFullPage: isFullPage,
       photoLines: photoLines,
+      exerciseParts: exerciseParts,
       photoId: photoId,
       photoRegion: photo == null ? null : photoRegion,
       startWriting: startWriting,
@@ -1791,6 +1849,8 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     PhotoContentFilter.handwriting => '손글씨',
     PhotoContentFilter.problem => '문제',
     PhotoContentFilter.solution => '풀이',
+    PhotoContentFilter.explanation => '공식 해설',
+    PhotoContentFilter.personalSolution => '내 풀이',
   };
 
   Future<void> _openContentReview({required bool exercise}) async {
@@ -1801,6 +1861,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     if (!mounted || !_editable || content != _contentAnalysis) return;
     _focus.unfocus();
     _exerciseContent = exercise;
+    _exerciseQuestion = null;
     _applyContentRows(
       PhotoContentFilter.all,
       content.rowsFor(PhotoContentFilter.all),
@@ -1820,6 +1881,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     final editor = _wholeEditor!;
     setState(() {
       _contentFilter = null;
+      _exerciseQuestion = null;
       _contentRows = {};
       _selectedScan = null;
       _correctingPhoto = false;
@@ -1842,7 +1904,10 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       return;
     }
     if (!mounted || !_editable || content != _contentAnalysis) return;
-    _applyContentRows(filter, content.rowsFor(filter));
+    _applyContentRows(
+      filter,
+      content.rowsFor(filter, question: _exerciseQuestion),
+    );
   }
 
   Future<void> _toggleContentRow(int index) async {
@@ -1853,7 +1918,36 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     }
     if (!mounted || !_editable || !_contentReview) return;
     final selected = _markedContentRows;
-    if (!selected.add(index)) selected.remove(index);
+    if (!selected.add(index)) {
+      selected.remove(index);
+    } else if (_exerciseContent) {
+      final content = _contentAnalysis!;
+      final role = switch (_contentFilter) {
+        PhotoContentFilter.problem => PhotoTextRole.problem,
+        PhotoContentFilter.explanation => PhotoTextRole.solution,
+        PhotoContentFilter.personalSolution => PhotoTextRole.personalSolution,
+        _ => null,
+      };
+      final labels = {...content.questionLabels};
+      var question =
+          _exerciseQuestion ??
+          content.questions[index] ??
+          (labels.length == 1 ? labels.keys.single : null);
+      if (role == PhotoTextRole.problem && question == null && labels.isEmpty) {
+        question = 1;
+        labels[question] = '문항 1';
+      }
+      if (role != null && question != null) {
+        final roles = [...content.roles]..[index] = role;
+        final questions = [...content.questions]..[index] = question;
+        _contentAnalysis = PhotoContentAnalysis(
+          content.kinds,
+          roles,
+          questions,
+          labels,
+        );
+      }
+    }
     _applyContentRows(_contentFilter!, selected);
   }
 
@@ -1883,12 +1977,24 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     );
   }
 
+  Future<void> _filterExerciseQuestion(int? question) async {
+    final content = _contentAnalysis;
+    if (content == null || !await _confirmWholeReplacement('고른 문항을 바꿀까요?')) {
+      return;
+    }
+    if (!mounted || !_editable || content != _contentAnalysis) return;
+    _exerciseQuestion = question;
+    final filter = _contentFilter ?? PhotoContentFilter.all;
+    _applyContentRows(filter, content.rowsFor(filter, question: question));
+  }
+
   Widget _contentReviewTools() {
     final filters = [
       PhotoContentFilter.all,
       if (_exerciseContent) ...[
         PhotoContentFilter.problem,
-        PhotoContentFilter.solution,
+        PhotoContentFilter.explanation,
+        PhotoContentFilter.personalSolution,
       ] else ...[
         PhotoContentFilter.printed,
         PhotoContentFilter.handwriting,
@@ -1896,6 +2002,19 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     ];
     return PaperActionBar(
       children: [
+        if (_exerciseContent && _contentAnalysis!.questionLabels.length > 1)
+          DropdownButton<int>(
+            key: const ValueKey('photo-exercise-question'),
+            value: _exerciseQuestion ?? 0,
+            items: [
+              const DropdownMenuItem(value: 0, child: Text('전체 문항')),
+              for (final entry in _contentAnalysis!.questionLabels.entries)
+                DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+            ],
+            onChanged: !_editable
+                ? null
+                : (value) => _filterExerciseQuestion(value == 0 ? null : value),
+          ),
         for (final filter in filters)
           Semantics(
             selected: filter == _contentFilter,

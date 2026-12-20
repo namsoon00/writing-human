@@ -86,6 +86,11 @@ List<RegisteredOriginal> _mergeOriginals(
       photoLines: incoming.photoLines.isEmpty
           ? entry.photoLines
           : incoming.photoLines,
+      exerciseParts: _field(
+        oldEntry?.exerciseParts,
+        entry.exerciseParts,
+        incoming.exerciseParts,
+      ),
     );
   }
   return merged.values.toList();

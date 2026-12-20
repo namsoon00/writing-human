@@ -1102,6 +1102,9 @@ class _OriginalTextState extends State<_OriginalText> {
   final noteKey = GlobalKey();
   late OriginalScene? _scene = OriginalScene.forOriginal(widget.original);
   double? _readingOffset;
+  late bool _groupedExercise = widget.match == null && widget.mark == null;
+  double _exerciseWholeOffset = 0;
+  double _exerciseGroupedOffset = 0;
 
   @override
   void didUpdateWidget(_OriginalText oldWidget) {
@@ -1165,12 +1168,18 @@ class _OriginalTextState extends State<_OriginalText> {
     if (offset == null) return;
     // The selection cursor changes wrapping, and the reading note is hidden.
     // Anchor selection to the visible text and cancellation to the reading offset.
-    final anchor = selecting ? _readingAnchor(offset) : null;
+    final enteringFromGroup =
+        selecting &&
+        _groupedExercise &&
+        widget.original.exerciseParts.isNotEmpty;
+    final anchor = selecting && !enteringFromGroup
+        ? _readingAnchor(offset)
+        : null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || widget.selecting != selecting || !scroll.hasClients) {
         return;
       }
-      var destination = offset;
+      var destination = enteringFromGroup ? _exerciseWholeOffset : offset;
       if (anchor != null) {
         final editable = _textRenderObject<RenderEditable>(
           anchor.section.currentContext?.findRenderObject(),
@@ -1263,10 +1272,123 @@ class _OriginalTextState extends State<_OriginalText> {
     );
   }
 
+  Widget _exerciseViewSelector(bool grouped) => PaperActionBar(
+    children: [
+      for (final value in [true, false])
+        TextButton(
+          key: ValueKey(
+            value ? 'original-exercise-grouped' : 'original-exercise-whole',
+          ),
+          onPressed: () {
+            if (_groupedExercise == value) return;
+            if (scroll.hasClients) {
+              if (_groupedExercise) {
+                _exerciseGroupedOffset = scroll.offset;
+              } else {
+                _exerciseWholeOffset = scroll.offset;
+              }
+            }
+            setState(() => _groupedExercise = value);
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted || !scroll.hasClients || _groupedExercise != value) {
+                return;
+              }
+              final offset = value
+                  ? _exerciseGroupedOffset
+                  : _exerciseWholeOffset;
+              scroll.jumpTo(offset.clamp(0.0, scroll.position.maxScrollExtent));
+            });
+          },
+          child: InkMarkedLabel(
+            visible: grouped == value,
+            emphasized: grouped == value,
+            child: Text(value ? '문항별 보기' : '전체 글'),
+          ),
+        ),
+    ],
+  );
+
+  String _exerciseText(Iterable<OriginalExercisePart> parts) {
+    final text = widget.original.text;
+    final buffer = StringBuffer();
+    OriginalExercisePart? previous;
+    for (final part in parts) {
+      if (previous != null) {
+        final gap = text.substring(previous.range.end, part.range.start);
+        buffer.write(gap.trim().isEmpty ? gap : '\n');
+      }
+      buffer.write(text.substring(part.range.start, part.range.end));
+      previous = part;
+    }
+    return buffer.toString();
+  }
+
+  Widget _exerciseGroups() {
+    final original = widget.original;
+    final groups = <int, List<OriginalExercisePart>>{};
+    for (final part in original.exerciseParts) {
+      (groups[part.question] ??= []).add(part);
+    }
+    final unclassified = <String>[];
+    var end = 0;
+    for (final part in original.exerciseParts) {
+      final gap = original.text.substring(end, part.range.start).trim();
+      if (gap.isNotEmpty) unclassified.add(gap);
+      end = part.range.end;
+    }
+    final remaining = original.text.substring(end).trim();
+    if (remaining.isNotEmpty) unclassified.add(remaining);
+    final style = writingTextStyle(
+      widget.style.fontIndex,
+      size: widget.style.fontSize,
+      color: penColors[widget.style.penIndex],
+      useDevelopmentTypeface: widget.style.useDevelopmentTypeface,
+    ).copyWith(height: 1.8, letterSpacing: 0);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final group in groups.values) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 12, bottom: 8),
+            child: Text(
+              group.first.label,
+              style: const TextStyle(color: brandInk, fontSize: 16),
+            ),
+          ),
+          for (final kind in ExercisePartKind.values)
+            if (group.any((part) => part.kind == kind)) ...[
+              Text(switch (kind) {
+                ExercisePartKind.problem => '문제',
+                ExercisePartKind.explanation => '공식 해설',
+                ExercisePartKind.personalSolution => '내 풀이',
+              }, style: const TextStyle(color: muted, fontSize: 14)),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  _exerciseText(group.where((part) => part.kind == kind)),
+                  style: style,
+                ),
+              ),
+            ],
+          const Divider(height: 16),
+        ],
+        if (unclassified.isNotEmpty) ...[
+          const Text('그 밖의 글', style: TextStyle(color: muted, fontSize: 14)),
+          Text(unclassified.join('\n\n'), style: style),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = widget.original.text;
     if (text.trim().isEmpty) return const Center(child: Text('출처를 남긴 기록입니다.'));
+    final canGroup =
+        widget.original.exerciseParts.isNotEmpty &&
+        !widget.editing &&
+        !widget.selecting;
+    final grouped = canGroup && _groupedExercise;
     final mark = widget.mark;
     final noteStart =
         (mark ?? widget.original.reflection?.mark)?.end ??
@@ -1285,7 +1407,7 @@ class _OriginalTextState extends State<_OriginalText> {
         final focus = widget.editing
             ? null
             : widget.match?.start ?? mark?.start;
-        if (!positioned && focus != null) {
+        if (!positioned && focus != null && !grouped) {
           positioned = true;
           final inAfter = focus >= split;
           final painter = TextPainter(
@@ -1319,17 +1441,20 @@ class _OriginalTextState extends State<_OriginalText> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              KeyedSubtree(
-                key: beforeNote,
-                child: _body(
-                  before,
-                  from,
-                  key: const ValueKey('source-reading-text'),
+              if (canGroup) _exerciseViewSelector(grouped),
+              if (grouped) _exerciseGroups(),
+              if (!grouped)
+                KeyedSubtree(
+                  key: beforeNote,
+                  child: _body(
+                    before,
+                    from,
+                    key: const ValueKey('source-reading-text'),
+                  ),
                 ),
-              ),
               if (widget.note case final note?)
                 KeyedSubtree(key: noteKey, child: note),
-              if (split < text.length)
+              if (!grouped && split < text.length)
                 Padding(
                   key: afterNote,
                   padding: const EdgeInsets.only(top: 10),

@@ -1885,6 +1885,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       photoGuide: source?.photoGuide ?? false,
       photoRegion: source?.photoRegion,
       photoLines: source?.photoLines ?? const [],
+      exerciseParts: source?.exerciseParts ?? const [],
       isFullPage: source?.isFullPage ?? false,
       registeredAt: now.millisecondsSinceEpoch,
     );
@@ -2377,6 +2378,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             photoGuide: result.photoGuide,
             isFullPage: result.isFullPage,
             photoLines: result.photoLines,
+            exerciseParts: result.exerciseParts,
           );
 
       final result = await _reviewOriginal(
@@ -2516,6 +2518,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             photoGuide: result.photoGuide,
             isFullPage: result.isFullPage,
             photoLines: result.photoLines,
+            exerciseParts: result.exerciseParts,
           );
       try {
         result = await _reviewOriginal(
@@ -2635,6 +2638,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             extraction: (
               isFullPage: result.isFullPage,
               photoLines: result.photoLines,
+              exerciseParts: result.exerciseParts,
               photoRegion: result.photoRegion,
             ),
           );

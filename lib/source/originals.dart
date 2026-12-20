@@ -90,7 +90,10 @@ List<RegisteredOriginal> originalsFor(
             original.photoId != null ||
             original.citation.trim().isNotEmpty)) {
       final content = _originalContent(original);
-      if (original.id == preferredOriginalId) {
+      if (original.id == preferredOriginalId ||
+          (original.exerciseParts.isNotEmpty &&
+              originals[content]?.exerciseParts.isEmpty == true &&
+              originals[content]?.id != preferredOriginalId)) {
         originals[content] = original;
       } else {
         originals.putIfAbsent(content, () => original);
@@ -120,6 +123,7 @@ Iterable<OriginalRemoval> removalKeysFor(
 typedef OriginalExtraction = ({
   bool isFullPage,
   List<OriginalPhotoLine> photoLines,
+  List<OriginalExercisePart> exerciseParts,
   List<double>? photoRegion,
 });
 
@@ -138,6 +142,7 @@ RegisteredOriginal editOriginal(
           writingRange: null,
           isFullPage: extraction.isFullPage,
           photoLines: extraction.photoLines,
+          exerciseParts: extraction.exerciseParts,
           photoRegion: extraction.photoRegion,
           clearPhotoRegion: extraction.photoRegion == null,
         );

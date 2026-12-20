@@ -1316,6 +1316,8 @@ class LibraryController extends ChangeNotifier {
     if (page == null) return false;
     final slip = original == null
         ? null
+        : original.exerciseParts.isNotEmpty
+        ? originalSnapshot(original, useLegacyRange: true)
         : RegisteredOriginal(
             original.id,
             original.text.substring(

@@ -80,6 +80,17 @@ const validBookWritingTools = tools => object(tools) &&
   (!('fontSize' in tools) || (Number.isFinite(tools.fontSize) && tools.fontSize >= 16 && tools.fontSize <= 30)) &&
   (!('guides' in tools) || typeof tools.guides === 'boolean');
 
+const scheduleDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+  !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+const validSchedule = value => object(value) && text(value.id, 350) && value.id.length > 0 && id(value.pageId) &&
+  integer(value.modifiedAt) && value.modifiedAt >= 0 &&
+  Object.keys(value).every(key => ['id', 'pageId', 'title', 'date', 'minute', 'endDate', 'weekly', 'deleted', 'modifiedAt'].includes(key)) &&
+  (!('deleted' in value) || typeof value.deleted === 'boolean') &&
+  (value.deleted === true || (text(value.title, 5000) && value.title.trim().length > 0 && scheduleDate(value.date) &&
+    (!('minute' in value) || integer(value.minute) && value.minute >= 0 && value.minute < 1440) &&
+    (!('endDate' in value) || scheduleDate(value.endDate) && value.endDate >= value.date) &&
+    (!('weekly' in value) || typeof value.weekly === 'boolean')));
+
 export function validLibrary(l) {
   if (!object(l) || l.version !== 1 || 'sync' in l || !Array.isArray(l.books) || !Array.isArray(l.records) || !Array.isArray(l.pages) || l.books.length > 10000 || l.records.length > 20000 || l.pages.length > 30000 || typeof l.writing !== 'boolean') return false;
   const trash = 'trashedPages' in l ? l.trashedPages : [];
@@ -146,7 +157,10 @@ export function validLibrary(l) {
   if (['pageMotion', 'pageSound', 'writingSound'].some(k => k in s && typeof s[k] !== 'boolean')) return false;
   if ('bookDetails' in s && !validBookDetails(s.bookDetails)) return false;
   // Do not let clients smuggle extra secrets or alternate identities into storage.
-  const keys = ['version', 'books', 'records', 'pages', 'trashedPages', 'purgedPageIds', 'activePageId', 'bookPositions', 'writing', 'style'];
+  if ('noteSchedules' in l && (!Array.isArray(l.noteSchedules) ||
+      l.noteSchedules.length > 30000 || new Set(l.noteSchedules.map(entry => entry?.id)).size !== l.noteSchedules.length ||
+      l.noteSchedules.some(entry => !validSchedule(entry) || !ids.has(entry.pageId)))) return false;
+  const keys = ['version', 'books', 'records', 'pages', 'noteSchedules', 'trashedPages', 'purgedPageIds', 'activePageId', 'bookPositions', 'writing', 'style'];
   return Object.keys(l).every(k => keys.includes(k));
 }
 

@@ -21,6 +21,7 @@ import 'source_reading.dart';
 import 'source_search.dart';
 import '../source/page_originals.dart';
 import 'collection_sheet.dart';
+import 'note_calendar.dart';
 import 'editor.dart';
 import 'daily_transcription_slip.dart';
 import 'writing_sound.dart';
@@ -1049,6 +1050,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             _afterSheet(() => _archive(selectedBook: book)),
         onSettings: _settings,
         onCafe: _openCafeDesk,
+        onCalendar: initialBookId == null
+            ? (context) => _openNoteCalendar(context, owner)
+            : null,
         onOpenWorks: initialBookId == null
             ? (context) =>
                   unawaited(_browseWorks(context, owner, worksPosition))
@@ -1061,6 +1065,50 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         dailySlip: _dailyShelfSlip(c),
       ),
     );
+  }
+
+  Future<void> _openNoteCalendar(
+    BuildContext parent,
+    LibraryController owner, {
+    DateTime? date,
+  }) async {
+    if (!await _canReturnToWriting() || !parent.mounted || c != owner) return;
+    await Navigator.of(parent).push(
+      paperPanelRoute<void>(
+        (_) => NoteCalendar(
+          controller: owner,
+          initialDate: date,
+          onOpenPage: (context, id) async {
+            if (!await _canReturnToWriting() ||
+                !context.mounted ||
+                c != owner) {
+              return;
+            }
+            await _openPageFromPanel(ModalRoute.of(context), owner, () async {
+              await _openPage(id, paperTurn: false);
+              if (mounted && page.id == id && _cafeFocus != null) {
+                setState(() => _cafeFocus = null);
+              }
+            });
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _reviewNoteSchedules(List<NoteSchedule> entries) async {
+    if (!_canLeaveInput()) return;
+    _blur();
+    final owner = c;
+    if (!await _canReturnToWriting() || !mounted || owner != c) return;
+    final date = await Navigator.of(context).push(
+      paperPanelRoute<String>(
+        (_) => NoteScheduleReview(controller: owner, entries: entries),
+      ),
+    );
+    if (date != null && mounted && c == owner) {
+      await _openNoteCalendar(context, owner, date: DateTime.parse(date));
+    }
   }
 
   Future<void> _browseWorks(
@@ -3746,6 +3794,15 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final typing =
         !preview &&
         (cafeCloseUp || keyboardInset > 0 || mobileWeb && editorFocus.hasFocus);
+    final schedules =
+        !preview &&
+            !typing &&
+            !editorFocus.hasFocus &&
+            !_editorComposing &&
+            navigationEnabled &&
+            !fresh
+        ? pendingNoteSchedules(c.library, currentPage)
+        : const <NoteSchedule>[];
     final showBindAction =
         !typing &&
         !showKeyboardDismiss &&
@@ -4044,6 +4101,26 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         ],
                       ),
               ),
+              if (schedules.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Column(
+                    children: [
+                      const Divider(color: line, height: 1),
+                      ListTile(
+                        key: const ValueKey('review-note-schedules'),
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(CupertinoIcons.calendar, size: 20),
+                        title: Text('일정 ${schedules.length}개 발견'),
+                        trailing: const Icon(
+                          CupertinoIcons.chevron_right,
+                          size: 16,
+                        ),
+                        onTap: () => _reviewNoteSchedules(schedules),
+                      ),
+                    ],
+                  ),
+                ),
               if (showBindAction)
                 Center(
                   child: TextButton.icon(

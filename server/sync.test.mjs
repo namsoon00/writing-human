@@ -293,3 +293,17 @@ test('Explicit writing titles retain their marker and reject invalid marker type
     assert.equal(validLibrary(library), false);
   }
 });
+
+test('Optional note schedules are validated and linked to existing pages', () => {
+  const library = empty();
+  library.records = [{id:'r', bookId:null, title:'노트', source:''}];
+  library.pages = [{id:'p', recordId:'r', number:1, text:'내일 치과', base:0, extent:0, scroll:0}];
+  library.noteSchedules = [{id:'p:entry', pageId:'p', title:'치과', date:'2026-12-21', minute:600, modifiedAt:1}];
+  assert.equal(validLibrary(library), true);
+  library.noteSchedules[0].date = '2026-02-30';
+  assert.equal(validLibrary(library), false);
+  library.noteSchedules = [{id:'p:entry', pageId:'p', deleted:true, modifiedAt:2}];
+  assert.equal(validLibrary(library), true);
+  library.noteSchedules[0].pageId = 'missing';
+  assert.equal(validLibrary(library), false);
+});

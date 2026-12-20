@@ -284,6 +284,11 @@ Library mergeBackup(Library current, Library backup) {
   final merged = applyOriginalRemovals(
     current.copy(
       books: books.values.toList(),
+      noteSchedules: mergeNoteSchedules(current.noteSchedules, [
+        for (final entry in backup.noteSchedules)
+          if (remappedPageIds[entry.pageId] case final pageId?)
+            pageId == entry.pageId ? entry : entry.relinked(pageId),
+      ]),
       sourceBooks: {
         for (final book in backup.sourceBooks) book.key: book,
         for (final book in current.sourceBooks) book.key: book,

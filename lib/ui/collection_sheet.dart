@@ -34,6 +34,7 @@ class CollectionSheet extends StatefulWidget {
     this.onBookOriginals,
     this.onSettings,
     this.onCafe,
+    this.onCalendar,
     this.onOpenWorks,
     this.onOpenSourceBook,
     this.dailySlip,
@@ -49,6 +50,7 @@ class CollectionSheet extends StatefulWidget {
   final void Function(BuildContext context, ShelfSourceBook book)?
   onOpenSourceBook;
   final Future<void> Function()? onCafe;
+  final void Function(BuildContext)? onCalendar;
   final Widget? dailySlip;
   final ValueChanged<Passage>? onPassage;
   final ValueChanged<WritingPage>? onContentsPage;
@@ -691,6 +693,13 @@ class _CollectionSheetState extends State<CollectionSheet> {
                         openingCafe ? '카페 여는 중' : '필사 카페',
                         semanticsLabel: openingCafe ? '필사 카페 여는 중' : null,
                       ),
+                    ),
+                  if (widget.onCalendar != null)
+                    TextButton.icon(
+                      key: const ValueKey('open-note-calendar'),
+                      onPressed: () => widget.onCalendar!(context),
+                      icon: const Icon(CupertinoIcons.calendar, size: 17),
+                      label: const Text('달력'),
                     ),
                 ],
               ),

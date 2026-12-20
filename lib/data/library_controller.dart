@@ -1167,10 +1167,51 @@ class LibraryController extends ChangeNotifier {
           );
     if (fromEditor) next = _rememberFirstTranscription(next, page);
     if (old.text != text) {
+      if (page.writtenOn == null) {
+        next = next.copy(
+          pages: next.pages
+              .map((p) => p.id == id ? p.withDetails(writtenOn: _today()) : p)
+              .toList(),
+        );
+      }
       next = _touchBooks(next, [library.bookForRecord(old.recordId)?.id]);
     }
     if (identical(next, library)) return;
     _publish(next, positionChanged: !unchanged && id == library.activePageId);
+  }
+
+  Future<bool> saveNoteSchedules(List<NoteSchedule> entries) async {
+    if (composing || entries.isEmpty) return false;
+    await settled;
+    if (_disposed || composing) return false;
+    final pageIds = library.pages.map((page) => page.id).toSet();
+    if (entries.any(
+      (entry) => !entry.isValid || !pageIds.contains(entry.pageId),
+    )) {
+      return false;
+    }
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final updated = {
+      for (final entry in library.noteSchedules) entry.id: entry,
+    };
+    for (final entry in entries) {
+      final previous = updated[entry.id];
+      updated[entry.id] = entry.edited(
+        title: entry.title,
+        date: entry.date,
+        minute: entry.minute,
+        endDate: entry.endDate,
+        weekly: entry.weekly,
+        deleted: entry.deleted,
+        modifiedAt: previous != null && previous.modifiedAt >= now
+            ? previous.modifiedAt + 1
+            : now,
+      );
+    }
+    return _saveBeforePublishing(
+      library.copy(noteSchedules: updated.values.toList()),
+      error: '일정을 저장하지 못했어요. 다시 시도해 주세요.',
+    );
   }
 
   void showShelf() =>

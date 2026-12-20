@@ -1,0 +1,165 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:writing_human/data/library_backup.dart';
+import 'package:writing_human/data/library_controller.dart';
+import 'package:writing_human/data/model.dart';
+import 'package:writing_human/data/sqlite_store.dart';
+import 'package:writing_human/main.dart';
+import 'package:writing_human/ui/note_calendar.dart';
+import 'widget_test.dart' show MemoryStore;
+
+const note = WritingPage(
+  id: 'p',
+  recordId: 'r',
+  number: 1,
+  writtenOn: '2026-12-20',
+  text: '오늘은 창가에서 글을 썼다.\n내일 오전 10시 치과 예약.\n23일 오후 2시 친구와 약속.',
+);
+const library = Library(
+  books: [Book(id: 'b', title: '하루의 기록')],
+  records: [WritingRecord(id: 'r', bookId: 'b', title: '오늘')],
+  pages: [note],
+  activePageId: 'p',
+  writing: true,
+);
+
+void main() {
+  test(
+    'Recognizes ordinary Korean writing, memo forms, recurrence and date ranges',
+    () {
+      final entries = pendingNoteSchedules(library, note);
+      expect(entries.map((e) => [e.title, e.date, e.minute]), [
+        ['치과 예약', '2026-12-21', 600],
+        ['친구와 약속', '2026-12-23', 840],
+      ]);
+      final more = discoverNoteSchedules(
+        'm',
+        '다음 주 금요일 저녁 약속\n매주 월요일 요가\n3일부터 5일까지 제주 여행\n23일 / 14시 / 치과\n다음에는 25일에 만나기로 했다.',
+        DateTime(2026, 12, 20),
+      );
+      expect(more, hasLength(5));
+      expect(more[0].date, '2026-12-25');
+      expect(more[1].weekly, isTrue);
+      expect(more[1].occursOn(DateTime(2026, 12, 28)), isTrue);
+      expect(more[2].date, '2027-01-03');
+      expect(more[2].endDate, '2027-01-05');
+      expect(more[3].minute, 840);
+      expect(more[3].title, '치과');
+      expect(more[4].date, '2026-12-25');
+      expect(
+        pendingNoteSchedules(
+          library,
+          note.withDetails(guidedOriginalId: 'quoted'),
+        ),
+        isEmpty,
+      );
+    },
+  );
+
+  test('Entries survive disk, backup collisions and sync deletion', () async {
+    sqfliteFfiInit();
+    final dir = await Directory.systemTemp.createTemp('writing-calendar-test-');
+    addTearDown(() => dir.delete(recursive: true));
+    Future<SqliteLibraryStore> open() => SqliteLibraryStore.open(
+      '${dir.path}/calendar.db',
+      factory: databaseFactoryFfi,
+    );
+    final store = await open();
+    await store.save(library);
+    final controller = LibraryController(store, library);
+    final entry = pendingNoteSchedules(library, note).first;
+    expect(await controller.saveNoteSchedules([entry]), isTrue);
+    final saved = controller.library.noteSchedules.single;
+    controller.dispose();
+    await store.close();
+    final reopened = await open();
+    addTearDown(reopened.close);
+    final loaded = await reopened.load();
+    expect(loaded.noteSchedules.single.toJson(), saved.toJson());
+    expect(loaded.pages.single.text, note.text);
+    final backup = LibraryBackup.decode(
+      LibraryBackup(loaded, DateTime(2026, 12, 20)).encode(),
+    ).library;
+    final edited = library.copy(
+      pages: [note.edited(text: '다른 글', base: 0, extent: 0, scroll: 0)],
+    );
+    final restored = mergeBackup(edited, backup);
+    final restoredEntry = restored.noteSchedules.single;
+    expect(restoredEntry.pageId, isNot('p'));
+    expect(
+      restored.pages.singleWhere((p) => p.id == restoredEntry.pageId).text,
+      note.text,
+    );
+    expect(mergeBackup(restored, backup).noteSchedules, hasLength(1));
+    final deleted = saved.edited(
+      title: saved.title,
+      date: saved.date,
+      minute: saved.minute,
+      endDate: null,
+      weekly: false,
+      deleted: true,
+      modifiedAt: saved.modifiedAt + 1,
+    );
+    final merged = mergeNoteSchedules([deleted], [saved]);
+    expect(merged.single.deleted, isTrue);
+    expect(
+      pendingNoteSchedules(loaded.copy(noteSchedules: merged), note),
+      hasLength(1),
+    );
+  });
+
+  testWidgets(
+    'Note review saves, opens calendar, returns to source and shelf',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final store = MemoryStore()..data = library;
+      await tester.pumpWidget(WritingHumanApp(store: store));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('review-note-schedules')));
+      await tester.pumpAndSettle();
+      expect(find.text('발견한 일정'), findsOneWidget);
+      await tester.tap(find.text('달력에 담기'));
+      await tester.pumpAndSettle();
+      expect(store.data.noteSchedules, hasLength(2));
+      expect(find.text('달력'), findsOneWidget);
+      expect(find.text('치과 예약'), findsOneWidget);
+      await tester.tap(find.byTooltip('치과 예약 일정 수정'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, '치과 진료');
+      await tester.tap(find.text('저장'));
+      await tester.pumpAndSettle();
+      expect(find.text('치과 진료'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('calendar-2026-12-23')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('친구와 약속 일정 수정'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('일정 삭제'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('삭제'));
+      await tester.pumpAndSettle();
+      expect(
+        store.data.noteSchedules.where((entry) => entry.deleted),
+        hasLength(1),
+      );
+      expect(find.text('친구와 약속'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('calendar-2026-12-21')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('치과 진료'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('page-text')), findsOneWidget);
+      expect(store.data.activePageId, 'p');
+      expect(store.data.pages.single.text, note.text);
+      await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('open-note-calendar')));
+      await tester.pumpAndSettle();
+      expect(find.text('달력'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+}

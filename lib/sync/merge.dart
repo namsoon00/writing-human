@@ -717,6 +717,14 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
   final merged = applyOriginalRemovals(
     Library(
       sourceBooks: local.sourceBooks,
+      noteSchedules:
+          mergeNoteSchedules(local.noteSchedules, remote.noteSchedules)
+              .where(
+                (entry) =>
+                    normalized.any((page) => page.id == entry.pageId) &&
+                    !purged.contains(entry.pageId),
+              )
+              .toList(),
       worksShelfOrder: local.worksShelfOrder,
       books: books.values.toList()..sort((a, b) => a.id.compareTo(b.id)),
       records: records.values.toList()..sort((a, b) => a.id.compareTo(b.id)),

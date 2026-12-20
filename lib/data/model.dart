@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'book_detail_style.dart';
 import 'writing_ink.dart';
+import 'note_schedule.dart';
+export 'note_schedule.dart';
 export 'book_detail_style.dart';
 export 'writing_ink.dart';
 
@@ -1251,6 +1253,7 @@ List<List<Object>> originalRemovalsJson(List<OriginalRemoval> values) => [
 class Library {
   const Library({
     this.books = const [],
+    this.noteSchedules = const [],
     this.sourceBooks = const [],
     this.worksShelfOrder = const [],
     this.records = const [],
@@ -1267,6 +1270,7 @@ class Library {
     this.lastBackupAt,
   });
   final List<Book> books;
+  final List<NoteSchedule> noteSchedules;
   List<Book> get visibleBooks =>
       books.where((book) => !book.isTrashed).toList();
   List<Book> get trashedBooks => books.where((book) => book.isTrashed).toList();
@@ -1363,6 +1367,7 @@ class Library {
 
   Library copy({
     List<Book>? books,
+    List<NoteSchedule>? noteSchedules,
     List<ShelfSourceBook>? sourceBooks,
     List<String>? worksShelfOrder,
     List<WritingRecord>? records,
@@ -1380,6 +1385,11 @@ class Library {
     bool clearActive = false,
   }) => Library(
     books: books ?? this.books,
+    noteSchedules: purgedPageIds == null
+        ? noteSchedules ?? this.noteSchedules
+        : (noteSchedules ?? this.noteSchedules)
+              .where((entry) => !purgedPageIds.contains(entry.pageId))
+              .toList(),
     sourceBooks: sourceBooks ?? this.sourceBooks,
     worksShelfOrder: worksShelfOrder ?? this.worksShelfOrder,
     records: records ?? this.records,
@@ -1402,6 +1412,8 @@ class Library {
     if (lastBackupAt != null) 'lastBackupAt': lastBackupAt!.toIso8601String(),
     'style': style.toJson(),
     'books': books.map((b) => b.toJson()).toList(),
+    if (noteSchedules.isNotEmpty)
+      'noteSchedules': noteSchedules.map((e) => e.toJson()).toList(),
     if (sourceBooks.isNotEmpty)
       'sourceBooks': sourceBooks.map((book) => book.toJson()).toList(),
     if (worksShelfOrder.isNotEmpty) 'worksShelfOrder': worksShelfOrder,
@@ -1431,6 +1443,7 @@ class Library {
     }
     final result = Library(
       books: (j['books'] as List).map((v) => Book.fromJson(v as Json)).toList(),
+      noteSchedules: NoteSchedule.read(j['noteSchedules']),
       sourceBooks: ShelfSourceBook.read(j['sourceBooks']),
       worksShelfOrder: List<String>.from(j['worksShelfOrder'] as List? ?? []),
       records: (j['records'] as List)
@@ -1544,6 +1557,16 @@ class Library {
     final allPages = [...pages, ...trashedPages];
     final allIds = allPages.map((page) => page.id).toSet();
     final purged = purgedPageIds.toSet();
+    if (noteSchedules.map((entry) => entry.id).toSet().length !=
+            noteSchedules.length ||
+        noteSchedules.any(
+          (entry) =>
+              !entry.isValid ||
+              (!allIds.contains(entry.pageId) &&
+                  !purged.contains(entry.pageId)),
+        )) {
+      throw const FormatException('일정 기록을 확인할 수 없습니다.');
+    }
     final numbers = allPages.map((p) => '${p.recordId}::${p.number}').toSet();
     if (pages.any((page) => deletedRecordIds.contains(page.recordId)) ||
         bookIds.length != books.length ||

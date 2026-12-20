@@ -276,6 +276,7 @@ void main() {
       final humiliation = koreanChapters[7];
       final apollyon = koreanChapters[8];
       final vanityFair = koreanChapters[9];
+      final pickwick = koreanChapters[10];
       final work = representativeWorldWorks.singleWhere(
         (item) => item.key == key,
       );
@@ -292,8 +293,10 @@ void main() {
       const reconciliation =
           'assets/images/little-women-chapter-eight-reconciliation.webp';
       const roses = 'assets/images/little-women-chapter-nine-roses.webp';
+      const postOffice =
+          'assets/images/little-women-chapter-ten-post-office.webp';
 
-      expect(korean.citation, contains('머리시와 1~9장을 영어 원문과 대조'));
+      expect(korean.citation, contains('머리시와 1~10장을 영어 원문과 대조'));
       expect(koreanChapters.first.paragraphs.single.split('\n'), hasLength(12));
       expect(koreanChapters, hasLength(48));
       expect(englishChapters, hasLength(47));
@@ -360,6 +363,27 @@ void main() {
       expect(vanityFair.paragraphs[27], endsWith('드레스도 이제는 그리 초라해 보이지 않았다.'));
       expect(vanityFair.paragraphs[120], contains('화려하지 않아도 집은 좋은 곳이에요.'));
       expect(vanityFair.paragraphs.last, endsWith('꼭 그렇게 할게요!”'));
+      expect(pickwick.paragraphs, hasLength(107));
+      expect(englishChapters[9].paragraphs, hasLength(71));
+      expect(pickwick.illustrations, {103: postOffice});
+      expect(englishChapters[9].illustrations, {67: postOffice});
+      expect((await rootBundle.load(postOffice)).lengthInBytes, isPositive);
+      expect(
+        pickwick.paragraphs
+            .sublist(7, 17)
+            .expand((stanza) => stanza.split('\n')),
+        hasLength(40),
+      );
+      expect(
+        pickwick.paragraphs
+            .sublist(58, 64)
+            .expand((stanza) => stanza.split('\n')),
+        hasLength(24),
+      );
+      expect(pickwick.paragraphs[42], contains('기회의 발목'));
+      expect(pickwick.paragraphs[94], contains('기회의 발목'));
+      expect(pickwick.paragraphs[103], contains('지붕이 열리도록'));
+      expect(pickwick.paragraphs.last, endsWith('꿈에도 모른 채로 말이다.'));
       expect(
         laurence.paragraphs[70],
         contains('Quel nom a cette jeune demoiselle'),
@@ -391,6 +415,8 @@ void main() {
         ('사십 년을 애썼는데', apollyon.paragraphs[70], 8),
         ('장미를 나누고 난 뒤', vanityFair.paragraphs[27], 9),
         ('화려하지 않아도 좋은 곳', vanityFair.paragraphs[120], 9),
+        ('함께 걷는 문학의 길', pickwick.paragraphs.sublist(15, 17).join('\n\n'), 10),
+        ('우리가 내어 줄 자리', pickwick.paragraphs[89], 10),
       ]) {
         final excerpt = passages.singleWhere((item) => item.label == label);
         expect(
@@ -422,7 +448,7 @@ void main() {
       );
 
       final revisions = korean.textRevisions;
-      expect(revisions.currentVersion, 10);
+      expect(revisions.currentVersion, 11);
       expect(english.textRevisions.currentVersion, 1);
       for (final (chapter, earlierOffset, precedingParagraphs) in [
         (1, 3807, 34),
@@ -434,6 +460,7 @@ void main() {
         (7, 4398, 36),
         (8, 9249, 71),
         (9, 9602, 68),
+        (10, 7518, 89),
       ]) {
         final revisedOffset =
             koreanChapters[chapter].paragraphs
@@ -458,7 +485,7 @@ void main() {
           expect(await bookmarks.load(oldKey), saved);
         }
       }
-      expect(revisions.migrateOffset(400, chapter: 10, from: 9), 400);
+      expect(revisions.migrateOffset(400, chapter: 11, from: 10), 400);
     },
   );
 

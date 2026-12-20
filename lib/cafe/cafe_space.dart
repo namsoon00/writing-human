@@ -60,7 +60,8 @@ enum CafeDeskPen {
     ballpoint => WritingPenPreset.hexagonal,
     smooth => WritingPenPreset.smooth,
     gel => WritingPenPreset.gel,
-    light || pencil => WritingPenPreset.light,
+    light => WritingPenPreset.light,
+    pencil => WritingPenPreset.pencil,
   };
 
   int get barrelColor => switch (this) {

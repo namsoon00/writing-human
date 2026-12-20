@@ -5,7 +5,8 @@ enum WritingPenPreset {
   smooth,
   gel,
   fountain,
-  light;
+  light,
+  pencil;
 
   static WritingPenPreset read(Object? value) =>
       values.where((pen) => pen.name == value).firstOrNull ?? hexagonal;

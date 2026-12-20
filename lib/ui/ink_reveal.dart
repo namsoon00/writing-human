@@ -2,10 +2,10 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 
 import '../cafe/cafe_space.dart';
 import 'cafe_ink_stroke.dart';
+import 'cafe_product_mesh.dart';
 import 'editable_geometry.dart';
 
 /// Reveals new ink on the editable. The optional daily glyph and nib are
@@ -47,27 +47,30 @@ class _InkRevealState extends State<InkReveal>
   Map<String, List<List<Offset>>>? _paths;
   bool _loadingPaths = false;
   ui.Image? _deskPen;
+  CafeDeskPen? _renderedDeskPen;
+  int _penLoadRequest = 0;
 
   Future<void> _loadDeskPen() async {
-    if (!widget.tabletop ||
-        (widget.penKind != null && widget.penKind != CafeDeskPen.fountain) ||
-        _deskPen != null) {
-      return;
-    }
+    if (!widget.tabletop) return;
+    final kind = widget.penKind ?? CafeDeskPen.fountain;
+    if (_renderedDeskPen == kind && _deskPen != null) return;
+    final request = ++_penLoadRequest;
     try {
-      final bytes = await rootBundle.load('assets/images/fountain-pen.png');
-      final codec = await ui.instantiateImageCodec(
-        bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
-      );
-      final frame = await codec.getNextFrame();
-      codec.dispose();
-      if (!mounted) {
-        frame.image.dispose();
-      } else {
-        setState(() => _deskPen = frame.image);
+      final image = await renderCafePenTip(kind);
+      if (!mounted || request != _penLoadRequest) {
+        image.dispose();
+        return;
+      }
+      final previous = _deskPen;
+      setState(() {
+        _deskPen = image;
+        _renderedDeskPen = kind;
+      });
+      if (previous != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
       }
     } catch (error) {
-      debugPrint('Could not load the fountain pen: $error');
+      debugPrint('Could not load the selected cafe pen: $error');
     }
   }
 
@@ -109,7 +112,8 @@ class _InkRevealState extends State<InkReveal>
       _settle();
       _loadPaths();
     }
-    if (widget.tabletop && !oldWidget.tabletop) {
+    if (widget.tabletop &&
+        (!oldWidget.tabletop || oldWidget.penKind != widget.penKind)) {
       _loadDeskPen();
     }
   }
@@ -254,7 +258,11 @@ class _InkRevealState extends State<InkReveal>
       return _InkPaint(
         range: range,
         stroke: range == null ? null : _stroke,
-        deskPen: _enabled && widget.tabletop && widget.focus.hasFocus
+        deskPen:
+            _enabled &&
+                widget.tabletop &&
+                widget.focus.hasFocus &&
+                _renderedDeskPen == (widget.penKind ?? CafeDeskPen.fountain)
             ? _deskPen
             : null,
         tabletop: widget.tabletop,
@@ -432,17 +440,17 @@ class _RenderInkPaint extends RenderProxyBox {
               deskPen: deskPen,
               penKind: _penKind,
             );
-          } else if (_penKind?.usesAlternateTip == true) {
-            CafeInkStroke.paintAlternatePen(
-              context.canvas,
-              _penKind!,
-              offset + Offset(sweepX, rect.bottom - rect.height * .22),
-              viewport: offset & size,
-            );
           } else if (deskPen != null) {
             CafeInkStroke.paintDeskPen(
               context.canvas,
               deskPen,
+              offset + Offset(sweepX, rect.bottom - rect.height * .22),
+              viewport: offset & size,
+            );
+          } else if (_penKind?.usesAlternateTip == true) {
+            CafeInkStroke.paintAlternatePen(
+              context.canvas,
+              _penKind!,
               offset + Offset(sweepX, rect.bottom - rect.height * .22),
               viewport: offset & size,
             );

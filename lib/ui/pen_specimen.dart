@@ -39,6 +39,12 @@ class PenSpecimen {
       spread: .39,
       downstroke: .82,
     ),
+    WritingPenPreset.pencil => const PenSpecimen(
+      label: '연필',
+      barrel: Color(0xffbd976b),
+      opacity: .56,
+      spread: .09,
+    ),
     WritingPenPreset.light => const PenSpecimen(
       label: '옅은 볼펜',
       barrel: Color(0xffc69c80),

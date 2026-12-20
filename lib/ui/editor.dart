@@ -1264,11 +1264,19 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
             textScaler: scaler,
             maxLines: lines,
           )..layout(maxWidth: math.max(1.0, sourceWidth - 2));
-          // Leave a writing line beside the cafe original.
+          // Preserve a broad writing area on the full-page notebook even
+          // before the first line, and keep the original visible below it.
           final afterText = lineHeight;
+          final minimum = math.min(
+            available,
+            math.max(
+              minimumWritingHeight + afterText,
+              available * (keyboardVisible ? .64 : .72),
+            ),
+          );
           compactWritingHeight =
               (painter.height + afterText + visiblePadding.vertical).clamp(
-                math.min(available, minimumWritingHeight + afterText),
+                minimum,
                 available,
               );
           painter.dispose();

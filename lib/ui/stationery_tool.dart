@@ -135,6 +135,24 @@ class _StationeryPainter extends CustomPainter {
     switch (tool) {
       case PaperTool.writing:
         final barrel = PenSpecimen.of(penPreset).barrel;
+        if (penPreset == WritingPenPreset.pencil) {
+          _body(canvas, const Rect.fromLTWH(28, 14, 112, 14), barrel, 1.5);
+          final point = Path()
+            ..moveTo(5, 21)
+            ..lineTo(28, 14)
+            ..lineTo(28, 28)
+            ..close();
+          canvas.drawPath(point, Paint()..color = const Color(0xffd8bc8f));
+          canvas.drawPath(point, edge);
+          canvas.drawLine(
+            const Offset(5, 21),
+            const Offset(12, 21),
+            Paint()
+              ..color = ink
+              ..strokeWidth = 2,
+          );
+          break;
+        }
         if (penPreset != WritingPenPreset.fountain) {
           _ballPen(canvas, barrel, edge);
           break;

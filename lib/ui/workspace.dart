@@ -1769,6 +1769,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           );
         },
       ),
+      approachingNotebook: true,
     );
     setState(() => _cafeNotebookRoute = route);
     _cafeNotebookUpdates.value++;
@@ -3879,7 +3880,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           : style.bookDetails.binding,
       color: paperColors[style.paperIndex],
       grainOpacity: paperGrainOpacity[style.paperIndex],
-      coverIndex: book == null ? null : c.coverIndexFor(book),
+      coverIndex: book == null && !atDesk ? null : c.coverIndexFor(book),
       pagesBefore: index,
       pagesAfter: count - index - 1,
       child: child,
@@ -3893,21 +3894,15 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 constraints: const BoxConstraints(
                   maxWidth: writingSurfaceMaxWidth,
                 ),
-                child: child,
+                child: backdrop(child, atDesk: true),
               ),
             ),
           )
         : backdrop(child);
-    Widget desk() => Positioned.fill(
-      left: -12,
-      right: -12,
-      child: backdrop(const SizedBox.expand(), atDesk: true),
-    );
     final body = Stack(
       fit: StackFit.expand,
       clipBehavior: focus ? Clip.none : Clip.hardEdge,
       children: [
-        if (focus && !cafePreview && turnPaper == null) desk(),
         if (preview)
           PageReadPreview(
             key: ValueKey((currentPage.id, previewFromTop)),
@@ -4139,19 +4134,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 key: const ValueKey('writing-surface'),
                 child: turnPaper == null
                     ? body
-                    : Stack(
-                        fit: StackFit.expand,
-                        clipBehavior: Clip.none,
-                        children: [
-                          desk(),
-                          turnPaper(
-                            body,
-                            CafeNotebookLeafClipper(
-                              bound: book != null,
-                              closeUp: cafeCloseUp,
-                            ),
-                          ),
-                        ],
+                    : turnPaper(
+                        body,
+                        CafeNotebookLeafClipper(
+                          bound: true,
+                          closeUp: cafeCloseUp,
+                        ),
                       ),
               ),
               if (schedules.isNotEmpty)

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'book_details.dart';
 import 'reading_details.dart';
 import 'paper_palette.dart';
+import 'cafe_product_mesh.dart';
 import '../data/book_detail_style.dart';
 import '../data/model.dart' show WritingInk, WritingStyle;
 import 'pen_specimen.dart';
@@ -104,31 +105,25 @@ class PaperBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (atDesk) {
-      final material = _DeskPaper(
-        color: color,
-        grainOpacity: grainOpacity,
-        coverIndex: coverIndex,
-      );
+      final cover = coverIndex;
+      final material = cover == null
+          ? DecoratedBox(
+              decoration: BoxDecoration(
+                color: color,
+                image: paperGrain(color, grainOpacity),
+              ),
+            )
+          : CafeNotebookModelSurface(
+              cover: cover,
+              paper: math.max(0, paperColors.indexOf(color)),
+              color: color,
+              closeUp: deskCloseUp,
+            );
       return Stack(
         fit: StackFit.expand,
         children: [
-          IgnorePointer(
-            child: RepaintBoundary(
-              child: deskCloseUp
-                  ? LayoutBuilder(
-                      builder: (context, constraints) {
-                        final height = constraints.maxHeight + _deskCrop * 2;
-                        return ClipRect(
-                          child: OverflowBox(
-                            minHeight: height,
-                            maxHeight: height,
-                            child: material,
-                          ),
-                        );
-                      },
-                    )
-                  : material,
-            ),
+          ExcludeSemantics(
+            child: IgnorePointer(child: RepaintBoundary(child: material)),
           ),
           child,
         ],
@@ -217,201 +212,17 @@ class PaperBackdrop extends StatelessWidget {
   );
 }
 
-/// The notebook photo keeps its edges at a stable scale while the writing area
-/// stretches. The actual editor and its touch coordinates remain independent.
-class _DeskPaper extends StatelessWidget {
-  const _DeskPaper({
-    required this.color,
-    required this.grainOpacity,
-    required this.coverIndex,
-  });
-  final Color color;
-  final double grainOpacity;
-  final int? coverIndex;
+/// The writing layer stays flat even when the view crops to the active sheet.
+EdgeInsets cafePageWritingPadding(Size size, {required bool closeUp}) =>
+    EdgeInsets.fromLTRB(
+      size.width < 350 ? 20 : 26,
+      closeUp ? 14 : 28,
+      size.width < 350 ? 18 : 24,
+      closeUp ? 12 : 18,
+    );
 
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final layout = _DeskPhotoLayout(constraints.biggest);
-      final cover = coverIndex;
-      if (cover == null) {
-        return DecoratedBox(
-          decoration: const BoxDecoration(
-            color: Color(0xff654831),
-            image: DecorationImage(
-              image: AssetImage('assets/images/cafe-walnut-longgrain.jpg'),
-              fit: BoxFit.cover,
-              opacity: .76,
-            ),
-          ),
-          child: Padding(
-            padding: layout.looseSheetMargins,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: color,
-                image: paperGrain(color, grainOpacity),
-                border: Border.all(color: const Color(0xffbaab94), width: .5),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x801e130e),
-                    blurRadius: 8,
-                    offset: Offset(1, 4),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      }
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: const Color(0xff624638),
-              image: layout.photo(),
-            ),
-          ),
-          ClipPath(
-            clipper: _DeskMaterialClipper(layout, cover: true),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                image: layout.photo(_materialTone(_coverColors[cover], 70)),
-              ),
-            ),
-          ),
-          ClipPath(
-            clipper: _DeskMaterialClipper(layout),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                image: layout.photo(
-                  _materialTone(
-                    Color.lerp(color, const Color(0xff99826c), .06)!,
-                    212,
-                  ),
-                ),
-              ),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  image: paperGrain(color, grainOpacity * .40),
-                ),
-              ),
-            ),
-          ),
-        ],
-      );
-    },
-  );
-}
-
-ColorFilter _materialTone(Color color, double reference) {
-  // Map the photograph's local brightness to the chosen material's color.
-  const red = .228, green = .478, blue = .124;
-  final neutral = reference * (red + green + blue);
-  return ColorFilter.matrix([
-    red,
-    green,
-    blue,
-    0,
-    color.r * 255 - neutral,
-    red,
-    green,
-    blue,
-    0,
-    color.g * 255 - neutral,
-    red,
-    green,
-    blue,
-    0,
-    color.b * 255 - neutral,
-    0,
-    0,
-    0,
-    1,
-    0,
-  ]);
-}
-
-// Crop the desk above and below the paper instead of scaling the page into the
-// space left by the keyboard. The two side edges stay at their writing scale.
-const _deskCrop = 84.0;
-
-EdgeInsets cafePageWritingPadding(Size size, {required bool closeUp}) {
-  final height = size.height + (closeUp ? _deskCrop * 2 : 0);
-  final margins = _DeskPhotoLayout(
-    Size(size.width + 24, height),
-  ).writingMargins;
-  return closeUp ? margins.copyWith(top: 14, bottom: 12) : margins;
-}
-
-class _DeskPhotoLayout {
-  _DeskPhotoLayout(this.size)
-    : scale = math.max(
-        2.48,
-        math.max(941 / math.max(1, size.width), 590 / math.max(1, size.height)),
-      );
-  final Size size;
-  final double scale;
-  static const _imageSize = Size(941, 1672);
-  static const _stretch = Rect.fromLTRB(56, 195, 813, 1455);
-
-  DecorationImage photo([ColorFilter? filter]) => DecorationImage(
-    image: const AssetImage('assets/images/cafe-open-notebook.webp'),
-    fit: BoxFit.fill,
-    scale: scale,
-    centerSlice: Rect.fromLTRB(
-      _stretch.left / scale,
-      _stretch.top / scale,
-      _stretch.right / scale,
-      _stretch.bottom / scale,
-    ),
-    colorFilter: filter,
-    filterQuality: FilterQuality.medium,
-  );
-
-  double _position(
-    double value,
-    double start,
-    double end,
-    double image,
-    double target,
-  ) {
-    if (value <= start) return value / scale;
-    if (value >= end) return target - (image - value) / scale;
-    final stretchWidth = target - (image + start - end) / scale;
-    return start / scale + (value - start) / (end - start) * stretchWidth;
-  }
-
-  double x(double value) => _position(
-    value,
-    _stretch.left,
-    _stretch.right,
-    _imageSize.width,
-    size.width,
-  );
-  double y(double value) => _position(
-    value,
-    _stretch.top,
-    _stretch.bottom,
-    _imageSize.height,
-    size.height,
-  );
-
-  EdgeInsets get looseSheetMargins {
-    final margins = writingMargins;
-    return EdgeInsets.fromLTRB(15, margins.top - 18, 15, margins.bottom - 17);
-  }
-
-  EdgeInsets get writingMargins => EdgeInsets.fromLTRB(
-    size.width < 350 ? 25 : 32,
-    y(161) + (size.height < 350 ? 12 : 18),
-    size.width - x(866) + 9,
-    size.height - y(1480) + 10,
-  );
-}
-
-/// The photographed sheet in the editor's coordinates. The desk and cover
-/// stay behind this outline while the writing layer turns.
+/// The controls and model stay fixed while the writing layer turns inside
+/// the visible right-hand leaf. This outline is in editor coordinates.
 class CafeNotebookLeafClipper extends CustomClipper<Path> {
   const CafeNotebookLeafClipper({required this.bound, required this.closeUp});
 
@@ -419,57 +230,23 @@ class CafeNotebookLeafClipper extends CustomClipper<Path> {
 
   @override
   Path getClip(Size size) {
-    final crop = closeUp ? _deskCrop : 0.0;
-    final deskSize = Size(size.width + 24, size.height + crop * 2);
-    final layout = _DeskPhotoLayout(deskSize);
-    final leaf = bound
-        ? _DeskMaterialClipper(layout).getClip(deskSize)
-        : (Path()..addRect(
-            layout.looseSheetMargins.deflateRect(Offset.zero & deskSize),
-          ));
-    return leaf.shift(Offset(-12, -crop));
+    final bounds = Rect.fromLTRB(
+      0,
+      1,
+      size.width,
+      math.max(1, size.height - 1),
+    );
+    return Path()..addRRect(
+      RRect.fromRectAndRadius(
+        bounds,
+        Radius.circular(bound && !closeUp ? 3 : 0),
+      ),
+    );
   }
 
   @override
   bool shouldReclip(CafeNotebookLeafClipper old) =>
       bound != old.bound || closeUp != old.closeUp;
-}
-
-class _DeskMaterialClipper extends CustomClipper<Path> {
-  const _DeskMaterialClipper(this.layout, {this.cover = false});
-  final _DeskPhotoLayout layout;
-  final bool cover;
-
-  @override
-  Path getClip(Size size) {
-    final x = layout.x, y = layout.y;
-    // Trace the photographed materials in source coordinates so the seams and
-    // highlights stay attached to each material at each aspect ratio.
-    if (cover) {
-      return Path()
-        ..moveTo(x(0), y(145))
-        ..cubicTo(x(176), y(135), x(605), y(129), x(846), y(139))
-        ..quadraticBezierTo(x(900), y(139), x(903), y(171))
-        ..cubicTo(x(900), y(535), x(919), y(1190), x(911), y(1485))
-        ..quadraticBezierTo(x(912), y(1530), x(865), y(1527))
-        ..lineTo(x(0), y(1527))
-        ..close();
-    }
-    return Path()
-      ..moveTo(x(0), y(144))
-      ..lineTo(x(23), y(159))
-      ..cubicTo(x(111), y(136), x(626), y(139), x(826), y(146))
-      ..quadraticBezierTo(x(882), y(149), x(887), y(184))
-      ..cubicTo(x(883), y(536), x(901), y(1200), x(899), y(1480))
-      ..quadraticBezierTo(x(894), y(1512), x(859), y(1515))
-      ..cubicTo(x(634), y(1511), x(194), y(1509), x(25), y(1508))
-      ..lineTo(x(0), y(1501))
-      ..close();
-  }
-
-  @override
-  bool shouldReclip(_DeskMaterialClipper old) =>
-      cover != old.cover || old.layout.size != layout.size;
 }
 
 DecorationImage paperGrain(Color color, double opacity) => DecorationImage(

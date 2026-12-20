@@ -1,4 +1,7 @@
 import 'dart:ui';
+import 'package:flutter/material.dart';
+import 'package:writing_human/ui/cafe_product_mesh.dart';
+import 'package:writing_human/ui/paper.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_atmosphere.dart';
@@ -11,6 +14,79 @@ import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/cafe/cafe_world.dart';
 
 void main() {
+  testWidgets('Close-up notebook uses the selected product and real pen tips', (
+    tester,
+  ) async {
+    await tester.runAsync(CafeModels.load);
+    final rendered = <List<int>>[];
+    for (final pen in CafeDeskPen.values) {
+      final pixels = await tester.runAsync(() async {
+        final image = await renderCafePenTip(pen);
+        expect(image.width, 128);
+        expect(image.height, 96);
+        final data = (await image.toByteData(format: ImageByteFormat.rawRgba))!;
+        final bytes = data.buffer.asUint8List();
+        image.dispose();
+        expect(
+          [
+            for (var y = 5; y <= 15; y++)
+              for (var x = 5; x <= 15; x++) bytes[(y * 128 + x) * 4 + 3],
+          ],
+          contains(greaterThan(0)),
+          reason: '${pen.name} has a visible contact point',
+        );
+        return bytes;
+      });
+      expect(pixels, isNotNull);
+      for (final previous in rendered) {
+        expect(pixels, isNot(orderedEquals(previous)));
+      }
+      rendered.add(pixels!);
+      await tester.pump();
+    }
+    expect(
+      CafeDeskPen.pencil.writingPreset,
+      isNot(CafeDeskPen.light.writingPreset),
+    );
+    for (final (cover, stock) in [(2, 0), (1, 3)]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PaperBackdrop(
+            atDesk: true,
+            coverIndex: cover,
+            color: paperColors[stock],
+            child: const SizedBox.expand(),
+          ),
+        ),
+      );
+      for (
+        var i = 0;
+        i < 50 &&
+            find
+                .byKey(const ValueKey('cafe-notebook-model-surface'))
+                .evaluate()
+                .isEmpty;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+      final model = tester.widget<CafeNotebookModelSurface>(
+        find.byType(CafeNotebookModelSurface),
+      );
+      expect(model.cover, cover);
+      expect(model.paper, stock);
+      expect(
+        find.byKey(const ValueKey('cafe-notebook-model-surface')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   test('desk material choices survive a cafe visit', () {
     final preferences = const CafeSpace().withTeaSet(2).withPenHolder(1);
     final restored = CafeSpace.decode(preferences.encode());

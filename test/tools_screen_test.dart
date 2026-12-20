@@ -72,7 +72,7 @@ void main() {
   }
 
   testWidgets(
-    'Five pen choices update the same specimen and save independently',
+    'Six pen choices update the same specimen and save independently',
     (tester) async {
       final store = MemoryStore()
         ..data = _library.copy(
@@ -122,7 +122,7 @@ void main() {
           pen,
         );
       }
-      expect(rendered, hasLength(5));
+      expect(rendered, hasLength(WritingPenPreset.values.length));
       expect(tester.takeException(), isNull);
     },
   );

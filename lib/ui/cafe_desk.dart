@@ -9,9 +9,14 @@ import 'new_book_dialog.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
 
-PageRoute<T> cafeDeskRoute<T>(WidgetBuilder builder) => PageRouteBuilder<T>(
-  transitionDuration: const Duration(milliseconds: 220),
-  reverseTransitionDuration: const Duration(milliseconds: 180),
+PageRoute<T> cafeDeskRoute<T>(
+  WidgetBuilder builder, {
+  bool approachingNotebook = false,
+}) => PageRouteBuilder<T>(
+  transitionDuration: Duration(milliseconds: approachingNotebook ? 300 : 220),
+  reverseTransitionDuration: Duration(
+    milliseconds: approachingNotebook ? 240 : 180,
+  ),
   pageBuilder: (context, _, _) => Scaffold(
     backgroundColor: appPaper,
     resizeToAvoidBottomInset: false,
@@ -23,7 +28,13 @@ PageRoute<T> cafeDeskRoute<T>(WidgetBuilder builder) => PageRouteBuilder<T>(
     return FadeTransition(
       opacity: arrival,
       child: ScaleTransition(
-        scale: Tween(begin: .98, end: 1.0).animate(arrival),
+        alignment: approachingNotebook
+            ? const Alignment(0, .64)
+            : Alignment.center,
+        scale: Tween(
+          begin: approachingNotebook ? .82 : .98,
+          end: 1.0,
+        ).animate(arrival),
         child: child,
       ),
     );

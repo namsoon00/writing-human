@@ -2064,9 +2064,10 @@ void main() {
         expect(currentTop.dx, closeTo(writingTop.dx, .01));
         expect(
           currentTop.dy,
-          closeUp ? lessThan(writingTop.dy - 40) : writingTop.dy,
+          closeUp ? lessThan(writingTop.dy - 8) : writingTop.dy,
         );
         expect(notebookFromHeader(), notebookOffset);
+        expect(currentTop.dy - tester.getBottomLeft(header).dy, lessThan(36));
         expect(tester.getTopLeft(sourceBook).dy, greaterThan(currentTop.dy));
         expect(tester.getBottomRight(sourceBook).dy, lessThan(visibleBottom));
         expect(currentField.style!.fontSize, field.style!.fontSize);

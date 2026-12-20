@@ -722,8 +722,8 @@ class PageRevealClipper extends CustomClipper<Rect> {
       old.leaf != leaf;
 }
 
-/// A thin, straight fold gives a blank sheet a visible edge without shifting
-/// the desk, binding or projected paper outline.
+/// The turning leaf bends along a short cylindrical arc. The mesh moves only
+/// the visible sheet edge, so the cover, writing controls and binding stay fixed.
 class _SheetEdge extends CustomPainter {
   const _SheetEdge(this.progress, this.forward, this.color);
   final double progress;
@@ -735,29 +735,74 @@ class _SheetEdge extends CustomPainter {
     final edge = size.width * (1 - progress);
     final band = math.min(
       edge,
-      math.min(18.0, size.width * .055) * (progress * 12).clamp(0.0, 1.0),
+      math.min(54.0, size.width * .16) * math.sin(progress * math.pi),
     );
     if (band <= .5) return;
-    final rect = Rect.fromLTWH(
-      forward ? edge - band : size.width - edge,
+    double orient(double x) => forward ? x : size.width - x;
+    final shadow = Rect.fromLTRB(
+      orient(edge - band),
       0,
-      band,
+      orient(edge + 8),
       size.height,
     );
+    final shade = Rect.fromPoints(shadow.topLeft, shadow.bottomRight);
     canvas.drawRect(
-      rect,
+      shade,
       Paint()
         ..shader = LinearGradient(
           begin: forward ? Alignment.centerLeft : Alignment.centerRight,
           end: forward ? Alignment.centerRight : Alignment.centerLeft,
           colors: [
-            color.withValues(alpha: 0),
-            Color.lerp(color, Colors.white, .72)!,
-            Color.lerp(color, const Color(0xff6f5742), .32)!,
+            Colors.transparent,
+            const Color(0x403e352a),
+            Colors.transparent,
           ],
           stops: const [0, .76, 1],
-        ).createShader(rect),
+        ).createShader(shade),
     );
+    const columns = 18, rows = 12;
+    final points = <Offset>[], colors = <Color>[];
+    final indices = <int>[];
+    for (var row = 0; row <= rows; row++) {
+      final v = row / rows;
+      for (var column = 0; column <= columns; column++) {
+        final u = column / columns;
+        final angle = u * math.pi / 2;
+        final lift = band * (1 - math.cos(angle));
+        // Project a curved surface with a minute vertical change near its edge.
+        points.add(
+          Offset(
+            orient(edge - band + band * math.sin(angle)),
+            v * size.height + (v - .5) * lift * .10,
+          ),
+        );
+        final brightness = math.sin(angle * 1.7).clamp(0.0, 1.0);
+        final base = Color.lerp(color, Colors.white, brightness * .48)!;
+        colors.add(Color.lerp(base, const Color(0xff71695e), u * u * .21)!);
+      }
+    }
+    for (var row = 0; row < rows; row++) {
+      for (var col = 0; col < columns; col++) {
+        final a = row * (columns + 1) + col;
+        final b = a + 1, c = a + columns + 1, d = c + 1;
+        indices.addAll([a, b, c, b, d, c]);
+      }
+    }
+    final mesh = ui.Vertices(
+      ui.VertexMode.triangles,
+      points,
+      colors: colors,
+      indices: indices,
+    );
+    try {
+      canvas.drawVertices(
+        mesh,
+        BlendMode.modulate,
+        Paint()..color = Colors.white,
+      );
+    } finally {
+      mesh.dispose();
+    }
   }
 
   @override

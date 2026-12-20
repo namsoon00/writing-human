@@ -1069,7 +1069,10 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
         // The accepted text and its source row can still be preserved.
       }
     }
-    if (!current() || !_editable || _contentReview || editor.text != _wholeText) {
+    if (!current() ||
+        !_editable ||
+        _contentReview ||
+        editor.text != _wholeText) {
       return;
     }
     final previous = _photoLayout;

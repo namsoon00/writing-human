@@ -35,6 +35,7 @@ import 'package:writing_human/ui/paper_panel.dart'
 import 'package:writing_human/ui/paper_swipe.dart';
 import 'package:writing_human/ui/writing_pen.dart';
 import 'package:writing_human/ui/work_illustration.dart';
+import 'package:writing_human/ui/tools_screen.dart';
 import 'package:writing_human/ui/transcription_reference.dart';
 import 'package:writing_human/ui/transcription_scene_note.dart';
 
@@ -1607,12 +1608,15 @@ void main() {
         await tester.tap(dismiss);
         await tester.pumpAndSettle();
       }
-      await tester.tap(find.byKey(const ValueKey('cafe-focus-review')));
+      expect(find.byKey(const ValueKey('cafe-focus-review')), findsNothing);
+      await tester.tap(find.byTooltip('쓰기 도구'));
       await tester.pumpAndSettle();
-      expect(find.text('첫 문장 다시 보기'), findsOneWidget);
+      expect(find.byType(ToolsScreen), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('paper-back')));
       await tester.pumpAndSettle();
       expect(notebook, findsOneWidget);
+      expect((await store.load()).activePageId, saved.id);
+      expect((await store.load()).activePage?.text, saved.text);
       await tester.tap(find.byKey(const ValueKey('bind-written-paper')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('새 책 만들기'));

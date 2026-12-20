@@ -244,7 +244,7 @@ class _CafeFocusHeaderState extends State<CafeFocusHeader>
           icon: const Icon(Icons.local_cafe_outlined),
           color: _deskControlsInk,
         ),
-      if (widget.onReview != null)
+      if (!widget.inCafe && widget.onReview != null)
         IconButton(
           key: const ValueKey('cafe-focus-review'),
           tooltip: '첫 문장 다시 보기',

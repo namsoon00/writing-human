@@ -136,10 +136,7 @@ void main() {
       expect(tester.getCenter(title).dx, 160);
       expect(tester.getCenter(title).dy, tester.getCenter(back).dy);
       expect(tester.getCenter(title).dy, tester.getCenter(music).dy);
-      expect(
-        tester.getRect(review).top,
-        greaterThan(tester.getRect(title).bottom),
-      );
+      expect(review, findsNothing);
       expect(
         tester.getRect(notebook).top,
         greaterThan(tester.getRect(title).bottom),
@@ -148,9 +145,8 @@ void main() {
     }
 
     await tester.tap(back);
-    await tester.tap(review);
     await tester.tap(notebook);
-    expect(actions, ['back', 'review', 'notebook']);
+    expect(actions, ['back', 'notebook']);
 
     final header = find.byKey(const ValueKey('cafe-focus-header'));
     final height = tester.getSize(header).height;
@@ -165,7 +161,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getCenter(title).dx, 320);
     expect(tester.getCenter(title).dy, tester.getCenter(notebook).dy);
-    expect(tester.getCenter(title).dy, tester.getCenter(review).dy);
+    expect(review, findsNothing);
     expect(tester.takeException(), isNull);
   });
 

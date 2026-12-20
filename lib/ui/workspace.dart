@@ -2088,7 +2088,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     await _finishWritingNavigation();
   }
 
-  void _menu() {
+  void _menu({bool fromCafe = false}) {
     if (_pageNavigationBusy ||
         _accountLocked ||
         _activePanel?.isCurrent == true) {
@@ -2099,6 +2099,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       return;
     }
     _blur();
+    if (fromCafe) {
+      unawaited(_openCafeTools(c, book?.id));
+      return;
+    }
     _openPanel(
       ToolsScreen(
         controller: c,
@@ -4187,7 +4191,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         onFindOriginal: navigationEnabled
                             ? () => _findDeskOriginal(context)
                             : null,
-                        onTools: navigationEnabled ? _menu : null,
+                        onTools: navigationEnabled
+                            ? () => _menu(fromCafe: cafeBack != null)
+                            : null,
                         onPages: navigationEnabled ? _pages : null,
                         onDismissKeyboard: _editorComposing || c.composing
                             ? null

@@ -183,7 +183,7 @@ void main() {
       LibraryController? c;
       try {
         final migrated = await store.load();
-        expect(await store.db.getVersion(), 19);
+        expect(await store.db.getVersion(), 20);
         expect(migrated.encode(), original.encode());
         expect(migrated.style.writingSoundVolume, 40);
         expect(migrated.pages.single.passages, isEmpty);

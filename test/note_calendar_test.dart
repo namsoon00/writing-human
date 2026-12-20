@@ -48,6 +48,12 @@ void main() {
       expect(more[3].minute, 840);
       expect(more[3].title, '치과');
       expect(more[4].date, '2026-12-25');
+      final photographed = note.withDetails(
+        notebookPhoto: const NotebookPhoto(
+          'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        ),
+      );
+      expect(pendingNoteSchedules(library, photographed), hasLength(2));
       expect(
         pendingNoteSchedules(
           library,
@@ -108,6 +114,37 @@ void main() {
       pendingNoteSchedules(loaded.copy(noteSchedules: merged), note),
       hasLength(1),
     );
+  });
+
+  testWidgets('A photo-only personal note is shown on its recorded day', (
+    tester,
+  ) async {
+    final photoPage = note
+        .edited(text: '', base: 0, extent: 0, scroll: 0)
+        .withDetails(
+          notebookPhoto: const NotebookPhoto(
+            'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+          ),
+        );
+    final photoLibrary = library.copy(pages: [photoPage]);
+    final store = MemoryStore()..data = photoLibrary;
+    final controller = LibraryController(store, photoLibrary);
+    addTearDown(controller.dispose);
+    String? opened;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: NoteCalendar(
+            controller: controller,
+            initialDate: DateTime(2026, 12, 20),
+            onOpenPage: (_, id) => opened = id,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('사진 기록'));
+    expect(opened, 'p');
   });
 
   testWidgets(

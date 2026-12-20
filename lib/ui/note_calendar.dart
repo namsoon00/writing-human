@@ -96,9 +96,7 @@ class _NoteCalendarState extends State<NoteCalendar> {
     listenable: widget.controller,
     builder: (context, _) {
       final library = widget.controller.library;
-      final visible = library.pages
-          .where((page) => page.text.trim().isNotEmpty)
-          .toList();
+      final visible = library.pages.where((page) => page.hasContent).toList();
       final activeIds = library.pages.map((page) => page.id).toSet();
       final events = library.noteSchedules
           .where((entry) => !entry.deleted && activeIds.contains(entry.pageId))
@@ -295,7 +293,7 @@ class _NoteCalendarState extends State<NoteCalendar> {
                   size: 20,
                 ),
                 title: Text(
-                  page.text.trim(),
+                  page.text.trim().isEmpty ? '사진 기록' : page.text.trim(),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),

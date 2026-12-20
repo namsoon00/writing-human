@@ -363,6 +363,74 @@ void main() {
     expect(find.text('쓰던 책'), findsOneWidget);
   });
 
+  void expectWorksWordsOnWholeLines(WidgetTester tester) {
+    for (final word in ['작품', '둘러보기']) {
+      final label = find.descendant(of: openWorks, matching: find.text(word));
+      final paragraph = tester.renderObject<RenderParagraph>(label);
+      final boxes = paragraph.getBoxesForSelection(
+        TextSelection(baseOffset: 0, extentOffset: word.length),
+      );
+      expect(boxes.map((box) => box.top).toSet(), hasLength(1));
+    }
+  }
+
+  testWidgets('The works footer keeps words readable during shelf search', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 690);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final semantics = tester.ensureSemantics();
+    final store = MemoryStore()
+      ..data = const Library(
+        books: [Book(id: 'b', title: '필사 노트')],
+        records: [WritingRecord(id: 'r', bookId: 'b', title: '내 글')],
+        pages: [WritingPage(id: 'p', recordId: 'r', number: 1, text: '창가의 책')],
+        activePageId: 'p',
+        writing: true,
+      );
+    await tester.pumpWidget(WritingHumanApp(store: store));
+    await tester.pumpAndSettle();
+    await shelf(tester);
+    expectWorksWordsOnWholeLines(tester);
+    expect(find.bySemanticsLabel('작품 둘러보기'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('책장 검색'));
+    await tester.pumpAndSettle();
+    final search = find.byKey(const ValueKey('shelf-title-search'));
+    for (final query in ['zzzz', '창가']) {
+      await tester.enterText(search, query);
+      await tester.pumpAndSettle();
+      expectWorksWordsOnWholeLines(tester);
+      expect(tester.getSize(openWorks).height, greaterThanOrEqualTo(48));
+      expect(find.bySemanticsLabel('작품 둘러보기'), findsOneWidget);
+      expect(
+        tester
+            .getCenter(
+              find.descendant(of: openWorks, matching: find.text('작품')),
+            )
+            .dy,
+        closeTo(
+          tester
+              .getCenter(
+                find.descendant(of: openWorks, matching: find.text('둘러보기')),
+              )
+              .dy,
+          1,
+        ),
+      );
+    }
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    expectWorksWordsOnWholeLines(tester);
+    await tester.tap(openWorks);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('source-catalog-query')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    semantics.dispose();
+  });
+
   testWidgets('The footer chevron follows the shelf and shares the works row', (
     tester,
   ) async {
@@ -404,6 +472,7 @@ void main() {
     final chevron = find.byKey(chevronKey);
     final works = tester.getRect(openWorks);
     final arrow = tester.getRect(chevron);
+    expectWorksWordsOnWholeLines(tester);
     expect(find.byTooltip('아래 책 더 보기'), findsOneWidget);
     expect(arrow.center.dx, closeTo(160, 1));
     expect(arrow.center.dy, closeTo(works.center.dy, 1));

@@ -881,12 +881,18 @@ class _CollectionSheetState extends State<CollectionSheet> {
                     children: [
                       Padding(
                         padding: EdgeInsetsDirectional.only(
-                          start: constraints.maxWidth / 2 + 24,
+                          start: showSearch ? 0 : constraints.maxWidth / 2 + 24,
                         ),
                         child: Align(
                           alignment: AlignmentDirectional.centerEnd,
-                          child: TextButton.icon(
+                          child: TextButton(
                             key: const ValueKey('bookshelf-open-works'),
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 8,
+                              ),
+                            ),
                             onPressed: () {
                               if (ModalRoute.isCurrentOf(context) != true) {
                                 return;
@@ -894,9 +900,28 @@ class _CollectionSheetState extends State<CollectionSheet> {
                               FocusScope.of(context).unfocus();
                               openWorks(context);
                             },
-                            iconAlignment: IconAlignment.end,
-                            icon: const Icon(CupertinoIcons.arrow_right),
-                            label: const Text('작품 둘러보기'),
+                            child: Semantics(
+                              label: '작품 둘러보기',
+                              excludeSemantics: true,
+                              child: const Wrap(
+                                alignment: WrapAlignment.end,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 4,
+                                children: [
+                                  Text('작품'),
+                                  Wrap(
+                                    alignment: WrapAlignment.end,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    spacing: 4,
+                                    children: [
+                                      Text('둘러보기'),
+                                      Icon(CupertinoIcons.arrow_right),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
                       ),

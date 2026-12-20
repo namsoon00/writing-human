@@ -8,6 +8,9 @@
 - 변경 파일의 Dart 포맷과 Flutter 정적 분석이 통과했다. 책장 검사 및 원문 추천·책장 검색 검사 총 31개가 통과했다.
   실제 Chrome 320×690에서 합성 책이 있는 책장과 검색 결과 유무 두 상태 모두 한 줄로 표시된 화면을 확인했다.
   iOS·Android 설치 앱은 이번 변경에서 확인하지 않았다.
+- 최종 소스의 전체 Flutter 검사 738개 통과, 기존 조건부 검사 1개 건너뜀. 최초 두 Pages 실행에서는 카페 Chrome 검사 네 묶음의 연결이 종료됐고, 다음 실행에서는 카페 복귀 검사 19개가 통과했지만 종료 상태가 실패였다. Chrome 검사 묶음을 독립 실행 환경으로 나눈 뒤 최종 Flutter·Chrome 전체 검사 및 배포가 성공했다.
+- 공개 웹의 320×690·390×844 Chrome에서 일반 책장, 검색 결과 없음·있음 상태의 버튼이 한 줄로 온전히 표시됐다. 검색 중 버튼을 눌러 작품 목록이 열렸고 접근성 이름은 ‘작품 둘러보기’, 누름 영역 높이는 48px였다. 공개 번들 `3384e26a3b17c940`, 소스 `a780dc27`. [Pages 배포](https://github.com/namsoon00/writing-human/actions/runs/50600797283) · [320px 화면](../output/bookshelf-footer-20261220/public-320/03-found-phrase.png) · [390px 화면](../output/bookshelf-footer-20261220/public-390/03-found-phrase.png)
+
 
 ## 2026-12-20 · 기울어진 사진의 줄바꿈
 

@@ -998,49 +998,65 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     }
     final retry = result;
     if (!mounted || !current() || retry == null) return;
-    final changed = retry.text != line.text;
-    final apply = await showDialog<bool>(
+    var reviewedText = retry.text;
+    final apply = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('글줄 다시 읽기'),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Image.memory(retry.photo, fit: BoxFit.contain),
-              const SizedBox(height: 12),
-              const Text('처음 읽은 글'),
-              SelectableText(line.text),
-              if (changed) ...[
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('글줄 다시 읽기'),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Image.memory(retry.photo, fit: BoxFit.contain),
                 const SizedBox(height: 12),
-                const Text('다시 읽은 글'),
-                SelectableText(retry.text),
-              ] else
-                const Text('같은 글자가 읽혔어요. 사진과 대조해 주세요.'),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(changed ? '기존 글 유지' : '확인'),
-          ),
-          if (changed)
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('다시 읽은 글 사용'),
+                const Text('처음 읽은 글'),
+                SelectableText(line.text),
+                const SizedBox(height: 12),
+                TextFormField(
+                  initialValue: retry.text,
+                  decoration: const InputDecoration(
+                    labelText: '다시 읽은 글',
+                    helperText: '사진을 보고 글자를 고칠 수 있어요.',
+                  ),
+                  minLines: 1,
+                  maxLines: 3,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.singleLineFormatter,
+                  ],
+                  onChanged: (value) => setDialogState(() {
+                    reviewedText = value;
+                  }),
+                ),
+              ],
             ),
-        ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('기존 글 유지'),
+            ),
+            FilledButton(
+              onPressed: reviewedText.trim().isEmpty
+                  ? null
+                  : () => Navigator.pop(context, reviewedText.trim()),
+              child: Text(
+                reviewedText == retry.text ? '다시 읽은 글 사용' : '고친 글 사용',
+              ),
+            ),
+          ],
+        ),
       ),
     );
-    if (apply != true ||
+    if (apply == null ||
+        apply == line.text ||
         !current() ||
         !_editable ||
         editor.text != _wholeText) {
       return;
     }
     final corrected = ScanLine(
-      retry.text,
+      apply,
       bounds: line.bounds,
       words: [
         for (final word in line.words) ScanWord(word.text, word.bounds, null),

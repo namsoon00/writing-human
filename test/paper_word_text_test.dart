@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/ui/paper_word_text.dart';
 import 'package:writing_human/ui/paper.dart';
@@ -45,9 +46,21 @@ void main() {
   testWidgets('A narrow recommended cover keeps 크리스마스 on one line', (
     tester,
   ) async {
+    await (FontLoader(appFontFamily)..addFont(
+          rootBundle.load('assets/fonts/WritingHumanDevelopment-Regular.ttf'),
+        ))
+        .load();
     await tester.pumpWidget(
-      const MaterialApp(
-        home: Center(child: BookCover(title: '크리스마스 캐럴', width: 82)),
+      MaterialApp(
+        theme: ThemeData(fontFamily: appFontFamily),
+        home: const Center(
+          child: BookCover(
+            title: '크리스마스 캐럴',
+            width: 78,
+            variant: 2,
+            illustration: SizedBox(),
+          ),
+        ),
       ),
     );
     final coverTitle = find.byType(PaperWordText);

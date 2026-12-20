@@ -3439,7 +3439,7 @@ void main() {
           ScanLine('다음 문장입니다.', bounds: Rect.fromLTWH(.1, .4, .75, .1)),
         ]),
       ])
-      ..blocks = ['편지를 씁니다.'];
+      ..blocks = ['편지를 씀니다.'];
     await open(tester, store, intake);
     await openRegistration(tester);
     await takePhoto(tester);
@@ -3468,7 +3468,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(photoDraft(tester), initial);
     await retry();
-    await tester.tap(find.text('다시 읽은 글 사용'));
+    final correction = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextFormField),
+    );
+    await tester.enterText(correction, '편지를 씁니다.');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('고친 글 사용'));
     await tester.pumpAndSettle();
     expect(photoDraft(tester), contains('편지를 씁니다.'));
     expect(photoDraft(tester), contains('다음 문장입니다.'));

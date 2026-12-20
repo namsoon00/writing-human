@@ -730,6 +730,7 @@ class BookCover extends StatelessWidget {
                   width: box.maxWidth,
                   child: PaperWordText(
                     title,
+                    fitWords: true,
                     maxLines: 3,
                     textAlign: TextAlign.center,
                     overflow: TextOverflow.ellipsis,

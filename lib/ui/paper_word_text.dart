@@ -10,6 +10,7 @@ class PaperWordText extends StatelessWidget {
     this.textAlign,
     this.maxLines,
     this.overflow,
+    this.fitWords = false,
   });
 
   final String text;
@@ -17,11 +18,17 @@ class PaperWordText extends StatelessWidget {
   final TextAlign? textAlign;
   final int? maxLines;
   final TextOverflow? overflow;
+  final bool fitWords;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final effectiveStyle = DefaultTextStyle.of(context).style.merge(style);
+      final fitShortWords =
+          fitWords &&
+          RegExp(
+            r'\S+',
+          ).allMatches(text).every((word) => word.group(0)!.length <= 8);
       final painter = TextPainter(
         textDirection: Directionality.of(context),
         textScaler: MediaQuery.textScalerOf(context),
@@ -38,7 +45,7 @@ class PaperWordText extends StatelessWidget {
           );
           return line.end < word.end;
         });
-        if (!splitsWord) return paragraph;
+        if (!splitsWord && !fitShortWords) return paragraph;
         final words = paragraph.split(' ');
         final lines = <String>[];
         var line = words.first;
@@ -58,14 +65,18 @@ class PaperWordText extends StatelessWidget {
 
       final wrapped = text.split('\n').map(wrapParagraph).join('\n');
       painter.dispose();
-      return Text(
+      final label = Text(
         wrapped,
         semanticsLabel: wrapped == text ? null : text,
         style: style,
+        softWrap: !fitShortWords,
         textAlign: textAlign,
         maxLines: maxLines,
         overflow: overflow,
       );
+      return fitShortWords
+          ? FittedBox(fit: BoxFit.scaleDown, child: label)
+          : label;
     },
   );
 }

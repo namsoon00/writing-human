@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show Rect, TextRange;
 
+import 'photo_lines.dart' show photoRangeCorners, photoWordSlope;
 import 'source_intake.dart' show normalizeSource;
 import 'source_scan.dart';
 
@@ -108,6 +109,9 @@ final _firstHangul = RegExp(r'^([가-힣]+)');
 final _proseEnding = RegExp(r"""[.!?。！？][”’"')」』]*$""");
 final _listOrDialogue = RegExp(r"""^(?:[•●▪◦*—–-]\s*|\d+[.)]\s+|[“‘"「『])""");
 final _closingPunctuation = RegExp(r"""^[,.!?…。！？%”’」』）》〉)]""");
+final _sentenceEndingFragment = RegExp(r'^(?:니다|습니다)(?=[.!?。！？])');
+final _singleSyllableEnding = RegExp(r'^다(?=[.!?。！？])');
+final _indefinitePlace = RegExp(r'(?:^|\s)(?:아무|어느)\s+데$');
 final _openingPunctuation = RegExp(r"""[“‘「『《〈(]$""");
 
 Iterable<String> _interiorWords(String line) sync* {
@@ -132,21 +136,46 @@ bool _continuesAtMargin(ScanLine before, ScanLine after, Rect block) {
       _listOrDialogue.hasMatch(right)) {
     return false;
   }
-  final height = math.max(a.height, b.height);
-  final gap = b.top - a.bottom;
   final indentTolerance = math.min(
     block.width * .035,
     a.width / left.length * .75,
   );
+  final leftShift = b.left - a.left;
+  final overlapLeft = math.max(a.left, b.left);
+  final overlapRight = math.min(a.right, b.right);
+  // The column margin can drift down a photographed page. Compare nearby
+  // margins so gradual drift does not look like a new paragraph. An indented
+  // line can lead back to the normal margin on the following line.
+  if (block.width <= 0 ||
+      a.right < block.right - block.width * .12 ||
+      leftShift > indentTolerance ||
+      leftShift < -block.width * .12 ||
+      overlapRight <= overlapLeft) {
+    return false;
+  }
+
+  // Axis-aligned boxes around tilted print can overlap even when the ink
+  // rows have a normal gap. Inspect both rows at the same horizontal position
+  // and use the nearby row's angle when a short line has too few words.
+  final aSlope = photoWordSlope([before]);
+  final bSlope = photoWordSlope([after]);
+  final x = (overlapLeft + overlapRight) / 2;
+  final aBand = _rowBandAt(a, aSlope == 0 ? bSlope : aSlope, x);
+  final bBand = _rowBandAt(b, bSlope == 0 ? aSlope : bSlope, x);
+  final height = math.max(aBand.height, bBand.height);
+  final gap = bBand.top - aBand.bottom;
   return height > 0 &&
-      block.width > 0 &&
-      a.right >= block.right - block.width * .12 &&
-      (b.left - block.left).abs() <= indentTolerance &&
-      a.left <= b.right &&
-      b.left <= a.right &&
-      b.center.dy > a.center.dy &&
+      bBand.center.dy > aBand.center.dy &&
       gap >= -height * .55 &&
       gap <= height * .9;
+}
+
+Rect _rowBandAt(Rect bounds, double slope, double x) {
+  final corners = photoRangeCorners(bounds, slope);
+  final fraction = (x - bounds.left) / bounds.width;
+  final top = corners[0].dy + (corners[1].dy - corners[0].dy) * fraction;
+  final bottom = corners[3].dy + (corners[2].dy - corners[3].dy) * fraction;
+  return Rect.fromLTRB(bounds.left, top, bounds.right, bottom);
 }
 
 bool _looksLikeProse(ScanParagraph paragraph) {
@@ -208,6 +237,16 @@ String _lineSeparator(
   final first = _lastHangul.firstMatch(left)?.group(1);
   final second = _firstHangul.firstMatch(right)?.group(1);
   if (first != null && second != null) {
+    // A Korean sentence ending can occupy the start of the next printed row.
+    final jongseong = (first.codeUnitAt(first.length - 1) - 0xac00) % 28;
+    // A bare 다 can also mean all. Infer a split ending when the
+    // preceding syllable has ㄴ or ㅆ, as in 건넨다 or 보았다.
+    if (_sentenceEndingFragment.hasMatch(right) ||
+        (_singleSyllableEnding.hasMatch(right) &&
+            (jongseong == 4 || jongseong == 20)) ||
+        (second == '나' && _indefinitePlace.hasMatch(left))) {
+      return '';
+    }
     // A same-page occurrence gives direct evidence for a Korean word split.
     if (seen.contains(first + second) &&
         !(seen.contains(first) && seen.contains(second))) {

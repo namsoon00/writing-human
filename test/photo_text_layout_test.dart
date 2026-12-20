@@ -166,6 +166,99 @@ void main() {
     expect(PhotoTextLayout.fromScan(scan).text, '$first $last');
   });
 
+  test('Tilted prose uses the local margin and actual line spacing', () {
+    // Wide tilted rows have much taller axis-aligned bounds than their ink.
+    // The left edge also drifts slightly down the photographed page.
+    const before = '창가에 앉아 한참 동안 읽다가 조용히 책을 덮었다.';
+    const paragraphStart = '고요한 시간은 오래 기억하고 싶은 사람에게 돌아온다.';
+    const wrapped = '멈추고 싶을 때 잠시 자신에게 돌아오라는 말을 건넨';
+    const continued = '다. 긴 여행에서 돌아온 사람은 잠시 쉬었다가, 오늘';
+    const last = '우리의 마음을 다시 돌아보기로 했다.';
+    final scan = SourceScan(Uint8List(0), [
+      ScanParagraph([
+        _tiltedRow(before, const Rect.fromLTRB(.198, .580, .758, .680), .09),
+        _tiltedRow(
+          paragraphStart,
+          const Rect.fromLTRB(.224, .635, .819, .723),
+          .08,
+        ),
+        _tiltedRow(wrapped, const Rect.fromLTRB(.202, .654, .821, .776), .13),
+        _tiltedRow(continued, const Rect.fromLTRB(.204, .707, .816, .816), .12),
+        _tiltedRow(last, const Rect.fromLTRB(.208, .743, .601, .829), .13),
+        const ScanLine('12', bounds: Rect.fromLTRB(.225, .922, .255, .936)),
+      ]),
+    ]);
+
+    final reading = PhotoTextLayout.fromScan(scan);
+    final printed = PhotoTextLayout.fromScan(scan, joinWraps: false);
+    expect(
+      reading.text,
+      '$before\n$paragraphStart $wrapped$continued $last\n12',
+    );
+    expect(
+      printed.text,
+      '$before\n$paragraphStart\n$wrapped\n$continued\n$last\n12',
+    );
+    expect(reading.rows.map((row) => row.range.textInside(reading.text)), [
+      before,
+      paragraphStart,
+      wrapped,
+      continued,
+      last,
+      '12',
+    ]);
+    final range = TextRange(
+      start: reading.text.indexOf('건넨'),
+      end: reading.text.indexOf('우리의') + '우리의'.length,
+    );
+    final onPhoto = reading.correspondingRange(range, printed)!;
+    expect(onPhoto.textInside(printed.text), '건넨\n$continued\n우리의');
+    expect(printed.correspondingRange(onPhoto, reading), range);
+  });
+
+  test('A Korean place expression survives a printed word break', () {
+    const first = '기억에 남았던 문장은 아무 데';
+    const last = '나 펼쳐 다시 읽어도 좋다.';
+    final scan = SourceScan(Uint8List(0), const [
+      ScanParagraph([
+        ScanLine(first, bounds: Rect.fromLTRB(.1, .2, .9, .23)),
+        ScanLine(last, bounds: Rect.fromLTRB(.1, .24, .56, .27)),
+      ]),
+    ]);
+    expect(PhotoTextLayout.fromScan(scan).text, '$first$last');
+  });
+
+  test('Independent Korean words stay spaced at a printed line break', () {
+    const first = '오래도록 간직하고 싶었던 소중한 것들은 모두';
+    const last = '다.';
+    final scan = SourceScan(Uint8List(0), const [
+      ScanParagraph([
+        ScanLine(first, bounds: Rect.fromLTRB(.1, .2, .9, .23)),
+        ScanLine(last, bounds: Rect.fromLTRB(.1, .24, .16, .27)),
+      ]),
+    ]);
+    expect(PhotoTextLayout.fromScan(scan).text, '$first $last');
+  });
+
+  test('A small drift in the left margin is distinct from an indentation', () {
+    const preceding = '한때의 기억을 작은 종이에 적어 두었으니';
+    const first = '함께 걸었던 수많은 날들에 관한 이야기를 오늘';
+    const second = '차분한 마음으로 다시 한 줄 한 줄씩 옮겼다.';
+    const third = '다음 문단의 시작은 한 글자 들여쓴다.';
+    final scan = SourceScan(Uint8List(0), const [
+      ScanParagraph([
+        ScanLine(preceding, bounds: Rect.fromLTRB(.1, .16, .9, .19)),
+        ScanLine(first, bounds: Rect.fromLTRB(.113, .2, .9, .23)),
+        ScanLine(second, bounds: Rect.fromLTRB(.12, .24, .9, .27)),
+        ScanLine(third, bounds: Rect.fromLTRB(.16, .28, .8, .31)),
+      ]),
+    ]);
+    expect(
+      PhotoTextLayout.fromScan(scan).text,
+      '$preceding $first $second\n$third',
+    );
+  });
+
   test(
     'Photo reading preserves breaks near an indentation or without layout',
     () {
@@ -183,5 +276,30 @@ void main() {
         '$first\n$second\n사진 좌표가 없는 줄입니다.',
       );
     },
+  );
+}
+
+ScanLine _tiltedRow(String text, Rect bounds, double slope) {
+  final words = text.split(' ');
+  final wordHeight = bounds.height - slope.abs() * bounds.width;
+  return ScanLine(
+    text,
+    bounds: bounds,
+    words: [
+      for (final (index, word) in words.indexed)
+        ScanWord(
+          word,
+          Rect.fromCenter(
+            center: Offset(
+              bounds.left + (index + .5) * bounds.width / words.length,
+              bounds.center.dy +
+                  slope * ((index + .5) / words.length - .5) * bounds.width,
+            ),
+            width: bounds.width / words.length * .8,
+            height: wordHeight,
+          ),
+          null,
+        ),
+    ],
   );
 }

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:writing_human/source/representative_shelf.dart';
 import 'package:writing_human/source/shelf_source_catalog.dart';
 import 'package:writing_human/source/wikisource_preview.dart';
+import 'package:writing_human/source/work_illustrations.dart';
 
 import 'source_intake_test.dart'
     show
@@ -16,6 +18,7 @@ import 'source_intake_test.dart'
 import 'widget_test.dart' show MemoryStore;
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test(
     'All expanded Korean poems have offline full editions and credits',
     () async {
@@ -26,6 +29,7 @@ void main() {
       });
       addTearDown(client.close);
       final seen = <(String, String)>{};
+      final illustrations = <String>{};
       for (final entry in poems.entries) {
         final poem = entry.value;
         expect(entry.key, poem.pageId);
@@ -44,7 +48,18 @@ void main() {
         )!.initial;
         expect(edition.isPoem, isTrue);
         expect(edition.citation, poem.citation);
-        expect((await edition.load()).single.paragraphs, paragraphs);
+        final chapter = (await edition.load()).single;
+        expect(chapter.paragraphs, paragraphs);
+        final artwork = reviewedWorkIllustration(poem);
+        expect(artwork, isNotNull, reason: poem.title);
+        expect(illustrations.add(artwork!), isTrue, reason: poem.title);
+        expect(sourceBookArtwork(koreanShelfSourceKey(poem.pageId)), artwork);
+        expect((await rootBundle.load(artwork)).lengthInBytes, greaterThan(0));
+        expect(chapter.illustrations, {paragraphs.length - 1: artwork});
+        final body = paragraphs.join('\n\n');
+        expect(passageIllustration(body, poem.citation), artwork);
+        expect(passageIllustration('$body 다른 글', poem.citation), isNull);
+        expect(passageIllustration(body, '다른 출처'), isNull);
       }
       expect(poems[1516]!.bundledStanzas, hasLength(5));
       expect(poems[-161]!.bundledStanzas!.single.split('\n'), hasLength(4));
@@ -80,6 +95,7 @@ void main() {
         final poem = WikisourceWork.expandedPoems[-161]!;
         expect(original.text, poem.bundledStanzas!.join('\n\n'));
         expect(original.citation, poem.citation);
+        expect(originalIllustration(original), reviewedWorkIllustration(poem));
         expect(store.data.activePage!.guidedOriginalId, original.id);
       }, () => client);
     },

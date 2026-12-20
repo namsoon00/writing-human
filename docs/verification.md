@@ -9413,3 +9413,8 @@ JavaScript 실행 오류는 없었다. iOS·Android 설치 앱은 미검증이�
 
 [한국 시 67편 전문 확충과 판본 확인](verification/2026-12-20-korean-poems.md)
 문서에 수록 범위, 출처, 미확인 작품과 검증 결과를 기록한다.
+
+## 2026-12-20 · 한국 시 67편 작품 삽화
+
+[한국 시 삽화 검수](verification/2026-12-20-korean-poem-illustrations.md)에
+작품별 생성, 판본 연결, 앱 내 확인 범위를 기록한다.

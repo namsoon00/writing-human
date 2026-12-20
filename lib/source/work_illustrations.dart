@@ -8,6 +8,7 @@ import 'shorts_excerpts.dart';
 import 'wikisource_preview.dart';
 
 part 'catalog_illustrations.dart';
+part 'expanded_poem_illustrations.dart';
 
 const _azalea = 'assets/images/source-azalea.webp';
 const _prelude = 'assets/images/source-starry-night.webp';
@@ -25,6 +26,7 @@ const _dailyCitation = '쓰는 인간 · 오늘의 문장';
 
 // A catalog card represents a whole work, rather than every excerpt from it.
 String? reviewedWorkIllustration(WikisourceWork work) =>
+    _expandedPoemArt[work.pageId] ??
     _catalogWorkArt[work.revisionId] ??
     switch (work.pageId) {
       featuredSourcePageId => _azalea,
@@ -73,6 +75,21 @@ String? originalIllustration(RegisteredOriginal original) =>
         original.citation,
       );
 
+final _expandedPoemsByCitation = {
+  for (final work in WikisourceWork.expandedPoems.values) work.citation: work,
+};
+
+String? _expandedPoemIllustration(String text, String citation) {
+  final work = _expandedPoemsByCitation[citation];
+  if (work == null) return null;
+  final original = work.bundledStanzas!.join('\n\n');
+  if (text.replaceAll(_catalogSpacing, '') !=
+      original.replaceAll(_catalogSpacing, '')) {
+    return null;
+  }
+  return _expandedPoemArt[work.pageId];
+}
+
 /// Only attach art when the excerpt identifies the illustrated scene.
 String? passageIllustration(String text, String citation) {
   if (ShortsExcerpt.forOriginal(text, citation) case final excerpt?) {
@@ -80,6 +97,9 @@ String? passageIllustration(String text, String citation) {
   }
   if (addedWorldWorkForPassage(text, citation)?.illustration
       case final artwork?) {
+    return artwork;
+  }
+  if (_expandedPoemIllustration(text, citation) case final artwork?) {
     return artwork;
   }
   if (_editionArtwork(text, citation) case final artwork?) return artwork;

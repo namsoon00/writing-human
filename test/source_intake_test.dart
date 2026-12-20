@@ -2833,8 +2833,12 @@ void main() {
       await tester.tap(place);
       await tester.pumpAndSettle();
       expect(find.text('이 쪽에 남긴 출처'), findsNothing);
-      final linkedRow = find.widgetWithText(OriginalListItem, current.text);
-      final otherRow = find.widgetWithText(OriginalListItem, another.text);
+      final linkedRow = find.byWidgetPredicate(
+        (widget) => widget is OriginalListItem && widget.title == current.text,
+      );
+      final otherRow = find.byWidgetPredicate(
+        (widget) => widget is OriginalListItem && widget.title == another.text,
+      );
       final label = find.text('쓰는 중');
       expect(label, findsOneWidget);
       expect(find.descendant(of: linkedRow, matching: label), findsOneWidget);

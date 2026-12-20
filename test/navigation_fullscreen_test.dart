@@ -119,7 +119,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
       await tester.pumpAndSettle();
       final before = store.data.activePage!.toJson();
-      await tester.tap(find.text('쓰기 도구'));
+      await tester.tap(find.byTooltip('쓰기 도구'));
       await tester.pumpAndSettle();
       expect(
         tester.getRect(find.byKey(const ValueKey('paper-panel-page'))),

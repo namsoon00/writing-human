@@ -971,11 +971,19 @@ void main() {
     final longerTitle = find.byKey(const ValueKey('wikisource-work-3044'));
     final titleText = find.descendant(
       of: longerTitle,
-      matching: find.text('빼앗긴 들에도 봄은 오는가'),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Text &&
+            (widget.semanticsLabel ?? widget.data) == '빼앗긴 들에도 봄은 오는가',
+      ),
     );
     expect(titleText, findsOneWidget);
     expect(
-      tester.renderObject<RenderParagraph>(titleText).didExceedMaxLines,
+      tester
+          .renderObject<RenderParagraph>(
+            find.descendant(of: titleText, matching: find.byType(RichText)),
+          )
+          .didExceedMaxLines,
       isFalse,
     );
     final longTitleArtwork = find.descendant(

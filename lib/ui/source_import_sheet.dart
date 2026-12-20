@@ -10,6 +10,7 @@ import '../source/camera_page.dart';
 import '../source/ocr_photo_adjustment.dart';
 import '../source/photo_lines.dart';
 import '../source/photo_content_analysis.dart';
+import '../source/photo_line_review.dart';
 import '../source/photo_text_layout.dart';
 import '../source/source_intake.dart';
 import '../source/source_scan.dart';
@@ -43,6 +44,7 @@ enum _ImportAction { share }
 
 enum _PhotoAction {
   adjust,
+  reviewLine,
   lineLayout,
   join,
   photoOnly,
@@ -913,7 +915,10 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
           region: _scanRegion,
           preserveRegionDetail: true,
         );
-        final result = await compute(adjustOcrPhoto, normalized.bytes);
+        final result = await compute(
+          _scanRegion == null ? adjustOcrPage : adjustOcrPhoto,
+          normalized.bytes,
+        );
         projection = result.projection;
         return SourcePhoto(photo.path, result.bytes);
       },
@@ -931,6 +936,163 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       before.scan,
       cameraPage: before.page,
       analysis: before.analysis,
+    );
+  }
+
+  ScanLine? get _lineToReview {
+    if (_scan == null || _contentReview || _wholeEditor?.text != _wholeText) {
+      return null;
+    }
+    final range = _photoRange;
+    final rows = _photoLayout.rows.where((row) => row.line.bounds != null);
+    final selected = range == null
+        ? const <PhotoTextRow>[]
+        : rows.where(
+            (row) => row.range.start < range.end && range.start < row.range.end,
+          );
+    return selected.where((row) => row.line.needsReview).firstOrNull?.line ??
+        selected.firstOrNull?.line ??
+        rows.where((row) => row.line.needsReview).firstOrNull?.line;
+  }
+
+  Future<void> _reviewPhotoLine() async {
+    final scan = _scan;
+    final editor = _wholeEditor;
+    final line = _lineToReview;
+    if (scan == null || editor == null || line == null || !_editable) return;
+    final version = ++_recognitionVersion;
+    bool current() =>
+        mounted &&
+        _recognitionVersion == version &&
+        _wholeEditor == editor &&
+        _scan == scan;
+    _focus.unfocus();
+    setState(() {
+      _busy = true;
+      _readingPhoto = true;
+      _error = null;
+    });
+    PhotoLineReview? result;
+    try {
+      result = await reviewPhotoLine(
+        widget.intake,
+        scan,
+        line,
+        current: current,
+      );
+      if (current() && result == null) {
+        setState(() => _error = '한 줄을 다시 읽지 못했어요. 원본을 보며 글을 고쳐 주세요.');
+      }
+    } catch (_) {
+      if (current()) {
+        widget.intake.cancelRecognition();
+        setState(() => _error = '글줄을 다시 읽지 못했어요. 다시 시도해 주세요.');
+      }
+    } finally {
+      if (current()) {
+        setState(() {
+          _busy = false;
+          _readingPhoto = false;
+        });
+      }
+    }
+    final retry = result;
+    if (!mounted || !current() || retry == null) return;
+    final changed = retry.text != line.text;
+    final apply = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('글줄 다시 읽기'),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Image.memory(retry.photo, fit: BoxFit.contain),
+              const SizedBox(height: 12),
+              const Text('처음 읽은 글'),
+              SelectableText(line.text),
+              if (changed) ...[
+                const SizedBox(height: 12),
+                const Text('다시 읽은 글'),
+                SelectableText(retry.text),
+              ] else
+                const Text('같은 글자가 읽혔어요. 사진과 대조해 주세요.'),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(changed ? '기존 글 유지' : '확인'),
+          ),
+          if (changed)
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('다시 읽은 글 사용'),
+            ),
+        ],
+      ),
+    );
+    if (apply != true ||
+        !current() ||
+        !_editable ||
+        editor.text != _wholeText) {
+      return;
+    }
+    final corrected = ScanLine(
+      retry.text,
+      bounds: line.bounds,
+      words: [
+        for (final word in line.words) ScanWord(word.text, word.bounds, null),
+      ],
+    );
+    final updated = SourceScan(
+      scan.photo,
+      [
+        for (final paragraph in scan.paragraphs)
+          ScanParagraph([
+            for (final row in paragraph.lines)
+              identical(row, line) ? corrected : row,
+          ]),
+      ],
+      width: scan.width,
+      height: scan.height,
+      projection: scan.projection,
+    );
+    PhotoContentAnalysis? analysis = _contentAnalysis;
+    if (analysis != null) {
+      try {
+        analysis = updated.photo.length <= 4096
+            ? analyzePhotoContent(updated)
+            : await compute(analyzePhotoContent, updated);
+      } catch (_) {
+        // The accepted text and its source row can still be preserved.
+      }
+    }
+    if (!current() || !_editable || _contentReview || editor.text != _wholeText) {
+      return;
+    }
+    final previous = _photoLayout;
+    final printed = PhotoTextLayout.fromScan(updated, joinWraps: false);
+    final reading = PhotoTextLayout.fromScan(updated);
+    final next = _showPrintedLines ? printed : reading;
+    final range = previous.correspondingRange(
+      _photoRange,
+      next,
+      correctedLine: line,
+    );
+    setState(() {
+      _scan = updated;
+      _contentAnalysis = analysis;
+      _printedLayout = printed;
+      _readingLayout = reading;
+      _photoRange = range;
+      _photoRangeText = next.text;
+      _photoTapAnchor = null;
+    });
+    editor.value = TextEditingValue(
+      text: next.text,
+      selection: TextSelection.collapsed(offset: range?.start ?? 0),
     );
   }
 
@@ -1505,6 +1667,8 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
         } else {
           _restoreUnadjusted();
         }
+      case _PhotoAction.reviewLine:
+        await _reviewPhotoLine();
       case _PhotoAction.lineLayout:
         _togglePrintedLines(editor);
       case _PhotoAction.join:
@@ -1536,6 +1700,11 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
         value: _PhotoAction.adjust,
         child: Text(_beforeAdjustment == null ? '보정해 다시 읽기' : '보정 전 결과 보기'),
       ),
+      if (_lineToReview != null)
+        const PopupMenuItem(
+          value: _PhotoAction.reviewLine,
+          child: Text('글줄 다시 읽기'),
+        ),
       if (_wholeEditor?.text == _wholeText &&
           _printedLayout.text != _readingLayout.text)
         PopupMenuItem(

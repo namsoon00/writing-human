@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'paper.dart';
 import 'paper_swipe.dart';
 import 'paper_tool.dart';
+import 'paper_word_text.dart';
 import 'book_details.dart';
 import '../data/book_detail_style.dart';
 
@@ -375,7 +376,11 @@ class _PaperActionLabel extends StatelessWidget {
               const SizedBox(width: gap),
             ],
             Flexible(
-              child: Text(label, textAlign: TextAlign.center, style: style),
+              child: PaperWordText(
+                label,
+                textAlign: TextAlign.center,
+                style: style,
+              ),
             ),
           ],
         );

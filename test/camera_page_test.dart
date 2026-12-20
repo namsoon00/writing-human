@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as image;
 import 'package:writing_human/source/camera_page.dart';
+import 'package:writing_human/source/ocr_photo_adjustment.dart';
 
 void main() {
   test(
@@ -47,6 +48,15 @@ void main() {
       expect(corrected.getPixel(10, 10).luminance, greaterThan(200));
       final bounds = page.originalBounds(const Rect.fromLTRB(.2, .3, .7, .5));
       expect(bounds.contains(project(.4, .4)), isTrue);
+      final adjusted = adjustOcrPage(image.encodePng(frame));
+      final mapped = adjusted.projection!;
+      expect(
+        mapped
+            .originalBounds(const Rect.fromLTRB(.2, .3, .7, .5))
+            .contains(project(.4, .4)),
+        isTrue,
+      );
+      expect(image.decodePng(adjusted.bytes), isNotNull);
     },
   );
 

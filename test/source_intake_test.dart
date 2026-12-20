@@ -3420,6 +3420,72 @@ void main() {
     },
   );
 
+  testWidgets('A photo line retry compares both readings before changing it', (
+    tester,
+  ) async {
+    await preparePhotoStorage(tester);
+    final store = MemoryStore()..data = existing();
+    final frame = image.Image(width: 120, height: 90);
+    image.fill(frame, color: image.ColorRgb8(230, 225, 210));
+    final bytes = image.encodePng(frame);
+    final intake = FakeIntake(photo: SourcePhoto('page.png', bytes))
+      ..positioned = SourceScan(bytes, const [
+        ScanParagraph([
+          ScanLine(
+            '편지를 쓰다.',
+            confidence: .48,
+            bounds: Rect.fromLTWH(.1, .2, .75, .1),
+          ),
+          ScanLine('다음 문장입니다.', bounds: Rect.fromLTWH(.1, .4, .75, .1)),
+        ]),
+      ])
+      ..blocks = ['편지를 씁니다.'];
+    await open(tester, store, intake);
+    await openRegistration(tester);
+    await takePhoto(tester);
+    final initial = photoDraft(tester);
+    expect(initial, contains('편지를 쓰다.'));
+
+    Future<void> retry() async {
+      await openPhotoMenu(tester);
+      await tester.tap(find.text('글줄 다시 읽기'));
+      await tester.pump();
+      for (
+        var attempt = 0;
+        attempt < 80 && find.text('다시 읽은 글 사용').evaluate().isEmpty;
+        attempt++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+        );
+        await tester.pump(const Duration(milliseconds: 25));
+      }
+      expect(find.text('다시 읽은 글 사용'), findsOneWidget);
+    }
+
+    await retry();
+    await tester.tap(find.text('기존 글 유지'));
+    await tester.pumpAndSettle();
+    expect(photoDraft(tester), initial);
+    await retry();
+    await tester.tap(find.text('다시 읽은 글 사용'));
+    await tester.pumpAndSettle();
+    expect(photoDraft(tester), contains('편지를 씁니다.'));
+    expect(photoDraft(tester), contains('다음 문장입니다.'));
+    await tester.tap(find.text('전체 선택'));
+    await tester.pumpAndSettle();
+    await saveWithPhoto(tester);
+    final original = store.data.activeRecord!.originals.single;
+    expect(original.text, contains('편지를 씁니다.'));
+    expect(original.photoLines, hasLength(2));
+    expect(
+      await tester.runAsync(
+        () => const OriginalPhotoStore().load(original.photoId!),
+      ),
+      bytes,
+    );
+  });
+
   testWidgets(
     'A photo sentence is selected with one tap and can extend into another paragraph',
     (tester) async {

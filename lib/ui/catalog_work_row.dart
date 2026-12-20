@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'paper.dart';
+import 'paper_word_text.dart';
 import 'work_illustration.dart';
 
 class CatalogWorkRow extends StatelessWidget {
@@ -32,7 +33,7 @@ class CatalogWorkRow extends StatelessWidget {
         visualDensity: VisualDensity.standard,
         contentPadding: const EdgeInsets.symmetric(horizontal: 8),
         leading: leading,
-        title: Text(
+        title: PaperWordText(
           title,
           maxLines: leading == null ? 2 : null,
           overflow: leading == null

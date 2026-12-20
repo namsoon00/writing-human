@@ -6,6 +6,7 @@ import '../data/model.dart';
 import '../data/writing_title.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
+import 'paper_word_text.dart';
 import 'paper_search_field.dart';
 import 'search_completions.dart';
 import 'book_details.dart';
@@ -834,7 +835,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
                       TextButton.icon(
                         onPressed: () => widget.onBookOriginals!(book),
                         icon: const Icon(CupertinoIcons.quote_bubble, size: 16),
-                        label: const Text('담은 원문'),
+                        label: const PaperWordText('담은 원문'),
                       ),
                     _bookMenu(book, summary, canSearch),
                   ],

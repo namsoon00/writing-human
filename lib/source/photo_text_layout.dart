@@ -86,7 +86,11 @@ class PhotoTextLayout {
   }
 
   /// Both views have the same characters within each OCR row.
-  TextRange? correspondingRange(TextRange? range, PhotoTextLayout target) {
+  TextRange? correspondingRange(
+    TextRange? range,
+    PhotoTextLayout target, {
+    ScanLine? correctedLine,
+  }) {
     if (range == null) return null;
     int? start;
     int? end;
@@ -94,8 +98,13 @@ class PhotoTextLayout {
       final old = row.range;
       if (old.end <= range.start || old.start >= range.end) continue;
       final next = target.rows[index].range;
-      start ??= next.start + math.max(0, range.start - old.start);
-      end = next.end - math.max(0, old.end - range.end);
+      if (identical(row.line, correctedLine)) {
+        start ??= next.start;
+        end = next.end;
+      } else {
+        start ??= next.start + math.max(0, range.start - old.start);
+        end = next.end - math.max(0, old.end - range.end);
+      }
     }
     return start != null && end != null && start < end
         ? TextRange(start: start, end: end)

@@ -75,6 +75,10 @@ abstract class SourceIntake {
     List<Offset> outline = const [],
   });
 
+  /// A cropped print row can use a platform's single-line recognition mode.
+  Future<SourceScan> scanLine(SourcePhoto photo) =>
+      scan(photo, region: const Rect.fromLTWH(0, 0, 1, 1));
+
   void cancelRecognition() {}
   Stream<void> get incomingChanges => const Stream.empty();
   Future<List<IncomingSource>> pendingShares() async => const [];

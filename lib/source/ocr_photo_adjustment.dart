@@ -96,6 +96,26 @@ OcrPhotoAdjustment adjustOcrPhoto(Uint8List bytes) {
   return _rotateOcrPhoto(flat, angle);
 }
 
+/// For an explicitly requested improved reading, flatten a detectable page
+/// before leveling its print. Compose both projections back to the photo.
+OcrPhotoAdjustment adjustOcrPage(Uint8List bytes) {
+  final page = findCameraPage(bytes);
+  if (page == null) return adjustOcrPhoto(bytes);
+  final flattened = image.decodeImage(rectifyCameraPage((bytes, page)));
+  if (flattened == null) return adjustOcrPhoto(bytes);
+  final result = adjustOcrPhoto(image.encodePng(flattened, level: 3));
+  final project = page.projection;
+  return (
+    bytes: result.bytes,
+    projection: result.projection == null
+        ? page
+        : CameraPage([
+            for (final corner in result.projection!.corners)
+              project(corner.dx, corner.dy),
+          ]),
+  );
+}
+
 OcrPhotoAdjustment _rotateOcrPhoto(image.Image flat, double angle) {
   final white = image.ColorRgb8(255, 255, 255);
   flat.backgroundColor = white;

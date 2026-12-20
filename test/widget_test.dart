@@ -624,7 +624,10 @@ void main() {
         IconButton,
         CupertinoIcons.keyboard_chevron_compact_down,
       );
-      final tools = find.widgetWithText(TextButton, '쓰기 도구');
+      final tools = find.descendant(
+        of: find.byTooltip('쓰기 도구'),
+        matching: find.byType(TextButton),
+      );
       expect(find.byTooltip('쓰기 도구'), findsOneWidget);
       expect(tools.hitTestable(), findsOneWidget);
       expect(
@@ -672,7 +675,7 @@ void main() {
       tester.view.viewInsets = const FakeViewPadding();
       await tester.pumpAndSettle();
       expect(dismiss, findsNothing);
-      expect(find.text('쓰기 도구'), findsOneWidget);
+      expect(tools, findsOneWidget);
       tester.view.physicalSize = const Size(844, 390);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -688,7 +691,7 @@ void main() {
       expect(tester.getRect(editor).bottom, lessThanOrEqualTo(360));
       final original = find.byKey(const ValueKey('writing-originals'));
       final pageNumber = find.byKey(const ValueKey('page-number'));
-      expect(find.text('쓰기 도구').hitTestable(), findsOneWidget);
+      expect(tools.hitTestable(), findsOneWidget);
       final controls = [original, pageNumber, tools, dismiss];
       for (final control in controls) {
         expect(control.hitTestable(), findsOneWidget);

@@ -42,7 +42,7 @@ class CameraPage {
 }
 
 CameraPage? findCameraPage(Uint8List bytes) {
-  final original = image.decodeJpg(bytes);
+  final original = image.decodeImage(bytes);
   if (original == null) return null;
   final small = image.copyResize(
     original,
@@ -119,7 +119,7 @@ Offset _extreme(List<Offset> points, double Function(Offset) score) =>
 
 Uint8List rectifyCameraPage((Uint8List, CameraPage) input) {
   final (bytes, page) = input;
-  final original = image.decodeJpg(bytes);
+  final original = image.decodeImage(bytes);
   if (original == null) return bytes;
   final [a, b, c, d] = page.corners;
   double distance(Offset p, Offset q) => Offset(

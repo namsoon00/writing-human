@@ -6,6 +6,7 @@ import 'paper_palette.dart';
 import '../data/book_detail_style.dart';
 import '../data/model.dart' show WritingInk, WritingStyle;
 import 'pen_specimen.dart';
+import 'paper_word_text.dart';
 export 'paper_palette.dart';
 export 'ink_mark.dart';
 
@@ -716,9 +717,9 @@ class BookCover extends StatelessWidget {
       if (!back && title.isNotEmpty)
         Positioned.fromRect(
           rect: Rect.fromLTRB(
-            face.left + face.width * .13,
+            face.left + face.width * .08,
             face.top + face.height * .20,
-            face.right - face.width * .10,
+            face.right - face.width * .07,
             face.top + face.height * (illustration == null ? .65 : .48),
           ),
           child: LayoutBuilder(
@@ -727,7 +728,7 @@ class BookCover extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 child: SizedBox(
                   width: box.maxWidth,
-                  child: Text(
+                  child: PaperWordText(
                     title,
                     maxLines: 3,
                     textAlign: TextAlign.center,

@@ -74,7 +74,7 @@
 
   window.writingHumanCancelOcr = () => active?.cancel(new Error('Cancelled'));
 
-  window.writingHumanScanPhoto = async (bytes, width, height, tight) => {
+  window.writingHumanScanPhoto = async (bytes, width, height, tight, singleLine = false) => {
     window.writingHumanCancelOcr();
     const job = {cancelled: false};
     const interrupted = new Promise((_, reject) => {
@@ -103,7 +103,7 @@
       job.worker = await Promise.race([initializing, interrupted]);
       const image = new Blob([bytes]);
       const read = async () => {
-        await job.worker.setParameters({tessedit_pageseg_mode: tight ? '6' : '4'});
+        await job.worker.setParameters({tessedit_pageseg_mode: singleLine ? '7' : tight ? '6' : '4'});
         let {data} = await job.worker.recognize(image, {}, {text: true, blocks: true});
         if (!data.text.trim() && !tight) {
           await job.worker.setParameters({tessedit_pageseg_mode: '6'});

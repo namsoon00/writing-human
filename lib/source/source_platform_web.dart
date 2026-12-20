@@ -12,6 +12,7 @@ external JSPromise<JSArray<JSAny?>> _scan(
   JSNumber width,
   JSNumber height,
   JSBoolean tight,
+  JSBoolean singleLine,
 );
 
 @JS('writingHumanCancelOcr')
@@ -33,6 +34,21 @@ class _WebSourceIntake extends SourceIntake {
     Rect? region,
     List<Rect> mask = const [],
     List<Offset> outline = const [],
+  }) => _recognize(photo, region: region, mask: mask, outline: outline);
+
+  @override
+  Future<SourceScan> scanLine(SourcePhoto photo) => _recognize(
+    photo,
+    region: const Rect.fromLTWH(0, 0, 1, 1),
+    singleLine: true,
+  );
+
+  Future<SourceScan> _recognize(
+    SourcePhoto photo, {
+    Rect? region,
+    List<Rect> mask = const [],
+    List<Offset> outline = const [],
+    bool singleLine = false,
   }) async {
     final generation = ++_generation;
     try {
@@ -51,6 +67,7 @@ class _WebSourceIntake extends SourceIntake {
         image.width.toJS,
         image.height.toJS,
         (region != null).toJS,
+        singleLine.toJS,
       ).toDart;
       return SourceScan.fromPlatform(image, result.dartify() as List<Object?>);
     } catch (_) {

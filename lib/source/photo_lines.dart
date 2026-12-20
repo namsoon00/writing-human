@@ -18,6 +18,26 @@ extension OriginalPhotoLineBounds on OriginalPhotoLine {
   );
 }
 
+/// Neighboring selected rows form a band. Distant selections retain their own
+/// mark so that excluded handwriting or printed text is never covered.
+List<List<Rect>> photoLineSelectionGroups(Iterable<Rect> rows) {
+  final groups = <List<Rect>>[];
+  for (final row in rows) {
+    final previous = groups.lastOrNull?.last;
+    if (previous == null ||
+        row.top - previous.bottom >
+            math.max(row.height, previous.height) * .85 ||
+        row.bottom < previous.top ||
+        row.right < previous.left ||
+        row.left > previous.right) {
+      groups.add([row]);
+    } else {
+      groups.last.add(row);
+    }
+  }
+  return groups;
+}
+
 /// Uses OCR line locations to frame the text or a saved legacy range.
 List<double>? originalPhotoPreviewRegion(
   RegisteredOriginal original, {

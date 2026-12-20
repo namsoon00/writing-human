@@ -9,6 +9,7 @@ import '../data/original_photo_store.dart';
 import '../source/camera_page.dart';
 import '../source/ocr_photo_adjustment.dart';
 import '../source/photo_lines.dart';
+import '../source/photo_content_analysis.dart';
 import '../source/photo_text_layout.dart';
 import '../source/source_intake.dart';
 import '../source/source_scan.dart';
@@ -16,6 +17,7 @@ import '../source/source_recommendations.dart';
 import 'book_details.dart';
 import 'paper.dart';
 import 'photo_excerpt_paper.dart';
+import 'photo_content_review.dart';
 import 'photo_original_paper.dart';
 import 'paper_panel.dart';
 import 'original_photo_crop.dart';
@@ -39,7 +41,16 @@ typedef SourceImportResult = ({
 
 enum _ImportAction { share }
 
-enum _PhotoAction { adjust, lineLayout, join, photoOnly, replace }
+enum _PhotoAction {
+  adjust,
+  lineLayout,
+  join,
+  photoOnly,
+  replace,
+  textKinds,
+  exerciseKinds,
+  textSelection,
+}
 
 class SourceImportSheet extends StatefulWidget {
   const SourceImportSheet({
@@ -105,6 +116,14 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
   String? _normalizedFrom;
   String _normalizedText = '';
   SourceScan? _scan;
+  SourceScan? _selectedScan;
+  PhotoContentAnalysis? _contentAnalysis;
+  ({SourceScan scan, PhotoContentAnalysis analysis})? _recognizedContent;
+  PhotoContentFilter? _contentFilter;
+  bool _exerciseContent = false;
+  Set<int> _contentRows = {};
+  bool get _contentReview => _contentFilter != null;
+
   late PhotoTextLayout _printedLayout;
   late PhotoTextLayout _readingLayout;
   bool _showPrintedLines = false;
@@ -112,7 +131,8 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
   late List<double>? _photoRegion = widget.initialPhotoRegion;
   Rect? _scanRegion;
   CameraPage? _cameraPage;
-  ({SourceScan scan, CameraPage? page})? _beforeAdjustment;
+  ({SourceScan scan, CameraPage? page, PhotoContentAnalysis? analysis})?
+  _beforeAdjustment;
   bool _savingPhoto = false;
   bool _showPhotoText = false;
   bool _draftEntry = false;
@@ -647,6 +667,22 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
         if (_bodyScroll.hasClients) _bodyScroll.jumpTo(0);
         return null;
       }
+      if (!_extractionOnly &&
+          photoContentRows(scan).any((row) => row.bounds != null)) {
+        try {
+          final analysis = scan.photo.length <= 4096
+              ? analyzePhotoContent(scan)
+              : await compute(analyzePhotoContent, scan);
+          if (!current()) return null;
+          _recognizedContent = (scan: scan, analysis: analysis);
+        } catch (_) {
+          // OCR remains usable if classification is unavailable.
+          _recognizedContent = null;
+        }
+      } else {
+        _recognizedContent = null;
+      }
+      if (!current()) return null;
       return scan;
     } on SourceIntakeException catch (error) {
       if (current()) setState(() => _error = error.message);
@@ -737,8 +773,9 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     _reviewScan(scan);
   }
 
-  Iterable<ScanParagraph> get _wholeParagraphs =>
-      _scan!.pageReadingOrder.map((index) => _scan!.paragraphs[index]);
+  Iterable<ScanParagraph> get _wholeParagraphs => (_selectedScan ?? _scan!)
+      .pageReadingOrder
+      .map((index) => (_selectedScan ?? _scan!).paragraphs[index]);
 
   PhotoTextLayout get _photoLayout =>
       _showPrintedLines ? _printedLayout : _readingLayout;
@@ -747,6 +784,11 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
 
   void _clearWholeEditor() {
     final editor = _wholeEditor;
+    _selectedScan = null;
+    _contentAnalysis = null;
+    _contentFilter = null;
+    _contentRows = {};
+    _exerciseContent = false;
     if (editor == null) return;
     _wholeEditor = null;
     _correctingPhoto = false;
@@ -805,11 +847,25 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     SourceScan scan, {
     CameraPage? cameraPage,
     bool selectAll = false,
+    PhotoContentAnalysis? analysis,
   }) {
     FocusScope.of(context).unfocus();
     setState(() {
       _clearWholeEditor();
       _scan = scan;
+      _contentAnalysis =
+          analysis ??
+          (identical(_recognizedContent?.scan, scan)
+              ? _recognizedContent?.analysis
+              : null);
+      final content = _contentAnalysis;
+      if (!_extractionOnly &&
+          content != null &&
+          (content.hasExercise || content.hasMixedText)) {
+        _exerciseContent = content.hasExercise;
+        _contentFilter = PhotoContentFilter.all;
+        _contentRows = content.rowsFor(PhotoContentFilter.all);
+      }
       _printedLayout = PhotoTextLayout.fromScan(scan, joinWraps: false);
       _readingLayout = PhotoTextLayout.fromScan(scan);
       _showPrintedLines = false;
@@ -820,7 +876,8 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       _photoRangeText = text;
       if (!_extractionOnly &&
           text.isNotEmpty &&
-          (selectAll ||
+          (_contentReview ||
+              selectAll ||
               (text.length <= 240 &&
                   splitSourceParagraphs(text).length == 1 &&
                   photoSentenceRanges(
@@ -842,7 +899,11 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
         _beforeAdjustment != null) {
       return;
     }
-    final baseline = (scan: scan, page: _cameraPage);
+    final baseline = (
+      scan: scan,
+      page: _cameraPage,
+      analysis: _contentAnalysis,
+    );
     CameraPage? projection;
     final adjusted = await _recognize(
       photo,
@@ -866,7 +927,11 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     final before = _beforeAdjustment;
     if (before == null || !_editable) return;
     _beforeAdjustment = null;
-    _reviewScan(before.scan, cameraPage: before.page);
+    _reviewScan(
+      before.scan,
+      cameraPage: before.page,
+      analysis: before.analysis,
+    );
   }
 
   String get _confirmedText {
@@ -916,11 +981,27 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
   }
 
   List<OriginalPhotoLine> _photoLines(String text) {
-    if (text == _wholeText) {
+    if (text == _wholeText || _contentReview) {
       final lines = <OriginalPhotoLine>[];
       for (final row in _photoLayout.rows) {
         if (row.line.bounds case final bounds?) {
-          if (photoLineForRange(row.range, _onOriginalPhoto(bounds))
+          final adjusted = PencilMark(
+            row.range.start,
+            row.range.end,
+          ).afterCorrection(_wholeText, text);
+          final start = adjusted.start.clamp(
+            lines.lastOrNull?.range.end ?? 0,
+            text.length,
+          );
+          final end = adjusted.end.clamp(start, text.length);
+          if (start == end ||
+              !validOriginalRange(text, PencilMark(start, end))) {
+            continue;
+          }
+          if (photoLineForRange(
+                TextRange(start: start, end: end),
+                _onOriginalPhoto(bounds),
+              )
               case final line?) {
             lines.add(line);
             if (lines.length == OriginalPhotoLine.limit) break;
@@ -965,7 +1046,17 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     final photoLines = isExcerpt
         ? photoLinesWithin(fullLines, excerpt.start, text.length)
         : fullLines;
-    final photoRegion = isExcerpt
+    final photoRegion =
+        _contentReview && _contentRows.length != _contentAnalysis!.kinds.length
+        ? photoExcerptRegion([
+                for (final row in _photoLayout.rows)
+                  if (_photoRange == null ||
+                      _contentRowOverlaps(row, _photoRange!))
+                    if (row.line.bounds case final bounds?)
+                      _onOriginalPhoto(bounds),
+              ]) ??
+              _photoRegion
+        : isExcerpt
         ? photoExcerptRegion(photoLines.map((line) => line.bounds)) ??
               _photoRegion
         : _photoRegion;
@@ -1329,8 +1420,8 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     Rect lineBounds(Rect bounds) =>
         projectLine == null ? _onOriginalPhoto(bounds) : bounds;
     final lines = <Rect>[
-      for (final row in _photoLayout.rows)
-        if (row.line.bounds case final bounds?) lineBounds(bounds),
+      for (final row in photoContentRows(_scan!))
+        if (row.bounds case final bounds?) lineBounds(bounds),
     ];
     final range = _photoRange;
     final chosen = await chooseOriginalPhotoRegion(
@@ -1421,6 +1512,12 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       case _PhotoAction.photoOnly:
         if (!await _confirmWholeReplacement('사진만 담을까요?')) return;
         await _submit(photoOnly: true);
+      case _PhotoAction.textKinds:
+        await _openContentReview(exercise: false);
+      case _PhotoAction.exerciseKinds:
+        await _openContentReview(exercise: true);
+      case _PhotoAction.textSelection:
+        await _closeContentReview();
       case _PhotoAction.replace:
         if (!await _confirmWholeReplacement('다른 사진을 고를까요?')) return;
         await _choosePhoto(camera: false);
@@ -1445,6 +1542,23 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
           value: _PhotoAction.lineLayout,
           child: Text(_showPrintedLines ? '읽기 좋게 줄 잇기' : '사진 속 줄바꿈 보기'),
         ),
+      if (_contentAnalysis != null && !_extractionOnly) ...[
+        if (!_contentReview || _exerciseContent)
+          const PopupMenuItem(
+            value: _PhotoAction.textKinds,
+            child: Text('인쇄된 글과 손글씨 구분'),
+          ),
+        if (!_contentReview || !_exerciseContent)
+          const PopupMenuItem(
+            value: _PhotoAction.exerciseKinds,
+            child: Text('문제와 풀이 구분'),
+          ),
+        if (_contentReview)
+          const PopupMenuItem(
+            value: _PhotoAction.textSelection,
+            child: Text('글에서 구절 고르기'),
+          ),
+      ],
       const PopupMenuItem(value: _PhotoAction.join, child: Text('줄바꿈 정리')),
       if (!widget.shared && !_extractionOnly)
         const PopupMenuItem(value: _PhotoAction.replace, child: Text('사진 바꾸기')),
@@ -1480,6 +1594,194 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     }
   }
 
+  static String _contentLabel(PhotoContentFilter filter) => switch (filter) {
+    PhotoContentFilter.all => '전체',
+    PhotoContentFilter.printed => '인쇄된 글',
+    PhotoContentFilter.handwriting => '손글씨',
+    PhotoContentFilter.problem => '문제',
+    PhotoContentFilter.solution => '풀이',
+  };
+
+  Future<void> _openContentReview({required bool exercise}) async {
+    final content = _contentAnalysis;
+    if (content == null || !await _confirmWholeReplacement('글 구분을 바꿀까요?')) {
+      return;
+    }
+    if (!mounted || !_editable || content != _contentAnalysis) return;
+    _focus.unfocus();
+    _exerciseContent = exercise;
+    _applyContentRows(
+      PhotoContentFilter.all,
+      content.rowsFor(PhotoContentFilter.all),
+    );
+    if (_bodyScroll.hasClients) _bodyScroll.jumpTo(0);
+  }
+
+  Future<void> _closeContentReview() async {
+    if (!await _confirmWholeReplacement('전체 글에서 다시 고를까요?') ||
+        !mounted ||
+        !_editable) {
+      return;
+    }
+    final scan = _scan;
+    if (scan == null) return;
+    _focus.unfocus();
+    final editor = _wholeEditor!;
+    setState(() {
+      _contentFilter = null;
+      _contentRows = {};
+      _selectedScan = null;
+      _correctingPhoto = false;
+      _printedLayout = PhotoTextLayout.fromScan(scan, joinWraps: false);
+      _readingLayout = PhotoTextLayout.fromScan(scan);
+      _photoRange = null;
+      _photoTapAnchor = null;
+      _photoRangeText = _wholeText;
+    });
+    editor.value = TextEditingValue(
+      text: _wholeText,
+      selection: const TextSelection.collapsed(offset: 0),
+    );
+    if (_bodyScroll.hasClients) _bodyScroll.jumpTo(0);
+  }
+
+  Future<void> _filterPhotoContent(PhotoContentFilter filter) async {
+    final content = _contentAnalysis;
+    if (content == null || !await _confirmWholeReplacement('고른 글을 바꿀까요?')) {
+      return;
+    }
+    if (!mounted || !_editable || content != _contentAnalysis) return;
+    _applyContentRows(filter, content.rowsFor(filter));
+  }
+
+  Future<void> _toggleContentRow(int index) async {
+    if (!_editable ||
+        !_contentReview ||
+        !await _confirmWholeReplacement('고른 글을 바꿀까요?')) {
+      return;
+    }
+    if (!mounted || !_editable || !_contentReview) return;
+    final selected = _markedContentRows;
+    if (!selected.add(index)) selected.remove(index);
+    _applyContentRows(_contentFilter!, selected);
+  }
+
+  void _applyContentRows(PhotoContentFilter filter, Set<int> selected) {
+    final scan = _scan!;
+    final editor = _wholeEditor!;
+    _focus.unfocus();
+    final selectedScan = selectPhotoContent(scan, selected);
+    setState(() {
+      _selectedScan = selectedScan;
+      _contentFilter = filter;
+      _contentRows = selected;
+      _printedLayout = PhotoTextLayout.fromScan(selectedScan, joinWraps: false);
+      _readingLayout = PhotoTextLayout.fromScan(selectedScan);
+      _showPrintedLines = false;
+      _correctingPhoto = false;
+      _photoTapAnchor = null;
+      _photoRangeText = _wholeText;
+      _photoRange = _wholeText.isEmpty
+          ? null
+          : TextRange(start: 0, end: _wholeText.length);
+      _error = null;
+    });
+    editor.value = TextEditingValue(
+      text: _wholeText,
+      selection: const TextSelection.collapsed(offset: 0),
+    );
+  }
+
+  Widget _contentReviewTools() {
+    final filters = [
+      PhotoContentFilter.all,
+      if (_exerciseContent) ...[
+        PhotoContentFilter.problem,
+        PhotoContentFilter.solution,
+      ] else ...[
+        PhotoContentFilter.printed,
+        PhotoContentFilter.handwriting,
+      ],
+    ];
+    return PaperActionBar(
+      children: [
+        for (final filter in filters)
+          Semantics(
+            selected: filter == _contentFilter,
+            child: TextButton(
+              key: ValueKey('photo-filter-${filter.name}'),
+              style: _photoToolStyle,
+              onPressed: _editable ? () => _filterPhotoContent(filter) : null,
+              child: InkMarkedLabel(
+                visible: filter == _contentFilter,
+                emphasized: true,
+                child: Text(_contentLabel(filter)),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  bool _contentRowOverlaps(PhotoTextRow row, TextRange range) {
+    final corrected = PencilMark(
+      row.range.start,
+      row.range.end,
+    ).afterCorrection(_wholeText, _wholeEditor!.text);
+    return range.start < corrected.end && corrected.start < range.end;
+  }
+
+  Set<int> get _markedContentRows {
+    final range = _photoRange;
+    final selectedLines = <ScanLine>{
+      if (range != null)
+        for (final row in _photoLayout.rows)
+          if (_contentRowOverlaps(row, range)) row.line,
+    };
+    return {
+      for (final (index, row) in photoContentRows(_scan!).indexed)
+        if (selectedLines.contains(row)) index,
+    };
+  }
+
+  Widget _contentPhotoPreview() {
+    final rows = photoContentRows(_scan!);
+    final scanRegion = _scanRegion;
+    final projection = _cameraPage?.projection;
+    Offset project(double x, double y) {
+      final point = projection?.call(x, y) ?? Offset(x, y);
+      return scanRegion == null
+          ? point
+          : Offset(
+              scanRegion.left + point.dx * scanRegion.width,
+              scanRegion.top + point.dy * scanRegion.height,
+            );
+    }
+
+    final slope = photoWordSlope(rows);
+    return PhotoContentReview(
+      photo: _originalPhoto!.bytes,
+      regions: [
+        for (final (index, row) in rows.indexed)
+          if (row.bounds case final bounds?)
+            PhotoContentRegion(
+              index: index,
+              text: row.text,
+              corners: projection != null || scanRegion != null
+                  ? photoLineRangeCorners([bounds], project: project)
+                  : photoRangeCorners(
+                      bounds
+                          .inflate(.004)
+                          .intersect(const Rect.fromLTWH(0, 0, 1, 1)),
+                      slope,
+                    ),
+            ),
+      ],
+      selected: _markedContentRows,
+      onToggle: _editable ? _toggleContentRow : null,
+    );
+  }
+
   static final _photoToolStyle = TextButton.styleFrom(
     minimumSize: const Size(PaperLayout.minTarget, PaperLayout.minTarget),
     padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -1496,6 +1798,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
         ),
       );
     }
+    if (_contentReview) return _contentReviewTools();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1545,6 +1848,17 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       height: 1.65,
     );
     return [
+      if (_contentReview && !_correctingPhoto) ...[
+        _contentPhotoPreview(),
+        const SizedBox(height: 12),
+        Text('고른 글', style: theme.textTheme.labelLarge),
+        const SizedBox(height: 6),
+        if (editor.text.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Text('사진에서 담을 글줄을 눌러 주세요.'),
+          ),
+      ],
       SourceSlip(
         key: const ValueKey('photo-review-paper'),
         choice: widget.style.bookDetails.sourceSlip,

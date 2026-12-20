@@ -59,6 +59,7 @@ Future<void> showOriginalPhoto(
                 id: id,
                 region: region,
                 markedLines: markedLines,
+                separateMarkRegions: original?.photoRegion != null,
                 markedRegion: selectedBounds == null
                     ? null
                     : Rect.fromLTRB(
@@ -89,6 +90,7 @@ class OriginalPhoto extends StatefulWidget {
     this.thumbnailSize,
     this.markedRegion,
     this.markedLines = const [],
+    this.separateMarkRegions = false,
   });
 
   final String id;
@@ -97,6 +99,7 @@ class OriginalPhoto extends StatefulWidget {
   final Size? thumbnailSize;
   final Rect? markedRegion;
   final List<Rect> markedLines;
+  final bool separateMarkRegions;
 
   @override
   State<OriginalPhoto> createState() => _OriginalPhotoState();
@@ -223,14 +226,35 @@ class _OriginalPhotoState extends State<OriginalPhoto> {
                       return const SizedBox.shrink();
                     }
                     final slope = tilt.data ?? 0;
-                    return PhotoRangeMark(
-                      region: markedRegion,
-                      corners: widget.markedLines.isEmpty
-                          ? photoRangeCorners(markedRegion, slope)
-                          : photoLineRangeCorners(
-                              widget.markedLines,
-                              slope: slope,
+                    final groups = widget.separateMarkRegions
+                        ? photoLineSelectionGroups(widget.markedLines)
+                        : [widget.markedLines];
+                    if (groups.length <= 1) {
+                      return PhotoRangeMark(
+                        region: markedRegion,
+                        corners: widget.markedLines.isEmpty
+                            ? photoRangeCorners(markedRegion, slope)
+                            : photoLineRangeCorners(
+                                widget.markedLines,
+                                slope: slope,
+                              ),
+                      );
+                    }
+                    return Stack(
+                      children: [
+                        for (final group in groups)
+                          Positioned.fill(
+                            child: PhotoRangeMark(
+                              region: group.reduce(
+                                (a, b) => a.expandToInclude(b),
+                              ),
+                              corners: photoLineRangeCorners(
+                                group,
+                                slope: slope,
+                              ),
                             ),
+                          ),
+                      ],
                     );
                   },
                 ),

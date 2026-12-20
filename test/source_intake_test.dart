@@ -17,6 +17,7 @@ import 'package:writing_human/data/original_photo_store.dart';
 import 'package:writing_human/main.dart';
 import 'package:writing_human/source/camera_page.dart';
 import 'package:writing_human/source/photo_lines.dart';
+import 'package:writing_human/source/photo_content_analysis.dart';
 import 'package:writing_human/source/source_intake.dart';
 import 'package:writing_human/source/representative_shelf.dart';
 import 'package:writing_human/ui/catalog_full_work_page.dart';
@@ -33,6 +34,7 @@ import 'package:writing_human/ui/book_detail_design.dart';
 import 'package:writing_human/ui/paper.dart';
 import 'package:writing_human/ui/paper_panel.dart';
 import 'package:writing_human/ui/photo_excerpt_paper.dart';
+import 'package:writing_human/ui/photo_content_review.dart';
 import 'package:writing_human/ui/photo_original_paper.dart';
 import 'package:writing_human/ui/original_list_item.dart';
 import 'package:writing_human/ui/original_photo.dart';
@@ -369,7 +371,243 @@ final transcriptionSeal = find.byWidgetPredicate(
       widget is CustomPaint && widget.painter is TranscriptionSealPainter,
 );
 
+// Geometric OCR fixtures use known pixel colors and row positions. They test
+// the classification and selection contract independently of platform OCR.
+SourceScan _mixedPhoto({bool exercise = false}) {
+  final photo = image.Image(width: 240, height: 300);
+  image.fill(photo, color: image.ColorRgb8(250, 246, 238));
+  final texts = exercise
+      ? ['3. 다음 식의 값을 구하세요.', '2x + 3 = 11', '2x = 8', 'x = 4']
+      : [
+          '어떤 날은 한 문장이 오래 마음에 남는다.',
+          '다시 읽고 싶은 문장',
+          '천천히 읽으면 보이지 않던 것이 보인다.',
+          '오늘의 나에게 필요한 말',
+        ];
+  final colors = exercise
+      ? [
+          image.ColorRgb8(20, 20, 20),
+          image.ColorRgb8(20, 20, 20),
+          image.ColorRgb8(145, 145, 145),
+          image.ColorRgb8(145, 145, 145),
+        ]
+      : [
+          image.ColorRgb8(20, 20, 20),
+          image.ColorRgb8(24, 45, 145),
+          image.ColorRgb8(20, 20, 20),
+          image.ColorRgb8(24, 45, 145),
+        ];
+  final lines = <ScanLine>[];
+  for (final (index, text) in texts.indexed) {
+    final y = 30 + index * 58;
+    for (var x = 26; x < 204; x += 12) {
+      image.fillRect(
+        photo,
+        x1: x,
+        y1: y + 2,
+        x2: x + 6,
+        y2: y + 20,
+        color: colors[index],
+      );
+    }
+    lines.add(
+      ScanLine(text, bounds: Rect.fromLTRB(.10, y / 300, .88, (y + 24) / 300)),
+    );
+  }
+  final bytes = image.encodePng(photo, level: 9);
+  return SourceScan(
+    bytes,
+    [
+      for (final line in lines) ScanParagraph([line]),
+    ],
+    width: 240,
+    height: 300,
+  );
+}
+
 void main() {
+  test(
+    'Photo content analysis proposes disjoint ink rows and workbook sections',
+    () {
+      final note = _mixedPhoto();
+      final mixed = analyzePhotoContent(note);
+      expect(mixed.hasMixedText, isTrue);
+      expect(mixed.rowsFor(PhotoContentFilter.printed), {0, 2});
+      expect(mixed.rowsFor(PhotoContentFilter.handwriting), {1, 3});
+      final filtered = selectPhotoContent(
+        note,
+        mixed.rowsFor(PhotoContentFilter.handwriting),
+      );
+      expect(photoContentRows(filtered).map((line) => line.text), [
+        '다시 읽고 싶은 문장',
+        '오늘의 나에게 필요한 말',
+      ]);
+      final exercise = analyzePhotoContent(_mixedPhoto(exercise: true));
+      expect(exercise.hasExercise, isTrue);
+      expect(exercise.rowsFor(PhotoContentFilter.problem), {0, 1});
+      expect(exercise.rowsFor(PhotoContentFilter.solution), {2, 3});
+      final typeset = analyzePhotoContent(
+        SourceScan.fromText(note.photo, [
+          '문제 1. 다음 문장을 완성하세요.\n빈칸에 알맞은 말을 쓰세요.',
+          '풀이: 문맥에 맞게 정리합니다.\n정답은 봄입니다.',
+          '문제 2. 알맞은 말을 고르세요.',
+          '해설: 첫 번째 답입니다.',
+        ]),
+      );
+      expect(typeset.rowsFor(PhotoContentFilter.problem), {0, 1, 4});
+      expect(typeset.rowsFor(PhotoContentFilter.solution), {2, 3, 5});
+    },
+  );
+
+  testWidgets(
+    'Photo filters select nonadjacent rows and save the original coordinates',
+    (tester) async {
+      await preparePhotoStorage(tester);
+      final scan = _mixedPhoto();
+      final intake = FakeIntake(photo: SourcePhoto('mixed.png', scan.photo))
+        ..positioned = scan;
+      final store = MemoryStore();
+      await open(tester, store, intake);
+      tester.view.physicalSize = const Size(390, 844);
+      await openRegistration(tester);
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(const ValueKey('source-camera-direct')));
+        for (
+          var i = 0;
+          i < 100 && find.byType(PhotoContentReview).evaluate().isEmpty;
+          i++
+        ) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(find.byType(PhotoContentReview), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('photo-filter-handwriting')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<PhotoContentReview>(find.byType(PhotoContentReview))
+            .selected,
+        {1, 3},
+      );
+      expect(photoDraft(tester), '다시 읽고 싶은 문장\n\n오늘의 나에게 필요한 말');
+      final review = tester.widget<PhotoContentReview>(
+        find.byType(PhotoContentReview),
+      );
+      final photoArea = find.byKey(const ValueKey('photo-content-image'));
+      for (
+        var attempt = 0;
+        attempt < 40 && tester.getSize(photoArea).height < 100;
+        attempt++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(tester.getSize(photoArea).height, greaterThan(100));
+      await tester.ensureVisible(photoArea);
+      await tester.pumpAndSettle();
+      final viewport = tester.getRect(photoArea);
+      final point = review.regions
+          .firstWhere((region) => region.index == 0)
+          .bounds
+          .center;
+      await tester.tapAt(
+        viewport.topLeft +
+            Offset(point.dx * viewport.width, point.dy * viewport.height),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<PhotoContentReview>(find.byType(PhotoContentReview))
+            .selected,
+        {0, 1, 3},
+      );
+      await tester.tap(find.byKey(const ValueKey('photo-filter-handwriting')));
+      await tester.pumpAndSettle();
+      await saveWithPhoto(tester);
+      await settleSourceSheets(tester);
+      final original = store.data.activeRecord!.originals.single;
+      expect(original.text, '다시 읽고 싶은 문장\n\n오늘의 나에게 필요한 말');
+      expect(original.photoLines, hasLength(2));
+      expect(original.photoLines.first.bounds.top, closeTo(88 / 300, .001));
+      expect(original.photoLines.last.bounds.top, closeTo(204 / 300, .001));
+      expect(
+        photoLineSelectionGroups(
+          original.photoLines.map((line) => line.bounds),
+        ),
+        hasLength(2),
+      );
+      expect(
+        await tester.runAsync(
+          () => const OriginalPhotoStore().load(original.photoId!),
+        ),
+        scan.photo,
+      );
+    },
+  );
+
+  testWidgets(
+    'Workbook filters display and transcribe only the chosen problem',
+    (tester) async {
+      await preparePhotoStorage(tester);
+      final scan = _mixedPhoto(exercise: true);
+      final intake = FakeIntake(photo: SourcePhoto('exercise.png', scan.photo))
+        ..positioned = scan;
+      final store = MemoryStore();
+      await open(tester, store, intake);
+      tester.view.physicalSize = const Size(390, 844);
+      await openRegistration(tester);
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(const ValueKey('source-camera-direct')));
+        for (
+          var i = 0;
+          i < 100 && find.byType(PhotoContentReview).evaluate().isEmpty;
+          i++
+        ) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+      });
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('photo-filter-solution')));
+      await tester.pumpAndSettle();
+      expect(photoDraft(tester), '2x = 8\n\nx = 4');
+      await tester.tap(find.byKey(const ValueKey('photo-filter-problem')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<PhotoContentReview>(find.byType(PhotoContentReview))
+            .selected,
+        {0, 1},
+      );
+      await correctPhoto(tester, '3. 다음 식의 값을 구하세요.\n\n2x + 3 = 12');
+      await tester.tap(find.text('고치기 마치기'));
+      await tester.pumpAndSettle();
+      final previous = store.data.activePage?.text;
+      await saveWithPhoto(
+        tester,
+        action: find.byKey(const ValueKey('source-save-and-write')),
+      );
+      await settleSourceSheets(tester);
+      final page = store.data.activePage!;
+      expect(page.text, isEmpty);
+      expect(
+        page.passages.single.original!.text,
+        '3. 다음 식의 값을 구하세요.\n\n2x + 3 = 12',
+      );
+      expect(
+        store.data.activeRecord!.originals.single.photoLines,
+        hasLength(2),
+      );
+      if (previous != null && previous.isNotEmpty) {
+        expect(store.data.pages.any((p) => p.text == previous), isTrue);
+      }
+    },
+  );
+
   testWidgets(
     'The first paper can import and transcribe an original without a book',
     (tester) async {

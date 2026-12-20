@@ -1828,7 +1828,7 @@ void main() {
                 ]
               else
                 'search': [
-                  if (work) {'title': '바람', 'pageid': 1516},
+                  if (work) {'title': '바람', 'pageid': 987654321},
                   if (work) {'title': '바다와 나비', 'pageid': 123},
                   if (work) {'title': '두시언해/서시흥', 'pageid': 124},
                 ],
@@ -1910,7 +1910,7 @@ void main() {
       final citation = tester.widget<TextField>(
         find.byKey(const ValueKey('original-citation')),
       );
-      expect(citation.controller!.text, contains('curid=1516'));
+      expect(citation.controller!.text, contains('curid=987654321'));
       expect(
         tester.widget<TextField>(sourceField).controller!.text,
         '직접 고른 구절',

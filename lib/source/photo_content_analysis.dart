@@ -162,6 +162,24 @@ PhotoContentAnalysis analyzePhotoContent(SourceScan scan) {
     );
   }
 
+  // Workbook pages often have intentionally wide writing spaces. Learn the
+  // usual gap between neighboring OCR rows in the same photographed column,
+  // rather than treating every gap of a few glyph heights as a new section.
+  final gaps = <double>[];
+  for (var i = 1; i < rows.length; i++) {
+    final before = rows[i - 1].bounds;
+    final after = rows[i].bounds;
+    if (before == null || after == null || after.top <= before.bottom) continue;
+    if (math.min(before.right, after.right) <=
+        math.max(before.left, after.left)) {
+      continue;
+    }
+    gaps.add(after.top - before.bottom);
+  }
+  final normalGap = gaps.length >= 2
+      ? math.min(_median(gaps), .18)
+      : (gaps.singleOrNull ?? 0.0) * .75;
+
   final roles = List.filled(rows.length, PhotoTextRole.uncertain);
   final questions = List<int?>.filled(rows.length, null);
   final labels = <int, String>{};
@@ -208,8 +226,16 @@ PhotoContentAnalysis analyzePhotoContent(SourceScan scan) {
       final before = previous!.bounds!;
       final current = row.bounds!;
       // A disconnected footer or column should not inherit a question.
-      if (current.top - before.bottom >
-              math.max(current.height, before.height) * 4 ||
+      final gapLimit = math.max(
+        math.max(current.height, before.height) * 4,
+        normalGap * 1.75,
+      );
+      final belowInColumn =
+          current.top > before.top &&
+          math.min(before.right, current.right) >
+              math.max(before.left, current.left);
+      if ((current.top - before.bottom > gapLimit &&
+              !(handwritten && belowInColumn)) ||
           current.bottom < before.top) {
         role = PhotoTextRole.uncertain;
         currentQuestion = null;

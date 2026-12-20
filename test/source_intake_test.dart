@@ -428,7 +428,7 @@ SourceScan _mixedPhoto({bool exercise = false}) {
   );
 }
 
-SourceScan _threePartExercise() {
+SourceScan _threePartExercise({bool sparse = false}) {
   const texts = [
     '3. 다음 식의 값을 구하세요.',
     '2x + 3 = 11',
@@ -452,12 +452,15 @@ SourceScan _threePartExercise() {
         x1: x,
         y1: y + 2,
         x2: x + 6,
-        y2: y + 20,
+        y2: y + (sparse ? 7 : 20),
         color: color,
       );
     }
     lines.add(
-      ScanLine(text, bounds: Rect.fromLTRB(.1, y / 450, .9, (y + 24) / 450)),
+      ScanLine(
+        text,
+        bounds: Rect.fromLTRB(.1, y / 450, .9, (y + (sparse ? 9 : 24)) / 450),
+      ),
     );
   }
   return SourceScan(
@@ -531,6 +534,16 @@ void main() {
       expect(separated.rowsFor(PhotoContentFilter.explanation, question: 2), {
         3,
       });
+      final sparse = analyzePhotoContent(_threePartExercise(sparse: true));
+      expect(sparse.questions, [1, 1, 1, 1, 1, 2, 2]);
+      expect(sparse.rowsFor(PhotoContentFilter.personalSolution), {2});
+      expect(sparse.rowsFor(PhotoContentFilter.explanation), {3, 4});
+      final handwrittenOnly = analyzePhotoContent(
+        selectPhotoContent(_threePartExercise(sparse: true), {0, 2}),
+      );
+      expect(handwrittenOnly.questions, [1, 1]);
+      expect(handwrittenOnly.rowsFor(PhotoContentFilter.personalSolution), {1});
+      expect(handwrittenOnly.rowsFor(PhotoContentFilter.explanation), isEmpty);
     },
   );
 

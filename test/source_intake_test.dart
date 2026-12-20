@@ -659,72 +659,77 @@ void main() {
       await tester.pumpAndSettle();
       expect(store.data.activePage!.id, page.id);
     },
+    skip: !advancedPhotoImportEnabled,
   );
 
-  testWidgets('A shared photograph can be saved as a personal notebook once', (
-    tester,
-  ) async {
-    await preparePhotoStorage(tester);
-    final intake = FakeIntake()
-      ..blocks = []
-      ..shares.add(const IncomingSource('shared-note', '', hasPhoto: true));
-    final store = MemoryStore()..data = existing();
-    await open(tester, store, intake);
-    for (
-      var i = 0;
-      i < 50 &&
-          find
-              .byKey(const ValueKey('source-import-notebook'))
-              .evaluate()
-              .isEmpty;
-      i++
-    ) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+  testWidgets(
+    'A shared photograph can be saved as a personal notebook once',
+    (tester) async {
+      await preparePhotoStorage(tester);
+      final intake = FakeIntake()
+        ..blocks = []
+        ..shares.add(const IncomingSource('shared-note', '', hasPhoto: true));
+      final store = MemoryStore()..data = existing();
+      await open(tester, store, intake);
+      for (
+        var i = 0;
+        i < 50 &&
+            find
+                .byKey(const ValueKey('source-import-notebook'))
+                .evaluate()
+                .isEmpty;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(
+        find.byKey(const ValueKey('source-import-notebook')),
+        findsOneWidget,
       );
-      await tester.pump(const Duration(milliseconds: 20));
-    }
-    expect(
-      find.byKey(const ValueKey('source-import-notebook')),
-      findsOneWidget,
-    );
-    await tester.tap(find.byKey(const ValueKey('source-import-notebook')));
-    await tester.pumpAndSettle();
-    await saveWithPhoto(
-      tester,
-      action: find.byKey(const ValueKey('notebook-import-save')),
-    );
-    await tester.pumpAndSettle();
-    expect(store.data.pages, hasLength(2));
-    expect(store.data.activePage!.notebookPhoto, isNotNull);
-    expect(intake.acknowledged, ['shared-note']);
-    expect(store.data.activeRecord!.originals, isEmpty);
-  });
+      await tester.tap(find.byKey(const ValueKey('source-import-notebook')));
+      await tester.pumpAndSettle();
+      await saveWithPhoto(
+        tester,
+        action: find.byKey(const ValueKey('notebook-import-save')),
+      );
+      await tester.pumpAndSettle();
+      expect(store.data.pages, hasLength(2));
+      expect(store.data.activePage!.notebookPhoto, isNotNull);
+      expect(intake.acknowledged, ['shared-note']);
+      expect(store.data.activeRecord!.originals, isEmpty);
+    },
+    skip: !advancedPhotoImportEnabled,
+  );
 
-  testWidgets('A drawing can be imported even when OCR finds no text', (
-    tester,
-  ) async {
-    await preparePhotoStorage(tester);
-    final intake = FakeIntake()..blocks = [];
-    final store = MemoryStore();
-    await open(tester, store, intake);
-    await openRegistration(tester);
-    await takePhoto(tester);
-    await tester.tap(find.byKey(const ValueKey('source-import-notebook')));
-    await tester.pumpAndSettle();
-    expect(find.byType(NotebookPhotoImport), findsOneWidget);
-    await saveWithPhoto(
-      tester,
-      action: find.byKey(const ValueKey('notebook-import-save')),
-    );
-    await tester.pumpAndSettle();
-    final page = store.data.activePage!;
-    expect(page.text, isEmpty);
-    expect(page.hasContent, isTrue);
-    expect(page.notebookPhoto!.clips, isEmpty);
-    expect(store.data.activeRecord!.originals, isEmpty);
-    expect(find.byType(NotebookPhotoPanel), findsOneWidget);
-  });
+  testWidgets(
+    'A drawing can be imported even when OCR finds no text',
+    (tester) async {
+      await preparePhotoStorage(tester);
+      final intake = FakeIntake()..blocks = [];
+      final store = MemoryStore();
+      await open(tester, store, intake);
+      await openRegistration(tester);
+      await takePhoto(tester);
+      await tester.tap(find.byKey(const ValueKey('source-import-notebook')));
+      await tester.pumpAndSettle();
+      expect(find.byType(NotebookPhotoImport), findsOneWidget);
+      await saveWithPhoto(
+        tester,
+        action: find.byKey(const ValueKey('notebook-import-save')),
+      );
+      await tester.pumpAndSettle();
+      final page = store.data.activePage!;
+      expect(page.text, isEmpty);
+      expect(page.hasContent, isTrue);
+      expect(page.notebookPhoto!.clips, isEmpty);
+      expect(store.data.activeRecord!.originals, isEmpty);
+      expect(find.byType(NotebookPhotoPanel), findsOneWidget);
+    },
+    skip: !advancedPhotoImportEnabled,
+  );
 
   testWidgets(
     'Photo filters select nonadjacent rows and save the original coordinates',
@@ -814,126 +819,130 @@ void main() {
         scan.photo,
       );
     },
+    skip: !advancedPhotoImportEnabled,
   );
 
-  testWidgets('Workbook saves optional linked parts and reopens their groups', (
-    tester,
-  ) async {
-    await preparePhotoStorage(tester);
-    final scan = _threePartExercise();
-    final analysis = analyzePhotoContent(scan);
-    expect(analysis.questionLabels, {1: '3번', 2: '4번'});
-    expect(analysis.rowsFor(PhotoContentFilter.problem), {0, 1, 5, 6});
-    expect(analysis.rowsFor(PhotoContentFilter.personalSolution), {2});
-    expect(analysis.rowsFor(PhotoContentFilter.explanation), {3, 4});
-    final intake = FakeIntake(photo: SourcePhoto('three-parts.png', scan.photo))
-      ..positioned = scan;
-    final store = MemoryStore();
-    await open(tester, store, intake);
-    tester.view.physicalSize = const Size(390, 844);
-    await openRegistration(tester);
-    await tester.runAsync(() async {
-      await tester.tap(find.byKey(const ValueKey('source-camera-direct')));
-      for (
-        var i = 0;
-        i < 100 && find.byType(PhotoContentReview).evaluate().isEmpty;
-        i++
-      ) {
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-        await tester.pump(const Duration(milliseconds: 20));
-      }
-    });
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('photo-filter-explanation')));
-    await tester.pumpAndSettle();
-    expect(photoDraft(tester), contains('해설: 양변에서 3을 뺍니다.'));
-    expect(photoDraft(tester), isNot(contains('2x = 8')));
-    await tester.tap(
-      find.byKey(const ValueKey('photo-filter-personalSolution')),
-    );
-    await tester.pumpAndSettle();
-    expect(photoDraft(tester), '2x = 8');
-    await tester.tap(find.byKey(const ValueKey('photo-filter-all')));
-    await tester.pumpAndSettle();
-    final questionPicker = find.byKey(
-      const ValueKey('photo-exercise-question'),
-    );
-    await tester.tap(questionPicker);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('4번').last);
-    await tester.pumpAndSettle();
-    expect(photoDraft(tester), contains('4. 다음 식을 계산하세요.'));
-    expect(photoDraft(tester), isNot(contains('3. 다음 식')));
-    await tester.tap(questionPicker);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('전체 문항').last);
-    await tester.pumpAndSettle();
-    await saveWithPhoto(tester);
-    await settleSourceSheets(tester);
-    final original = store.data.activeRecord!.originals.single;
-    expect(original.exerciseParts, hasLength(7));
-    final groups = {for (final part in original.exerciseParts) part.question};
-    expect(groups, {1, 2});
-    expect(
-      original.exerciseParts
-          .where((part) => part.question == 2)
-          .map((part) => part.kind)
-          .toSet(),
-      {ExercisePartKind.problem},
-    );
-    expect(
-      original.exerciseParts
-          .where((part) => part.question == 1)
-          .map((part) => part.kind)
-          .toSet(),
-      ExercisePartKind.values.toSet(),
-    );
-    final saved = RegisteredOriginal.fromJson(
-      jsonDecode(jsonEncode(original.toJson())) as Json,
-    );
-    expect(RegisteredOriginal.validList([saved]), isTrue);
-    expect(
-      saved.exerciseParts.map((part) => part.toJson()).toList(),
-      original.exerciseParts.map((part) => part.toJson()).toList(),
-    );
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SourceReading(
-            originals: [saved],
-            initialOriginalId: saved.id,
-            transcribeLabel: '필사하기',
+  testWidgets(
+    'Workbook saves optional linked parts and reopens their groups',
+    (tester) async {
+      await preparePhotoStorage(tester);
+      final scan = _threePartExercise();
+      final analysis = analyzePhotoContent(scan);
+      expect(analysis.questionLabels, {1: '3번', 2: '4번'});
+      expect(analysis.rowsFor(PhotoContentFilter.problem), {0, 1, 5, 6});
+      expect(analysis.rowsFor(PhotoContentFilter.personalSolution), {2});
+      expect(analysis.rowsFor(PhotoContentFilter.explanation), {3, 4});
+      final intake = FakeIntake(
+        photo: SourcePhoto('three-parts.png', scan.photo),
+      )..positioned = scan;
+      final store = MemoryStore();
+      await open(tester, store, intake);
+      tester.view.physicalSize = const Size(390, 844);
+      await openRegistration(tester);
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(const ValueKey('source-camera-direct')));
+        for (
+          var i = 0;
+          i < 100 && find.byType(PhotoContentReview).evaluate().isEmpty;
+          i++
+        ) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+      });
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('photo-filter-explanation')));
+      await tester.pumpAndSettle();
+      expect(photoDraft(tester), contains('해설: 양변에서 3을 뺍니다.'));
+      expect(photoDraft(tester), isNot(contains('2x = 8')));
+      await tester.tap(
+        find.byKey(const ValueKey('photo-filter-personalSolution')),
+      );
+      await tester.pumpAndSettle();
+      expect(photoDraft(tester), '2x = 8');
+      await tester.tap(find.byKey(const ValueKey('photo-filter-all')));
+      await tester.pumpAndSettle();
+      final questionPicker = find.byKey(
+        const ValueKey('photo-exercise-question'),
+      );
+      await tester.tap(questionPicker);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('4번').last);
+      await tester.pumpAndSettle();
+      expect(photoDraft(tester), contains('4. 다음 식을 계산하세요.'));
+      expect(photoDraft(tester), isNot(contains('3. 다음 식')));
+      await tester.tap(questionPicker);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('전체 문항').last);
+      await tester.pumpAndSettle();
+      await saveWithPhoto(tester);
+      await settleSourceSheets(tester);
+      final original = store.data.activeRecord!.originals.single;
+      expect(original.exerciseParts, hasLength(7));
+      final groups = {for (final part in original.exerciseParts) part.question};
+      expect(groups, {1, 2});
+      expect(
+        original.exerciseParts
+            .where((part) => part.question == 2)
+            .map((part) => part.kind)
+            .toSet(),
+        {ExercisePartKind.problem},
+      );
+      expect(
+        original.exerciseParts
+            .where((part) => part.question == 1)
+            .map((part) => part.kind)
+            .toSet(),
+        ExercisePartKind.values.toSet(),
+      );
+      final saved = RegisteredOriginal.fromJson(
+        jsonDecode(jsonEncode(original.toJson())) as Json,
+      );
+      expect(RegisteredOriginal.validList([saved]), isTrue);
+      expect(
+        saved.exerciseParts.map((part) => part.toJson()).toList(),
+        original.exerciseParts.map((part) => part.toJson()).toList(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SourceReading(
+              originals: [saved],
+              initialOriginalId: saved.id,
+              transcribeLabel: '필사하기',
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('문항별 보기'), findsOneWidget);
-    expect(find.text('3번'), findsOneWidget);
-    expect(find.text('공식 해설'), findsOneWidget);
-    expect(find.text('내 풀이'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('original-exercise-whole')));
-    await tester.pumpAndSettle();
-    expect(readingText, findsOneWidget);
-    await tester.pumpWidget(
-      MaterialApp(
-        key: const ValueKey('exercise-matched-original'),
-        home: Scaffold(
-          body: SourceReading(
-            originals: [saved],
-            initialOriginalId: saved.id,
-            match: OriginalMatch(saved, 0, 1),
-            transcribeLabel: '필사하기',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('문항별 보기'), findsOneWidget);
+      expect(find.text('3번'), findsOneWidget);
+      expect(find.text('공식 해설'), findsOneWidget);
+      expect(find.text('내 풀이'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('original-exercise-whole')));
+      await tester.pumpAndSettle();
+      expect(readingText, findsOneWidget);
+      await tester.pumpWidget(
+        MaterialApp(
+          key: const ValueKey('exercise-matched-original'),
+          home: Scaffold(
+            body: SourceReading(
+              originals: [saved],
+              initialOriginalId: saved.id,
+              match: OriginalMatch(saved, 0, 1),
+              transcribeLabel: '필사하기',
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(readingText, findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('original-exercise-grouped')));
-    await tester.pumpAndSettle();
-    expect(find.text('공식 해설'), findsOneWidget);
-  });
+      );
+      await tester.pumpAndSettle();
+      expect(readingText, findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('original-exercise-grouped')));
+      await tester.pumpAndSettle();
+      expect(find.text('공식 해설'), findsOneWidget);
+    },
+    skip: !advancedPhotoImportEnabled,
+  );
 
   testWidgets(
     'Workbook filters display and transcribe only the chosen problem',
@@ -1009,7 +1018,62 @@ void main() {
         expect(store.data.pages.any((p) => p.text == previous), isTrue);
       }
     },
+    skip: !advancedPhotoImportEnabled,
   );
+
+  for (final (label, scan) in [
+    ('printed and handwritten rows', _mixedPhoto()),
+    ('workbook sections', _threePartExercise()),
+  ]) {
+    testWidgets(
+      'Ordinary photo import stays simple for $label',
+      (tester) async {
+        await preparePhotoStorage(tester);
+        final intake = FakeIntake(
+          photo: SourcePhoto('mixed-photo.png', scan.photo),
+        )..positioned = scan;
+        final store = MemoryStore();
+        await open(tester, store, intake);
+        tester.view.physicalSize = const Size(390, 844);
+        await openRegistration(tester);
+        await tester.runAsync(() async {
+          await tester.tap(find.byKey(const ValueKey('source-camera-direct')));
+          for (var i = 0; i < 100 && photoPaper.evaluate().isEmpty; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+            await tester.pump(const Duration(milliseconds: 20));
+          }
+        });
+        await tester.pumpAndSettle();
+        expect(photoPaper, findsOneWidget);
+        expect(find.byType(PhotoContentReview), findsNothing);
+        expect(
+          find.byKey(const ValueKey('source-import-notebook')),
+          findsNothing,
+        );
+        expect(find.text('전체 선택'), findsOneWidget);
+        await openPhotoMenu(tester);
+        expect(find.text('문제와 풀이 구분'), findsNothing);
+        expect(find.text('인쇄된 글과 손글씨 구분'), findsNothing);
+        expect(find.text('줄바꿈 정리'), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        final draft = photoDraft(tester);
+        await chooseAllPhotoText(tester);
+        await saveWithPhoto(tester);
+        await settleSourceSheets(tester);
+        final original = store.data.activeRecord!.originals.single;
+        expect(original.text, draft);
+        expect(original.exerciseParts, isEmpty);
+        expect(
+          await tester.runAsync(
+            () => const OriginalPhotoStore().load(original.photoId!),
+          ),
+          scan.photo,
+        );
+      },
+      skip: advancedPhotoImportEnabled,
+    );
+  }
 
   testWidgets(
     'The first paper can import and transcribe an original without a book',

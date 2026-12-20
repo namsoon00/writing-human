@@ -29,6 +29,13 @@ import 'source_search.dart';
 import 'source_intake_home.dart';
 import 'writing_pen.dart';
 
+/// Experimental photo classification and notebook ingestion are suspended in
+/// the regular import flow. Existing stored originals and notebook photos
+/// remain readable. The build flag keeps the earlier workflow testable.
+const bool advancedPhotoImportEnabled = bool.fromEnvironment(
+  'WRITING_HUMAN_ADVANCED_PHOTO_IMPORT',
+);
+
 typedef SourceImportResult = ({
   String text,
   bool isFullPage,
@@ -675,7 +682,8 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
         if (_bodyScroll.hasClients) _bodyScroll.jumpTo(0);
         return null;
       }
-      if (!_extractionOnly &&
+      if (advancedPhotoImportEnabled &&
+          !_extractionOnly &&
           photoContentRows(scan).any((row) => row.bounds != null)) {
         try {
           final analysis = scan.photo.length <= 4096
@@ -868,7 +876,8 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
               ? _recognizedContent?.analysis
               : null);
       final content = _contentAnalysis;
-      if (!_extractionOnly &&
+      if (advancedPhotoImportEnabled &&
+          !_extractionOnly &&
           content != null &&
           (content.hasExercise || content.hasMixedText)) {
         _exerciseContent = content.hasExercise;
@@ -1791,7 +1800,9 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
           value: _PhotoAction.lineLayout,
           child: Text(_showPrintedLines ? '읽기 좋게 줄 잇기' : '사진 속 줄바꿈 보기'),
         ),
-      if (_contentAnalysis != null && !_extractionOnly) ...[
+      if (advancedPhotoImportEnabled &&
+          _contentAnalysis != null &&
+          !_extractionOnly) ...[
         if (!_contentReview || _exerciseContent)
           const PopupMenuItem(
             value: _PhotoAction.textKinds,
@@ -2217,10 +2228,21 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     child: Text(_correctingPhoto ? '고치기 마치기' : '글 고치기'),
   );
 
+  bool get _canImportNotebookPhoto =>
+      advancedPhotoImportEnabled &&
+      widget.onSaveNotebook != null &&
+      _originalPhoto != null &&
+      !_extractionOnly;
+
   Future<void> _openNotebookImport() async {
     final photo = _originalPhoto;
     final save = widget.onSaveNotebook;
-    if (photo == null || save == null || _composing || _extractionOnly) return;
+    if (!_canImportNotebookPhoto ||
+        photo == null ||
+        save == null ||
+        _composing) {
+      return;
+    }
     if (_readingPhoto) {
       _recognitionVersion++;
       widget.intake.cancelRecognition();
@@ -2674,16 +2696,12 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
                                     canWrite: canSubmit && text.isNotEmpty,
                                   ),
                                 if (photoWriting && _wholeEditor != null ||
-                                    (widget.onSaveNotebook != null &&
-                                        _originalPhoto != null &&
-                                        !_extractionOnly))
+                                    _canImportNotebookPhoto)
                                   PaperActionBar(
                                     children: [
                                       if (photoWriting && _wholeEditor != null)
                                         _photoCorrectionButton(),
-                                      if (widget.onSaveNotebook != null &&
-                                          _originalPhoto != null &&
-                                          !_extractionOnly)
+                                      if (_canImportNotebookPhoto)
                                         TextButton(
                                           key: const ValueKey(
                                             'source-import-notebook',

@@ -645,6 +645,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     Rect? region,
     List<Offset> outline = const [],
     Future<SourcePhoto> Function()? preparePhoto,
+    bool excludePageNumbers = true,
   }) async {
     final version = ++_recognitionVersion;
     bool current() => mounted && _recognitionVersion == version;
@@ -671,12 +672,15 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
         }
       }
       if (!current()) return null;
-      final scan =
+      final recognized =
           leveled ??
           await widget.intake
               .scan(input, region: region, outline: outline)
               .timeout(const Duration(seconds: 90));
       if (!current()) return null;
+      final scan = excludePageNumbers && region == null && outline.isEmpty
+          ? recognized.withoutMarginPageNumbers()
+          : recognized;
       if (scan.paragraphs.isEmpty) {
         setState(() => _error = '읽힌 글자가 없어요. 글자 영역을 고르거나 선명한 사진으로 다시 시도해 주세요.');
         if (_bodyScroll.hasClients) _bodyScroll.jumpTo(0);
@@ -925,6 +929,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     CameraPage? projection;
     final adjusted = await _recognize(
       photo,
+      excludePageNumbers: _scanRegion == null,
       preparePhoto: () async {
         final normalized = await ScanImage.decode(
           photo.bytes,

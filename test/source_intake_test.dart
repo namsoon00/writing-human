@@ -3849,6 +3849,60 @@ void main() {
   );
 
   testWidgets(
+    'Photo review excludes a margin page number from saved text and rows',
+    (tester) async {
+      await preparePhotoStorage(tester);
+      final store = MemoryStore()..data = existing();
+      final intake = FakeIntake();
+      const first = '이 책은 삶의 의미와 시간의 짧';
+      const second = '음에 관한 글.';
+      const third = '55편의 글을 읽으며 문장을 간직합니다.';
+      intake.positioned = SourceScan(
+        intake.photo.bytes,
+        const [
+          ScanParagraph([
+            ScanLine(first, bounds: Rect.fromLTWH(.1, .15, .8, .035)),
+            ScanLine(second, bounds: Rect.fromLTWH(.1, .20, .3, .035)),
+          ]),
+          ScanParagraph([
+            ScanLine(third, bounds: Rect.fromLTWH(.1, .45, .8, .035)),
+            ScanLine('12', bounds: Rect.fromLTWH(.1, .83, .035, .022)),
+          ]),
+        ],
+        width: 800,
+        height: 1000,
+      );
+      await open(tester, store, intake);
+      await openRegistration(tester);
+      await takePhoto(tester);
+      expect(photoDraft(tester), '$first$second\n\n$third');
+      await openPhotoMenu(tester);
+      await tester.tap(find.text('사진 속 줄바꿈 보기'));
+      await tester.pumpAndSettle();
+      expect(photoDraft(tester), '$first\n$second\n\n$third');
+      await chooseAllPhotoText(tester);
+      await saveWithPhoto(
+        tester,
+        action: find.byKey(const ValueKey('source-save-and-write')),
+      );
+      await settleSourceSheets(tester);
+
+      final link = store.data.activePage!.passages.single.original!;
+      final original = store.data.activeRecord!.originals.single;
+      expect(link.text, '$first\n$second\n\n$third');
+      expect(original.text, link.text);
+      expect(original.photoLines, hasLength(3));
+      expect(original.photoLines.last.range.end, original.text.length);
+      expect(
+        await tester.runAsync(
+          () => const OriginalPhotoStore().load(original.photoId!),
+        ),
+        intake.photo.bytes,
+      );
+    },
+  );
+
+  testWidgets(
     'Photo wraps are joined before choosing and retain their photo rows',
     (tester) async {
       await preparePhotoStorage(tester);

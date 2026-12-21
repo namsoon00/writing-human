@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,105 @@ import 'package:writing_human/source/photo_lines.dart';
 import 'package:writing_human/source/source_scan.dart';
 
 void main() {
+  test('Whole-page OCR drops separated folios and preserves body numbers', () {
+    const first = ScanLine(
+      '책을 읽으며 55편의 문장을 기억합니다.',
+      bounds: Rect.fromLTWH(.12, .22, .76, .035),
+    );
+    const second = ScanLine(
+      '겨울날의 기록을 천천히 옮겨 적습니다.',
+      bounds: Rect.fromLTWH(.12, .28, .75, .035),
+    );
+    const third = ScanLine(
+      '오랫동안 간직하고 싶은 문장입니다.',
+      bounds: Rect.fromLTWH(.12, .4, .72, .035),
+    );
+    const inBody = ScanLine('7', bounds: Rect.fromLTWH(.12, .34, .02, .035));
+    const header = ScanLine('11', bounds: Rect.fromLTWH(.84, .07, .035, .022));
+    const datedEnding = ScanLine(
+      '2026',
+      bounds: Rect.fromLTWH(.12, .72, .07, .035),
+    );
+    const footer = ScanLine('12', bounds: Rect.fromLTWH(.13, .86, .035, .025));
+    final photo = Uint8List.fromList([1, 2, 3]);
+    final scan = SourceScan(
+      photo,
+      const [
+        ScanParagraph([header]),
+        ScanParagraph([first, second, inBody, third, datedEnding, footer]),
+      ],
+      width: 800,
+      height: 1000,
+    );
+
+    final filtered = scan.withoutMarginPageNumbers();
+    expect(filtered.paragraphs.single.lines, [
+      first,
+      second,
+      inBody,
+      third,
+      datedEnding,
+    ]);
+    expect(filtered.photo, same(photo));
+    expect((filtered.width, filtered.height), (800, 1000));
+    expect(scan.paragraphs.last.lines.last, same(footer));
+  });
+
+  test('Ambiguous chapter and content numbers are retained', () {
+    final photo = Uint8List(0);
+    final scan = SourceScan(photo, const [
+      ScanParagraph([
+        ScanLine('12', bounds: Rect.fromLTWH(.48, .12, .04, .07)),
+        ScanLine(
+          '한 권의 책을 천천히 읽고 돌아옵니다.',
+          bounds: Rect.fromLTWH(.1, .23, .8, .04),
+        ),
+        ScanLine(
+          '읽었던 페이지에 작은 표시를 남깁니다.',
+          bounds: Rect.fromLTWH(.1, .30, .8, .04),
+        ),
+        ScanLine(
+          '오늘은 여기까지 적어 두기로 했습니다.',
+          bounds: Rect.fromLTWH(.1, .72, .8, .04),
+        ),
+        ScanLine('2026', bounds: Rect.fromLTWH(.1, .77, .08, .04)),
+      ]),
+    ]);
+    expect(scan.withoutMarginPageNumbers(), same(scan));
+    final yearAtMargin = SourceScan(photo, const [
+      ScanParagraph([
+        ScanLine(
+          '한 권의 책을 천천히 읽고 돌아옵니다.',
+          bounds: Rect.fromLTWH(.1, .23, .8, .04),
+        ),
+        ScanLine(
+          '읽었던 페이지에 작은 표시를 남깁니다.',
+          bounds: Rect.fromLTWH(.1, .30, .8, .04),
+        ),
+        ScanLine(
+          '오늘은 여기까지 적어 두기로 했습니다.',
+          bounds: Rect.fromLTWH(.1, .4, .8, .04),
+        ),
+        ScanLine('2026', bounds: Rect.fromLTWH(.1, .92, .08, .027)),
+      ]),
+    ]);
+    expect(yearAtMargin.withoutMarginPageNumbers(), same(yearAtMargin));
+    final unknown = SourceScan.fromText(photo, [
+      '첫 문장',
+      '둘째 문장',
+      '셋째 문장',
+      '12',
+    ]);
+    expect(unknown.withoutMarginPageNumbers(), same(unknown));
+    final short = SourceScan(photo, const [
+      ScanParagraph([
+        ScanLine('짧은 구절 하나를 옮겨 적습니다.', bounds: Rect.fromLTWH(.1, .2, .8, .04)),
+        ScanLine('12', bounds: Rect.fromLTWH(.1, .9, .03, .03)),
+      ]),
+    ]);
+    expect(short.withoutMarginPageNumbers(), same(short));
+  });
+
   test('Original photo focus picks only lines inside the selected range', () {
     const original = RegisteredOriginal(
       'o',

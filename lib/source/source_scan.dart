@@ -100,6 +100,69 @@ class SourceScan {
     ];
   }
 
+  /// Discard an isolated printed page number in a photographed page margin.
+  /// OCR without positions, short excerpts, and numbers within the writing
+  /// remain intact. Call this on a whole photo, before forming text ranges.
+  SourceScan withoutMarginPageNumbers() {
+    final lines = paragraphs
+        .expand((paragraph) => paragraph.lines)
+        .where((line) => line.text.trim().isNotEmpty)
+        .toList();
+    if (lines.any((line) => line.bounds == null)) return this;
+    final content = lines.where(
+      (line) => !_pageNumber.hasMatch(line.text.trim()),
+    );
+    final prose = content
+        .where((line) => _proseCharacters.allMatches(line.text).length >= 5)
+        .toList();
+    if (prose.length < 3) return this;
+    final contentBounds = content
+        .map((line) => line.bounds!)
+        .reduce((a, b) => a.expandToInclude(b));
+    final heights = prose.map((line) => line.bounds!.height).toList()..sort();
+    final widths = prose.map((line) => line.bounds!.width).toList()..sort();
+    final rowHeight = heights[heights.length ~/ 2];
+    final rowWidth = widths[widths.length ~/ 2];
+    final pageBounds = lines
+        .map((line) => line.bounds!)
+        .reduce((a, b) => a.expandToInclude(b));
+
+    bool isMarginNumber(ScanLine line) {
+      if (!_pageNumber.hasMatch(line.text.trim())) return false;
+      final box = line.bounds!;
+      if (box.width > math.min(.15, rowWidth * .24) ||
+          box.height > rowHeight * 1.25) {
+        return false;
+      }
+      final lower =
+          box.center.dy >= .68 &&
+          pageBounds.bottom - box.bottom <= rowHeight * .6 &&
+          box.top - contentBounds.bottom >= math.max(.014, rowHeight * .85);
+      // A large or closely followed opening number can be a chapter heading.
+      final upper =
+          box.center.dy <= .16 &&
+          box.top - pageBounds.top <= rowHeight * .6 &&
+          box.height <= rowHeight * .95 &&
+          contentBounds.top - box.bottom >= math.max(.018, rowHeight * 1.3);
+      return lower || upper;
+    }
+
+    final omitted = lines.where(isMarginNumber).toSet();
+    if (omitted.isEmpty) return this;
+    return SourceScan(
+      photo,
+      [
+        for (final paragraph in paragraphs)
+          if (paragraph.lines.where((line) => !omitted.contains(line)).toList()
+              case final kept when kept.isNotEmpty)
+            ScanParagraph(kept),
+      ],
+      width: width,
+      height: height,
+      projection: projection,
+    );
+  }
+
   factory SourceScan.fromText(Uint8List photo, Iterable<String> paragraphs) =>
       SourceScan(photo, [
         for (final paragraph in paragraphs)
@@ -122,6 +185,10 @@ class SourceScan {
     );
   }
 }
+
+// A detached four-digit date may be the poem's year or the author's note.
+final _pageNumber = RegExp(r'^[0-9]{1,3}$');
+final _proseCharacters = RegExp(r'[가-힣A-Za-z]');
 
 List<int> _takeBefore(List<int> sorted, bool Function(int) predicate) {
   final values = sorted.takeWhile(predicate).toList();

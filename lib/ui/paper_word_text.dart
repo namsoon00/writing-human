@@ -80,3 +80,66 @@ class PaperWordText extends StatelessWidget {
     },
   );
 }
+
+/// Reflow reading text without changing its UTF-16 offsets or hard line breaks.
+/// Only existing horizontal spaces become display line breaks, so highlights
+/// and a selected transcription position still refer to the original string.
+String wrapReadingWords(
+  BuildContext context,
+  String text,
+  TextStyle? style,
+  double width,
+) {
+  if (!width.isFinite || width <= 0 || !_hangul.hasMatch(text)) return text;
+  final effectiveStyle = DefaultTextStyle.of(context).style.merge(style);
+  final painter = TextPainter(
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    locale: Localizations.maybeLocaleOf(context),
+  );
+  void layout(String value, {double maxWidth = double.infinity}) {
+    painter.text = TextSpan(text: value, style: effectiveStyle);
+    painter.layout(maxWidth: maxWidth);
+  }
+
+  String wrapLine(String line) {
+    final words = _readingWord.allMatches(line).toList();
+    if (words.length < 2) return line;
+    layout(line, maxWidth: width);
+    final splitsWord = words.any((word) {
+      final boundary = painter.getLineBoundary(
+        TextPosition(offset: word.start),
+      );
+      return boundary.end < word.end && _hangul.hasMatch(word.group(0)!);
+    });
+    if (!splitsWord) return line;
+
+    final breaks = <int>[];
+    var start = 0;
+    for (final word in words.skip(1)) {
+      layout(line.substring(start, word.end));
+      if (painter.width > width) {
+        breaks.add(word.start - 1);
+        start = word.start;
+      }
+    }
+    final result = StringBuffer();
+    var previous = 0;
+    for (final index in breaks) {
+      result.write(line.substring(previous, index));
+      result.write('\n');
+      previous = index + 1;
+    }
+    result.write(line.substring(previous));
+    return result.toString();
+  }
+
+  try {
+    return text.split('\n').map(wrapLine).join('\n');
+  } finally {
+    painter.dispose();
+  }
+}
+
+final _hangul = RegExp(r'[가-힣ᄀ-ᇿㄱ-ㆎ]');
+final _readingWord = RegExp(r'[^ \t\r]+');

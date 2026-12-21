@@ -12,6 +12,7 @@ import '../source/work_illustrations.dart';
 import '../source/originals.dart';
 import '../source/photo_lines.dart';
 import 'paper.dart';
+import 'paper_word_text.dart';
 import 'paper_panel.dart';
 import 'original_edit.dart';
 import 'original_credit.dart';
@@ -1204,8 +1205,14 @@ class _OriginalTextState extends State<_OriginalText> {
     super.dispose();
   }
 
-  TextSpan _span(int from, int to) {
-    final text = widget.original.text;
+  TextStyle get _readingStyle => writingTextStyle(
+    widget.style.fontIndex,
+    size: widget.style.fontSize,
+    color: penColors[widget.style.penIndex],
+    useDevelopmentTypeface: widget.style.useDevelopmentTypeface,
+  ).copyWith(height: 1.8, letterSpacing: 0);
+
+  TextSpan _span(String text, int from, int to) {
     final style = widget.style;
     final pencil = style.bookDetails.pencil;
     final mark = pencil.enabled ? widget.mark : null;
@@ -1230,12 +1237,7 @@ class _OriginalTextState extends State<_OriginalText> {
       ],
     }.toList()..sort();
     return TextSpan(
-      style: writingTextStyle(
-        style.fontIndex,
-        size: style.fontSize,
-        color: penColors[style.penIndex],
-        useDevelopmentTypeface: style.useDevelopmentTypeface,
-      ).copyWith(height: 1.8, letterSpacing: 0),
+      style: _readingStyle,
       children: [
         for (var i = 0; i + 1 < boundaries.length; i++)
           TextSpan(
@@ -1256,7 +1258,17 @@ class _OriginalTextState extends State<_OriginalText> {
   }
 
   Widget _body(TextSpan span, int start, {Key? key}) {
-    if (!widget.selecting) return Text.rich(span, key: key);
+    if (!widget.selecting) {
+      final original = widget.original.text.substring(
+        start,
+        start + span.toPlainText().length,
+      );
+      return Text.rich(
+        span,
+        key: key,
+        semanticsLabel: span.toPlainText() == original ? null : original,
+      );
+    }
     return SelectableText.rich(
       span,
       key: key,
@@ -1399,10 +1411,22 @@ class _OriginalTextState extends State<_OriginalText> {
         ? text.length
         : noteStart + sentenceEnd.end;
     const from = 0;
-    final before = _span(from, split);
-    final after = _span(split, text.length);
     return LayoutBuilder(
       builder: (context, box) {
+        final font = _readingStyle;
+        // The scroll view has four points of padding on each side. Reserve
+        // the selection caret width too, so reading and selection wrap alike.
+        final width = box.maxWidth - 11;
+        final displayText =
+            wrapReadingWords(
+              context,
+              text.substring(from, split),
+              font,
+              width,
+            ) +
+            wrapReadingWords(context, text.substring(split), font, width);
+        final before = _span(displayText, from, split);
+        final after = _span(displayText, split, text.length);
         final scene = _scene;
         final focus = widget.editing
             ? null
@@ -1414,7 +1438,7 @@ class _OriginalTextState extends State<_OriginalText> {
             text: inAfter ? after : before,
             textDirection: Directionality.of(context),
             textScaler: MediaQuery.textScalerOf(context),
-          )..layout(maxWidth: box.maxWidth);
+          )..layout(maxWidth: width);
           final offset = painter
               .getOffsetForCaret(
                 TextPosition(offset: focus - (inAfter ? split : from)),

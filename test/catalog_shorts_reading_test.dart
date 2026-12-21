@@ -40,7 +40,16 @@ void main() {
     final quote = find.byKey(const ValueKey('catalog-reading-quote'));
     final artwork = find.byKey(const ValueKey('catalog-reading-artwork'));
     expect(title, findsOneWidget);
-    expect(tester.widget<Text>(quote).data, excerpt.readingLines!.join('\n'));
+    final originalLines = excerpt.readingLines!.join('\n');
+    final renderedQuote = tester.widget<Text>(quote);
+    expect(renderedQuote.semanticsLabel, excerpt.text);
+    expect(renderedQuote.data!.length, originalLines.length);
+    for (var i = 0; i < originalLines.length; i++) {
+      expect(
+        renderedQuote.data![i],
+        originalLines[i] == ' ' ? anyOf(' ', '\n') : originalLines[i],
+      );
+    }
     expect(
       tester.getTopLeft(title).dx,
       closeTo(tester.getTopLeft(quote).dx, 1),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'paper.dart';
+import 'paper_word_text.dart';
 import 'work_illustration.dart';
 
 class CatalogPassagePage extends StatelessWidget {
@@ -33,6 +34,18 @@ class CatalogPassagePage extends StatelessWidget {
         final theme = Theme.of(context).textTheme;
         final margin = (bounds.maxWidth * .09).clamp(22.0, 48.0);
         final illustrationSize = (bounds.maxWidth * .24).clamp(76.0, 128.0);
+        final quote = readingLines?.join('\n') ?? text;
+        final quoteStyle = theme.bodyLarge?.copyWith(
+          color: ink,
+          fontSize: (bounds.maxWidth * .063).clamp(20.0, 27.0),
+          height: 1.7,
+        );
+        final displayedQuote = wrapReadingWords(
+          context,
+          quote,
+          quoteStyle,
+          bounds.maxWidth - 2 * margin,
+        );
         return ListView(
           key: scrollKey,
           padding: EdgeInsets.fromLTRB(margin, 16, margin, 20),
@@ -67,14 +80,12 @@ class CatalogPassagePage extends StatelessWidget {
             ],
             SizedBox(height: (bounds.maxHeight * .12).clamp(28.0, 82.0)),
             Text(
-              readingLines?.join('\n') ?? text,
+              displayedQuote,
               key: const ValueKey('catalog-reading-quote'),
-              semanticsLabel: readingLines == null ? null : text,
-              style: theme.bodyLarge?.copyWith(
-                color: ink,
-                fontSize: (bounds.maxWidth * .063).clamp(20.0, 27.0),
-                height: 1.7,
-              ),
+              semanticsLabel: readingLines != null || displayedQuote != quote
+                  ? text
+                  : null,
+              style: quoteStyle,
             ),
             if (illustration case final asset?)
               Padding(

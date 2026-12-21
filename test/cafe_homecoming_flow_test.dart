@@ -1873,7 +1873,12 @@ void main() {
       expect(chosen.deskTea.remaining, 0);
       expect(chosen.amount(cup, fallback: 0), 0);
 
-      await teaAction();
+      final kettleAction = find.byKey(
+        ValueKey('cafe-item-action-${CafeDeskTea.kettleId}'),
+      );
+      expect(kettleAction, findsOneWidget);
+      await tester.tapAt(tester.getCenter(kettleAction));
+      await tester.pumpAndSettle();
       expect(find.text('차 우리는 중'), findsWidgets);
       expect((await store.room.load()).deskTea.remaining, 6);
       expect((await store.room.load()).amount(cup, fallback: 0), 0);
@@ -1974,6 +1979,15 @@ void main() {
       await tester.tapAt(
         tester.getCenter(find.byKey(ValueKey('cafe-item-action-$smooth'))),
       );
+      await tester.pumpAndSettle();
+      expect(picker, findsOneWidget);
+      expect((await store.room.load()).deskPen, CafeDeskPen.ballpoint);
+      final trial = find.byKey(const ValueKey('cafe-pen-sample-paper'));
+      expect(trial, findsOneWidget);
+      await tester.drag(trial, const Offset(54, 14));
+      await tester.pumpAndSettle();
+      expect((await store.load()).records.length, before.records.length);
+      await tester.tap(find.byKey(const ValueKey('cafe-pen-take-to-desk')));
       await tester.pumpAndSettle();
       expect(picker, findsNothing);
       expect((await store.room.load()).deskPen, CafeDeskPen.smooth);

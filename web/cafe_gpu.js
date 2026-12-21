@@ -10,7 +10,7 @@
   layout(location=4) in vec4 options;
   uniform vec3 eye, right, up, forward;
   uniform vec2 focal;
-  uniform float omit;
+  uniform float omit, omitSecondary;
   out vec2 texcoord;
   out vec4 shade;
   out vec3 point, norm;
@@ -22,7 +22,7 @@
     gl_Position=vec4(dot(d,right)*focal.x,dot(d,up)*focal.y,
       ((far+near)/(far-near))*z-2.*far*near/(far-near),z);
     gl_Position.z-=options.z*.000004*z;
-    if(omit>0. && abs(options.y-omit)<.1) gl_Position=vec4(3.,3.,3.,1.);
+    if((omit>0. && abs(options.y-omit)<.1) || (omitSecondary>0. && abs(options.y-omitSecondary)<.1)) gl_Position=vec4(3.,3.,3.,1.);
     texcoord=uv; shade=color; point=position; norm=normal; lightMode=options.x;roomX=options.w;
   }`;
   const fragment = `#version 300 es
@@ -182,7 +182,7 @@
     gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,16,0);
     gl.bindVertexArray(null);
     const uniform={};
-    for(const n of ['eye','right','up','forward','focal','omit','image','textured','cutout','outside',
+    for(const n of ['eye','right','up','forward','focal','omit','omitSecondary','image','textured','cutout','outside',
       'mood','lampCount','wallCount','lamps','walls','tint','lampScale','brightness','warmth','night',
       'daylight','windowZ','windowBreeze','dusk','veranda','verandaBay','verandaExtent','verandaBounce']) uniform[n]=gl.getUniformLocation(program,n);
     const textures=new Map(), statics=[], dynamics=[];
@@ -229,7 +229,7 @@
       batch(key,data,room,alpha,cutout,detail){batch(statics,key,data,room,alpha,cutout,detail);},
       begin(){for(const b of dynamics)b.count=0;},
       dynamic(key,data,room,alpha,cutout){batch(dynamics,key,data,room,alpha,cutout);},
-      draw(camera,width,height,ratio,rooms,omit,buildMs,visibleRooms=3,economy=false){
+      draw(camera,width,height,ratio,rooms,omit,buildMs,visibleRooms=3,economy=false,omitSecondary=0){
         if(disposed||lost)return;
         const started=performance.now();
         const w=Math.max(1,Math.round(width*Math.min(ratio,1.75))),h=Math.max(1,Math.round(height*Math.min(ratio,1.75)));
@@ -259,7 +259,7 @@
         gl.uniform4fv(uniform.verandaBay,sky.verandaBay);
         gl.uniform4fv(uniform.verandaExtent,sky.verandaExtent);
         set3('verandaBounce',sky.verandaBounce);
-        gl.uniform2f(uniform.focal,camera[12],camera[13]);gl.uniform1f(uniform.omit,omit);gl.uniform1i(uniform.image,0);
+        gl.uniform2f(uniform.focal,camera[12],camera[13]);gl.uniform1f(uniform.omit,omit);gl.uniform1f(uniform.omitSecondary,omitSecondary);gl.uniform1i(uniform.image,0);
         let selected=-1, drawCalls=0, vertices=0;
         const xPad=Math.hypot(camera[12],1), yPad=Math.hypot(camera[13],1);
         const draw=b=>{

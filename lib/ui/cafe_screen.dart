@@ -1279,6 +1279,10 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       unawaited(_openTeaDetail(id));
       return true;
     }
+    if (id == CafeDeskTea.leafDishId && widget.deskOnly && view.atWindowDesk) {
+      unawaited(_openTeaDetail(id));
+      return true;
+    }
     if (id == CafeDeskTea.potId ||
         id == CafeDeskTea.kettleId ||
         id == CafeDeskTea.wasteId ||
@@ -1674,6 +1678,12 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     final tea = space.deskTea;
     final amount = space.amount(CafeDeskTea.cupId, fallback: 0);
     final now = DateTime.now();
+    if (action == CafeTeaAction.leaves && leaves != null && tea.remaining > 0) {
+      if (!await _prepareTea(desk, CafeTeaAction.emptyPot, null) || !mounted) {
+        return false;
+      }
+      return _prepareTea(desk, action, leaves);
+    }
     if (switch (action) {
       CafeTeaAction.leaves => leaves == null,
       CafeTeaAction.water => !tea.canAddWater(now),
@@ -1694,7 +1704,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       CafeTeaAction.emptyCup => (CafeDeskTea.cupId, CafeUseKind.emptyDeskCup),
       CafeTeaAction.emptyPot => (CafeDeskTea.potId, CafeUseKind.emptyTeapot),
     };
-    if (!await desk.performUse(id, kind) || !mounted) return false;
+    if (!await desk.performUse(id, kind, tea: leaves) || !mounted) return false;
     desk.inspect(null);
     final poured = math.min(CafeDeskTea.cupCapacity - amount, tea.remaining);
     final next = switch (action) {
@@ -3101,6 +3111,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         initial: teaAtDesk.leaves ?? teaAtDesk.cupTea,
         atDesk: !fromShelf,
         hasBrewedTea: teaAtDesk.remaining > 0,
+        teaSetIndex: view.space.teaSetIndex,
       ),
     );
     setState(() {

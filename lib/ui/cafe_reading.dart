@@ -20,18 +20,31 @@ import 'work_illustration.dart';
 PageRoute<T> cafeReadingRoute<T>(
   WidgetBuilder builder, {
   required bool showRoom,
+  bool approachingBook = false,
 }) => PageRouteBuilder<T>(
   opaque: !showRoom,
-  transitionDuration: const Duration(milliseconds: 190),
-  reverseTransitionDuration: const Duration(milliseconds: 150),
+  transitionDuration: Duration(milliseconds: approachingBook ? 320 : 190),
+  reverseTransitionDuration: Duration(
+    milliseconds: approachingBook ? 230 : 150,
+  ),
   pageBuilder: (context, _, _) => Scaffold(
     backgroundColor: showRoom ? Colors.transparent : const Color(0xff553c2c),
     body: builder(context),
   ),
-  transitionsBuilder: (context, animation, _, child) =>
-      MediaQuery.disableAnimationsOf(context)
-      ? child
-      : FadeTransition(opacity: animation, child: child),
+  transitionsBuilder: (context, animation, _, child) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    final eased = animation.drive(CurveTween(curve: Curves.easeOutCubic));
+    return FadeTransition(
+      opacity: eased,
+      child: approachingBook
+          ? ScaleTransition(
+              alignment: const Alignment(0, .58),
+              scale: Tween(begin: .84, end: 1.0).animate(eased),
+              child: child,
+            )
+          : child,
+    );
+  },
 );
 
 Future<void> copyCafeReadingLink(BuildContext context, Uri url) async {
@@ -80,6 +93,7 @@ class CafeReadingTable extends StatelessWidget {
         key: const ValueKey('cafe-original-book'),
         original: true,
         openSpread: true,
+        modelCoverIndex: cover ?? 0,
         coverColor: cover == null ? null : bookCoverColor(cover),
         paper: const Color(0xfff7f1e6),
         child: SafeArea(
@@ -378,6 +392,7 @@ Future<bool> showCafeOriginal(
       ),
     ),
     showRoom: false,
+    approachingBook: true,
   );
   final write = await Navigator.of(context).push(route);
   await route.completed;

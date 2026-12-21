@@ -5,9 +5,11 @@ import '../data/library_controller.dart';
 import '../data/model.dart';
 import 'bookshelf.dart';
 import 'cafe_shelf.dart';
+import 'cafe_product_mesh.dart';
 import 'new_book_dialog.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
+import 'pen_specimen.dart';
 
 PageRoute<T> cafeDeskRoute<T>(
   WidgetBuilder builder, {
@@ -274,7 +276,7 @@ class _CafeDeskPenChoiceState extends State<CafeDeskPenChoice> {
                   onTap: () => setState(() => ink = i),
                 ),
               const SizedBox(height: 12),
-              _CafePenSample(pen: pen, ink: penColors[ink]),
+              CafePenSample(pen: pen, ink: penColors[ink]),
             ],
           ),
         ),
@@ -293,16 +295,16 @@ class _CafeDeskPenChoiceState extends State<CafeDeskPenChoice> {
 
 // This scrap paper is scoped to the picker, so trying a pen never makes a
 // library page or edits the reader's current Korean composition.
-class _CafePenSample extends StatefulWidget {
-  const _CafePenSample({required this.pen, required this.ink});
+class CafePenSample extends StatefulWidget {
+  const CafePenSample({super.key, required this.pen, required this.ink});
   final CafeDeskPen pen;
   final Color ink;
 
   @override
-  State<_CafePenSample> createState() => _CafePenSampleState();
+  State<CafePenSample> createState() => _CafePenSampleState();
 }
 
-class _CafePenSampleState extends State<_CafePenSample> {
+class _CafePenSampleState extends State<CafePenSample> {
   final _marks = <_CafePenStroke>[];
   _CafePenStroke? _active;
 
@@ -336,6 +338,7 @@ class _CafePenSampleState extends State<_CafePenSample> {
       CafeDeskPen.fountain => '가장자리가 부드럽게 스며들어요.',
       CafeDeskPen.pencil => '연한 흑연 자국이 남아요.',
       CafeDeskPen.gel => '잉크가 조금 더 도톰하게 남아요.',
+      CafeDeskPen.smooth => '부드럽게 이어지는 선이 남아요.',
       CafeDeskPen.light => '옅고 가는 선이 남아요.',
       _ => '가는 선이 또렷하게 남아요.',
     };
@@ -372,6 +375,10 @@ class _CafePenSampleState extends State<_CafePenSample> {
             label: '선을 그려 필기구를 시험할 수 있는 종이',
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
+              onTapUp: (details) {
+                _start(details.localPosition);
+                _finish();
+              },
               onPanStart: (details) => _start(details.localPosition),
               onPanUpdate: (details) => _extend(details.localPosition),
               onPanEnd: (_) => _finish(),
@@ -412,37 +419,63 @@ class _CafePenMarkPainter extends CustomPainter {
       canvas.drawLine(Offset(12, y), Offset(size.width - 12, y), guides);
     }
     for (final mark in marks) {
-      if (mark.points.length < 2) continue;
-      final path = Path()..addPolygon(mark.points, false);
+      final specimen = PenSpecimen.of(mark.pen.writingPreset);
+      final width = switch (mark.pen) {
+        CafeDeskPen.fountain => 2.5,
+        CafeDeskPen.pencil => 1.9,
+        CafeDeskPen.gel => 2.15,
+        CafeDeskPen.smooth => 1.65,
+        CafeDeskPen.light => 1.15,
+        CafeDeskPen.ballpoint => 1.45,
+      };
+      final color = mark.ink.withValues(alpha: specimen.opacity);
+      final points = mark.points;
+      if (points.length < 2) {
+        canvas.drawCircle(points.first, width / 2, Paint()..color = color);
+        continue;
+      }
+      final path = Path()..moveTo(points.first.dx, points.first.dy);
+      for (var i = 1; i < points.length - 1; i++) {
+        final mid = Offset.lerp(points[i], points[i + 1], .5)!;
+        path.quadraticBezierTo(points[i].dx, points[i].dy, mid.dx, mid.dy);
+      }
+      path.lineTo(points.last.dx, points.last.dy);
       final stroke = Paint()
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
-        ..strokeWidth = switch (mark.pen) {
-          CafeDeskPen.fountain => 2.9,
-          CafeDeskPen.pencil => 2.1,
-          CafeDeskPen.gel => 1.85,
-          _ => 1.45,
-        }
-        ..color = mark.ink.withValues(
-          alpha: switch (mark.pen) {
-            CafeDeskPen.pencil => .56,
-            CafeDeskPen.light => .74,
-            _ => .92,
-          },
-        );
-      if (mark.pen == CafeDeskPen.fountain) {
+        ..strokeWidth = width
+        ..color = color;
+      if (specimen.spread > 0) {
         canvas.drawPath(
           path,
           Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 3.9
+            ..strokeWidth = width + specimen.spread * 2.6
             ..strokeCap = StrokeCap.round
-            ..color = mark.ink.withValues(alpha: .19)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, .8),
+            ..color = mark.ink.withValues(alpha: specimen.spread * .45)
+            ..maskFilter = MaskFilter.blur(
+              BlurStyle.normal,
+              specimen.spread * 1.6,
+            ),
         );
       }
       canvas.drawPath(path, stroke);
+      if (specimen.downstroke > 0) {
+        for (var i = 1; i < points.length; i++) {
+          final delta = points[i] - points[i - 1];
+          if (delta.distance <= 0 || delta.dy <= 0) continue;
+          canvas.drawLine(
+            points[i - 1],
+            points[i],
+            Paint()
+              ..strokeWidth =
+                  width + specimen.downstroke * delta.dy / delta.distance
+              ..strokeCap = StrokeCap.round
+              ..color = color,
+          );
+        }
+      }
     }
     canvas.restore();
   }
@@ -509,8 +542,10 @@ class CafeDeskBook extends StatelessWidget {
     this.clothCover = false,
     this.coverColor,
     this.openSpread = false,
+    this.modelCoverIndex = 0,
   });
 
+  final int modelCoverIndex;
   final Color paper;
   final Color? coverColor;
   final Widget child;
@@ -521,14 +556,20 @@ class CafeDeskBook extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (openSpread) {
-      return DecoratedBox(
-        decoration: BoxDecoration(color: paper, image: paperGrain(paper, .14)),
-        child: CustomPaint(
-          painter: _ReadingPaperEdges(
-            cover: coverColor ?? const Color(0xff534837),
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          RepaintBoundary(
+            child: CafeNotebookModelSurface(
+              cover: modelCoverIndex,
+              paper: 0,
+              color: paper,
+              closeUp: false,
+              showRibbon: false,
+            ),
           ),
-          child: child,
-        ),
+          child,
+        ],
       );
     }
     final tone = Color.alphaBlend(const Color(0x22ac8457), paper);
@@ -627,42 +668,4 @@ class _Binding extends CustomPainter {
   @override
   bool shouldRepaint(_Binding oldDelegate) =>
       oldDelegate.notebook != notebook || oldDelegate.left != left;
-}
-
-/// Shallow binding and fore edge at the viewport, below the live text.
-class _ReadingPaperEdges extends CustomPainter {
-  const _ReadingPaperEdges({required this.cover});
-
-  final Color cover;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final spine = Rect.fromLTWH(0, 0, 19, size.height);
-    canvas.drawRect(
-      spine,
-      Paint()
-        ..shader = const LinearGradient(
-          colors: [
-            Color(0x625b412c),
-            Color(0x22714f35),
-            Color(0x1bffffff),
-            Color(0x00ffffff),
-          ],
-          stops: [0, .36, .66, 1],
-        ).createShader(spine),
-    );
-    final edge = size.width - 4;
-    canvas.drawRect(
-      Rect.fromLTWH(edge, 0, 4, size.height),
-      Paint()..color = cover.withValues(alpha: .18),
-    );
-    canvas.drawRect(
-      Rect.fromLTWH(edge, 0, 1, size.height),
-      Paint()..color = const Color(0x9afffdf5),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_ReadingPaperEdges oldDelegate) =>
-      cover != oldDelegate.cover;
 }

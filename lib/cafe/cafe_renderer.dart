@@ -472,7 +472,7 @@ class CafeRenderer extends CustomPainter {
     final staticFaces = index.along(camera.position, direction, maxDistance);
     final pickFaces = active
         ? staticFaces
-              .where((face) => face.objectId != use.id)
+              .where((face) => !use.replaces(face.objectId))
               .followedBy(
                 world.presentedObjectFaces(
                   useCamera ?? camera,
@@ -1100,6 +1100,7 @@ class CafeRenderer extends CustomPainter {
           size,
           changing,
           use?.id,
+          use?.secondaryObjectId,
           distant,
         );
         mesh.orderKey = orderKey;

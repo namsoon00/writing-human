@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../cafe/cafe_camera.dart';
 import '../cafe/cafe_models.dart';
 import '../cafe/cafe_space.dart';
+import '../cafe/cafe_tea.dart';
 
 typedef _ProjectedPoint = ({Offset point, double depth});
 
@@ -92,10 +93,11 @@ class CafeNotebookModelSurface extends StatefulWidget {
     required this.paper,
     required this.color,
     required this.closeUp,
+    this.showRibbon = true,
   });
   final int cover, paper;
   final Color color;
-  final bool closeUp;
+  final bool closeUp, showRibbon;
 
   @override
   State<CafeNotebookModelSurface> createState() =>
@@ -121,6 +123,7 @@ class _CafeNotebookModelSurfaceState extends State<CafeNotebookModelSurface> {
             widget.paper,
             widget.closeUp,
             widget.color,
+            widget.showRibbon,
           ),
           child: ClipPath(
             clipper: _NotebookPaperClipper(widget.closeUp),
@@ -179,10 +182,11 @@ class _NotebookPainter extends CustomPainter {
     this.paper,
     this.closeUp,
     this.color,
+    this.showRibbon,
   );
   final CafeModels models;
   final int cover, paper;
-  final bool closeUp;
+  final bool closeUp, showRibbon;
   final Color color;
 
   @override
@@ -242,12 +246,17 @@ class _NotebookPainter extends CustomPainter {
     double light(CafePoint n) => .89 + .10 * n.y.abs() + .02 * n.x;
     _paintModels(canvas, models, [coverModel], project, light);
     _paintModels(canvas, models, [paperModel], project, light);
-    _paintModels(canvas, models, [ribbon], project, light);
+    if (showRibbon) _paintModels(canvas, models, [ribbon], project, light);
     canvas.restore();
     // The imported model is designed for room-distance viewing. At notebook
     // distance, add the corresponding cut edges and high-resolution paper face.
-    for (var i = 0; i < 7; i++) {
-      final sheet = _notebookLeaf(size, closeUp, edge: 6 + i * 1.35);
+    final layers = showRibbon ? 7 : 10;
+    for (var i = 0; i < layers; i++) {
+      final sheet = _notebookLeaf(
+        size,
+        closeUp,
+        edge: 6 + i * (showRibbon ? 1.35 : .9),
+      );
       canvas.drawRRect(
         sheet,
         Paint()
@@ -307,7 +316,116 @@ class _NotebookPainter extends CustomPainter {
       cover != old.cover ||
       paper != old.paper ||
       closeUp != old.closeUp ||
+      showRibbon != old.showRibbon ||
       color != old.color;
+}
+
+/// The selected loose tea rests in the same modeled ceramic dish as the desk.
+class CafeTeaLeafPreview extends StatefulWidget {
+  const CafeTeaLeafPreview({
+    super.key,
+    required this.tea,
+    required this.teaSetIndex,
+  });
+  final CafeTea tea;
+  final int teaSetIndex;
+
+  @override
+  State<CafeTeaLeafPreview> createState() => _CafeTeaLeafPreviewState();
+}
+
+class _CafeTeaLeafPreviewState extends State<CafeTeaLeafPreview> {
+  late final Future<CafeModels> _models = CafeModels.load();
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 112,
+    height: 82,
+    child: FutureBuilder<CafeModels>(
+      future: _models,
+      builder: (context, snapshot) => CustomPaint(
+        painter: _TeaLeafPreviewPainter(
+          snapshot.data,
+          widget.tea,
+          widget.teaSetIndex,
+        ),
+      ),
+    ),
+  );
+}
+
+class _TeaLeafPreviewPainter extends CustomPainter {
+  const _TeaLeafPreviewPainter(this.models, this.tea, this.setIndex);
+  final CafeModels? models;
+  final CafeTea tea;
+  final int setIndex;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2 + 3);
+    final plate = Rect.fromCenter(center: center, width: 91, height: 59);
+    canvas.drawOval(
+      plate.shift(const Offset(0, 3)),
+      Paint()
+        ..color = const Color(0x244c3a2c)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+    );
+    final available = models;
+    if (available == null) {
+      canvas.drawOval(plate, Paint()..color = const Color(0xffcfc4ad));
+    } else {
+      final kind = const [
+        CafeModel.leafDish,
+        CafeModel.leafDishCeladon,
+        CafeModel.leafDishChestnut,
+      ][setIndex.clamp(0, 2)];
+      _paintModels(
+        canvas,
+        available,
+        [kind],
+        (p) => (
+          point: center + Offset(p.x * 91, p.z * 58 - p.y * 9),
+          depth: p.y + p.z * .5,
+        ),
+        (n) => .82 + .17 * n.y.abs(),
+      );
+    }
+    for (var i = 0; i < 28; i++) {
+      final angle = i * 2.399963;
+      final radius = math.sqrt((i + 1) / 28) * 23;
+      final origin =
+          center +
+          Offset(math.cos(angle) * radius, math.sin(angle) * radius * .58 - 3);
+      final length = tea == CafeTea.dongDing ? 3.0 : 5.0 + (i % 4);
+      canvas.save();
+      canvas.translate(origin.dx, origin.dy);
+      canvas.rotate(angle);
+      final leaf = Path()
+        ..moveTo(-length / 2, 0)
+        ..quadraticBezierTo(0, -2.4, length / 2, -.5)
+        ..quadraticBezierTo(0, 1.8, -length / 2, 0);
+      final color = Color.lerp(
+        tea.dryColor,
+        const Color(0xffc5aa7c),
+        (i % 5) * .10,
+      )!;
+      canvas.drawPath(leaf, Paint()..color = color);
+      canvas.drawLine(
+        Offset(-length * .36, 0),
+        Offset(length * .35, -.3),
+        Paint()
+          ..color = color.withValues(alpha: .72)
+          ..strokeWidth = .6,
+      );
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TeaLeafPreviewPainter oldDelegate) =>
+      oldDelegate.models != models ||
+      oldDelegate.tea != tea ||
+      oldDelegate.setIndex != setIndex;
 }
 
 /// Rasterize just the front of the selected physical pen once. The contact

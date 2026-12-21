@@ -179,6 +179,16 @@ enum CafeTea {
   final String label, origin, aroma, story, brew, tip, reference;
   final Color color;
   final int cafeSeconds;
+
+  Color get dryColor => switch (family) {
+    CafeTeaFamily.green => const Color(0xff586143),
+    CafeTeaFamily.roasted => const Color(0xff815434),
+    CafeTeaFamily.white => const Color(0xff9c9070),
+    CafeTeaFamily.oolong => const Color(0xff666043),
+    CafeTeaFamily.black => const Color(0xff51382c),
+    CafeTeaFamily.dark => const Color(0xff423529),
+    CafeTeaFamily.herbal => const Color(0xffa15838),
+  };
 }
 
 class CafeDeskTea {
@@ -193,6 +203,7 @@ class CafeDeskTea {
   static const potId = 'desk.window.teapot';
   static const kettleId = 'desk.window.kettle';
   static const wasteId = 'desk.window.teaWaste';
+  static const leafDishId = 'desk.window.teaLeaves';
   static const cupCapacity = 3;
   static const potCapacity = 6;
 

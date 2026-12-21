@@ -51,6 +51,7 @@ extension type _Gpu(JSObject _) implements JSObject {
     JSNumber buildMs,
     JSNumber visibleRooms,
     JSBoolean economy,
+    JSNumber omitSecondary,
   );
   external void dispose();
 }
@@ -251,6 +252,7 @@ class _SurfaceState extends State<_Surface> {
       (watch.elapsedMicroseconds / 1000).toJS,
       rooms.toJS,
       p.economy.toJS,
+      g.id(p.use?.secondaryObjectId).toJS,
     );
     p.onPresented?.call();
   }

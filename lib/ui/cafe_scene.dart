@@ -1181,7 +1181,7 @@ class _CafeSceneState extends State<CafeScene>
           milliseconds: switch (frame?.kind) {
             CafeUseKind.sip => 3100,
             CafeUseKind.sipDeskTea => 6100,
-            CafeUseKind.addTeaLeaves => 2000,
+            CafeUseKind.addTeaLeaves => 2900,
             CafeUseKind.fillTeapot || CafeUseKind.pourDeskTea => 5500,
             CafeUseKind.emptyDeskCup || CafeUseKind.emptyTeapot => 4400,
             CafeUseKind.refill => 4800,
@@ -1289,6 +1289,16 @@ class _CafeSceneState extends State<CafeScene>
   bool _canUseObjectEdge(CafeObject object) {
     final c = widget.controller;
     if (c.selectingDeskPen) return c.world.deskPenFor(object.id) != null;
+    if (c.preparingDeskTea) {
+      return widget.onItemActivated != null &&
+          const {
+            CafeDeskTea.leafDishId,
+            CafeDeskTea.kettleId,
+            CafeDeskTea.potId,
+            CafeDeskTea.cupId,
+            CafeDeskTea.wasteId,
+          }.contains(object.id);
+    }
     if (object.id == CafeWorld.activeDeskPenId) return false;
     if (widget.deskOnly && !object.isWindowDeskProp) return false;
     if (widget.editing) return widget.onObjectSelected != null;
@@ -1927,7 +1937,10 @@ class _CafeSceneState extends State<CafeScene>
               return;
             }
             if (event is! KeyDownEvent && event is! KeyRepeatEvent) return;
-            if (widget.previewObjectId != null || c.selectingDeskPen) return;
+            if (widget.previewObjectId != null ||
+                c.selectingDeskPen ||
+                c.preparingDeskTea)
+              return;
             if (key == LogicalKeyboardKey.arrowLeft) c.lookAround(.10, 0);
             if (key == LogicalKeyboardKey.arrowRight) c.lookAround(-.10, 0);
             if (key == LogicalKeyboardKey.escape && c.heldId != null) {
@@ -1948,7 +1961,10 @@ class _CafeSceneState extends State<CafeScene>
         final infusion = c.useFrame ?? _visibleInfusion(c, preview != null);
         final firstPerson = preview != null || c.firstPerson;
         final canLook =
-            widget.interactive && preview == null && !c.selectingDeskPen;
+            widget.interactive &&
+            preview == null &&
+            !c.selectingDeskPen &&
+            !c.preparingDeskTea;
         final useCamera = firstPerson ? null : c.actorCamera;
         final still =
             !looking &&

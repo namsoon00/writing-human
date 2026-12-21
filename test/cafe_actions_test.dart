@@ -324,6 +324,44 @@ void main() {
     }
   });
 
+  test(
+    'A pen clears the holder before turning and returns to its exact pose',
+    () {
+      final view = CafeViewController(
+        seat: CafeSeat.window,
+        focusWindowDesk: true,
+        writingDesk: true,
+        selectingDeskPen: true,
+      );
+      addTearDown(view.dispose);
+      final world = view.world;
+      final id = CafeWorld.deskPenId(CafeDeskPen.pencil);
+      CafePoint center(CafeUseKind kind, double progress) => world
+          .presentedObjectFaces(
+            view.viewCamera,
+            CafeUseFrame(
+              id,
+              kind,
+              progress: progress,
+              held: kind != CafeUseKind.pickUp,
+            ),
+          )
+          .first
+          .center;
+      final original = world.facesForObject(id).first.center;
+      expect((center(CafeUseKind.pickUp, 0) - original).length, lessThan(1e-9));
+      expect(center(CafeUseKind.pickUp, .36).y, greaterThan(original.y + .12));
+      expect(
+        (center(CafeUseKind.pickUp, 1) - center(CafeUseKind.hold, 0)).length,
+        lessThan(1e-9),
+      );
+      expect(
+        (center(CafeUseKind.putDown, 1) - original).length,
+        lessThan(1e-9),
+      );
+    },
+  );
+
   test('Tea lid lifts and a cup empties without moving its saucer', () {
     final camera = CafeCamera.seated(CafeSeat.window);
     final empty = CafeWorld(writingDesk: true);
@@ -340,6 +378,27 @@ void main() {
     ).firstWhere((face) => face.part == 'tea-lid.closed').center;
     expect(lid(.12).y, greaterThan(lid(0).y));
     expect(lid(.75).y, lessThan(lid(0).y));
+
+    final dish = empty.objects[CafeDeskTea.leafDishId]!;
+    CafePoint dishCenter(double progress) =>
+        leaves(progress).firstWhere((face) => face.objectId == dish.id).center;
+    final restingDish = empty.facesForObject(dish.id).first.center;
+    expect((dishCenter(0) - restingDish).length, lessThan(1e-9));
+    expect(dishCenter(.55).y, greaterThan(restingDish.y + .08));
+    expect((dishCenter(1) - restingDish).length, lessThan(1e-9));
+    final selected = CafeUseFrame(
+      CafeDeskTea.potId,
+      CafeUseKind.addTeaLeaves,
+      progress: .62,
+      tea: CafeTea.hojicha,
+    );
+    expect(selected.replaces(dish.id), isTrue);
+    expect(
+      empty
+          .presentedObjectFaces(camera, selected)
+          .any((face) => face.color == CafeTea.hojicha.dryColor),
+      isTrue,
+    );
 
     final tea = const CafeDeskTea()
         .withLeaves(CafeTea.hojicha)
@@ -365,6 +424,25 @@ void main() {
       drain(0).firstWhere((face) => face.part == null).center,
     );
     expect(drain(.99).any((face) => face.part == 'tea-stream'), isFalse);
+    final sipping = full
+        .presentedObjectFaces(
+          camera,
+          const CafeUseFrame(
+            CafeDeskTea.cupId,
+            CafeUseKind.sipDeskTea,
+            progress: .47,
+          ),
+        )
+        .where((face) => face.part == 'drink' && face.normal.y > .9);
+    expect(sipping, isNotEmpty);
+    for (final face in sipping) {
+      expect(
+        face.points.every(
+          (point) => (point.y - face.points.first.y).abs() < 1e-8,
+        ),
+        isTrue,
+      );
+    }
     expect(tea.emptyPot().leaves, CafeTea.hojicha);
     expect(tea.emptyCup().remaining, 3);
   });

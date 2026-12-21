@@ -57,60 +57,64 @@ Future<CafeBookChoice?> openCafeRecommendedBook(
     key: book.key,
     original: original != null && work.bookmarkKey == original.bookmarkKey,
   ));
-  final route = cafeReadingRoute<CafeBookChoice>((readerContext) {
-    Future<bool?> openAtDesk(
-      String text,
-      String citation, {
-      required bool write,
-    }) async {
-      if (!readerContext.mounted ||
-          ModalRoute.isCurrentOf(readerContext) != true) {
-        return null;
+  final route = cafeReadingRoute<CafeBookChoice>(
+    (readerContext) {
+      Future<bool?> openAtDesk(
+        String text,
+        String citation, {
+        required bool write,
+      }) async {
+        if (!readerContext.mounted ||
+            ModalRoute.isCurrentOf(readerContext) != true) {
+          return null;
+        }
+        Navigator.of(readerContext).pop((
+          sentence: CafeSentence(
+            book.key,
+            book.title,
+            text,
+            sourceCitation: citation,
+          ),
+          write: write,
+        ));
+        return true;
       }
-      Navigator.of(readerContext).pop((
-        sentence: CafeSentence(
-          book.key,
-          book.title,
-          text,
-          sourceCitation: citation,
-        ),
-        write: write,
-      ));
-      return true;
-    }
 
-    Widget reader(CatalogFullWork work, [CatalogEditionControls? controls]) =>
-        CatalogFullWorkPage(
-          title: book.title,
-          author: book.author,
-          work: work,
-          editionControls: controls,
-          shelf: shelf,
-          cafeCover: book.cover,
-          backLabel: backLabel,
-          collectLabel: onSavePassage == null
-              ? (forWindow ? '필사 책상에 펼치기' : '책상에 펼치기')
-              : '원문 담기',
-          placeOnDeskLabel: forWindow ? '필사 책상에 펼치기' : '책상에 펼치기',
-          onCollect:
-              onSavePassage ??
-              (text, citation) => openAtDesk(text, citation, write: false),
-          onTranscribe: onSavePassage == null
-              ? null
-              : (text, citation) => openAtDesk(text, citation, write: true),
-          onPlaceOnDesk: onSavePassage == null
-              ? null
-              : (text, citation) => openAtDesk(text, citation, write: false),
-        );
-    return catalogEditionReader(
-      initial: initial,
-      alternate: alternate,
-      reader: reader,
-      shelf: shelf,
-      useShelfEdition: false,
-      onEditionChanged: remember,
-    );
-  }, showRoom: false);
+      Widget reader(CatalogFullWork work, [CatalogEditionControls? controls]) =>
+          CatalogFullWorkPage(
+            title: book.title,
+            author: book.author,
+            work: work,
+            editionControls: controls,
+            shelf: shelf,
+            cafeCover: book.cover,
+            backLabel: backLabel,
+            collectLabel: onSavePassage == null
+                ? (forWindow ? '필사 책상에 펼치기' : '책상에 펼치기')
+                : '원문 담기',
+            placeOnDeskLabel: forWindow ? '필사 책상에 펼치기' : '책상에 펼치기',
+            onCollect:
+                onSavePassage ??
+                (text, citation) => openAtDesk(text, citation, write: false),
+            onTranscribe: onSavePassage == null
+                ? null
+                : (text, citation) => openAtDesk(text, citation, write: true),
+            onPlaceOnDesk: onSavePassage == null
+                ? null
+                : (text, citation) => openAtDesk(text, citation, write: false),
+          );
+      return catalogEditionReader(
+        initial: initial,
+        alternate: alternate,
+        reader: reader,
+        shelf: shelf,
+        useShelfEdition: false,
+        onEditionChanged: remember,
+      );
+    },
+    showRoom: false,
+    approachingBook: true,
+  );
   if (shelf != null) {
     shelf.owner.rememberShelfSourceEdition(
       shelf.book.key,

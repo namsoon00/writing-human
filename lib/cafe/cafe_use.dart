@@ -31,11 +31,19 @@ class CafeUseFrame {
     this.progress = 0,
     this.held = false,
     this.open = false,
+    this.tea,
   });
   final String id;
   final CafeUseKind kind;
   final double progress;
   final bool held, open;
+  final CafeTea? tea;
+
+  String? get secondaryObjectId =>
+      kind == CafeUseKind.addTeaLeaves ? CafeDeskTea.leafDishId : null;
+
+  bool replaces(String? objectId) =>
+      objectId != null && (objectId == id || objectId == secondaryObjectId);
 }
 
 // Contact precedes lift; release follows placement. Hands and props share it.
@@ -44,8 +52,8 @@ double cafePropLift(CafeUseFrame use) => switch (use.kind) {
   CafeUseKind.pickUp => CafeBody.ease((use.progress - .30) / .70),
   CafeUseKind.putDown => 1 - CafeBody.ease(use.progress / _placementEnd),
   CafeUseKind.sipDeskTea =>
-    CafeBody.ease(use.progress / .26) *
-        (1 - CafeBody.ease((use.progress - .53) / .43)),
+    CafeBody.ease(use.progress / .28) *
+        (1 - CafeBody.ease((use.progress - .62) / .36)),
   _ => use.held ? 1.0 : 0.0,
 };
 double cafeContactProgress(CafeUseFrame use) =>
@@ -77,8 +85,8 @@ double cafeGrip(CafeUseFrame use) => switch (use.kind) {
 
 double _sipTilt(CafeUseFrame use) {
   if (use.kind == CafeUseKind.sipDeskTea) {
-    return CafeBody.ease((use.progress - .19) / .13) *
-        (1 - CafeBody.ease((use.progress - .46) / .13));
+    return CafeBody.ease((use.progress - .25) / .12) *
+        (1 - CafeBody.ease((use.progress - .54) / .12));
   }
   if (use.kind != CafeUseKind.sip) return 0;
   return CafeBody.ease(use.progress / .34) *
@@ -223,7 +231,7 @@ extension CafeUseGeometry on CafeWorld {
       yield* faces;
       return;
     }
-    yield* faces.where((face) => face.objectId != use.id);
+    yield* faces.where((face) => !use.replaces(face.objectId));
     yield* presentedObjectFaces(camera, use, thirdPerson: thirdPerson);
   }
 
@@ -236,6 +244,14 @@ extension CafeUseGeometry on CafeWorld {
     if (obj == null) return;
     if (obj.type == CafeItemType.stoneStack) {
       yield* _presentStoneStack(use, obj);
+      return;
+    }
+    if (obj.parent == CafeWorld.penTrayId &&
+        obj.type == CafeItemType.pencil &&
+        (use.kind == CafeUseKind.pickUp ||
+            use.kind == CafeUseKind.putDown ||
+            use.kind == CafeUseKind.hold)) {
+      yield* _presentDeskPen(camera, use, obj);
       return;
     }
     if (use.kind == CafeUseKind.watchInfusion) {
@@ -292,6 +308,32 @@ extension CafeUseGeometry on CafeWorld {
         (use.open ||
             use.kind == CafeUseKind.open ||
             use.kind == CafeUseKind.close);
+    final sipping = use.kind == CafeUseKind.sipDeskTea;
+    final emptying = sipping ? CafeBody.ease((p - .37) / .17) : 0.0;
+    final amount = sipping ? space.amount(use.id, fallback: 0) : 0;
+    final lastSip = sipping && amount == 1;
+    final drop = (lastSip ? .038 + .061 / 3 - .034 : .061 / 3) * emptying;
+    // A tilted cup has a horizontal liquid surface. Keep it inside the
+    // lowered lip and reduce the radius as the sip removes liquid.
+    final axis = sipping
+        ? n(const CafePoint(0, 1, 0))
+        : const CafePoint(0, 1, 0);
+    final tiltRatio =
+        math.sqrt(math.max(0.0, 1 - axis.y * axis.y)) / math.max(.65, axis.y);
+    final beforeRadius = .70 + amount * .048;
+    final afterRadius = lastSip ? .65 : beforeRadius - .048;
+    final radiusScale = 1 + (afterRadius / beforeRadius - 1) * emptying;
+    CafePoint lower(CafePoint point) {
+      final local = point - obj.pivot;
+      final radial =
+          CafePoint(local.x, 0, local.z) * radiusScale * (1 - .12 * sip);
+      final surface = math.min(local.y - drop, .101 - .041 * tiltRatio);
+      final correction = n(radial).y / math.max(.65, axis.y);
+      return at(obj.pivot + radial + CafePoint(0, surface - correction, 0));
+    }
+
+    CafePoint liquidNormal(CafePoint normal) =>
+        normal.y.abs() > .9 ? CafePoint(0, normal.y.sign, 0) : n(normal);
     for (final f in facesForObject(use.id)) {
       if (cup && (f.part == null || f.part == 'vessel.saucer')) {
         yield f;
@@ -304,17 +346,13 @@ extension CafeUseGeometry on CafeWorld {
       if (openedVolume || foldingNote) continue;
       // Contact shadows belong on their support, never in mid-air.
       if (f.color.a < .99 && lift > 0) continue;
-      final drinking = use.kind == CafeUseKind.sipDeskTea && f.part == 'drink';
-      final emptying = drinking ? CafeBody.ease((p - .31) / .20) : 0.0;
-      final lastSip = drinking && space.amount(use.id, fallback: 0) == 1;
-      final drop = (lastSip ? .038 + .061 / 3 - .034 : .061 / 3) * emptying;
-      CafePoint lower(CafePoint point) => at(point - CafePoint(0, drop, 0));
+      final drinking = sipping && f.part == 'drink';
       yield _useFace(
         f,
         drinking ? lower : at,
-        n,
+        drinking ? liquidNormal : n,
         layer: lift > .001 ? (thirdPerson ? 2 : 5) : null,
-        color: lastSip
+        color: drinking && lastSip
             ? Color.lerp(f.color, const Color(0xffc6bba6), emptying)
             : null,
       );
@@ -362,6 +400,37 @@ extension CafeUseGeometry on CafeWorld {
         p,
         objectId: use.id,
         foreground: !thirdPerson && use.kind == CafeUseKind.refill && use.held,
+      );
+    }
+  }
+
+  Iterable<CafeFace> _presentDeskPen(
+    CafeCamera camera,
+    CafeUseFrame use,
+    CafeObject pen,
+  ) sync* {
+    final progress = switch (use.kind) {
+      CafeUseKind.pickUp => use.progress,
+      CafeUseKind.putDown => 1 - use.progress,
+      _ => 1.0,
+    };
+    final raised = CafeBody.ease(progress / .42);
+    final moved = CafeBody.ease((progress - .38) / .62);
+    final lifted = pen.pivot + CafePoint(0, .155 * raised, 0);
+    final display =
+        camera.position +
+        camera.forward * .23 -
+        camera.right * .048 +
+        camera.up * .022;
+    final pivot = CafePoint.lerp(lifted, display, moved);
+    CafePoint rotate(CafePoint vector) =>
+        _useRotate(vector, camera.yaw * moved, 0, 1.30 * moved);
+    for (final face in facesForObject(use.id)) {
+      yield _useFace(
+        face,
+        (point) => pivot + rotate(point - pen.pivot),
+        rotate,
+        layer: moved > .01 ? 5 : null,
       );
     }
   }

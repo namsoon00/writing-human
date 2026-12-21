@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../cafe/cafe_tea.dart';
+import 'cafe_product_mesh.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
 
@@ -10,10 +11,14 @@ class CafeTeaCounter extends StatefulWidget {
     this.initial,
     this.atDesk = true,
     this.hasBrewedTea = false,
+    this.teaSetIndex = 0,
+    this.backLabel,
   });
 
   final CafeTea? initial;
   final bool atDesk, hasBrewedTea;
+  final int teaSetIndex;
+  final String? backLabel;
 
   @override
   State<CafeTeaCounter> createState() => _CafeTeaCounterState();
@@ -26,7 +31,8 @@ class _CafeTeaCounterState extends State<CafeTeaCounter> {
   Widget build(BuildContext context) => PaperPanel(
     header: PaperPanelHeader(
       '찻잎 고르기',
-      backLabel: widget.atDesk ? '책상으로 돌아가기' : '차 선반으로 돌아가기',
+      backLabel:
+          widget.backLabel ?? (widget.atDesk ? '책상으로 돌아가기' : '차 선반으로 돌아가기'),
       allowWritingReturn: false,
     ),
     child: Material(
@@ -79,15 +85,34 @@ class _CafeTeaCounterState extends State<CafeTeaCounter> {
                   ),
                 ],
                 const SizedBox(height: 24),
-                Text(
-                  _tea.label,
-                  key: const ValueKey('cafe-tea-name'),
-                  style: Theme.of(
-                    context,
-                  ).textTheme.headlineSmall?.copyWith(color: brandInk),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _tea.label,
+                            key: const ValueKey('cafe-tea-name'),
+                            style: Theme.of(context).textTheme.headlineSmall
+                                ?.copyWith(color: brandInk),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            _tea.origin,
+                            style: const TextStyle(color: muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    RepaintBoundary(
+                      child: CafeTeaLeafPreview(
+                        tea: _tea,
+                        teaSetIndex: widget.teaSetIndex,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 6),
-                Text(_tea.origin, style: const TextStyle(color: muted)),
                 const SizedBox(height: 16),
                 _TeaNote(
                   '향과 맛',

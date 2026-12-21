@@ -17,18 +17,60 @@ extension _CafeTeaGeometry on CafeWorld {
   }
 
   Iterable<CafeFace> _presentTeaLeaves(CafeUseFrame use, CafePoint pot) sync* {
-    for (var i = 0; i < 7; i++) {
-      final t = (use.progress - .30 - i * .040) / .33;
-      if (t <= 0 || t > 1) continue;
-      final angle = i * 2.4 + t * 4;
-      final center =
-          pot +
+    final dish = objects[CafeDeskTea.leafDishId];
+    if (dish == null) return;
+    final p = use.progress;
+    final toward = CafePoint(
+      pot.x - dish.pivot.x,
+      0,
+      pot.z - dish.pivot.z,
+    ).normalized;
+    final yaw = math.atan2(toward.z, toward.x);
+    final approach =
+        CafeBody.ease((p - .12) / .27) * (1 - CafeBody.ease((p - .78) / .22));
+    final tilt =
+        -.96 *
+        CafeBody.ease((p - .33) / .15) *
+        (1 - CafeBody.ease((p - .68) / .12));
+    final held = pot - toward * .047 + const CafePoint(0, .151, 0);
+    final pivot =
+        CafePoint.lerp(dish.pivot, held, approach) +
+        CafePoint(0, .045 * math.sin(approach * math.pi), 0);
+    CafePoint rotate(CafePoint d) =>
+        _useRotate(_useRotate(d, -yaw, 0), yaw, 0, tilt);
+    CafePoint at(CafePoint q) => pivot + rotate(q - dish.pivot);
+    for (final face in facesForObject(dish.id)) {
+      if (face.part == 'tea-dry-leaf') continue;
+      yield _useFace(face, at, rotate);
+    }
+    final color = (use.tea ?? space.deskTea.leaves ?? CafeTea.saejak).dryColor;
+    for (var i = 0; i < 11; i++) {
+      final angle = i * 2.4;
+      final radius = .007 + (i % 4) * .006;
+      final local =
+          dish.pivot +
           CafePoint(
-            .012 * math.cos(angle),
-            .029 + .15 * (1 - t * t),
-            .018 * math.sin(angle),
+            radius * math.cos(angle),
+            .014 + (i % 3) * .001,
+            radius * math.sin(angle),
           );
-      yield _teaLeaf(center, angle, use.id);
+      final t = (p - .43 - i * .019) / .26;
+      if (t <= 0) {
+        yield _useFace(
+          _teaLeaf(local, angle, dish.id, size: 1.25, color: color),
+          at,
+          rotate,
+        );
+        continue;
+      }
+      final lip = pivot + rotate(toward * .035 + const CafePoint(0, .012, 0));
+      final destination =
+          pot + CafePoint(.018 * math.cos(angle), .030, .018 * math.sin(angle));
+      final fall = t.clamp(0.0, 1.0);
+      final center =
+          CafePoint.lerp(lip, destination, fall * fall) +
+          toward * (.016 * fall * (1 - fall));
+      yield _teaLeaf(center, angle + fall * 3, use.id, color: color);
     }
   }
 
@@ -92,6 +134,8 @@ extension _CafeTeaGeometry on CafeWorld {
     double angle,
     String? id, {
     double size = 1,
+    Color? color,
+    String? part,
   }) {
     final length =
         CafePoint(math.cos(angle), .13, math.sin(angle)) * (.007 * size);
@@ -99,9 +143,10 @@ extension _CafeTeaGeometry on CafeWorld {
         CafePoint(-math.sin(angle), .23, math.cos(angle)) * (.003 * size);
     return CafeFace(
       [center - length, center + width, center + length, center - width],
-      const Color(0xff56553e),
+      color ?? space.deskTea.leaves?.dryColor ?? const Color(0xff56553e),
       objectId: id,
       doubleSided: true,
+      part: part,
     );
   }
 
@@ -233,15 +278,58 @@ extension _CafeTeaGeometry on CafeWorld {
       support,
       kettle: true,
     );
-    _model(
-      _teaSetModel(CafeModel.leafDish),
-      CafePoint(
-        compactWritingDesk ? -3.995 : -4.347,
-        y,
-        z + (compactWritingDesk ? .135 : .484),
-      ),
-      const CafePoint(.083, .013, .091),
-      turn: math.pi / 2,
+    final leafDish = CafePoint(
+      compactWritingDesk ? -3.995 : -4.347,
+      y,
+      z + (compactWritingDesk ? .135 : .484),
+    );
+    _object(
+      CafeDeskTea.leafDishId,
+      '찻잎 접시',
+      CafeObjectKind.prop,
+      leafDish,
+      () {
+        if (!_model(
+          _teaSetModel(CafeModel.leafDish),
+          leafDish,
+          const CafePoint(.083, .013, .091),
+          turn: math.pi / 2,
+        )) {
+          _turned(
+            leafDish.x,
+            leafDish.z,
+            [
+              (y, 0),
+              (y, .036),
+              (y + .006, .043),
+              (y + .012, .041),
+              (y + .008, .035),
+              (y + .005, 0),
+            ],
+            CafeWorld.cream,
+            sides: reducedDetail ? 12 : 22,
+          );
+        }
+        for (var i = 0; i < (space.deskTea.leaves == null ? 11 : 0); i++) {
+          final angle = i * 2.4;
+          final radius = .007 + (i % 4) * .006;
+          faces.add(
+            _teaLeaf(
+              leafDish +
+                  CafePoint(
+                    radius * math.cos(angle),
+                    .014 + (i % 3) * .001,
+                    radius * math.sin(angle),
+                  ),
+              angle,
+              CafeDeskTea.leafDishId,
+              size: 1.25,
+              part: 'tea-dry-leaf',
+            ),
+          );
+        }
+      },
+      type: CafeItemType.fixture,
     );
     if (writingDesk) _wasteBowl(z, support);
     _target = oldTarget;
@@ -521,8 +609,13 @@ extension _CafeTeaGeometry on CafeWorld {
       return;
     }
     final p = use.progress.clamp(0.0, 1.0);
+    final lidded = !water && !emptyCup;
     final approach =
-        CafeBody.ease(p / .27) * (1 - CafeBody.ease((p - .78) / .20));
+        CafeBody.ease(lidded ? (p - .14) / .13 : p / .27) *
+        (1 - CafeBody.ease((p - .78) / (lidded ? .12 : .20)));
+    final lidClose = lidded
+        ? CafeBody.ease(p / .14) * (1 - CafeBody.ease((p - .90) / .10))
+        : 0.0;
     final tilt =
         (discard ? -1.04 : -.76) *
         CafeBody.ease((p - .20) / .13) *
@@ -563,10 +656,22 @@ extension _CafeTeaGeometry on CafeWorld {
       (p - _teaStreamStart) / (_teaStreamStop - _teaStreamStart),
     );
     for (final face in facesForObject(use.id)) {
-      if ((emptyCup && (face.part == null || face.part == 'vessel.saucer')) ||
-          face.part == 'tea-lid.rest') {
-        // The saucer and the open lid stay on the tray.
+      if (emptyCup && (face.part == null || face.part == 'vessel.saucer')) {
+        // The saucer stays on the tray.
         yield face;
+        continue;
+      }
+      if (face.part == 'tea-lid.rest') {
+        // Close the actual lid before lifting, then set it beside the pot.
+        final rest = _useRotate(_teaLidRest, source.yaw, 0);
+        final movement =
+            rest * -lidClose +
+            CafePoint(0, .05 * math.sin(math.pi * lidClose), 0);
+        yield _useFace(
+          face,
+          (point) => at(point + movement),
+          (n) => rotate(_useRotate(n, -source.yaw, 0)),
+        );
         continue;
       }
       final drains =

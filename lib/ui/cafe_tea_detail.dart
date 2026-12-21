@@ -54,7 +54,7 @@ class _CafeTeaDetailState extends State<CafeTeaDetail> {
     recentBookIndex: widget.atDesk.recentBookIndex,
   )..useModels(widget.atDesk.world.models);
 
-  bool _busy = false, _saveFailed = false;
+  bool _busy = false, _saveFailed = false, _selectingLeaves = false;
   CafeTeaAction? _activeAction;
   late bool _showCupTea = widget.fromCup;
   Timer? _readyTimer;
@@ -70,11 +70,16 @@ class _CafeTeaDetailState extends State<CafeTeaDetail> {
     final readyAt = _view.space.deskTea.readyAt;
     final delay = readyAt?.difference(DateTime.now());
     if (delay != null && delay > Duration.zero) {
-      _readyTimer = Timer(delay + const Duration(milliseconds: 1), () {
-        if (!mounted) return;
-        setState(() {});
-        _scheduleReady();
-      });
+      _readyTimer = Timer(
+        delay < const Duration(seconds: 1)
+            ? delay + const Duration(milliseconds: 1)
+            : const Duration(seconds: 1),
+        () {
+          if (!mounted) return;
+          setState(() {});
+          _scheduleReady();
+        },
+      );
     }
   }
 
@@ -85,35 +90,52 @@ class _CafeTeaDetailState extends State<CafeTeaDetail> {
     super.dispose();
   }
 
-  Future<void> _action(CafeTeaAction action, [CafeTea? tea]) async {
-    if (_busy || _saveFailed) return;
+  Future<bool> _action(CafeTeaAction action, [CafeTea? tea]) async {
+    if (_busy || _saveFailed) return false;
     setState(() {
       _busy = true;
       _activeAction = action;
     });
     final saved = await widget.onAction(_view, action, tea);
-    if (!mounted) return;
+    if (!mounted) return false;
     setState(() {
       _busy = false;
       _activeAction = null;
       _saveFailed = !saved && widget.saveFailed();
-      if (action == CafeTeaAction.leaves) _showCupTea = false;
+      if (action == CafeTeaAction.sip || action == CafeTeaAction.pour) {
+        _showCupTea = true;
+      } else if (action == CafeTeaAction.leaves ||
+          action == CafeTeaAction.water ||
+          action == CafeTeaAction.emptyCup) {
+        _showCupTea = false;
+      }
     });
     _scheduleReady();
+    return saved;
   }
 
   Future<void> _selectLeaves() async {
-    if (_busy || _saveFailed) return;
+    if (_busy || _saveFailed || _selectingLeaves) return;
+    setState(() => _selectingLeaves = true);
     final tea = _view.space.deskTea;
     final route = paperPanelRoute<CafeTea>(
       (_) => CafeTeaCounter(
         initial: tea.leaves ?? tea.cupTea,
         hasBrewedTea: tea.remaining > 0,
+        teaSetIndex: _view.space.teaSetIndex,
+        backLabel: '차 우리기로 돌아가기',
       ),
     );
     final chosen = await Navigator.of(context).push(route);
     await route.completed;
-    if (chosen != null && mounted) await _action(CafeTeaAction.leaves, chosen);
+    if (!mounted) return;
+    setState(() => _selectingLeaves = false);
+    if (chosen == null) return;
+    if (_view.space.deskTea.remaining > 0 &&
+        !await _action(CafeTeaAction.emptyPot)) {
+      return;
+    }
+    if (mounted) await _action(CafeTeaAction.leaves, chosen);
   }
 
   Future<void> _retry() async {
@@ -168,7 +190,38 @@ class _CafeTeaDetailState extends State<CafeTeaDetail> {
         : tea.leaves != null
         ? '찻잎을 담았어요. 물을 부어 보세요.'
         : '찻잎부터 골라 볼까요?';
-    final enabled = !_busy && !_saveFailed;
+    final enabled = !_busy && !_saveFailed && !_selectingLeaves;
+    bool activateTeaObject(String id) {
+      if (!enabled) return false;
+      if (id == CafeDeskTea.leafDishId ||
+          (id == CafeDeskTea.potId && tea.leaves == null)) {
+        unawaited(_selectLeaves());
+      } else if (id == CafeDeskTea.kettleId && tea.canAddWater(now)) {
+        unawaited(_action(CafeTeaAction.water));
+      } else if (id == CafeDeskTea.cupId && amount > 0) {
+        unawaited(_action(CafeTeaAction.sip));
+      } else if ((id == CafeDeskTea.potId || id == CafeDeskTea.cupId) &&
+          canPour) {
+        unawaited(_action(CafeTeaAction.pour));
+      } else if (id == CafeDeskTea.wasteId &&
+          (amount > 0 || tea.remaining > 0)) {
+        unawaited(
+          _action(amount > 0 ? CafeTeaAction.emptyCup : CafeTeaAction.emptyPot),
+        );
+      } else if (id == CafeDeskTea.potId && tea.canAddWater(now)) {
+        unawaited(_action(CafeTeaAction.water));
+      } else {
+        return false;
+      }
+      return true;
+    }
+
+    final remainingSeconds = steeping
+        ? math.max(
+            1,
+            (tea.readyAt!.difference(now).inMilliseconds / 1000).ceil(),
+          )
+        : 0;
     return PopScope(
       canPop: enabled,
       child: PaperPanel(
@@ -180,7 +233,11 @@ class _CafeTeaDetailState extends State<CafeTeaDetail> {
         ),
         child: LayoutBuilder(
           builder: (context, bounds) {
-            final previewHeight = math.min(300.0, bounds.maxHeight * .45);
+            final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
+            final previewHeight = math.min(
+              bounds.maxWidth * .90,
+              bounds.maxHeight * .53 / textScale.clamp(1.0, 1.5),
+            );
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -191,7 +248,8 @@ class _CafeTeaDetailState extends State<CafeTeaDetail> {
                       key: const ValueKey('cafe-tea-closeup'),
                       controller: _view,
                       deskOnly: true,
-                      interactive: false,
+                      interactive: enabled,
+                      onItemActivated: activateTeaObject,
                       showWritingMarker: false,
                       moment: widget.moment,
                     ),
@@ -208,6 +266,28 @@ class _CafeTeaDetailState extends State<CafeTeaDetail> {
                     ),
                   ),
                 ),
+                if (steeping)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 6),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: LinearProgressIndicator(
+                            value: tea.infusionProgress(now),
+                            minHeight: 3,
+                            backgroundColor: line,
+                            color: shown.color,
+                            semanticsLabel: '차 우리는 시간',
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          '$remainingSeconds초',
+                          style: const TextStyle(color: muted, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
                 Expanded(
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(22, 8, 22, 12),
@@ -221,10 +301,25 @@ class _CafeTeaDetailState extends State<CafeTeaDetail> {
                         ).textTheme.headlineSmall?.copyWith(color: brandInk),
                       ),
                       Text(shown.origin, style: const TextStyle(color: muted)),
-                      const SizedBox(height: 12),
-                      Text(
-                        '향과 맛 · ${shown.aroma}',
-                        style: const TextStyle(color: brandInk),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: shown.color,
+                              border: Border.all(color: line),
+                            ),
+                            child: const SizedBox.square(dimension: 18),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '향과 맛 · ${shown.aroma}',
+                              style: const TextStyle(color: brandInk),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 8),
                       Text(shown.story, style: const TextStyle(height: 1.6)),

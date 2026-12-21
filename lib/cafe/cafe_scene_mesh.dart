@@ -453,6 +453,7 @@ class _SceneMesh {
     Size size,
     Iterable<CafeFace> dynamicFaces,
     String? omit,
+    String? omitSecondary,
     Set<String> distant,
   ) {
     final result = <CafeFace>[...portals];
@@ -511,6 +512,7 @@ class _SceneMesh {
     bool visibleStatic(_SceneFace face, int mask) =>
         face.triangle.facesEye(eye) &&
         (omit == null || face.objectId != omit) &&
+        (omitSecondary == null || face.objectId != omitSecondary) &&
         (face.objectId == null || !distant.contains(face.objectId)) &&
         (mask == 0 || face.bounds.visible(frustum, mask));
 

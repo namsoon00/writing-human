@@ -85,7 +85,7 @@ class CafeViewController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> performUse(String id, CafeUseKind kind) {
+  Future<bool> performUse(String id, CafeUseKind kind, {CafeTea? tea}) {
     if (using || travelling || !world.objects.containsKey(id)) {
       return Future.value(false);
     }
@@ -123,7 +123,13 @@ class CafeViewController extends ChangeNotifier {
       );
     }
     final done = _useDone = Completer<bool>();
-    _use = CafeUseFrame(id, kind, held: heldId == id, open: heldBookOpen);
+    _use = CafeUseFrame(
+      id,
+      kind,
+      held: heldId == id,
+      open: heldBookOpen,
+      tea: tea,
+    );
     contextId = id;
     useRequest++;
     notifyListeners();
@@ -152,6 +158,7 @@ class CafeViewController extends ChangeNotifier {
       progress: progress.clamp(0, 1),
       held: frame.held,
       open: frame.open,
+      tea: frame.tea,
     );
     notifyListeners();
   }
@@ -360,6 +367,7 @@ class CafeViewController extends ChangeNotifier {
         CafeDeskTea.potId,
         CafeDeskTea.cupId,
         CafeDeskTea.wasteId,
+        CafeDeskTea.leafDishId,
       ])
         world.objects[id]!.pivot,
     ];

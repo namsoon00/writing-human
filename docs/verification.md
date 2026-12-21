@@ -59,7 +59,9 @@
 
 ## 2026-12-21 · 창가 책상의 차·필기구·독서 경험
 
-- 기존 Meshy v3 찻잎 접시와 다관·뚜껑·물주전자·잔, 여섯 필기구와 노트 표지·종이 모델을 사용했다. 찻잎 접시와 다관이 동시에 움직인 뒤 같은 위치에 돌아오는지, 잔의 수평 액면과 받침, 펜이 통을 비켜 올라온 뒤 원래 위치에 돌아오는지 검사했다. 직접 물주전자 누르기, 차 상태와 잔량 저장, 펜 시필 전후 기록 보존, 선택한 펜 적용과 원문·필사 복귀를 테스트했다. 공개 웹과 설치 앱 실기기 검수는 별도로 기록한다.
+- 기존 Meshy v3 찻잎 접시와 다관·뚜껑·물주전자·잔, 여섯 필기구와 노트 표지·종이 모델을 사용했다. 찻잎 접시와 다관이 동시에 움직인 뒤 같은 위치에 돌아오는지, 잔의 수평 액면과 받침, 펜이 통을 비켜 올라온 뒤 원래 위치에 돌아오는지 검사했다. 직접 물주전자 누르기, 차 상태와 잔량 저장, 펜 시필 전후 기록 보존, 선택한 펜 적용과 원문·필사 복귀를 테스트했다. 로컬 관련 검사 55개와 최종 읽던 위치·찻잔·펜 기하 검사 3개가 통과했다. Dart 포맷·정적 분석 및 WebGL 스크립트 구문도 확인했다.
+- [최종 공개 웹 배포](https://github.com/namsoon00/writing-human/actions/runs/50704157021) 소스 `f78cdd64`, 번들 `e0223aa3eb412c3a`에서 Flutter 763개·Chrome 264개·음성 6개가 통과했다(조건부 Flutter 7개와 Chrome 1개 건너뜀). 공개 번들의 SHA-256은 `e0223aa3eb412c3a45f226b5d1d47500fa621ae0fe7fb632d6eca0ec866e0a6a`였다. 앞선 공개 소스 `690ad7a7`의 브라우저에서 호지차 6모금 우리기, 3모금 따르기, 한 모금 마시기, 다관을 비우고 세작으로 바꾸어도 잔의 호지차 2모금이 유지되는 과정을 확인했다. [차 따르는 화면](../output/cafe-ritual-detail-20261221/public-base-390/07-pour-tea.png), [차 상태](../output/cafe-ritual-detail-20261221/public-base-390/browser-result.json).
+- 최종 공개 Chrome의 독립 프로필 390×844에서 호지차 접시의 움직임과 이름, 실제 연필 모델을 꺼내 시험지에 선을 그리고 선택, 《행복한 왕자》 읽기, 책상으로 돌아와 필사 노트에 글을 쓰고 다시 열 때 같은 쪽과 연필 잉크가 보존됨을 확인했다. 실행 중 예외는 없었다. [찻잎 담기](../output/cafe-ritual-detail-20261221/public-final-390/04-add-leaves.png) · [연필 시필](../output/cafe-ritual-detail-20261221/public-final-390/10-pencil-trial.png) · [책 읽기](../output/cafe-ritual-detail-20261221/public-final-390/11-open-book.png) · [필사와 저장](../output/cafe-ritual-detail-20261221/public-final-390/14-written-notebook.png) · [브라우저 기록](../output/cafe-ritual-detail-20261221/public-final-390/browser-result.json). 설치형 iOS·Android 실기기와 실제 키보드·프레임 시간은 미검수다.
 
 ## 2026-12-20 · 벽걸이 달력과 월 넘김
 

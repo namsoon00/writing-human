@@ -421,7 +421,7 @@ extension CafeUseGeometry on CafeWorld {
         camera.position +
         camera.forward * .23 -
         camera.right * .048 +
-        camera.up * .022;
+        camera.up * .088;
     final pivot = CafePoint.lerp(lifted, display, moved);
     CafePoint rotate(CafePoint vector) =>
         _useRotate(vector, camera.yaw * moved, 0, 1.30 * moved);

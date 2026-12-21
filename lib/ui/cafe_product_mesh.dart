@@ -399,7 +399,7 @@ class _TeaLeafPreviewPainter extends CustomPainter {
       final length = tea == CafeTea.dongDing ? 3.0 : 5.0 + (i % 4);
       canvas.save();
       canvas.translate(origin.dx, origin.dy);
-      canvas.rotate(angle);
+      canvas.rotate(i * 1.17 + math.sin(i * 5.17) * .7);
       final leaf = Path()
         ..moveTo(-length / 2, 0)
         ..quadraticBezierTo(0, -2.4, length / 2, -.5)

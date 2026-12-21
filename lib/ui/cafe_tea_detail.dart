@@ -56,6 +56,7 @@ class _CafeTeaDetailState extends State<CafeTeaDetail> {
 
   bool _busy = false, _saveFailed = false, _selectingLeaves = false;
   CafeTeaAction? _activeAction;
+  CafeTea? _pendingLeaves;
   late bool _showCupTea = widget.fromCup;
   Timer? _readyTimer;
 
@@ -95,12 +96,14 @@ class _CafeTeaDetailState extends State<CafeTeaDetail> {
     setState(() {
       _busy = true;
       _activeAction = action;
+      _pendingLeaves = action == CafeTeaAction.leaves ? tea : null;
     });
     final saved = await widget.onAction(_view, action, tea);
     if (!mounted) return false;
     setState(() {
       _busy = false;
       _activeAction = null;
+      _pendingLeaves = null;
       _saveFailed = !saved && widget.saveFailed();
       if (action == CafeTeaAction.sip || action == CafeTeaAction.pour) {
         _showCupTea = true;
@@ -157,6 +160,7 @@ class _CafeTeaDetailState extends State<CafeTeaDetail> {
     final now = DateTime.now();
     final steeping = tea.steeping(now);
     final shown =
+        _pendingLeaves ??
         (_showCupTea ? tea.cupTea : tea.leaves) ??
         tea.leaves ??
         tea.cupTea ??
@@ -293,7 +297,9 @@ class _CafeTeaDetailState extends State<CafeTeaDetail> {
                     padding: const EdgeInsets.fromLTRB(22, 8, 22, 12),
                     children: [
                       Text(
-                        tea.leaves == null && tea.cupTea == null
+                        tea.leaves == null &&
+                                tea.cupTea == null &&
+                                _pendingLeaves == null
                             ? '추천 차 · ${shown.label}'
                             : shown.label,
                         style: Theme.of(

@@ -1098,14 +1098,21 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _reviewNoteSchedules(List<NoteSchedule> entries) async {
+  Future<void> _reviewNoteSchedules(
+    String pageId,
+    List<NoteSchedule> entries,
+  ) async {
     if (!_canLeaveInput()) return;
     _blur();
     final owner = c;
     if (!await _canReturnToWriting() || !mounted || owner != c) return;
     final date = await Navigator.of(context).push(
       paperPanelRoute<String>(
-        (_) => NoteScheduleReview(controller: owner, entries: entries),
+        (_) => NoteScheduleReview(
+          controller: owner,
+          pageId: pageId,
+          entries: entries,
+        ),
       ),
     );
     if (date != null && mounted && c == owner) {
@@ -3852,15 +3859,23 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final typing =
         !preview &&
         (cafeCloseUp || keyboardInset > 0 || mobileWeb && editorFocus.hasFocus);
-    final schedules =
+    final canReviewSchedules =
         !preview &&
-            !typing &&
-            !editorFocus.hasFocus &&
-            !_editorComposing &&
-            navigationEnabled &&
-            !fresh
+        !typing &&
+        !editorFocus.hasFocus &&
+        !_editorComposing &&
+        navigationEnabled &&
+        !fresh;
+    final schedules = canReviewSchedules
         ? pendingNoteSchedules(c.library, currentPage)
         : const <NoteSchedule>[];
+    final savedScheduleCount = canReviewSchedules
+        ? c.library.noteSchedules
+              .where(
+                (entry) => !entry.deleted && entry.pageId == currentPage.id,
+              )
+              .length
+        : 0;
     final showBindAction =
         !typing &&
         !showKeyboardDismiss &&
@@ -4146,7 +4161,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         ),
                       ),
               ),
-              if (schedules.isNotEmpty)
+              if (schedules.isNotEmpty || savedScheduleCount > 0)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: Column(
@@ -4156,12 +4171,17 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         key: const ValueKey('review-note-schedules'),
                         contentPadding: EdgeInsets.zero,
                         leading: const Icon(CupertinoIcons.calendar, size: 20),
-                        title: Text('일정 ${schedules.length}개 발견'),
+                        title: Text(
+                          schedules.isNotEmpty
+                              ? '일정 ${schedules.length}개 발견'
+                              : '담은 일정 $savedScheduleCount개',
+                        ),
                         trailing: const Icon(
                           CupertinoIcons.chevron_right,
                           size: 16,
                         ),
-                        onTap: () => _reviewNoteSchedules(schedules),
+                        onTap: () =>
+                            _reviewNoteSchedules(currentPage.id, schedules),
                       ),
                     ],
                   ),

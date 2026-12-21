@@ -22,6 +22,14 @@ class NoteSchedule {
   final bool weekly, deleted;
   final int modifiedAt;
 
+  bool sameAppointment(NoteSchedule other) =>
+      pageId == other.pageId &&
+      title == other.title &&
+      date == other.date &&
+      minute == other.minute &&
+      endDate == other.endDate &&
+      weekly == other.weekly;
+
   NoteSchedule edited({
     required String title,
     required String date,

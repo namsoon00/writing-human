@@ -116,6 +116,114 @@ void main() {
     );
   });
 
+  testWidgets('Editing a note lets the user update its saved appointment', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final original = pendingNoteSchedules(library, note).first;
+    final edited = note.edited(
+      text: '내일 오전 11시 치과 예약.',
+      base: 0,
+      extent: 0,
+      scroll: 0,
+    );
+    final data = library.copy(pages: [edited], noteSchedules: [original]);
+    final store = MemoryStore()..data = data;
+    final controller = LibraryController(store, data);
+    addTearDown(controller.dispose);
+    final candidates = pendingNoteSchedules(data, edited);
+    expect(candidates.single.minute, 660);
+    expect(controller.library.noteSchedules.single.minute, 600);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: NoteScheduleReview(
+            controller: controller,
+            pageId: note.id,
+            entries: candidates,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('이미 담은 일정'), findsOneWidget);
+    expect(find.text('새로 발견한 일정'), findsOneWidget);
+    expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
+    await tester.tap(find.byTooltip('담은 치과 예약 수정'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(2), '11:00');
+    await tester.tap(find.text('저장'));
+    await tester.pumpAndSettle();
+    expect(store.data.noteSchedules.single.id, original.id);
+    expect(store.data.noteSchedules.single.minute, 660);
+    expect(pendingNoteSchedules(store.data, edited), isEmpty);
+    expect(find.text('새로 담을 일정이 없어요.'), findsOneWidget);
+    expect(store.data.pages.single.text, edited.text);
+
+    await tester.tap(find.byTooltip('담은 치과 예약 수정'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('일정 삭제'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('삭제'));
+    await tester.pumpAndSettle();
+    expect(store.data.noteSchedules.every((entry) => entry.deleted), isTrue);
+    expect(
+      store.data.noteSchedules.map((entry) => entry.id),
+      containsAll([original.id, candidates.single.id]),
+    );
+    expect(pendingNoteSchedules(store.data, edited), isEmpty);
+    expect(store.data.pages.single.text, edited.text);
+  });
+
+  testWidgets(
+    'Trashed notes hide linked schedules, restoration returns them, and purging removes them',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final entry = pendingNoteSchedules(library, note).first;
+      final data = library.copy(noteSchedules: [entry]);
+      final store = MemoryStore()..data = data;
+      final controller = LibraryController(store, data);
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: NoteCalendar(
+              controller: controller,
+              initialDate: DateTime(2026, 12, 21),
+              onOpenPage: (_, _) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('치과 예약'), findsOneWidget);
+      expect(await controller.trashPage(note), isTrue);
+      await tester.pumpAndSettle();
+      expect(find.text('치과 예약'), findsNothing);
+      expect(store.data.noteSchedules.single.id, entry.id);
+      expect(
+        await controller.changeTrashedPage(note.id, restore: true),
+        isTrue,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('치과 예약'), findsOneWidget);
+      expect(await controller.trashPage(store.data.pages.single), isTrue);
+      expect(
+        await controller.changeTrashedPage(note.id, restore: false),
+        isTrue,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('치과 예약'), findsNothing);
+      expect(store.data.noteSchedules, isEmpty);
+    },
+  );
+
   testWidgets('A photo-only personal note is shown on its recorded day', (
     tester,
   ) async {
@@ -159,7 +267,7 @@ void main() {
   });
 
   testWidgets(
-    'Wall calendar sheet follows a vertical drag and keeps date records',
+    'Wall calendar sheet follows a horizontal drag and keeps date records',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -184,8 +292,8 @@ void main() {
       final sheet = find.byKey(const ValueKey('calendar-turn-edge'));
       final bottom = tester.getBottomLeft(sheet) + const Offset(140, -18);
       final drag = await tester.startGesture(bottom);
-      await drag.moveBy(const Offset(0, -20));
-      await drag.moveBy(const Offset(0, -110));
+      await drag.moveBy(const Offset(-20, 0));
+      await drag.moveBy(const Offset(-110, 0));
       await tester.pump();
       expect(find.text('2027년'), findsOneWidget);
       expect(find.text('12월 20일 일요일'), findsOneWidget);
@@ -194,12 +302,12 @@ void main() {
       expect(find.text('1월 1일 금요일'), findsOneWidget);
       expect(find.byKey(const ValueKey('calendar-2027-01-31')), findsOneWidget);
 
-      await tester.dragFrom(bottom, const Offset(0, 125));
+      await tester.dragFrom(bottom, const Offset(125, 0));
       await tester.pumpAndSettle();
       expect(find.text('12월 1일 화요일'), findsOneWidget);
       final cancel = await tester.startGesture(bottom);
-      await cancel.moveBy(const Offset(0, -20));
-      await cancel.moveBy(const Offset(0, -100));
+      await cancel.moveBy(const Offset(-20, 0));
+      await cancel.moveBy(const Offset(-100, 0));
       await tester.pump();
       await cancel.cancel();
       await tester.pumpAndSettle();
@@ -220,7 +328,7 @@ void main() {
   );
 
   testWidgets(
-    'Short large-text calendar scrolls and the bottom edge turns with reduced motion',
+    'Short large-text calendar scrolls vertically and turns horizontally with reduced motion',
     (tester) async {
       tester.view.physicalSize = const Size(320, 690);
       tester.view.devicePixelRatio = 1;
@@ -248,18 +356,68 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final edge = find.byKey(const ValueKey('calendar-turn-edge'));
-      await tester.ensureVisible(edge);
+      final scroll = find.descendant(
+        of: find.byKey(const ValueKey('calendar-scroll')),
+        matching: find.byType(Scrollable),
+      );
+      final position = tester.state<ScrollableState>(scroll).position;
+      // A vertical swipe starting directly on the calendar scrolls the list.
+      await tester.dragFrom(const Offset(210, 380), const Offset(0, -150));
+      await tester.pumpAndSettle();
+      expect(position.pixels, greaterThan(0));
+      expect(find.byKey(const ValueKey('calendar-2026-12-31')), findsOneWidget);
+      await tester.dragFrom(const Offset(210, 300), const Offset(-100, 0));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('calendar-2027-01-31')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Vertical scroll from a regular size calendar never changes the month',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final data = library.copy(
+        pages: [
+          note,
+          for (var i = 2; i < 13; i++)
+            WritingPage(
+              id: 'p$i',
+              recordId: 'r',
+              number: i,
+              writtenOn: '2026-12-20',
+              text: '기록 $i',
+            ),
+        ],
+      );
+      final store = MemoryStore()..data = data;
+      final controller = LibraryController(store, data);
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: NoteCalendar(
+              controller: controller,
+              initialDate: DateTime(2026, 12, 20),
+              onOpenPage: (_, _) {},
+            ),
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
       final scroll = find.descendant(
         of: find.byKey(const ValueKey('calendar-scroll')),
         matching: find.byType(Scrollable),
       );
       final position = tester.state<ScrollableState>(scroll).position;
-      expect(position.pixels, greaterThan(0));
-      await tester.drag(edge, const Offset(0, -100));
+      await tester.dragFrom(const Offset(210, 380), const Offset(0, -160));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('calendar-2027-01-31')), findsOneWidget);
+      expect(position.pixels, greaterThan(0));
+      expect(find.byKey(const ValueKey('calendar-2026-12-31')), findsOneWidget);
+      expect(find.byKey(const ValueKey('calendar-2027-01-01')), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
@@ -274,9 +432,11 @@ void main() {
       final store = MemoryStore()..data = library;
       await tester.pumpWidget(WritingHumanApp(store: store));
       await tester.pumpAndSettle();
+      expect(store.data.noteSchedules, isEmpty);
       await tester.tap(find.byKey(const ValueKey('review-note-schedules')));
       await tester.pumpAndSettle();
       expect(find.text('발견한 일정'), findsOneWidget);
+      expect(store.data.noteSchedules, isEmpty);
       await tester.tap(find.text('달력에 담기'));
       await tester.pumpAndSettle();
       expect(store.data.noteSchedules, hasLength(2));
@@ -308,6 +468,15 @@ void main() {
       expect(find.byKey(const ValueKey('page-text')), findsOneWidget);
       expect(store.data.activePageId, 'p');
       expect(store.data.pages.single.text, note.text);
+      expect(find.text('담은 일정 1개'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('review-note-schedules')));
+      await tester.pumpAndSettle();
+      expect(find.text('담은 일정'), findsOneWidget);
+      expect(find.text('치과 진료'), findsOneWidget);
+      expect(find.byTooltip('담은 치과 진료 수정'), findsOneWidget);
+      expect(find.text('달력에 담기'), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('open-note-calendar')));

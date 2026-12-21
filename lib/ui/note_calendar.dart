@@ -30,6 +30,13 @@ String _timeLabel(int? minute) {
 String _scheduleLabel(NoteSchedule entry) =>
     '${entry.weekly ? '매주 ' : ''}${_dayLabel(DateTime.parse(entry.date))}${entry.endDate == null ? '' : ' ~ ${_dayLabel(DateTime.parse(entry.endDate!))}'} · ${_timeLabel(entry.minute)}';
 
+bool _knownSchedule(Library library, NoteSchedule candidate) =>
+    library.noteSchedules.any(
+      (entry) =>
+          entry.id == candidate.id ||
+          (!entry.deleted && entry.sameAppointment(candidate)),
+    );
+
 List<NoteSchedule> pendingNoteSchedules(Library library, WritingPage page) {
   // Transcription and registered-source pages can contain fictional dates.
   final record = library.records
@@ -43,14 +50,13 @@ List<NoteSchedule> pendingNoteSchedules(Library library, WritingPage page) {
       page.passages.isNotEmpty) {
     return const [];
   }
-  final existing = library.noteSchedules.map((entry) => entry.id).toSet();
   final anchor = DateTime.tryParse(page.writtenOn ?? '');
   if (anchor == null) return const [];
   return discoverNoteSchedules(
     page.id,
     page.text,
     anchor,
-  ).where((entry) => !existing.contains(entry.id)).toList();
+  ).where((entry) => !_knownSchedule(library, entry)).toList();
 }
 
 String _sourceLabel(Library library, String pageId) {
@@ -212,13 +218,9 @@ class _NoteCalendarState extends State<NoteCalendar>
             key: const ValueKey('calendar-today'),
           ),
         ),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
+        child: Builder(
+          builder: (context) {
             final metrics = _CalendarMetrics(context);
-            // On short screens (including enlarged text), the dates remain
-            // scrollable. The sheet's lower edge always turns the month.
-            final wholeSheetTurns =
-                constraints.maxHeight >= metrics.height + 100;
             final turns = _turnOffset != 0;
             Widget sheet(DateTime date, {required bool live}) => _CalendarSheet(
               month: date,
@@ -306,21 +308,7 @@ class _NoteCalendarState extends State<NoteCalendar>
               key: const ValueKey('calendar-scroll'),
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
               children: [
-                if (wholeSheetTurns)
-                  _dragRegion(calendar)
-                else
-                  Stack(
-                    children: [
-                      calendar,
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        height: metrics.footerHeight,
-                        child: _dragRegion(const SizedBox.expand()),
-                      ),
-                    ],
-                  ),
+                _dragRegion(calendar),
                 const SizedBox(height: 24),
                 const Divider(color: _calendarRule, height: 1),
                 Padding(
@@ -412,10 +400,10 @@ class _NoteCalendarState extends State<NoteCalendar>
       key: const ValueKey('calendar-turn-edge'),
       behavior: HitTestBehavior.opaque,
       dragStartBehavior: DragStartBehavior.down,
-      onVerticalDragStart: _startDrag,
-      onVerticalDragUpdate: _updateDrag,
-      onVerticalDragEnd: _endDrag,
-      onVerticalDragCancel: () => _finishTurn(commit: false),
+      onHorizontalDragStart: _startDrag,
+      onHorizontalDragUpdate: _updateDrag,
+      onHorizontalDragEnd: _endDrag,
+      onHorizontalDragCancel: () => _finishTurn(commit: false),
       child: child,
     ),
   );
@@ -777,21 +765,26 @@ class _CalendarCell extends StatelessWidget {
   }
 }
 
-/// The top edge stays attached to the calendar binding. The printed front
-/// recedes along the curved fold, revealing the already laid-out next sheet.
+/// The binding stays fixed. The printed front recedes horizontally along
+/// the curved fold, revealing the already laid-out next sheet.
 class _CalendarLeafClipper extends CustomClipper<Path> {
   const _CalendarLeafClipper(this.progress);
   final double progress;
 
   @override
   Path getClip(Size size) {
-    final y = size.height * (1 - progress);
-    final bend = size.height * .075 * math.sin(math.pi * progress);
+    final x = size.width * (1 - progress);
+    final bend = size.width * .075 * math.sin(math.pi * progress);
     return Path()
       ..moveTo(0, 0)
-      ..lineTo(size.width, 0)
-      ..lineTo(size.width, y - bend)
-      ..quadraticBezierTo(size.width * .55, y + bend, 0, y + bend * .45)
+      ..lineTo(x - bend, 0)
+      ..quadraticBezierTo(
+        x + bend,
+        size.height * .55,
+        x + bend * .45,
+        size.height,
+      )
+      ..lineTo(0, size.height)
       ..close();
   }
 
@@ -806,22 +799,27 @@ class _CalendarFoldPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final y = size.height * (1 - progress);
-    final bend = size.height * .075 * math.sin(math.pi * progress);
+    final x = size.width * (1 - progress);
+    final bend = size.width * .075 * math.sin(math.pi * progress);
     final fold = Path()
-      ..moveTo(0, y + bend * .45)
-      ..quadraticBezierTo(size.width * .55, y + bend, size.width, y - bend)
-      ..quadraticBezierTo(size.width * .65, y + bend * 3, 0, y + bend * .45)
+      ..moveTo(x - bend, 0)
+      ..quadraticBezierTo(
+        x + bend,
+        size.height * .55,
+        x + bend * .45,
+        size.height,
+      )
+      ..quadraticBezierTo(x + bend * 3, size.height * .65, x - bend, 0)
       ..close();
     canvas.drawShadow(fold, const Color(0x6b51453e), 9, true);
     canvas.drawPath(
       fold,
       Paint()
         ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
           colors: [Color(0xffd6c9b7), Color(0xfff4efe5), Color(0xfffffcf6)],
-        ).createShader(Rect.fromLTRB(0, y - bend, size.width, y + bend * 3)),
+        ).createShader(Rect.fromLTRB(x - bend, 0, x + bend * 3, size.height)),
     );
   }
 
@@ -860,9 +858,11 @@ class NoteScheduleReview extends StatefulWidget {
   const NoteScheduleReview({
     super.key,
     required this.controller,
+    required this.pageId,
     required this.entries,
   });
   final LibraryController controller;
+  final String pageId;
   final List<NoteSchedule> entries;
   @override
   State<NoteScheduleReview> createState() => _NoteScheduleReviewState();
@@ -870,9 +870,33 @@ class NoteScheduleReview extends StatefulWidget {
 
 class _NoteScheduleReviewState extends State<NoteScheduleReview> {
   late final entries = [...widget.entries];
-  late final selected = entries.map((e) => e.id).toSet();
+  late final selected = entries
+      .where(
+        (candidate) => !_savedAppointments.any(
+          (entry) =>
+              entry.pageId == candidate.pageId &&
+              entry.title == candidate.title,
+        ),
+      )
+      .map((e) => e.id)
+      .toSet();
   bool saving = false;
   String? error;
+
+  List<NoteSchedule> get _savedAppointments {
+    return widget.controller.library.noteSchedules
+        .where((entry) => !entry.deleted && entry.pageId == widget.pageId)
+        .toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+  }
+
+  void _removeKnownCandidates() {
+    entries.removeWhere(
+      (entry) => _knownSchedule(widget.controller.library, entry),
+    );
+    selected.retainAll(entries.map((entry) => entry.id).toSet());
+  }
+
   Future<void> _edit(int index) async {
     final updated = await Navigator.of(context).push(
       paperPanelRoute<NoteSchedule>(
@@ -882,14 +906,29 @@ class _NoteScheduleReviewState extends State<NoteScheduleReview> {
     if (updated != null && mounted) setState(() => entries[index] = updated);
   }
 
+  Future<void> _editSaved(NoteSchedule entry) async {
+    await Navigator.of(context).push(
+      paperPanelRoute<void>(
+        (_) => _ScheduleEditor(
+          entry: entry,
+          onSave: (updated) => widget.controller.saveNoteSchedules([updated]),
+          allowDelete: true,
+        ),
+      ),
+    );
+    if (mounted) setState(_removeKnownCandidates);
+  }
+
   Future<void> _save() async {
     setState(() {
-      saving = true;
+      _removeKnownCandidates();
       error = null;
     });
     final chosen = entries
         .where((entry) => selected.contains(entry.id))
         .toList();
+    if (chosen.isEmpty) return;
+    setState(() => saving = true);
     final success = await widget.controller.saveNoteSchedules(chosen);
     if (!mounted) return;
     setState(() {
@@ -900,88 +939,144 @@ class _NoteScheduleReviewState extends State<NoteScheduleReview> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !saving,
-    child: PaperPanel(
-      header: PaperPanelHeader('발견한 일정', canClose: !saving),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView(
-                children: [
-                  for (final (index, entry) in entries.indexed) ...[
-                    Row(
-                      children: [
-                        Checkbox(
-                          value: selected.contains(entry.id),
-                          onChanged: saving
-                              ? null
-                              : (value) => setState(() {
-                                  if (value == true) {
-                                    selected.add(entry.id);
-                                  } else {
-                                    selected.remove(entry.id);
-                                  }
-                                }),
-                        ),
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  entry.title,
-                                  style: const TextStyle(fontSize: 19),
-                                ),
-                                Text(
-                                  _scheduleLabel(entry),
-                                  style: const TextStyle(color: muted),
-                                ),
-                                Text(
-                                  _sourceLabel(
-                                    widget.controller.library,
-                                    entry.pageId,
-                                  ),
-                                  style: const TextStyle(
-                                    color: muted,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            ),
+  Widget build(BuildContext context) {
+    final saved = _savedAppointments;
+    return PopScope(
+      canPop: !saving,
+      child: PaperPanel(
+        header: PaperPanelHeader(
+          widget.entries.isEmpty ? '담은 일정' : '발견한 일정',
+          canClose: !saving,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  children: [
+                    if (saved.isNotEmpty) ...[
+                      if (widget.entries.isNotEmpty)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 12, bottom: 6),
+                          child: Text(
+                            '이미 담은 일정',
+                            style: TextStyle(color: brandInk, fontSize: 19),
                           ),
                         ),
-                        IconButton(
-                          tooltip: '${entry.title} 수정',
-                          onPressed: saving ? null : () => _edit(index),
-                          icon: const Icon(CupertinoIcons.pencil),
+                      const Text(
+                        '글을 고쳐도 담은 일정은 그대로 남아요.',
+                        style: TextStyle(color: muted),
+                      ),
+                      for (final entry in saved) ...[
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(entry.title),
+                          subtitle: Text(
+                            _scheduleLabel(entry),
+                            style: const TextStyle(color: muted),
+                          ),
+                          trailing: IconButton(
+                            tooltip: '담은 ${entry.title} 수정',
+                            onPressed: saving ? null : () => _editSaved(entry),
+                            icon: const Icon(CupertinoIcons.pencil),
+                          ),
                         ),
+                        const Divider(height: 1, color: line),
                       ],
-                    ),
-                    const Divider(height: 1, color: line),
+                      if (entries.isNotEmpty)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 20, bottom: 6),
+                          child: Text(
+                            '새로 발견한 일정',
+                            style: TextStyle(color: brandInk, fontSize: 19),
+                          ),
+                        ),
+                    ],
+                    if (entries.isEmpty &&
+                        (widget.entries.isNotEmpty || saved.isEmpty))
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        child: Text(
+                          widget.entries.isEmpty
+                              ? '담은 일정이 없어요.'
+                              : '새로 담을 일정이 없어요.',
+                          style: const TextStyle(color: muted),
+                        ),
+                      ),
+                    for (final (index, entry) in entries.indexed) ...[
+                      Row(
+                        children: [
+                          Checkbox(
+                            value: selected.contains(entry.id),
+                            onChanged: saving
+                                ? null
+                                : (value) => setState(() {
+                                    if (value == true) {
+                                      selected.add(entry.id);
+                                    } else {
+                                      selected.remove(entry.id);
+                                    }
+                                  }),
+                          ),
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    entry.title,
+                                    style: const TextStyle(fontSize: 19),
+                                  ),
+                                  Text(
+                                    _scheduleLabel(entry),
+                                    style: const TextStyle(color: muted),
+                                  ),
+                                  Text(
+                                    _sourceLabel(
+                                      widget.controller.library,
+                                      entry.pageId,
+                                    ),
+                                    style: const TextStyle(
+                                      color: muted,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: '${entry.title} 수정',
+                            onPressed: saving ? null : () => _edit(index),
+                            icon: const Icon(CupertinoIcons.pencil),
+                          ),
+                        ],
+                      ),
+                      const Divider(height: 1, color: line),
+                    ],
                   ],
-                ],
-              ),
-            ),
-            if (error != null)
-              Text(error!, style: const TextStyle(color: _sundayInk)),
-            PaperActionFooter(
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: saving || selected.isEmpty ? null : _save,
-                  child: Text(saving ? '담는 중' : '달력에 담기'),
                 ),
               ),
-            ),
-          ],
+              if (error != null)
+                Text(error!, style: const TextStyle(color: _sundayInk)),
+              if (entries.isNotEmpty)
+                PaperActionFooter(
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: saving || selected.isEmpty ? null : _save,
+                      child: Text(saving ? '담는 중' : '달력에 담기'),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _ScheduleEditor extends StatefulWidget {

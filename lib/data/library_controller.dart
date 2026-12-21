@@ -1252,7 +1252,14 @@ class LibraryController extends ChangeNotifier {
     };
     for (final entry in entries) {
       final previous = updated[entry.id];
-      updated[entry.id] = entry.edited(
+      if (previous == null &&
+          !entry.deleted &&
+          updated.values.any(
+            (saved) => !saved.deleted && saved.sameAppointment(entry),
+          )) {
+        continue;
+      }
+      final saved = entry.edited(
         title: entry.title,
         date: entry.date,
         minute: entry.minute,
@@ -1263,6 +1270,32 @@ class LibraryController extends ChangeNotifier {
             ? previous.modifiedAt + 1
             : now,
       );
+      updated[entry.id] = saved;
+      if (entry.deleted && previous != null && !previous.deleted) {
+        // A confirmed appointment may have been edited to match a newer
+        // sentence on the same page. Remember that candidate's dismissal too.
+        final page = library.pages.firstWhere((p) => p.id == entry.pageId);
+        final anchor = DateTime.tryParse(page.writtenOn ?? '');
+        if (anchor != null) {
+          for (final candidate in discoverNoteSchedules(
+            page.id,
+            page.text,
+            anchor,
+          )) {
+            if (previous.sameAppointment(candidate) &&
+                !updated.containsKey(candidate.id)) {
+              updated[candidate.id] = NoteSchedule(
+                id: candidate.id,
+                pageId: candidate.pageId,
+                title: '',
+                date: '',
+                deleted: true,
+                modifiedAt: saved.modifiedAt,
+              );
+            }
+          }
+        }
+      }
     }
     return _saveBeforePublishing(
       library.copy(noteSchedules: updated.values.toList()),

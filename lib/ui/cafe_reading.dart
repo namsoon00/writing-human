@@ -534,8 +534,9 @@ class _CafeOriginalBodyState extends State<_CafeOriginalBody> {
         TextPosition(offset: offset),
         Rect.zero,
       );
-      final delta =
-          text.localToGlobal(caret).dy - viewport.localToGlobal(Offset.zero).dy;
+      // Scroll offsets are in viewport coordinates, including during the
+      // scaled entrance animation.
+      final delta = viewport.globalToLocal(text.localToGlobal(caret)).dy;
       _scroll.jumpTo(
         (scroll.pixels + delta).clamp(
           scroll.minScrollExtent,

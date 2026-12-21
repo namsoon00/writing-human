@@ -93,6 +93,25 @@ final sourceCitation = find.byKey(const ValueKey('original-citation'));
 final place = find.byKey(const ValueKey('writing-originals'));
 final reading = find.byType(SourceReading);
 final readingText = find.byKey(const ValueKey('source-reading-text'));
+
+void expectReadingDisplay(Text rendered, String original) {
+  final display = rendered.data ?? rendered.textSpan!.toPlainText();
+  expect(rendered.semanticsLabel ?? display, original);
+  expect(display.length, original.length);
+  for (var i = 0; i < original.length; i++) {
+    expect(display[i], original[i] == ' ' ? anyOf(' ', '\n') : original[i]);
+  }
+}
+
+void expectFeaturedPoem(WidgetTester tester) {
+  final quote = tester.widget<Text>(
+    find.byKey(const ValueKey('catalog-reading-quote')),
+  );
+  final source = quote.semanticsLabel ?? quote.data!;
+  expect(source, contains('죽어도 아니 눈물 흘리오리다.'));
+  expectReadingDisplay(quote, source);
+}
+
 final transcriptionReference = find.byKey(
   const ValueKey('transcription-reference'),
 );
@@ -1283,7 +1302,7 @@ void main() {
       final cover = find.byKey(const ValueKey('intake-shelf-wikisource-1508'));
       await tester.tap(cover);
       await settleSourceSheets(tester);
-      expect(find.textContaining('죽어도 아니 눈물 흘리오리다.'), findsOneWidget);
+      expectFeaturedPoem(tester);
       await tester.tap(find.byTooltip('책장에서 빼기'));
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();
@@ -1313,7 +1332,7 @@ void main() {
     await tester.pumpAndSettle();
     final preview = find.byKey(const ValueKey('intake-work-reading'));
     expect(preview, findsOneWidget);
-    expect(find.textContaining('죽어도 아니 눈물 흘리오리다.'), findsOneWidget);
+    expectFeaturedPoem(tester);
     expect(store.writes, writes);
 
     await tester.binding.handlePopRoute();
@@ -3107,7 +3126,7 @@ void main() {
     await tester.tap(find.text('12쪽'));
     await tester.pumpAndSettle();
     expect(find.text('12쪽'), findsOneWidget);
-    expect(tester.widget<Text>(readingText).textSpan!.toPlainText(), first);
+    expectReadingDisplay(tester.widget<Text>(readingText), first);
     expect(
       tester.getRect(reading),
       Offset.zero & (tester.view.physicalSize / tester.view.devicePixelRatio),
@@ -4605,7 +4624,7 @@ void main() {
         .widget<SingleChildScrollView>(scrollView)
         .controller!;
     expect(sourceScroll.offset, greaterThan(0));
-    expect(tester.widget<Text>(readingText).textSpan!.toPlainText(), source);
+    expectReadingDisplay(tester.widget<Text>(readingText), source);
     await tester.tap(closeIn(reading));
     await tester.pumpAndSettle();
     await tester.tap(closeIn(reading));

@@ -7,6 +7,7 @@ import 'package:writing_human/source/novel_passages.dart';
 import 'package:writing_human/source/original_scene.dart';
 import 'package:writing_human/source/representative_shelf.dart';
 import 'package:writing_human/source/restored_catalog.dart';
+import 'package:writing_human/source/shelf_source_catalog.dart';
 import 'package:writing_human/source/wikisource_preview.dart';
 import 'package:writing_human/source/work_illustrations.dart';
 import 'package:writing_human/ui/original_photo.dart';
@@ -22,7 +23,6 @@ import 'widget_test.dart' show MemoryStore;
 void main() {
   test('Representative works have distinct bundled illustrations', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    const textOnlyPoems = {-1, -2, -3, -4, 1970};
     expect(
       representativeKoreanWorks.where((work) => !work.prose),
       hasLength(19),
@@ -36,18 +36,64 @@ void main() {
       hasLength(39),
     );
     final illustrations = [
-      for (final work in representativeKoreanWorks)
-        if (!textOnlyPoems.contains(work.pageId))
-          reviewedWorkIllustration(work),
+      for (final work in koreanCatalogWorks) reviewedWorkIllustration(work),
       for (final work in representativeWorldWorks)
         passageIllustration(work.passage.text, work.passageCitation),
     ];
-    expect(illustrations.toSet(), hasLength(63));
+    expect(illustrations.toSet(), hasLength(135));
     for (final asset in illustrations) {
       expect(asset, isNotNull);
       expect((await rootBundle.load(asset!)).lengthInBytes, greaterThan(0));
     }
   });
+
+  test(
+    'Previously text-only poems show their art in shelves and reading',
+    () async {
+      for (final id in [-1, -2, -3, -4, 1970]) {
+        final work = WikisourceWork.reviewed[id]!;
+        final art = reviewedWorkIllustration(work)!;
+        final key = koreanShelfSourceKey(id);
+        expect(sourceBookArtwork(key, cover: true), art);
+        final chapter = (await shelfSourceEditions(key)!.initial.load()).single;
+        expect(chapter.illustrations, {chapter.paragraphs.length - 1: art});
+        final body = chapter.paragraphs.join('\n\n');
+        expect(passageIllustration(body, work.citation), art);
+        expect(passageIllustration('$body 다른 글', work.citation), isNull);
+      }
+    },
+  );
+
+  test(
+    'Every available world edition includes a bundled illustration',
+    () async {
+      for (final work in representativeWorldWorks) {
+        final editions = shelfSourceEditions(work.key);
+        if (editions == null) {
+          expect(work.readingNote, isTrue, reason: work.title);
+          continue;
+        }
+        for (final edition in [editions.initial, ?editions.alternate]) {
+          final chapters = await edition.load();
+          final artwork = chapters
+              .expand((chapter) => chapter.illustrations.values)
+              .toSet();
+          expect(
+            artwork,
+            isNotEmpty,
+            reason: '${work.title} ${edition.editionLabel}',
+          );
+          for (final asset in artwork) {
+            expect(
+              (await rootBundle.load(asset)).lengthInBytes,
+              greaterThan(0),
+              reason: asset,
+            );
+          }
+        }
+      }
+    },
+  );
 
   test('New world editions restore their scene and art with exact credits', () {
     final editions = representativeWorldWorks

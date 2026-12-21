@@ -2,7 +2,12 @@ part of 'work_illustrations.dart';
 
 // Artwork is keyed by the stable work ID, since several local editions have
 // revision ID zero. Each illustration belongs to one complete poem.
-const _expandedPoemArt = <int, String>{
+const _bundledPoemArt = <int, String>{
+  -1: 'assets/images/catalog-poem-local-1.webp', // 김영랑 · 돌담에 속삭이는 햇발
+  -2: 'assets/images/catalog-poem-local-2.webp', // 김명순 · 유언
+  -3: 'assets/images/catalog-poem-local-3.webp', // 나혜석 · 인형의 가
+  -4: 'assets/images/catalog-poem-local-4.webp', // 정지용 · 향수
+  1970: 'assets/images/catalog-poem-1970.webp', // 김소월 · 가는 길
   34425: 'assets/images/catalog-poem-34425.webp', // 김영랑 · 끝없는 강물이 흐르네
   2925: 'assets/images/catalog-poem-2925.webp', // 김영랑 · 내 마음을 아실 이
   2927: 'assets/images/catalog-poem-2927.webp', // 김영랑 · 오-매 단풍 들것네

@@ -110,9 +110,24 @@ List<SourceRecommendation> _alternateAuthors(List<SourceRecommendation> works) {
 
 final _recommendationGroups = [
   _alternateAuthors([
-    for (final work in representativeKoreanWorks)
-      if (!work.prose && reviewedWorkIllustration(work) != null)
-        SourceRecommendation.korean(work),
+    // Keep the weekly rotation independent of additions to the artwork index.
+    for (final id in const [
+      1515,
+      1866,
+      1861,
+      1508,
+      1879,
+      1521,
+      1513,
+      3646,
+      1526,
+      1517,
+      3669,
+      2921,
+      3044,
+      2910,
+    ])
+      SourceRecommendation.korean(WikisourceWork.reviewed[id]!),
   ]),
   _alternateAuthors([
     for (final work in representativeKoreanWorks)

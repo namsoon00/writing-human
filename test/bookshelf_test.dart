@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/data/library_controller.dart';
 import 'package:writing_human/data/model.dart';
+import 'package:writing_human/data/shelf_placements.dart';
 import 'package:writing_human/main.dart';
 import 'package:writing_human/source/catalog_full_work.dart';
 import 'package:writing_human/source/catalog_bookmark.dart';
@@ -237,6 +238,67 @@ void main() {
     expect(store.data.activePage!.text, '쓰던 글');
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'Android book selection preserves automatic shelf positions',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final initial = Library(
+        books: [for (var i = 0; i < 7; i++) Book(id: 'b$i', title: '책 $i')],
+        records: [
+          for (var i = 0; i < 7; i++)
+            WritingRecord(id: 'r$i', bookId: 'b$i', title: '글 $i'),
+        ],
+        pages: [
+          for (var i = 0; i < 7; i++)
+            WritingPage(id: 'p$i', recordId: 'r$i', number: 1),
+        ],
+        activePageId: 'p2',
+      );
+      final store = MemoryStore()..data = initial;
+      final controller = LibraryController(store, initial);
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ListenableBuilder(
+              listenable: controller,
+              builder: (context, child) => Bookshelf(
+                controller: controller,
+                query: '',
+                animateOpening: false,
+                dailySlip: const SizedBox(height: 120, child: Text('오늘의 필사')),
+                onOpen: (book) => controller.openBook(book.id),
+              ),
+            ),
+          ),
+        ),
+      );
+      final before = resolveShelfPlacements(initial);
+      final bounds = {
+        for (final id in ['b0', 'b1', 'b2', 'b3'])
+          id: tester.getRect(cover(id)),
+      };
+      await tester.tap(cover('b0'));
+      await tester.pumpAndSettle();
+      expect(controller.library.activePageId, 'p0');
+      expect(resolveShelfPlacements(controller.library), before);
+      for (final entry in bounds.entries) {
+        expect(tester.getRect(cover(entry.key)), entry.value);
+      }
+      expect(resolveShelfPlacements(store.data), before);
+      await tester.tap(cover('b3'));
+      await tester.pumpAndSettle();
+      expect(controller.library.activePageId, 'p3');
+      expect(resolveShelfPlacements(store.data), before);
+      final restored = Library.decode(store.data.encode());
+      expect(resolveShelfPlacements(restored), before);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.android}),
+  );
 
   testWidgets('A full shelf keeps a working book beside the daily slip', (
     tester,

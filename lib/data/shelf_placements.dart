@@ -39,8 +39,9 @@ Map<String, ShelfPlacement> _resolvePlacements(
     if (useSourcePlacements)
       for (final book in sources) book.id: ?book.placement,
   };
-  final recent = library.activeBook ?? books.lastOrNull;
-  if (recent != null && books.every((book) => book.shelfPlacement == null)) {
+  final automatic = books.every((book) => book.shelfPlacement == null);
+  final recent = automatic ? library.activeBook ?? books.lastOrNull : null;
+  if (recent != null && books.any((book) => book.id == recent.id)) {
     placements[recent.id] = (row: 0, order: 0, display: ShelfDisplay.cover);
   }
   var row = placements.values.fold(1, (last, item) => math.max(last, item.row));

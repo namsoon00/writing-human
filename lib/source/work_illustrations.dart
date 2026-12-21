@@ -26,7 +26,7 @@ const _dailyCitation = '쓰는 인간 · 오늘의 문장';
 
 // A catalog card represents a whole work, rather than every excerpt from it.
 String? reviewedWorkIllustration(WikisourceWork work) =>
-    _expandedPoemArt[work.pageId] ??
+    _bundledPoemArt[work.pageId] ??
     _catalogWorkArt[work.revisionId] ??
     switch (work.pageId) {
       featuredSourcePageId => _azalea,
@@ -75,19 +75,21 @@ String? originalIllustration(RegisteredOriginal original) =>
         original.citation,
       );
 
-final _expandedPoemsByCitation = {
-  for (final work in WikisourceWork.expandedPoems.values) work.citation: work,
+final _illustratedBundledPoemsByCitation = {
+  for (final work in koreanCatalogWorks)
+    if (work.bundledStanzas != null && _bundledPoemArt.containsKey(work.pageId))
+      work.citation: work,
 };
 
-String? _expandedPoemIllustration(String text, String citation) {
-  final work = _expandedPoemsByCitation[citation];
+String? _bundledPoemIllustration(String text, String citation) {
+  final work = _illustratedBundledPoemsByCitation[citation];
   if (work == null) return null;
   final original = work.bundledStanzas!.join('\n\n');
   if (text.replaceAll(_catalogSpacing, '') !=
       original.replaceAll(_catalogSpacing, '')) {
     return null;
   }
-  return _expandedPoemArt[work.pageId];
+  return _bundledPoemArt[work.pageId];
 }
 
 /// Only attach art when the excerpt identifies the illustrated scene.
@@ -99,7 +101,7 @@ String? passageIllustration(String text, String citation) {
       case final artwork?) {
     return artwork;
   }
-  if (_expandedPoemIllustration(text, citation) case final artwork?) {
+  if (_bundledPoemIllustration(text, citation) case final artwork?) {
     return artwork;
   }
   if (_editionArtwork(text, citation) case final artwork?) return artwork;

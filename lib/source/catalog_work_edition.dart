@@ -320,6 +320,25 @@ const _catScenes = [
 
 // The chapter and paragraph coordinates refer to the bundled editions above.
 const _worldScenes = {
+  'ko-don-quixote': [(11, 4, 'world-shelf-don-quixote')],
+  'ko-zhuangzi': [(1, 87, 'world-shelf-zhuangzi')],
+  'ko-odyssey': [(12, 15, 'world-shelf-odyssey')],
+  'ko-nanjung-ilgi': [(2, 122, 'world-shelf-nanjung-ilgi')],
+  'ko-daodejing': [(63, 1, 'restored-daodejing')],
+  'original-daodejing': [(63, 4, 'restored-daodejing')],
+  'ko-analects': [(1, 10, 'restored-analects')],
+  'original-analects': [(1, 10, 'restored-analects')],
+  'ko-dhammapada': [(3, 11, 'restored-dhammapada')],
+  'original-dhammapada': [(3, 11, 'restored-dhammapada')],
+  'ko-meditations': [(3, 2, 'restored-meditations')],
+  'original-meditations': [(3, 2, 'restored-meditations')],
+  'ko-aesops-fables': [(0, 0, 'restored-aesops-fables')],
+  'original-aesops-fables': [(0, 0, 'restored-aesops-fables')],
+  'ko-frankenstein': [(3, 4, 'restored-frankenstein')],
+  'original-frankenstein': [(7, 4, 'restored-frankenstein')],
+  'ko-bible': [(500, 1, 'restored-bible')],
+  'ko-heosaeng': [(0, 3, 'restored-heosaeng')],
+  'original-heosaeng': [(0, 3, 'restored-heosaeng')],
   'ko-i-am-a-cat': _catScenes,
   'original-i-am-a-cat': _catScenes,
   '23000': [

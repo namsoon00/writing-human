@@ -120,6 +120,7 @@ class LibraryController extends ChangeNotifier {
     bool fromSync = false,
     bool positionChanged = false,
   }) {
+    next = _preserveShelfBeforeBookChange(next);
     if (!fromSync) {
       localGeneration++;
     }
@@ -802,6 +803,35 @@ class LibraryController extends ChangeNotifier {
     return book.writingTools
         .applyTo(library.style)
         .copy(paperIndex: book.paperIndex, bookDetails: detailsFor(book));
+  }
+
+  // Automatic placements used to follow the active writing book. Store the
+  // arrangement the reader already sees before changing the active book.
+  Library _preserveShelfBeforeBookChange(Library next) {
+    if (next.activeRecord?.bookId == library.activeRecord?.bookId ||
+        library.visibleBooks.every((book) => book.shelfPlacement != null)) {
+      return next;
+    }
+    final placements = resolveShelfPlacements(library);
+    return next.copy(
+      books: [
+        for (final book in next.books)
+          if (book.shelfPlacement == null && placements.containsKey(book.id))
+            book.copy(shelfPlacement: placements[book.id])
+          else
+            book,
+      ],
+      sourceBooks: [
+        for (final book in next.sourceBooks)
+          if (book.placement == null && placements.containsKey(book.id))
+            book.copy(
+              placement: placements[book.id],
+              usesLegacyShelfOrder: false,
+            )
+          else
+            book,
+      ],
+    );
   }
 
   Library _withShelfPlacements(
@@ -1820,6 +1850,7 @@ class LibraryController extends ChangeNotifier {
     required String? error,
     bool activeChanged = false,
   }) async {
+    next = _preserveShelfBeforeBookChange(next);
     final revision = ++_revision;
     var committed = false;
     saving = true;

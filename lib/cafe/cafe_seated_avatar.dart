@@ -9,8 +9,14 @@ import 'cafe_world.dart';
 /// A skinned seated Meshy avatar. Its roots are the chair and prop contacts,
 /// independent of the observer's camera and the saved room layout.
 class CafeSeatedAvatar {
-  CafeSeatedAvatar(this.mesh, this.actor, this.contact, {this.compact = false});
-  final bool compact;
+  CafeSeatedAvatar(
+    this.mesh,
+    this.actor,
+    this.contact, {
+    this.compact = false,
+    this.portrait = false,
+  });
+  final bool compact, portrait;
   final CafeAvatarMesh mesh;
   final CafeCamera actor;
   final CafeDeskContact contact;
@@ -109,7 +115,9 @@ class CafeSeatedAvatar {
       final wrist = mesh.bone('${side}Hand');
       final finger = mesh.bone('${side}HandMiddle1');
       final start = body.point(shoulder);
-      final relaxed = CafePoint(sign * .158, .785, -.315);
+      final relaxed = portrait
+          ? CafePoint(sign * .155, .53, -.10)
+          : CafePoint(sign * .158, .785, -.315);
       final grip = targets[side];
       final handTarget = CafePoint.lerp(
         relaxed,
@@ -118,7 +126,10 @@ class CafeSeatedAvatar {
       );
       // Aim the palm along the approach, then solve the two arm bones to the wrist.
       final direction = grip == null
-          ? const CafePoint(0, -.06, -1).normalized
+          ? (portrait
+                    ? const CafePoint(0, -.9, -.10)
+                    : const CafePoint(0, -.06, -1))
+                .normalized
           : (handTarget - start + const CafePoint(0, .08, 0)).normalized;
       final desiredWrist = handTarget - direction * .067;
       final upper = (elbow - shoulder).length, lower = (wrist - elbow).length;
@@ -210,7 +221,7 @@ class CafeSeatedAvatar {
           [for (var k = i; k < i + 3; k++) points[indices[k]]],
           const Color(0xffffffff),
           objectId: CafeAvatar.id,
-          part: 'avatar.meshy',
+          part: 'avatar.meshy.${mesh.name}',
           modelMaterial: true,
           textureCoordinates: [
             for (var k = i; k < i + 3; k++) mesh.uv[indices[k]],

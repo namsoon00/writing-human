@@ -48,6 +48,7 @@ class _CafeCharacterPickerState extends State<CafeCharacterPicker> {
               widget.models.avatars[character.index],
               const CafeCamera(position: CafePoint(0, 1.18, 0)),
               const CafeDeskContact(),
+              portrait: true,
             ).faces
           : CafeAvatar(
               character: character,

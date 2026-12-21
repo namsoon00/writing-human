@@ -375,7 +375,7 @@ class CafeViewController extends ChangeNotifier {
         delta.y,
         math.sqrt(delta.x * delta.x + delta.z * delta.z),
       ),
-      lens: .80,
+      lens: preparingDeskTea ? 1.27 : .80,
     );
   }
 

@@ -47,6 +47,23 @@ void main() {
           );
           expect(view.seatedAvatarFaces, same(idle));
           expect(view.viewCamera, same(view.viewCamera));
+          // Character selection doesn't rebuild the static world or its GPU
+          // geometry. Each generated face must still select its own texture.
+          final other = character == CafeCharacter.man
+              ? CafeCharacter.woman
+              : CafeCharacter.man;
+          final initialWorld = view.world;
+          final geometry = CafeGpuGeometry(
+            CafeRenderer(world: initialWorld, camera: view.viewCamera),
+          );
+          view.chooseCharacter(other);
+          expect(view.world, same(initialWorld));
+          expect(
+            geometry.texture(view.seatedAvatarFaces.first),
+            same(models.avatars[other.index].texture),
+          );
+          view.chooseCharacter(character);
+
           const size = Size(390, 844);
           Future<void> capture(String name) async {
             const folder = String.fromEnvironment('CAFE_CAPTURE');

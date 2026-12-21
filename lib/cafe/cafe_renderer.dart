@@ -557,8 +557,13 @@ class CafeRenderer extends CustomPainter {
 
   ui.Image? _texture(CafeFace face) {
     if (face.modelMaterial) {
-      if (face.part == 'avatar.meshy' && world.models.avatars.isNotEmpty) {
-        return world.models.avatars[world.space.character.index].texture;
+      // Appearance can change without rebuilding the static room. The face
+      // carries the mesh's own material identity, independent of room state.
+      if (face.part?.startsWith('avatar.meshy.') == true) {
+        final name = face.part!.substring('avatar.meshy.'.length);
+        for (final mesh in world.models.avatars) {
+          if (mesh.name == name) return mesh.texture;
+        }
       }
       return world.models.texture;
     }

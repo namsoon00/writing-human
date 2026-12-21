@@ -9,6 +9,7 @@ import 'cafe_camera.dart';
 /// Meshy's bind mesh, joint positions and four skin weights per vertex.
 final class CafeAvatarMesh {
   CafeAvatarMesh._(
+    this.name,
     this.positions,
     this.normals,
     this.uv,
@@ -20,6 +21,7 @@ final class CafeAvatarMesh {
     this.bones,
     this.texture,
   );
+  final String name;
   final List<CafePoint> positions, normals, bones;
   final List<Offset> uv;
   final Float32List weights;
@@ -98,6 +100,7 @@ final class CafeAvatarMesh {
     try {
       final image = (await codec.getNextFrame()).image;
       return CafeAvatarMesh._(
+        name,
         positions,
         normals,
         uv,

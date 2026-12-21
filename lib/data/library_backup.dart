@@ -3,18 +3,38 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:uuid/uuid.dart';
 
+import '../cafe/cafe_checkpoint.dart';
+import '../cafe/cafe_space.dart';
+import '../source/catalog_bookmark.dart';
 import 'model.dart';
 import 'original_removals.dart';
 import 'original_photo_store.dart';
 
-const maxBackupBytes = 32 * 1024 * 1024;
+const maxBackupMegabytes = 128;
+const maxBackupBytes = maxBackupMegabytes * 1024 * 1024;
+
+typedef BackupRestoreIds = ({
+  Map<String, String> books,
+  Map<String, String> pages,
+});
 
 class LibraryBackup {
-  const LibraryBackup(this.library, this.createdAt, {this.photos = const {}});
+  const LibraryBackup(
+    this.library,
+    this.createdAt, {
+    this.photos = const {},
+    this.bookmarks,
+    this.cafeSpace,
+    this.cafeCheckpoint,
+  });
 
   final Library library;
   final DateTime createdAt;
   final Map<String, String> photos;
+  final Map<String, String>? bookmarks;
+  final CafeSpace? cafeSpace;
+  final CafeCheckpoint? cafeCheckpoint;
+  bool get hasAppState => bookmarks != null || cafeSpace != null;
 
   Set<String> get omittedPhotoIds =>
       photoIds(library).difference(photos.keys.toSet());
@@ -44,21 +64,39 @@ class LibraryBackup {
 
   static Future<LibraryBackup> collect(
     Library library,
-    DateTime createdAt,
-  ) async {
+    DateTime createdAt, {
+    CatalogBookmarkStore? bookmarkStore,
+    CafeSpaceStore? cafeStore,
+  }) async {
     final photos = <String, String>{};
     var encodedBytes = 0;
     for (final id in photoIds(library)) {
       final bytes = await const OriginalPhotoStore().load(id);
-      if (bytes == null) continue;
+      if (bytes == null ||
+          bytes.isEmpty ||
+          bytes.length > originalPhotoLimit ||
+          sha256.convert(bytes).toString() != id) {
+        continue;
+      }
       final encoded = base64Encode(bytes);
       encodedBytes += encoded.length;
       if (encodedBytes > maxBackupBytes) {
-        throw const FormatException('사진을 포함한 백업 파일이 32MB를 넘습니다.');
+        throw const FormatException(
+          '사진을 포함한 백업 파일이 ${maxBackupMegabytes}MB를 넘었어요.',
+        );
       }
       photos[id] = encoded;
     }
-    return LibraryBackup(library, createdAt, photos: photos);
+    return LibraryBackup(
+      library,
+      createdAt,
+      photos: photos,
+      bookmarks: await bookmarkStore?.snapshot(),
+      cafeSpace: await cafeStore?.load(),
+      cafeCheckpoint: cafeStore is CafeCheckpointStore
+          ? await (cafeStore as CafeCheckpointStore).loadCheckpoint()
+          : null,
+    );
   }
 
   Future<void> restorePhotos() async {
@@ -67,18 +105,80 @@ class LibraryBackup {
     }
   }
 
+  /// Restore the portable settings after the library has been committed. Keep
+  /// an existing room/visit and existing reading positions on the destination.
+  /// The imported room is reconnected to IDs chosen by the library merge.
+  Future<bool> restoreAppState({
+    required CatalogBookmarkStore bookmarkStore,
+    required CafeSpaceStore cafeStore,
+    required BackupRestoreIds ids,
+  }) async {
+    if (bookmarks case final snapshot?) {
+      await bookmarkStore.restoreSnapshot(snapshot);
+    }
+    final savedRoom = cafeSpace;
+    if (savedRoom == null) return true;
+    final restoredRoom = savedRoom.selectedBookId == null
+        ? savedRoom
+        : savedRoom.withNotebook(ids.books[savedRoom.selectedBookId]);
+    final visitStore = cafeStore is CafeCheckpointStore
+        ? cafeStore as CafeCheckpointStore
+        : null;
+    final visit = cafeCheckpoint;
+    CafeCheckpoint? restoredVisit;
+    if (visit != null) {
+      final value = jsonDecode(visit.encode()) as Map<String, dynamic>;
+      if (visit.notebook case final note?) {
+        final bookId = ids.books[note.bookId];
+        final pageId = ids.pages[note.pageId];
+        if ((note.bookId != null && bookId == null) ||
+            (note.pageId != null && pageId == null)) {
+          value.remove('notebook');
+        } else {
+          final notebook = value['notebook'] as Map<String, dynamic>;
+          notebook['book'] = bookId;
+          if (pageId != null) notebook['page'] = pageId;
+        }
+      }
+      restoredVisit = CafeCheckpoint.decode(jsonEncode(value));
+    }
+    final currentRoom = await cafeStore.load();
+    final currentVisit = await visitStore?.loadCheckpoint();
+    // Matching state also permits retry after one of the two writes succeeded.
+    final roomMatches = currentRoom.encode() == restoredRoom.encode();
+    final roomIsDefault = currentRoom.encode() == const CafeSpace().encode();
+    if ((!roomMatches && !roomIsDefault) ||
+        (currentVisit != null &&
+            currentVisit.encode() != restoredVisit?.encode())) {
+      return false;
+    }
+    if (!roomMatches) await cafeStore.save(restoredRoom);
+    if (restoredVisit != null && currentVisit == null) {
+      if (visitStore == null) throw const FormatException('카페 위치를 복원하지 못했어요.');
+      await visitStore.saveCheckpoint(restoredVisit);
+    }
+    return true;
+  }
+
   String encode() => jsonEncode({
     'format': 'writing-human-backup',
-    'version': 1,
+    'version': 2,
     'createdAt': createdAt.toUtc().toIso8601String(),
-    'library': library.toCloudJson(),
+    'library': library.toJson()
+      ..remove('sync')
+      ..remove('lastBackupAt'),
+    if (bookmarks != null) 'bookmarks': bookmarks,
+    if (cafeSpace != null) 'cafeSpace': cafeSpace!.toJson(),
+    if (cafeCheckpoint != null)
+      'cafeCheckpoint': jsonDecode(cafeCheckpoint!.encode()),
     if (photos.isNotEmpty) 'photos': photos,
   });
 
   factory LibraryBackup.decode(String raw) {
     try {
       final json = jsonDecode(raw) as Json;
-      if (json['format'] != 'writing-human-backup' || json['version'] != 1) {
+      if (json['format'] != 'writing-human-backup' ||
+          ![1, 2].contains(json['version'])) {
         throw const FormatException();
       }
       final payload = Map<String, dynamic>.of(json['library'] as Json)
@@ -96,10 +196,23 @@ class LibraryBackup {
           throw const FormatException();
         }
       }
+      final bookmarks = json['bookmarks'];
+      final cafe = json['cafeSpace'];
+      final checkpoint = json['cafeCheckpoint'];
+      if (checkpoint != null && cafe == null) throw const FormatException();
       return LibraryBackup(
         library,
         DateTime.parse(json['createdAt'] as String),
         photos: photos,
+        bookmarks: bookmarks == null
+            ? null
+            : CatalogBookmarkStore.validateSnapshot(
+                Map<String, String>.from(bookmarks as Map),
+              ),
+        cafeSpace: cafe == null ? null : CafeSpace.decode(jsonEncode(cafe)),
+        cafeCheckpoint: checkpoint == null
+            ? null
+            : CafeCheckpoint.decode(jsonEncode(checkpoint)),
       );
     } on TypeError {
       throw const FormatException('백업 파일의 형식이 올바르지 않습니다.');
@@ -138,13 +251,24 @@ List<Json> _pageContent(List<WritingPage> pages) => [
 
 /// Add the backup to the current library. Matching copies are reused, while
 /// collisions receive new IDs so existing records and their pages stay intact.
-Library mergeBackup(Library current, Library backup) {
+Library mergeBackup(
+  Library current,
+  Library backup, {
+  void Function(BackupRestoreIds)? onRestoredIds,
+}) {
   backup.validate();
   backup = applyOriginalRemovals(backup, [
     ...current.originalRemovals,
     ...backup.originalRemovals,
   ]);
-  if (current.books.isEmpty && current.records.isEmpty) {
+  if (current.books.isEmpty &&
+      current.records.isEmpty &&
+      current.sourceBooks.isEmpty &&
+      current.worksShelfOrder.isEmpty) {
+    onRestoredIds?.call((
+      books: {for (final book in backup.visibleBooks) book.id: book.id},
+      pages: {for (final page in backup.pages) page.id: page.id},
+    ));
     return backup.copy(sync: current.sync, lastBackupAt: current.lastBackupAt);
   }
   if (backup.style.ink != current.style.ink) {
@@ -336,5 +460,13 @@ Library mergeBackup(Library current, Library backup) {
   );
   final reconciled = merged.reconcileBookTrash();
   reconciled.validate();
+  onRestoredIds?.call((
+    books: {
+      for (final entry in bookIds.entries)
+        if (reconciled.visibleBooks.any((book) => book.id == entry.value))
+          entry.key: entry.value,
+    },
+    pages: restoredPageIds,
+  ));
   return reconciled;
 }

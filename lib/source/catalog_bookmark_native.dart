@@ -3,9 +3,25 @@ import 'dart:io';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
-Future<File> _bookmarkFile(String key) async {
+Future<Directory> _bookmarkDirectory() async {
   final support = await getApplicationSupportDirectory();
-  return File(path.join(support.path, 'catalog-bookmarks', '$key.json'));
+  return Directory(path.join(support.path, 'catalog-bookmarks'));
+}
+
+Future<File> _bookmarkFile(String key) async =>
+    File(path.join((await _bookmarkDirectory()).path, '$key.json'));
+
+Future<Map<String, String>> readAllBookmarks() async {
+  final directory = await _bookmarkDirectory();
+  if (!await directory.exists()) return {};
+  final result = <String, String>{};
+  await for (final entry in directory.list(followLinks: false)) {
+    if (entry is File && path.extension(entry.path) == '.json') {
+      result[path.basenameWithoutExtension(entry.path)] = await entry
+          .readAsString();
+    }
+  }
+  return result;
 }
 
 Future<String?> readBookmark(String key) async {

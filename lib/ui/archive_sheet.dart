@@ -6,6 +6,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../cafe/cafe_space.dart';
+import '../source/catalog_bookmark.dart';
 import '../data/library_backup.dart';
 import '../data/library_controller.dart';
 import '../data/model.dart';
@@ -22,12 +24,14 @@ class ArchiveSheet extends StatefulWidget {
     required this.canAccess,
     this.record,
     this.book,
+    this.openCafeStore,
   });
 
   final LibraryController controller;
   final bool Function() canAccess;
   final WritingRecord? record;
   final Book? book;
+  final Future<CafeSpaceStore> Function()? openCafeStore;
 
   @override
   State<ArchiveSheet> createState() => _ArchiveSheetState();
@@ -81,8 +85,20 @@ class _ArchiveSheetState extends State<ArchiveSheet> {
   String get _savedMessage => kIsWeb ? '브라우저에 다운로드를 요청했어요.' : '파일을 내보냈어요.';
 
   Future<String?> _backup() async {
+    await _controller.settled;
+    if (!_available) return null;
+    if (_controller.saveError != null) {
+      throw const FormatException('글을 먼저 저장한 뒤 다시 백업해 주세요.');
+    }
     final now = DateTime.now();
-    final backup = await LibraryBackup.collect(_controller.library, now);
+    final cafeStore = await widget.openCafeStore?.call();
+    if (!_available) return null;
+    final backup = await LibraryBackup.collect(
+      _controller.library,
+      now,
+      bookmarkStore: cafeStore == null ? null : const CatalogBookmarkStore(),
+      cafeStore: cafeStore,
+    );
     final missing = backup.omittedPhotoIds.length;
     if (missing > 0) {
       if (!mounted || !widget.canAccess()) return null;
@@ -112,7 +128,7 @@ class _ArchiveSheetState extends State<ArchiveSheet> {
     }
     final bytes = utf8.encode(backup.encode());
     if (bytes.length > maxBackupBytes) {
-      throw const FormatException('백업 파일이 32MB를 넘습니다.');
+      throw const FormatException('백업 파일이 ${maxBackupMegabytes}MB를 넘었어요.');
     }
     final timestamp = now
         .toIso8601String()
@@ -129,7 +145,7 @@ class _ArchiveSheetState extends State<ArchiveSheet> {
       await _controller.settled;
     }
     return missing == 0
-        ? _savedMessage
+        ? '$_savedMessage${kIsWeb ? '' : '\n앱을 삭제하기 전에 파일 앱에서 백업을 확인해 주세요.'}'
         : '원본 사진 $missing장이 빠진 백업이에요.\n$_savedMessage';
   }
 
@@ -141,7 +157,9 @@ class _ArchiveSheetState extends State<ArchiveSheet> {
     final file = result?.files.single;
     if (file == null || !_available) return null;
     if (file.size > maxBackupBytes) {
-      throw const FormatException('32MB 이하의 백업 파일을 선택해 주세요.');
+      throw const FormatException(
+        '${maxBackupMegabytes}MB 이하의 백업 파일을 선택해 주세요.',
+      );
     }
     final stream = file.readStream;
     if (stream == null) throw const FormatException('파일을 읽을 수 없습니다.');
@@ -149,7 +167,9 @@ class _ArchiveSheetState extends State<ArchiveSheet> {
     await for (final chunk in stream) {
       if (!_available) return null;
       if (bytes.length + chunk.length > maxBackupBytes) {
-        throw const FormatException('32MB 이하의 백업 파일을 선택해 주세요.');
+        throw const FormatException(
+          '${maxBackupMegabytes}MB 이하의 백업 파일을 선택해 주세요.',
+        );
       }
       bytes.add(chunk);
     }
@@ -177,6 +197,7 @@ class _ArchiveSheetState extends State<ArchiveSheet> {
           '${backup.photos.isEmpty ? '' : ' · 사진 ${backup.photos.length}장'}'
           '${library.trashedPages.isEmpty ? '' : '\n휴지통 ${library.trashedPages.length}쪽'}\n\n'
           '지금 기록에 합칩니다. 내용이 다른 기록은 따로 보관합니다.'
+          '${backup.hasAppState ? '\n\n읽는 책 ${library.sourceBooks.length}권과 독서 위치·카페 설정도 가져와요. 이 기기에 이미 있는 독서 위치와 카페 설정은 유지해요.' : ''}'
           '${retained == 0 ? '' : '\n\n이 기기에 있는 사진 $retained장은 그대로 사용해요.'}'
           '${missing == 0 ? '' : '\n\n원본 사진 $missing장은 파일과 이 기기에 없어요.\n글과 있는 사진을 먼저 가져와요.\n사진이 포함된 백업을 다시 가져오면 이어서 복구할 수 있어요.'}',
         ),
@@ -199,12 +220,32 @@ class _ArchiveSheetState extends State<ArchiveSheet> {
       throw const FormatException('백업에 담긴 사진을 저장하지 못했어요. 다시 가져와 주세요.');
     }
     if (!_available) return null;
-    if (!await _controller.restoreBackup(library)) {
+    BackupRestoreIds? restoredIds;
+    if (!await _controller.restoreBackup(
+      library,
+      onRestoredIds: (ids) => restoredIds = ids,
+    )) {
       throw const FormatException('가져온 기록을 저장하지 못했어요. 다시 저장해 주세요.');
+    }
+    var keptCafe = false;
+    if (backup.hasAppState && _available && widget.openCafeStore != null) {
+      try {
+        final cafeStore = await widget.openCafeStore!();
+        if (!_available) return null;
+        keptCafe = !await backup.restoreAppState(
+          bookmarkStore: const CatalogBookmarkStore(),
+          cafeStore: cafeStore,
+          ids: restoredIds!,
+        );
+      } catch (_) {
+        throw const FormatException(
+          '글은 가져왔지만 독서 위치나 카페 설정을 모두 저장하지 못했어요. 같은 백업을 다시 가져와 주세요.',
+        );
+      }
     }
     final remaining = (await backup.unavailablePhotoIds()).length;
     return remaining == 0
-        ? '백업을 가져왔어요.'
+        ? '백업을 가져왔어요.${keptCafe ? '\n이 기기의 카페 설정은 유지했어요.' : ''}${!backup.hasAppState && widget.openCafeStore != null ? '\n이전 백업에는 독서 위치와 카페 설정이 없어요.' : ''}'
         : '글과 있는 사진을 가져왔어요. 원본 사진 $remaining장은 없어요.\n사진이 포함된 백업을 다시 가져와 주세요.';
   }
 
@@ -291,7 +332,7 @@ class _ArchiveSheetState extends State<ArchiveSheet> {
                     leading: const Icon(CupertinoIcons.arrow_down_doc),
                     title: const Text('전체 백업 내보내기'),
                     subtitle: last == null
-                        ? null
+                        ? const Text('글·사진·책장·독서 위치·카페 설정')
                         : Wrap(
                             spacing: 4,
                             children: [

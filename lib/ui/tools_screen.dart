@@ -745,7 +745,7 @@ class LibrarySettings extends StatelessWidget {
                   const SizedBox(height: 16),
                   _settingsHeading(sync == null ? '기록' : '기록과 기기'),
                   const SizedBox(height: 4),
-                  _settingsLink('기록 관리', '백업·내보내기·휴지통', onArchive),
+                  _settingsLink('기록 관리', '백업·복원·내보내기·휴지통', onArchive),
                   if (sync != null) ...[
                     const Divider(height: 1),
                     _settingsLink('기기 동기화', '다른 기기에서 이어 쓰기', sync),

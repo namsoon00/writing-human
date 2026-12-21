@@ -218,10 +218,14 @@ class LibraryController extends ChangeNotifier {
   void recordBackupExport(DateTime createdAt) =>
       _publish(library.copy(lastBackupAt: createdAt.toUtc()), fromSync: true);
 
-  Future<bool> restoreBackup(Library backup) async {
+  Future<bool> restoreBackup(
+    Library backup, {
+    void Function(BackupRestoreIds)? onRestoredIds,
+  }) async {
     final next = mergeBackup(
       library,
       _convertLegacyNotebook(backup, includeLoose: false),
+      onRestoredIds: onRestoredIds,
     );
     _publish(next, positionChanged: next.activePageId != library.activePageId);
     await settled;

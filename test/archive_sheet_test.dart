@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:writing_human/data/original_photo_store.dart';
+import 'package:writing_human/cafe/cafe_space.dart';
+import 'package:writing_human/source/catalog_bookmark.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -17,6 +19,7 @@ import 'source_intake_test.dart' show preparePhotoStorage;
 class _BackupPicker extends FilePicker {
   late LibraryBackup backup;
   int saved = 0;
+  Uint8List? savedBytes;
   @override
   Future<String?> saveFile({
     String? dialogTitle,
@@ -28,6 +31,7 @@ class _BackupPicker extends FilePicker {
     bool lockParentWindow = false,
   }) async {
     saved++;
+    savedBytes = bytes;
     return '/synthetic-backup.json';
   }
 
@@ -164,6 +168,75 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('Archive exports and restores the full app settings', (
+    tester,
+  ) async {
+    await preparePhotoStorage(tester);
+    const bookmarks = CatalogBookmarkStore();
+    final edition = Uri.parse('https://example.org/work');
+    await tester.runAsync(
+      () => bookmarks.save(edition, (chapter: 2, offset: 17, fontSize: 20)),
+    );
+    final source = MemoryStore()
+      ..data = const Library(
+        books: [Book(id: 'book', title: '문장집')],
+        sourceBooks: [
+          ShelfSourceBook(key: 'work', title: '읽던 작품', author: '작가'),
+        ],
+        worksShelfOrder: ['catalog:work', 'book'],
+      );
+    final sourceRoom = MemoryCafeSpaceStore();
+    await sourceRoom.save(const CafeSpace(warmth: .9).withNotebook('book'));
+    final sourceController = LibraryController(source, source.data);
+    final target = MemoryStore();
+    final targetController = LibraryController(target, target.data);
+    final targetRoom = MemoryCafeSpaceStore();
+    final picker = _BackupPicker();
+    FilePicker.platform = picker;
+    addTearDown(sourceController.dispose);
+    addTearDown(targetController.dispose);
+    Widget archive(LibraryController controller, CafeSpaceStore room) =>
+        MaterialApp(
+          key: ValueKey(controller),
+          home: Scaffold(
+            body: ArchiveSheet(
+              controller: controller,
+              canAccess: () => true,
+              openCafeStore: () async => room,
+            ),
+          ),
+        );
+    Future<void> tapAndSettle(String label) async {
+      await tester.ensureVisible(find.text(label).last);
+      await tester.runAsync(() => tester.tap(find.text(label).last));
+      for (var i = 0; i < 15; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 15)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    await tester.pumpWidget(archive(sourceController, sourceRoom));
+    await tapAndSettle('전체 백업 내보내기');
+    expect(picker.saved, 1);
+    picker.backup = LibraryBackup.decode(utf8.decode(picker.savedBytes!));
+    expect(picker.backup.hasAppState, isTrue);
+    expect(picker.backup.library.sourceBooks.single.key, 'work');
+    expect(picker.backup.bookmarks, isNotEmpty);
+    expect(picker.backup.cafeSpace!.warmth, .9);
+    await tester.pumpWidget(archive(targetController, targetRoom));
+    await tapAndSettle('백업에서 가져오기');
+    expect(find.textContaining('읽는 책 1권과 독서 위치·카페 설정'), findsOneWidget);
+    await tapAndSettle('가져오기');
+    expect(target.data.sourceBooks.single.key, 'work');
+    expect(target.data.worksShelfOrder, ['catalog:work', 'book']);
+    expect(targetRoom.value.warmth, .9);
+    expect(targetRoom.value.selectedBookId, 'book');
+    expect(find.text('백업을 가져왔어요.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'Backup confirmation counts ordinary and trashed pages separately',

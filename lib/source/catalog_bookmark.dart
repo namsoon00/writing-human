@@ -115,6 +115,56 @@ class CatalogBookmarkStore {
     int offset,
   ) => _write(_originalKey(text, citation), offset.toString());
 
+  static final _editionKey = RegExp(r'^[a-f0-9]{64}$');
+  static final _hangulKey = RegExp(r'^hangul-[a-f0-9]{64}$');
+  static final _cafeKey = RegExp(r'^cafe-original-[a-f0-9]{64}$');
+
+  /// Only known bookmark keys and values are portable. Never use unvalidated
+  /// keys from a backup as paths in the native bookmark store.
+  static Map<String, String> validateSnapshot(Map<String, String> snapshot) {
+    for (final entry in snapshot.entries) {
+      final key = entry.key;
+      final raw = entry.value;
+      if (raw.length > 16384) throw const FormatException('Invalid bookmark');
+      final value = jsonDecode(raw);
+      final valid = switch (key) {
+        'recent-work' =>
+          value is Map &&
+              value['workKey'] is String &&
+              value['edition'] is String,
+        _ when _editionKey.hasMatch(key) =>
+          value is Map &&
+              value['chapter'] is int &&
+              value['chapter'] >= 0 &&
+              value['offset'] is int &&
+              value['offset'] >= 0 &&
+              value['fontSize'] is num &&
+              value['fontSize'].isFinite,
+        _ when _hangulKey.hasMatch(key) => value is bool,
+        _ when _cafeKey.hasMatch(key) => value is int && value >= 0,
+        _ => false,
+      };
+      if (!valid) throw const FormatException('Invalid bookmark');
+    }
+    return Map.unmodifiable(snapshot);
+  }
+
+  Future<Map<String, String>> snapshot() async {
+    await Future.wait(_pending.values.toList());
+    return validateSnapshot(await platform.readAllBookmarks());
+  }
+
+  /// A previously read position on the destination is kept. Missing positions
+  /// are added, so retrying an interrupted restore is safe.
+  Future<void> restoreSnapshot(Map<String, String> snapshot) async {
+    final validated = validateSnapshot(snapshot);
+    for (final entry in validated.entries) {
+      if (await _read(entry.key) == null) {
+        await _write(entry.key, entry.value);
+      }
+    }
+  }
+
   Future<void> _write(String key, String data) async {
     final previous = _pending[key] ?? Future<void>.value();
     final write = previous

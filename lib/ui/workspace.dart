@@ -4410,6 +4410,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           child: ArchiveSheet(
             controller: owner,
             canAccess: () => mounted && c == owner && !_accountLocked,
+            openCafeStore: owner.store is CafeSpaceStoreProvider
+                ? () => _openCafeRoom(owner)
+                : null,
             record: selectedBook == null ? record : null,
             book: targetBook,
           ),

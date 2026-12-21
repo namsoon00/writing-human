@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1352,6 +1353,118 @@ void main() {
     expect(find.text('이번에 펼친 새 문장.'), findsOneWidget);
     expect((await store.load()).home.lineBookmark?.line, line);
     expect(writingRequests, 0);
+  });
+
+  testWidgets('dismissing the keyboard cannot open tools during focus loss', (
+    tester,
+  ) async {
+    var typing = true;
+    var toolOpens = 0;
+    late StateSetter changeFooter;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              changeFooter = setState;
+              return Align(
+                alignment: Alignment.bottomCenter,
+                child: CafeFocusFooter(
+                  status: '저장됨',
+                  typing: typing,
+                  pageLabel: '1쪽',
+                  onTools: () => toolOpens++,
+                  onDismissKeyboard: () => changeFooter(() => typing = false),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    final press = await tester.startGesture(
+      tester.getCenter(find.byTooltip('키보드 내리기')),
+      kind: PointerDeviceKind.mouse,
+    );
+    // Web focus may leave the text field before pointer-up is dispatched.
+    changeFooter(() => typing = false);
+    await tester.pump();
+    await press.up();
+    await tester.pumpAndSettle();
+    expect(toolOpens, 0);
+    await tester.tap(find.byTooltip('쓰기 도구'));
+    await tester.pumpAndSettle();
+    expect(toolOpens, 1);
+  });
+
+  testWidgets('a prepared desk source and saved line are both reachable', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 690);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const saved = CafeLineBookmark(
+      RegisteredOriginal('saved', '남겨 둔 문장.'),
+      PencilMark(0, 8),
+    );
+    final store = MemoryCafeSpaceStore();
+    await store.save(const CafeSpace(home: CafeHome(lineBookmark: saved)));
+    var writes = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CafeScreen(
+          deskOnly: true,
+          books: const [],
+          spaceStore: store,
+          initialSeat: CafeSeat.window,
+          moment: DateTime(2026, 12, 21, 12),
+          preparedOriginal: (title: '원문', text: '기존 원문.', citation: ''),
+          onChooseDeskBook: (_) async =>
+              const CafeSentence('new-source', '새 원문', '새로 펼친 문장.'),
+          onWrite: (_, _) async {
+            writes++;
+            return true;
+          },
+          onLeave: () {},
+          onRetry: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final menu = find.byTooltip('책상 메뉴');
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('작품 검색'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    expect(find.text('원문 읽기'), findsOneWidget);
+    expect(find.text('남긴 한 줄의 원문 펼치기'), findsOneWidget);
+    await tester.tap(find.text('원문 읽기'));
+    await tester.pumpAndSettle();
+    expect(find.text('새로 펼친 문장.'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('남긴 한 줄의 원문 펼치기'));
+    await tester.pumpAndSettle();
+    final body = find.byKey(const ValueKey('cafe-desk-source'));
+    final marked = tester.widget<Text>(
+      find.descendant(of: body, matching: find.byType(Text)).first,
+    );
+    final spans = (marked.textSpan! as TextSpan).children!.cast<TextSpan>();
+    expect(spans[1].text, saved.line);
+    expect(spans[1].style?.decoration, TextDecoration.underline);
+    expect(find.byKey(const ValueKey('cafe-reading-write')), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect((await store.load()).home.lineBookmark?.line, saved.line);
+    expect(writes, 0);
   });
 
   testWidgets('a saved garden visit opens its notebook at the window desk', (

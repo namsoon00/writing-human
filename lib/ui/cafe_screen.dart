@@ -3505,12 +3505,17 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
     final compactDesk = view.atWindowDesk && !editing;
     final line = compactDesk ? _deskLine : null;
-    final VoidCallback? readDesk = compactDesk && _showArrival && _deskReady
-        ? line != null
+    final canReadDesk = compactDesk && _showArrival && _deskReady;
+    final VoidCallback? readDesk = canReadDesk
+        ? !widget.deskOnly && line != null
               ? _readDeskLine
               : _preparedOriginal != null
               ? _readDeskSource
               : null
+        : null;
+    final VoidCallback? readBookmark =
+        canReadDesk && widget.deskOnly && view.space.home.lineBookmark != null
+        ? _readDeskLine
         : null;
     final size = MediaQuery.sizeOf(context);
     final narrowDeskMenu = size.width < 360;
@@ -3643,6 +3648,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                             onBrowse: showStand && !opening ? _standUp : null,
                             savedOriginals: savedOriginals,
                             readDesk: readDesk,
+                            readBookmark: readBookmark,
                             searchWorks:
                                 widget.onChooseDeskBook == null ||
                                     !canGuide ||
@@ -4098,11 +4104,13 @@ class _CafeDeskHeader extends StatelessWidget {
     required this.chooseNotebook,
     required this.searchWorks,
     required this.readDesk,
+    required this.readBookmark,
     required this.openShelf,
   });
 
   final bool deskOnly;
   final VoidCallback? onBack, onGuide, onBrowse, searchWorks, readDesk;
+  final VoidCallback? readBookmark;
   final VoidCallback? onTeaSet, onPenHolder, onTryPen;
   final TextButton? savedOriginals, openShelf;
   final TextButton chooseNotebook;
@@ -4135,6 +4143,11 @@ class _CafeDeskHeader extends StatelessWidget {
                   itemBuilder: (_) => [
                     if (readDesk case final open?)
                       PopupMenuItem(value: open, child: const Text('원문 읽기')),
+                    if (readBookmark case final open?)
+                      PopupMenuItem(
+                        value: open,
+                        child: const Text('남긴 한 줄의 원문 펼치기'),
+                      ),
                     if (searchWorks case final open?)
                       PopupMenuItem(value: open, child: const Text('작품 검색')),
                     if (savedOriginals?.onPressed case final open?)

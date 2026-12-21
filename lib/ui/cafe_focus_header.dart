@@ -470,6 +470,9 @@ class CafeFocusFooter extends StatelessWidget {
             child: Align(
               alignment: Alignment.centerRight,
               child: IconButton(
+                // A web pointer-down can dismiss focus before pointer-up.
+                // Keep the two actions' gesture recognizers distinct.
+                key: ValueKey(typing ? 'cafe-keyboard-dismiss' : 'cafe-tools'),
                 tooltip: typing ? '키보드 내리기' : '쓰기 도구',
                 onPressed: typing ? onDismissKeyboard : onTools,
                 color: _deskControlsInk,

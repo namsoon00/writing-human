@@ -4,7 +4,9 @@
 
 - 사용자가 사진 원문 확인에 지면 하단의 12가 포함되는 화면을 보내 주었다. 전체 사진에서 본문 행의 높이·폭·위치와 가장자리의 고립된 숫자를 비교해 쪽 번호를 본문·사진 글줄 범위에서 제외한다. 본문 숫자, 단독 연도, 큰 장 번호, 짧은 사진 및 직접 선택한 영역은 보존한다. 원본 사진 bytes는 그대로 남긴다.
 - Flutter 정적 분석 통과. 최신 소스의 직접 관련 회귀 5개(여백 숫자·본문 숫자, 짧은 사진·불확실한 장 번호, 원문 선택과 사진 줄바꿈·저장) 통과. 더 넓은 로컬 검사는 48개 통과·6개 건너뜀 이후 진행 지연으로 중단했고 CI에서 전체 검증을 이어 간다.
-- 실제 인쇄 책 사진의 바닥에 있는 12가 기존 공개본에서는 사진 OCR 본문에 포함됐다. 같은 합성 책 사진으로 로컬 웹 빌드의 일반 OCR·전체 선택·필사를 실행해 마지막 숫자가 빠지고 동일 원본 사진 ID, 문장, 새로고침 후 쪽이 보존되는 것을 확인했다. 공개 배포와 실기기 확인은 별도로 기록한다. [이전 OCR](../output/prelaunch-review-20261221/photo-book-390/browser-result.json) · [로컬 OCR 및 저장](../output/photo-page-number-20261221/local-retry/browser-result.json) · [로컬 화면](../output/photo-page-number-20261221/local-retry/01-simple-photo-review.png)
+- 실제 인쇄 책 사진의 바닥에 있는 12가 기존 공개본에서는 사진 OCR 본문에 포함됐다. 같은 합성 책 사진으로 로컬 웹 빌드의 일반 OCR·전체 선택·필사를 실행해 마지막 숫자가 빠지고 동일 원본 사진 ID, 문장, 새로고침 후 쪽이 보존되는 것을 확인했다. 설치형 iOS·Android 실기기 OCR은 미검증이다. [이전 OCR](../output/prelaunch-review-20261221/photo-book-390/browser-result.json) · [로컬 OCR 및 저장](../output/photo-page-number-20261221/local-retry/browser-result.json) · [로컬 화면](../output/photo-page-number-20261221/local-retry/01-simple-photo-review.png)
+
+- 공개 소스 `33a7060d`의 [CI 검사·Pages 배포](https://github.com/namsoon00/writing-human/actions/runs/50705698237)가 성공했다. 공개 Chrome 390×844 새 프로필에서 동일 합성 책 사진의 전체 OCR·원문 선택·필사·새로고침을 직접 확인했다. 쪽 번호 12가 제외되고 본문과 원본 사진 ID, 저장된 쪽을 다시 확인했다. 실행 예외는 없었다. [공개 화면](../output/photo-page-number-20261221/public/01-simple-photo-review.png) · [저장·재실행 결과](../output/photo-page-number-20261221/public/browser-result.json)
 
 
 ## 2026-12-21 · 시 원문의 어절 줄바꿈

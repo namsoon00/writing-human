@@ -469,16 +469,25 @@ class CafeFocusFooter extends StatelessWidget {
           Expanded(
             child: Align(
               alignment: Alignment.centerRight,
-              child: IconButton(
-                // A web pointer-down can dismiss focus before pointer-up.
-                // Keep the two actions' gesture recognizers distinct.
+              child: Semantics(
+                // Give each action its own gesture and accessibility node.
+                // Web input can blur before the semantic click is dispatched.
                 key: ValueKey(typing ? 'cafe-keyboard-dismiss' : 'cafe-tools'),
-                tooltip: typing ? '키보드 내리기' : '쓰기 도구',
-                onPressed: typing ? onDismissKeyboard : onTools,
-                color: _deskControlsInk,
-                icon: Icon(
-                  typing ? Icons.keyboard_hide_outlined : Icons.tune,
-                  size: 20,
+                identifier: typing ? 'cafe-keyboard-dismiss' : 'cafe-tools',
+                container: true,
+                button: true,
+                enabled: (typing ? onDismissKeyboard : onTools) != null,
+                label: typing ? '키보드 내리기' : '쓰기 도구',
+                onTap: typing ? onDismissKeyboard : onTools,
+                excludeSemantics: true,
+                child: IconButton(
+                  tooltip: typing ? '키보드 내리기' : '쓰기 도구',
+                  onPressed: typing ? onDismissKeyboard : onTools,
+                  color: _deskControlsInk,
+                  icon: Icon(
+                    typing ? Icons.keyboard_hide_outlined : Icons.tune,
+                    size: 20,
+                  ),
                 ),
               ),
             ),

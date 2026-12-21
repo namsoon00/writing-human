@@ -557,7 +557,7 @@ extension _IndividualCafeItems on CafeWorld {
 
   void _deskPenHolder(double deskZ, Rect support) {
     final x = compactWritingDesk
-        ? -4.15
+        ? -3.84
         : writingDesk
         ? -3.935
         : -4.130;

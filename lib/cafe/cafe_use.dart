@@ -52,8 +52,8 @@ double cafePropLift(CafeUseFrame use) => switch (use.kind) {
   CafeUseKind.pickUp => CafeBody.ease((use.progress - .30) / .70),
   CafeUseKind.putDown => 1 - CafeBody.ease(use.progress / _placementEnd),
   CafeUseKind.sipDeskTea =>
-    CafeBody.ease(use.progress / .28) *
-        (1 - CafeBody.ease((use.progress - .62) / .36)),
+    CafeBody.ease((use.progress - .18) / .18) *
+        (1 - CafeBody.ease((use.progress - .62) / .27)),
   _ => use.held ? 1.0 : 0.0,
 };
 double cafeContactProgress(CafeUseFrame use) =>
@@ -235,6 +235,24 @@ extension CafeUseGeometry on CafeWorld {
     yield* presentedObjectFaces(camera, use, thirdPerson: thirdPerson);
   }
 
+  CafePoint _deskSipPoint(
+    CafeCamera camera,
+    CafeUseFrame use, {
+    required bool thirdPerson,
+  }) {
+    final held = cafeHeldPoint(
+      camera,
+      CafeItemType.cup,
+      use,
+      thirdPerson: thirdPerson,
+    );
+    if (!thirdPerson || !writingDesk || models.avatars.isEmpty) return held;
+    final sip = _sipTilt(use);
+    final forward = CafePoint(math.sin(camera.yaw), 0, -math.cos(camera.yaw));
+    // The larger seated Meshy rig has a higher mouth than the legacy actor.
+    return held + CafePoint(0, .085 * sip, 0) - forward * (.065 * sip);
+  }
+
   Iterable<CafeFace> presentedObjectFaces(
     CafeCamera camera,
     CafeUseFrame use, {
@@ -277,7 +295,9 @@ extension CafeUseGeometry on CafeWorld {
     final volume = obj.type == CafeItemType.volume;
     final pen = obj.type == CafeItemType.pencil;
     final sip = _sipTilt(use);
-    final held = cafeHeldPoint(camera, obj.type, use, thirdPerson: thirdPerson);
+    final held = use.kind == CafeUseKind.sipDeskTea
+        ? _deskSipPoint(camera, use, thirdPerson: thirdPerson)
+        : cafeHeldPoint(camera, obj.type, use, thirdPerson: thirdPerson);
     final yaw = camera.yaw - (volume ? math.pi / 2 : 0);
     final pitch = _propPitch(camera, use, volume, pen, sip, thirdPerson);
     final roll = pen ? 1.9 : 0.0;
@@ -416,9 +436,14 @@ extension CafeUseGeometry on CafeWorld {
       CafeUseKind.putDown => 1 - use.progress,
       _ => 1.0,
     };
-    final raised = CafeBody.ease(progress / .42);
-    final moved = CafeBody.ease((progress - .38) / .62);
-    final lifted = pen.pivot + CafePoint(0, .155 * raised, 0);
+    final raised = CafeBody.ease(
+      thirdPerson ? (progress - .24) / .24 : progress / .42,
+    );
+    final moved = CafeBody.ease(
+      thirdPerson ? (progress - .48) / .52 : (progress - .38) / .62,
+    );
+    final lifted =
+        pen.pivot + CafePoint(0, (thirdPerson ? .112 : .155) * raised, 0);
     final display = thirdPerson
         ? CafePoint(camera.position.x, .90, camera.position.z) +
               CafePoint(math.sin(camera.yaw), 0, -math.cos(camera.yaw)) * .29 +

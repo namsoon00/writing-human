@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_models.dart';
 import 'package:writing_human/cafe/cafe_renderer.dart';
+import 'package:writing_human/cafe/cafe_seated_avatar.dart';
 import 'package:writing_human/cafe/cafe_space.dart';
 import 'package:writing_human/cafe/cafe_tea.dart';
 import 'package:writing_human/cafe/cafe_view_controller.dart';
@@ -143,6 +144,8 @@ void main() {
             (CafeDeskTea.potId, CafeUseKind.pourDeskTea),
             (CafeDeskTea.kettleId, CafeUseKind.fillTeapot),
             (CafeDeskTea.potId, CafeUseKind.addTeaLeaves),
+            (CafeDeskTea.cupId, CafeUseKind.emptyDeskCup),
+            (CafeDeskTea.potId, CafeUseKind.emptyTeapot),
             (CafeWorld.sourceBookId, CafeUseKind.touch),
             (
               view.world.objects.values
@@ -154,6 +157,48 @@ void main() {
             ),
           ];
           for (final (id, action) in actions) {
+            // Sample the same moving prop/hand path through approach,
+            // holding and return. The same hand remains responsible even
+            // if the vessel passes the center of the avatar.
+            Set<String>? hands;
+            for (final progress in [0.0, .10, .24, .45, .65, .85, 1.0]) {
+              final contact = view.world.deskContact(
+                view.actorCamera,
+                CafeUseFrame(id, action, progress: progress),
+              );
+              final active = {
+                if (contact.left != null) 'Left': contact.left!,
+                if (contact.right != null) 'Right': contact.right!,
+              };
+              hands ??= active.keys.toSet();
+              expect(active.keys.toSet(), hands);
+              final posed = CafeSeatedAvatar(
+                models.avatars[character.index],
+                view.actorCamera,
+                contact,
+                compact: true,
+              );
+              expect(
+                posed.faces.every(
+                  (face) => face.points.every((v) => v.isFinite),
+                ),
+                isTrue,
+              );
+              for (final entry in active.entries) {
+                final hand = entry.value;
+                expect(hand.normal.length, closeTo(1, 1e-4));
+                if (hand.reach > .99 && hand.grip > .99) {
+                  final distance =
+                      (posed.palmPositions[entry.key]! - hand.point).length;
+                  expect(
+                    distance,
+                    lessThan(.085),
+                    reason:
+                        '${character.name} ${action.name} ${entry.key} at $progress: palm stays beside contact',
+                  );
+                }
+              }
+            }
             final done = view.performUse(id, action);
             view.advanceUse(.5);
             final moving = view.seatedAvatarFaces;

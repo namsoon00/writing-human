@@ -2311,7 +2311,7 @@ class CafeWorld {
           _chairItem(
             '$group.chair',
             '${seat.label} 의자',
-            compactWritingDesk ? -3.30 : -3.0,
+            compactWritingDesk ? -3.37 : -3.0,
             z,
             angle: -math.pi / 2,
             padded: seat == CafeSeat.window,

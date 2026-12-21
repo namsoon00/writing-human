@@ -2,10 +2,10 @@ part of 'cafe_world.dart';
 
 extension _CafeTeaGeometry on CafeWorld {
   // The lid rests on the tray beside the pot between infusions.
-  static const _teaLidRest = CafePoint(.112, -.085, 0);
+  static const _teaLidRest = CafePoint(.105, -.085, -.030);
 
   Iterable<CafeFace> _presentTeaLid(CafeUseFrame use, CafeObject pot) sync* {
-    final progress = CafeBody.ease(use.progress / .28);
+    final progress = CafeBody.ease((use.progress - .10) / .18);
     final rest = _useRotate(_teaLidRest, pot.yaw, 0);
     final movement =
         rest * progress + CafePoint(0, .079 * math.sin(progress * math.pi), 0);
@@ -16,9 +16,13 @@ extension _CafeTeaGeometry on CafeWorld {
     }
   }
 
-  Iterable<CafeFace> _presentTeaLeaves(CafeUseFrame use, CafePoint pot) sync* {
-    final dish = objects[CafeDeskTea.leafDishId];
-    if (dish == null) return;
+  ({
+    CafePoint pivot,
+    CafePoint toward,
+    double lidProgress,
+    CafePoint Function(CafePoint) rotate,
+  })
+  _teaLeavesMovement(CafeUseFrame use, CafePoint pot, CafeObject dish) {
     final p = use.progress;
     final toward = CafePoint(
       pot.x - dish.pivot.x,
@@ -27,7 +31,7 @@ extension _CafeTeaGeometry on CafeWorld {
     ).normalized;
     final yaw = math.atan2(toward.z, toward.x);
     final approach =
-        CafeBody.ease((p - .12) / .27) * (1 - CafeBody.ease((p - .78) / .22));
+        CafeBody.ease((p - .20) / .19) * (1 - CafeBody.ease((p - .78) / .11));
     final tilt =
         -.96 *
         CafeBody.ease((p - .33) / .15) *
@@ -38,6 +42,23 @@ extension _CafeTeaGeometry on CafeWorld {
         CafePoint(0, .045 * math.sin(approach * math.pi), 0);
     CafePoint rotate(CafePoint d) =>
         _useRotate(_useRotate(d, -yaw, 0), yaw, 0, tilt);
+    return (
+      pivot: pivot,
+      toward: toward,
+      lidProgress: CafeBody.ease((p - .10) / .18),
+      rotate: rotate,
+    );
+  }
+
+  Iterable<CafeFace> _presentTeaLeaves(CafeUseFrame use, CafePoint pot) sync* {
+    final dish = objects[CafeDeskTea.leafDishId];
+    if (dish == null) return;
+    final p = use.progress;
+    final (:pivot, :toward, :rotate, lidProgress: _) = _teaLeavesMovement(
+      use,
+      pot,
+      dish,
+    );
     CafePoint at(CafePoint q) => pivot + rotate(q - dish.pivot);
     for (final face in facesForObject(dish.id)) {
       if (face.part == 'tea-dry-leaf') continue;
@@ -152,7 +173,7 @@ extension _CafeTeaGeometry on CafeWorld {
 
   static const _potTip = CafePoint(.108, .110, 0);
   static const _kettleTip = CafePoint(.106, .142, 0);
-  static const _teaStreamStart = .31;
+  static const _teaStreamStart = .36;
   static const _teaStreamStop = .74;
 
   CafeModel _teaSetModel(CafeModel ivory) {
@@ -198,12 +219,12 @@ extension _CafeTeaGeometry on CafeWorld {
     ].any(space.poses.containsKey);
     if (customized) return;
     final x = compactWritingDesk
-        ? -4.105
+        ? -3.81
         : writingDesk
         ? -4.281
         : -4.162;
-    final side = z + (compactWritingDesk ? .26 : .365);
-    final width = compactWritingDesk ? .388 : (writingDesk ? .356 : .450);
+    final side = z + (compactWritingDesk ? .42 : .365);
+    final width = compactWritingDesk ? .44 : (writingDesk ? .356 : .450);
     final depth = compactWritingDesk ? .435 : .400;
     _object(
       CafeWorld.teaTrayId,
@@ -279,9 +300,9 @@ extension _CafeTeaGeometry on CafeWorld {
       kettle: true,
     );
     final leafDish = CafePoint(
-      compactWritingDesk ? -3.995 : -4.347,
+      compactWritingDesk ? -4.01 : -4.347,
       y,
-      z + (compactWritingDesk ? .135 : .484),
+      z + (compactWritingDesk ? .225 : .484),
     );
     _object(
       CafeDeskTea.leafDishId,
@@ -336,9 +357,9 @@ extension _CafeTeaGeometry on CafeWorld {
   }
 
   void _wasteBowl(double deskZ, Rect support) {
-    final x = compactWritingDesk ? -4.205 : -4.199;
+    final x = compactWritingDesk ? -3.67 : -4.199;
     const y = .767, radius = .066;
-    final z = deskZ + (compactWritingDesk ? .165 : .233);
+    final z = deskZ + (compactWritingDesk ? .52 : .233);
     _object(
       CafeDeskTea.wasteId,
       '차 비우기',
@@ -607,15 +628,15 @@ extension _CafeTeaGeometry on CafeWorld {
     final p = use.progress.clamp(0.0, 1.0);
     final lidded = !water && !emptyCup;
     final approach =
-        CafeBody.ease(lidded ? (p - .14) / .13 : p / .27) *
-        (1 - CafeBody.ease((p - .78) / (lidded ? .12 : .20)));
+        CafeBody.ease(lidded ? (p - .22) / .12 : (p - .18) / .16) *
+        (1 - CafeBody.ease((p - .78) / .12));
     final lidClose = lidded
-        ? CafeBody.ease(p / .14) * (1 - CafeBody.ease((p - .90) / .10))
+        ? CafeBody.ease((p - .12) / .10) * (1 - CafeBody.ease((p - .90) / .06))
         : 0.0;
     final tilt =
         (discard ? -1.04 : -.76) *
-        CafeBody.ease((p - .20) / .13) *
-        (1 - CafeBody.ease((p - .72) / .16));
+        CafeBody.ease((p - .30) / .13) *
+        (1 - CafeBody.ease((p - .72) / .10));
     // Bring the teapot in from the open side of the saucer, where the
     // person sitting at the desk can see both the vessel and its spout.
     final bearing = water || discard
@@ -635,10 +656,10 @@ extension _CafeTeaGeometry on CafeWorld {
         CafePoint(
           0,
           discard
-              ? .173
+              ? .135
               : water
-              ? .190
-              : .195,
+              ? .146
+              : .159,
           0,
         ) +
         (water || discard ? const CafePoint(0, 0, 0) : camera.right * .038);

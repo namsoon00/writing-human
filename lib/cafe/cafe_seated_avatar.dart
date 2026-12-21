@@ -20,6 +20,8 @@ class CafeSeatedAvatar {
   final CafeAvatarMesh mesh;
   final CafeCamera actor;
   final CafeDeskContact contact;
+  double get _scale => portrait ? 1 : 1.16;
+  CafePoint _bone(String name) => mesh.bone(name) * _scale;
   static const _up = CafePoint(0, 1, 0);
   static const _zero = CafePoint(0, 0, 0);
 
@@ -31,36 +33,36 @@ class CafeSeatedAvatar {
 
   CafePoint get _horizontalForward =>
       CafePoint(math.sin(actor.yaw), 0, -math.cos(actor.yaw));
+  CafePoint _localVector(CafePoint p) =>
+      CafePoint(p.dot(actor.right), p.y, -p.dot(_horizontalForward));
+
   CafePoint _vector(CafePoint p) =>
       actor.right * p.x + _up * p.y - _horizontalForward * p.z;
 
   late final List<CafeFace> faces = _build();
   // Exposed for contact geometry regression checks.
   final wristPositions = <String, CafePoint>{};
+  final palmPositions = <String, CafePoint>{};
 
   List<CafeFace> _build() {
-    final rightContact = contact.right == null
-        ? null
-        : _toLocal(contact.right!);
-    final leftContact = contact.left == null ? null : _toLocal(contact.left!);
-    final singleLeft =
-        leftContact == null && rightContact != null && rightContact.x < -.13;
-    final targets = <String, CafePoint?>{
-      'Right': singleLeft ? null : rightContact,
-      'Left': singleLeft ? rightContact : leftContact,
-    };
-    final hip = mesh.bone('Hips');
-    final upLegY = (mesh.bone('LeftUpLeg').y + mesh.bone('RightUpLeg').y) / 2;
-    final offset = CafePoint(0, .437 - upLegY, -.018);
+    final targets = {'Right': contact.right, 'Left': contact.left};
+    final hip = _bone('Hips');
+    final upLegY = (_bone('LeftUpLeg').y + _bone('RightUpLeg').y) / 2;
+    final offset = CafePoint(0, .452 - upLegY, -.018);
     // Lean through the hips and spine toward the item. The seat never moves.
-    final active = targets.values.nonNulls.toList();
-    final target = active.isEmpty
+    final active = targets.values.nonNulls.where((hand) => hand.reach > .001);
+    final totalReach = active.fold(0.0, (sum, hand) => sum + hand.reach);
+    final target = totalReach == 0
         ? const CafePoint(0, .78, -.32)
-        : active.reduce((a, b) => a + b) * (1 / active.length);
+        : active.fold(
+                _zero,
+                (sum, hand) => sum + _toLocal(hand.point) * hand.reach,
+              ) *
+              (1 / totalReach);
     final tilt = CafePoint(
-      (target.x * .45).clamp(-.19, .19) * contact.reach,
+      (target.x * .72).clamp(-.28, .28) * contact.reach,
       .56,
-      -(math.max(.06, -target.z - .27).clamp(.06, .30)) * contact.reach - .035,
+      -(math.max(.04, -target.z - .15).clamp(.04, .58)) * contact.reach - .035,
     );
     final body = _Motion.aim(hip, hip + offset, _up, tilt.normalized);
     final hips = _Motion.shift(offset);
@@ -69,11 +71,19 @@ class CafeSeatedAvatar {
       motions[name] = body;
     }
     motions['Hips'] = hips;
+    // The spine inclines while reaching; the neck compensates so the person
+    // looks at the vessel instead of burying the face into the arm.
+    final neck = _bone('Neck');
+    final neckAim = CafePoint(tilt.x * .35, .56, tilt.z * .40 - .045);
+    final headMotion = _Motion.aim(neck, body.point(neck), _up, neckAim);
+    for (final name in ['Neck', 'Head', 'HeadTop_End', 'headfront']) {
+      if (mesh.boneIndices.containsKey(name)) motions[name] = headMotion;
+    }
 
     for (final side in ['Left', 'Right']) {
       final sign = side == 'Left' ? -1.0 : 1.0;
-      final top = mesh.bone('${side}UpLeg'), knee = mesh.bone('${side}Leg');
-      final foot = mesh.bone('${side}Foot');
+      final top = _bone('${side}UpLeg'), knee = _bone('${side}Leg');
+      final foot = _bone('${side}Foot');
       final thighLength = (knee - top).length,
           shinLength = (foot - knee).length;
       final thigh = top + offset + CafePoint(sign * .042, 0, 0);
@@ -110,28 +120,72 @@ class CafeSeatedAvatar {
         motions[name] = sole;
       }
 
-      final shoulder = mesh.bone('${side}Arm');
-      final elbow = mesh.bone('${side}ForeArm');
-      final wrist = mesh.bone('${side}Hand');
-      final finger = mesh.bone('${side}HandMiddle1');
-      final start = body.point(shoulder);
+      final shoulder = _bone('${side}Arm');
+      final elbow = _bone('${side}ForeArm');
+      final wrist = _bone('${side}Hand');
+      final finger = _bone('${side}HandMiddle1');
+      final grip = targets[side];
+      final shoulderRest = body.point(shoulder);
+      final start = grip == null
+          ? shoulderRest
+          : shoulderRest +
+                (_toLocal(grip.point) - shoulderRest).normalized *
+                    (.038 * grip.reach);
       final relaxed = portrait
           ? CafePoint(sign * .155, .53, -.10)
           : CafePoint(sign * .158, .785, -.315);
-      final grip = targets[side];
-      final handTarget = CafePoint.lerp(
-        relaxed,
-        grip ?? relaxed,
-        grip == null ? 0 : contact.reach,
+      final reach = grip?.reach ?? 0;
+      final close = grip?.grip ?? 0;
+      final idleDirection = portrait
+          ? const CafePoint(0, -.9, -.10)
+          : const CafePoint(0, -.06, -1);
+      final idleNormal = portrait
+          ? CafePoint(-sign, 0, 0)
+          : const CafePoint(0, -1, 0);
+      final palmLength = (finger - wrist).length;
+      final targetPoint = grip == null ? relaxed : _toLocal(grip.point);
+      final propNormal = grip == null ? idleNormal : _localVector(grip.normal);
+      final normal = _turnTowards(
+        idleNormal,
+        propNormal,
+        reach,
+        CafePoint(sign, 0, 0),
       );
-      // Aim the palm along the approach, then solve the two arm bones to the wrist.
-      final direction = grip == null
-          ? (portrait
-                    ? const CafePoint(0, -.9, -.10)
-                    : const CafePoint(0, -.06, -1))
-                .normalized
-          : (handTarget - start + const CafePoint(0, .08, 0)).normalized;
-      final desiredWrist = handTarget - direction * .067;
+      final approach = (targetPoint - start).normalized;
+      // Orient the fingers within the palm plane, following the approach of
+      // the forearm. The prop supplies the roll, especially as it tilts.
+      final requested = grip == null
+          ? idleDirection
+          : _localVector(grip.direction);
+      final guideWeight =
+          .42 * (requested.normalized.dot(approach) / .55).clamp(0.0, 1.0);
+      final activeDirection = _inPlane(
+        CafePoint.lerp(approach, requested.normalized, guideWeight),
+        propNormal,
+        idleDirection,
+      );
+      final direction = _inPlane(
+        _turnTowards(idleDirection, activeDirection, reach, _up),
+        normal,
+        idleDirection,
+      );
+      final palmNormal = _inPlane(normal, direction, idleNormal);
+      // The contact is where the fingers close, slightly in front of the
+      // palm. Keep the palm outside the vessel rather than inside its mesh.
+      final standoff = switch (grip?.style) {
+        CafeDeskGrip.handle => .025,
+        CafeDeskGrip.pinch => .014,
+        CafeDeskGrip.support => .012,
+        _ => .004,
+      };
+      final handleOffset = grip?.style == CafeDeskGrip.pinch ? .99 : .84;
+      final desiredWrist = CafePoint.lerp(
+        relaxed - idleDirection.normalized * (palmLength * .68),
+        targetPoint -
+            palmNormal * standoff -
+            direction * (palmLength * handleOffset),
+        reach,
+      );
       final upper = (elbow - shoulder).length, lower = (wrist - elbow).length;
       final axis = (desiredWrist - start).normalized;
       final length = (desiredWrist - start).length.clamp(
@@ -139,7 +193,7 @@ class CafeSeatedAvatar {
         upper + lower - .003,
       );
       final nextWrist = start + axis * length;
-      final bend = CafePoint(sign * .65, -1, .25);
+      final bend = CafePoint(sign * .35, -1, .22);
       final perpendicular = (bend - axis * bend.dot(axis)).normalized;
       final along =
           (upper * upper - lower * lower + length * length) / (2 * length);
@@ -153,16 +207,29 @@ class CafeSeatedAvatar {
         elbow - shoulder,
         nextElbow - start,
       );
-      motions['${side}ForeArm'] = _Motion.aim(
+      final palm = _Motion.orient(
+        wrist,
+        nextWrist,
+        finger - wrist,
+        const CafePoint(0, -1, 0),
+        direction,
+        palmNormal,
+      );
+      // Align the sleeve/forearm with the hand's roll, so a tilted mug
+      // doesn't appear to twist the wrist through a stationary cuff.
+      final forearm = (nextWrist - nextElbow).normalized;
+      motions['${side}ForeArm'] = _Motion.orient(
         elbow,
         nextElbow,
         wrist - elbow,
-        nextWrist - nextElbow,
+        const CafePoint(0, -1, 0),
+        forearm,
+        _inPlane(palmNormal, forearm, const CafePoint(0, -1, 0)),
       );
-      final palm = _Motion.aim(wrist, nextWrist, finger - wrist, direction);
       motions['${side}Hand'] = palm;
       wristPositions[side] = origin + _vector(nextWrist);
-      final curl = grip == null ? .10 : .10 + contact.grip * .80;
+      palmPositions[side] =
+          origin + _vector(nextWrist + direction * palmLength * .68);
       for (final digit in ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky']) {
         final prefix = '${side}Hand$digit';
         var previous = palm;
@@ -173,16 +240,39 @@ class CafeSeatedAvatar {
             motions[name] = previous;
             continue;
           }
-          final from = mesh.bone(name), to = mesh.bone(nextName);
+          final from = _bone(name), to = _bone(nextName);
           final axis = previous.normal(to - from).normalized;
-          final inward = palm.normal(const CafePoint(0, -1, 0));
+          // Each joint curls toward its own palm. For a pinch, thumb
+          // opposition and the index do the holding; the other fingers rest.
+          final pinch = grip?.style == CafeDeskGrip.pinch;
+          final thumb = digit == 'Thumb';
+          final holding = thumb || digit == 'Index' || digit == 'Middle';
+          final strength = grip?.style == CafeDeskGrip.handle
+              ? 1.0
+              : pinch
+              ? (holding ? .86 : .60)
+              : grip?.style == CafeDeskGrip.support
+              ? .45
+              : .18;
+          final curl =
+              [.38, .76, .48][j - 1] * close * strength +
+              (portrait ? .08 : .045);
+          final inward = thumb
+              ? (palmNormal * .65 +
+                        direction * .18 +
+                        (palm.point(_bone('${side}HandIndex1')) -
+                                    palm.point(from))
+                                .normalized *
+                            .7)
+                    .normalized
+              : palmNormal;
           final rotationAxis = axis.cross(inward);
           final closed = rotationAxis.length < .01
               ? axis
               : _Motion.rotateVector(
                   axis,
                   rotationAxis.normalized,
-                  curl * (digit == 'Thumb' ? .28 : .60),
+                  curl * (thumb ? .72 : 1),
                 );
           final next = _Motion.aim(
             from,
@@ -203,7 +293,7 @@ class CafeSeatedAvatar {
         : Iterable<int>.generate(mesh.positions.length);
     for (final i in vertices) {
       var position = _zero, normal = _zero;
-      final p = mesh.positions[i], n = mesh.normals[i];
+      final p = mesh.positions[i] * _scale, n = mesh.normals[i];
       for (var k = i * 4; k < i * 4 + 4; k++) {
         final weight = mesh.weights[k];
         if (weight <= 0) continue;
@@ -230,6 +320,34 @@ class CafeSeatedAvatar {
         ),
     ];
   }
+}
+
+// Project onto the desired plane using a stable alternate axis at the
+// singularities. Unlike a shortest-arc aim, these frames control palm roll.
+CafePoint _inPlane(CafePoint value, CafePoint normal, CafePoint fallback) {
+  final n = normal.normalized;
+  final projected = value - n * value.dot(n);
+  if (projected.length > .0001) return projected.normalized;
+  final other = fallback - n * fallback.dot(n);
+  if (other.length > .0001) return other.normalized;
+  return n
+      .cross(
+        n.x.abs() < .8 ? const CafePoint(1, 0, 0) : const CafePoint(0, 0, 1),
+      )
+      .normalized;
+}
+
+CafePoint _turnTowards(CafePoint a, CafePoint b, double t, CafePoint fallback) {
+  final from = a.normalized, to = b.normalized;
+  final dot = from.dot(to).clamp(-1.0, 1.0);
+  if (dot > .9999) return from;
+  final cross = from.cross(to);
+  final axis = cross.length < .001
+      ? from
+            .cross(_inPlane(fallback, from, const CafePoint(0, 0, 1)))
+            .normalized
+      : cross.normalized;
+  return _Motion.rotateVector(from, axis, math.acos(dot) * t);
 }
 
 /// A rigid rotation and translation for a skin joint, with no bone stretching.
@@ -262,6 +380,23 @@ class _Motion {
       rotateVector(_y, axis, angle),
       rotateVector(_z, axis, angle),
     );
+  }
+  factory _Motion.orient(
+    CafePoint from,
+    CafePoint to,
+    CafePoint bindDirection,
+    CafePoint bindNormal,
+    CafePoint direction,
+    CafePoint normal,
+  ) {
+    final a = bindDirection.normalized;
+    final b = _inPlane(bindNormal, a, _y);
+    final c = a.cross(b).normalized;
+    final u = direction.normalized;
+    final v = _inPlane(normal, u, _y);
+    final w = u.cross(v).normalized;
+    CafePoint rotate(CafePoint p) => u * p.dot(a) + v * p.dot(b) + w * p.dot(c);
+    return _Motion(from, to, rotate(_x), rotate(_y), rotate(_z));
   }
   static CafePoint rotateVector(CafePoint p, CafePoint axis, double angle) =>
       p * math.cos(angle) +

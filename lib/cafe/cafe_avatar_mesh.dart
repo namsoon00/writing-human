@@ -30,33 +30,32 @@ final class CafeAvatarMesh {
   late final List<int> compactVertices = compactIndices.toSet().toList(
     growable: false,
   );
-  // Keep the original skinned hands, fingers and lap. The connected knit sleeves
-  // are constructed along the same elbow and wrist positions for close views.
-  late final List<double> _armWeight = List.generate(positions.length, (i) {
+  // Draw the original hand skin and fingers in the first-person pass.
+  // The sleeves are connected to the solved wrists; the head and seated
+  // body remain part of the character used in the other view.
+  late final List<double> _handWeight = List.generate(positions.length, (i) {
     var weight = 0.0;
     for (var slot = i * 4; slot < i * 4 + 4; slot++) {
-      final name = names[joints[slot]];
-      if (name.contains('Hand') || name.endsWith('Leg')) {
-        weight += weights[slot];
-      }
+      if (names[joints[slot]].contains('Hand')) weight += weights[slot];
     }
     return weight;
   });
-  Uint16List _viewArms(Uint16List source) {
-    final arm = <int>[];
+  Uint16List _viewHands(Uint16List source) {
+    final result = <int>[];
     for (var i = 0; i < source.length; i += 3) {
-      final a = _armWeight[source[i]];
-      final b = _armWeight[source[i + 1]];
-      final c = _armWeight[source[i + 2]];
-      if (a > .22 && b > .22 && c > .22 && a + b + c > 1.85) {
-        arm.addAll(source.sublist(i, i + 3));
+      final a = source[i], b = source[i + 1], c = source[i + 2];
+      if (_handWeight[a] > .22 &&
+          _handWeight[b] > .22 &&
+          _handWeight[c] > .22 &&
+          _handWeight[a] + _handWeight[b] + _handWeight[c] > 1.85) {
+        result.addAll([a, b, c]);
       }
     }
-    return Uint16List.fromList(arm);
+    return Uint16List.fromList(result);
   }
 
-  late final firstPersonIndices = _viewArms(indices);
-  late final compactFirstPersonIndices = _viewArms(compactIndices);
+  late final firstPersonIndices = _viewHands(indices);
+  late final compactFirstPersonIndices = _viewHands(compactIndices);
   late final firstPersonVertices = firstPersonIndices.toSet().toList(
     growable: false,
   );

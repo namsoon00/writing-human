@@ -69,18 +69,6 @@ class CafeSeatedAvatar {
     final hips = _Motion.shift(offset);
     final motions = <String, _Motion>{};
     final sleeves = <CafeFace>[];
-    if (firstPerson) {
-      // Cover the bind-mesh waist seam beneath the camera while preserving
-      // the original seated legs and their fabric.
-      sleeves.addAll(
-        CafeAvatar.deskHem(
-          center: origin + _vector(CafePoint(0, .64, .16)),
-          woman: mesh.name == 'woman',
-          compact: compact,
-        ),
-      );
-    }
-
     for (final name in mesh.names) {
       motions[name] = body;
     }

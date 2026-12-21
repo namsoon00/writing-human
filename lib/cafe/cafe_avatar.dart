@@ -75,24 +75,6 @@ class CafeAvatar {
     return mesh.faces;
   }
 
-  static List<CafeFace> deskHem({
-    required CafePoint center,
-    required bool woman,
-    required bool compact,
-  }) {
-    final mesh = _AvatarMesh((p) => p, (n) => n, compact: compact);
-    final color = woman ? const Color(0xff81936a) : const Color(0xff967b62);
-    mesh.ellipsoid(
-      center,
-      const CafePoint(.18, .055, .14),
-      color,
-      'knit.hem',
-      slices: 14,
-      rings: 5,
-    );
-    return mesh.faces;
-  }
-
   final CafeCamera eye;
   final CafeCharacter character;
   final double yaw, phase, stride, gaitLength;

@@ -746,7 +746,11 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     final route = paperPanelRoute<String>(
       (_) => CafeRoomObjectPicker(
         objects: view.world.objects.values
-            .where((item) => item.kind != CafeObjectKind.architecture)
+            .where(
+              (item) =>
+                  item.kind != CafeObjectKind.architecture &&
+                  item.id != CafeWorld.lineBookmarkId,
+            )
             .toList(),
         selected: selectedObject,
       ),
@@ -1269,6 +1273,12 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     final object = view.world.objects[id];
     if (object == null || (widget.deskOnly && !object.isWindowDeskProp)) {
       return false;
+    }
+    if (id == CafeWorld.lineBookmarkId &&
+        view.atWindowDesk &&
+        view.space.home.lineBookmark != null) {
+      unawaited(_readDeskLine());
+      return true;
     }
     if (id == CafeWorld.penTrayId &&
         (widget.deskOnly || widget.onChooseDeskPen != null)) {
@@ -3593,7 +3603,9 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                             view.world.objects[id]?.isWindowDeskProp != true)) {
                       return;
                     }
-                    final object = view.world.deskPenFor(id) == null
+                    final object = id == CafeWorld.lineBookmarkId
+                        ? view.world.objects[id]!.parent!
+                        : view.world.deskPenFor(id) == null
                         ? id
                         : CafeWorld.penTrayId;
                     if (!editing) await _editRoom();

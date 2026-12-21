@@ -18,7 +18,9 @@ class CafeObject {
     this.defaultFinish = 0,
   });
   bool get isWindowDeskProp =>
-      parent == 'desk.window.table' || parent == CafeWorld.penTrayId;
+      parent == 'desk.window.table' ||
+      parent == CafeWorld.penTrayId ||
+      id == CafeWorld.lineBookmarkId;
 
   final String id, label;
   final CafeObjectKind kind;
@@ -624,6 +626,7 @@ extension CafePersonalObjects on CafeWorld {
   }
 
   CafePose _itemPose(String id) {
+    if (id == CafeWorld.lineBookmarkId) return const CafePose();
     if (!writingDesk || space.poses.containsKey(id)) return space.pose(id);
     if (compactWritingDesk) {
       return switch (id) {

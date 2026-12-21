@@ -1449,9 +1449,29 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
-    await tester.tap(menu);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('남긴 한 줄의 원문 펼치기'));
+    final scene = tester.widget<CafeScene>(find.byType(CafeScene));
+    final rect = tester.getRect(
+      find.byKey(const ValueKey('cafe-third-person-view')),
+    );
+    final view = scene.controller;
+    final bookmarkFace = view.world
+        .facesForObject(CafeWorld.lineBookmarkId)
+        .firstWhere((face) => face.part == 'ritual.print');
+    final point = CafeRenderer.project(
+      bookmarkFace.center,
+      view.viewCamera,
+      rect.size,
+    )!;
+    expect(
+      CafeRenderer.pick(
+        point,
+        view.viewCamera,
+        rect.size,
+        view.world,
+      )?.objectId,
+      CafeWorld.lineBookmarkId,
+    );
+    await tester.tapAt(rect.topLeft + point);
     await tester.pumpAndSettle();
     final body = find.byKey(const ValueKey('cafe-desk-source'));
     final marked = tester.widget<Text>(
@@ -1464,6 +1484,19 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect((await store.load()).home.lineBookmark?.line, saved.line);
+    expect(writes, 0);
+
+    await tester.tapAt(rect.topLeft + point);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('원문 더 보기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('창가 쪽지 비우기'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect((await store.load()).home.lineBookmark, isNull);
+    expect(view.world.objects[CafeWorld.lineBookmarkId], isNull);
+    expect(view.world.facesForObject(CafeWorld.lineBookmarkId), isEmpty);
     expect(writes, 0);
   });
 

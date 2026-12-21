@@ -1,6 +1,96 @@
 part of 'cafe_world.dart';
 
 extension CafeHomeGeometry on CafeWorld {
+  /// The paper and folded ribbon are attached to the closed book's mesh.
+  void _bookLineBookmark(
+    double x,
+    double top,
+    double z,
+    double width,
+    double length,
+  ) {
+    final near = x + width / 2 + .002;
+    final far = near - width * .55;
+    final half = length * .45;
+    final front = top + .0035;
+    final back = top + .012;
+    final paper = [
+      CafePoint(near, front, z + half),
+      CafePoint(near, front, z - half),
+      CafePoint(far, back, z - half),
+      CafePoint(far, back, z + half),
+    ];
+    _object(
+      CafeWorld.lineBookmarkId,
+      '남긴 한 줄의 원문 펼치기',
+      CafeObjectKind.prop,
+      CafePoint((near + far) / 2, (front + back) / 2, z),
+      () {
+        final underside = paper
+            .map((p) => CafePoint(p.x, p.y - .0015, p.z))
+            .toList();
+        const edge = Color(0xffbda481);
+        faces.add(
+          CafeFace(
+            underside.reversed.toList(),
+            const Color(0xffe2d0ad),
+            doubleSided: true,
+          ),
+        );
+        for (var i = 0; i < paper.length; i++) {
+          final next = (i + 1) % paper.length;
+          quad(
+            paper[i],
+            paper[next],
+            underside[next],
+            underside[i],
+            edge,
+            doubleSided: true,
+          );
+        }
+        faces.add(
+          CafeFace(
+            paper,
+            CafeWorld.cream,
+            part: 'ritual.print',
+            surface: CafeSurface.artwork,
+            unlit: true,
+            textureCoordinates: [
+              const Offset(0, 1 / CafeWorld.letterRows),
+              const Offset(1, 1 / CafeWorld.letterRows),
+              Offset(1, 0),
+              Offset.zero,
+            ],
+          ),
+        );
+        // A cloth ribbon slips around the fore edge and into the page block.
+        final ribbonZ = z - half * .70;
+        final ribbonHalf = length * .045;
+        final fold = [
+          CafePoint(near - .016, front - .002, ribbonZ),
+          CafePoint(near + .006, front - .002, ribbonZ),
+          CafePoint(near + .008, top - .005, ribbonZ),
+          CafePoint(near + .007, top - .029, ribbonZ),
+          CafePoint(near - .007, top - .031, ribbonZ),
+        ];
+        for (var i = 0; i < fold.length - 1; i++) {
+          CafePoint side(CafePoint p, double offset) =>
+              CafePoint(p.x, p.y, p.z + offset);
+          quad(
+            side(fold[i], ribbonHalf),
+            side(fold[i], -ribbonHalf),
+            side(fold[i + 1], -ribbonHalf),
+            side(fold[i + 1], ribbonHalf),
+            const Color(0xffa26141),
+            surface: CafeSurface.cord,
+            doubleSided: true,
+          );
+        }
+      },
+      type: CafeItemType.fixture,
+    );
+  }
+
   /// A tent card has its own opaque paper face and retained UVs, not an overlay.
   void _sentenceCard(
     String id,

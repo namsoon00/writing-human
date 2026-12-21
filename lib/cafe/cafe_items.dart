@@ -415,15 +415,24 @@ extension _IndividualCafeItems on CafeWorld {
             inlay(-u, edge * v - stroke, u, edge * v + stroke);
           }
         }
+        final bookmarked = writingDesk && space.home.lineBookmark != null;
+        if (bookmarked) _bookLineBookmark(x, top, side, width, length);
         if (!space.state(id)) return;
-        final labelDepth = width * (writingDesk ? .24 : .33);
+        final labelDepth =
+            width *
+            (bookmarked
+                ? .18
+                : writingDesk
+                ? .24
+                : .33);
+        final labelX = bookmarked ? x - width * .26 : x;
         final labelWidth = length * .39;
         _deskBookTitle(
           [
-            CafePoint(x + labelDepth, top + .0006, side + labelWidth),
-            CafePoint(x + labelDepth, top + .0006, side - labelWidth),
-            CafePoint(x - labelDepth, top + .0006, side - labelWidth),
-            CafePoint(x - labelDepth, top + .0006, side + labelWidth),
+            CafePoint(labelX + labelDepth, top + .0006, side + labelWidth),
+            CafePoint(labelX + labelDepth, top + .0006, side - labelWidth),
+            CafePoint(labelX - labelDepth, top + .0006, side - labelWidth),
+            CafePoint(labelX - labelDepth, top + .0006, side + labelWidth),
           ],
           title,
           part: 'desk-book.cover-title',

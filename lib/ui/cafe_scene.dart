@@ -567,6 +567,7 @@ class _CafeSceneState extends State<CafeScene>
     String writing,
     String? line,
     String? credit,
+    bool deskOnly,
   })?
   atlasKey;
   int atlasGeneration = 0;
@@ -653,14 +654,16 @@ class _CafeSceneState extends State<CafeScene>
     final home = widget.controller.space.home,
         date = widget.moment ?? defaultMoment;
     final source = widget.deskSource?.text;
+    final line = widget.deskOnly ? home.lineBookmark : widget.deskLine;
     final key = (
       day: CafeEditorial.day(date),
       pinned: home.pinned,
       source: source,
       title: widget.deskSource?.title,
       writing: widget.deskWriting,
-      line: widget.deskLine?.line,
-      credit: widget.deskLine?.credit,
+      line: line?.line,
+      credit: line?.credit,
+      deskOnly: widget.deskOnly,
     );
     if (key == atlasKey) return;
     atlasKey = key;
@@ -679,9 +682,12 @@ class _CafeSceneState extends State<CafeScene>
     ];
     for (var row = 0; row < 3; row++) {
       final y = row * 512.0;
-      if (row == 0 && widget.deskOnly) continue;
-      if (row == 0 && widget.deskLine != null) {
-        _paintDeskLine(drawing, widget.deskLine!);
+      if (row == 0 && widget.deskOnly) {
+        if (line != null) _paintBookLine(drawing, line);
+        continue;
+      }
+      if (row == 0 && line != null) {
+        _paintDeskLine(drawing, line);
         continue;
       }
       if (row == 0 && source != null) {
@@ -831,6 +837,52 @@ class _CafeSceneState extends State<CafeScene>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       previous?.dispose();
     });
+  }
+
+  void _paintBookLine(Canvas canvas, CafeLineBookmark line) {
+    canvas.drawRect(
+      const Rect.fromLTWH(0, 0, 768, 512),
+      Paint()..color = const Color(0xfffbefda),
+    );
+    canvas.drawRect(
+      const Rect.fromLTWH(18, 20, 732, 472),
+      Paint()
+        ..color = const Color(0xffb18c65)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 7,
+    );
+    _paintAtlasText(
+      canvas,
+      '내가 남긴 한 줄',
+      const Offset(48, 65),
+      width: 672,
+      size: 87,
+      lines: 1,
+      lineHeight: 1.25,
+      color: brandInk,
+    );
+    _paintAtlasText(
+      canvas,
+      line.line.replaceAll(RegExp(r'\s+'), ' ').trim(),
+      const Offset(48, 246),
+      width: 590,
+      size: 86,
+      lines: 1,
+      lineHeight: 1.25,
+      color: brandInk,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(666, 249)
+        ..lineTo(708, 300)
+        ..lineTo(666, 351),
+      Paint()
+        ..color = brandInk
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = 12,
+    );
   }
 
   void _paintDeskLine(Canvas canvas, CafeLineBookmark line) {
@@ -1145,7 +1197,8 @@ class _CafeSceneState extends State<CafeScene>
       _selectedEdge = null;
       _welcoming = false;
     }
-    if (oldWidget.deskLine != widget.deskLine ||
+    if (oldWidget.deskOnly != widget.deskOnly ||
+        oldWidget.deskLine != widget.deskLine ||
         oldWidget.deskSource != widget.deskSource ||
         oldWidget.deskWriting != widget.deskWriting ||
         oldWidget.moment != widget.moment ||
@@ -1301,7 +1354,10 @@ class _CafeSceneState extends State<CafeScene>
     }
     if (object.id == CafeWorld.activeDeskPenId) return false;
     if (widget.deskOnly && !object.isWindowDeskProp) return false;
-    if (widget.editing) return widget.onObjectSelected != null;
+    if (widget.editing) {
+      return object.id != CafeWorld.lineBookmarkId &&
+          widget.onObjectSelected != null;
+    }
     return widget.onItemActivated != null &&
         object.canUseFrom(c.camera.position, heldId: c.heldId);
   }
@@ -1688,6 +1744,9 @@ class _CafeSceneState extends State<CafeScene>
             label: widget.controller.world.objects[id]!.useLabel(
               widget.controller.space,
             ),
+            hint: id == CafeWorld.lineBookmarkId
+                ? widget.controller.space.home.lineBookmark?.line
+                : null,
             onTap: () {
               if (widget.editing) {
                 widget.onObjectSelected?.call(id);

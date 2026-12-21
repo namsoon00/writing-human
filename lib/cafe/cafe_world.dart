@@ -230,6 +230,7 @@ class CafeWorld {
   static const activeDeskPenId = 'desk.window.activePen';
   static const teaTrayId = 'desk.window.teaTray';
   static const sourceBookId = 'desk.window.sourceBook';
+  static const lineBookmarkId = 'desk.window.lineBookmark';
   static const _sparePenIds = [
     'desk.window.sparePen.0',
     'desk.window.sparePen.1',

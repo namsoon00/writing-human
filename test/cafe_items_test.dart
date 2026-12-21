@@ -4,6 +4,8 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
+import 'package:writing_human/cafe/cafe_home.dart';
+import 'package:writing_human/data/model.dart';
 import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_sign_atlas.dart';
 import 'package:writing_human/cafe/cafe_space.dart';
@@ -67,6 +69,71 @@ void main() {
       }
     },
   );
+
+  test('A saved line is attached to the book and independently pickable', () {
+    const bookmark = CafeLineBookmark(
+      RegisteredOriginal('saved', '남겨 둔 문장.'),
+      PencilMark(0, 8),
+    );
+    for (final recent in [null, 0]) {
+      final view = CafeViewController(
+        seat: CafeSeat.window,
+        focusWindowDesk: true,
+        writingDesk: true,
+        dailyBookIndex: 1,
+        recentBookIndex: recent,
+        space: const CafeSpace(home: CafeHome(lineBookmark: bookmark)),
+      );
+      addTearDown(view.dispose);
+      final world = view.world;
+      final book = recent == null
+          ? CafeWorld.dailyBookId
+          : CafeWorld.sourceBookId;
+      final object = world.objects[CafeWorld.lineBookmarkId]!;
+      expect(object.parent, book);
+      expect(object.isWindowDeskProp, isTrue);
+      expect(object.footprint, isNull);
+      expect(world.validateLayout(), isNull);
+      final paper = world
+          .facesForObject(object.id)
+          .firstWhere((f) => f.part == 'ritual.print');
+      expect(paper.points.map((p) => p.y).toSet().length, greaterThan(1));
+      expect(world.facesForObject(object.id).length, greaterThan(5));
+      for (final size in [const Size(320, 690), const Size(390, 844)]) {
+        for (final id in [book, object.id]) {
+          expect(
+            world
+                .facesForObject(id)
+                .where(
+                  (face) => id != book || face.part == 'desk-book.cover-title',
+                )
+                .map(
+                  (face) =>
+                      CafeRenderer.project(face.center, view.viewCamera, size),
+                )
+                .nonNulls
+                .any(
+                  (point) =>
+                      (Offset.zero & size).contains(point) &&
+                      CafeRenderer.pick(
+                            point,
+                            view.viewCamera,
+                            size,
+                            world,
+                          )?.objectId ==
+                          id,
+                ),
+            isTrue,
+            reason: '$id can be touched in $size',
+          );
+        }
+      }
+    }
+    expect(
+      CafeWorld(writingDesk: true).objects[CafeWorld.lineBookmarkId],
+      isNull,
+    );
+  });
 
   test('Pens remain in the holder and can be picked from both views', () {
     final selected = const CafeSpace().withDeskPen(CafeDeskPen.gel);

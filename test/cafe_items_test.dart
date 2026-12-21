@@ -99,6 +99,14 @@ void main() {
           .firstWhere((f) => f.part == 'ritual.print');
       expect(paper.points.map((p) => p.y).toSet().length, greaterThan(1));
       expect(world.facesForObject(object.id).length, greaterThan(5));
+      final ribbon = world
+          .facesForObject(object.id)
+          .where((f) => f.surface == CafeSurface.cord);
+      expect(ribbon, isNotEmpty);
+      expect(
+        ribbon.every((face) => face.materialTint == const Color(0xffa26141)),
+        isTrue,
+      );
       for (final size in [const Size(320, 690), const Size(390, 844)]) {
         for (final id in [book, object.id]) {
           expect(

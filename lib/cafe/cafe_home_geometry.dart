@@ -73,6 +73,8 @@ extension CafeHomeGeometry on CafeWorld {
           CafePoint(near + .007, top - .029, ribbonZ),
           CafePoint(near - .007, top - .031, ribbonZ),
         ];
+        const ribbonColor = Color(0xffa26141);
+        final ribbonStart = faces.length;
         for (var i = 0; i < fold.length - 1; i++) {
           CafePoint side(CafePoint p, double offset) =>
               CafePoint(p.x, p.y, p.z + offset);
@@ -81,10 +83,13 @@ extension CafeHomeGeometry on CafeWorld {
             side(fold[i], -ribbonHalf),
             side(fold[i + 1], -ribbonHalf),
             side(fold[i + 1], ribbonHalf),
-            const Color(0xffa26141),
+            ribbonColor,
             surface: CafeSurface.cord,
             doubleSided: true,
           );
+        }
+        for (final face in faces.skip(ribbonStart)) {
+          face.materialTint = ribbonColor;
         }
       },
       type: CafeItemType.fixture,

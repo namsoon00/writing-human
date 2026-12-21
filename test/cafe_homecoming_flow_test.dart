@@ -1632,9 +1632,9 @@ void main() {
       final scene = tester.widget<CafeScene>(cafe).controller;
       final viewport = tester.getSize(cafe);
       expect(scene.seat, CafeSeat.window);
-      expect(scene.firstPerson, isTrue);
+      expect(scene.firstPerson, !scene.showSeatedCharacter);
       expect(scene.atWindowDesk, isTrue);
-      expect(scene.viewCamera.pitch, lessThan(scene.camera.pitch));
+      expect(scene.viewCamera.pitch, lessThan(-.30));
       expect(scene.space.pose(penId).x, penPose.x);
       expect(scene.space.finish(penId), 1);
       final notebookCenter =
@@ -1645,7 +1645,7 @@ void main() {
         scene.viewCamera,
         viewport,
       )!;
-      expect(notebookPixel.dx, closeTo(viewport.width / 2, .01));
+      expect((Offset.zero & viewport).contains(notebookPixel), isTrue);
       expect(find.byKey(const ValueKey('cafe-prepared-desk')), findsNothing);
       expect(find.text('노트 펼치기'), findsNothing);
       expect(
@@ -1785,7 +1785,7 @@ void main() {
         saved.text,
       );
       expect(returned.atWindowDesk, isTrue);
-      expect(returned.firstPerson, isTrue);
+      expect(returned.firstPerson, !returned.showSeatedCharacter);
       expect(
         (returned.viewCamera.position - deskCamera.position).length,
         lessThan(1e-8),

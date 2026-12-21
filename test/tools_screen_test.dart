@@ -114,6 +114,12 @@ void main() {
                     ))
               .toJson(),
         );
+        for (final candidate in WritingPenPreset.values) {
+          final slide = tester.widget<AnimatedSlide>(
+            find.byKey(ValueKey('pen-draw-${candidate.name}')),
+          );
+          expect(slide.offset.dx, candidate == pen ? -.22 : 0);
+        }
         expect(
           tester
               .widgetList<StationeryTool>(find.byType(StationeryTool))
@@ -126,6 +132,53 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('Pen is drawn out and returned without moving its tap target', (
+    tester,
+  ) async {
+    final store = MemoryStore()..data = _library;
+    final controller = LibraryController(store, _library);
+    addTearDown(controller.dispose);
+    await open(tester, controller);
+    final oldPen = find.byKey(const ValueKey('writing-pen-hexagonal'));
+    final newPen = find.byKey(const ValueKey('writing-pen-light'));
+    Finder drawing(Finder choice) =>
+        find.descendant(of: choice, matching: find.byType(StationeryTool));
+    final oldBounds = tester.getRect(oldPen);
+    final newBounds = tester.getRect(newPen);
+    final oldX = tester.getCenter(drawing(oldPen)).dx;
+    final newX = tester.getCenter(drawing(newPen)).dx;
+    await tester.tap(newPen);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 110));
+    final movingX = tester.getCenter(drawing(newPen)).dx;
+    expect(movingX, lessThan(newX));
+    expect(tester.getCenter(drawing(oldPen)).dx, greaterThan(oldX));
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(drawing(newPen)).dx, lessThan(movingX));
+    expect(tester.getRect(oldPen), oldBounds);
+    expect(tester.getRect(newPen), newBounds);
+    expect(store.data.activeBook!.writingTools.pen, WritingPenPreset.light);
+
+    tester.view.physicalSize = const Size(320, 640);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pumpAndSettle();
+    final pencil = find.byKey(const ValueKey('writing-pen-pencil'));
+    await tester.scrollUntilVisible(pencil, 80);
+    await tester.tap(pencil);
+    await tester.pumpAndSettle();
+    final animation = tester.widget<AnimatedSlide>(
+      find.byKey(const ValueKey('pen-draw-pencil')),
+    );
+    expect(animation.duration, Duration.zero);
+    expect(animation.offset.dx, -.22);
+    expect(store.data.activeBook!.writingTools.pen, WritingPenPreset.pencil);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'Tool choices precede a compact sample and all default pen settings fit safe areas',
@@ -151,11 +204,19 @@ void main() {
         }
         for (final drawing in tester.widgetList(find.byType(StationeryTool))) {
           final illustration = tester.getSize(find.byWidget(drawing));
-          expect(illustration.height, greaterThan(illustration.width));
+          if ((drawing as StationeryTool).horizontal) {
+            expect(illustration.width, greaterThan(illustration.height));
+          } else {
+            expect(illustration.height, greaterThan(illustration.width));
+          }
         }
         final fontRow = [
           for (final name in [developmentFontLabel, ...fontNames])
-            tester.getCenter(find.widgetWithText(TextButton, name)).dy,
+            tester
+                .getCenter(
+                  find.widgetWithText(TextButton, name, skipOffstage: false),
+                )
+                .dy,
         ];
         expect(fontRow.toSet(), hasLength(size.width == 320 ? 2 : 1));
       }
@@ -167,9 +228,12 @@ void main() {
       );
       expect(tester.getSize(specimen).height, lessThanOrEqualTo(110));
       final guides = find.widgetWithText(SwitchListTile, '줄 가이드');
+      await tester.scrollUntilVisible(guides, 100);
+      await tester.pumpAndSettle();
       expect(guides.hitTestable(), findsOneWidget);
       expect(tester.getRect(guides).bottom, lessThanOrEqualTo(844 - 34));
       for (final name in ['쓰는 인간체', '나눔명조', '나눔명조 Bold', '나눔고딕']) {
+        await tester.scrollUntilVisible(find.text(name), -100);
         expect(find.text(name).hitTestable(), findsOneWidget);
       }
       expect(tester.takeException(), isNull);
@@ -188,9 +252,10 @@ void main() {
       final specimen = find.byKey(const ValueKey('tool-paper-specimen'));
       final before = tester.getRect(specimen);
       final sliderFinder = find.byKey(const ValueKey('font-size-slider'));
-      await tester.ensureVisible(sliderFinder);
+      await tester.scrollUntilVisible(sliderFinder, 100);
       await tester.pumpAndSettle();
-      expect(tester.getRect(specimen), before);
+      final pinned = tester.getRect(specimen);
+      expect(pinned.top, lessThanOrEqualTo(before.top));
       expect(specimen.hitTestable(), findsOneWidget);
       final sliderFrame = tester.getRect(sliderFinder);
       final gesture = await tester.startGesture(sliderFrame.center);
@@ -210,7 +275,7 @@ void main() {
       expect(store.data.style.fontSize, 20);
       expect(store.data.activeBook!.writingTools.fontSize, selectedSize);
       expect(store.data.pages.single.toJson(), _library.pages.single.toJson());
-      expect(tester.getRect(specimen).top, before.top);
+      expect(tester.getRect(specimen).top, pinned.top);
       await open(tester, controller, bookId: 'other');
       expect(tester.widget<Slider>(sliderFinder).value, 20);
       await open(tester, controller);
@@ -428,15 +493,17 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await tester.pumpAndSettle();
       final tone = find.byKey(const ValueKey('tool-wash-tone-1'));
-      await tester.ensureVisible(tone);
+      await tester.scrollUntilVisible(tone, 100);
       await tester.tap(tone);
       await tester.pumpAndSettle();
       expect(store.data.style.bookDetails.pencil.tone, 1);
       final erase = find.byKey(const ValueKey('choose-paper-tool-eraser'));
-      await tester.ensureVisible(erase);
+      await tester.scrollUntilVisible(erase, -100);
       await tester.tap(erase);
       await tester.pumpAndSettle();
-      expect(find.text('밑칠한 곳을 문지르면 지워져요.\n글씨는 그대로 남아요.'), findsOneWidget);
+      final help = find.text('밑칠한 곳을 문지르면 지워져요.\n글씨는 그대로 남아요.');
+      await tester.scrollUntilVisible(help, 100);
+      expect(help, findsOneWidget);
       expect(store.data.pages, isEmpty);
       expect(tester.takeException(), isNull);
     },

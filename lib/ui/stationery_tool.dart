@@ -14,26 +14,36 @@ class StationeryTool extends StatelessWidget {
     required this.tool,
     required this.color,
     this.penPreset = WritingPenPreset.fountain,
+    this.size = const Size(74, 76),
+    this.horizontal = false,
   });
 
   final PaperTool tool;
   final Color color;
   final WritingPenPreset penPreset;
+  final Size size;
+  final bool horizontal;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: CustomPaint(
-      size: const Size(74, 76),
-      painter: _StationeryPainter(tool, color, penPreset),
+      size: size,
+      painter: _StationeryPainter(tool, color, penPreset, horizontal),
     ),
   );
 }
 
 class _StationeryPainter extends CustomPainter {
-  const _StationeryPainter(this.tool, this.color, this.penPreset);
+  const _StationeryPainter(
+    this.tool,
+    this.color,
+    this.penPreset,
+    this.horizontal,
+  );
   final PaperTool tool;
   final Color color;
   final WritingPenPreset penPreset;
+  final bool horizontal;
 
   void _body(Canvas canvas, Rect rect, Color tint, double radius) {
     final shape = RRect.fromRectAndRadius(rect, Radius.circular(radius));
@@ -124,8 +134,12 @@ class _StationeryPainter extends CustomPainter {
     final eraser = tool == PaperTool.eraser;
     final scale = math.min(size.width / 74, size.height / 76);
     canvas.translate(size.width / 2, size.height / 2);
-    canvas.rotate((eraser ? 78 : 71) * math.pi / 180);
-    canvas.scale(scale * (eraser ? .68 : .54));
+    if (horizontal) {
+      canvas.scale(math.min(size.width / 150, size.height / 42));
+    } else {
+      canvas.rotate((eraser ? 78 : 71) * math.pi / 180);
+      canvas.scale(scale * (eraser ? .68 : .54));
+    }
     canvas.translate(-70, -21);
     final brass = Paint()..color = const Color(0xffb39a69);
     final edge = Paint()
@@ -214,5 +228,8 @@ class _StationeryPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_StationeryPainter old) =>
-      tool != old.tool || color != old.color || penPreset != old.penPreset;
+      tool != old.tool ||
+      color != old.color ||
+      penPreset != old.penPreset ||
+      horizontal != old.horizontal;
 }

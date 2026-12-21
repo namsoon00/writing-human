@@ -8,7 +8,7 @@ import 'paper_panel.dart';
 import 'paper_tool.dart';
 import 'font_size_control.dart';
 import 'stationery_tool.dart';
-import 'pen_specimen.dart';
+import 'pen_case.dart';
 import 'book_detail_tools.dart';
 import 'book_detail_design.dart';
 import 'pencil_marks.dart';
@@ -81,18 +81,18 @@ class _ToolsScreenState extends State<ToolsScreen> {
           controller.setWritingTools(widget.bookId, changes);
       final tool = wash.enabled ? _tool : PaperTool.writing;
       final panel = panelPaperColor(paperColors[effectiveStyle.paperIndex]);
-      final preview = Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _tools(tool, effectiveStyle, wash),
-            const SizedBox(height: 8),
-            _ToolSpecimen(
-              style: effectiveStyle.copy(fontSize: _previewFontSize),
-              tool: tool,
-            ),
-          ],
+      final picker = Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: _tools(tool, effectiveStyle, wash),
+      );
+      final preview = ColoredBox(
+        color: panel,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          child: _ToolSpecimen(
+            style: effectiveStyle.copy(fontSize: _previewFontSize),
+            tool: tool,
+          ),
         ),
       );
       final settings = Padding(
@@ -122,8 +122,6 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 style: TextStyle(fontSize: 14, height: 1.6, color: muted),
               )
             else ...[
-              _penChoices(effectiveStyle, panel, setTools),
-              const Divider(height: 16),
               _row(
                 '잉크',
                 Wrap(
@@ -221,28 +219,45 @@ class _ToolsScreenState extends State<ToolsScreen> {
             Expanded(
               child: LayoutBuilder(
                 builder: (context, box) {
-                  // Keep the result in view while the controls scroll. Large
-                  // accessibility text and short screens use one full scroll.
+                  // On taller screens the sample stays in view once the case
+                  // scrolls away. Short screens keep every control scrollable.
                   final pinPreview =
                       box.maxHeight >= 460 &&
                       MediaQuery.textScalerOf(context).scale(16) <= 22;
-                  if (pinPreview) {
-                    return Column(
-                      children: [
-                        preview,
-                        Expanded(
-                          child: SingleChildScrollView(
-                            key: const ValueKey('tool-settings-scroll'),
-                            child: settings,
+                  final scroll = CustomScrollView(
+                    key: ValueKey('tool-settings-scroll-${tool.name}'),
+                    slivers: [
+                      if (!pinPreview) SliverToBoxAdapter(child: picker),
+                      if (tool == PaperTool.writing)
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                            child: PenCase(
+                              selected: effectiveStyle.penPreset,
+                              color: penColors[effectiveStyle.penIndex],
+                              panel: panel,
+                              onSelected: controller.saveError == null
+                                  ? (pen) =>
+                                        setTools(BookWritingTools(pen: pen))
+                                  : null,
+                            ),
                           ),
                         ),
-                      ],
-                    );
-                  }
-                  return SingleChildScrollView(
-                    key: const ValueKey('tool-full-scroll'),
-                    child: Column(children: [preview, settings]),
+                      if (pinPreview)
+                        PinnedHeaderSliver(child: preview)
+                      else
+                        SliverToBoxAdapter(child: preview),
+                      SliverToBoxAdapter(child: settings),
+                    ],
                   );
+                  return pinPreview
+                      ? Column(
+                          children: [
+                            picker,
+                            Expanded(child: scroll),
+                          ],
+                        )
+                      : scroll;
                 },
               ),
             ),
@@ -259,51 +274,6 @@ class _ToolsScreenState extends State<ToolsScreen> {
       );
       return PopScope(canPop: controller.saveError == null, child: surface);
     },
-  );
-
-  Widget _penChoices(
-    WritingStyle style,
-    Color panel,
-    ValueChanged<BookWritingTools> setTools,
-  ) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      const Text('펜 종류', style: TextStyle(fontSize: 14, color: muted)),
-      const SizedBox(height: 4),
-      Wrap(
-        spacing: 6,
-        runSpacing: 4,
-        children: [
-          for (final preset in WritingPenPreset.values)
-            Semantics(
-              selected: preset == style.penPreset,
-              child: OutlinedButton(
-                key: ValueKey('writing-pen-${preset.name}'),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(48, PaperLayout.minTarget),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 6,
-                  ),
-                  side: BorderSide(
-                    color: preset == style.penPreset ? brandInk : line,
-                  ),
-                  backgroundColor: preset == style.penPreset
-                      ? panelSelectedColor(panel)
-                      : null,
-                ),
-                onPressed: controller.saveError != null
-                    ? null
-                    : () => setTools(BookWritingTools(pen: preset)),
-                child: InkMarkedLabel(
-                  visible: preset == style.penPreset,
-                  child: Text(PenSpecimen.of(preset).label),
-                ),
-              ),
-            ),
-        ],
-      ),
-    ],
   );
 
   Widget _fontChoices(
@@ -447,13 +417,15 @@ class _ToolsScreenState extends State<ToolsScreen> {
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 4,
-                            vertical: 8,
+                            vertical: 9,
                           ),
                           child: Opacity(
                             opacity: enabled ? 1 : .4,
-                            child: Column(
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 StationeryTool(
+                                  size: const Size(24, 30),
                                   tool: tool,
                                   penPreset: style.penPreset,
                                   color: tool == PaperTool.writing
@@ -463,15 +435,16 @@ class _ToolsScreenState extends State<ToolsScreen> {
                                           wash,
                                         ),
                                 ),
-                                const SizedBox(height: 4),
-                                InkMarkedLabel(
-                                  visible: active,
-                                  emphasized: true,
+                                SizedBox(
+                                  width: 10,
+                                  child: active ? const InkMark(size: 8) : null,
+                                ),
+                                Flexible(
                                   child: Text(
                                     label,
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
-                                      fontSize: 16,
+                                      fontSize: 14,
                                       color: active ? brandInk : muted,
                                     ),
                                   ),

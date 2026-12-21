@@ -253,7 +253,14 @@ void main() {
       await tester.tap(find.byTooltip('쓰기 도구'));
       await tester.pumpAndSettle();
       final slider = find.byKey(const ValueKey('font-size-slider'));
-      await tester.ensureVisible(slider);
+      await tester.scrollUntilVisible(
+        slider,
+        120,
+        scrollable: find.descendant(
+          of: find.byKey(const ValueKey('tool-settings-scroll-writing')),
+          matching: find.byType(Scrollable),
+        ),
+      );
       await tester.pumpAndSettle();
       await tester.tap(slider);
       await tester.pumpAndSettle();

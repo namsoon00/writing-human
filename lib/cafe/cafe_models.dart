@@ -119,8 +119,27 @@ final class CafeModels {
   final List<CafeAvatarMesh> avatars;
 
   static Future<CafeModels>? _loading;
+  static Future<CafeModels>? _loadingWithAvatars;
 
-  static Future<CafeModels> load() => _loading ??= _load();
+  static Future<CafeModels> load({bool includeAvatars = true}) {
+    final room = _loading ??= _load();
+    if (!includeAvatars) return room;
+    return _loadingWithAvatars ??= _loadWithAvatars(room);
+  }
+
+  static Future<CafeModels> _loadWithAvatars(Future<CafeModels> room) async {
+    try {
+      final models = await room;
+      final avatars = await Future.wait([
+        CafeAvatarMesh.load('man'),
+        CafeAvatarMesh.load('woman'),
+      ]);
+      return CafeModels._(models.meshes, models.texture, avatars);
+    } catch (_) {
+      _loadingWithAvatars = null;
+      rethrow;
+    }
+  }
 
   static Future<CafeModels> _load() async {
     try {
@@ -132,11 +151,7 @@ final class CafeModels {
       );
       try {
         final frame = await codec.getNextFrame();
-        final avatars = await Future.wait([
-          CafeAvatarMesh.load('man'),
-          CafeAvatarMesh.load('woman'),
-        ]);
-        return CafeModels._(meshes, frame.image, avatars);
+        return CafeModels._(meshes, frame.image, const []);
       } finally {
         codec.dispose();
       }

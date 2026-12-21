@@ -246,10 +246,10 @@ extension CafeUseGeometry on CafeWorld {
       use,
       thirdPerson: thirdPerson,
     );
-    if (!thirdPerson || !writingDesk || models.avatars.isEmpty) return held;
+    if (!thirdPerson || !writingDesk) return held;
     final sip = _sipTilt(use);
     final forward = CafePoint(math.sin(camera.yaw), 0, -math.cos(camera.yaw));
-    // The larger seated Meshy rig has a higher mouth than the legacy actor.
+    // Bring the rim toward the seated eye when taking a sip.
     return held + CafePoint(0, .085 * sip, 0) - forward * (.065 * sip);
   }
 

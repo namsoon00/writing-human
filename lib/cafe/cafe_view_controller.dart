@@ -6,7 +6,6 @@ import 'cafe_camera.dart';
 import 'cafe_models.dart';
 import 'cafe_checkpoint.dart';
 import 'cafe_avatar.dart';
-import 'cafe_seated_avatar.dart';
 import 'cafe_body.dart';
 import 'cafe_chase_camera.dart';
 import 'cafe_recorded_motion.dart';
@@ -309,48 +308,15 @@ class CafeViewController extends ChangeNotifier {
   final bool preparingDeskTea;
   bool deskBookmark;
   int deskCover, deskPaper;
-  bool get hasSeatedCharacter =>
-      focusWindowDesk &&
-      writingDesk &&
-      seat == CafeSeat.window &&
-      world.models.avatars.isNotEmpty;
-  bool get showSeatedCharacter =>
-      hasSeatedCharacter &&
-      (!preparingDeskTea && !selectingDeskPen || using || heldId != null);
   bool get firstPerson => seat != null;
-  // Seated hands and props live in the same world coordinates even when the
-  // observer is looking through the person's eyes.
-  bool get usesActorForProps => !firstPerson || showSeatedCharacter;
+  // Use the seated eye as the world-space reference for moving desk props.
+  bool get usesActorForProps => !firstPerson || (atWindowDesk && writingDesk);
 
-  Object? _seatedPoseKey;
-  CafeSeatedAvatar? _seatedAvatar;
-  List<CafeFace> get seatedAvatarFaces {
-    final frame = useFrame;
-    final eye = actorCamera;
-    final key = (
-      world,
-      space.character,
-      eye.position.x,
-      eye.position.y,
-      eye.position.z,
-      eye.yaw,
-      frame?.id,
-      frame?.kind,
-      frame?.progress,
-      frame?.held,
-    );
-    if (_seatedPoseKey != key) {
-      _seatedPoseKey = key;
-      _seatedAvatar = CafeSeatedAvatar(
-        world.models.avatars[space.character.index],
-        eye,
-        world.deskContact(eye, frame),
-        compact: reducedDetail,
-        firstPerson: true,
-      );
-    }
-    return _seatedAvatar!.faces;
-  }
+  List<CafeFace> visibleAvatarFaces({bool compact = false}) => firstPerson
+      ? const []
+      : compact
+      ? avatar.walkingFaces
+      : avatar.faces;
 
   Object? _seatedCameraKey;
   CafeCamera? _seatedCameraValue;
@@ -359,8 +325,8 @@ class CafeViewController extends ChangeNotifier {
     final eye = actorCamera;
     final forward = CafePoint(math.sin(eye.yaw), 0, -math.cos(eye.yaw));
     // Keep the eye over the seated pelvis, with only a small forward lean.
-    // Moving the camera over the notebook exaggerates nearby hands and cuts
-    // off the tea set at the edge of a portrait screen.
+    // Moving the camera over the notebook cuts off the tea set at the edge
+    // of a portrait screen.
     return CafePoint(eye.position.x, 1.32, eye.position.z) + forward * .06;
   }
 
@@ -488,17 +454,17 @@ class CafeViewController extends ChangeNotifier {
   CafeCamera get viewCamera {
     if (preparingDeskTea && writingDesk) return _teaActionCamera(useFrame);
     if (selectingDeskPen) {
-      if (!showSeatedCharacter) return _penPickerCamera;
       final frame = useFrame;
-      final p = frame?.progress ?? 1.0;
-      final blend = frame?.kind == CafeUseKind.putDown
+      if (!writingDesk || frame == null) return _penPickerCamera;
+      final p = frame.progress;
+      final blend = frame.kind == CafeUseKind.putDown
           ? 1 - CafeBody.ease((p - .82) / .18)
-          : frame?.kind == CafeUseKind.pickUp
+          : frame.kind == CafeUseKind.pickUp
           ? CafeBody.ease(p / .22)
           : 1.0;
       final eye = actorCamera;
       final forward = CafePoint(math.sin(eye.yaw), 0, -math.cos(eye.yaw));
-      final handView = _gazeAt(
+      final penView = _gazeAt(
         _deskEye,
         eye.position +
             forward * .37 +
@@ -506,7 +472,7 @@ class CafeViewController extends ChangeNotifier {
             const CafePoint(0, -.24, 0),
         .62,
       );
-      return CafeCamera.interpolate(_penPickerCamera, handView, blend);
+      return CafeCamera.interpolate(_penPickerCamera, penView, blend);
     }
     if (preparingDeskTea) return _teaPreparationCamera;
     if (atWindowDesk) return writingDesk ? _seatedCamera : _windowDeskCamera;

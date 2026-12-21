@@ -105,7 +105,9 @@ class CafeNotebookModelSurface extends StatefulWidget {
 }
 
 class _CafeNotebookModelSurfaceState extends State<CafeNotebookModelSurface> {
-  late final Future<CafeModels> _models = CafeModels.load();
+  late final Future<CafeModels> _models = CafeModels.load(
+    includeAvatars: false,
+  );
 
   @override
   Widget build(BuildContext context) => ColoredBox(
@@ -335,7 +337,9 @@ class CafeTeaLeafPreview extends StatefulWidget {
 }
 
 class _CafeTeaLeafPreviewState extends State<CafeTeaLeafPreview> {
-  late final Future<CafeModels> _models = CafeModels.load();
+  late final Future<CafeModels> _models = CafeModels.load(
+    includeAvatars: false,
+  );
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -431,7 +435,7 @@ class _TeaLeafPreviewPainter extends CustomPainter {
 /// Rasterize just the front of the selected physical pen once. The contact
 /// point is fixed at (10, 10), so stroke animation never moves the glyph.
 Future<ui.Image> renderCafePenTip(CafeDeskPen pen) async {
-  final assets = await CafeModels.load();
+  final assets = await CafeModels.load(includeAvatars: false);
   final model = switch (pen) {
     CafeDeskPen.fountain => CafeModel.fountainPen,
     CafeDeskPen.ballpoint => CafeModel.hexPen,

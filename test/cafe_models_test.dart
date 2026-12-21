@@ -100,7 +100,7 @@ void main() {
     'The actual Meshy bundle joins both rooms and retains pen picks',
     (tester) async {
       await tester.runAsync(() async {
-        final models = await CafeModels.load();
+        final models = await CafeModels.load(includeAvatars: false);
         expect(models.texture!.width, 2048);
         expect(models.meshes.keys, unorderedEquals(CafeModel.values));
         final view = CafeViewController(
@@ -126,7 +126,9 @@ void main() {
         view.useModels(models);
         final room = view.world;
         final yard = room.linkedWorld;
-        expect(view.showSeatedCharacter, isTrue);
+        expect(models.avatars, isEmpty);
+        expect(view.visibleAvatarFaces(), isEmpty);
+        expect(view.usesActorForProps, isTrue);
         expect(view.viewCamera, same(initialCamera));
         expect(view.viewCamera, same(view.viewCamera));
         expect(room.faces.any((face) => face.part == 'model.table'), isTrue);

@@ -1258,16 +1258,6 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _reachForDeskBook(
-    String id,
-    Future<void> Function() open,
-  ) async {
-    if (view.showSeatedCharacter && !await _gesture(id, CafeUseKind.touch)) {
-      return;
-    }
-    if (mounted && ModalRoute.of(context)?.isCurrent == true) await open();
-  }
-
   bool _activateItem(String id, {bool viaWalkways = false}) {
     if (editing ||
         roomLoading ||
@@ -1330,11 +1320,11 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       if (id == CafeWorld.sourceBookId) {
         if (_recentReading case final visit?
             when _recommendedBook(visit.key) != null) {
-          unawaited(_reachForDeskBook(id, () => _resumeRecommendedBook(visit)));
+          unawaited(_resumeRecommendedBook(visit));
           return true;
         }
         if (widget.onChooseDeskBook != null) {
-          unawaited(_reachForDeskBook(id, () => _chooseDeskItem(book: true)));
+          unawaited(_chooseDeskItem(book: true));
           return true;
         }
       }
@@ -1345,13 +1335,10 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
     if (id == CafeWorld.dailyBookId) {
       unawaited(
-        _reachForDeskBook(
-          id,
-          () => _recommendations(
-            book:
-                cafeRecommendedBooks[view.world.deskDailyBookIndex ??
-                    _dailyBookIndex],
-          ),
+        _recommendations(
+          book:
+              cafeRecommendedBooks[view.world.deskDailyBookIndex ??
+                  _dailyBookIndex],
         ),
       );
       return true;
@@ -1451,9 +1438,9 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         ModalRoute.isCurrentOf(context) != true) {
       return;
     }
-    if (view.showSeatedCharacter) {
+    if (widget.deskOnly) {
       if (!await _gesture(id, CafeUseKind.pickUp) || !await _putDown()) return;
-    } else if (!widget.deskOnly && !await _gesture(id, CafeUseKind.touch)) {
+    } else if (!await _gesture(id, CafeUseKind.touch)) {
       return;
     }
     if (!mounted || !view.atWindowDesk) return;
@@ -3256,6 +3243,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   }
 
   bool get _canChooseCharacter =>
+      !widget.deskOnly &&
       !roomLoading &&
       !roomLoadFailed &&
       !roomSaving &&

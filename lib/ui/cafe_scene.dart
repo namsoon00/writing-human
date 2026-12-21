@@ -425,7 +425,7 @@ class _CafeSceneState extends State<CafeScene>
   CafeCamera _teaView(CafeViewController controller, CafeCamera normal) {
     final use = controller.useFrame;
     if (!controller.atWindowDesk ||
-        controller.showSeatedCharacter ||
+        controller.writingDesk ||
         use == null ||
         controller.preparingDeskTea) {
       return normal;
@@ -623,7 +623,8 @@ class _CafeSceneState extends State<CafeScene>
           ..addListener(() {
             final c = widget.controller;
             final elapsed = useAnimation.lastElapsedDuration;
-            if (c.showSeatedCharacter &&
+            if (c.atWindowDesk &&
+                c.writingDesk &&
                 (_reducedDetail || _frameBudget.economy) &&
                 elapsed != null &&
                 useAnimation.value < 1) {
@@ -1093,7 +1094,9 @@ class _CafeSceneState extends State<CafeScene>
 
   Future<void> _loadModels() async {
     try {
-      final models = await CafeModels.load();
+      final models = await CafeModels.load(
+        includeAvatars: !widget.controller.writingDesk,
+      );
       if (mounted) widget.controller.useModels(models);
     } catch (error) {
       debugPrint('Cafe model bundle unavailable: $error');
@@ -1713,8 +1716,8 @@ class _CafeSceneState extends State<CafeScene>
 
   CafeItemEdge? _avatarCutout(CafeCamera camera, Size size) {
     final c = widget.controller;
-    if (c.firstPerson && !c.showSeatedCharacter) return null;
-    final avatar = c.showSeatedCharacter ? c.seatedAvatarFaces : c.avatar.faces;
+    if (c.firstPerson) return null;
+    final avatar = c.visibleAvatarFaces();
     final key = (camera, size, avatar);
     if (_avatarEdgeKey != key) {
       _avatarEdgeKey = key;
@@ -2274,9 +2277,6 @@ class _CafeSceneState extends State<CafeScene>
                                   c.world,
                                   use: c.useFrame,
                                   useCamera: useCamera,
-                                  blockers: c.showSeatedCharacter
-                                      ? c.seatedAvatarFaces
-                                      : const [],
                                 );
                                 if (widget.editing) {
                                   final selected =
@@ -2409,13 +2409,11 @@ class _CafeSceneState extends State<CafeScene>
                               world: c.world,
                               use: infusion,
                               useCamera: useCamera,
-                              avatar: preview == null && c.showSeatedCharacter
-                                  ? c.seatedAvatarFaces
-                                  : firstPerson
+                              avatar: firstPerson
                                   ? const []
-                                  : compactAvatar
-                                  ? c.avatar.walkingFaces
-                                  : c.avatar.faces,
+                                  : c.visibleAvatarFaces(
+                                      compact: compactAvatar,
+                                    ),
                               camera: camera,
                               wood: wood,
                               sign: sign,

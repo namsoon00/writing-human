@@ -89,6 +89,7 @@ Future<void> _room(WidgetTester tester) async {
 Future<void> _openDeskOriginal(WidgetTester tester) async {
   await tester.tap(find.byTooltip('책상 메뉴'));
   await tester.pumpAndSettle();
+  expect(find.text('캐릭터 고르기'), findsNothing);
   final read = find.text('원문 읽기');
   expect(read.hitTestable(), findsOneWidget);
   await tester.tap(read);

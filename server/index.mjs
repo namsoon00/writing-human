@@ -84,12 +84,15 @@ const scheduleDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/
   !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 const validSchedule = value => object(value) && text(value.id, 350) && value.id.length > 0 && id(value.pageId) &&
   integer(value.modifiedAt) && value.modifiedAt >= 0 &&
-  Object.keys(value).every(key => ['id', 'pageId', 'title', 'date', 'minute', 'endDate', 'weekly', 'deleted', 'modifiedAt'].includes(key)) &&
+  Object.keys(value).every(key => ['id', 'pageId', 'title', 'date', 'minute', 'endDate', 'weekly', 'yearly', 'kind', 'deleted', 'modifiedAt'].includes(key)) &&
   (!('deleted' in value) || typeof value.deleted === 'boolean') &&
   (value.deleted === true || (text(value.title, 5000) && value.title.trim().length > 0 && scheduleDate(value.date) &&
     (!('minute' in value) || integer(value.minute) && value.minute >= 0 && value.minute < 1440) &&
     (!('endDate' in value) || scheduleDate(value.endDate) && value.endDate >= value.date) &&
-    (!('weekly' in value) || typeof value.weekly === 'boolean')));
+    (!('weekly' in value) || typeof value.weekly === 'boolean') &&
+    (!('yearly' in value) || typeof value.yearly === 'boolean') &&
+    (!('kind' in value) || ['ordinary', 'birthday', 'wedding', 'meeting', 'education', 'career', 'family', 'travel', 'memorial', 'personal'].includes(value.kind)) &&
+    !(value.yearly === true && (value.weekly === true || 'endDate' in value))));
 
 export function validLibrary(l) {
   if (!object(l) || l.version !== 1 || 'sync' in l || !Array.isArray(l.books) || !Array.isArray(l.records) || !Array.isArray(l.pages) || l.books.length > 10000 || l.records.length > 20000 || l.pages.length > 30000 || typeof l.writing !== 'boolean') return false;

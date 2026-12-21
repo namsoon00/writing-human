@@ -2547,6 +2547,13 @@ DailyTranscriptionSlip의 destinationLabel은 추천 구절의 pageId에서 실�
 
 ## 노트 달력 저장
 
-`NoteSchedule`은 원래 쪽 ID, 후보 식별자, 확인한 날짜·시간·제목·기간·매주 반복과 수정 시각을 가진다. Library JSON과 SQLite의 기존 app_state settings에 선택 필드로 저장하여 기존 데이터에는 빈 목록이 적용된다. 백업 병합 시 복사한 쪽 ID를 다시 연결하며, 동기화는 일정 ID와 수정 시각을 비교한다. 같은 쪽의 동일한 날짜·시간·제목·기간·반복을 가진 확정 일정은 중복 후보 및 저장에서 제외한다. 삭제 표시는 재발견 방지에 필요한 식별자만 남긴다. 수정한 일정과 같은 현재 문장에서 파생된 다른 후보 ID도 삭제 표시를 남긴다. 휴지통의 쪽 일정은 달력에서 감추고 복원 시 다시 표시하며 영구 삭제 시 그 쪽의 일정도 제거한다.
+`NoteSchedule`은 원래 쪽 ID, 후보 식별자, 확인한 날짜·시간·제목·기간·매주 반복과 수정 시각을 가진다. 기념일 종류(`kind`)와 양력 매년 반복(`yearly`)은 선택 필드로 저장한다. Library JSON과 SQLite의 기존 app_state settings를 사용하며 기존 데이터의 반복 여부를 보존한다. 기존 제목에서 기념일을 발견하면 화면에서 배지를 보여 주고 확인한 종류를 우선한다. 백업 병합 시 복사한 쪽 ID를 다시 연결하며, 동기화는 일정 ID와 수정 시각을 비교한다. 같은 쪽의 동일한 날짜·시간·제목·기간·주간 반복을 가진 확정 일정은 중복 후보 및 저장에서 제외한다. 삭제 표시는 재발견 방지에 필요한 식별자만 남긴다. 수정한 일정과 같은 현재 문장에서 파생된 다른 후보 ID도 삭제 표시를 남긴다. 휴지통의 쪽 일정은 달력에서 감추고 복원 시 다시 표시하며 영구 삭제 시 그 쪽의 일정도 제거한다.
 
 `discoverNoteSchedules`는 기기에서 한국어 날짜·시간 규칙으로 후보를 찾는다. 추출의 기준일은 쪽의 작성일이다. 사진을 원문으로 담은 필사 쪽과 문학 작품에서 일정 후보를 제안하지 않는다. 과거 기록에 저장한 원문의 경우 현재 쪽에 원문 연결이 없으면 개인 일정을 발견하고, 기록의 원문과 같은 일정 후보는 제외한다. 모바일의 일정 표시 여부는 실제 키보드 가림과 조합 상태를 확인한다. 일정 확인에 들어갈 때 저장을 마친 최신 쪽에서 후보를 다시 계산한다. 문장형·메모형·목록형의 명시적인 표현을 지원하며 자유로운 문맥의 모든 일정을 이해한다고 가정하지 않는다. 사용자가 확인하여 담은 일정은 이후 본문 편집에서 독립적으로 보존한다.
+
+**한국 공휴일 자료**는 `lib/data/korean_holidays.dart`에 확정된 양력 날짜를 저장한다. 기념일과 필사 기록은 각각 사용자의 자료로 저장한다. 공휴일은 앱에서 즉시 표시하며 네트워크 조회가 필요 없다. 2024~2027년 범위와 다음 공고 반영 시점을 확인한다. 발표일 이후의 임시공휴일·변경 공고를 해당 날짜에 반영한다. 2026년 노동절·제헌절 공휴일 지정도 포함한다.
+
+- [2024년 달력자료](https://astro.kasi.re.kr/kor/life/post/calendarData?year=2024) 및 [국군의 날 임시공휴일 지정](https://www.korea.kr/news/policyNewsView.do?newsId=148933400)
+- [2025년 달력자료](https://astro.kasi.re.kr/kor/life/post/calendarData?year=2025), [1월 27일 임시공휴일](https://www.korea.kr/news/policyNewsView.do?newsId=148938559), [6월 3일 대통령선거](https://www.korea.kr/news/policyNewsView.do?newsId=148941443)
+- [2026년 달력자료](https://astro.kasi.re.kr/kor/life/post/calendarData?search_year=2026), [노동절 지정](https://www.korea.kr/news/policyNewsView.do?newsId=148962129), [제헌절 지정](https://www.korea.kr/news/policyNewsView.do?newsId=148959009)
+- [2027년 달력자료](https://astro.kasi.re.kr/kor/life/post/calendarData?search_year=2027) 및 [우주항공청 2027년 월력요항 발표](https://www.kasa.go.kr/prog/plcyBrf/brief/kor/sub01_01_04/view.do?plcyBrfNo=431)

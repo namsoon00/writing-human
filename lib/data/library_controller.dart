@@ -1295,6 +1295,8 @@ class LibraryController extends ChangeNotifier {
         minute: entry.minute,
         endDate: entry.endDate,
         weekly: entry.weekly,
+        yearly: entry.yearly,
+        kind: entry.kind,
         deleted: entry.deleted,
         modifiedAt: previous != null && previous.modifiedAt >= now
             ? previous.modifiedAt + 1

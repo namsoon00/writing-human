@@ -1,6 +1,64 @@
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 
+enum NoteScheduleKind {
+  ordinary('일반 일정'),
+  birthday('생일'),
+  wedding('결혼기념일'),
+  meeting('만난 날'),
+  education('입학·졸업'),
+  career('입사·퇴직'),
+  family('가족 기념일'),
+  travel('여행 기념일'),
+  memorial('추모일'),
+  personal('나만의 기념일');
+
+  const NoteScheduleKind(this.label);
+  final String label;
+}
+
+/// Suggest a kind only from explicit wording. The user may change it when
+/// reviewing the discovered appointment.
+NoteScheduleKind classifyNoteSchedule(String title) {
+  if (RegExp(r'(생일|생신|기념일)\s*(선물|준비)').hasMatch(title)) {
+    return NoteScheduleKind.ordinary;
+  }
+  if (RegExp(r'생일|생신|탄생일').hasMatch(title)) {
+    return NoteScheduleKind.birthday;
+  }
+  if (RegExp(r'결혼\s*(?:기념일|\d+\s*주년|한\s*날)|혼인\s*기념일').hasMatch(title)) {
+    return NoteScheduleKind.wedding;
+  }
+  if (RegExp(
+    r'만난\s*날|만남\s*기념일|사귄\s*날|(?:만난|사귄)\s*지\s*\d+\s*일',
+  ).hasMatch(title)) {
+    return NoteScheduleKind.meeting;
+  }
+  if (RegExp(
+    r'입학식|졸업식|(?:입학|졸업)\s*(?:기념일|한\s*날)|(?:^|\s)(?:입학|졸업)$',
+  ).hasMatch(title)) {
+    return NoteScheduleKind.education;
+  }
+  if (RegExp(
+    r'입사일|퇴직일|퇴임식|(?:입사|퇴직|퇴임)\s*(?:기념일|한\s*날)|(?:^|\s)(?:입사|퇴직|퇴임)$',
+  ).hasMatch(title)) {
+    return NoteScheduleKind.career;
+  }
+  if (RegExp(r'(?:가족|부모님|어머니|아버지)\s*기념일').hasMatch(title)) {
+    return NoteScheduleKind.family;
+  }
+  if (RegExp(r'여행\s*기념일|여행\s*떠난\s*날').hasMatch(title)) {
+    return NoteScheduleKind.travel;
+  }
+  if (RegExp(r'추모일|제삿날|(?:^|\s)기일(?:$|\s|[.!])').hasMatch(title)) {
+    return NoteScheduleKind.memorial;
+  }
+  if (RegExp(r'기념일|특별한\s*날|\d+\s*주년').hasMatch(title)) {
+    return NoteScheduleKind.personal;
+  }
+  return NoteScheduleKind.ordinary;
+}
+
 /// A calendar entry is independent of later edits to its originating note.
 /// Deleted entries keep their identity so the same sentence is not suggested
 /// repeatedly and a synchronized deletion cannot resurrect an old entry.
@@ -13,14 +71,20 @@ class NoteSchedule {
     this.minute,
     this.endDate,
     this.weekly = false,
+    this.yearly = false,
+    this.kind,
     this.deleted = false,
     this.modifiedAt = 0,
   });
   final String id, pageId, title, date;
   final int? minute;
   final String? endDate;
-  final bool weekly, deleted;
+  final bool weekly, yearly, deleted;
+  final NoteScheduleKind? kind;
   final int modifiedAt;
+
+  // Existing notes gain a visual badge without changing saved dates/repetition.
+  NoteScheduleKind get displayKind => kind ?? classifyNoteSchedule(title);
 
   bool sameAppointment(NoteSchedule other) =>
       pageId == other.pageId &&
@@ -36,6 +100,8 @@ class NoteSchedule {
     required int? minute,
     required String? endDate,
     required bool weekly,
+    bool? yearly,
+    NoteScheduleKind? kind,
     bool deleted = false,
     int? modifiedAt,
   }) => NoteSchedule(
@@ -46,6 +112,8 @@ class NoteSchedule {
     minute: minute,
     endDate: endDate,
     weekly: weekly,
+    yearly: yearly ?? this.yearly,
+    kind: kind ?? this.kind,
     deleted: deleted,
     modifiedAt: modifiedAt ?? this.modifiedAt,
   );
@@ -58,6 +126,8 @@ class NoteSchedule {
     minute: minute,
     endDate: endDate,
     weekly: weekly,
+    yearly: yearly,
+    kind: kind,
     deleted: deleted,
     modifiedAt: modifiedAt,
   );
@@ -66,7 +136,18 @@ class NoteSchedule {
     final key = scheduleDate(day);
     if (deleted || key.compareTo(date) < 0) return false;
     if (weekly) return day.weekday == DateTime.parse(date).weekday;
+    if (yearly) {
+      final start = DateTime.parse(date);
+      return day.month == start.month && day.day == start.day;
+    }
     return key.compareTo(endDate ?? date) <= 0;
+  }
+
+  DateTime calendarDate(DateTime today) {
+    final start = DateTime.parse(date);
+    if (!yearly || !start.isBefore(today)) return start;
+    final day = DateTime(today.year, today.month, today.day);
+    return _nextMonthDay(day, start.month, start.day) ?? start;
   }
 
   Map<String, dynamic> toJson() => {
@@ -77,10 +158,19 @@ class NoteSchedule {
     if (!deleted && minute != null) 'minute': minute,
     if (!deleted && endDate != null) 'endDate': endDate,
     if (!deleted && weekly) 'weekly': true,
+    if (!deleted && yearly) 'yearly': true,
+    if (!deleted && kind != null) 'kind': kind!.name,
     if (deleted) 'deleted': true,
     'modifiedAt': modifiedAt,
   };
   factory NoteSchedule.fromJson(Map<String, dynamic> json) {
+    final rawKind = json['kind'];
+    final kind = NoteScheduleKind.values
+        .where((value) => value.name == rawKind)
+        .firstOrNull;
+    if (rawKind != null && kind == null) {
+      throw const FormatException('일정 종류가 올바르지 않습니다.');
+    }
     final entry = NoteSchedule(
       id: json['id'] as String,
       pageId: json['pageId'] as String,
@@ -89,6 +179,8 @@ class NoteSchedule {
       minute: json['minute'] as int?,
       endDate: json['endDate'] as String?,
       weekly: json['weekly'] == true,
+      yearly: json['yearly'] == true,
+      kind: kind,
       deleted: json['deleted'] == true,
       modifiedAt: json['modifiedAt'] as int? ?? 0,
     );
@@ -107,6 +199,7 @@ class NoteSchedule {
           (title.trim().isNotEmpty &&
               title.length <= 5000 &&
               validScheduleDate(date) &&
+              !(yearly && (weekly || endDate != null)) &&
               (minute == null || (minute! >= 0 && minute! < 1440)) &&
               (endDate == null ||
                   (validScheduleDate(endDate!) &&
@@ -163,6 +256,15 @@ DateTime? _exactDate(int year, int month, int day) {
       : null;
 }
 
+DateTime? _nextMonthDay(DateTime anchor, int month, int day) {
+  // A leap-day anniversary may need to skip several non-leap years.
+  for (var year = anchor.year; year <= anchor.year + 8; year++) {
+    final date = _exactDate(year, month, day);
+    if (date != null && !date.isBefore(anchor)) return date;
+  }
+  return null;
+}
+
 /// Deterministic on-device recognition. Dates are relative to when the page
 /// was written, never the day it happens to be reopened.
 List<NoteSchedule> discoverNoteSchedules(
@@ -177,7 +279,8 @@ List<NoteSchedule> discoverNoteSchedules(
     if (line.isEmpty ||
         _isPast(line) ||
         line.startsWith('“') ||
-        line.startsWith('"')) {
+        line.startsWith('"') ||
+        line.contains('음력')) {
       continue;
     }
     final matches = _datePattern.allMatches(line).toList();
@@ -192,16 +295,10 @@ List<NoteSchedule> discoverNoteSchedules(
       DateTime? endDate;
       var weekly = false;
       if (match[2] != null || match[5] != null || match[7] != null) {
-        final y = int.tryParse(match[1] ?? match[4] ?? '') ?? anchor.year;
+        final y = int.tryParse(match[1] ?? match[4] ?? '');
         final m = int.parse((match[2] ?? match[5] ?? match[7])!);
         final d = int.parse((match[3] ?? match[6] ?? match[8])!);
-        date = _exactDate(y, m, d);
-        if (match[1] == null &&
-            match[4] == null &&
-            date != null &&
-            date.isBefore(anchor)) {
-          date = _exactDate(y + 1, m, d);
-        }
+        date = y == null ? _nextMonthDay(anchor, m, d) : _exactDate(y, m, d);
       } else if (match[10] != null) {
         final day = '월화수목금토일'.indexOf(match[10]!) + 1;
         final qualifier = (match[9] ?? '').replaceAll(' ', '');
@@ -225,7 +322,7 @@ List<NoteSchedule> discoverNoteSchedules(
           date = _exactDate(next.year, next.month, day);
         }
       }
-      if (date == null || date.isBefore(anchor)) continue;
+      if (date == null) continue;
       if (i + 1 < matches.length && detail.trim() == '부터') {
         final next = matches[i + 1];
         final after = line.substring(
@@ -266,6 +363,19 @@ List<NoteSchedule> discoverNoteSchedules(
       }
       final key = scheduleDate(date);
       final normalized = name.replaceAll(RegExp(r'\s+'), ' ').trim();
+      final kind = classifyNoteSchedule(normalized);
+      final yearly =
+          !weekly &&
+          endDate == null &&
+          (RegExp(r'매년|해마다').hasMatch('$prefix $detail') ||
+              (kind == NoteScheduleKind.birthday &&
+                  !RegExp(r'파티|모임|선물|준비').hasMatch(normalized)) ||
+              kind == NoteScheduleKind.wedding ||
+              kind == NoteScheduleKind.memorial ||
+              (kind == NoteScheduleKind.meeting &&
+                  !RegExp(r'\d+\s*일').hasMatch(normalized)) ||
+              normalized.contains('기념일'));
+      if (date.isBefore(anchor) && !yearly) continue;
       final id = sha256
           .convert(
             utf8.encode(
@@ -282,6 +392,8 @@ List<NoteSchedule> discoverNoteSchedules(
         minute: minute,
         endDate: endDate == null ? null : scheduleDate(endDate),
         weekly: weekly,
+        yearly: yearly,
+        kind: kind,
       );
     }
   }

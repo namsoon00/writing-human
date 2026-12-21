@@ -319,6 +319,16 @@ test('Optional note schedules are validated and linked to existing pages', () =>
   assert.equal(validLibrary(library), true);
   library.noteSchedules[0].date = '2026-02-30';
   assert.equal(validLibrary(library), false);
+  library.noteSchedules = [{id:'p:entry', pageId:'p', title:'내 생일', date:'2027-01-21', kind:'birthday', yearly:true, modifiedAt:2}];
+  assert.equal(validLibrary(library), true);
+  library.noteSchedules[0].kind = 'unknown';
+  assert.equal(validLibrary(library), false);
+  library.noteSchedules[0].kind = 'birthday';
+  library.noteSchedules[0].weekly = true;
+  assert.equal(validLibrary(library), false);
+  delete library.noteSchedules[0].weekly;
+  library.noteSchedules[0].endDate = '2027-01-22';
+  assert.equal(validLibrary(library), false);
   library.noteSchedules = [{id:'p:entry', pageId:'p', deleted:true, modifiedAt:2}];
   assert.equal(validLibrary(library), true);
   library.noteSchedules[0].pageId = 'missing';

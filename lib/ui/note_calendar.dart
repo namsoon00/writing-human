@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import '../data/korean_holidays.dart';
 import '../data/library_controller.dart';
 import '../data/model.dart';
 import 'browser_motion_stub.dart'
@@ -12,6 +13,7 @@ import 'paper_panel.dart';
 const _eventInk = Color(0xff69734b);
 const _sundayInk = Color(0xffa05c53);
 const _saturdayInk = Color(0xff5f7480);
+const _anniversaryInk = Color(0xff98703b);
 const _calendarInk = Color(0xff51453e);
 const _calendarStock = Color(0xfffcf9f2);
 const _calendarRule = Color(0xffdfd5ca);
@@ -27,8 +29,92 @@ String _timeLabel(int? minute) {
   return '${hour < 12 ? '오전' : '오후'} ${hour % 12 == 0 ? 12 : hour % 12}시${minutes == 0 ? '' : ' $minutes분'}';
 }
 
-String _scheduleLabel(NoteSchedule entry) =>
-    '${entry.weekly ? '매주 ' : ''}${_dayLabel(DateTime.parse(entry.date))}${entry.endDate == null ? '' : ' ~ ${_dayLabel(DateTime.parse(entry.endDate!))}'} · ${_timeLabel(entry.minute)}';
+String _scheduleLabel(NoteSchedule entry) {
+  final date = DateTime.parse(entry.date);
+  final when = entry.yearly
+      ? '매년 ${date.month}월 ${date.day}일'
+      : '${entry.weekly ? '매주 ' : ''}${_dayLabel(date)}';
+  return '$when${entry.endDate == null ? '' : ' ~ ${_dayLabel(DateTime.parse(entry.endDate!))}'} · ${_timeLabel(entry.minute)}';
+}
+
+IconData _anniversaryIcon(NoteScheduleKind kind) => switch (kind) {
+  NoteScheduleKind.birthday => Icons.cake_outlined,
+  NoteScheduleKind.wedding => Icons.diamond_outlined,
+  NoteScheduleKind.meeting => Icons.favorite_border,
+  NoteScheduleKind.education => Icons.school_outlined,
+  NoteScheduleKind.career => Icons.work_outline,
+  NoteScheduleKind.family => Icons.local_florist_outlined,
+  NoteScheduleKind.travel => Icons.luggage_outlined,
+  NoteScheduleKind.memorial => Icons.local_florist_outlined,
+  _ => Icons.star_border,
+};
+
+String _anniversaryShortLabel(NoteScheduleKind kind) => switch (kind) {
+  NoteScheduleKind.wedding => '결혼',
+  NoteScheduleKind.education => '학업',
+  NoteScheduleKind.career => '직장',
+  NoteScheduleKind.family => '가족',
+  NoteScheduleKind.travel => '여행',
+  NoteScheduleKind.personal => '기념일',
+  _ => kind.label,
+};
+
+class _CalendarBadge extends StatelessWidget {
+  const _CalendarBadge(
+    this.label,
+    this.color, {
+    this.icon,
+    this.compact = true,
+  });
+
+  final String label;
+  final Color color;
+  final IconData? icon;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      border: Border.all(color: color.withValues(alpha: .8), width: .8),
+      borderRadius: BorderRadius.circular(3),
+      color: color.withValues(alpha: .035),
+    ),
+    child: Padding(
+      padding: EdgeInsets.symmetric(horizontal: compact ? 3 : 5, vertical: 1),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, color: color, size: compact ? 10 : 15),
+            const SizedBox(width: 2),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontSize: compact ? 10 : 13,
+              height: 1.1,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _AnniversaryBadge extends StatelessWidget {
+  const _AnniversaryBadge(this.kind, {this.compact = true});
+  final NoteScheduleKind kind;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) => _CalendarBadge(
+    compact ? _anniversaryShortLabel(kind) : kind.label,
+    _anniversaryInk,
+    icon: _anniversaryIcon(kind),
+    compact: compact,
+  );
+}
 
 bool _knownSchedule(Library library, NoteSchedule candidate) =>
     library.noteSchedules.any(
@@ -216,6 +302,7 @@ class _NoteCalendarState extends State<NoteCalendar>
       final dayEvents =
           events.where((entry) => entry.occursOn(selected)).toList()
             ..sort((a, b) => (a.minute ?? 1440).compareTo(b.minute ?? 1440));
+      final dayHolidays = koreanPublicHolidays(selected);
       return PaperPanel(
         header: PaperPanelHeader(
           '달력',
@@ -318,6 +405,15 @@ class _NoteCalendarState extends State<NoteCalendar>
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
               children: [
                 _dragRegion(calendar),
+                if (month.year < firstHolidayYear ||
+                    month.year > lastHolidayYear)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      '공휴일 자료는 $firstHolidayYear~$lastHolidayYear년을 제공해요.',
+                      style: const TextStyle(color: muted, fontSize: 12),
+                    ),
+                  ),
                 const SizedBox(height: 24),
                 const Divider(color: _calendarRule, height: 1),
                 Padding(
@@ -327,7 +423,9 @@ class _NoteCalendarState extends State<NoteCalendar>
                     style: const TextStyle(fontSize: 20, color: brandInk),
                   ),
                 ),
-                if (dayEvents.isEmpty && dayPages.isEmpty)
+                if (dayEvents.isEmpty &&
+                    dayPages.isEmpty &&
+                    dayHolidays.isEmpty)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 12),
                     child: Text(
@@ -335,6 +433,18 @@ class _NoteCalendarState extends State<NoteCalendar>
                       style: TextStyle(color: muted),
                     ),
                   ),
+                for (final holiday in dayHolidays) ...[
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const _CalendarBadge(
+                      '공휴일',
+                      _sundayInk,
+                      compact: false,
+                    ),
+                    title: Text(holiday),
+                  ),
+                  const Divider(color: line, height: 1),
+                ],
                 for (final entry in dayEvents) ...[
                   Row(
                     children: [
@@ -343,22 +453,51 @@ class _NoteCalendarState extends State<NoteCalendar>
                           onTap: () => widget.onOpenPage(context, entry.pageId),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                            child: Row(
                               children: [
-                                Text(
-                                  entry.title,
-                                  style: const TextStyle(fontSize: 19),
-                                ),
-                                Text(
-                                  '${_timeLabel(entry.minute)}${entry.weekly ? ' · 매주' : ''}',
-                                  style: const TextStyle(color: _eventInk),
-                                ),
-                                Text(
-                                  _sourceLabel(library, entry.pageId),
-                                  style: const TextStyle(
-                                    color: muted,
-                                    fontSize: 13,
+                                if (entry.displayKind !=
+                                    NoteScheduleKind.ordinary)
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 10),
+                                    child: SizedBox(
+                                      width: 65,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.centerLeft,
+                                        child: _AnniversaryBadge(
+                                          entry.displayKind,
+                                          compact: false,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        entry.title,
+                                        style: const TextStyle(fontSize: 19),
+                                      ),
+                                      Text(
+                                        '${_timeLabel(entry.minute)}${entry.weekly
+                                            ? ' · 매주'
+                                            : entry.yearly
+                                            ? ' · 매년'
+                                            : ''}',
+                                        style: const TextStyle(
+                                          color: _eventInk,
+                                        ),
+                                      ),
+                                      Text(
+                                        _sourceLabel(library, entry.pageId),
+                                        style: const TextStyle(
+                                          color: muted,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
@@ -440,16 +579,16 @@ class _CalendarMetrics {
         MediaQuery.textScalerOf(context).scale(68) * 1.25,
       ),
       weekHeight = math.max(
-        52,
-        MediaQuery.textScalerOf(context).scale(26) * 1.35 + 16,
+        58,
+        MediaQuery.textScalerOf(context).scale(26) * 1.35 + 24,
       ),
       weekdayHeight = math.max(
         37,
         MediaQuery.textScalerOf(context).scale(16) + 14,
       ),
       footerHeight = math.max(
-        48,
-        MediaQuery.textScalerOf(context).scale(14) + 22,
+        52,
+        MediaQuery.textScalerOf(context).scale(14) * 3 + 14,
       );
 
   final double monthHeight, weekHeight, weekdayHeight, footerHeight;
@@ -512,8 +651,14 @@ class _CalendarSheet extends StatelessWidget {
       child: const Align(
         alignment: Alignment.centerLeft,
         child: Wrap(
-          spacing: 16,
-          children: [_Legend(brandInk, '기록'), _Legend(_eventInk, '일정')],
+          spacing: 12,
+          runSpacing: 4,
+          children: [
+            _Legend(brandInk, '기록'),
+            _Legend(_eventInk, '일정'),
+            _Legend(_sundayInk, '공휴일', icon: Icons.crop_square),
+            _Legend(_anniversaryInk, '기념일', icon: Icons.star_border),
+          ],
         ),
       ),
     );
@@ -627,9 +772,19 @@ class _CalendarSheet extends StatelessWidget {
                                   );
                                   final key = scheduleDate(day);
                                   final valid = number >= 1 && number <= length;
+                                  final holidays = valid
+                                      ? koreanPublicHolidays(day)
+                                      : const <String>[];
+                                  final appointments = valid
+                                      ? events
+                                            .where(
+                                              (event) => event.occursOn(day),
+                                            )
+                                            .toList()
+                                      : const <NoteSchedule>[];
                                   return _CalendarCell(
                                     day: valid ? day : null,
-                                    color: column == 0
+                                    color: column == 0 || holidays.isNotEmpty
                                         ? _sundayInk
                                         : column == 6
                                         ? _saturdayInk
@@ -638,11 +793,19 @@ class _CalendarSheet extends StatelessWidget {
                                     lastRow: week == weeks - 1,
                                     selected: valid && key == selectedKey,
                                     hasRecord: valid && byDate.containsKey(key),
-                                    hasEvent:
-                                        valid &&
-                                        events.any(
-                                          (event) => event.occursOn(day),
-                                        ),
+                                    hasEvent: appointments.any(
+                                      (event) =>
+                                          event.displayKind ==
+                                          NoteScheduleKind.ordinary,
+                                    ),
+                                    holidays: holidays,
+                                    anniversaries: appointments
+                                        .where(
+                                          (event) =>
+                                              event.displayKind !=
+                                              NoteScheduleKind.ordinary,
+                                        )
+                                        .toList(),
                                     onSelect: onSelect == null
                                         ? null
                                         : () => onSelect!(day),
@@ -674,16 +837,34 @@ class _CalendarCell extends StatelessWidget {
     required this.selected,
     required this.hasRecord,
     required this.hasEvent,
+    required this.holidays,
+    required this.anniversaries,
     required this.onSelect,
   });
   final DateTime? day;
   final Color color;
   final bool lastColumn, lastRow, selected, hasRecord, hasEvent;
+  final List<String> holidays;
+  final List<NoteSchedule> anniversaries;
   final VoidCallback? onSelect;
 
   @override
   Widget build(BuildContext context) {
     final date = day;
+    final badgeHeight = math.max(
+      14.0,
+      MediaQuery.textScalerOf(context).scale(10) + 4,
+    );
+    final kinds = anniversaries.map((event) => event.displayKind).toSet();
+    final hasBadge = holidays.isNotEmpty || kinds.isNotEmpty;
+    final dots = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (hasRecord) const _Dot(brandInk),
+        if (hasRecord && hasEvent) const SizedBox(width: 3),
+        if (hasEvent) const _Dot(_eventInk),
+      ],
+    );
     return Container(
       decoration: BoxDecoration(
         border: Border(
@@ -702,39 +883,34 @@ class _CalendarCell extends StatelessWidget {
               button: true,
               selected: selected,
               label:
-                  '${_dayLabel(date)}${hasRecord ? ', 기록 있음' : ''}${hasEvent ? ', 일정 있음' : ''}',
+                  '${_dayLabel(date)}${hasRecord ? ', 기록 있음' : ''}${hasEvent ? ', 일정 있음' : ''}${holidays.isEmpty ? '' : ', ${holidays.join(', ')}'}${anniversaries.isEmpty ? '' : ', 기념일 ${anniversaries.map((event) => event.title).join(', ')}'}',
               child: InkWell(
                 key: onSelect == null
                     ? null
                     : ValueKey('calendar-${scheduleDate(date)}'),
                 onTap: onSelect,
-                child: Center(
+                child: ExcludeSemantics(
                   child: Padding(
                     padding: const EdgeInsets.all(2),
-                    child: AspectRatio(
-                      aspectRatio: 1,
-                      child: DecoratedBox(
-                        decoration: selected
-                            ? BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: _sundayInk,
-                                  width: 1.15,
-                                ),
-                              )
-                            : const BoxDecoration(),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 3,
-                            vertical: 3,
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Flexible(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: ExcludeSemantics(
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: Center(
+                            child: AspectRatio(
+                              aspectRatio: 1,
+                              child: DecoratedBox(
+                                decoration: selected
+                                    ? BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: _sundayInk,
+                                          width: 1.15,
+                                        ),
+                                      )
+                                    : const BoxDecoration(),
+                                child: Center(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
                                     child: Text(
                                       '${date.day}',
                                       style: TextStyle(
@@ -748,23 +924,48 @@ class _CalendarCell extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 3),
-                              SizedBox(
-                                height: 6,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (hasRecord) const _Dot(brandInk),
-                                    if (hasRecord && hasEvent)
-                                      const SizedBox(width: 3),
-                                    if (hasEvent) const _Dot(_eventInk),
-                                  ],
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                         ),
-                      ),
+                        SizedBox(
+                          height: badgeHeight,
+                          child: !hasBadge
+                              ? Center(child: dots)
+                              : FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (holidays.isNotEmpty)
+                                        _CalendarBadge(
+                                          publicHolidayBadge(holidays),
+                                          _sundayInk,
+                                        ),
+                                      if (holidays.isNotEmpty &&
+                                          kinds.isNotEmpty)
+                                        const Padding(
+                                          padding: EdgeInsets.only(left: 2),
+                                          child: Icon(
+                                            Icons.star_border,
+                                            color: _anniversaryInk,
+                                            size: 12,
+                                          ),
+                                        )
+                                      else if (kinds.isNotEmpty)
+                                        _AnniversaryBadge(
+                                          kinds.length == 1
+                                              ? kinds.single
+                                              : NoteScheduleKind.personal,
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                        ),
+                        SizedBox(
+                          height: 8,
+                          child: hasBadge ? Center(child: dots) : null,
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -849,14 +1050,15 @@ class _Dot extends StatelessWidget {
 }
 
 class _Legend extends StatelessWidget {
-  const _Legend(this.color, this.label);
+  const _Legend(this.color, this.label, {this.icon});
   final Color color;
   final String label;
+  final IconData? icon;
   @override
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      _Dot(color),
+      if (icon != null) Icon(icon, color: color, size: 14) else _Dot(color),
       const SizedBox(width: 6),
       Text(label, style: const TextStyle(color: muted)),
     ],
@@ -944,7 +1146,11 @@ class _NoteScheduleReviewState extends State<NoteScheduleReview> {
       saving = false;
       if (!success) error = '일정을 저장하지 못했어요. 다시 시도해 주세요.';
     });
-    if (success) Navigator.of(context).pop(chosen.first.date);
+    if (success) {
+      Navigator.of(
+        context,
+      ).pop(scheduleDate(chosen.first.calendarDate(DateTime.now())));
+    }
   }
 
   @override
@@ -980,6 +1186,10 @@ class _NoteScheduleReviewState extends State<NoteScheduleReview> {
                       for (final entry in saved) ...[
                         ListTile(
                           contentPadding: EdgeInsets.zero,
+                          leading:
+                              entry.displayKind == NoteScheduleKind.ordinary
+                              ? null
+                              : _AnniversaryBadge(entry.displayKind),
                           title: Text(entry.title),
                           subtitle: Text(
                             _scheduleLabel(entry),
@@ -1038,6 +1248,17 @@ class _NoteScheduleReviewState extends State<NoteScheduleReview> {
                                     entry.title,
                                     style: const TextStyle(fontSize: 19),
                                   ),
+                                  if (entry.displayKind !=
+                                      NoteScheduleKind.ordinary)
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 3,
+                                      ),
+                                      child: _AnniversaryBadge(
+                                        entry.displayKind,
+                                        compact: false,
+                                      ),
+                                    ),
                                   Text(
                                     _scheduleLabel(entry),
                                     style: const TextStyle(color: muted),
@@ -1111,6 +1332,8 @@ class _ScheduleEditorState extends State<_ScheduleEditor> {
   );
   late final endDate = TextEditingController(text: widget.entry.endDate ?? '');
   late bool weekly = widget.entry.weekly;
+  late bool yearly = widget.entry.yearly;
+  late NoteScheduleKind kind = widget.entry.displayKind;
   late final fields = Listenable.merge([title, date, time, endDate]);
   bool saving = false, confirmingDelete = false;
   bool get composing => [title, date, time, endDate].any(
@@ -1144,7 +1367,9 @@ class _ScheduleEditorState extends State<_ScheduleEditor> {
             name.length > 5000 ||
             !validScheduleDate(day) ||
             !validTime ||
-            (end.isNotEmpty &&
+            (!weekly &&
+                !yearly &&
+                end.isNotEmpty &&
                 (!validScheduleDate(end) || end.compareTo(day) < 0)))) {
       setState(() => error = '일정 이름과 날짜, 시간을 확인해 주세요.');
       return;
@@ -1160,10 +1385,12 @@ class _ScheduleEditorState extends State<_ScheduleEditor> {
           : h! * 60 + m!,
       endDate: deleting
           ? original.endDate
-          : weekly || end.isEmpty
+          : weekly || yearly || end.isEmpty
           ? null
           : end,
       weekly: deleting ? original.weekly : weekly,
+      yearly: deleting ? original.yearly : yearly,
+      kind: deleting ? original.kind : kind,
       deleted: deleting,
     );
     FocusScope.of(context).unfocus();
@@ -1225,15 +1452,60 @@ class _ScheduleEditorState extends State<_ScheduleEditor> {
                       hint: '14:00',
                       type: TextInputType.datetime,
                     ),
+                    Row(
+                      children: [
+                        const Text('종류', style: TextStyle(color: muted)),
+                        const SizedBox(width: 20),
+                        Expanded(
+                          child: DropdownButton<NoteScheduleKind>(
+                            key: const ValueKey('note-schedule-kind'),
+                            value: kind,
+                            isExpanded: true,
+                            onChanged: saving || composing
+                                ? null
+                                : (value) {
+                                    if (value != null) {
+                                      setState(() => kind = value);
+                                    }
+                                  },
+                            items: [
+                              for (final choice in NoteScheduleKind.values)
+                                DropdownMenuItem(
+                                  value: choice,
+                                  child: Text(
+                                    choice.label,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text('매주 반복'),
                       value: weekly,
                       onChanged: saving
                           ? null
-                          : (value) => setState(() => weekly = value),
+                          : (value) => setState(() {
+                              weekly = value;
+                              if (value) yearly = false;
+                            }),
                     ),
-                    if (!weekly)
+                    SwitchListTile(
+                      key: const ValueKey('note-schedule-yearly'),
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('매년 반복'),
+                      value: yearly,
+                      onChanged: saving
+                          ? null
+                          : (value) => setState(() {
+                              yearly = value;
+                              if (value) weekly = false;
+                            }),
+                    ),
+                    if (!weekly && !yearly)
                       _field(
                         '종료 날짜 (선택)',
                         endDate,

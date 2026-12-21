@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:writing_human/data/korean_holidays.dart';
 import 'package:writing_human/data/library_backup.dart';
 import 'package:writing_human/data/library_controller.dart';
 import 'package:writing_human/data/model.dart';
@@ -26,6 +27,316 @@ const library = Library(
 );
 
 void main() {
+  test(
+    'Recognizes personal anniversary kinds and suggests annual repetition',
+    () {
+      final entries = discoverNoteSchedules(
+        'p',
+        '1월 21일 내 생일\n5월 15일 결혼기념일\n6월 2일 처음 만난 날\n2월 20일 졸업식\n3월 5일 친구와 약속\n4월 3일 여행 기념일\n2월 4일 생일 선물 준비\n2015년 4월 20일 결혼기념일',
+        DateTime(2026, 12, 21),
+      );
+      expect(entries.map((entry) => entry.displayKind), [
+        NoteScheduleKind.birthday,
+        NoteScheduleKind.wedding,
+        NoteScheduleKind.meeting,
+        NoteScheduleKind.education,
+        NoteScheduleKind.ordinary,
+        NoteScheduleKind.travel,
+        NoteScheduleKind.ordinary,
+        NoteScheduleKind.wedding,
+      ]);
+      expect(entries.map((entry) => entry.yearly), [
+        true,
+        true,
+        true,
+        false,
+        false,
+        true,
+        false,
+        true,
+      ]);
+      expect(entries.first.date, '2027-01-21');
+      expect(entries.last.date, '2015-04-20');
+      expect(
+        entries.last.calendarDate(DateTime(2026, 12, 21)),
+        DateTime(2027, 4, 20),
+      );
+      expect(entries.first.occursOn(DateTime(2028, 1, 21)), isTrue);
+      expect(entries.first.occursOn(DateTime(2028, 1, 22)), isFalse);
+      expect(entries.first.occursOn(DateTime(2026, 1, 21)), isFalse);
+      final leap = discoverNoteSchedules(
+        'p',
+        '2월 29일 생일',
+        DateTime(2026, 12, 21),
+      ).single;
+      expect(leap.date, '2028-02-29');
+      expect(leap.occursOn(DateTime(2029, 2, 28)), isFalse);
+      expect(leap.occursOn(DateTime(2032, 2, 29)), isTrue);
+      expect(
+        discoverNoteSchedules('p', '음력 1월 21일 생일', DateTime(2026, 12, 21)),
+        isEmpty,
+      );
+    },
+  );
+
+  test(
+    'Confirmed anniversary fields round-trip and legacy birthdays keep their repetition',
+    () {
+      final legacy = NoteSchedule.fromJson({
+        'id': 'p:old',
+        'pageId': 'p',
+        'title': '내 생일',
+        'date': '2027-01-21',
+        'modifiedAt': 1,
+      });
+      expect(legacy.displayKind, NoteScheduleKind.birthday);
+      expect(legacy.yearly, isFalse);
+      expect(legacy.occursOn(DateTime(2028, 1, 21)), isFalse);
+      final annual = legacy.edited(
+        title: legacy.title,
+        date: legacy.date,
+        minute: null,
+        endDate: null,
+        weekly: false,
+        yearly: true,
+        kind: NoteScheduleKind.birthday,
+      );
+      expect(NoteSchedule.fromJson(annual.toJson()).toJson(), annual.toJson());
+      expect(annual.relinked('copy').yearly, isTrue);
+      expect(annual.relinked('copy').displayKind, NoteScheduleKind.birthday);
+      expect(mergeNoteSchedules([annual], []).single.yearly, isTrue);
+      final ordinary = annual.edited(
+        title: annual.title,
+        date: annual.date,
+        minute: null,
+        endDate: null,
+        weekly: false,
+        yearly: false,
+        kind: NoteScheduleKind.ordinary,
+      );
+      expect(
+        NoteSchedule.fromJson(ordinary.toJson()).displayKind,
+        NoteScheduleKind.ordinary,
+      );
+      expect(ordinary.occursOn(DateTime(2028, 1, 21)), isFalse);
+      expect(legacy.sameAppointment(annual), isTrue);
+    },
+  );
+
+  test(
+    'Offline Korean holidays cover published years and additional decisions',
+    () {
+      expect(koreanPublicHolidays(DateTime(2024, 10, 1)), ['임시공휴일(국군의 날)']);
+      expect(koreanPublicHolidays(DateTime(2025, 1, 27)), ['임시공휴일']);
+      expect(koreanPublicHolidays(DateTime(2025, 5, 5)), ['어린이날', '부처님오신날']);
+      expect(koreanPublicHolidays(DateTime(2025, 6, 3)), ['대통령선거']);
+      expect(koreanPublicHolidays(DateTime(2026, 5, 1)), ['노동절']);
+      expect(koreanPublicHolidays(DateTime(2026, 7, 17)), ['제헌절']);
+      expect(koreanPublicHolidays(DateTime(2027, 2, 9)), ['대체공휴일(설날)']);
+      expect(koreanPublicHolidays(DateTime(2027, 7, 19)), ['대체공휴일(제헌절)']);
+      expect(koreanPublicHolidays(DateTime(2027, 1, 1)), ['신정']);
+      expect(koreanPublicHolidays(DateTime(2027, 1, 3)), isEmpty);
+      expect(koreanPublicHolidays(DateTime(2028, 1, 1)), isEmpty);
+    },
+  );
+
+  test('Annual anniversary survives SQLite, backup, and relinking', () async {
+    sqfliteFfiInit();
+    final dir = await Directory.systemTemp.createTemp(
+      'writing-anniversary-test-',
+    );
+    addTearDown(() => dir.delete(recursive: true));
+    Future<SqliteLibraryStore> open() => SqliteLibraryStore.open(
+      '${dir.path}/anniversary.db',
+      factory: databaseFactoryFfi,
+    );
+    final store = await open();
+    final birthday = note.edited(
+      text: '1월 21일 내 생일',
+      base: 0,
+      extent: 0,
+      scroll: 0,
+    );
+    final data = library.copy(pages: [birthday]);
+    await store.save(data);
+    final controller = LibraryController(store, data);
+    final candidate = pendingNoteSchedules(data, birthday).single;
+    expect(await controller.saveNoteSchedules([candidate]), isTrue);
+    controller.dispose();
+    await store.close();
+    final reopened = await open();
+    addTearDown(reopened.close);
+    final loaded = await reopened.load();
+    final entry = loaded.noteSchedules.single;
+    expect(entry.displayKind, NoteScheduleKind.birthday);
+    expect(entry.yearly, isTrue);
+    final backup = LibraryBackup.decode(
+      LibraryBackup(loaded, DateTime(2026, 12, 21)).encode(),
+    ).library;
+    final restored = mergeBackup(library, backup);
+    final restoredEntry = restored.noteSchedules.single;
+    expect(restoredEntry.pageId, isNot(birthday.id));
+    expect(restoredEntry.kind, NoteScheduleKind.birthday);
+    expect(restoredEntry.yearly, isTrue);
+    expect(restoredEntry.occursOn(DateTime(2028, 1, 21)), isTrue);
+  });
+
+  testWidgets(
+    'Calendar shows holiday and personal badges, and yearly repetition can be edited',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final birthday = NoteSchedule(
+        id: 'p:birthday',
+        pageId: note.id,
+        title: '내 생일',
+        date: '2027-01-21',
+      );
+      final data = library.copy(noteSchedules: [birthday]);
+      final store = MemoryStore()..data = data;
+      final controller = LibraryController(store, data);
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: NoteCalendar(
+              controller: controller,
+              initialDate: DateTime(2027, 1, 1),
+              onOpenPage: (_, _) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final holiday = find.byKey(const ValueKey('calendar-2027-01-01'));
+      final birthdayDate = find.byKey(const ValueKey('calendar-2027-01-21'));
+      expect(
+        find.descendant(of: holiday, matching: find.text('신정')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: birthdayDate, matching: find.text('생일')),
+        findsOneWidget,
+      );
+      expect(find.text('공휴일'), findsWidgets);
+      await tester.tap(birthdayDate);
+      await tester.pumpAndSettle();
+      final edit = find.byTooltip('내 생일 일정 수정');
+      await tester.ensureVisible(edit);
+      await tester.pumpAndSettle();
+      await tester.tap(edit);
+      await tester.pumpAndSettle();
+      final yearly = find.byKey(const ValueKey('note-schedule-yearly'));
+      expect(tester.widget<SwitchListTile>(yearly).value, isFalse);
+      await tester.ensureVisible(yearly);
+      await tester.tap(yearly);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('저장'));
+      await tester.pumpAndSettle();
+      expect(store.data.noteSchedules.single.yearly, isTrue);
+      expect(
+        store.data.noteSchedules.single.displayKind,
+        NoteScheduleKind.birthday,
+      );
+      expect(
+        store.data.noteSchedules.single.occursOn(DateTime(2028, 1, 21)),
+        isTrue,
+      );
+      await tester.ensureVisible(edit);
+      await tester.pumpAndSettle();
+      await tester.tap(edit);
+      await tester.pumpAndSettle();
+      final kind = find.byKey(const ValueKey('note-schedule-kind'));
+      await tester.ensureVisible(kind);
+      await tester.pumpAndSettle();
+      await tester.tap(kind);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('일반 일정').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('저장'));
+      await tester.pumpAndSettle();
+      expect(store.data.noteSchedules.single.kind, NoteScheduleKind.ordinary);
+      expect(store.data.noteSchedules.single.yearly, isTrue);
+      expect(
+        find.descendant(of: birthdayDate, matching: find.text('생일')),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Holiday, anniversary, and record marks fit together at enlarged text size',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 690);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final data = library.copy(
+        pages: [note.withDetails(writtenOn: '2027-01-01')],
+        noteSchedules: const [
+          NoteSchedule(
+            id: 'p:one',
+            pageId: 'p',
+            title: '우리 기념일',
+            date: '2027-01-01',
+            kind: NoteScheduleKind.personal,
+            yearly: true,
+          ),
+          NoteSchedule(
+            id: 'p:two',
+            pageId: 'p',
+            title: '약속',
+            date: '2027-01-01',
+            kind: NoteScheduleKind.ordinary,
+          ),
+        ],
+      );
+      final controller = LibraryController(MemoryStore()..data = data, data);
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(320, 690),
+                textScaler: TextScaler.linear(1.6),
+              ),
+              child: NoteCalendar(
+                controller: controller,
+                initialDate: DateTime(2027, 1, 1),
+                onOpenPage: (_, _) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final day = find.byKey(const ValueKey('calendar-2027-01-01'));
+      expect(
+        find.descendant(of: day, matching: find.text('신정')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: day, matching: find.byIcon(Icons.star_border)),
+        findsOneWidget,
+      );
+      await tester.scrollUntilVisible(
+        find.text('우리 기념일'),
+        180,
+        scrollable: find.descendant(
+          of: find.byKey(const ValueKey('calendar-scroll')),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('우리 기념일'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   test('Recognizes a birthday without a time across the year boundary', () {
     final birthday = note
         .edited(text: '1월 21일 내 생일\n', base: 12, extent: 12, scroll: 0)

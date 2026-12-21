@@ -14,7 +14,8 @@
 - 구텐베르크 37106의 16장과 한국어판 61개 본문 항목을 대조해 55개를 교정했다. 편지 일곱 통과 시 네 연 24행을 유지했다. 영어판 56개 항목의 영문자·숫자 순서가 구텐베르크 514와 일치했다. 다른 장과 영어판 파일을 보존했다. [원문 대조](catalog-translation-review.md#작은-아씨들-16장-편지)
 - ImageGen으로 베스와 에이미가 편지와 팬지꽃을 나누는 장면을 그려 900×600 WebP로 저장했다. 네 모서리 알파가 0이고 두 판본의 베스 편지 바로 뒤에 삽화를 연결했다. 교정 본문에서 필사 구절 두 개를 골랐다. [자산 검증](../output/little-women-chapter-16-20261221/source-audit.json)
 - 개정 전후 61개 항목의 시작 위치와 장 끝을 대조했다. [책갈피 위치](../output/little-women-chapter-16-20261221/bookmark-offsets.json)
-- 변경 Dart 파일 5개의 포맷, Flutter 정적 분석과 전문·판본·필사 구절·삽화·책갈피·쇼츠 검사 53개가 통과했다.
+- 변경 Dart 파일 5개의 포맷, Flutter 정적 분석과 전문·판본·필사 구절·삽화·책갈피·쇼츠 검사 53개가 통과했다. 로컬 전체 검사는 436개 통과 뒤 같은 소스의 배포 CI 전체 검사 성공을 확인해 중복 실행을 종료했다.
+- 공개 빌드 `38fc6247`의 Flutter 검사 768개 통과 및 조건부 검사 7개 건너뜀, Chrome 검사 여섯 묶음, 음성 DSP 검사 6개, 웹 빌드 및 Pages 배포 성공. 공개 주소의 한국어판 `1609006623ae4ac2`, 영어판 `55a6449159b4eb9c`, 삽화 `d446c2b59a0aab3b`의 SHA-256이 검증값과 일치했다. 실제 공개 Chrome 390×844의 독립 프로필에서 합성 책갈피로 작품 16장의 19/25쪽을 열어 베스 편지의 마지막 문장·서명과 삽화를 같은 화면에서 확인했다. 공개 앱 스크립트 `5d7aba0ba5d3ecde`. [Pages 배포](https://github.com/namsoon00/writing-human/actions/runs/50711566380) · [공개 자산 대조](../output/little-women-chapter-16-20261221/public-release.json) · [실제 읽기 화면](../output/little-women-chapter-16-20261221/public-390-chapter/02-pansies.png). 설치형 iOS·Android 실기기 검수와 독립 번역 감수는 남아 있다.
 
 ## 2026-12-21 · 사진 원문의 쪽 번호 제외
 

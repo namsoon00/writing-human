@@ -1632,7 +1632,7 @@ void main() {
       final scene = tester.widget<CafeScene>(cafe).controller;
       final viewport = tester.getSize(cafe);
       expect(scene.seat, CafeSeat.window);
-      expect(scene.firstPerson, !scene.showSeatedCharacter);
+      expect(scene.firstPerson, isTrue);
       expect(scene.atWindowDesk, isTrue);
       expect(scene.viewCamera.pitch, lessThan(-.30));
       expect(scene.space.pose(penId).x, penPose.x);
@@ -1785,7 +1785,7 @@ void main() {
         saved.text,
       );
       expect(returned.atWindowDesk, isTrue);
-      expect(returned.firstPerson, !returned.showSeatedCharacter);
+      expect(returned.firstPerson, isTrue);
       expect(
         (returned.viewCamera.position - deskCamera.position).length,
         lessThan(1e-8),
@@ -1985,9 +1985,11 @@ void main() {
       final initialTeaView = tester.widget<CafeScene>(closeup).controller;
       expect(initialTeaView.preparingDeskTea, isTrue);
       expect(
-        initialTeaView.viewCamera.position,
-        isNot(desk.viewCamera.position),
+        (initialTeaView.viewCamera.position - desk.viewCamera.position).length,
+        lessThan(1e-8),
       );
+      expect(initialTeaView.viewCamera.lens, greaterThan(desk.viewCamera.lens));
+      expect(initialTeaView.viewCamera.yaw, isNot(desk.viewCamera.yaw));
       final previewSize = tester.getSize(closeup);
       for (final id in [
         CafeDeskTea.kettleId,

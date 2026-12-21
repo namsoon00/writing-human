@@ -3,7 +3,7 @@ part of 'cafe_world.dart';
 /// A contact carries the orientation of the actual moving prop as well as its
 /// position. Reach and finger closure are independent so a hand can approach
 /// an object open, close around it, and let go after it has been put down.
-enum CafeDeskGrip { rest, handle, pinch, support }
+enum CafeDeskGrip { rest, handle, cup, pinch, support }
 
 class CafeHandContact {
   const CafeHandContact(
@@ -51,6 +51,28 @@ extension CafeDeskContacts on CafeWorld {
         ? CafeDeskContact(left: primary, right: secondary)
         : CafeDeskContact(right: primary, left: secondary);
 
+    CafeHandContact cupGrip(
+      CafePoint base,
+      CafePoint cupUp,
+      bool left,
+      double reach,
+      double grip,
+    ) {
+      final side = actor.right * (left ? -1 : 1);
+      final radial = (side - cupUp * side.dot(cupUp)).normalized;
+      final tangent =
+          (forward - cupUp * forward.dot(cupUp) - radial * forward.dot(radial))
+              .normalized;
+      return CafeHandContact(
+        base + cupUp * .035 + radial * .048,
+        radial * -1,
+        tangent,
+        reach,
+        grip,
+        CafeDeskGrip.cup,
+      );
+    }
+
     switch (use.kind) {
       case CafeUseKind.fillTeapot:
       case CafeUseKind.pourDeskTea:
@@ -68,24 +90,32 @@ extension CafeDeskContacts on CafeWorld {
         final pose = _teaPourMovement(actor, use, object, destination);
         final offset = water
             ? const CafePoint(-.035, .205, 0)
-            : cup
-            ? const CafePoint(.079, .062, 0)
             : const CafePoint(-.080, .064, 0);
         final left = onLeft(object.pivot);
-        final primary = CafeHandContact(
-          pose.base + pose.rotate(offset),
-          pose.rotate(
-            water ? const CafePoint(0, -1, 0) : CafePoint(0, 0, left ? -1 : 1),
-          ),
-          pose.rotate(
-            water
-                ? const CafePoint(0, 0, -1)
-                : CafePoint(cup ? 1 : -1, -.12, 0),
-          ),
-          envelope(.16, .91),
-          closed(.10, .18, .90, .96),
-          CafeDeskGrip.handle,
-        );
+        final primary = cup
+            ? cupGrip(
+                pose.base,
+                pose.rotate(up),
+                left,
+                envelope(.16, .91),
+                closed(.10, .18, .90, .96),
+              )
+            : CafeHandContact(
+                pose.base + pose.rotate(offset),
+                pose.rotate(
+                  water
+                      ? const CafePoint(0, -1, 0)
+                      : CafePoint(0, 0, left ? -1 : 1),
+                ),
+                pose.rotate(
+                  water
+                      ? const CafePoint(0, 0, -1)
+                      : const CafePoint(-1, -.12, 0),
+                ),
+                envelope(.16, .91),
+                closed(.10, .18, .90, .96),
+                CafeDeskGrip.handle,
+              );
         // The free hand follows the knob from its rest position to the lid,
         // before lifting, and remains in contact when the teapot tilts.
         final lid = water || cup
@@ -121,14 +151,12 @@ extension CafeDeskContacts on CafeWorld {
         final left = onLeft(object.pivot);
         return hands(
           left,
-          CafeHandContact(
-            CafePoint.lerp(object.pivot, held, lift) +
-                rotate(const CafePoint(.076, .060, 0)),
-            rotate(CafePoint(0, 0, left ? -1 : 1)),
-            rotate(const CafePoint(.85, -.12, 0)),
+          cupGrip(
+            CafePoint.lerp(object.pivot, held, lift),
+            rotate(up),
+            left,
             envelope(.16, .90),
             closed(.10, .18, .89, .95),
-            CafeDeskGrip.handle,
           ),
         );
       case CafeUseKind.addTeaLeaves:

@@ -1385,7 +1385,7 @@ class _CafeSceneState extends State<CafeScene>
     final id = action as String;
     final use = c.useFrame;
     if (use?.id == id) {
-      final thirdPerson = !c.firstPerson;
+      final thirdPerson = c.usesActorForProps;
       return world.presentedObjectFaces(
         thirdPerson ? c.actorCamera : camera,
         use!,
@@ -1623,7 +1623,7 @@ class _CafeSceneState extends State<CafeScene>
   ) sync* {
     final c = widget.controller, world = c.world;
     final near = c.camera.position;
-    final actor = c.firstPerson ? null : c.actorCamera;
+    final actor = c.usesActorForProps ? c.actorCamera : null;
     final sightRange = c.atWindowDesk ? 2.35 : 3.5;
     final actions = <Object>[
       for (final object in world.objects.values)
@@ -1713,7 +1713,7 @@ class _CafeSceneState extends State<CafeScene>
 
   CafeItemEdge? _avatarCutout(CafeCamera camera, Size size) {
     final c = widget.controller;
-    if (c.firstPerson) return null;
+    if (c.firstPerson && !c.showSeatedCharacter) return null;
     final avatar = c.showSeatedCharacter ? c.seatedAvatarFaces : c.avatar.faces;
     final key = (camera, size, avatar);
     if (_avatarEdgeKey != key) {
@@ -2042,7 +2042,9 @@ class _CafeSceneState extends State<CafeScene>
             preview == null &&
             !c.selectingDeskPen &&
             !c.preparingDeskTea;
-        final useCamera = firstPerson ? null : c.actorCamera;
+        final useCamera = preview == null && c.usesActorForProps
+            ? c.actorCamera
+            : null;
         final still =
             !looking &&
             !c.travelling &&
@@ -2407,10 +2409,10 @@ class _CafeSceneState extends State<CafeScene>
                               world: c.world,
                               use: infusion,
                               useCamera: useCamera,
-                              avatar: firstPerson
-                                  ? const []
-                                  : c.showSeatedCharacter
+                              avatar: preview == null && c.showSeatedCharacter
                                   ? c.seatedAvatarFaces
+                                  : firstPerson
+                                  ? const []
                                   : compactAvatar
                                   ? c.avatar.walkingFaces
                                   : c.avatar.faces,

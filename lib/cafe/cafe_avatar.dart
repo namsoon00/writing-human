@@ -36,6 +36,63 @@ class CafeAvatar {
     this.turn = (shoulderYaw: 0, sway: 0),
   });
   static const id = 'cafe.avatar';
+
+  /// A continuous knit sleeve for the seated first-person view. The Meshy
+  /// hand is retained and the cuff meets its real wrist coordinate. Rounding
+  /// the elbow prevents overlapping skin weights from opening holes in fabric.
+  static List<CafeFace> deskSleeve({
+    required CafePoint start,
+    required CafePoint elbow,
+    required CafePoint wrist,
+    required CafePoint handDirection,
+    required bool woman,
+    required bool compact,
+  }) {
+    final mesh = _AvatarMesh((p) => p, (n) => n, compact: compact);
+    final color = woman ? const Color(0xff81936a) : const Color(0xff967b62);
+    final cuff = woman ? const Color(0xff748662) : const Color(0xff826951);
+    final towardElbow = (elbow - wrist).normalized;
+    mesh.tube(
+      _roundedLimb(start, elbow, wrist + towardElbow * .022),
+      [.060, .057, .052, .049, .045, .039, .031],
+      color,
+      'knit.sleeve',
+      sides: 12,
+      caps: false,
+    );
+    mesh.tube(
+      [
+        wrist + towardElbow * .043,
+        wrist + towardElbow * .022,
+        wrist - towardElbow * .003,
+        wrist + handDirection * .018,
+      ],
+      [.035, .034, .030, .027],
+      cuff,
+      'knit.cuff',
+      sides: 12,
+    );
+    return mesh.faces;
+  }
+
+  static List<CafeFace> deskHem({
+    required CafePoint center,
+    required bool woman,
+    required bool compact,
+  }) {
+    final mesh = _AvatarMesh((p) => p, (n) => n, compact: compact);
+    final color = woman ? const Color(0xff81936a) : const Color(0xff967b62);
+    mesh.ellipsoid(
+      center,
+      const CafePoint(.18, .055, .14),
+      color,
+      'knit.hem',
+      slices: 14,
+      rings: 5,
+    );
+    return mesh.faces;
+  }
+
   final CafeCamera eye;
   final CafeCharacter character;
   final double yaw, phase, stride, gaitLength;

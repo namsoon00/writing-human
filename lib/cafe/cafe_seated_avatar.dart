@@ -15,8 +15,9 @@ class CafeSeatedAvatar {
     this.contact, {
     this.compact = false,
     this.portrait = false,
+    this.firstPerson = false,
   });
-  final bool compact, portrait;
+  final bool compact, portrait, firstPerson;
   final CafeAvatarMesh mesh;
   final CafeCamera actor;
   final CafeDeskContact contact;
@@ -67,6 +68,19 @@ class CafeSeatedAvatar {
     final body = _Motion.aim(hip, hip + offset, _up, tilt.normalized);
     final hips = _Motion.shift(offset);
     final motions = <String, _Motion>{};
+    final sleeves = <CafeFace>[];
+    if (firstPerson) {
+      // Cover the bind-mesh waist seam beneath the camera while preserving
+      // the original seated legs and their fabric.
+      sleeves.addAll(
+        CafeAvatar.deskHem(
+          center: origin + _vector(CafePoint(0, .64, .16)),
+          woman: mesh.name == 'woman',
+          compact: compact,
+        ),
+      );
+    }
+
     for (final name in mesh.names) {
       motions[name] = body;
     }
@@ -133,6 +147,8 @@ class CafeSeatedAvatar {
                     (.038 * grip.reach);
       final relaxed = portrait
           ? CafePoint(sign * .155, .53, -.10)
+          : firstPerson
+          ? CafePoint(sign * .198, .787, -.255)
           : CafePoint(sign * .158, .785, -.315);
       final reach = grip?.reach ?? 0;
       final close = grip?.grip ?? 0;
@@ -174,6 +190,7 @@ class CafeSeatedAvatar {
       // palm. Keep the palm outside the vessel rather than inside its mesh.
       final standoff = switch (grip?.style) {
         CafeDeskGrip.handle => .025,
+        CafeDeskGrip.cup => .025,
         CafeDeskGrip.pinch => .014,
         CafeDeskGrip.support => .012,
         _ => .004,
@@ -207,17 +224,24 @@ class CafeSeatedAvatar {
         elbow - shoulder,
         nextElbow - start,
       );
+      final forearm = (nextWrist - nextElbow).normalized;
+      final wristAngle = math.acos(forearm.dot(direction).clamp(-1.0, 1.0));
+      // Limit extreme resting wrist bends and blend the limit away while
+      // taking hold of the actual vessel.
+      final limit = .92 + reach * .42;
+      final palmDirection = wristAngle > limit
+          ? _turnTowards(forearm, direction, limit / wristAngle, palmNormal)
+          : direction;
       final palm = _Motion.orient(
         wrist,
         nextWrist,
         finger - wrist,
         const CafePoint(0, -1, 0),
-        direction,
-        palmNormal,
+        palmDirection,
+        _inPlane(palmNormal, palmDirection, idleNormal),
       );
       // Align the sleeve/forearm with the hand's roll, so a tilted mug
       // doesn't appear to twist the wrist through a stationary cuff.
-      final forearm = (nextWrist - nextElbow).normalized;
       motions['${side}ForeArm'] = _Motion.orient(
         elbow,
         nextElbow,
@@ -228,8 +252,23 @@ class CafeSeatedAvatar {
       );
       motions['${side}Hand'] = palm;
       wristPositions[side] = origin + _vector(nextWrist);
+      if (firstPerson) {
+        // The part of the sleeve nearest the shoulder begins below and
+        // behind the observer. The real elbow and wrist remain attached.
+        final sleeveStart = CafePoint(sign * .20, .66, .17);
+        sleeves.addAll(
+          CafeAvatar.deskSleeve(
+            start: origin + _vector(sleeveStart),
+            elbow: origin + _vector(nextElbow),
+            wrist: origin + _vector(nextWrist),
+            handDirection: _vector(palmDirection),
+            woman: mesh.name == 'woman',
+            compact: compact,
+          ),
+        );
+      }
       palmPositions[side] =
-          origin + _vector(nextWrist + direction * palmLength * .68);
+          origin + _vector(nextWrist + palmDirection * palmLength * .68);
       for (final digit in ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky']) {
         final prefix = '${side}Hand$digit';
         var previous = palm;
@@ -244,21 +283,38 @@ class CafeSeatedAvatar {
           final axis = previous.normal(to - from).normalized;
           // Each joint curls toward its own palm. For a pinch, thumb
           // opposition and the index do the holding; the other fingers rest.
-          final pinch = grip?.style == CafeDeskGrip.pinch;
           final thumb = digit == 'Thumb';
           final holding = thumb || digit == 'Index' || digit == 'Middle';
-          final strength = grip?.style == CafeDeskGrip.handle
-              ? 1.0
-              : pinch
-              ? (holding ? .86 : .60)
-              : grip?.style == CafeDeskGrip.support
-              ? .45
-              : .18;
+          final strength = switch (grip?.style) {
+            CafeDeskGrip.handle => switch (digit) {
+              'Index' => .88,
+              'Middle' => 1.0,
+              'Ring' => 1.15,
+              'Pinky' => 1.24,
+              _ => .95,
+            },
+            CafeDeskGrip.cup => thumb ? .42 : .85,
+            CafeDeskGrip.pinch =>
+              thumb
+                  ? 1.04
+                  : holding
+                  ? .88
+                  : .52,
+            CafeDeskGrip.support => thumb ? .5 : .35,
+            _ => .15,
+          };
+          final restingCurl = switch (digit) {
+            'Index' => .09,
+            'Middle' => .13,
+            'Ring' => .17,
+            'Pinky' => .21,
+            _ => .07,
+          };
           final curl =
               [.38, .76, .48][j - 1] * close * strength +
-              (portrait ? .08 : .045);
+              restingCurl * (1 - .70 * close);
           final inward = thumb
-              ? (palmNormal * .65 +
+              ? (palmNormal * (grip?.style == CafeDeskGrip.cup ? .12 : .65) +
                         direction * .18 +
                         (palm.point(_bone('${side}HandIndex1')) -
                                     palm.point(from))
@@ -267,13 +323,33 @@ class CafeSeatedAvatar {
                     .normalized
               : palmNormal;
           final rotationAxis = axis.cross(inward);
-          final closed = rotationAxis.length < .01
+          var closed = rotationAxis.length < .01
               ? axis
               : _Motion.rotateVector(
                   axis,
                   rotationAxis.normalized,
                   curl * (thumb ? .72 : 1),
                 );
+          if (grip?.style == CafeDeskGrip.pinch &&
+              (thumb || digit == 'Index') &&
+              close > 0) {
+            // The two fingertips approach opposite sides of the pen/knob.
+            // Apply a bounded correction as contact closes, while preserving
+            // the original finger bone lengths and the resting pose.
+            final pad = targetPoint + palmNormal * (thumb ? -.005 : .005);
+            final toward = pad - previous.point(from);
+            if (toward.length > .005) {
+              final angle = math.acos(
+                closed.dot(toward.normalized).clamp(-1.0, 1.0),
+              );
+              closed = _turnTowards(
+                closed,
+                toward,
+                close * (.26 + .10 * j) * (angle > .85 ? .85 / angle : 1),
+                palmNormal,
+              );
+            }
+          }
           final next = _Motion.aim(
             from,
             previous.point(from),
@@ -288,7 +364,9 @@ class CafeSeatedAvatar {
     final ordered = [for (final name in mesh.names) motions[name] ?? body];
     final points = List<CafePoint>.filled(mesh.positions.length, _zero);
     final normals = List<CafePoint>.filled(mesh.positions.length, _zero);
-    final vertices = compact
+    final vertices = firstPerson
+        ? (compact ? mesh.compactFirstPersonVertices : mesh.firstPersonVertices)
+        : compact
         ? mesh.compactVertices
         : Iterable<int>.generate(mesh.positions.length);
     for (final i in vertices) {
@@ -304,7 +382,11 @@ class CafeSeatedAvatar {
       points[i] = origin + _vector(position);
       normals[i] = _vector(normal).normalized;
     }
-    final indices = compact ? mesh.compactIndices : mesh.indices;
+    final indices = firstPerson
+        ? (compact ? mesh.compactFirstPersonIndices : mesh.firstPersonIndices)
+        : compact
+        ? mesh.compactIndices
+        : mesh.indices;
     return [
       for (var i = 0; i < indices.length; i += 3)
         CafeFace(
@@ -318,6 +400,7 @@ class CafeSeatedAvatar {
           ],
           vertexNormals: [for (var k = i; k < i + 3; k++) normals[indices[k]]],
         ),
+      ...sleeves,
     ];
   }
 }

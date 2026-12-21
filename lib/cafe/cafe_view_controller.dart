@@ -317,7 +317,10 @@ class CafeViewController extends ChangeNotifier {
   bool get showSeatedCharacter =>
       hasSeatedCharacter &&
       (!preparingDeskTea && !selectingDeskPen || using || heldId != null);
-  bool get firstPerson => seat != null && !showSeatedCharacter;
+  bool get firstPerson => seat != null;
+  // Seated hands and props live in the same world coordinates even when the
+  // observer is looking through the person's eyes.
+  bool get usesActorForProps => !firstPerson || showSeatedCharacter;
 
   Object? _seatedPoseKey;
   CafeSeatedAvatar? _seatedAvatar;
@@ -343,6 +346,7 @@ class CafeViewController extends ChangeNotifier {
         eye,
         world.deskContact(eye, frame),
         compact: reducedDetail,
+        firstPerson: true,
       );
     }
     return _seatedAvatar!.faces;
@@ -350,32 +354,52 @@ class CafeViewController extends ChangeNotifier {
 
   Object? _seatedCameraKey;
   CafeCamera? _seatedCameraValue;
-  CafeCamera get _seatedCamera {
+
+  CafePoint get _deskEye {
     final eye = actorCamera;
     final forward = CafePoint(math.sin(eye.yaw), 0, -math.cos(eye.yaw));
-    // Observe the same chair from the open aisle. A little orbit keeps the
-    // notebook and the face in view without changing the avatar's orientation.
+    // Keep the eye over the seated pelvis, with only a small forward lean.
+    // Moving the camera over the notebook exaggerates nearby hands and cuts
+    // off the tea set at the edge of a portrait screen.
+    return CafePoint(eye.position.x, 1.32, eye.position.z) + forward * .06;
+  }
+
+  CafeCamera _gazeAt(CafePoint position, CafePoint target, double lens) {
+    final d = target - position;
+    return CafeCamera(
+      position: position,
+      yaw: math.atan2(d.x, -d.z),
+      pitch: math.atan2(d.y, math.sqrt(d.x * d.x + d.z * d.z)),
+      lens: lens,
+    );
+  }
+
+  CafeCamera get _seatedCamera {
+    final eye = actorCamera;
+    final notebook = world.targetDesk(CafeSeat.window);
+    final cup = world.objects[CafeDeskTea.cupId]?.pivot ?? notebook;
+    final center = CafePoint.lerp(notebook, cup, .24);
     final turn = ((camera.yaw - bodyYaw + math.pi) % (math.pi * 2) - math.pi)
-        .clamp(-.38, .38);
-    final key = (eye.position.x, eye.position.z, eye.yaw, turn);
+        .clamp(-.95, .95);
+    final chair = world.seatedCamera(CafeSeat.window, chairId: activeChairId);
+    final key = (
+      eye.position.x,
+      eye.position.z,
+      eye.yaw,
+      center.x,
+      center.z,
+      turn,
+      camera.pitch,
+      chair.pitch,
+    );
     if (_seatedCameraKey == key) return _seatedCameraValue!;
     _seatedCameraKey = key;
-    final side = eye.right * -math.cos(turn) + forward * math.sin(turn);
-    final position =
-        CafePoint(eye.position.x, 1.47, eye.position.z) +
-        side * 1.27 +
-        forward * .05;
-    final target =
-        CafePoint(eye.position.x, .87, eye.position.z) + forward * .46;
-    final delta = target - position;
+    final base = _gazeAt(_deskEye, center + const CafePoint(0, .22, 0), .375);
     return _seatedCameraValue = CafeCamera(
-      position: position,
-      yaw: math.atan2(delta.x, -delta.z),
-      pitch: math.atan2(
-        delta.y,
-        math.sqrt(delta.x * delta.x + delta.z * delta.z),
-      ),
-      lens: preparingDeskTea ? 1.27 : .80,
+      position: base.position,
+      yaw: base.yaw + turn,
+      pitch: (-.55 + camera.pitch - chair.pitch).clamp(-.64, .35),
+      lens: base.lens,
     );
   }
 
@@ -442,38 +466,49 @@ class CafeViewController extends ChangeNotifier {
         world.objects[id]!.pivot,
     ];
     final center = items.reduce((a, b) => a + b) * (1 / items.length);
-    final target = center + const CafePoint(0, .07, 0);
-    const distance = .52, rise = .40;
-    return CafeCamera(
-      position: target + const CafePoint(distance, rise, 0),
-      yaw: -math.pi / 2,
-      pitch: -math.atan2(rise, distance),
-      lens: 1.15,
+    return _gazeAt(_deskEye, center + const CafePoint(0, .07, 0), .71);
+  }
+
+  CafeCamera _teaActionCamera(CafeUseFrame? frame) {
+    final close = _teaPreparationCamera;
+    if (frame?.kind != CafeUseKind.sipDeskTea) return close;
+    final p = frame!.progress;
+    final glance =
+        CafeBody.ease((p - .12) / .22) * (1 - CafeBody.ease((p - .64) / .27));
+    final eye = actorCamera;
+    final forward = CafePoint(math.sin(eye.yaw), 0, -math.cos(eye.yaw));
+    final sipGaze = _gazeAt(
+      _deskEye,
+      eye.position + forward * .25 + const CafePoint(0, -.10, 0),
+      .62,
     );
+    return CafeCamera.interpolate(close, sipGaze, glance);
   }
 
   CafeCamera get viewCamera {
-    if (showSeatedCharacter) {
-      final side = _seatedCamera;
-      if (preparingDeskTea || selectingDeskPen) {
-        final close = preparingDeskTea
-            ? _teaPreparationCamera
-            : _penPickerCamera;
-        final frame = useFrame;
-        final p = frame?.progress ?? 1.0;
-        final blend = preparingDeskTea
-            ? CafeBody.ease(p / .17) * (1 - CafeBody.ease((p - .85) / .15))
-            : frame?.kind == CafeUseKind.putDown
-            ? 1 - CafeBody.ease((p - .82) / .18)
-            : frame?.kind == CafeUseKind.pickUp
-            ? CafeBody.ease(p / .20)
-            : 1.0;
-        return CafeCamera.interpolate(close, side, blend);
-      }
-      return side;
+    if (preparingDeskTea && writingDesk) return _teaActionCamera(useFrame);
+    if (selectingDeskPen) {
+      if (!showSeatedCharacter) return _penPickerCamera;
+      final frame = useFrame;
+      final p = frame?.progress ?? 1.0;
+      final blend = frame?.kind == CafeUseKind.putDown
+          ? 1 - CafeBody.ease((p - .82) / .18)
+          : frame?.kind == CafeUseKind.pickUp
+          ? CafeBody.ease(p / .22)
+          : 1.0;
+      final eye = actorCamera;
+      final forward = CafePoint(math.sin(eye.yaw), 0, -math.cos(eye.yaw));
+      final handView = _gazeAt(
+        _deskEye,
+        eye.position +
+            forward * .37 +
+            eye.right * .11 +
+            const CafePoint(0, -.24, 0),
+        .62,
+      );
+      return CafeCamera.interpolate(_penPickerCamera, handView, blend);
     }
     if (preparingDeskTea) return _teaPreparationCamera;
-    if (selectingDeskPen) return _penPickerCamera;
     if (atWindowDesk) return writingDesk ? _seatedCamera : _windowDeskCamera;
     if (firstPerson) return camera;
     final room = world;

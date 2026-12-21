@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_models.dart';
+import 'package:writing_human/cafe/cafe_materials.dart';
 import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_seated_avatar.dart';
 import 'package:writing_human/cafe/cafe_space.dart';
@@ -17,6 +18,8 @@ void main() {
     (tester) async {
       await tester.runAsync(() async {
         final models = await CafeModels.load();
+        final knit = await CafeMaterials.knit();
+        addTearDown(knit.dispose);
         expect(models.avatars.length, 2);
         for (final character in CafeCharacter.values) {
           final view = CafeViewController(
@@ -28,8 +31,19 @@ void main() {
           addTearDown(view.dispose);
           view.useModels(models);
           expect(view.showSeatedCharacter, isTrue);
+          expect(view.firstPerson, isTrue);
+          expect(view.usesActorForProps, isTrue);
           final idle = view.seatedAvatarFaces;
-          expect(idle.length, greaterThan(8000));
+          expect(
+            idle.where((face) => face.modelMaterial).length,
+            models.avatars[character.index].firstPersonIndices.length ~/ 3,
+          );
+          expect(idle.length, greaterThan(300));
+          expect(idle.any((face) => face.part == 'knit.sleeve'), isTrue);
+          expect(
+            idle.length,
+            lessThan(models.avatars[character.index].indices.length ~/ 3),
+          );
           final mobile = CafeViewController(
             seat: CafeSeat.window,
             focusWindowDesk: true,
@@ -41,7 +55,12 @@ void main() {
           mobile.useModels(models);
           final lightweight = mobile.seatedAvatarFaces;
           expect(lightweight.length, lessThan(idle.length));
-          expect(lightweight.length, greaterThan(4000));
+          expect(
+            lightweight.where((face) => face.modelMaterial).length,
+            models.avatars[character.index].compactFirstPersonIndices.length ~/
+                3,
+          );
+          expect(lightweight.length, greaterThan(300));
           expect(
             lightweight.every((face) => face.points.every((p) => p.isFinite)),
             isTrue,
@@ -66,16 +85,21 @@ void main() {
           view.chooseCharacter(character);
 
           const size = Size(390, 844);
-          Future<void> capture(String name) async {
+          Future<void> capture(
+            String name, {
+            CafeViewController? detail,
+          }) async {
+            final renderView = detail ?? view;
             const folder = String.fromEnvironment('CAFE_CAPTURE');
             if (folder.isEmpty) return;
             final recorder = PictureRecorder();
             CafeRenderer(
-              world: view.world,
-              camera: view.viewCamera,
-              useCamera: view.actorCamera,
-              avatar: view.seatedAvatarFaces,
-              use: view.useFrame,
+              world: renderView.world,
+              camera: renderView.viewCamera,
+              useCamera: renderView.actorCamera,
+              avatar: renderView.seatedAvatarFaces,
+              knit: knit,
+              use: renderView.useFrame,
               localTime: DateTime(2026, 12, 21, 14),
               reducedDetail: true,
             ).paint(Canvas(recorder), size);
@@ -177,6 +201,7 @@ void main() {
                 view.actorCamera,
                 contact,
                 compact: true,
+                firstPerson: true,
               );
               expect(
                 posed.faces.every(
@@ -214,6 +239,50 @@ void main() {
             view.finishUse();
             expect(await done, isTrue);
           }
+          final tea = CafeViewController(
+            seat: CafeSeat.window,
+            focusWindowDesk: true,
+            writingDesk: true,
+            preparingDeskTea: true,
+            space: view.space,
+          );
+          addTearDown(tea.dispose);
+          tea.useModels(models);
+          for (final (id, action) in [
+            (CafeDeskTea.kettleId, CafeUseKind.fillTeapot),
+            (CafeDeskTea.potId, CafeUseKind.pourDeskTea),
+            (CafeDeskTea.cupId, CafeUseKind.sipDeskTea),
+          ]) {
+            final done = tea.performUse(id, action);
+            tea.advanceUse(.5);
+            expect(tea.firstPerson, isTrue);
+            expect(
+              (tea.viewCamera.position - view.viewCamera.position).length,
+              lessThan(.001),
+            );
+            await capture('tea-${action.name}', detail: tea);
+            tea.advanceUse(1);
+            tea.finishUse();
+            expect(await done, isTrue);
+          }
+          final pen = CafeViewController(
+            seat: CafeSeat.window,
+            focusWindowDesk: true,
+            writingDesk: true,
+            selectingDeskPen: true,
+            space: view.space,
+          );
+          addTearDown(pen.dispose);
+          pen.useModels(models);
+          final penId = pen.world.objects.values
+              .firstWhere((object) => pen.world.deskPenFor(object.id) != null)
+              .id;
+          final picked = pen.performUse(penId, CafeUseKind.pickUp);
+          pen.advanceUse(1);
+          pen.finishUse();
+          expect(await picked, isTrue);
+          expect(pen.firstPerson, isTrue);
+          await capture('pen-held', detail: pen);
         }
       });
     },

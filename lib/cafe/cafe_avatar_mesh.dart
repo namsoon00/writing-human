@@ -30,6 +30,39 @@ final class CafeAvatarMesh {
   late final List<int> compactVertices = compactIndices.toSet().toList(
     growable: false,
   );
+  // Keep the original skinned hands, fingers and lap. The connected knit sleeves
+  // are constructed along the same elbow and wrist positions for close views.
+  late final List<double> _armWeight = List.generate(positions.length, (i) {
+    var weight = 0.0;
+    for (var slot = i * 4; slot < i * 4 + 4; slot++) {
+      final name = names[joints[slot]];
+      if (name.contains('Hand') || name.endsWith('Leg')) {
+        weight += weights[slot];
+      }
+    }
+    return weight;
+  });
+  Uint16List _viewArms(Uint16List source) {
+    final arm = <int>[];
+    for (var i = 0; i < source.length; i += 3) {
+      final a = _armWeight[source[i]];
+      final b = _armWeight[source[i + 1]];
+      final c = _armWeight[source[i + 2]];
+      if (a > .22 && b > .22 && c > .22 && a + b + c > 1.85) {
+        arm.addAll(source.sublist(i, i + 3));
+      }
+    }
+    return Uint16List.fromList(arm);
+  }
+
+  late final firstPersonIndices = _viewArms(indices);
+  late final compactFirstPersonIndices = _viewArms(compactIndices);
+  late final firstPersonVertices = firstPersonIndices.toSet().toList(
+    growable: false,
+  );
+  late final compactFirstPersonVertices = compactFirstPersonIndices
+      .toSet()
+      .toList(growable: false);
   final List<String> names;
   final Image texture;
   late final Map<String, int> boneIndices = {

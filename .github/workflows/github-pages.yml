@@ -50,7 +50,7 @@ jobs:
         include:
           - name: navigation-and-avatar
             files: >-
-              test/navigation_fullscreen_test.dart test/navigation_flow_test.dart test/navigation_platform_test.dart test/audio_session_policy_test.dart test/audio_session_web_test.dart test/cafe_avatar_test.dart test/cafe_cozy_space_test.dart test/cafe_small_central_test.dart test/cafe_gpu_geometry_test.dart test/cafe_gpu_web_test.dart test/cafe_yard_test.dart test/cafe_yard_controls_test.dart test/cafe_courtyard_test.dart
+              test/navigation_fullscreen_test.dart test/navigation_flow_test.dart test/navigation_platform_test.dart test/note_calendar_keyboard_test.dart test/audio_session_policy_test.dart test/audio_session_web_test.dart test/cafe_avatar_test.dart test/cafe_cozy_space_test.dart test/cafe_small_central_test.dart test/cafe_gpu_geometry_test.dart test/cafe_gpu_web_test.dart test/cafe_yard_test.dart test/cafe_yard_controls_test.dart test/cafe_courtyard_test.dart
             pattern: '.*'
           - name: cafe-interactions
             files: >-

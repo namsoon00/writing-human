@@ -43,7 +43,6 @@ List<NoteSchedule> pendingNoteSchedules(Library library, WritingPage page) {
       .where((r) => r.id == page.recordId)
       .firstOrNull;
   if (record == null ||
-      record.source.trim().isNotEmpty ||
       page.referenceOnly ||
       page.guidedOriginalId != null ||
       page.originalSlip != null ||
@@ -52,11 +51,21 @@ List<NoteSchedule> pendingNoteSchedules(Library library, WritingPage page) {
   }
   final anchor = DateTime.tryParse(page.writtenOn ?? '');
   if (anchor == null) return const [];
-  return discoverNoteSchedules(
+  // Older records kept a source on the record, even for later free pages.
+  // Suppress appointments actually present in that source, while allowing
+  // personal writing on pages with no attached original.
+  final legacySourceIds = discoverNoteSchedules(
     page.id,
-    page.text,
+    record.source,
     anchor,
-  ).where((entry) => !_knownSchedule(library, entry)).toList();
+  ).map((entry) => entry.id).toSet();
+  return discoverNoteSchedules(page.id, page.text, anchor)
+      .where(
+        (entry) =>
+            !legacySourceIds.contains(entry.id) &&
+            !_knownSchedule(library, entry),
+      )
+      .toList();
 }
 
 String _sourceLabel(Library library, String pageId) {

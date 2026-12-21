@@ -26,6 +26,33 @@ const library = Library(
 );
 
 void main() {
+  test('Recognizes a birthday without a time across the year boundary', () {
+    final birthday = note
+        .edited(text: '1월 21일 내 생일\n', base: 12, extent: 12, scroll: 0)
+        .withDetails(writtenOn: '2026-12-21');
+    final olderRecord = library.records.single.copy(source: '1월 20일 소설 속 약속');
+    final data = library.copy(records: [olderRecord], pages: [birthday]);
+    final appointment = pendingNoteSchedules(data, birthday).single;
+    expect(appointment.title, '내 생일');
+    expect(appointment.date, '2027-01-21');
+    expect(appointment.minute, isNull);
+
+    final copied = birthday.edited(
+      text: '1월 20일 소설 속 약속\n1월 21일 내 생일\n',
+      base: 0,
+      extent: 0,
+      scroll: 0,
+    );
+    expect(pendingNoteSchedules(data, copied).single.id, appointment.id);
+    expect(
+      pendingNoteSchedules(
+        data,
+        birthday.withDetails(guidedOriginalId: 'original'),
+      ),
+      isEmpty,
+    );
+  });
+
   test(
     'Recognizes ordinary Korean writing, memo forms, recurrence and date ranges',
     () {

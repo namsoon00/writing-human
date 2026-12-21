@@ -1098,14 +1098,22 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _reviewNoteSchedules(
-    String pageId,
-    List<NoteSchedule> entries,
-  ) async {
+  Future<void> _reviewNoteSchedules(String pageId) async {
     if (!_canLeaveInput()) return;
     _blur();
     final owner = c;
     if (!await _canReturnToWriting() || !mounted || owner != c) return;
+    final current = owner.library.pages
+        .where((p) => p.id == pageId)
+        .firstOrNull;
+    if (current == null || page.id != pageId) return;
+    final entries = pendingNoteSchedules(owner.library, current);
+    if (entries.isEmpty &&
+        !owner.library.noteSchedules.any(
+          (entry) => !entry.deleted && entry.pageId == pageId,
+        )) {
+      return;
+    }
     final date = await Navigator.of(context).push(
       paperPanelRoute<String>(
         (_) => NoteScheduleReview(
@@ -3795,10 +3803,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       keyboardInset - MediaQuery.viewPaddingOf(context).bottom,
     );
     // Mobile browsers may shrink the viewport instead of reporting an inset.
-    final mobileWeb =
-        kIsWeb &&
-        (defaultTargetPlatform == TargetPlatform.iOS ||
-            defaultTargetPlatform == TargetPlatform.android);
+    final mobilePlatform =
+        defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.android;
+    final mobileWeb = kIsWeb && mobilePlatform;
     final tool = preview ? PaperTool.writing : _toolFor(style);
     final showKeyboardDismiss =
         !preview &&
@@ -3859,11 +3867,16 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final typing =
         !preview &&
         (cafeCloseUp || keyboardInset > 0 || mobileWeb && editorFocus.hasFocus);
+    // The system keyboard may close while the editable still owns focus.
+    // Calendar discovery follows the actual keyboard and composition state.
     final canReviewSchedules =
         !preview &&
-        !typing &&
-        !editorFocus.hasFocus &&
+        !cafeCloseUp &&
+        keyboardInset == 0 &&
+        !resizedForKeyboard &&
+        (mobilePlatform || !editorFocus.hasFocus) &&
         !_editorComposing &&
+        !c.composing &&
         navigationEnabled &&
         !fresh;
     final schedules = canReviewSchedules
@@ -4180,8 +4193,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                           CupertinoIcons.chevron_right,
                           size: 16,
                         ),
-                        onTap: () =>
-                            _reviewNoteSchedules(currentPage.id, schedules),
+                        onTap: () => _reviewNoteSchedules(currentPage.id),
                       ),
                     ],
                   ),

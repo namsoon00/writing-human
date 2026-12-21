@@ -4,7 +4,9 @@
 
 - 승인 A안의 남녀 GLB 골격과 텍스처를 연결했다. 캐릭터와 책상은 사선 시점으로 보여 주고 차와 펜을 집을 때 같은 소품 이동 좌표와 손 관절을 연동한다. 선택한 캐릭터와 기존 책상 상태를 저장하고 필사와 원문 읽기는 기존 화면으로 이어진다. 모바일 인덱스는 남성 5,612·여성 4,200 삼각형이며 착석 중 정지 메시를 재사용한다. 모바일 사용 애니메이션의 갱신은 최대 약 30Hz로 제한하며 동작 시간과 종료 상태는 유지한다.
 - Dart 포맷과 정적 분석 통과. 카페 실제 Meshy·착석·기존 필사 복귀·차 도구·필기구·캐릭터 선택 관련 통합 Flutter 검사 35개 통과. 별도 실제 모델 검사는 320×690·390×844에서 캐릭터에 가려지지 않은 찻잔·다관·주전자·펜통·책·노트의 선택 영역, 경량 메시 및 같은 의자 위치에서 동작하는지 확인했다. [실제 Canvas 착석](../output/cafe-seated-avatar-implementation-20261221/local-canvas/man-seat.png) · [차 따르기](../output/cafe-seated-avatar-implementation-20261221/local-canvas/woman-pourDeskTea.png) · [한 모금 마시기](../output/cafe-seated-avatar-implementation-20261221/local-canvas/woman-sipDeskTea.png).
-- 전체 검사와 공개 웹 반영 결과는 이어서 기록한다. 실제 설치 앱과 저사양 휴대폰의 성능 측정은 별도 검수 대상이다.
+- 로컬 Flutter 전체 검사 780개 통과·7개 건너뜀, 웹 빌드 성공. [첫 CI 및 Pages 배포](https://github.com/namsoon00/writing-human/actions/runs/50785983350) 성공. 초기 공개 Chrome 검수에서 같은 세계를 재사용하며 성별 전환 시 이전 캐릭터 텍스처가 남는 오류를 발견했다. 메시별 재질 연결과 캐릭터 선택 자세를 수정하고, 차 동작 시 카메라를 한 단계 가까이 조정했다. 수정 후 로컬 정적 분석과 관련 검사 4개 통과.
+- 공개 소스 `bfb63965`의 [최종 전체 CI·Chrome 검사 6개 묶음 및 Pages 배포](https://github.com/namsoon00/writing-human/actions/runs/50788688978) 8개 작업 모두 성공. 실제 공개 웹의 새 Chrome 390×844 프로필에서 번들 `ea5e0197b5ced4ed`을 확인하고 남성 → 여성 캐릭터 교체, 호지차 찻잎 넣기 → 물 붓기 → 차 따르기 → 한 모금 마시기 → 책상 복귀, 연필 선택 및 책상에 놓기, 필사 화면 진입·책상 복귀를 완료했다. 선택된 성별·연필·차 잔량의 저장 상태를 확인했고 런타임 오류는 없었다. [캐릭터 선택](../output/cafe-seated-avatar-implementation-20261221/public-fixed-390/02-character-picker.png) · [착석](../output/cafe-seated-avatar-implementation-20261221/public-fixed-390/03-woman-seated.png) · [차 따르기](../output/cafe-seated-avatar-implementation-20261221/public-fixed-390/06-pour.png) · [차 마시기](../output/cafe-seated-avatar-implementation-20261221/public-fixed-390/07-sip.png) · [필기구 선택](../output/cafe-seated-avatar-implementation-20261221/public-fixed-390/09-pen-held.png) · [검수 기록](../output/cafe-seated-avatar-implementation-20261221/public-fixed-390/browser-result.json).
+- 연결된 Android 실기기는 없었고 iPhone 무선 연결은 오류로 사용할 수 없어 실제 설치 앱과 저사양 휴대폰의 프레임 성능은 미검증이다. 모바일 크기 Chrome 검수는 실기기 성능 검수가 아니다.
 
 
 

@@ -282,6 +282,7 @@ void main() {
       final castles = koreanChapters[13];
       final secrets = koreanChapters[14];
       final telegram = koreanChapters[15];
+      final letters = koreanChapters[16];
       final work = representativeWorldWorks.singleWhere(
         (item) => item.key == key,
       );
@@ -308,7 +309,8 @@ void main() {
       const manuscript =
           'assets/images/little-women-chapter-fourteen-manuscript.webp';
       const hairArt = 'assets/images/little-women-chapter-fifteen-jo-hair.webp';
-      expect(korean.citation, contains('머리시와 1~15장을 영어 원문과 대조'));
+      const pansies = 'assets/images/little-women-chapter-sixteen-pansies.webp';
+      expect(korean.citation, contains('머리시와 1~16장을 영어 원문과 대조'));
       expect(koreanChapters.first.paragraphs.single.split('\n'), hasLength(12));
       expect(koreanChapters, hasLength(48));
       expect(englishChapters, hasLength(47));
@@ -449,6 +451,27 @@ void main() {
       expect(telegram.paragraphs[46], contains('머리카락이 모두 짧게 잘려'));
       expect(telegram.paragraphs[71], contains('할 수만 있다면 내일이라도 다시 그렇게 할 거야'));
       expect(telegram.paragraphs.last, endsWith('구름 뒤에는 언제나 빛이 있단다.”'));
+      expect(letters.paragraphs, hasLength(61));
+      expect(englishChapters[15].paragraphs, hasLength(56));
+      expect(letters.illustrations, {45: pansies});
+      expect(englishChapters[15].illustrations, {45: pansies});
+      expect((await rootBundle.load(pansies)).lengthInBytes, isPositive);
+      expect(
+        letters.paragraphs
+            .sublist(38, 42)
+            .map((stanza) => stanza.split('\n').length),
+        [6, 6, 6, 6],
+      );
+      expect(
+        englishChapters[15].paragraphs
+            .sublist(38, 42)
+            .map((stanza) => stanza.split('\n').length),
+        [6, 6, 6, 6],
+      );
+      expect(letters.paragraphs[43], contains('눌러 말린 팬지꽃 몇 송이'));
+      expect(letters.paragraphs[47], contains('corroberate'));
+      expect(letters.paragraphs[47], contains('contradick'));
+      expect(letters.paragraphs.last, '“제임스 로런스 올림.”');
       expect(
         laurence.paragraphs[70],
         contains('Quel nom a cette jeune demoiselle'),
@@ -492,6 +515,8 @@ void main() {
         ('행복을 향한 첫걸음', secrets.paragraphs[126], 14),
         ('다시 그럴 거야', telegram.paragraphs[71], 15),
         ('구름 뒤의 빛', telegram.paragraphs[80], 15),
+        ('하루하루 힘써 할 일', letters.paragraphs[41], 16),
+        ('팬지꽃을 보내며', letters.paragraphs[43], 16),
       ]) {
         final excerpt = passages.singleWhere((item) => item.label == label);
         expect(
@@ -523,7 +548,7 @@ void main() {
       );
 
       final revisions = korean.textRevisions;
-      expect(revisions.currentVersion, 16);
+      expect(revisions.currentVersion, 17);
       expect(english.textRevisions.currentVersion, 1);
       for (final (chapter, earlierOffset, precedingParagraphs) in [
         (1, 3807, 34),
@@ -541,6 +566,7 @@ void main() {
         (13, 5609, 51),
         (14, 4722, 62),
         (15, 9600, 71),
+        (16, 7154, 43),
       ]) {
         final revisedOffset =
             koreanChapters[chapter].paragraphs
@@ -565,7 +591,7 @@ void main() {
           expect(await bookmarks.load(oldKey), saved);
         }
       }
-      expect(revisions.migrateOffset(400, chapter: 16, from: 15), 400);
+      expect(revisions.migrateOffset(400, chapter: 17, from: 16), 400);
     },
   );
 

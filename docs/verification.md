@@ -4,7 +4,9 @@
 
 - 사용자가 캐릭터를 유지하면서 1인칭 시점과 손동작 개선을 원했다. 창가에 앉은 눈 위치에서 노트와 창밖을 보며 시선을 돌릴 수 있도록 변경했다. 차 상세도 같은 눈 위치에서 차에 시선을 맞추고, 펜통에서 꺼낸 펜은 같은 착석 위치를 기준으로 본다. 얼굴과 머리가 카메라를 가리는 현상을 막고 Meshy 손가락의 피부 메시와 팔꿈치·손목에 연결된 연속 니트 소매를 렌더링한다. 초기 공개 렌더링에서 일부 하의 메시가 잘린 모습이 보여 1인칭의 표시 범위를 손과 소매로 정리했다. 손이 가까이 보일 때의 손목 굽힘과 엄지·검지의 집기 방향, 찻잔의 바깥면을 감싸는 위치를 보정했다.
 - 남녀 실제 모델의 일곱 시점 접촉 거리·소품을 잡는 손·가벼운 메시 및 작은 화면에서의 도구 선택을 검사한다. 실제 Canvas의 390×844 기본 창가와 차의 세 동작 및 펜을 든 시점을 촬영하고, 기존 꾸민 공간에서 책과 원문을 보고 쓰던 쪽으로 복귀하는 위젯 흐름, 차 선택·우리기·마시기 및 필기구 선택 흐름을 확인했다. [창가](../output/cafe-firstperson-20261221/final-firstperson/woman-seat.png) · [차 따르기](../output/cafe-firstperson-20261221/final-firstperson/woman-tea-pourDeskTea.png) · [펜 들기](../output/cafe-firstperson-20261221/final-firstperson/woman-pen-held.png).
-- 최종 전체 검사와 공개 웹 반영 결과는 이어서 기록한다. 실제 설치형 휴대폰은 별도 검수 대상이다.
+- 최종 정적 분석 통과. 로컬 Flutter 전체 검사 781개 통과·7개 건너뜀, 실제 Meshy와 소품 선택 관련 최종 검사 4개 통과. 차·책·노트 복귀 관련 검사를 함께 완료했다. [초기 CI 및 Pages 배포](https://github.com/namsoon00/writing-human/actions/runs/50821784900) 8개 작업 성공, 초기 공개 웹에서 하의 일부 절단면을 확인해 1인칭에는 손·소매만 사용하는 후속 수정을 배포했다. 공개 소스 `ba31b3bd`의 [최종 전체 CI·Chrome 검사 6개 묶음 및 Pages 배포](https://github.com/namsoon00/writing-human/actions/runs/50824650794) 8개 작업 모두 성공.
+- 최종 공개 웹 390×844 Chrome 새 프로필에서 번들 `313a1e7f3b5dd846`을 확인했다. 남녀 모델 선택, 호지차 찻잎 넣기 → 물 붓기 → 차 따르기 → 한 모금 마시기 및 잔량 2 저장까지 완료했다. 자동화의 첫 복귀 입력이 제한 시간 안에 완료되지 않아 새 프로필에서 상단 복귀 버튼을 직접 눌러 차 상세에서 책상 복귀 및 연필 선택·책상에 놓기까지 다시 확인했다. 두 검수에서 런타임 오류는 없었다. [1인칭 창가](../output/cafe-firstperson-20261221/public-final-390/03-woman-seated.png) · [차 따르기](../output/cafe-firstperson-20261221/public-final-390/06-pour.png) · [차 마시기](../output/cafe-firstperson-20261221/public-final-390/07-sip.png) · [연필 고르기](../output/cafe-firstperson-20261221/public-pen-390/04-pen-held.png) · [차 동작 검수](../output/cafe-firstperson-20261221/public-final-390/browser-result.json) · [복귀·펜 검수](../output/cafe-firstperson-20261221/public-pen-390/browser-result.json).
+- 실제 설치형 iOS·Android 휴대폰의 손동작 및 프레임 성능은 미검증이다. 손의 자세는 기존 실제 모델 골격을 이용한 절차적 동작이며 실제 촬영 모션 데이터의 적용이나 모든 자세의 물리적 충돌 제거를 검증한 결과는 아니다.
 
 ## 2026-12-21 · 착석 캐릭터 손동작과 소품 접촉
 

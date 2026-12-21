@@ -31,7 +31,12 @@ void main() {
       addTearDown(tester.view.resetViewInsets);
       final blank = note
           .edited(text: '', base: 0, extent: 0, scroll: 0)
-          .withDetails(writtenOn: '2026-12-21');
+          .withDetails(
+            writtenOn: '2026-12-21',
+            passages: const [
+              PagePassage(id: 'link-free', start: 0, attached: true),
+            ],
+          );
       final store = MemoryStore()
         ..data = library.copy(
           records: [library.records.single.copy(source: '이전 원문')],
@@ -43,7 +48,7 @@ void main() {
       final action = find.byKey(const ValueKey('review-note-schedules'));
       tester.view.viewInsets = const FakeViewPadding(bottom: 280);
       await tester.pumpAndSettle();
-      await tester.enterText(field, '1월 21일 내 생일\n');
+      await tester.enterText(field, '내 생일 1월 21일');
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
       expect(action, findsNothing);
@@ -72,7 +77,8 @@ void main() {
       expect(store.data.noteSchedules.single.title, '내 생일');
       expect(store.data.noteSchedules.single.date, '2027-01-21');
       expect(store.data.noteSchedules.single.minute, isNull);
-      expect(store.data.pages.single.text, '1월 21일 내 생일\n');
+      expect(store.data.noteSchedules.single.yearly, isTrue);
+      expect(store.data.pages.single.text, '내 생일 1월 21일');
       expect(tester.takeException(), isNull);
     },
     variant: const TargetPlatformVariant({

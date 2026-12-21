@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../data/korean_holidays.dart';
 import '../data/library_controller.dart';
 import '../data/model.dart';
+import '../data/note_schedule_candidates.dart';
 import 'browser_motion_stub.dart'
     if (dart.library.js_interop) 'browser_motion_web.dart';
 import 'paper.dart';
@@ -123,36 +124,11 @@ bool _knownSchedule(Library library, NoteSchedule candidate) =>
           (!entry.deleted && entry.sameAppointment(candidate)),
     );
 
-List<NoteSchedule> pendingNoteSchedules(Library library, WritingPage page) {
-  // Transcription and registered-source pages can contain fictional dates.
-  final record = library.records
-      .where((r) => r.id == page.recordId)
-      .firstOrNull;
-  if (record == null ||
-      page.referenceOnly ||
-      page.guidedOriginalId != null ||
-      page.originalSlip != null ||
-      page.passages.isNotEmpty) {
-    return const [];
-  }
-  final anchor = DateTime.tryParse(page.writtenOn ?? '');
-  if (anchor == null) return const [];
-  // Older records kept a source on the record, even for later free pages.
-  // Suppress appointments actually present in that source, while allowing
-  // personal writing on pages with no attached original.
-  final legacySourceIds = discoverNoteSchedules(
-    page.id,
-    record.source,
-    anchor,
-  ).map((entry) => entry.id).toSet();
-  return discoverNoteSchedules(page.id, page.text, anchor)
-      .where(
-        (entry) =>
-            !legacySourceIds.contains(entry.id) &&
-            !_knownSchedule(library, entry),
-      )
-      .toList();
-}
+List<NoteSchedule> pendingNoteSchedules(Library library, WritingPage page) =>
+    discoverPageNoteSchedules(
+      library,
+      page,
+    ).where((entry) => !_knownSchedule(library, entry)).toList();
 
 String _sourceLabel(Library library, String pageId) {
   final page = library.pages.where((p) => p.id == pageId).firstOrNull;

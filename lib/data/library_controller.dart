@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import 'model.dart';
+import 'note_schedule_candidates.dart';
 import 'store.dart';
 import 'shelf_placements.dart';
 import 'library_backup.dart';
@@ -1307,24 +1308,17 @@ class LibraryController extends ChangeNotifier {
         // A confirmed appointment may have been edited to match a newer
         // sentence on the same page. Remember that candidate's dismissal too.
         final page = library.pages.firstWhere((p) => p.id == entry.pageId);
-        final anchor = DateTime.tryParse(page.writtenOn ?? '');
-        if (anchor != null) {
-          for (final candidate in discoverNoteSchedules(
-            page.id,
-            page.text,
-            anchor,
-          )) {
-            if (previous.sameAppointment(candidate) &&
-                !updated.containsKey(candidate.id)) {
-              updated[candidate.id] = NoteSchedule(
-                id: candidate.id,
-                pageId: candidate.pageId,
-                title: '',
-                date: '',
-                deleted: true,
-                modifiedAt: saved.modifiedAt,
-              );
-            }
+        for (final candidate in discoverPageNoteSchedules(library, page)) {
+          if (previous.sameAppointment(candidate) &&
+              !updated.containsKey(candidate.id)) {
+            updated[candidate.id] = NoteSchedule(
+              id: candidate.id,
+              pageId: candidate.pageId,
+              title: '',
+              date: '',
+              deleted: true,
+              modifiedAt: saved.modifiedAt,
+            );
           }
         }
       }

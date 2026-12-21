@@ -364,6 +364,57 @@ void main() {
     );
   });
 
+  test('Names before dates are recognized across free-writing boundaries', () {
+    final birthday = note
+        .edited(text: '내 생일 1월 21일', base: 11, extent: 11, scroll: 0)
+        .withDetails(writtenOn: '2026-12-21');
+    final plain = pendingNoteSchedules(library, birthday).single;
+    expect(plain.title, '내 생일');
+    expect(plain.date, '2027-01-21');
+    expect(plain.yearly, isTrue);
+    expect(plain.displayKind, NoteScheduleKind.birthday);
+    final detached = birthday.withDetails(
+      passages: [
+        const PagePassage(id: 'link-detached', start: 0, attached: true),
+      ],
+    );
+    expect(pendingNoteSchedules(library, detached).single.id, plain.id);
+    const copied = '1월 20일 소설 속 약속';
+    const first = '내 생일 1월 21일';
+    const last = '2월 3일 여행 기념일';
+    final mixed = birthday
+        .edited(text: '$first\n$copied\n$last', base: 0, extent: 0, scroll: 0)
+        .withDetails(
+          passages: [
+            PagePassage(
+              id: 'link-source',
+              start: first.length + 1,
+              source: copied,
+              attached: true,
+            ),
+            PagePassage(
+              id: 'link-free',
+              start: first.length + copied.length + 2,
+              attached: true,
+            ),
+          ],
+        );
+    final found = pendingNoteSchedules(library, mixed);
+    expect(found.map((entry) => entry.title), ['내 생일', '여행 기념일']);
+    expect(found.first.id, plain.id);
+    final onlySource = birthday.withDetails(
+      passages: [
+        const PagePassage(
+          id: 'link-source',
+          start: 0,
+          source: first,
+          attached: true,
+        ),
+      ],
+    );
+    expect(pendingNoteSchedules(library, onlySource), isEmpty);
+  });
+
   test(
     'Recognizes ordinary Korean writing, memo forms, recurrence and date ranges',
     () {

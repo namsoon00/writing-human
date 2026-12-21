@@ -474,7 +474,11 @@ class CafeViewController extends ChangeNotifier {
     }
     if (preparingDeskTea) return _teaPreparationCamera;
     if (selectingDeskPen) return _penPickerCamera;
-    if (atWindowDesk) return writingDesk ? _seatedCamera : _windowDeskCamera;
+    if (atWindowDesk) {
+      return writingDesk && world.compactWritingDesk
+          ? _seatedCamera
+          : _windowDeskCamera;
+    }
     if (firstPerson) return camera;
     final room = world;
     final heading = _followYaw ?? bodyYaw;

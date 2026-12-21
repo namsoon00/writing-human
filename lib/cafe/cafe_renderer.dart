@@ -451,6 +451,7 @@ class CafeRenderer extends CustomPainter {
     CafeUseFrame? use,
     CafeCamera? useCamera,
     bool moving = false,
+    Iterable<CafeFace> blockers = const [],
   }) {
     if (!camera.isFinite ||
         size.isEmpty ||
@@ -481,7 +482,7 @@ class CafeRenderer extends CustomPainter {
                 ),
               )
         : staticFaces;
-    for (final face in pickFaces) {
+    for (final face in pickFaces.followedBy(blockers)) {
       if (!_isPickable(face)) continue;
       // The chase camera can be across the open bay while the person has
       // already arrived. That intervening portal is behind the person, not a
@@ -556,6 +557,9 @@ class CafeRenderer extends CustomPainter {
 
   ui.Image? _texture(CafeFace face) {
     if (face.modelMaterial) {
+      if (face.part == 'avatar.meshy' && world.models.avatars.isNotEmpty) {
+        return world.models.avatars[world.space.character.index].texture;
+      }
       return world.models.texture;
     }
     if (face.objectId == CafeAvatar.id) {

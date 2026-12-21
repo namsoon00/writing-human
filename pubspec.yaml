@@ -118,6 +118,10 @@ flutter:
   assets:
     - assets/cafe_models/geometry-v3.bin
     - assets/cafe_models/atlas-v3.webp
+    - assets/cafe_models/avatar-man-v1.bin
+    - assets/cafe_models/avatar-man-v1.webp
+    - assets/cafe_models/avatar-woman-v1.bin
+    - assets/cafe_models/avatar-woman-v1.webp
     - assets/images/
     - assets/full_works/
     - assets/audio/page-turn.mp3

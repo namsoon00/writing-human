@@ -1,5 +1,14 @@
 # 검증 기록
 
+## 2026-12-21 · 의자에 앉은 Meshy 캐릭터와 책상 동작
+
+- 승인 A안의 남녀 GLB 골격과 텍스처를 연결했다. 캐릭터와 책상은 사선 시점으로 보여 주고 차와 펜을 집을 때 같은 소품 이동 좌표와 손 관절을 연동한다. 선택한 캐릭터와 기존 책상 상태를 저장하고 필사와 원문 읽기는 기존 화면으로 이어진다. 모바일 인덱스는 남성 5,612·여성 4,200 삼각형이며 착석 중 정지 메시를 재사용한다. 모바일 사용 애니메이션의 갱신은 최대 약 30Hz로 제한하며 동작 시간과 종료 상태는 유지한다.
+- Dart 포맷과 정적 분석 통과. 카페 실제 Meshy·착석·기존 필사 복귀·차 도구·필기구·캐릭터 선택 관련 통합 Flutter 검사 35개 통과. 별도 실제 모델 검사는 320×690·390×844에서 캐릭터에 가려지지 않은 찻잔·다관·주전자·펜통·책·노트의 선택 영역, 경량 메시 및 같은 의자 위치에서 동작하는지 확인했다. [실제 Canvas 착석](../output/cafe-seated-avatar-implementation-20261221/local-canvas/man-seat.png) · [차 따르기](../output/cafe-seated-avatar-implementation-20261221/local-canvas/woman-pourDeskTea.png) · [한 모금 마시기](../output/cafe-seated-avatar-implementation-20261221/local-canvas/woman-sipDeskTea.png).
+- 전체 검사와 공개 웹 반영 결과는 이어서 기록한다. 실제 설치 앱과 저사양 휴대폰의 성능 측정은 별도 검수 대상이다.
+
+
+
+
 ## 2026-12-21 · 원문 없는 글과 생일 일정 발견
 
 - 사용자 화면의 문장 ‘내 생일 1월 21일’을 공개 웹 번들 `36d22987dfd0e6a1`의 별도 Chrome 390×690 프로필에서 재현했다. 일반 쪽은 일정 1개를 발견했으며, 자유 글쓰기 경계(`PagePassage`에 원문 없음)가 남은 쪽에서 발견하지 못했다. [변경 전 비교](../output/free-note-calendar-20261221/before-retry/result.json)

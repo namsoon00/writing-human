@@ -1258,6 +1258,16 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _reachForDeskBook(
+    String id,
+    Future<void> Function() open,
+  ) async {
+    if (view.showSeatedCharacter && !await _gesture(id, CafeUseKind.touch)) {
+      return;
+    }
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) await open();
+  }
+
   bool _activateItem(String id, {bool viaWalkways = false}) {
     if (editing ||
         roomLoading ||
@@ -1320,11 +1330,11 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       if (id == CafeWorld.sourceBookId) {
         if (_recentReading case final visit?
             when _recommendedBook(visit.key) != null) {
-          unawaited(_resumeRecommendedBook(visit));
+          unawaited(_reachForDeskBook(id, () => _resumeRecommendedBook(visit)));
           return true;
         }
         if (widget.onChooseDeskBook != null) {
-          unawaited(_chooseDeskItem(book: true));
+          unawaited(_reachForDeskBook(id, () => _chooseDeskItem(book: true)));
           return true;
         }
       }
@@ -1335,10 +1345,13 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
     if (id == CafeWorld.dailyBookId) {
       unawaited(
-        _recommendations(
-          book:
-              cafeRecommendedBooks[view.world.deskDailyBookIndex ??
-                  _dailyBookIndex],
+        _reachForDeskBook(
+          id,
+          () => _recommendations(
+            book:
+                cafeRecommendedBooks[view.world.deskDailyBookIndex ??
+                    _dailyBookIndex],
+          ),
         ),
       );
       return true;
@@ -1438,7 +1451,11 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         ModalRoute.isCurrentOf(context) != true) {
       return;
     }
-    if (!widget.deskOnly && !await _gesture(id, CafeUseKind.touch)) return;
+    if (view.showSeatedCharacter) {
+      if (!await _gesture(id, CafeUseKind.pickUp) || !await _putDown()) return;
+    } else if (!widget.deskOnly && !await _gesture(id, CafeUseKind.touch)) {
+      return;
+    }
     if (!mounted || !view.atWindowDesk) return;
     view.inspect(null);
     await _storeUse(view.space.withDeskPen(pen));
@@ -3253,6 +3270,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       final route = paperPanelRoute<void>(
         (_) => CafeCharacterPicker(
           current: view.space.character,
+          models: view.world.models,
           onSave: (character) => _saveRoom(character: character),
         ),
       );
@@ -3641,6 +3659,10 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                         if (compactDesk)
                           _CafeDeskHeader(
                             deskOnly: widget.deskOnly,
+                            onCharacter:
+                                _canChooseCharacter && _deskReady && !view.using
+                                ? _chooseCharacter
+                                : null,
                             onTeaSet: !dialogOpen && _deskReady
                                 ? () => _chooseDeskAppearance(teaSet: true)
                                 : null,
@@ -4109,6 +4131,7 @@ class _CafeDeskHeader extends StatelessWidget {
     required this.onBack,
     required this.onGuide,
     required this.onBrowse,
+    this.onCharacter,
     this.onTeaSet,
     this.onPenHolder,
     this.onTryPen,
@@ -4123,7 +4146,7 @@ class _CafeDeskHeader extends StatelessWidget {
   final bool deskOnly;
   final VoidCallback? onBack, onGuide, onBrowse, searchWorks, readDesk;
   final VoidCallback? readBookmark;
-  final VoidCallback? onTeaSet, onPenHolder, onTryPen;
+  final VoidCallback? onTeaSet, onPenHolder, onTryPen, onCharacter;
   final TextButton? savedOriginals, openShelf;
   final TextButton chooseNotebook;
 
@@ -4166,6 +4189,8 @@ class _CafeDeskHeader extends StatelessWidget {
                       PopupMenuItem(value: open, child: const Text('담은 원문')),
                     if (chooseNotebook.onPressed case final open?)
                       PopupMenuItem(value: open, child: const Text('쓰는 책 고르기')),
+                    if (onCharacter case final open?)
+                      PopupMenuItem(value: open, child: const Text('캐릭터 고르기')),
                     if (onTeaSet case final open?)
                       PopupMenuItem(value: open, child: const Text('차 세트 고르기')),
                     if (onPenHolder case final open?)

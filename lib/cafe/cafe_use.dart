@@ -251,7 +251,7 @@ extension CafeUseGeometry on CafeWorld {
         (use.kind == CafeUseKind.pickUp ||
             use.kind == CafeUseKind.putDown ||
             use.kind == CafeUseKind.hold)) {
-      yield* _presentDeskPen(camera, use, obj);
+      yield* _presentDeskPen(camera, use, obj, thirdPerson: thirdPerson);
       return;
     }
     if (use.kind == CafeUseKind.watchInfusion) {
@@ -404,11 +404,13 @@ extension CafeUseGeometry on CafeWorld {
     }
   }
 
-  Iterable<CafeFace> _presentDeskPen(
+  ({CafePoint pivot, double moved, CafePoint Function(CafePoint) rotate})
+  _deskPenMovement(
     CafeCamera camera,
     CafeUseFrame use,
-    CafeObject pen,
-  ) sync* {
+    CafeObject pen, {
+    required bool thirdPerson,
+  }) {
     final progress = switch (use.kind) {
       CafeUseKind.pickUp => use.progress,
       CafeUseKind.putDown => 1 - use.progress,
@@ -417,14 +419,32 @@ extension CafeUseGeometry on CafeWorld {
     final raised = CafeBody.ease(progress / .42);
     final moved = CafeBody.ease((progress - .38) / .62);
     final lifted = pen.pivot + CafePoint(0, .155 * raised, 0);
-    final display =
-        camera.position +
-        camera.forward * .23 -
-        camera.right * .048 +
-        camera.up * .088;
+    final display = thirdPerson
+        ? CafePoint(camera.position.x, .90, camera.position.z) +
+              CafePoint(math.sin(camera.yaw), 0, -math.cos(camera.yaw)) * .29 +
+              camera.right * .12
+        : camera.position +
+              camera.forward * .23 -
+              camera.right * .048 +
+              camera.up * .088;
     final pivot = CafePoint.lerp(lifted, display, moved);
     CafePoint rotate(CafePoint vector) =>
         _useRotate(vector, camera.yaw * moved, 0, 1.30 * moved);
+    return (pivot: pivot, moved: moved, rotate: rotate);
+  }
+
+  Iterable<CafeFace> _presentDeskPen(
+    CafeCamera camera,
+    CafeUseFrame use,
+    CafeObject pen, {
+    required bool thirdPerson,
+  }) sync* {
+    final (:pivot, :moved, :rotate) = _deskPenMovement(
+      camera,
+      use,
+      pen,
+      thirdPerson: thirdPerson,
+    );
     for (final face in facesForObject(use.id)) {
       yield _useFace(
         face,

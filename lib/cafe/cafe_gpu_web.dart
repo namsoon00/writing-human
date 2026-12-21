@@ -96,6 +96,7 @@ class _SurfaceState extends State<_Surface> {
     ...p.framedArt,
     p.letterAtlas,
     p.world.models.texture,
+    for (final avatar in p.world.models.avatars) avatar.texture,
   ];
   @override
   void didUpdateWidget(_Surface old) {
@@ -151,6 +152,7 @@ class _SurfaceState extends State<_Surface> {
                   p.blossom,
                   p.letterAtlas,
                   p.world.models.texture,
+                  for (final avatar in p.world.models.avatars) avatar.texture,
                   ...p.framedArt,
                 ].contains(source).toJS,
                 identical(source, p.letterAtlas).toJS,

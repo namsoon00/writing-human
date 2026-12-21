@@ -25,6 +25,7 @@ part 'cafe_objects.dart';
 part 'cafe_soft_geometry.dart';
 part 'cafe_items.dart';
 part 'cafe_use.dart';
+part 'cafe_seated_contact.dart';
 part 'cafe_tea_geometry.dart';
 part 'cafe_home_geometry.dart';
 part 'cafe_model_geometry.dart';
@@ -2310,7 +2311,7 @@ class CafeWorld {
           _chairItem(
             '$group.chair',
             '${seat.label} 의자',
-            -3.0,
+            compactWritingDesk ? -3.30 : -3.0,
             z,
             angle: -math.pi / 2,
             padded: seat == CafeSeat.window,

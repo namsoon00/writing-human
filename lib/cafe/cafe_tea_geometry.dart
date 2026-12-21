@@ -587,27 +587,23 @@ extension _CafeTeaGeometry on CafeWorld {
     );
   }
 
-  Iterable<CafeFace> _presentTeaPour(
+  ({
+    double lidClose,
+    double yaw,
+    CafePoint base,
+    CafePoint tip,
+    CafePoint Function(CafePoint) rotate,
+    CafePoint Function(CafePoint) at,
+  })
+  _teaPourMovement(
     CafeCamera camera,
     CafeUseFrame use,
     CafeObject source,
-  ) sync* {
+    CafeObject destination,
+  ) {
     final water = use.kind == CafeUseKind.fillTeapot;
     final emptyCup = use.kind == CafeUseKind.emptyDeskCup;
     final discard = emptyCup || use.kind == CafeUseKind.emptyTeapot;
-    final destination =
-        objects[discard
-            ? CafeDeskTea.wasteId
-            : water
-            ? CafeDeskTea.potId
-            : CafeDeskTea.cupId];
-    final tea = space.deskTea;
-    final color =
-        (emptyCup ? tea.cupTea : tea.leaves)?.color ?? const Color(0xffa17c56);
-    if (destination == null) {
-      yield* facesForObject(source.id);
-      return;
-    }
     final p = use.progress.clamp(0.0, 1.0);
     final lidded = !water && !emptyCup;
     final approach =
@@ -651,6 +647,45 @@ extension _CafeTeaGeometry on CafeWorld {
         CafePoint(0, .046 * math.sin(math.pi * approach), 0);
     CafePoint at(CafePoint q) =>
         base + rotate(_useRotate(q - source.pivot, -source.yaw, 0));
+
+    return (
+      lidClose: lidClose,
+      yaw: yaw,
+      base: base,
+      tip: tip,
+      rotate: rotate,
+      at: at,
+    );
+  }
+
+  Iterable<CafeFace> _presentTeaPour(
+    CafeCamera camera,
+    CafeUseFrame use,
+    CafeObject source,
+  ) sync* {
+    final water = use.kind == CafeUseKind.fillTeapot;
+    final emptyCup = use.kind == CafeUseKind.emptyDeskCup;
+    final discard = emptyCup || use.kind == CafeUseKind.emptyTeapot;
+    final destination =
+        objects[discard
+            ? CafeDeskTea.wasteId
+            : water
+            ? CafeDeskTea.potId
+            : CafeDeskTea.cupId];
+    final tea = space.deskTea;
+    final color =
+        (emptyCup ? tea.cupTea : tea.leaves)?.color ?? const Color(0xffa17c56);
+    if (destination == null) {
+      yield* facesForObject(source.id);
+      return;
+    }
+    final p = use.progress.clamp(0.0, 1.0);
+    final (:lidClose, :yaw, :base, :tip, :rotate, :at) = _teaPourMovement(
+      camera,
+      use,
+      source,
+      destination,
+    );
 
     final fill = CafeBody.ease(
       (p - _teaStreamStart) / (_teaStreamStop - _teaStreamStart),

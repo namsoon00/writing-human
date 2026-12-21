@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../cafe/cafe_camera.dart';
+import '../cafe/cafe_avatar.dart';
 import '../cafe/cafe_models.dart';
 import '../cafe/cafe_home.dart';
 import '../cafe/cafe_frame_budget.dart';
@@ -99,6 +100,7 @@ class _CafeSceneState extends State<CafeScene>
   final focus = FocusNode(debugLabel: '카페 둘러보기');
   late final AnimationController travel;
   late final AnimationController useAnimation;
+  Duration? _lastSeatedUseFrame;
   int useRequest = 0;
   double lastTravelTime = 0;
   CafeWalkJourney? travelMotion;
@@ -423,6 +425,7 @@ class _CafeSceneState extends State<CafeScene>
   CafeCamera _teaView(CafeViewController controller, CafeCamera normal) {
     final use = controller.useFrame;
     if (!controller.atWindowDesk ||
+        controller.showSeatedCharacter ||
         use == null ||
         controller.preparingDeskTea) {
       return normal;
@@ -618,7 +621,20 @@ class _CafeSceneState extends State<CafeScene>
             duration: const Duration(milliseconds: 650),
           )
           ..addListener(() {
-            final kind = widget.controller.useFrame?.kind;
+            final c = widget.controller;
+            final elapsed = useAnimation.lastElapsedDuration;
+            if (c.showSeatedCharacter &&
+                (_reducedDetail || _frameBudget.economy) &&
+                elapsed != null &&
+                useAnimation.value < 1) {
+              if (_lastSeatedUseFrame != null &&
+                  elapsed - _lastSeatedUseFrame! <
+                      const Duration(milliseconds: 32)) {
+                return;
+              }
+              _lastSeatedUseFrame = elapsed;
+            }
+            final kind = c.useFrame?.kind;
             // Tea movements ease their own lift, pour and contact phases.
             final tea = switch (kind) {
               CafeUseKind.sip ||
@@ -1247,6 +1263,7 @@ class _CafeSceneState extends State<CafeScene>
             _ => 1150,
           },
         );
+        _lastSeatedUseFrame = null;
         useAnimation.forward(from: 0);
       }
     }
@@ -1697,11 +1714,11 @@ class _CafeSceneState extends State<CafeScene>
   CafeItemEdge? _avatarCutout(CafeCamera camera, Size size) {
     final c = widget.controller;
     if (c.firstPerson) return null;
-    final avatar = c.avatar;
+    final avatar = c.showSeatedCharacter ? c.seatedAvatarFaces : c.avatar.faces;
     final key = (camera, size, avatar);
     if (_avatarEdgeKey != key) {
       _avatarEdgeKey = key;
-      _avatarEdge = CafeItemEdge.project('avatar', avatar.faces, camera, size);
+      _avatarEdge = CafeItemEdge.project('avatar', avatar, camera, size);
     }
     return _avatarEdge;
   }
@@ -2255,6 +2272,9 @@ class _CafeSceneState extends State<CafeScene>
                                   c.world,
                                   use: c.useFrame,
                                   useCamera: useCamera,
+                                  blockers: c.showSeatedCharacter
+                                      ? c.seatedAvatarFaces
+                                      : const [],
                                 );
                                 if (widget.editing) {
                                   final selected =
@@ -2292,6 +2312,7 @@ class _CafeSceneState extends State<CafeScene>
                                   }
                                   return;
                                 }
+                                if (hit?.objectId == CafeAvatar.id) return;
                                 if (hit?.objectId != null &&
                                     _activateItem(hit!.objectId!)) {
                                   return;
@@ -2388,6 +2409,8 @@ class _CafeSceneState extends State<CafeScene>
                               useCamera: useCamera,
                               avatar: firstPerson
                                   ? const []
+                                  : c.showSeatedCharacter
+                                  ? c.seatedAvatarFaces
                                   : compactAvatar
                                   ? c.avatar.walkingFaces
                                   : c.avatar.faces,

@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter/services.dart';
 
 import 'cafe_camera.dart';
+import 'cafe_avatar_mesh.dart';
 
 enum CafeModel {
   table,
@@ -107,11 +108,15 @@ enum CafeModel {
 /// The build-time Meshy conversion packs all static props into one atlas.
 /// Interaction, lights and collision stay with the existing room objects.
 final class CafeModels {
-  const CafeModels.empty() : meshes = const {}, texture = null;
-  const CafeModels._(this.meshes, this.texture);
+  const CafeModels.empty()
+    : meshes = const {},
+      texture = null,
+      avatars = const [];
+  const CafeModels._(this.meshes, this.texture, this.avatars);
 
   final Map<CafeModel, CafeModelMesh> meshes;
   final Image? texture;
+  final List<CafeAvatarMesh> avatars;
 
   static Future<CafeModels>? _loading;
 
@@ -127,7 +132,11 @@ final class CafeModels {
       );
       try {
         final frame = await codec.getNextFrame();
-        return CafeModels._(meshes, frame.image);
+        final avatars = await Future.wait([
+          CafeAvatarMesh.load('man'),
+          CafeAvatarMesh.load('woman'),
+        ]);
+        return CafeModels._(meshes, frame.image, avatars);
       } finally {
         codec.dispose();
       }

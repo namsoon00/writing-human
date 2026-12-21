@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../cafe/cafe_avatar.dart';
 import '../cafe/cafe_camera.dart';
+import '../cafe/cafe_models.dart';
+import '../cafe/cafe_seated_avatar.dart';
 import '../cafe/cafe_renderer.dart';
 import '../cafe/cafe_space.dart';
 import '../cafe/cafe_world.dart';
@@ -13,9 +15,11 @@ class CafeCharacterPicker extends StatefulWidget {
     super.key,
     required this.current,
     required this.onSave,
+    this.models = const CafeModels.empty(),
   });
 
   final CafeCharacter current;
+  final CafeModels models;
   final Future<bool> Function(CafeCharacter) onSave;
 
   @override
@@ -26,25 +30,46 @@ class _CafeCharacterPickerState extends State<CafeCharacterPicker> {
   late CafeCharacter _selected = widget.current;
   bool _saving = false, _failed = false;
   // The previews show the same 3D meshes as the café, under a steady daylight.
-  late final _studio = CafeWorld()..faces.clear();
   late final _portraits = {
     for (final character in CafeCharacter.values)
-      character: CafeRenderer(
-        world: _studio,
-        avatar: CafeAvatar(
-          character: character,
-          eye: const CafeCamera(position: CafePoint(0, 1.62, 0)),
-          yaw: 0,
-        ).faces,
-        camera: const CafeCamera(
-          position: CafePoint(-.30, 1.03, -1.24),
-          yaw: 2.904,
-          pitch: -.24,
-        ),
-        localTime: DateTime(2026, 12, 2, 14),
-        allowPortal: false,
-      ),
+      character: _portrait(character),
   };
+
+  CafeRenderer _portrait(CafeCharacter character) {
+    final studio = CafeWorld(
+      models: widget.models,
+      space: CafeSpace(character: character),
+    )..faces.clear();
+    final modeled = widget.models.avatars.isNotEmpty;
+    return CafeRenderer(
+      world: studio,
+      avatar: modeled
+          ? CafeSeatedAvatar(
+              widget.models.avatars[character.index],
+              const CafeCamera(position: CafePoint(0, 1.18, 0)),
+              const CafeDeskContact(),
+            ).faces
+          : CafeAvatar(
+              character: character,
+              eye: const CafeCamera(position: CafePoint(0, 1.62, 0)),
+              yaw: 0,
+            ).faces,
+      camera: modeled
+          ? const CafeCamera(
+              position: CafePoint(-.10, .97, -.74),
+              yaw: 3.007,
+              pitch: -.06,
+              lens: 1.0,
+            )
+          : const CafeCamera(
+              position: CafePoint(-.30, 1.03, -1.24),
+              yaw: 2.904,
+              pitch: -.24,
+            ),
+      localTime: DateTime(2026, 12, 2, 14),
+      allowPortal: false,
+    );
+  }
 
   Future<void> _save() async {
     setState(() {

@@ -126,7 +126,9 @@ void main() {
         view.useModels(models);
         final room = view.world;
         final yard = room.linkedWorld;
-        expect(view.viewCamera, same(initialCamera));
+        expect(view.showSeatedCharacter, isTrue);
+        expect(view.viewCamera, isNot(same(initialCamera)));
+        expect(view.viewCamera, same(view.viewCamera));
         expect(room.faces.any((face) => face.part == 'model.table'), isTrue);
         final tabletop = room.faces.where(
           (face) => face.part == 'model.table' && face.normal.y > .90,

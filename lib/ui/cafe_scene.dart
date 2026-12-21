@@ -1939,8 +1939,9 @@ class _CafeSceneState extends State<CafeScene>
             if (event is! KeyDownEvent && event is! KeyRepeatEvent) return;
             if (widget.previewObjectId != null ||
                 c.selectingDeskPen ||
-                c.preparingDeskTea)
+                c.preparingDeskTea) {
               return;
+            }
             if (key == LogicalKeyboardKey.arrowLeft) c.lookAround(.10, 0);
             if (key == LogicalKeyboardKey.arrowRight) c.lookAround(-.10, 0);
             if (key == LogicalKeyboardKey.escape && c.heldId != null) {

@@ -68,7 +68,7 @@ void main() {
       });
       await flushEdits();
       expect(tester.widget<TextField>(editor).controller!.text, isEmpty);
-      expect(library.library.activeBook!.title, '마음에 남은 문장들');
+      expect(library.library.activeBook!.title, '하루 한 줄');
       expect(library.library.activeBook!.coverIndex, 2);
       expect(library.library.records, hasLength(1));
 
@@ -103,7 +103,7 @@ void main() {
         restored.controller!.selection,
         TextSelection.collapsed(offset: middle),
       );
-      expect(library.library.activeBook!.title, '마음에 남은 문장들');
+      expect(library.library.activeBook!.title, '하루 한 줄');
       expect(library.library.activeBook!.coverIndex, 2);
       expect(library.library.activePageId, pageId);
       final original = library.library.activeBook!.originals.single;

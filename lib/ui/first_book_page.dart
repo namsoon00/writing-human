@@ -17,7 +17,7 @@ class FirstBookPage extends StatefulWidget {
 }
 
 class _FirstBookPageState extends State<FirstBookPage> {
-  final _title = TextEditingController(text: '마음에 남은 문장들');
+  final _title = TextEditingController(text: '하루 한 줄');
   final _form = GlobalKey<FormState>();
   int _cover = 0;
   bool _saving = false, _failed = false;

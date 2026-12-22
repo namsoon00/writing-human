@@ -1945,7 +1945,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
 
   List<String> _foliageChoices(String id) => id == CafeWorld.windowFloorPlant
       ? const ['고무나무', '올리브', '고사리']
-      : const ['유칼립투스', '가을 가지', '마른 풀'];
+      : const ['들꽃과 잎', '가을 가지', '마른 풀'];
 
   Future<void> _chooseFoliage(String id) async {
     if (roomSaving ||

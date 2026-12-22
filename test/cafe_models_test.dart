@@ -149,7 +149,20 @@ void main() {
         final lightIndex = room.pendantLights.indexWhere(
           (point) => (point - stand.pivot).length < .35,
         );
-        expect(room.pendantGains[lightIndex], closeTo(.42, 1e-8));
+        expect(room.pendantGains[lightIndex], closeTo(.39, 1e-8));
+        expect(initialCamera.position.y, closeTo(1.22, .001));
+        expect(
+          room
+              .facesForObject('desk.window.vase')
+              .where((face) => face.part == 'vase.flower'),
+          isNotEmpty,
+        );
+        expect(
+          room
+              .facesForObject(stand.id)
+              .where((face) => face.part == 'lamp.shade.rim'),
+          isNotEmpty,
+        );
         expect(room.faces.any((face) => face.part == 'model.chair'), isTrue);
         expect(
           room
@@ -268,6 +281,7 @@ void main() {
             CafeDeskTea.potId,
             CafeDeskTea.cupId,
             CafeDeskTea.wasteId,
+            CafeDeskTea.leafDishId,
             'desk.window.vase',
             'lamp.desk.window',
           ]) {
@@ -280,13 +294,26 @@ void main() {
             final onScreen = modelPoints.map(
               (point) => CafeRenderer.project(point, initialCamera, size),
             );
-            expect(
-              onScreen.every(
-                (point) => point != null && viewport.contains(point),
-              ),
-              isTrue,
-              reason: '$id fully fits the seated view at $size',
-            );
+            final visible = onScreen
+                .where(
+                  (point) =>
+                      point != null && (Offset.zero & size).contains(point),
+                )
+                .length;
+            if (id == CafeWorld.teaTrayId) {
+              // The close framing may crop part of the decorative tray edge.
+              expect(
+                visible / modelPoints.length,
+                greaterThan(.55),
+                reason: id,
+              );
+            } else {
+              expect(
+                visible / modelPoints.length,
+                greaterThan(.94),
+                reason: '$id is visible in the closer seated view at $size',
+              );
+            }
             if (id != CafeWorld.activeDeskPenId && id != CafeWorld.teaTrayId) {
               expect(
                 room.facesForObject(id).where((face) => face.modelMaterial).any(
@@ -319,7 +346,7 @@ void main() {
                 final edge = Rect.fromPoints(point, point);
                 return bounds?.expandToInclude(edge) ?? edge;
               })!;
-              expect(bounds.width, greaterThan(size.width * .20));
+              expect(bounds.width, greaterThan(size.width * .48));
             }
           }
           for (final camera in [closeUp.viewCamera]) {

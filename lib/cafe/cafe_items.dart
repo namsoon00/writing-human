@@ -566,7 +566,7 @@ extension _IndividualCafeItems on CafeWorld {
     final z =
         deskZ -
         (compactWritingDesk
-            ? .285
+            ? .268
             : writingDesk
             ? .295
             : .318);
@@ -867,6 +867,144 @@ extension _IndividualCafeItems on CafeWorld {
     );
   }
 
+  void _deskVaseFlowers(CafePoint root, double scale) {
+    const stems = [
+      (CafePoint(.025, .225, -.039), Color(0xfff7e8d1), .035),
+      (CafePoint(-.032, .288, .009), Color(0xffebc2bd), .039),
+      (CafePoint(.021, .196, .055), Color(0xfff2ead7), .030),
+    ];
+    for (final (index, (tip, petal, radius)) in stems.indexed) {
+      final start = root + CafePoint((index - 1) * .006 * scale, 0, 0);
+      CafePoint at(double t) =>
+          start + CafePoint(tip.x * t * t, tip.y * t, tip.z * t * t) * scale;
+      final segments = reducedDetail ? 2 : 4;
+      for (var i = 0; i < segments; i++) {
+        _rod(
+          at(i / segments),
+          at((i + 1) / segments),
+          (.0024 - i * .0003) * scale,
+          const Color(0xff697b55),
+          sides: reducedDetail ? 4 : 5,
+        );
+      }
+      for (final (t, direction) in [(.38, -1.0), (.64, 1.0)]) {
+        final base = at(t);
+        final end =
+            base +
+            CafePoint(.045 * direction, .029, .021 * (index - 1)) * scale;
+        final ridge =
+            CafePoint.lerp(base, end, .52) + CafePoint(0, .008 * scale, 0);
+        final edge = const CafePoint(0, 0, .018) * scale;
+        for (final (side, color) in [
+          (-1.0, const Color(0xff829771)),
+          (1.0, const Color(0xff607c56)),
+        ]) {
+          final shoulder = ridge + edge * side;
+          faces.add(
+            CafeFace(
+              [base, shoulder, ridge],
+              color,
+              part: 'vase.leaf',
+              doubleSided: true,
+            ),
+          );
+          faces.add(
+            CafeFace(
+              [ridge, shoulder, end],
+              color,
+              part: 'vase.leaf',
+              doubleSided: true,
+            ),
+          );
+        }
+      }
+      final flower = at(1);
+      // Angled flower heads with a curved petal surface, not a flat decal.
+      final normal = CafePoint(
+        .76,
+        .52 + index * .08,
+        (index - 1) * .25,
+      ).normalized;
+      final across = normal.cross(const CafePoint(0, 1, 0)).normalized;
+      final up = across.cross(normal).normalized;
+      final r = radius * scale;
+      final count = reducedDetail ? 6 : 9;
+      for (var i = 0; i < count; i++) {
+        final theta = i * math.pi * 2 / count + index * .7;
+        final radial = across * math.cos(theta) + up * math.sin(theta);
+        final tangent = across * -math.sin(theta) + up * math.cos(theta);
+        final inner = flower + radial * (r * .18);
+        final ridge = flower + radial * (r * .66) + normal * (r * .15);
+        final shoulderA = ridge + tangent * (r * .28);
+        final shoulderB = ridge - tangent * (r * .28);
+        final tip = flower + radial * r + normal * (r * .04);
+        final shade = Color.lerp(
+          petal,
+          const Color(0xffb8826e),
+          .17 + (i % 3) * .035,
+        )!;
+        if (reducedDetail) {
+          faces.add(
+            CafeFace(
+              [inner, shoulderA, tip],
+              shade,
+              part: 'vase.flower',
+              doubleSided: true,
+            ),
+          );
+          faces.add(
+            CafeFace(
+              [inner, tip, shoulderB],
+              petal,
+              part: 'vase.flower',
+              doubleSided: true,
+            ),
+          );
+          continue;
+        }
+        faces.add(
+          CafeFace(
+            [inner, shoulderA, ridge],
+            shade,
+            part: 'vase.flower',
+            doubleSided: true,
+          ),
+        );
+        faces.add(
+          CafeFace(
+            [inner, ridge, shoulderB],
+            petal,
+            part: 'vase.flower',
+            doubleSided: true,
+          ),
+        );
+        faces.add(
+          CafeFace(
+            [ridge, shoulderA, tip],
+            petal,
+            part: 'vase.flower',
+            doubleSided: true,
+          ),
+        );
+        faces.add(
+          CafeFace(
+            [ridge, tip, shoulderB],
+            Color.lerp(petal, const Color(0xffffffff), .18)!,
+            part: 'vase.flower',
+            doubleSided: true,
+          ),
+        );
+      }
+      _oval(
+        flower + normal * (r * .12),
+        CafePoint(r * .18, r * .18, r * .18),
+        const Color(0xffc7a26b),
+        segments: reducedDetail ? 6 : 8,
+        rings: reducedDetail ? 2 : 3,
+      );
+    }
+  }
+
   void _vaseItem(
     String id,
     String label,
@@ -877,7 +1015,7 @@ extension _IndividualCafeItems on CafeWorld {
     bool compact = false,
     int defaultFinish = 0,
   }) {
-    final scale = compact ? .65 : 1.0;
+    final scale = compact ? (writingDesk ? .72 : .65) : 1.0;
     double height(double offset) => bottom + offset * scale;
     List<(double, double)> profile(List<(double, double)> rings) => [
       for (final (y, r) in rings) (height(y), r * scale),
@@ -944,6 +1082,10 @@ extension _IndividualCafeItems on CafeWorld {
         if (space.state(id)) {
           final heightAtSoil = height(.123);
           final accent = space.accent(id);
+          if (compact && writingDesk && accent == 0) {
+            _deskVaseFlowers(CafePoint(x, heightAtSoil, z), scale);
+            return;
+          }
           final branch = switch (accent) {
             1 => CafeModel.ornamentalGrass,
             2 => CafeModel.reedClump,

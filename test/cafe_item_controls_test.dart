@@ -36,6 +36,61 @@ Future<void> _waitForOutlines(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('Writing desk presents its loaded materials together', (
+    tester,
+  ) async {
+    final controller = CafeViewController(
+      seat: CafeSeat.window,
+      focusWindowDesk: true,
+      writingDesk: true,
+      reducedDetail: true,
+    );
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CafeScene(
+          controller: controller,
+          deskOnly: true,
+          hardwareRendering: false,
+          moment: DateTime(2026, 12, 23, 10),
+        ),
+      ),
+    );
+    final loading = find.byKey(const ValueKey('cafe-desk-loading'));
+    expect(loading, findsOneWidget);
+    for (var i = 0; i < 300 && loading.evaluate().isNotEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(loading, findsNothing);
+    final painter =
+        tester
+                .widget<CustomPaint>(
+                  find.byWidgetPredicate(
+                    (widget) =>
+                        widget is CustomPaint && widget.painter is CafeRenderer,
+                  ),
+                )
+                .painter!
+            as CafeRenderer;
+    expect(painter.world.models.texture, isNotNull);
+    expect(
+      [
+        painter.wood,
+        painter.walnut,
+        painter.plaster,
+        painter.tree,
+        painter.flowers,
+        painter.letterAtlas,
+      ].every((image) => image != null),
+      isTrue,
+    );
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
   testWidgets('Choose a character in the cafe, retry saving and reopen', (
     tester,
   ) async {

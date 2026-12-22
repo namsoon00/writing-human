@@ -2272,7 +2272,7 @@ class CafeWorld {
               '$group.vase',
               seat == CafeSeat.window ? '작은 화병' : '${seat.label} 화병',
               -4.0,
-              .754,
+              compactWritingDesk ? .759 : .754,
               z + .42,
               support: support,
               compact: seat == CafeSeat.window,

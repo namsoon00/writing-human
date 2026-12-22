@@ -632,7 +632,7 @@ extension CafePersonalObjects on CafeWorld {
       return switch (id) {
         'desk.window.book' => const CafePose(x: -.02),
         'desk.window.vase' => const CafePose(x: -.15, z: -.405),
-        'lamp.desk.window' => const CafePose(x: -.165, z: -.19),
+        'lamp.desk.window' => const CafePose(x: -.165, z: -.095),
         CafeDeskTea.cupId => const CafePose(x: .080, z: .710),
         CafeDeskTea.kettleId => const CafePose(x: .425, z: .215),
         CafeDeskTea.potId => const CafePose(

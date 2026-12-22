@@ -236,30 +236,104 @@ extension CafeHomeGeometry on CafeWorld {
       () {
         final gain = space.light(id);
         final close = id == 'lamp.desk.window';
-        final modelHeight = close ? .365 : .435;
+        final modelHeight = close ? .325 : .435;
+        final modelWidth = close ? .141 : .157;
+        final base = close && compactWritingDesk ? .759 : .753;
+        final modelBase = base + (close && !reducedDetail ? .006 : 0);
+        final finish = space.finish(id);
+        final ceramic = const [
+          Color(0xffb49670),
+          Color(0xff62554d),
+          Color(0xff7a8c79),
+        ][finish];
         if (_model(
           CafeModel.deskLamp,
-          CafePoint(x, .753, z),
-          CafePoint(.157, modelHeight, .157),
+          CafePoint(x, modelBase, z),
+          CafePoint(modelWidth, modelHeight, modelWidth),
           tint: const [
             Color(0xffffffff),
             Color(0xffaaa4a4),
             Color(0xffb8c9b7),
-          ][space.finish(id)],
+          ][finish],
+          tintAt: close
+              ? (point, normal) => point.y > modelHeight * .70
+                    ? (gain > 0
+                          ? const Color(0xfff2e7d7)
+                          : const Color(0xffdfd7ca))
+                    : Color.lerp(const Color(0xffffffff), ceramic, .38)!
+              : null,
         )) {
-          final lamp = CafePoint(x, .753 + modelHeight * .81, z);
-          cylinder(
-            lamp.x,
-            lamp.y,
-            lamp.z,
-            .026,
-            .008,
-            gain > 0 ? const Color(0xffefd5aa) : const Color(0xffbeac91),
-            sides: 12,
-            unlit: gain > 0,
-          );
-          pendantLights.add(lamp);
-          pendantGains.add(gain * (close ? .42 : .48));
+          if (close) {
+            // A rounded, grounded ceramic foot and the shallow underside of
+            // the shade make the model legible at a seated eye level.
+            if (!reducedDetail) {
+              _turned(
+                x,
+                z,
+                [
+                  (base, .043),
+                  (base + .002, .052),
+                  (base + .006, .052),
+                  (base + .008, .044),
+                ],
+                ceramic,
+                sides: 20,
+                part: 'lamp.base',
+              );
+            }
+            final lip = modelBase + modelHeight * .707;
+            _turned(
+              x,
+              z,
+              reducedDetail
+                  ? [(lip - .002, .067), (lip + .001, .069)]
+                  : [
+                      (lip - .003, .060),
+                      (lip - .002, .069),
+                      (lip + .002, .069),
+                      (lip + .003, .064),
+                      (lip + .003, .060),
+                    ],
+              const Color(0xffb49670),
+              sides: reducedDetail ? 12 : 24,
+              part: 'lamp.shade.rim',
+            );
+            cylinder(
+              x,
+              lip - .001,
+              z,
+              .027,
+              .003,
+              gain > 0 ? const Color(0xfff2deb6) : const Color(0xffb9ac97),
+              sides: reducedDetail ? 8 : 16,
+              unlit: gain > 0,
+            );
+            if (!reducedDetail) {
+              _oval(
+                CafePoint(x + .035, base + .015, z + .012),
+                const CafePoint(.005, .004, .005),
+                const Color(0xff6f5238),
+                segments: 8,
+                rings: 4,
+              );
+            }
+            pendantLights.add(CafePoint(x, lip - .018, z));
+            pendantGains.add(gain * .39);
+          } else {
+            final lamp = CafePoint(x, modelBase + modelHeight * .81, z);
+            cylinder(
+              lamp.x,
+              lamp.y,
+              lamp.z,
+              .026,
+              .008,
+              gain > 0 ? const Color(0xffefd5aa) : const Color(0xffbeac91),
+              sides: 12,
+              unlit: gain > 0,
+            );
+            pendantLights.add(lamp);
+            pendantGains.add(gain * .48);
+          }
           return;
         }
         final sides = reducedDetail ? 12 : 20;

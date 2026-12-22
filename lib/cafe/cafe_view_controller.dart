@@ -360,12 +360,20 @@ class CafeViewController extends ChangeNotifier {
     );
     if (_seatedCameraKey == key) return _seatedCameraValue!;
     _seatedCameraKey = key;
+    final forward = CafePoint(math.sin(eye.yaw), 0, -math.cos(eye.yaw));
     final base = _gazeAt(_deskEye, center + const CafePoint(0, .22, 0), .375);
+    final closeDesk = world.compactWritingDesk;
     return _seatedCameraValue = CafeCamera(
-      position: base.position,
-      yaw: base.yaw + turn,
-      pitch: (-.55 + camera.pitch - chair.pitch).clamp(-.64, .35),
-      lens: base.lens,
+      position:
+          base.position +
+          forward * (closeDesk ? .14 : .08) +
+          const CafePoint(0, -.10, 0),
+      yaw: base.yaw + turn - (closeDesk ? .075 : 0),
+      pitch: ((closeDesk ? -.60 : -.55) + camera.pitch - chair.pitch).clamp(
+        -.72,
+        .35,
+      ),
+      lens: closeDesk ? .33 : .35,
     );
   }
 

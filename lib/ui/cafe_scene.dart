@@ -701,6 +701,12 @@ class _CafeSceneState extends State<CafeScene>
     request = widget.controller.request;
     widget.controller.addListener(_changed);
     _loadMaterials();
+    // The writing desk is visible immediately on arrival. Load its accent
+    // materials alongside the primary textures, before revealing the room.
+    if (_initialDeskView) {
+      _accentsStarted = true;
+      unawaited(_loadAccentMaterials());
+    }
     unawaited(_loadModels());
     _refreshAtlas();
   }
@@ -881,14 +887,27 @@ class _CafeSceneState extends State<CafeScene>
       drawing.restore();
     }
     final picture = recorder.endRecording();
-    final image = await picture.toImage(768, CafeWorld.letterRows * 384);
-    picture.dispose();
+    final ui.Image image;
+    try {
+      image = await picture.toImage(768, CafeWorld.letterRows * 384);
+    } catch (error) {
+      debugPrint('Cafe lettering unavailable: $error');
+      if (mounted && generation == atlasGeneration) {
+        setState(() => _entryAtlasReady = true);
+      }
+      return;
+    } finally {
+      picture.dispose();
+    }
     if (!mounted || generation != atlasGeneration) {
       image.dispose();
       return;
     }
     final previous = letterAtlas;
-    setState(() => letterAtlas = image);
+    setState(() {
+      letterAtlas = image;
+      _entryAtlasReady = true;
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       previous?.dispose();
     });
@@ -1127,7 +1146,21 @@ class _CafeSceneState extends State<CafeScene>
     return image;
   }
 
-  bool _entryMaterialsReady = false;
+  bool _entryMaterialsReady = false, _accentMaterialsReady = false;
+  bool _entryModelsReady = false, _entryAtlasReady = false;
+  bool _deskEntryPresented = false;
+  bool get _initialDeskView =>
+      widget.deskOnly &&
+      widget.controller.writingDesk &&
+      widget.controller.atWindowDesk &&
+      !widget.controller.preparingDeskTea &&
+      !widget.controller.selectingDeskPen &&
+      !widget.teaRest;
+  bool get _deskEntryAssetsReady =>
+      _entryMaterialsReady &&
+      _accentMaterialsReady &&
+      _entryModelsReady &&
+      _entryAtlasReady;
   Timer? _materialTimer;
 
   Future<void> _loadModels() async {
@@ -1138,21 +1171,35 @@ class _CafeSceneState extends State<CafeScene>
       if (mounted) widget.controller.useModels(models);
     } catch (error) {
       debugPrint('Cafe model bundle unavailable: $error');
+    } finally {
+      if (mounted && !_entryModelsReady) {
+        setState(() => _entryModelsReady = true);
+      }
     }
   }
 
   Future<void> _loadMaterials() async {
-    final images = await Future.wait([
-      _paintedWood(),
-      _makeSign(),
-      CafeWatercolor.stone(),
-      _texture(
-        'cafe-watercolor-tree.webp',
-      ).then<ui.Image?>((image) async => image ?? await CafeWatercolor.tree()),
-      _texture('cafe-watercolor-flowers.webp').then<ui.Image?>(
-        (image) async => image ?? await CafeWatercolor.flowers(),
-      ),
-    ]);
+    final List<ui.Image?> images;
+    try {
+      images = await Future.wait([
+        _paintedWood(),
+        _makeSign(),
+        CafeWatercolor.stone(),
+        _texture('cafe-watercolor-tree.webp').then<ui.Image?>(
+          (image) async => image ?? await CafeWatercolor.tree(),
+        ),
+        _texture('cafe-watercolor-flowers.webp').then<ui.Image?>(
+          (image) async => image ?? await CafeWatercolor.flowers(),
+        ),
+      ], cleanUp: (image) => image?.dispose());
+    } catch (error) {
+      debugPrint('Cafe entry materials unavailable: $error');
+      if (mounted) {
+        setState(() => _entryMaterialsReady = true);
+        _scheduleAccentMaterials(Duration.zero);
+      }
+      return;
+    }
     if (!mounted) {
       for (final image in images) {
         image?.dispose();
@@ -1187,21 +1234,28 @@ class _CafeSceneState extends State<CafeScene>
   }
 
   Future<void> _loadAccentMaterials() async {
-    final images = await Future.wait([
-      _paintedWood(walnut: true),
-      CafeWatercolor.linen(),
-      CafeWatercolor.plaster(),
-      CafeMaterials.artwork(),
-      CafeWatercolor.gravel(),
-      _texture('cafe-art-botanical.webp', width: 1024),
-      _texture('cafe-art-pond.webp', width: 1024),
-      _texture('cafe-art-book.webp', width: 1024),
-      CafeWatercolor.blossom(),
-      CafeWatercolor.lawn(),
-      CafeMaterials.knit(),
-      CafeWatercolor.earth(),
-      CafeWatercolor.fieldstone(),
-    ]);
+    final List<ui.Image?> images;
+    try {
+      images = await Future.wait([
+        _paintedWood(walnut: true),
+        CafeWatercolor.linen(),
+        CafeWatercolor.plaster(),
+        CafeMaterials.artwork(),
+        CafeWatercolor.gravel(),
+        _texture('cafe-art-botanical.webp', width: 1024),
+        _texture('cafe-art-pond.webp', width: 1024),
+        _texture('cafe-art-book.webp', width: 1024),
+        CafeWatercolor.blossom(),
+        CafeWatercolor.lawn(),
+        CafeMaterials.knit(),
+        CafeWatercolor.earth(),
+        CafeWatercolor.fieldstone(),
+      ], cleanUp: (image) => image?.dispose());
+    } catch (error) {
+      debugPrint('Cafe accent materials unavailable: $error');
+      if (mounted) setState(() => _accentMaterialsReady = true);
+      return;
+    }
     if (!mounted) {
       for (final image in images) {
         image?.dispose();
@@ -1220,6 +1274,7 @@ class _CafeSceneState extends State<CafeScene>
       knit = images[10];
       earth = images[11];
       fieldstone = images[12];
+      _accentMaterialsReady = true;
     });
   }
 
@@ -1240,6 +1295,8 @@ class _CafeSceneState extends State<CafeScene>
       useAnimation.stop();
       gaitRecovery.stop();
       _scenePresented = false;
+      _deskEntryPresented = false;
+      _entryModelsReady = false;
       _deskWelcomeShown = false;
       oldWidget.controller.cancelUse();
       settledRequest = widget.controller.settleRequest;
@@ -1353,7 +1410,7 @@ class _CafeSceneState extends State<CafeScene>
       widget.placingId == null &&
       widget.previewObjectId == null;
 
-  void _afterScenePresented() {
+  void _afterScenePresented({bool revealDesk = false}) {
     if (!mounted || _presentationQueued) return;
     _presentationQueued = true;
     final controller = widget.controller;
@@ -1363,14 +1420,18 @@ class _CafeSceneState extends State<CafeScene>
         return;
       }
       final welcome =
+          (!_initialDeskView || revealDesk || _deskEntryPresented) &&
           !widget.editing &&
           controller.atWindowDesk &&
           !controller.selectingDeskPen &&
           !_deskWelcomeShown &&
           (wood != null || !widget.hardwareRendering);
-      if (_scenePresented && !welcome) return;
+      final reveal =
+          revealDesk && _deskEntryAssetsReady && !_deskEntryPresented;
+      if (_scenePresented && !welcome && !reveal) return;
       setState(() {
         _scenePresented = true;
+        if (reveal) _deskEntryPresented = true;
         if (welcome) _deskWelcomeShown = true;
       });
       _scheduleAccentMaterials(const Duration(milliseconds: 120));
@@ -1584,7 +1645,8 @@ class _CafeSceneState extends State<CafeScene>
       CafeItemType.pencil => '펜 들기',
       CafeItemType.notebook => '노트 펼치기',
       CafeItemType.plant => '물 주기',
-      CafeItemType.vase => '가지 고르기',
+      CafeItemType.vase =>
+        action == 'desk.window.vase' ? '꽃과 가지 고르기' : '가지 고르기',
       CafeItemType.lamp => c.space.state(action) ? '조명 끄기' : '조명 켜기',
       _ => object.label,
     };
@@ -2074,6 +2136,8 @@ class _CafeSceneState extends State<CafeScene>
     child: LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest, c = widget.controller;
+        final waitingForDesk = _initialDeskView && !_deskEntryPresented;
+        final revealDesk = waitingForDesk && _deskEntryAssetsReady;
         final preview = _previewCamera(c, size);
         final camera =
             preview ??
@@ -2461,11 +2525,14 @@ class _CafeSceneState extends State<CafeScene>
                               onPresented:
                                   widget.interactive &&
                                       (!_scenePresented ||
+                                          revealDesk ||
                                           (c.atWindowDesk &&
                                               !_deskWelcomeShown &&
                                               (wood != null ||
                                                   !widget.hardwareRendering)))
-                                  ? _afterScenePresented
+                                  ? () => _afterScenePresented(
+                                      revealDesk: revealDesk,
+                                    )
                                   : null,
                               cacheGeometry: widget.cacheGeometry,
                               detailCulling: widget.detailCulling,
@@ -2664,6 +2731,24 @@ class _CafeSceneState extends State<CafeScene>
             ...markers,
             if (widget.deskAction case final action?)
               _deskButton(size, camera, action),
+            if (waitingForDesk)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: ColoredBox(
+                    key: ValueKey('cafe-desk-loading'),
+                    color: paper,
+                    child: Center(
+                      child: Semantics(
+                        liveRegion: true,
+                        child: const Text(
+                          '카페 여는 중',
+                          style: TextStyle(color: brandInk),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
           ],
         );
       },

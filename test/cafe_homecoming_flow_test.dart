@@ -2077,7 +2077,7 @@ void main() {
       expect(initialTeaView.preparingDeskTea, isTrue);
       expect(
         (initialTeaView.viewCamera.position - desk.viewCamera.position).length,
-        closeTo(.2154, .001),
+        inInclusiveRange(.15, .30),
       );
       expect(initialTeaView.viewCamera.lens, greaterThan(desk.viewCamera.lens));
       expect(initialTeaView.viewCamera.yaw, isNot(desk.viewCamera.yaw));

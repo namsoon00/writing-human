@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/cafe/cafe_camera.dart';
@@ -58,14 +59,7 @@ void main() {
     );
     final loading = find.byKey(const ValueKey('cafe-desk-loading'));
     expect(loading, findsOneWidget);
-    for (var i = 0; i < 300 && loading.evaluate().isNotEmpty; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(loading, findsNothing);
-    final painter =
+    CafeRenderer scenePainter() =>
         tester
                 .widget<CustomPaint>(
                   find.byWidgetPredicate(
@@ -75,6 +69,32 @@ void main() {
                 )
                 .painter!
             as CafeRenderer;
+    expect(scenePainter().waitingForAssets, isTrue);
+    if (kIsWeb) {
+      // The browser widget fixture leaves rootBundle model/image requests
+      // pending. Verify that the pending scene never paints interim models;
+      // the normal browser preview verifies actual asset completion.
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(loading, findsOneWidget);
+      expect(scenePainter().waitingForAssets, isTrue);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      return;
+    }
+    for (var i = 0; i < 300 && loading.evaluate().isNotEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    final painter = scenePainter();
+    expect(
+      loading,
+      findsNothing,
+      reason:
+          'waiting=${painter.waitingForAssets}; models=${painter.world.models.texture != null}; wood=${painter.wood != null}; sign=${painter.sign != null}; walnut=${painter.walnut != null}; plaster=${painter.plaster != null}; tree=${painter.tree != null}; flowers=${painter.flowers != null}; atlas=${painter.letterAtlas != null}',
+    );
+    expect(painter.waitingForAssets, isFalse);
     expect(painter.world.models.texture, isNotNull);
     expect(
       [

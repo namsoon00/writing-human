@@ -216,6 +216,7 @@ class CafeRenderer extends CustomPainter {
     this.reducedDetail = false,
     this.economy = false,
     this.movingView = false,
+    this.waitingForAssets = false,
     this.viewportClip,
   });
 
@@ -246,6 +247,7 @@ class CafeRenderer extends CustomPainter {
   final bool cacheGeometry;
   final bool detailCulling;
   final bool reducedDetail, economy;
+  final bool waitingForAssets;
   final ui.Image? blossom, lawn;
   final Rect? viewportClip;
   final void Function(CafeRenderTiming)? onTiming;
@@ -880,6 +882,12 @@ class CafeRenderer extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty || !camera.isFinite) return;
+    if (waitingForAssets) {
+      // The scene's paper cover is opaque. Avoid building and rasterizing
+      // provisional geometry while all the actual desk assets are loading.
+      onPresented?.call();
+      return;
+    }
     final watch = onTiming == null ? null : (Stopwatch()..start());
     var linkedMicros = 0;
     final clip = (viewportClip ?? (Offset.zero & size)).intersect(
@@ -1567,6 +1575,7 @@ class CafeRenderer extends CustomPainter {
   @override
   bool shouldRepaint(CafeRenderer oldDelegate) =>
       (onPresented != null && oldDelegate.onPresented != onPresented) ||
+      oldDelegate.waitingForAssets != waitingForAssets ||
       oldDelegate.letterAtlas != letterAtlas ||
       oldDelegate.use != use ||
       oldDelegate.useCamera != useCamera ||

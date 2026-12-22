@@ -2138,6 +2138,7 @@ class _CafeSceneState extends State<CafeScene>
         final size = constraints.biggest, c = widget.controller;
         final waitingForDesk = _initialDeskView && !_deskEntryPresented;
         final revealDesk = waitingForDesk && _deskEntryAssetsReady;
+        final waitingForAssets = waitingForDesk && !revealDesk;
         final preview = _previewCamera(c, size);
         final camera =
             preview ??
@@ -2517,11 +2518,12 @@ class _CafeSceneState extends State<CafeScene>
                   children: [
                     RepaintBoundary(
                       child:
-                          (widget.hardwareRendering
+                          (widget.hardwareRendering && !waitingForAssets
                           ? gpu.cafeSurface
                           : _canvasSurface)(
                             CafeRenderer(
                               onTiming: widget.onRenderTiming,
+                              waitingForAssets: waitingForAssets,
                               onPresented:
                                   widget.interactive &&
                                       (!_scenePresented ||

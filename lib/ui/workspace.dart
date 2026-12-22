@@ -836,7 +836,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                       onPressed: ready ? _startFirstExample : null,
                       style: TextButton.styleFrom(
                         minimumSize: const Size(48, 48),
-                        textStyle: const TextStyle(fontSize: 18),
                       ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -844,7 +843,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                           const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text('필사하기'),
+                              Text('필사하기', style: TextStyle(fontSize: 18)),
                               SizedBox(width: 6),
                               Icon(CupertinoIcons.chevron_right, size: 13),
                             ],

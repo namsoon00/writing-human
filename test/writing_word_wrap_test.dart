@@ -44,6 +44,10 @@ void main() {
       expect(lines.map((box) => box.top).toSet(), hasLength(2));
       expect(start.hitTestable(), findsOneWidget);
       expect(tester.getSize(start).height, greaterThanOrEqualTo(48));
+      final label = tester.renderObject<RenderParagraph>(
+        find.descendant(of: start, matching: find.text('필사하기')),
+      );
+      expect(label.text.style!.fontFamily, appFontFamily);
       expect(
         find.byKey(const ValueKey('first-example-own-original')).hitTestable(),
         findsOneWidget,

@@ -462,6 +462,7 @@ class LibraryController extends ChangeNotifier {
     required String? bookId,
     required String looseRecordId,
     required RegisteredOriginal original,
+    ({String title, int coverIndex})? newBook,
   }) async {
     await settled;
     if (_disposed ||
@@ -473,16 +474,34 @@ class LibraryController extends ChangeNotifier {
         library.records.any((record) => record.id == draft.recordId)) {
       return false;
     }
-    final book = library.visibleBooks
-        .where((item) => item.id == bookId)
-        .firstOrNull;
+    if (newBook != null &&
+        (bookId != null ||
+            newBook.title.trim().isEmpty ||
+            newBook.coverIndex < 0 ||
+            newBook.coverIndex >= 3)) {
+      return false;
+    }
+    final created = newBook == null
+        ? null
+        : Book(
+            id: _id(),
+            title: newBook.title.trim(),
+            author: '',
+            coverIndex: newBook.coverIndex,
+            modifiedAt: DateTime.now().millisecondsSinceEpoch,
+            originals: [original],
+          );
+    final book =
+        created ??
+        library.visibleBooks.where((item) => item.id == bookId).firstOrNull;
     if (bookId != null && book == null) return false;
+    final targetBookId = book?.id;
 
     final page = attachedPage(draft, original).withDetails(writtenOn: _today());
     final record = WritingRecord(
       id: page.recordId,
-      bookId: bookId,
-      keepWithoutBook: bookId == null,
+      bookId: targetBookId,
+      keepWithoutBook: targetBookId == null,
       title: originalWritingTitle(original),
       originals: book == null
           ? [
@@ -493,11 +512,13 @@ class LibraryController extends ChangeNotifier {
     );
     final next = library
         .copy(
-          books: book == null
+          books: created != null
+              ? [...library.books, created]
+              : book == null
               ? null
               : [
                   for (final item in library.books)
-                    if (item.id == bookId)
+                    if (item.id == targetBookId)
                       item.copy(originals: [...item.originals, original])
                     else
                       item,

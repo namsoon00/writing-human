@@ -27,6 +27,7 @@ import 'editor.dart';
 import 'daily_transcription_slip.dart';
 import 'writing_sound.dart';
 import 'new_book_dialog.dart';
+import 'first_book_page.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
 import 'paper_tool.dart';
@@ -50,11 +51,12 @@ import 'cafe_focus_header.dart';
 import 'cafe_stroke_review.dart';
 
 const _deskRecordPrefix = 'cafe-desk-';
-const _firstExample = '창가에 앉아 저녁빛을 바라보았다.';
 const _firstExampleOriginal = RegisteredOriginal(
-  'writing-human-first-example',
-  '마지막 빛이 종이 위에 천천히 내려앉았다.',
-  citation: '쓰는 인간 · 필사 예시',
+  'writing-human-first-passage-kim-yeongrang',
+  '내 마음 고요히 고운 봄길 위에\n오늘 하루 하늘을 우러르고 싶다.',
+  citation:
+      '돌담에 속삭이는 햇발 · 김영랑 · 영랑시집(1935) · 현대 표기 · '
+      'https://ko.wikisource.org/w/index.php?oldid=389080',
 );
 
 typedef _SavedOriginal = ({
@@ -716,66 +718,133 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     _focusTranscription(c, draft.id);
   }
 
+  Future<void> _startFirstBook() async {
+    if (!fresh ||
+        _guidedDraft != null ||
+        c.saving ||
+        c.saveError != null ||
+        _accountLocked ||
+        !_canLeaveInput()) {
+      return;
+    }
+    final owner = c;
+    final target = draft;
+    _blur();
+    final saved = await Navigator.of(context).push<bool>(
+      paperPanelRoute(
+        (_) => FirstBookPage(
+          onSave: (title, cover) async {
+            if (!mounted ||
+                c != owner ||
+                _accountLocked ||
+                page.id != target.id ||
+                owner.library.visibleBooks.isNotEmpty ||
+                owner.library.records.isNotEmpty) {
+              return false;
+            }
+            return owner.saveImportedTranscription(
+              draft: target,
+              bookId: null,
+              looseRecordId: target.recordId,
+              original: _firstExampleOriginal,
+              newBook: (title: title, coverIndex: cover),
+            );
+          },
+        ),
+      ),
+    );
+    if (saved != true ||
+        !mounted ||
+        c != owner ||
+        _accountLocked ||
+        owner.library.activePageId != target.id) {
+      return;
+    }
+    _showImportedTranscription();
+    _paperTool = PaperTool.writing;
+    _focusTranscription(owner, target.id);
+  }
+
   Widget _firstExamplePaper(WritingStyle style) {
     final handwriting = writingTextStyle(
       style.fontIndex,
-      size: 18,
+      size: 22,
       useDevelopmentTypeface: style.useDevelopmentTypeface,
       color: penColors[style.penIndex],
     ).copyWith(height: 1.65);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(26, 24, 26, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('필사 예시', style: TextStyle(color: muted)),
-          const SizedBox(height: 8),
-          Text(_firstExample, style: handwriting),
-          Text(
-            _firstExampleOriginal.text,
-            style: handwriting.copyWith(color: muted),
-          ),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              FilledButton(
-                onPressed: c.saveError == null && !c.saving
-                    ? _startFirstExample
-                    : null,
-                child: const Text('예시로 필사해 보기'),
-              ),
-              TextButton.icon(
-                key: const ValueKey('first-example-own-original'),
-                onPressed: c.saveError == null && !c.saving
-                    ? () => _source()
-                    : null,
-                iconAlignment: IconAlignment.end,
-                icon: const Icon(CupertinoIcons.chevron_right, size: 13),
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  minimumSize: const Size.square(PaperLayout.minTarget),
-                ),
-                label: const Text(
-                  '내 원문으로 필사',
-                  style: TextStyle(decoration: TextDecoration.underline),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          TextButton(
-            onPressed: _chooseWritingBook,
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              minimumSize: const Size.square(PaperLayout.minTarget),
+    final ready = c.saveError == null && !c.saving && !_accountLocked;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final compact = box.maxHeight < 520;
+        final inset = compact ? 8.0 : 16.0;
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(26, inset, 26, inset),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: math.max(0, box.maxHeight - inset * 2),
             ),
-            child: const Text('새 책 만들기'),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Text(
+                  '첫 필사',
+                  style: TextStyle(color: muted, fontSize: 15),
+                ),
+                SizedBox(height: compact ? 8 : 22),
+                Text(
+                  _firstExampleOriginal.text,
+                  textAlign: TextAlign.center,
+                  style: compact
+                      ? handwriting.copyWith(fontSize: 19)
+                      : handwriting,
+                ),
+                SizedBox(height: compact ? 6 : 14),
+                const Text(
+                  '김영랑 · 돌담에 속삭이는 햇발',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: muted, fontSize: 13),
+                ),
+                SizedBox(height: compact ? 6 : 14),
+                Image.asset(
+                  'assets/images/catalog-poem-local-1.webp',
+                  width: 228,
+                  height: compact ? 70 : 164,
+                  fit: BoxFit.contain,
+                  excludeFromSemantics: true,
+                ),
+                SizedBox(height: compact ? 8 : 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    key: const ValueKey('first-book-start'),
+                    onPressed: ready ? _startFirstBook : null,
+                    child: const Text('첫 책 만들고 필사하기'),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                TextButton(
+                  key: const ValueKey('first-example-own-original'),
+                  onPressed: ready ? () => _source() : null,
+                  child: const Text('내 원문으로 필사'),
+                ),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  children: [
+                    TextButton(
+                      onPressed: ready ? _startFirstExample : null,
+                      child: const Text('책 없이 바로 필사'),
+                    ),
+                    TextButton(
+                      onPressed: ready ? _chooseWritingBook : null,
+                      child: const Text('새 책 만들기'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 

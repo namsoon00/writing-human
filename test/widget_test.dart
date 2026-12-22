@@ -43,6 +43,67 @@ Future<void> addWritingFromContents(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+    'First book cancellation and failed save preserve the selection',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 690);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final store = MemoryStore();
+      await tester.pumpWidget(WritingHumanApp(store: store));
+      await tester.pumpAndSettle();
+      final start = find.byKey(const ValueKey('first-book-start'));
+      final confirm = find.byKey(const ValueKey('first-book-confirm'));
+      expect(start.hitTestable(), findsOneWidget);
+      await tester.tap(start);
+      await tester.pumpAndSettle();
+      expect(store.writes, 0);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(start.hitTestable(), findsOneWidget);
+      expect(store.data.books, isEmpty);
+
+      await tester.tap(start);
+      await tester.pumpAndSettle();
+      final title = find.byKey(const ValueKey('first-book-title'));
+      await tester.enterText(title, '오늘의 작은 책');
+      tester.testTextInput.hide();
+      await tester.pumpAndSettle();
+      final cover = find.byKey(const ValueKey('first-book-cover-1'));
+      await tester.ensureVisible(cover);
+      await tester.tap(cover);
+      await tester.pumpAndSettle();
+      store.fail = true;
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(find.text('책을 저장하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+      expect(store.data.books, isEmpty);
+      expect(store.data.pages, isEmpty);
+      expect(tester.widget<TextFormField>(title).controller!.text, '오늘의 작은 책');
+      store.fail = false;
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(store.data.books, hasLength(1));
+      expect(store.data.activeBook!.title, '오늘의 작은 책');
+      expect(store.data.activeBook!.coverIndex, 1);
+      expect(store.data.activeBook!.originals, hasLength(1));
+      expect(store.data.pages, hasLength(1));
+      final editor = find.byKey(const ValueKey('page-text'));
+      expect(editor, findsOneWidget);
+      await tester.enterText(editor, '내 마음');
+      await tester.pumpAndSettle();
+      final pageId = store.data.activePageId;
+      await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(store.data.activePageId, pageId);
+      expect(tester.widget<TextField>(editor).controller!.text, '내 마음');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('Free writing on the first paper preserves composition', (
     tester,
   ) async {
@@ -885,8 +946,8 @@ void main() {
       final editor = find.byKey(const ValueKey('page-text'));
       expect(editor, findsNothing);
       expect(find.text('오늘의 필사'), findsNothing);
-      expect(find.text('창가에 앉아 저녁빛을 바라보았다.'), findsOneWidget);
-      await tester.tap(find.text('예시로 필사해 보기'));
+      expect(find.text('김영랑 · 돌담에 속삭이는 햇발'), findsOneWidget);
+      await tester.tap(find.text('책 없이 바로 필사'));
       await tester.pumpAndSettle();
       expect(editor, findsOneWidget);
       expect(store.data.books, isEmpty);
@@ -940,7 +1001,7 @@ void main() {
       expect(store.data.activeBook?.title, '나의 필사');
       expect(
         store.data.activeRecord!.originals.single.citation,
-        '쓰는 인간 · 필사 예시',
+        startsWith('돌담에 속삭이는 햇발 · 김영랑'),
       );
       expect(bind, findsNothing);
       expect(tester.takeException(), isNull);

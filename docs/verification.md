@@ -1,5 +1,12 @@
 # 검증 기록
 
+## 2026-12-22 · 카페 책상 물건 배치와 펜통 조작 점검
+
+- 창가 1인칭 책상에서 실제 Meshy 펜의 고정 위치·깊이·기울기를 나누고 읽던 책과 쓰는 펜을 독립된 위치로 조정했다. 320×690 실제 메시의 가시 면적을 3픽셀 간격 레이로 샘플링했을 때 연필과 함께 꽂힌 만년필은 개선 전 약 630px²에서 배치 조정 후 1,629px²로 늘었다. 신규 검사에서 선택한 펜 6가지와 펜통 변형 3가지에 걸친 6개 조합, 각 남은 펜의 가시 영역, 책상 물건 점유 영역, 펜을 올리고 되돌리는 경로와 화면 가장자리를 대조했다. [수정 전](../output/cafe-desk-audit-20261222/before/pen-320.png) · [중간 프레임](../output/cafe-desk-audit-20261222/final-stages/pen-raised-320.png).
+- 첫 개선 공개판 `fdec0388`의 [CI 및 Pages 배포](https://github.com/namsoon00/writing-human/actions/runs/51000772322) 8개 작업 성공. 실제 공개 번들 `0876ad2ff1492870`에서 Chrome 320×690 터치·390×844 포인터로 펜통, 연필 들기, 돌려놓기, 젤펜 선택·책상 복귀·저장까지 검증했다. 펜통 아래쪽에 비쳐 보인 펜의 윤곽선을 펜 선택 화면에서 마스킹하고 가려진 픽셀을 검사했다.
+- 최종 변경 Dart 포맷·정적 분석 정상, 전체 Flutter 검사 837개 통과·조건부 제외 7개. 최종 공개 `e1b13576`의 [CI 및 Pages 배포](https://github.com/namsoon00/writing-human/actions/runs/51002801337) 8개 작업 모두 성공. 차 우리기, 책·노트 선택·입력·복귀 관련 Chrome 검사도 통과했다.
+- 최종 실제 공개 번들 `10567c3a3fb1fbba`에서 위 조작을 같은 두 뷰포트로 다시 확인했다. 실제 모델과 아틀라스 로드, 선택한 젤펜의 저장값, 펜통 안 윤곽선 정리와 런타임 오류 0건을 확인했다. [책상](../output/cafe-desk-audit-20261222/public-final-390/01-seated.png) · [펜통 확대](../output/cafe-desk-audit-20261222/public-final-320/02-pen-picker.png) · [펜 시필](../output/cafe-desk-audit-20261222/public-final-320/05-gel-held.png) · [320 결과](../output/cafe-desk-audit-20261222/public-final-320/browser-result.json) · [390 결과](../output/cafe-desk-audit-20261222/public-final-390/browser-result.json). 연결된 Android·접근 가능한 iPhone 실기기는 없어 설치형 앱의 터치와 프레임 속도는 미검증이다.
+
 ## 2026-12-22 · 작품별 필사 구절 선정 검토
 
 - main `bc9e3bf0`의 앱 카탈로그 함수를 임시 Flutter 검사에서 실행해 세계문학·고전 37편의 발췌 247개, 한국 소설 10편의 44개와 한국 시 전문 86편을 추출했다. 위키문헌 고정 판본의 HTML 및 판본 번호 대조를 사용했고 호출한 로더는 96개 한국 작품을 모두 읽었다. 초기 parse API 제한은 고정 개정판 HTML에서 복구했다. 산문·고전 발췌 291개를 개별 편집 검토해 137개 우선 추천, 56개 장면형, 62개 범위·문맥 보완, 36개 대표 후보 교체·통합으로 분류했다. 오늘의 필사 후보와 장면 중복도 확인했다. 시 전문은 빈 본문·대체 문자 여부 및 분량을 확인했다. 원어 판본 대조 범위 및 검토 제안은 [작품별 선정 검토](catalog-passage-review.md)에 기록한다.

@@ -277,6 +277,67 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('A delayed short desk touch still uses the object once', (
+    tester,
+  ) async {
+    final c = CafeViewController(
+      seat: CafeSeat.window,
+      focusWindowDesk: true,
+      writingDesk: true,
+      reducedDetail: true,
+    );
+    addTearDown(c.dispose);
+    final selected = <String>[], actions = <String>[];
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 690);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CafeScene(
+          controller: c,
+          deskOnly: true,
+          hardwareRendering: false,
+          onObjectSelected: selected.add,
+          onItemActivated: (id) {
+            actions.add(id);
+            return true;
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+    const id = 'desk.window.cup';
+    final camera = c.viewCamera;
+    const size = Size(320, 690);
+    final point = c.world
+        .facesForObject(id)
+        .map((f) => CafeRenderer.project(f.center, camera, size))
+        .nonNulls
+        .firstWhere(
+          (p) =>
+              (Offset.zero & size).contains(p) &&
+              CafeRenderer.pick(p, camera, size, c.world)?.objectId == id,
+        );
+    final quick = await tester.startGesture(point);
+    // Deliver the release after the timer has fired, but preserve the
+    // original hardware event time of the user's 120ms touch.
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(selected, isEmpty);
+    await quick.up(timeStamp: const Duration(milliseconds: 120));
+    await tester.pump();
+    expect(actions, [id]);
+    expect(selected, isEmpty);
+    final hold = await tester.startGesture(point);
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(selected, isEmpty);
+    await hold.up(timeStamp: const Duration(milliseconds: 800));
+    await tester.pump();
+    expect(selected, [id]);
+    expect(actions, [id]);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('A hold selects an object once and never becomes a tap', (
     tester,
   ) async {

@@ -2422,8 +2422,27 @@ class _CafeSceneState extends State<CafeScene>
                             _heldWithoutAction = id == null;
                             return id;
                           };
+                          final desk = c.atWindowDesk && c.writingDesk;
                           press.onLongPressStart = (_) {
-                            if (_acceptSceneTap && press.object != null) {
+                            if (!desk &&
+                                _acceptSceneTap &&
+                                press.object != null) {
+                              widget.onObjectSelected?.call(press.object!);
+                            }
+                          };
+                          press.onLongPressEnd = (_) {
+                            if (!desk ||
+                                !_acceptSceneTap ||
+                                press.object == null ||
+                                !press.releasedNearOrigin ||
+                                c.using) {
+                              return;
+                            }
+                            if (press.shortPhysicalPress) {
+                              // A slow render can let the long-press deadline
+                              // run before a queued short touch is released.
+                              _activateItem(press.object!);
+                            } else {
                               widget.onObjectSelected?.call(press.object!);
                             }
                           };
@@ -2663,6 +2682,26 @@ class _CafeSceneLongPress extends LongPressGestureRecognizer
     with _CafeSelectionGate {
   late String? Function(Offset) objectAt;
   String? object;
+  Duration? _downTime;
+  bool shortPhysicalPress = false;
+  bool releasedNearOrigin = false;
+
+  @override
+  void handlePrimaryPointer(PointerEvent event) {
+    if (event is PointerDownEvent) {
+      _downTime = event.timeStamp;
+      object = null;
+      shortPhysicalPress = false;
+      releasedNearOrigin = false;
+    } else if (event is PointerUpEvent) {
+      final elapsed = event.timeStamp - (_downTime ?? event.timeStamp);
+      shortPhysicalPress =
+          elapsed >= Duration.zero && elapsed < kLongPressTimeout;
+      releasedNearOrigin =
+          (event.localPosition - initialPosition!.local).distanceSquared <= 64;
+    }
+    super.handlePrimaryPointer(event);
+  }
 
   @override
   void didExceedDeadline() {

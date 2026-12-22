@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../app_management.dart';
 import '../data/library_controller.dart';
 import '../data/library_search.dart';
 import '../data/model.dart';
@@ -34,6 +35,7 @@ class CollectionSheet extends StatefulWidget {
     this.onArchiveBook,
     this.onBookOriginals,
     this.onSettings,
+    this.appManagement,
     this.onCafe,
     this.onCalendar,
     this.onOpenWorks,
@@ -47,6 +49,7 @@ class CollectionSheet extends StatefulWidget {
   final ValueChanged<String> onNewWriting;
   final VoidCallback onNewBook;
   final VoidCallback? onSettings;
+  final AppManagement? appManagement;
   final void Function(BuildContext context)? onOpenWorks;
   final void Function(BuildContext context, ShelfSourceBook book)?
   onOpenSourceBook;
@@ -831,11 +834,39 @@ class _CollectionSheetState extends State<CollectionSheet> {
                     ),
                   const Expanded(child: PaperPanelTitle('책장')),
                   if (!showSearch && widget.onSettings != null)
-                    IconButton(
-                      tooltip: '설정',
-                      onPressed: widget.onSettings,
-                      icon: const Icon(CupertinoIcons.gear, size: 20),
-                    ),
+                    if (widget.appManagement case final management?)
+                      AnimatedBuilder(
+                        animation: management,
+                        builder: (context, _) => IconButton(
+                          tooltip: management.showAlert ? '설정 · 업데이트 가능' : '설정',
+                          onPressed: widget.onSettings,
+                          icon: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              const Icon(CupertinoIcons.gear, size: 20),
+                              if (management.showAlert)
+                                Positioned(
+                                  top: -2,
+                                  right: -2,
+                                  child: Container(
+                                    width: 7,
+                                    height: 7,
+                                    decoration: const BoxDecoration(
+                                      color: brandInk,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      )
+                    else
+                      IconButton(
+                        tooltip: '설정',
+                        onPressed: widget.onSettings,
+                        icon: const Icon(CupertinoIcons.gear, size: 20),
+                      ),
                 ] else if (book != null) ...[
                   const Spacer(),
                   if (showSearch)

@@ -29,6 +29,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private var sourceChannel: MethodChannel? = null
+    private var appManagement: AppManagement? = null
     private val inbox get() = getSharedPreferences("source_inbox", MODE_PRIVATE)
     private fun readInbox() = JSONArray(inbox.getString("pending", "[]"))
     private fun writeInbox(items: JSONArray) {
@@ -38,6 +39,11 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         rememberSharedSource(intent)
         super.onCreate(savedInstanceState)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        appManagement?.resume()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -105,6 +111,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        appManagement = AppManagement(this, flutterEngine.dartExecutor.binaryMessenger)
         sourceChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName).also { channel ->
             channel.setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -164,6 +171,8 @@ class MainActivity : FlutterActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         sourceChannel?.setMethodCallHandler(null)
         sourceChannel = null
+        appManagement?.dispose()
+        appManagement = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

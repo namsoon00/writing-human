@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
+import '../app_management.dart';
 import '../data/library_controller.dart';
 import '../data/writing_title.dart';
 import '../data/library_search.dart';
@@ -88,6 +89,7 @@ class Workspace extends StatefulWidget {
 class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   LibraryController get c => widget.controller;
   final editorFocus = FocusNode();
+  final _appManagement = AppManagement();
   final _selectionDock = PaperSelectionDock();
   Size? _unobscuredViewport;
   final _pageTurn = PageTurnController();
@@ -165,10 +167,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   Future<bool> _canReturnToWriting() async {
     final owner = c;
-    if (_accountLocked || !_canLeaveInput()) return false;
+    if (_appManagement.installing || _accountLocked || !_canLeaveInput()) {
+      return false;
+    }
     await owner.settled;
     return mounted &&
         c == owner &&
+        !_appManagement.installing &&
         !_accountLocked &&
         !_editorComposing &&
         !c.composing &&
@@ -504,7 +509,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _incomingEvents = _intake.incomingChanges.listen((_) => _pollSources());
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _pollSources();
+      if (mounted) {
+        _pollSources();
+        unawaited(_appManagement.refreshOnResume());
+      }
     });
     c.addListener(_changed);
     widget.sync?.addListener(_changed);
@@ -573,6 +581,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     _cafeNotebookUpdates.dispose();
     _dailyChoice.dispose();
     _selectionDock.dispose();
+    _appManagement.dispose();
     editorFocus.dispose();
     _closePageSound();
     super.dispose();
@@ -1159,6 +1168,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         onArchiveBook: (book) =>
             _afterSheet(() => _archive(selectedBook: book)),
         onSettings: _settings,
+        appManagement: _appManagement,
         onCafe: _openCafeDesk,
         onCalendar: initialBookId == null
             ? (context) => _openNoteCalendar(context, owner)
@@ -2175,6 +2185,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         (_) => LibrarySettings(
           controller: c,
           onArchive: _archive,
+          appManagement: _appManagement,
+          beforeAppUpdate: _canReturnToWriting,
           onSync: widget.sync?.available == true ? _syncInfo : null,
         ),
       ),
@@ -2245,6 +2257,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       _refreshDaily();
       _pollSources();
+      unawaited(_appManagement.refreshOnResume());
     } else {
       _pageAudio?.pause();
     }

@@ -41,6 +41,7 @@ android {
 }
 
 dependencies {
+    implementation("com.google.android.play:app-update:2.1.0")
     // Bundled model: a book photo is recognized on the device.
     implementation("com.google.mlkit:text-recognition-korean:16.0.1")
 }

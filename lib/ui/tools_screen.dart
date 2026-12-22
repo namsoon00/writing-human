@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../app_management.dart';
 import '../data/library_controller.dart';
 import '../data/model.dart';
 import 'book_appearance.dart';
@@ -636,29 +637,34 @@ class LibrarySettings extends StatelessWidget {
     required this.controller,
     required this.onArchive,
     this.onSync,
+    this.appManagement,
+    this.beforeAppUpdate,
   });
 
   final LibraryController controller;
   final VoidCallback onArchive;
   final VoidCallback? onSync;
+  final AppManagement? appManagement;
+  final Future<bool> Function()? beforeAppUpdate;
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-    animation: controller,
+    animation: Listenable.merge([controller, appManagement]),
     builder: (context, _) {
       final style = controller.library.style;
       final sync = onSync;
-      return PaperPanel(
+      final openingUpdate = appManagement?.installing == true;
+      final panel = PaperPanel(
         child: Column(
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
                 PaperLayout.pageGutter,
                 6,
                 PaperLayout.pageGutter,
                 8,
               ),
-              child: PaperPanelHeader('책장 설정'),
+              child: PaperPanelHeader('책장 설정', canClose: !openingUpdate),
             ),
             Expanded(
               child: ListView(
@@ -750,6 +756,18 @@ class LibrarySettings extends StatelessWidget {
                     const Divider(height: 1),
                     _settingsLink('기기 동기화', '다른 기기에서 이어 쓰기', sync),
                   ],
+                  if (appManagement case final management?
+                      when management.supported)
+                    _AppManagementSection(
+                      management: management,
+                      beforeUpdate:
+                          beforeAppUpdate ??
+                          () async {
+                            await controller.settled;
+                            return !controller.composing &&
+                                controller.saveError == null;
+                          },
+                    ),
                 ],
               ),
             ),
@@ -758,8 +776,120 @@ class LibrarySettings extends StatelessWidget {
           ],
         ),
       );
+      return PopScope(canPop: !openingUpdate, child: panel);
     },
   );
+}
+
+class _AppManagementSection extends StatelessWidget {
+  const _AppManagementSection({
+    required this.management,
+    required this.beforeUpdate,
+  });
+
+  final AppManagement management;
+  final Future<bool> Function() beforeUpdate;
+
+  Future<void> _openUpdate(
+    BuildContext context, {
+    bool storeOnly = false,
+  }) async {
+    final ready = await beforeUpdate();
+    if (!context.mounted || ModalRoute.isCurrentOf(context) != true) return;
+    if (!ready) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('기록을 먼저 저장한 뒤 업데이트해 주세요.')));
+      return;
+    }
+    final opened = await management.openUpdate(storeOnly: storeOnly);
+    if (context.mounted && !opened) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('업데이트를 열지 못했어요. 다시 시도해 주세요.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final updating =
+        management.loading || management.checking || management.installing;
+    final available = management.state == StoreUpdateState.available;
+    final description = management.checking
+        ? '새 버전 확인 중…'
+        : management.installing
+        ? '업데이트 열기 중…'
+        : switch (management.state) {
+            StoreUpdateState.current => '최신 버전이에요.',
+            StoreUpdateState.available => '새 버전이 있어요.',
+            StoreUpdateState.unavailable => '새 버전을 확인하지 못했어요.',
+            StoreUpdateState.unchecked => '${management.storeName}에서 확인',
+          };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Divider(height: 1),
+        const SizedBox(height: 16),
+        _settingsHeading('앱 관리'),
+        const SizedBox(height: 4),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('현재 버전', style: TextStyle(fontSize: 17)),
+          subtitle: Text(
+            management.version ??
+                (management.loading ? '확인 중…' : '버전 정보를 확인할 수 없어요.'),
+            style: _settingsNoteStyle,
+          ),
+        ),
+        const Divider(height: 1),
+        _settingsLink(
+          available ? '업데이트 설치' : '업데이트 확인',
+          description,
+          updating
+              ? null
+              : () {
+                  if (!management.ready) {
+                    management.refreshOnResume();
+                  } else if (management.nativeCheck && !available) {
+                    management.checkForUpdate();
+                  } else {
+                    _openUpdate(context);
+                  }
+                },
+        ),
+        if (management.nativeCheck &&
+            management.state == StoreUpdateState.unavailable)
+          _settingsLink(
+            'Google Play에서 확인',
+            '스토어에서 다시 확인해 주세요.',
+            updating ? null : () => _openUpdate(context, storeOnly: true),
+          ),
+        if (management.nativeCheck) ...[
+          const Divider(height: 1),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('새 버전 알림', style: TextStyle(fontSize: 17)),
+            subtitle: const Text('책장 설정에 표시해요.', style: _settingsNoteStyle),
+            value: management.alerts,
+            activeTrackColor: panelSwitchTrack,
+            activeThumbColor: panelSwitchThumb,
+            inactiveThumbColor: muted,
+            inactiveTrackColor: panelSelectedColor(paper),
+            onChanged: management.savingAlerts ? null : management.setAlerts,
+          ),
+          if (management.settingsError)
+            const Text(
+              '알림 설정을 저장하지 못했어요. 다시 바꿔 주세요.',
+              style: _settingsNoteStyle,
+            ),
+        ] else if (management.version != null)
+          Text(
+            '새 버전 알림과 자동 업데이트는 ${management.storeName}에서 설정해요.',
+            style: _settingsNoteStyle,
+          ),
+      ],
+    );
+  }
 }
 
 class _WritingSoundVolumeControl extends StatefulWidget {
@@ -816,7 +946,7 @@ Widget _settingsHeading(String label) => Semantics(
   child: Text(label, style: const TextStyle(fontSize: 15, color: brandInk)),
 );
 
-Widget _settingsLink(String title, String subtitle, VoidCallback onTap) =>
+Widget _settingsLink(String title, String subtitle, VoidCallback? onTap) =>
     ListTile(
       contentPadding: EdgeInsets.zero,
       title: Text(title, style: const TextStyle(fontSize: 17)),

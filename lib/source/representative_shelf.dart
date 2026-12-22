@@ -13,6 +13,8 @@ part 'world_shelf_new_translations.dart';
 part 'world_shelf_additional_passages.dart';
 part 'korean_shelf_additional_passages.dart';
 part 'korean_shelf_poem_scenes.dart';
+part 'catalog_passage_editorial.dart';
+part 'catalog_passage_editorial_data.dart';
 
 final representativeKoreanWorks = List<WikisourceWork>.unmodifiable([
   for (final id in const [
@@ -111,10 +113,23 @@ String? representativeKoreanPreview(int id) => _koreanScenes[id]?.description;
       _koreanScenes[work.pageId]!,
       ...?_additionalKoreanScenes[work.pageId],
     ]) {
-      if (citation == '${work.citation} · 발췌 · ${scene.label}' &&
-          text.contains(scene.start) &&
+      if (citation != '${work.citation} · 발췌 · ${scene.label}') continue;
+      final reviewed =
+          _catalogEditorial[(_koreanWorkKey(work.pageId), scene.label)];
+      if (reviewed?.text != null && text == reviewed!.text) {
+        return (
+          title: work.title,
+          description: reviewed.scene ?? scene.description,
+        );
+      }
+      if (text.contains(scene.start) &&
           (scene.end == null || text.contains(scene.end!))) {
-        return (title: work.title, description: scene.description);
+        return (
+          title: work.title,
+          description: reviewed?.text == null
+              ? reviewed?.scene ?? scene.description
+              : scene.description,
+        );
       }
     }
   }
@@ -131,10 +146,9 @@ List<NovelPassage> representativeKoreanPassages(
   List<String> paragraphs,
 ) {
   final featured = representativeKoreanPassage(id, paragraphs);
-  if (featured == null) return const [];
-  final seen = {featured.text};
+  final seen = {if (featured != null) featured.text};
   return [
-    featured,
+    ?featured,
     for (final scene in _additionalKoreanScenes[id] ?? const <_KoreanScene>[])
       if (_fromKoreanEdition(scene, paragraphs) case final passage?)
         if (seen.add(passage.text)) passage,
@@ -329,9 +343,16 @@ Iterable<NovelPassage> _buildWorldPassages(ShelfWorldWork work) {
 ) {
   for (final work in representativeWorldWorks) {
     for (final passage in worldShelfPassages(work)) {
-      if (passage.scene != null &&
-          _matchesWorldPassage(work, passage, text, citation)) {
-        return (title: work.title, scene: passage.scene!);
+      final reviewed = _catalogEditorial[(work.key, passage.label)];
+      final selected =
+          reviewed?.text != null &&
+          text == reviewed!.text &&
+          citation == shelfPassageCitation(work.citation, passage);
+      if (selected || _matchesWorldPassage(work, passage, text, citation)) {
+        final description = selected || reviewed?.text == null
+            ? reviewed?.scene ?? passage.scene
+            : passage.scene;
+        if (description != null) return (title: work.title, scene: description);
       }
     }
   }

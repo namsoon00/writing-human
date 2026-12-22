@@ -1075,7 +1075,7 @@ class _SourceSearchState extends State<_SourceSearch>
       title: work.title,
       author: work.author,
       citation: work.citation,
-      load: () async => worldShelfPassages(work),
+      load: () async => curatedWorldShelfPassages(work),
       fullWork: translation ?? original,
       alternate: translation == null ? null : original,
       outsideFullText: null,
@@ -1137,7 +1137,7 @@ class _SourceSearchState extends State<_SourceSearch>
   );
 
   void _openCatalogWork(WikisourceWork work) {
-    if (representativeKoreanPreview(work.pageId) != null ||
+    if (curatedKoreanPreview(work.pageId) != null ||
         (widget.readOnlyShelf && !work.prose)) {
       Future<List<String>?>? pending;
       Future<List<String>?> loadParagraphs() =>
@@ -1163,7 +1163,7 @@ class _SourceSearchState extends State<_SourceSearch>
           final paragraphs = await loadParagraphs();
           return paragraphs == null
               ? const []
-              : representativeKoreanPassages(work.pageId, paragraphs);
+              : curatedKoreanPassages(work.pageId, paragraphs);
         },
       );
       if (novel.fullWork case final fullWork? when widget.readOnlyShelf) {
@@ -1186,7 +1186,7 @@ class _SourceSearchState extends State<_SourceSearch>
 
   Future<void> _selectCatalogWork(WikisourceWork work, {String? text}) async {
     if (_importing) return;
-    if (representativeKoreanPreview(work.pageId) != null || _readingCatalog) {
+    if (curatedKoreanPreview(work.pageId) != null || _readingCatalog) {
       _openCatalogWork(work);
       return;
     }
@@ -1983,6 +1983,7 @@ class _SourceSearchState extends State<_SourceSearch>
                 final entry = entries[index];
                 if (entry is ShelfWorldWork) {
                   final external = entry.externalEditions;
+                  final featured = featuredWorldPassage(entry);
                   final language = CatalogFullWork.originalLanguage(entry.key);
                   final hasTranslation =
                       CatalogFullWork.translation(entry.key) != null;
@@ -1990,11 +1991,16 @@ class _SourceSearchState extends State<_SourceSearch>
                     onShelf: pinned.contains(entry.key),
                     key: ValueKey(entry.key),
                     title: entry.title,
-                    excerpt: entry.readingNote ? null : entry.passage.text,
-                    illustration: passageIllustration(
-                      entry.passage.text,
-                      entry.passageCitation,
-                    ),
+                    excerpt: entry.readingNote ? null : featured.text,
+                    illustration:
+                        passageIllustration(
+                          featured.text,
+                          shelfPassageCitation(entry.citation, featured),
+                        ) ??
+                        passageIllustration(
+                          entry.passage.text,
+                          entry.passageCitation,
+                        ),
                     subtitle: external != null
                         ? '${entry.author} · ${external.label}'
                         : '${entry.author} · ${hasTranslation && language != null
@@ -2008,7 +2014,7 @@ class _SourceSearchState extends State<_SourceSearch>
                   );
                 }
                 final work = entry as WikisourceWork;
-                final scene = representativeKoreanPreview(work.pageId);
+                final scene = curatedKoreanPreview(work.pageId);
                 return _workTile(
                   onShelf: pinned.contains(koreanShelfSourceKey(work.pageId)),
                   key: ValueKey('wikisource-work-${work.pageId}'),

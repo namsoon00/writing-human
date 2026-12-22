@@ -94,6 +94,9 @@ String? _bundledPoemIllustration(String text, String citation) {
 
 /// Only attach art when the excerpt identifies the illustrated scene.
 String? passageIllustration(String text, String citation) {
+  if (curatedPassageIllustration(text, citation) case final artwork?) {
+    return artwork;
+  }
   if (ShortsExcerpt.forOriginal(text, citation) case final excerpt?) {
     return excerpt.illustration;
   }

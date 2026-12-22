@@ -27,7 +27,12 @@ class SourceRecommendation {
   String? get illustration {
     if (korean case final work?) return reviewedWorkIllustration(work);
     final work = world!;
-    return passageIllustration(work.passage.text, work.passageCitation);
+    final featured = featuredWorldPassage(work);
+    return passageIllustration(
+          featured.text,
+          shelfPassageCitation(work.citation, featured),
+        ) ??
+        passageIllustration(work.passage.text, work.passageCitation);
   }
 }
 
@@ -131,11 +136,13 @@ final _recommendationGroups = [
   ]),
   _alternateAuthors([
     for (final work in representativeKoreanWorks)
-      if (work.prose) SourceRecommendation.korean(work),
+      if (work.prose && hasRecommendedKoreanPassages(work.pageId))
+        SourceRecommendation.korean(work),
   ]),
   _alternateAuthors([
     for (final work in representativeWorldWorks)
-      if (!work.readingNote) SourceRecommendation.world(work),
+      if (!work.readingNote && recommendedWorldPassages(work).isNotEmpty)
+        SourceRecommendation.world(work),
   ]),
 ];
 

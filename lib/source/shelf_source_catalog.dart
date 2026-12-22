@@ -87,9 +87,13 @@ String? sourceBookArtwork(String key, {bool cover = false}) {
     return work == null ? mark : reviewedWorkIllustration(work) ?? mark;
   }
   final work = _worldShelfWorks[key];
-  return work == null
-      ? mark
-      : work.illustration ??
-            passageIllustration(work.passage.text, work.passageCitation) ??
-            mark;
+  if (work == null) return mark;
+  final featured = featuredWorldPassage(work);
+  return work.illustration ??
+      passageIllustration(
+        featured.text,
+        shelfPassageCitation(work.citation, featured),
+      ) ??
+      passageIllustration(work.passage.text, work.passageCitation) ??
+      mark;
 }

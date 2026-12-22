@@ -179,7 +179,7 @@ void main() {
     await tester.ensureVisible(entry);
     await tester.tap(entry);
     await tester.pumpAndSettle();
-    expect(find.text('흰 토끼를 따라'), findsOneWidget);
+    expect(find.text('체셔 고양이에게 길을 묻다'), findsOneWidget);
     expect(find.text('필사할 대목'), findsOneWidget);
     expect(find.byKey(const ValueKey('source-catalog-query')), findsNothing);
     await tester.binding.handlePopRoute();

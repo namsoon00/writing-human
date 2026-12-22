@@ -103,9 +103,15 @@ void main() {
           citation: shelfPassageCitation(work.citation, passage),
         );
         expect(passage.scene, isNotNull, reason: passage.label);
+        final current = curatedWorldShelfPassages(work)
+            .where(
+              (entry) =>
+                  entry.label == passage.label && entry.text == passage.text,
+            )
+            .firstOrNull;
         expect(
           OriginalScene.forOriginal(original)?.description,
-          passage.scene,
+          current?.scene ?? passage.scene,
           reason: passage.label,
         );
       }

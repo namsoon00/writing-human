@@ -2517,10 +2517,16 @@ void main() {
               ],
               'text':
                   '<div class="mw-parser-output"><div class="ws-header">'
-                  '<p>작품 머리말</p></div><p>새침하게 흐린 품이 눈이 올 듯하더니 비가 왔다.<sup>각주</sup></p>'
-                  '<p>이날이야말로 동소문 안에서 인력거꾼 노릇을 하는 김 첨지에게 손님이 왔다.</p>'
+                  '<p>작품 머리말</p></div><p>'
+                  "새침하게 흐린 품이 눈이 올 듯하더니 눈은 아니 오고 얼다가 만 비가 추적추적 내리었다."
+                  '<sup>각주</sup></p>'
+                  '<p>'
+                  "이날이야말로 동소문 안에서 인력거꾼 노릇을 하는 김 첨지에게는 오래간만에도 닥친 운수 좋은 날이었다."
+                  '</p>'
                   '<p>인제 설렁탕을 사줄 수도 있다.</p>'
-                  '<p>취중에도 설렁탕을 사가지고 집에 다달았다.</p></div>',
+                  '<p>'
+                  "김 첨지는 취중에도 설렁탕을 사가지고 집에 다달았다. 집이라 해도 물론 셋집이요, 또 집 전체를 세든 게 아니라 안과 뚝떨어진 행랑방 한 간을 빌려 든 것인데 물을 길어대고 한 달에 일 원씩 내는 터이다. 만일 김 첨지가 주기를 띠지 않았던들 한 발을 대문에 들여놓았을 제 그곳을 지배하는 무시무시한 정적(靜寂) — 폭풍우가 지나간 뒤의 바다 같은 정적에 다리가 떨렸으리라."
+                  '</p></div>',
             },
           }),
         ),
@@ -2557,7 +2563,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(requests.single.queryParameters['oldid'], '468924');
       expect(find.text('운수 좋은 날'), findsOneWidget);
-      expect(find.text('설렁탕을 들고 집으로'), findsOneWidget);
+      expect(find.text('추적추적 내리는 비'), findsOneWidget);
       expect(find.text('인제 설렁탕을 사줄 수도 있다.'), findsNothing);
       final page = find.byKey(const ValueKey('full-work-page'));
       await tester.runAsync(() async {
@@ -2577,7 +2583,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('읽던 대목으로 돌아가기').hitTestable());
       await tester.pumpAndSettle();
-      expect(find.text('설렁탕을 들고 집으로'), findsOneWidget);
+      expect(find.text('추적추적 내리는 비'), findsOneWidget);
       expect(find.text('인제 설렁탕을 사줄 수도 있다.'), findsNothing);
       expect(find.byKey(const ValueKey('catalog-passage-2')), findsNothing);
       expect(store.data.records, isEmpty);
@@ -2599,14 +2605,14 @@ void main() {
       final chooser = find.byKey(const ValueKey('catalog-passage-chooser'));
       await tester.tap(chooser);
       await tester.pumpAndSettle();
-      final second = find.text('추적추적 내리는 비');
+      final second = find.text('설렁탕을 들고 집으로');
       await tester.ensureVisible(second);
       await tester.tap(second);
       await tester.pumpAndSettle();
       expect(requests, hasLength(2));
       expect(store.data.records, isEmpty);
       expect(find.text('2 / 2'), findsOneWidget);
-      expect(find.text('설렁탕을 들고 집으로'), findsNothing);
+      expect(find.text('추적추적 내리는 비'), findsNothing);
 
       final passage = find.byKey(const ValueKey('catalog-passage-1'));
       final transcribe = find.descendant(
@@ -2627,11 +2633,10 @@ void main() {
       final saved = store.data.activeRecord!.originals.single;
       expect(
         saved.text,
-        '새침하게 흐린 품이 눈이 올 듯하더니 비가 왔다.\n\n'
-        '이날이야말로 동소문 안에서 인력거꾼 노릇을 하는 김 첨지에게 손님이 왔다.',
+        "만일 김 첨지가 주기를 띠지 않았던들 한 발을 대문에 들여놓았을 제 그곳을 지배하는 무시무시한 정적(靜寂) — 폭풍우가 지나간 뒤의 바다 같은 정적에 다리가 떨렸으리라.",
       );
       expect(saved.citation, contains('운수 좋은 날 · 현진건 · 위키문헌'));
-      expect(saved.citation, endsWith(' · 추적추적 내리는 비'));
+      expect(saved.citation, endsWith(' · 설렁탕을 들고 집으로'));
       expect(store.data.activePage!.guidedOriginalId, saved.id);
       expect(remainingInline(tester), saved.text);
     }, () => client);
@@ -2651,8 +2656,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('translated-novel-23000')));
     await tester.pumpAndSettle();
-    expect(find.text('흰 토끼를 따라'), findsOneWidget);
-    expect(find.text('체셔 고양이에게 길을 묻다'), findsNothing);
+    expect(find.text('체셔 고양이에게 길을 묻다'), findsOneWidget);
+    expect(find.text('흰 토끼를 따라'), findsNothing);
     final card = find.byKey(const ValueKey('catalog-passage-1'));
     final start = find.descendant(
       of: card,
@@ -2664,14 +2669,14 @@ void main() {
     await tester.tap(start);
     await settleSourceSheets(tester);
     final saved = store.data.activeRecord!.originals.single;
-    expect(saved.text, contains('조끼 주머니에서 시계'));
-    expect(saved.text, endsWith('쏙 들어가는 것을 볼 수 있었다.'));
+    expect(saved.text, contains('어느 쪽 길로 가야 하는지'));
+    expect(saved.text, endsWith('충분히 오래 걷기만 한다면.”'));
     expect(saved.citation, contains('Dao Consulting (lib.txid.uk) 한국어판'));
     expect(
       saved.citation,
       contains('https://creativecommons.org/licenses/by/4.0/'),
     );
-    expect(saved.citation, contains('흰 토끼를 따라'));
+    expect(saved.citation, contains('체셔 고양이에게 길을 묻다'));
     expect(store.data.activePage!.guidedOriginalId, saved.id);
   });
 

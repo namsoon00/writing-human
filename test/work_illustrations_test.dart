@@ -114,7 +114,14 @@ void main() {
       expect(originalIllustration(saved), work.illustration);
       final scene = OriginalScene.forOriginal(saved);
       expect(scene?.heading, work.title);
-      expect(scene?.description, work.passage.scene);
+      final current = curatedWorldShelfPassages(work)
+          .where(
+            (entry) =>
+                entry.label == work.passage.label &&
+                entry.text == work.passage.text,
+          )
+          .firstOrNull;
+      expect(scene?.description, current?.scene ?? work.passage.scene);
       expect(scene?.illustration, work.illustration);
       expect(passageIllustration('다른 본문', work.passageCitation), isNull);
       expect(passageIllustration(work.passage.text, work.title), isNull);
@@ -230,7 +237,16 @@ void main() {
             citation: credit,
           );
           expect(OriginalScene.forOriginal(saved)?.heading, title);
-          expect(OriginalScene.forOriginal(saved)?.description, passage.scene);
+          final current = curatedWorldShelfPassages(work)
+              .where(
+                (entry) =>
+                    entry.label == passage.label && entry.text == passage.text,
+              )
+              .firstOrNull;
+          expect(
+            OriginalScene.forOriginal(saved)?.description,
+            current?.scene ?? passage.scene,
+          );
         }
       }
       final women = excerpts.singleWhere((work) => work.title == '작은 아씨들');
@@ -436,7 +452,7 @@ void main() {
     await tester.pumpAndSettle();
     final alice = find.byKey(const ValueKey('translated-novel-23000'));
     expect(alice, findsOneWidget);
-    expect(artwork(alice), endsWith('passage-white-rabbit.webp'));
+    expect(artwork(alice), endsWith('catalog-novel-23000-2.webp'));
 
     await tester.enterText(query, '셜록 홈즈');
     await tester.pumpAndSettle();

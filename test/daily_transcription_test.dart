@@ -28,11 +28,14 @@ void main() {
       for (final work in representativeWorldWorks.where(
         (work) => !work.readingNote,
       ))
-        for (final passage in worldShelfPassages(work))
-          passage.text: shelfPassageCitation(work.citation, passage),
+        for (final passage in recommendedWorldPassages(work))
+          if (passage.text.length <= 200)
+            passage.text: shelfPassageCitation(work.citation, passage),
+      for (final passage in recommendedKoreanDailyPassages)
+        passage.text: passage.citation,
     };
     final recommended = {
-      for (var choice = 0; choice < 50; choice++)
+      for (var choice = 0; choice < catalog.length; choice++)
         DailyTranscription.forDay(
           blankBookLibrary,
           date,
@@ -50,9 +53,70 @@ void main() {
         WikisourceWork.reviewed[featuredSourcePageId]!.citation,
       ),
     );
-    expect(recommended.length, greaterThan(10));
+    expect(recommended.length, catalog.length);
     for (final entry in recommended.entries) {
       expect(catalog[entry.key], entry.value);
+    }
+  });
+
+  test('Revised and alternate excerpts respect past writing history', () {
+    final date = DateTime(2026, 12, 22);
+    final holmes = representativeWorldWorks.singleWhere(
+      (work) => work.key == 'translated-novel-23022',
+    );
+    final quixote = representativeWorldWorks.singleWhere(
+      (work) => work.key == 'world-don-quixote',
+    );
+    final originalHolmes = worldShelfPassages(
+      holmes,
+    ).singleWhere((p) => p.label.endsWith('가설과 사실'));
+    final originalQuixote = worldShelfPassages(
+      quixote,
+    ).singleWhere((p) => p.label == '바다에 숨은 보물');
+    final old = [
+      RegisteredOriginal(
+        'old-holmes',
+        originalHolmes.text,
+        citation: shelfPassageCitation(holmes.citation, originalHolmes),
+      ),
+      RegisteredOriginal(
+        'old-quixote',
+        originalQuixote.text,
+        citation: shelfPassageCitation(quixote.citation, originalQuixote),
+      ),
+    ];
+    final library = blankBookLibrary.copy(
+      pages: [
+        for (final (index, source) in old.indexed)
+          WritingPage(
+            id: 'old-$index',
+            recordId: 'r',
+            number: index + 1,
+            text: '한 글자',
+            passages: [
+              PagePassage(
+                id: 'old-link-$index',
+                start: 0,
+                original: source,
+                attached: true,
+              ),
+            ],
+          ),
+      ],
+    );
+    final used = old
+        .map((source) => editorialPassageCitation(source.citation))
+        .toSet();
+    for (var choice = 0; choice < 200; choice++) {
+      final candidate = DailyTranscription.forDay(
+        library,
+        date,
+        choice,
+      ).original;
+      expect(
+        used,
+        isNot(contains(editorialPassageCitation(candidate.citation))),
+      );
     }
   });
 

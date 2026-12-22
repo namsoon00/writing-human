@@ -43,7 +43,9 @@ class DailyTranscription {
     final base = idFor(day);
     final allocated = <String>{};
     final written = <String>{};
+    final writtenCitations = <String>{};
     final completedToday = <String>{};
+    final completedTodayCitations = <String>{};
     for (final page in library.pages.reversed) {
       final passages = pageOriginals(page, const []);
       for (final passage in passages) {
@@ -55,7 +57,10 @@ class DailyTranscription {
         final start = passage.start.clamp(0, page.text.length);
         final end = passageEnd(passages, passage, page.text.length);
         final text = end > start ? page.text.substring(start, end) : '';
-        if (text.trim().isNotEmpty) written.add(source.text);
+        if (text.trim().isNotEmpty) {
+          written.add(source.text);
+          writtenCitations.add(editorialPassageCitation(source.citation));
+        }
         if (today) {
           final progress = TranscriptionComparison(
             source,
@@ -65,6 +70,9 @@ class DailyTranscription {
             return DailyTranscription(source, pageId: page.id);
           }
           completedToday.add(source.text);
+          completedTodayCitations.add(
+            editorialPassageCitation(source.citation),
+          );
         }
       }
     }
@@ -97,10 +105,22 @@ class DailyTranscription {
     final start = days % _passages.length;
     final ordered = [..._passages.skip(start), ..._passages.take(start)];
     final unused = ordered
-        .where((passage) => !written.contains(passage.text))
+        .where(
+          (passage) =>
+              !written.contains(passage.text) &&
+              !writtenCitations.contains(
+                editorialPassageCitation(passage.citation),
+              ),
+        )
         .toList();
     final other = ordered
-        .where((passage) => !completedToday.contains(passage.text))
+        .where(
+          (passage) =>
+              !completedToday.contains(passage.text) &&
+              !completedTodayCitations.contains(
+                editorialPassageCitation(passage.citation),
+              ),
+        )
         .toList();
     final repeat = ordered
         .where((passage) => passage.text != completedToday.firstOrNull)
@@ -119,22 +139,48 @@ class DailyTranscription {
     );
   }
 
-  // Use complete excerpts already available in the catalog. Keep the short
-  // recommendation practical and let the catalog offer longer selections.
-  static final _passages = [
-    (
-      text: featuredSourceStanzas.join('\n\n'),
-      citation: WikisourceWork.reviewed[featuredSourcePageId]!.citation,
-    ),
-    for (final work in representativeWorldWorks.where(
-      (work) => !work.readingNote,
-    ))
-      for (final passage in worldShelfPassages(
-        work,
-      ).where((passage) => passage.text.length <= 200).take(1))
-        (
-          text: passage.text,
-          citation: shelfPassageCitation(work.citation, passage),
-        ),
+  // Only reviewed recommendations enter the daily rotation. Interleave works
+  // so a long novel with many excerpts does not dominate a reader's choices.
+  static final _passages = _dailyCatalogPassages();
+}
+
+List<({String text, String citation})> _dailyCatalogPassages() {
+  final groups = <List<({String text, String citation})>>[
+    [
+      (
+        text: featuredSourceStanzas.join('\n\n'),
+        citation: WikisourceWork.reviewed[featuredSourcePageId]!.citation,
+      ),
+    ],
+  ];
+  final koreanByWork = <String, List<({String text, String citation})>>{};
+  for (final passage in recommendedKoreanDailyPassages) {
+    koreanByWork.putIfAbsent(passage.workKey, () => []).add((
+      text: passage.text,
+      citation: passage.citation,
+    ));
+  }
+  groups.addAll(koreanByWork.values);
+  for (final work in representativeWorldWorks.where(
+    (work) => !work.readingNote,
+  )) {
+    final passages = [
+      for (final passage in recommendedWorldPassages(work))
+        if (passage.text.length <= 200)
+          (
+            text: passage.text,
+            citation: shelfPassageCitation(work.citation, passage),
+          ),
+    ];
+    if (passages.isNotEmpty) groups.add(passages);
+  }
+  final maxLength = groups.fold(
+    0,
+    (max, group) => group.length > max ? group.length : max,
+  );
+  return [
+    for (var index = 0; index < maxLength; index++)
+      for (final group in groups)
+        if (index < group.length) group[index],
   ];
 }

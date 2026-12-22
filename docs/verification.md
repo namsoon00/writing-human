@@ -1,5 +1,11 @@
 # 검증 기록
 
+## 2026-12-22 · 노트 일정 기간 표기
+
+- 합성 노트의 `2월 12일 ~ 15일 : 동계 훈련`이 수정 전 공개 앱에서 2027년 1월 15일 하루 일정으로 인식됐다. 물결 기호(`~ ～ ∼ 〜`), 하이픈·대시(`- ‐ ‑ ‒ – — −`), `부터…까지`와 `에서…까지`, 숫자 날짜의 기간 표기를 인식하고 생략한 월·연도를 이어받는다. 월·연도 경계 및 성립하지 않는 범위도 검증했고 이미 확정하여 저장한 일정은 유지한다.
+- 소스 `0cbaa562`의 Dart 포맷·Flutter 정적 분석 정상, 일정 검사 21개와 기간 표기·무효 범위 직접 검사 74개 통과. [CI 및 Pages 배포](https://github.com/namsoon00/writing-human/actions/runs/51063648908) 전체 855개 통과·조건부 제외 7개, 저장 41개, Chrome 6그룹과 낭독 DSP 6개 통과.
+- 실제 공개 Chrome 390×844 터치에서 번들 `c2194af0b5bc40f7`를 확인하고 합성 노트의 일정 4개를 저장했다. `동계 훈련`은 2027-02-12~2027-02-15 시간 미정인 일정 하나로 저장됐고 달력 12·13·14·15일 모두에 표시됐다. 11·16일에는 표시되지 않았다. 15일 일정 선택과 새로고침 후 노트·저장 범위 보존, 최종 실행 오류 0건을 확인했다. [수정 전](../output/schedule-ranges-20261222/public-before/02-review.png) · [수정 후](../output/schedule-ranges-20261222/public-verified/02-review.png) · [달력](../output/schedule-ranges-20261222/public-verified/04-february.png) · [실행 결과](../output/schedule-ranges-20261222/public-verified/result.json). 격리된 Chrome 검수 프로필을 사용했다.
+- iPhone 17 Pro 검수 전용 iOS 26.2 시뮬레이터에 동일 소스 트리의 별도 Flutter 개발 드라이버 검수 앱을 빌드·설치했다. 첫 설치 요청 120초 시간 초과 뒤 재시도하여 정상 설치·실행했다. 노트의 일정 검토 → 4개 저장 → 2월 달력 이동 → 12~15일 표시 및 11·16일 미표시 → 15일 일정 열기를 직접 조작했다. 앱 종료·재실행 후 SQLite 읽기 전용 대조에서 쪽 본문과 일정 4개가 모두 동일했다. [달력](../output/schedule-ranges-20261222/simulator/04-february.png) · [종료일](../output/schedule-ranges-20261222/simulator/05-end-day.png) · [복원 검수](../output/schedule-ranges-20261222/simulator/sqlite-check.json). 격리 검수 앱 삭제 및 시뮬레이터 `Shutdown` 상태를 확인했다. 설치형 iOS·Android 실기기는 이번 검수 범위에 포함하지 않았다.
 
 ## 2026-12-22 · 유튜브 자동 등록 연결
 

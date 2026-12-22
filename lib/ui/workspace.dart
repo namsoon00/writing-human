@@ -3507,6 +3507,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    c.shelfViewportWidth =
+        MediaQuery.sizeOf(context).width -
+        MediaQuery.paddingOf(context).horizontal;
     final locked =
         (widget.sync?.accountMismatch ?? false) ||
         (widget.sync?.signInRequired == true &&

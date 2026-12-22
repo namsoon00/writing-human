@@ -86,6 +86,7 @@ class LibraryController extends ChangeNotifier {
   int localGeneration = 0;
   int positionGeneration = 0;
   bool editorFocused = false, composing = false;
+  double shelfViewportWidth = 390;
   Future<void> _tail = Future.value();
   String _id() => const Uuid().v4();
   String _today() => DateTime.now().toIso8601String().substring(0, 10);
@@ -120,7 +121,9 @@ class LibraryController extends ChangeNotifier {
     Library next, {
     bool fromSync = false,
     bool positionChanged = false,
+    bool placeNewBooks = true,
   }) {
+    if (!fromSync && placeNewBooks) next = _placeNewWritingBooks(next);
     next = _preserveShelfBeforeBookChange(next);
     if (!fromSync) {
       localGeneration++;
@@ -213,6 +216,7 @@ class LibraryController extends ChangeNotifier {
       includeLoose: false,
     ).copy(lastBackupAt: library.lastBackupAt),
     positionChanged: true,
+    placeNewBooks: false,
   );
 
   void recordBackupExport(DateTime createdAt) =>
@@ -860,6 +864,34 @@ class LibraryController extends ChangeNotifier {
     );
   }
 
+  Library _placeNewWritingBooks(Library next) {
+    if (identical(next.books, library.books)) return next;
+    final previousIds = library.books.map((book) => book.id).toSet();
+    final additions = next.visibleBooks.where(
+      (book) =>
+          !previousIds.contains(book.id) &&
+          book.id != legacyNotebookId &&
+          book.shelfPlacement == null,
+    );
+    if (additions.isEmpty) return next;
+    final placements = resolveShelfPlacements(library);
+    // The first notebook uses the existing large cover and daily slip layout.
+    if (placements.isEmpty) return next;
+    final preferred = next.visibleBooks.length > 5
+        ? ShelfDisplay.spine
+        : ShelfDisplay.cover;
+    final metrics = ShelfMetrics(shelfViewportWidth);
+    for (final book in additions) {
+      placeNewShelfBook(
+        placements,
+        book.id,
+        metrics: metrics,
+        preferred: preferred,
+      );
+    }
+    return _withShelfPlacements(next, placements);
+  }
+
   Library _withShelfPlacements(
     Library snapshot,
     Map<String, ShelfPlacement> placements,
@@ -909,7 +941,15 @@ class LibraryController extends ChangeNotifier {
       ],
     );
     final placements = resolveShelfPlacements(library);
-    if (saved) placeSourceBooksFirst(placements, [book.id]);
+    if (saved) {
+      placeNewShelfBook(
+        placements,
+        book.id,
+        metrics: ShelfMetrics(shelfViewportWidth),
+        preferred: ShelfDisplay.cover,
+        first: true,
+      );
+    }
     return _saveBeforePublishing(
       _withShelfPlacements(next, placements),
       error: _sourceShelfError,
@@ -1871,6 +1911,7 @@ class LibraryController extends ChangeNotifier {
     required String? error,
     bool activeChanged = false,
   }) async {
+    next = _placeNewWritingBooks(next);
     next = _preserveShelfBeforeBookChange(next);
     final revision = ++_revision;
     var committed = false;

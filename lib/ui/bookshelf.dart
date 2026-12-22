@@ -348,15 +348,13 @@ class _BookshelfState extends State<Bookshelf>
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = math.min(490.0, constraints.maxWidth - 28);
-        final inside = math.max(1.0, width - 40);
-        final gap = inside < 340 ? 6.0 : 9.0;
-        final slipWidth = math.min(inside, (inside * .44).clamp(126.0, 184.0));
+        final metrics = ShelfMetrics(constraints.maxWidth);
+        final width = metrics.width;
+        final inside = metrics.inside;
+        final gap = metrics.gap;
+        final slipWidth = metrics.slipWidth;
         final slipBesideCover = dailySlip != null && inside >= 222;
-        final coverWidth = math.max(
-          48.0,
-          math.min(110.0, (inside - 2 * gap) / 3),
-        );
+        final coverWidth = metrics.coverWidth;
         final bookHeight = coverWidth * 1.36;
         final rows = <_ShelfRow>[];
         for (final entry in groups.entries) {
@@ -365,47 +363,21 @@ class _BookshelfState extends State<Bookshelf>
               entry.value.length == 1 &&
               !sources.containsKey(entry.value.single) &&
               placements[entry.value.single]!.display == ShelfDisplay.cover;
-          final items = <_ShelfItem>[];
-          for (final id in entry.value) {
-            final display = term.isEmpty
-                ? placements[id]!.display
-                : ShelfDisplay.cover;
-            if (display == ShelfDisplay.stack &&
-                items.isNotEmpty &&
-                items.last.display == ShelfDisplay.stack &&
-                items.last.ids.length < 3) {
-              items.last.ids.add(id);
-              continue;
-            }
-            items.add((
-              ids: [id],
-              display: display,
-              width: math.min(inside, switch (display) {
-                ShelfDisplay.cover when featured => math.min(
+          final featuredWidth = featured
+              ? math.min(
                   158.0,
                   slipBesideCover
                       ? math.min(inside * .54, inside - slipWidth - gap)
                       : inside * .54,
-                ),
-                ShelfDisplay.cover => coverWidth,
-                ShelfDisplay.spine => 48.0,
-                ShelfDisplay.stack => math.max(92.0, coverWidth * 1.31),
-              }),
-            ));
+                )
+              : null;
+          for (final row in metrics.wrap(
+            entry.value,
+            (id) => term.isEmpty ? placements[id]!.display : ShelfDisplay.cover,
+            featuredWidth: featuredWidth,
+          )) {
+            rows.add((items: row, featured: featured));
           }
-          var row = <_ShelfItem>[];
-          var used = 0.0;
-          for (final item in items) {
-            if (row.isNotEmpty && used + gap + item.width > inside + .01) {
-              rows.add((items: row, featured: featured));
-              row = [];
-              used = 0;
-            }
-            if (row.isNotEmpty) used += gap;
-            row.add(item);
-            used += item.width;
-          }
-          rows.add((items: row, featured: featured));
         }
 
         if (widget.allowPlacement) {
@@ -469,7 +441,7 @@ class _BookshelfState extends State<Bookshelf>
 
         Widget bookTile(
           String id,
-          _ShelfItem item, {
+          ShelfItem item, {
           bool featuredCopy = false,
         }) {
           final book = books[id]!;
@@ -612,7 +584,7 @@ class _BookshelfState extends State<Bookshelf>
           );
         }
 
-        Widget labeledCover(_ShelfItem item, {bool featuredCopy = false}) {
+        Widget labeledCover(ShelfItem item, {bool featuredCopy = false}) {
           final id = item.ids.single;
           return SizedBox(
             width: item.width,
@@ -797,8 +769,7 @@ class _BookshelfState extends State<Bookshelf>
 
 typedef _BookPull = ({String id, Rect source, Rect destination, Widget tile});
 
-typedef _ShelfRow = ({List<_ShelfItem> items, bool featured});
-typedef _ShelfItem = ({List<String> ids, ShelfDisplay display, double width});
+typedef _ShelfRow = ({List<ShelfItem> items, bool featured});
 
 class ShelfBookLift extends StatelessWidget {
   const ShelfBookLift({super.key, required this.selected, required this.child});

@@ -114,6 +114,124 @@ int _shelfUnits(ShelfDisplay display) => switch (display) {
   ShelfDisplay.stack => 3,
 };
 
+typedef ShelfItem = ({List<String> ids, ShelfDisplay display, double width});
+
+/// The same physical widths are used for rendering and placing a new book.
+class ShelfMetrics {
+  ShelfMetrics(double viewportWidth)
+    : width = math.min(490.0, viewportWidth - 28),
+      inside = math.max(1.0, math.min(490.0, viewportWidth - 28) - 40);
+
+  final double width, inside;
+  double get gap => inside < 340 ? 6.0 : 9.0;
+  double get slipWidth => math.min(inside, (inside * .44).clamp(126.0, 184.0));
+  double get coverWidth =>
+      math.max(48.0, math.min(110.0, (inside - 2 * gap) / 3));
+
+  double itemWidth(ShelfDisplay display, {double? featuredWidth}) =>
+      math.min(inside, switch (display) {
+        ShelfDisplay.cover => featuredWidth ?? coverWidth,
+        ShelfDisplay.spine => 48.0,
+        ShelfDisplay.stack => math.max(92.0, coverWidth * 1.31),
+      });
+
+  double occupiedWidth(List<ShelfItem> items) => items.fold(
+    0.0,
+    (used, item) => used + (used == 0 ? 0 : gap) + item.width,
+  );
+
+  List<List<ShelfItem>> wrap(
+    List<String> ids,
+    ShelfDisplay Function(String) displayFor, {
+    double? featuredWidth,
+  }) {
+    final items = <ShelfItem>[];
+    for (final id in ids) {
+      final display = displayFor(id);
+      if (display == ShelfDisplay.stack &&
+          items.isNotEmpty &&
+          items.last.display == ShelfDisplay.stack &&
+          items.last.ids.length < 3) {
+        items.last.ids.add(id);
+        continue;
+      }
+      items.add((
+        ids: [id],
+        display: display,
+        width: itemWidth(display, featuredWidth: featuredWidth),
+      ));
+    }
+    final rows = <List<ShelfItem>>[];
+    var row = <ShelfItem>[];
+    var used = 0.0;
+    for (final item in items) {
+      if (row.isNotEmpty && used + gap + item.width > inside + .01) {
+        rows.add(row);
+        row = [];
+        used = 0;
+      }
+      if (row.isNotEmpty) used += gap;
+      row.add(item);
+      used += item.width;
+    }
+    if (row.isNotEmpty) rows.add(row);
+    return rows;
+  }
+}
+
+/// Keep existing books in their visual rows and use the first available space.
+/// Row zero is reserved for the large writing cover beside today's passage.
+void placeNewShelfBook(
+  Map<String, ShelfPlacement> placements,
+  String id, {
+  required ShelfMetrics metrics,
+  required ShelfDisplay preferred,
+  bool first = false,
+}) {
+  final rows = placements.values.map((item) => item.row).toSet().toList()
+    ..sort();
+  final hasFeaturedRow = rows.contains(0);
+  for (final row in rows.where((row) => row > 0)) {
+    final ids = shelfBooksInOrder(placements, row);
+    final lines = metrics.wrap(ids, (id) => placements[id]!.display);
+    for (final (lineIndex, line) in lines.indexed) {
+      final used = metrics.occupiedWidth(line);
+      // The daily slip already sharing the first shelf occupies real space.
+      final sharesSlip =
+          !hasFeaturedRow &&
+          row == rows.first &&
+          lineIndex == 0 &&
+          used + metrics.gap + metrics.slipWidth <= metrics.inside + .01;
+      final room =
+          metrics.inside -
+          used -
+          metrics.gap -
+          (sharesSlip ? metrics.slipWidth + metrics.gap : 0);
+      final display = metrics.itemWidth(preferred) <= room + .01
+          ? preferred
+          : ShelfDisplay.spine;
+      if (metrics.itemWidth(display) > room + .01) continue;
+      // Inserting before a wrapped line can instead occupy a gap on the
+      // previous physical shelf (including the space of the daily slip).
+      // Append to wrapped lines so that their existing boundaries stay put.
+      final index = first && lineIndex == 0
+          ? 0
+          : ids.indexOf(line.last.ids.last) + 1;
+      ids.insert(index, id);
+      for (final (order, key) in ids.indexed) {
+        placements[key] = (
+          row: row,
+          order: order,
+          display: key == id ? display : placements[key]!.display,
+        );
+      }
+      return;
+    }
+  }
+  final row = rows.isEmpty ? 1 : math.max(1, rows.last + 1);
+  placements[id] = (row: row, order: 0, display: preferred);
+}
+
 /// A position in the stored shelf order, independent of viewport wrapping.
 typedef ShelfDestination = ({int row, String? before});
 

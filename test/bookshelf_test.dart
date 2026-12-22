@@ -38,6 +38,134 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('New books fill an earlier physical shelf before adding one', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 1100);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final initial = Library(
+      books: [
+        const Book(
+          id: 'working',
+          title: '쓰던 책',
+          shelfPlacement: (row: 0, order: 0, display: ShelfDisplay.cover),
+        ),
+        const Book(
+          id: 'gap',
+          title: '빈자리 옆 책',
+          shelfPlacement: (row: 1, order: 0, display: ShelfDisplay.cover),
+        ),
+        for (var index = 0; index < 3; index++)
+          Book(
+            id: 'full-$index',
+            title: '아래 책 $index',
+            shelfPlacement: (row: 2, order: index, display: ShelfDisplay.cover),
+          ),
+      ],
+    );
+    final store = MemoryStore()..data = initial;
+    final controller = LibraryController(store, initial);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListenableBuilder(
+            listenable: controller,
+            builder: (_, _) => Bookshelf(
+              controller: controller,
+              query: '',
+              onOpen: (_) {},
+              onOpenSourceBook: (_) {},
+              dailySlip: const SizedBox(height: 95, child: Text('오늘의 필사')),
+            ),
+          ),
+        ),
+      ),
+    );
+    final before = tester.getBottomLeft(cover('gap')).dy;
+    final lower = tester.getBottomLeft(cover('full-0')).dy;
+    const source = ShelfSourceBook(
+      key: 'new-work',
+      title: '새 작품',
+      author: '작가',
+    );
+    expect(await controller.setShelfSourceBook(source, saved: true), isTrue);
+    await tester.pumpAndSettle();
+    expect(tester.getBottomLeft(cover(source.id)).dy, before);
+    expect(tester.getBottomLeft(cover('full-0')).dy, lower);
+    final note = controller.addBook('새 노트', '');
+    await controller.settled;
+    await tester.pumpAndSettle();
+    expect(tester.getBottomLeft(cover(note.id)).dy, before);
+    expect(tester.getBottomLeft(cover('full-0')).dy, lower);
+    final second = controller.addBook('남은 빈자리', '');
+    await controller.settled;
+    await tester.pumpAndSettle();
+    final nextShelf = controller.addBook('빈자리가 없을 때', '');
+    await controller.settled;
+    await tester.pumpAndSettle();
+    final saved = resolveShelfPlacements(Library.decode(store.data.encode()));
+    expect(saved[source.id]!.row, 1);
+    expect(saved[note.id]!.row, 1);
+    expect(saved[second.id]!.row, 1);
+    expect(saved[nextShelf.id]!.row, 3);
+    expect(saved['full-0'], initial.books[2].shelfPlacement);
+  });
+
+  test(
+    'Narrow shelves use actual slots, including wrapped legacy rows',
+    () async {
+      final initial = Library(
+        books: [
+          const Book(
+            id: 'working',
+            title: '쓰던 책',
+            shelfPlacement: (row: 0, order: 0, display: ShelfDisplay.cover),
+          ),
+          for (var index = 0; index < 6; index++)
+            Book(
+              id: 'wrapped-$index',
+              title: '책 $index',
+              shelfPlacement: (
+                row: 1,
+                order: index,
+                display: ShelfDisplay.spine,
+              ),
+            ),
+          for (var index = 0; index < 3; index++)
+            Book(
+              id: 'full-$index',
+              title: '책 $index',
+              shelfPlacement: (
+                row: 2,
+                order: index,
+                display: ShelfDisplay.cover,
+              ),
+            ),
+        ],
+      );
+      final store = MemoryStore()..data = initial;
+      final controller = LibraryController(store, initial)
+        ..shelfViewportWidth = 320;
+      addTearDown(controller.dispose);
+      controller.createBook('새 노트', '');
+      await controller.settled;
+      final created = store.data.activeBook!.id;
+      final saved = resolveShelfPlacements(store.data);
+      expect(saved[created]!.row, 1);
+      expect(saved[created]!.order, 6);
+      final metrics = ShelfMetrics(320);
+      final rows = metrics.wrap(
+        shelfBooksInOrder(saved, 1),
+        (id) => saved[id]!.display,
+      );
+      expect(rows.map((row) => row.length), [4, 3]);
+      expect(saved['full-0'], initial.books[7].shelfPlacement);
+    },
+  );
+
   Future<void> openEdition(
     WidgetTester tester,
     Finder button,

@@ -252,6 +252,22 @@ bool _isPast(String text) =>
 
 final _separator = RegExp(r'[\r\n;。!?]+');
 final _periodSeparator = RegExp(r'[.．]\s+');
+const _rangeMarks = '~～∼〜‐‑‒–—−-';
+final _rangeSymbol = RegExp('^[$_rangeMarks]+\$');
+final _rangeWord = RegExp(r'^(?:부터|에서)$');
+final _compactRangeStart = RegExp(
+  r'(?:\d{4}년\s*)?\d{1,2}월\s*\d{1,2}(?=\s*['
+  '$_rangeMarks'
+  r']+\s*\d{1,2}일)',
+);
+
+String _dateSuffix(String detail, RegExpMatch match) =>
+    (match[5] != null || match[7] != null)
+    ? detail.replaceFirst(RegExp(r'^[.．]'), '').trimLeft()
+    : detail;
+
+bool _isRangeLink(String text) =>
+    _rangeSymbol.hasMatch(text) || _rangeWord.hasMatch(text);
 
 // Month/day notation is also used for decimals and numbered lists. A unit
 // immediately after the number or an explicit quantity label makes it a value.
@@ -282,22 +298,29 @@ bool _isNumericValue(String line, RegExpMatch match) {
 
 Iterable<String> _scheduleSentences(String text) sync* {
   for (final segment in text.split(_separator)) {
-    final numericDates = _datePattern
-        .allMatches(segment)
-        .where((match) => match[5] != null || match[7] != null)
-        .toList();
+    final dates = _datePattern.allMatches(segment).toList();
+    bool joinedRange(int left, int right) => _isRangeLink(
+      _dateSuffix(
+        segment.substring(dates[left].end, dates[right].start).trim(),
+        dates[left],
+      ),
+    );
     var start = 0;
     for (final separator in _periodSeparator.allMatches(segment)) {
       // Preserve internal date separators and a conventional final dot when
       // the date introduces the memo (e.g. 1. 21. 생일).
-      final datePeriod = numericDates.any(
-        (date) =>
-            date.start <= separator.start &&
-            (separator.start < date.end ||
-                (separator.start == date.end &&
-                    date.start >= start &&
-                    segment.substring(start, date.start).trim().isEmpty)),
-      );
+      final datePeriod = dates.indexed.any(((int, RegExpMatch) item) {
+        final (index, date) = item;
+        if (date[5] == null && date[7] == null) return false;
+        if (date.start > separator.start) {
+          return false;
+        }
+        if (separator.start < date.end) return true;
+        if (separator.start != date.end || date.start < start) return false;
+        return segment.substring(start, date.start).trim().isEmpty ||
+            (index + 1 < dates.length && joinedRange(index, index + 1)) ||
+            (index > 0 && joinedRange(index - 1, index));
+      });
       if (datePeriod) continue;
       yield segment.substring(start, separator.start);
       start = separator.end;
@@ -322,6 +345,60 @@ DateTime? _nextMonthDay(DateTime anchor, int month, int day) {
   return null;
 }
 
+DateTime? _resolveNoteDate(RegExpMatch match, DateTime anchor) {
+  if (match[2] != null || match[5] != null || match[7] != null) {
+    final year = int.tryParse(match[1] ?? match[4] ?? '');
+    final month = int.parse((match[2] ?? match[5] ?? match[7])!);
+    final day = int.parse((match[3] ?? match[6] ?? match[8])!);
+    return year == null
+        ? _nextMonthDay(anchor, month, day)
+        : _exactDate(year, month, day);
+  }
+  if (match[10] != null) {
+    final day = '월화수목금토일'.indexOf(match[10]!) + 1;
+    final qualifier = (match[9] ?? '').replaceAll(' ', '');
+    if (qualifier == '다음주' || qualifier == '이번주') {
+      return anchor.add(
+        Duration(days: day - anchor.weekday + (qualifier == '다음주' ? 7 : 0)),
+      );
+    }
+    return anchor.add(Duration(days: (day - anchor.weekday + 7) % 7));
+  }
+  if (match[11] != null) {
+    return anchor.add(Duration(days: {'오늘': 0, '내일': 1, '모레': 2}[match[11]]!));
+  }
+  final day = int.parse(match[12]!);
+  final date = _exactDate(anchor.year, anchor.month, day);
+  if (date != null && date.isBefore(anchor)) {
+    final next = DateTime(anchor.year, anchor.month + 1);
+    return _exactDate(next.year, next.month, day);
+  }
+  return date;
+}
+
+DateTime? _resolveRangeEnd(RegExpMatch match, DateTime start, DateTime anchor) {
+  if (match[12] != null) {
+    // A day with no month belongs to the starting month, never the note's
+    // written month or the next month guessed for a standalone appointment.
+    return _exactDate(start.year, start.month, int.parse(match[12]!));
+  }
+  final monthText = match[2] ?? match[5] ?? match[7];
+  if (monthText != null) {
+    final month = int.parse(monthText);
+    final day = int.parse((match[3] ?? match[6] ?? match[8])!);
+    final year =
+        int.tryParse(match[1] ?? match[4] ?? '') ??
+        (start.year + (month < start.month ? 1 : 0));
+    return _exactDate(year, month, day);
+  }
+  // A bare weekday after a weekday follows the beginning of the interval.
+  final reference = match[10] != null && match[9] == null ? start : anchor;
+  return _resolveNoteDate(match, reference);
+}
+
+bool _isWeekly(RegExpMatch match) =>
+    (match[9] ?? '').replaceAll(' ', '') == '매주';
+
 /// Deterministic on-device recognition. Dates are relative to when the page
 /// was written, never the day it happens to be reopened.
 List<NoteSchedule> discoverNoteSchedules(
@@ -332,7 +409,10 @@ List<NoteSchedule> discoverNoteSchedules(
   final result = <String, NoteSchedule>{};
   anchor = DateTime(anchor.year, anchor.month, anchor.day);
   for (final raw in _scheduleSentences(text)) {
-    final line = raw.trim();
+    final line = raw.trim().replaceAllMapped(
+      _compactRangeStart,
+      (match) => '${match[0]}일',
+    );
     if (line.isEmpty ||
         _isPast(line) ||
         line.startsWith('“') ||
@@ -346,67 +426,56 @@ List<NoteSchedule> discoverNoteSchedules(
         .toSet();
     for (var i = 0; i < matches.length; i++) {
       final match = matches[i];
-      if (values.contains(match)) continue;
       final start = match.start;
-      final end = i + 1 < matches.length ? matches[i + 1].start : line.length;
+      final next = i + 1 < matches.length ? matches[i + 1] : null;
+      final end = next?.start ?? line.length;
       final prefix = i == 0 ? line.substring(0, start).trim() : '';
-      var detail = line.substring(match.end, end).trim();
+      var detail = _dateSuffix(line.substring(match.end, end).trim(), match);
+      final after = next == null
+          ? ''
+          : _dateSuffix(
+              line
+                  .substring(
+                    next.end,
+                    i + 2 < matches.length ? matches[i + 2].start : line.length,
+                  )
+                  .trim(),
+              next,
+            );
+      final range =
+          next != null &&
+          (_rangeSymbol.hasMatch(detail) ||
+              (_rangeWord.hasMatch(detail) && after.startsWith('까지')));
+      if (range) {
+        // Consume both date tokens even for an invalid interval. Treating the
+        // second token as a separate appointment would silently change its date.
+        i++;
+        detail = after.replaceFirst(RegExp(r'^까지\s*'), '').trim();
+      }
+      if (values.contains(match) || (range && values.contains(next))) continue;
       // A relative date in a quantity statement (e.g. 오늘 기온은 1.5도)
       // should not independently produce an appointment with the label.
-      if (match[11] != null &&
-          i + 1 < matches.length &&
-          values.contains(matches[i + 1]) &&
+      if (!range &&
+          match[11] != null &&
+          next != null &&
+          values.contains(next) &&
           _numericValueLabel.firstMatch(detail)?.start == 0) {
         continue;
       }
-      if (match[5] != null || match[7] != null) {
-        detail = detail.replaceFirst(RegExp(r'^[.．]'), '').trimLeft();
-      }
       if (RegExp(r'^(동안|전[에 ]|후[에 ])').hasMatch(detail)) continue;
-      DateTime? date;
-      DateTime? endDate;
-      var weekly = false;
-      if (match[2] != null || match[5] != null || match[7] != null) {
-        final y = int.tryParse(match[1] ?? match[4] ?? '');
-        final m = int.parse((match[2] ?? match[5] ?? match[7])!);
-        final d = int.parse((match[3] ?? match[6] ?? match[8])!);
-        date = y == null ? _nextMonthDay(anchor, m, d) : _exactDate(y, m, d);
-      } else if (match[10] != null) {
-        final day = '월화수목금토일'.indexOf(match[10]!) + 1;
-        final qualifier = (match[9] ?? '').replaceAll(' ', '');
-        weekly = qualifier == '매주';
-        if (qualifier == '다음주' || qualifier == '이번주') {
-          date = anchor.add(
-            Duration(days: day - anchor.weekday + (qualifier == '다음주' ? 7 : 0)),
-          );
-        } else {
-          date = anchor.add(Duration(days: (day - anchor.weekday + 7) % 7));
-        }
-      } else if (match[11] != null) {
-        date = anchor.add(
-          Duration(days: {'오늘': 0, '내일': 1, '모레': 2}[match[11]]!),
-        );
-      } else if (match[12] != null) {
-        final day = int.parse(match[12]!);
-        date = _exactDate(anchor.year, anchor.month, day);
-        if (date != null && date.isBefore(anchor)) {
-          final next = DateTime(anchor.year, anchor.month + 1);
-          date = _exactDate(next.year, next.month, day);
-        }
-      }
+      final date = _resolveNoteDate(match, anchor);
       if (date == null) continue;
-      if (i + 1 < matches.length && detail.trim() == '부터') {
-        final next = matches[i + 1];
-        final after = line.substring(
-          next.end,
-          i + 2 < matches.length ? matches[i + 2].start : line.length,
-        );
-        if (next[12] != null && after.trimLeft().startsWith('까지')) {
-          endDate = _exactDate(date.year, date.month, int.parse(next[12]!));
-          if (endDate == null || endDate.isBefore(date)) continue;
-          detail = after.trimLeft().substring(2).trim();
-          i++;
-        }
+      final weekly = _isWeekly(match);
+      final endDate = range ? _resolveRangeEnd(next, date, anchor) : null;
+      if (range &&
+          (endDate == null ||
+              endDate.isBefore(date) ||
+              weekly ||
+              _isWeekly(next))) {
+        continue;
+      }
+      if (range) {
+        detail = detail.replaceFirst(RegExp(r'^[\s,/·:：\-]+'), '');
       }
       int? minute;
       final time = _timePattern.firstMatch(detail);

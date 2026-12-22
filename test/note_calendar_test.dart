@@ -523,6 +523,108 @@ void main() {
     },
   );
 
+  test('Memo date-range symbols inherit the start month and calendar year', () {
+    final anchor = DateTime(2026, 12, 22);
+    final expected = discoverNoteSchedules(
+      'p',
+      '2월 12일부터 15일까지 동계 훈련',
+      anchor,
+    ).single;
+    for (final mark in [
+      '~',
+      '～',
+      '∼',
+      '〜',
+      '-',
+      '‐',
+      '‑',
+      '‒',
+      '–',
+      '—',
+      '−',
+    ]) {
+      for (final text in [
+        '2월 12일 $mark 15일 : 동계 훈련',
+        '2월 12일${mark}2월 15일 동계 훈련',
+        '2월 12${mark}15일:동계 훈련',
+        '2/12${mark}2/15 동계 훈련',
+        '2.12. $mark 2.15. 동계 훈련',
+        '동계 훈련 2월 12일 $mark 15일',
+      ]) {
+        final entry = discoverNoteSchedules('p', text, anchor).single;
+        expect(entry.id, expected.id, reason: text);
+        expect(entry.title, '동계 훈련', reason: text);
+        expect(entry.date, '2027-02-12', reason: text);
+        expect(entry.endDate, '2027-02-15', reason: text);
+        expect(entry.minute, isNull, reason: text);
+        expect(entry.occursOn(DateTime(2027, 2, 11)), isFalse);
+        for (var day = 12; day <= 15; day++) {
+          expect(entry.occursOn(DateTime(2027, 2, day)), isTrue);
+        }
+        expect(entry.occursOn(DateTime(2027, 2, 16)), isFalse);
+      }
+    }
+    final entries = discoverNoteSchedules(
+      'p',
+      '1월 2일 : 10시 50분 체육관\n'
+          '1월 18일 : 16시 연습\n'
+          '1월 23일 : 10시 공원\n'
+          '2월 12일 ~ 15일 : 동계 훈련',
+      anchor,
+    );
+    expect(entries, hasLength(4));
+    expect(entries.map((e) => e.date), [
+      '2027-01-02',
+      '2027-01-18',
+      '2027-01-23',
+      '2027-02-12',
+    ]);
+    expect(entries.map((e) => e.minute), [650, 960, 600, null]);
+    expect(entries.last.id, expected.id);
+    expect(NoteSchedule.fromJson(entries.last.toJson()).endDate, '2027-02-15');
+  });
+
+  test(
+    'Ranges cross months and years without guessing ambiguous end dates',
+    () {
+      final anchor = DateTime(2026, 12, 22);
+      for (final (text, start, end) in [
+        ('2월 27일 ~ 3월 2일 여행', '2027-02-27', '2027-03-02'),
+        ('12월 30일 – 1월 2일 여행', '2026-12-30', '2027-01-02'),
+        ('2027-02-12 - 2027-02-15 훈련', '2027-02-12', '2027-02-15'),
+        ('12월 30일부터 1월 2일까지 여행', '2026-12-30', '2027-01-02'),
+        ('2월 12일에서 15일까지 훈련', '2027-02-12', '2027-02-15'),
+        ('내일~모레 여행', '2026-12-23', '2026-12-24'),
+        ('금요일~일요일 여행', '2026-12-25', '2026-12-27'),
+      ]) {
+        final entry = discoverNoteSchedules('p', text, anchor).single;
+        expect(entry.date, start, reason: text);
+        expect(entry.endDate, end, reason: text);
+        expect(entry.yearly, isFalse);
+        expect(entry.weekly, isFalse);
+      }
+      for (final text in [
+        '2월 15일 ~ 12일 훈련',
+        '2월 15일 ~ 2월 12일 훈련',
+        '2027년 2월 12일 ~ 2026년 2월 15일 훈련',
+        '2월 12일 ~ 30일 훈련',
+        '2월 31일 ~ 3월 2일 훈련',
+        '온도 2.12~2.15도',
+        '버전 1.21~2.12 업데이트',
+        '2.12 ~ 2.15 kg',
+      ]) {
+        expect(discoverNoteSchedules('p', text, anchor), isEmpty, reason: text);
+      }
+      final separate = discoverNoteSchedules(
+        'p',
+        '2월 12일 회의 / 2월 15일 산책',
+        anchor,
+      );
+      expect(separate.map((e) => e.endDate), [null, null]);
+      expect(separate.map((e) => e.date), ['2027-02-12', '2027-02-15']);
+    },
+  );
+
   test('Entries survive disk, backup collisions and sync deletion', () async {
     sqfliteFfiInit();
     final dir = await Directory.systemTemp.createTemp('writing-calendar-test-');

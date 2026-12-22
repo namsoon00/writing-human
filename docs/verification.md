@@ -3,7 +3,9 @@
 ## 2026-12-22 · 첫 작품과 첫 책 만들기
 
 - 김영랑 〈돌담에 속삭이는 햇발〉의 사용자가 고른 두 줄을 작품명·작가와 기존 수채화로 보여 준다. 현대 표기는 [충북교육청 필사 자료](https://www.cbe.go.kr/upload/dept-21/na/bbs_1934/2025/06/0E8B3C04-D5D8-AE2F-57FB-CA31E8A5B310.pdf#page=10)와 대조했다. 원전과 현대 표기를 구분하여 출처에 기록했다. 첫 책의 기본 이름과 리넨 표지를 확인하고 완료 시 실제 책·원문·첫 쪽을 함께 저장한다. 책 없이 바로 필사와 직접 원문 담기를 계속 제공한다.
-- 검사 및 실제 공개 결과는 완료 후 갱신한다.
+- Dart 포맷, Flutter 정적 분석 및 첫 책·첫 필사·원문 가져오기 관련 5개 검사 통과. 320px 위젯에서 첫 책 취소 및 저장 실패 후 같은 선택으로 재시도했고 실제 SQLite 파일 재실행으로 책·표지·원문 ID·본문·중간 커서를 확인했다. Flutter 전체 검사 829개 통과·7개 건너뜀. [공개 소스 `b9f4ce1f` 전체 CI 및 Pages 배포](https://github.com/namsoon00/writing-human/actions/runs/50935924862) 8개 작업 모두 성공.
+- 실제 공개 Chrome 새 모바일 크기 프로필 390×844·320×690에서 번들 `95f659d83bc10c88`을 확인했다. 첫 책 제목·푸른 표지·원문·필사 쪽을 저장하고 첫 줄을 쓴 다음 책장에서 책을 확인했으며, 다시 열어 같은 글에 복귀하고 저장된 표지·본문·쪽 ID를 대조했다. 320px 첫 자동 입력은 종이 밖 좌표를 눌러 재시도했으며 종이 영역 안을 누른 재검수에서 완료했다. 런타임 오류 0건. [첫 화면](../output/first-book-implementation-20261222/public-390/01-first.png) · [표지 고르기](../output/first-book-implementation-20261222/public-390/03-cover.png) · [첫 필사](../output/first-book-implementation-20261222/public-390/04-first-writing.png) · [책장](../output/first-book-implementation-20261222/public-390/05-bookshelf.png) · [390px 검증](../output/first-book-implementation-20261222/public-390/result.json) · [320px 검증](../output/first-book-implementation-20261222/public-320-retry/result.json).
+- 실제 설치형 앱 휴대폰은 연결되지 않아 화면과 입력을 실기기에서 검증하지 못했다. Flutter 위젯의 렌더링과 SQLite 확인, 공개 Chrome의 검증은 실기기 설치 결과와 구분한다.
 
 ## 2026-12-22 · 저장 형식 하위 호환성
 

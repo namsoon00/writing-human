@@ -142,8 +142,12 @@ class CafeDeskEdgePainter extends CustomPainter {
       canvas.drawPath(edge.path, line);
       canvas.drawPath(edge.path, cutOut);
       void mask(CafeItemEdge blocker) {
+        // In the pen picker the holder is an opaque foreground mask. Its
+        // representative face depth can be behind a protruding pen cap.
+        final holder =
+            identical(blocker, avatar) && blocker.action == CafeWorld.penTrayId;
         if (blocker.action != action &&
-            blocker.depth + .025 < edge.depth &&
+            (holder || blocker.depth + .025 < edge.depth) &&
             blocker.bounds.overlaps(bounds)) {
           canvas.drawPath(blocker.path, cutOut);
         }

@@ -275,6 +275,40 @@ void main() {
     });
   });
 
+  testWidgets('The pen holder hides outlines below its rim', (tester) async {
+    final pen = CafeItemEdge(
+      'desk.window.pen',
+      Path()..addRect(const Rect.fromLTWH(32, 12, 10, 34)),
+      const Offset(37, 17),
+      1,
+    );
+    final holder = CafeItemEdge(
+      CafeWorld.penTrayId,
+      Path()..addRect(const Rect.fromLTWH(23, 26, 30, 25)),
+      const Offset(38, 39),
+      1.05,
+    );
+    await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      CafeDeskEdgePainter(
+        [pen],
+        const AlwaysStoppedAnimation(1.0),
+        avatar: holder,
+      ).paint(Canvas(recorder), const Size(70, 55));
+      final picture = recorder.endRecording();
+      final rendered = await picture.toImage(70, 55);
+      try {
+        final bytes = (await rendered.toByteData())!;
+        int alpha(int x, int y) => bytes.getUint8(4 * (y * 70 + x) + 3);
+        expect(alpha(31, 17), greaterThan(20));
+        expect(alpha(31, 35), 0);
+      } finally {
+        picture.dispose();
+        rendered.dispose();
+      }
+    });
+  });
+
   testWidgets('Usable props have quiet edges and can be touched without dots', (
     tester,
   ) async {

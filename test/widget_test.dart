@@ -479,8 +479,13 @@ void main() {
     await tester.pumpAndSettle();
     final editor = find.byKey(const ValueKey('page-text'));
     final menu = find.byKey(const ValueKey('paper-selection-menu'));
-    Finder action(String label) =>
-        find.descendant(of: menu, matching: find.text(label));
+    Finder action(String label) => find.descendant(
+      of: menu,
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Text && (widget.semanticsLabel ?? widget.data) == label,
+      ),
+    );
     await tester.tap(editor);
     await tester.pumpAndSettle();
     final state = tester.state<EditableTextState>(find.byType(EditableText));
@@ -521,6 +526,20 @@ void main() {
       );
     }
     expect(tester.getRect(menu).bottom, lessThanOrEqualTo(350));
+    final menuRect = tester.getRect(menu);
+    expect(find.byKey(const ValueKey('page-number-swipe')), findsNothing);
+    expect(find.byTooltip('키보드 내리기'), findsOneWidget);
+    await tester.tap(find.byTooltip('편집 메뉴 더 보기'));
+    await tester.pumpAndSettle();
+    expect(action('붙여넣기'), findsOneWidget);
+    expect(action('복사'), findsNothing);
+    expect(tester.getRect(menu), menuRect);
+    expect(
+      controller.selection,
+      TextSelection(baseOffset: repeated, extentOffset: prose.length),
+    );
+    await tester.tap(find.byTooltip('편집 메뉴 접기'));
+    await tester.pumpAndSettle();
     await tester.tap(action('복사'));
     await tester.pumpAndSettle();
     expect(clipboard, '아침이다');
@@ -544,6 +563,10 @@ void main() {
     expect(action('밑칠하기'), findsOneWidget);
     expect(controller.text, prose);
     expect(controller.selection, selection);
+    state.hideToolbar();
+    await tester.pumpAndSettle();
+    expect(menu, findsNothing);
+    expect(find.byKey(const ValueKey('page-number-swipe')), findsOneWidget);
   });
 
   testWidgets(

@@ -31,6 +31,8 @@ import 'first_book_page.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
 import 'paper_tool.dart';
+import 'paper_selection_menu.dart';
+import 'paper_keyboard.dart';
 import 'read_aloud_screen.dart';
 import 'tools_screen.dart';
 import 'writing_chrome.dart';
@@ -85,6 +87,7 @@ class Workspace extends StatefulWidget {
 class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   LibraryController get c => widget.controller;
   final editorFocus = FocusNode();
+  final _selectionDock = PaperSelectionDock();
   Size? _unobscuredViewport;
   final _pageTurn = PageTurnController();
   final _cafePageTurn = PageTurnController();
@@ -568,6 +571,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     widget.sync?.removeListener(_changed);
     _cafeNotebookUpdates.dispose();
     _dailyChoice.dispose();
+    _selectionDock.dispose();
     editorFocus.dispose();
     _closePageSound();
     super.dispose();
@@ -578,7 +582,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   }
 
   void _blur() {
-    editorFocus.unfocus();
+    if (_editorComposing || c.composing) return;
+    dismissPaperKeyboard(focusNode: editorFocus);
     c.setEditorState(focused: false, isComposing: _editorComposing);
   }
 
@@ -4064,6 +4069,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 .firstOrNull,
             keyboardOverlap: focus ? 0 : keyboardOverlap,
             keyboardActive: focus ? typing : resizedForKeyboard,
+            selectionDock: _selectionDock,
             savedThought: savedThought,
             startAtTopRequest: _firstPageView?.pageId == currentPage.id
                 ? _firstPageView?.request
@@ -4283,56 +4289,82 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 ),
               Transform.translate(
                 offset: Offset(0, preview || focus ? 0 : -keyboardOverlap),
-                child: focus
-                    ? CafeFocusFooter(
-                        status: status,
-                        pageLabel: '${index + 1}',
-                        typing: typing,
-                        showPageTurns: cafeBack != null || cafePreview,
-                        nextAddsPage: index + 1 >= count,
-                        onPrevious: onCafePrevious,
-                        onNext: onCafeNext,
-                        onFindOriginal: navigationEnabled
-                            ? () => _findDeskOriginal(context)
-                            : null,
-                        onTools: navigationEnabled
-                            ? () => _menu(fromCafe: cafeBack != null)
-                            : null,
-                        onPages: navigationEnabled ? _pages : null,
-                        onDismissKeyboard: _editorComposing || c.composing
-                            ? null
-                            : _dismissWritingKeyboard,
-                      )
-                    : WritingFooter(
-                        ornament: style.bookDetails.ornament,
-                        onMenu: _menu,
-                        paperTool: tool,
-                        onResumeWriting: () =>
-                            setState(() => _paperTool = PaperTool.writing),
-                        showKeyboardDismiss: showKeyboardDismiss,
-                        onKeyboardDismiss: _editorComposing || c.composing
-                            ? null
-                            : _dismissWritingKeyboard,
-                        onSource: navigationEnabled
-                            ? () => _showOriginals()
-                            : null,
-                        failed: c.saveError != null,
-                        pageLabel: '${index + 1}',
-                        pageCount: count,
-                        onPages: navigationEnabled ? _pages : null,
-                        onPrevious:
-                            navigationEnabled && (book != null || index > 0)
-                            ? () => _stepPage(-1)
-                            : null,
-                        onNext: navigationEnabled && canAddPages
-                            ? () => _stepPage(1)
-                            : null,
-                        onTurnStart: _pageTurn.start,
-                        onTurnUpdate: _pageTurn.update,
-                        onTurnEnd: _pageTurn.end,
-                        onTurnCancel: _pageTurn.cancel,
-                        status: status,
+                child: ValueListenableBuilder<PaperSelectionActions?>(
+                  valueListenable: _selectionDock,
+                  builder: (context, selection, footer) {
+                    if (selection == null ||
+                        preview ||
+                        !editorFocus.hasFocus ||
+                        !(focus ? typing : showKeyboardDismiss)) {
+                      return footer!;
+                    }
+                    return SizedBox(
+                      height: focus
+                          ? kMinInteractiveDimension
+                          : WritingFooter.heightFor(context),
+                      child: Center(
+                        child: PaperSelectionActionRow(
+                          key: const ValueKey('paper-selection-menu'),
+                          actions: selection,
+                          docked: true,
+                          onKeyboardDismiss: _editorComposing || c.composing
+                              ? null
+                              : _dismissWritingKeyboard,
+                        ),
                       ),
+                    );
+                  },
+                  child: focus
+                      ? CafeFocusFooter(
+                          status: status,
+                          pageLabel: '${index + 1}',
+                          typing: typing,
+                          showPageTurns: cafeBack != null || cafePreview,
+                          nextAddsPage: index + 1 >= count,
+                          onPrevious: onCafePrevious,
+                          onNext: onCafeNext,
+                          onFindOriginal: navigationEnabled
+                              ? () => _findDeskOriginal(context)
+                              : null,
+                          onTools: navigationEnabled
+                              ? () => _menu(fromCafe: cafeBack != null)
+                              : null,
+                          onPages: navigationEnabled ? _pages : null,
+                          onDismissKeyboard: _editorComposing || c.composing
+                              ? null
+                              : _dismissWritingKeyboard,
+                        )
+                      : WritingFooter(
+                          ornament: style.bookDetails.ornament,
+                          onMenu: _menu,
+                          paperTool: tool,
+                          onResumeWriting: () =>
+                              setState(() => _paperTool = PaperTool.writing),
+                          showKeyboardDismiss: showKeyboardDismiss,
+                          onKeyboardDismiss: _editorComposing || c.composing
+                              ? null
+                              : _dismissWritingKeyboard,
+                          onSource: navigationEnabled
+                              ? () => _showOriginals()
+                              : null,
+                          failed: c.saveError != null,
+                          pageLabel: '${index + 1}',
+                          pageCount: count,
+                          onPages: navigationEnabled ? _pages : null,
+                          onPrevious:
+                              navigationEnabled && (book != null || index > 0)
+                              ? () => _stepPage(-1)
+                              : null,
+                          onNext: navigationEnabled && canAddPages
+                              ? () => _stepPage(1)
+                              : null,
+                          onTurnStart: _pageTurn.start,
+                          onTurnUpdate: _pageTurn.update,
+                          onTurnEnd: _pageTurn.end,
+                          onTurnCancel: _pageTurn.cancel,
+                          status: status,
+                        ),
+                ),
               ),
             ],
           ),

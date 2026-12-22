@@ -32,6 +32,7 @@ import 'paper.dart';
 import 'source_browser.dart';
 import 'paper_panel.dart';
 import 'paper_search_field.dart';
+import 'paper_keyboard.dart';
 import 'search_completions.dart';
 import 'shelf_drag.dart';
 import 'shelf_move.dart';
@@ -297,6 +298,7 @@ Future<SourceSearchChoice?> showSourceSearch(
   List<SourceRecommendation> recommendations = const [],
   String? catalogSelectionLabel,
 }) async {
+  if (!dismissPaperKeyboard()) return null;
   Widget screen(BuildContext context) {
     final search = _SourceSearch(
       style: style,
@@ -333,6 +335,7 @@ Future<SourceSearchChoice?> openShelfSourceBook(
   LibraryController owner, {
   required CatalogTranscription onCollect,
 }) async {
+  if (!dismissPaperKeyboard()) return null;
   final shelf = (owner: owner, book: book);
   final editions = shelfSourceEditions(book.key);
   final route = paperPanelRoute<SourceSearchChoice>((readerContext) {
@@ -611,7 +614,7 @@ class _SourceSearchState extends State<_SourceSearch>
         (value.isComposingRangeValid && !value.composing.isCollapsed)) {
       return;
     }
-    _focus.unfocus();
+    if (!_dismissWebKeyboard()) return;
     setState(() {
       _searched = query;
       _linkError = null;
@@ -708,7 +711,7 @@ class _SourceSearchState extends State<_SourceSearch>
   }
 
   void _showNovel(_CatalogNovel novel) {
-    _catalogFocus.unfocus();
+    if (!_dismissCatalogKeyboard()) return;
     setState(() {
       _novel = novel;
       _passages = novel.externalEditions == null ? novel.load() : null;
@@ -1084,14 +1087,14 @@ class _SourceSearchState extends State<_SourceSearch>
     if (novel.fullWork case final fullWork?
         when widget.readOnlyShelf ||
             (hasDemianTranslation && !widget.isWorksShelf)) {
-      _catalogFocus.unfocus();
+      if (!_dismissCatalogKeyboard()) return;
       if (widget.initialWorldWork != null) {
         _initialReader = _fullReader(novel, fullWork);
       } else {
         unawaited(_openFullWork(novel, fullWork));
       }
     } else if (widget.isWorksShelf) {
-      _catalogFocus.unfocus();
+      if (!_dismissCatalogKeyboard()) return;
       unawaited(_openShelfDetails(world: work));
     } else {
       _showNovel(novel);
@@ -1167,14 +1170,14 @@ class _SourceSearchState extends State<_SourceSearch>
         },
       );
       if (novel.fullWork case final fullWork? when widget.readOnlyShelf) {
-        _catalogFocus.unfocus();
+        if (!_dismissCatalogKeyboard()) return;
         if (widget.initialWork != null) {
           _initialReader = _fullReader(novel, fullWork);
         } else {
           unawaited(_openFullWork(novel, fullWork));
         }
       } else if (widget.isWorksShelf) {
-        _catalogFocus.unfocus();
+        if (!_dismissCatalogKeyboard()) return;
         unawaited(_openShelfDetails(korean: work));
       } else {
         _showNovel(novel);
@@ -1195,7 +1198,7 @@ class _SourceSearchState extends State<_SourceSearch>
       _showHit(_SourceHit(_Collection.works, work.title, work.pageId));
       return;
     }
-    _catalogFocus.unfocus();
+    if (!_dismissCatalogKeyboard()) return;
     setState(() {
       _importing = true;
       _catalogRetry = null;
@@ -1233,7 +1236,7 @@ class _SourceSearchState extends State<_SourceSearch>
   }
 
   void _showHit(_SourceHit hit) {
-    _catalogFocus.unfocus();
+    if (!_dismissCatalogKeyboard()) return;
     final work = hit.work;
     setState(() {
       _selected = hit;
@@ -1565,6 +1568,12 @@ class _SourceSearchState extends State<_SourceSearch>
 
   static const _shelfTitle = '카페 서가';
 
+  bool _dismissCatalogKeyboard() =>
+      dismissPaperKeyboard(focusNode: _catalogFocus, controller: _catalogQuery);
+
+  bool _dismissWebKeyboard() =>
+      dismissPaperKeyboard(focusNode: _focus, controller: _query);
+
   Widget _catalogSearch() => PaperSearchField(
     fieldKey: const ValueKey('source-catalog-query'),
     enabled: !_importing,
@@ -1572,7 +1581,8 @@ class _SourceSearchState extends State<_SourceSearch>
     focusNode: _catalogFocus,
     hint: '작품 제목이나 작가',
     maxLength: 160,
-    onSubmitted: (_) => _catalogFocus.unfocus(),
+    dismissOnOutside: true,
+    onSubmitted: (_) => _dismissCatalogKeyboard(),
   );
 
   Future<void> _toggleShelf(
@@ -1784,7 +1794,7 @@ class _SourceSearchState extends State<_SourceSearch>
                           onSelected: _importing
                               ? null
                               : (_) {
-                                  _catalogFocus.unfocus();
+                                  if (!_dismissCatalogKeyboard()) return;
                                   clearShelfDrag();
                                   _resetCatalogScroll();
                                   widget.worksPosition?._genre = filter;
@@ -2031,13 +2041,19 @@ class _SourceSearchState extends State<_SourceSearch>
           ),
       ],
     );
-    return widget.isWorksShelf
-        ? Stack(
-            key: shelfDragStage,
-            fit: StackFit.expand,
-            children: [scrollView, ...shelfDragLayers],
-          )
-        : scrollView;
+    return NotificationListener<ScrollStartNotification>(
+      onNotification: (notification) {
+        if (notification.dragDetails != null) _dismissCatalogKeyboard();
+        return false;
+      },
+      child: widget.isWorksShelf
+          ? Stack(
+              key: shelfDragStage,
+              fit: StackFit.expand,
+              children: [scrollView, ...shelfDragLayers],
+            )
+          : scrollView,
+    );
   }
 
   CatalogOrderEntry _orderEntry(Object entry) => switch (entry) {
@@ -2057,7 +2073,7 @@ class _SourceSearchState extends State<_SourceSearch>
   Future<void> _organizeWorks() async {
     final controller = widget.shelfLibrary;
     if (controller == null || _importing || controller.saving) return;
-    _catalogFocus.unfocus();
+    if (!_dismissCatalogKeyboard()) return;
     clearShelfDrag();
     final entries = _bookshelfOrder([
       ...koreanCatalogWorks,
@@ -2404,8 +2420,10 @@ class _SourceSearchState extends State<_SourceSearch>
                             onSelected: _importing
                                 ? null
                                 : (_) {
-                                    _focus.unfocus();
-                                    _catalogFocus.unfocus();
+                                    if (!_dismissWebKeyboard() ||
+                                        !_dismissCatalogKeyboard()) {
+                                      return;
+                                    }
                                     setState(() => _webSearch = web);
                                     _queueCompletions();
                                   },
@@ -2427,6 +2445,7 @@ class _SourceSearchState extends State<_SourceSearch>
                             hint: _mode.hint,
                             label: '검색어',
                             showIcon: false,
+                            dismissOnOutside: true,
                             onSubmitted: (_) => _search(),
                           ),
                         ),

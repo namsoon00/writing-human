@@ -17,7 +17,7 @@ import 'package:writing_human/ui/catalog_bookshelf.dart';
 import 'package:writing_human/ui/paper.dart' show BookCover;
 
 import 'source_intake_test.dart' show preparePhotoStorage;
-import 'widget_test.dart' show MemoryStore;
+import 'widget_test.dart' show MemoryStore, blankBookLibrary;
 
 void main() {
   final collection = find.byKey(const ValueKey('open-bookshelf'));
@@ -855,6 +855,70 @@ void main() {
     expect(store.data.activePageId, 'p');
     expect(store.writes, writes + 1);
   });
+
+  testWidgets(
+    'Works search releases the keyboard outside input and returns without refocusing',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpWidget(
+        WritingHumanApp(store: MemoryStore()..data = blankBookLibrary),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(editor);
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isTrue);
+      await shelf(tester);
+      await tester.tap(openWorks);
+      await tester.pumpAndSettle();
+      final query = find.byKey(const ValueKey('source-catalog-query'));
+      final input = tester.widget<TextField>(query);
+      expect(input.focusNode!.hasFocus, isFalse);
+      expect(tester.testTextInput.isVisible, isFalse);
+      await tester.enterText(query, '감자');
+      await tester.pumpAndSettle();
+      expect(input.focusNode!.hasFocus, isTrue);
+      const composing = TextEditingValue(
+        text: '감ㅈ',
+        selection: TextSelection.collapsed(offset: 2),
+        composing: TextRange(start: 1, end: 2),
+      );
+      tester.testTextInput.updateEditingValue(composing);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('작품').first);
+      await tester.pumpAndSettle();
+      expect(input.focusNode!.hasFocus, isTrue);
+      expect(input.controller!.value, composing);
+      await tester.enterText(query, '감자');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('작품').first);
+      await tester.pumpAndSettle();
+      expect(input.focusNode!.hasFocus, isFalse);
+      expect(tester.testTextInput.isVisible, isFalse);
+      expect(input.controller!.text, '감자');
+      await tester.enterText(query, '감자');
+      await tester.pumpAndSettle();
+      final work = find
+          .byKey(const ValueKey('wikisource-work-1884'))
+          .hitTestable();
+      expect(work, findsOneWidget);
+      await tester.tap(work);
+      await tester.pumpAndSettle();
+      expect(query, findsNothing);
+      expect(tester.testTextInput.isVisible, isFalse);
+      await tester.tap(find.byTooltip('작품'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(query).focusNode!.hasFocus, isFalse);
+      expect(tester.testTextInput.isVisible, isFalse);
+      expect(tester.widget<TextField>(query).controller!.text, '감자');
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    }),
+  );
 
   testWidgets('Demian opens external edition links from its title and author', (
     tester,

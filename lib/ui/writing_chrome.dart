@@ -175,6 +175,11 @@ class WritingFooter extends StatelessWidget {
     child: LayoutBuilder(builder: _buildFooter),
   );
 
+  static double heightFor(BuildContext context) =>
+      68 +
+      (MediaQuery.textScalerOf(context).scale(_menuFontSize) - _menuFontSize) *
+          2;
+
   Widget _buildFooter(BuildContext context, BoxConstraints constraints) {
     final rightInset = showKeyboardDismiss
         ? _keyboardToolsWidth + kMinInteractiveDimension
@@ -187,11 +192,7 @@ class WritingFooter extends StatelessWidget {
           )
         : _pageSideInset;
     return SizedBox(
-      height:
-          68 +
-          (MediaQuery.textScalerOf(context).scale(_menuFontSize) -
-                  _menuFontSize) *
-              2,
+      height: heightFor(context),
       child: Stack(
         alignment: Alignment.center,
         children: [

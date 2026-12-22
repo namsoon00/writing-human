@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'paper.dart';
 import 'paper_layout.dart';
+import 'paper_keyboard.dart';
 
 class PaperSearchField extends StatelessWidget {
   const PaperSearchField({
@@ -15,6 +16,7 @@ class PaperSearchField extends StatelessWidget {
     required this.hint,
     this.label,
     this.autofocus = false,
+    this.dismissOnOutside = false,
     this.enabled = true,
     this.maxLength,
     this.showIcon = true,
@@ -28,7 +30,7 @@ class PaperSearchField extends StatelessWidget {
   final FocusNode focusNode;
   final String hint;
   final String? label;
-  final bool autofocus, enabled, showIcon;
+  final bool autofocus, enabled, showIcon, dismissOnOutside;
   final int? maxLength;
   final ValueChanged<String>? onChanged, onSubmitted;
   final VoidCallback? onClear;
@@ -41,7 +43,9 @@ class PaperSearchField extends StatelessWidget {
     }
     final editor = focusNode.context
         ?.findAncestorStateOfType<EditableTextState>();
-    if (editor == null) return;
+    if (editor == null || ModalRoute.isCurrentOf(editor.context) == false) {
+      return;
+    }
     editor.hideToolbar();
     editor.renderEditable.selectPositionAt(
       from: details.globalPosition,
@@ -65,6 +69,13 @@ class PaperSearchField extends StatelessWidget {
       textInputAction: TextInputAction.search,
       onChanged: onChanged,
       onSubmitted: onSubmitted,
+      onTapOutside: dismissOnOutside ? (_) {} : null,
+      onTapUpOutside: dismissOnOutside
+          ? (_) => dismissPaperKeyboard(
+              focusNode: focusNode,
+              controller: controller,
+            )
+          : null,
       decoration: InputDecoration(
         hintText: hint,
         labelText: label,

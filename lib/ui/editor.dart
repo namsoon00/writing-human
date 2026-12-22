@@ -20,6 +20,7 @@ import 'paper_highlighter.dart';
 import 'paper_tool.dart';
 import 'paper_text_zoom.dart';
 import 'paper_selection_menu.dart';
+import 'paper_keyboard.dart';
 import 'writing_pen.dart';
 import 'handwriting_strokes.dart';
 import 'writing_sound.dart';
@@ -51,6 +52,7 @@ class PageEditor extends StatefulWidget {
     this.paperTool = PaperTool.writing,
     this.keyboardOverlap = 0,
     this.keyboardActive = false,
+    this.selectionDock,
     this.cafeFocus = false,
     this.cafeCloseUp = false,
     this.deskPen = CafeDeskPen.fountain,
@@ -79,6 +81,7 @@ class PageEditor extends StatefulWidget {
   final RegisteredOriginal? guidedOriginal;
   final double keyboardOverlap;
   final bool keyboardActive;
+  final PaperSelectionDock? selectionDock;
   final ({int offset, int request})? reveal;
   final int? startAtTopRequest;
   final String? savedThought;
@@ -675,12 +678,14 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
       editActions: editActions,
       writingActions: writingActions,
       otherActions: otherActions,
+      dock: widget.selectionDock,
+      keyboardActive: widget.keyboardActive,
     );
   }
 
   void _dismissKeyboard() {
     if (_composing) return;
-    focus.unfocus();
+    dismissPaperKeyboard(focusNode: focus, controller: text);
   }
 
   void _startWritingOnBlankPaper() {
@@ -1040,7 +1045,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                       selectionColor: const Color(
                         0xffaa833c,
                       ).withValues(alpha: .25),
-                      selectionHandleColor: penColors[style.penIndex],
+                      selectionHandleColor: brandInk,
                     ),
                     child: InkReveal(
                       controller: text,

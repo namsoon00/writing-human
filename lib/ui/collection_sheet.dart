@@ -8,6 +8,7 @@ import 'paper.dart';
 import 'paper_panel.dart';
 import 'paper_word_text.dart';
 import 'paper_search_field.dart';
+import 'paper_keyboard.dart';
 import 'search_completions.dart';
 import 'book_details.dart';
 import 'book_appearance.dart';
@@ -715,8 +716,12 @@ class _CollectionSheetState extends State<CollectionSheet> {
                 controller: searchField,
                 focusNode: searchFocus,
                 autofocus: true,
+                dismissOnOutside: true,
                 hint: '문장, 책, 날짜 찾기',
-                onSubmitted: (_) => searchFocus.unfocus(),
+                onSubmitted: (_) => dismissPaperKeyboard(
+                  focusNode: searchFocus,
+                  controller: searchField,
+                ),
                 onChanged: (value) => setState(() => query = value),
               ),
             ),
@@ -907,7 +912,12 @@ class _CollectionSheetState extends State<CollectionSheet> {
                               if (ModalRoute.isCurrentOf(context) != true) {
                                 return;
                               }
-                              FocusScope.of(context).unfocus();
+                              if (!dismissPaperKeyboard(
+                                focusNode: searchFocus,
+                                controller: searchField,
+                              )) {
+                                return;
+                              }
                               openWorks(context);
                             },
                             child: Semantics(

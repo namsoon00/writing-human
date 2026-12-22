@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'paper_palette.dart';
@@ -7,26 +8,63 @@ import 'paper_palette.dart';
 const _slip = Color(0xfffff5df);
 const _edge = Color(0xffcbb088);
 
-class PaperSelectionMenu extends StatefulWidget {
-  const PaperSelectionMenu({
-    super.key,
-    required this.anchors,
-    required this.editActions,
-    required this.writingActions,
-    required this.otherActions,
-    this.onTapOutside,
-  });
-
-  final TextSelectionToolbarAnchors anchors;
-  final TapRegionCallback? onTapOutside;
-  final List<ContextMenuButtonItem> editActions, writingActions, otherActions;
-
-  @override
-  State<PaperSelectionMenu> createState() => _PaperSelectionMenuState();
+class PaperSelectionActions {
+  const PaperSelectionActions(this.edit, this.writing, this.other);
+  final List<ContextMenuButtonItem> edit, writing, other;
 }
 
-class _PaperSelectionMenuState extends State<PaperSelectionMenu> {
+/// The editable owns the selection toolbar's lifetime. Its footer can display
+/// the very same actions without creating another selection or modifying IME.
+class PaperSelectionDock extends ValueNotifier<PaperSelectionActions?> {
+  PaperSelectionDock() : super(null);
+  Object? _owner;
+  bool _disposed = false;
+
+  void show(Object owner, PaperSelectionActions actions) {
+    if (_disposed) return;
+    _owner = owner;
+    value = actions;
+  }
+
+  void hide(Object owner) {
+    if (_disposed || !identical(owner, _owner)) return;
+    _owner = null;
+    value = null;
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}
+
+/// Both the floating slip and keyboard accessory use a single horizontal row.
+/// Extra actions replace the primary row instead of opening a second line.
+class PaperSelectionActionRow extends StatefulWidget {
+  const PaperSelectionActionRow({
+    super.key,
+    required this.actions,
+    this.docked = false,
+    this.onKeyboardDismiss,
+  });
+  final PaperSelectionActions actions;
+  final bool docked;
+  final VoidCallback? onKeyboardDismiss;
+
+  @override
+  State<PaperSelectionActionRow> createState() =>
+      _PaperSelectionActionRowState();
+}
+
+class _PaperSelectionActionRowState extends State<PaperSelectionActionRow> {
   bool expanded = false;
+
+  @override
+  void didUpdateWidget(PaperSelectionActionRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.actions.other.isEmpty) expanded = false;
+  }
 
   Widget _action(ContextMenuButtonItem item) {
     final label =
@@ -38,6 +76,7 @@ class _PaperSelectionMenuState extends State<PaperSelectionMenu> {
           ContextMenuButtonType.selectAll => '전체 선택',
           _ => throw StateError('Missing selection action label'),
         };
+    final compact = widget.docked && label == '밑칠하기';
     return TextButton(
       onPressed: item.onPressed,
       style: TextButton.styleFrom(
@@ -52,14 +91,144 @@ class _PaperSelectionMenuState extends State<PaperSelectionMenu> {
           fontFamilyFallback: appFontFallback,
         ),
       ),
-      child: Text(label),
+      child: Text(
+        compact ? '밑칠' : label,
+        semanticsLabel: compact ? label : null,
+        softWrap: false,
+      ),
     );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final actions = widget.actions;
+    return TextFieldTapRegion(
+      child: Row(
+        mainAxisSize: widget.docked ? MainAxisSize.max : MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              key: ValueKey(expanded),
+              scrollDirection: Axis.horizontal,
+              primary: false,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: expanded
+                    ? actions.other.map(_action).toList()
+                    : [
+                        ...actions.edit.map(_action),
+                        if (actions.edit.isNotEmpty &&
+                            actions.writing.isNotEmpty &&
+                            !widget.docked)
+                          const SizedBox(
+                            height: 21,
+                            width: 1,
+                            child: ColoredBox(color: _edge),
+                          ),
+                        ...actions.writing.map(_action),
+                      ],
+              ),
+            ),
+          ),
+          if (actions.other.isNotEmpty)
+            IconButton(
+              tooltip: expanded ? '편집 메뉴 접기' : '편집 메뉴 더 보기',
+              onPressed: () => setState(() => expanded = !expanded),
+              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+              visualDensity: VisualDensity.standard,
+              color: brandInk,
+              icon: Icon(
+                expanded ? CupertinoIcons.chevron_left : Icons.more_horiz,
+                size: 19,
+              ),
+            ),
+          if (widget.docked)
+            Semantics(
+              identifier: 'writing-keyboard-dismiss',
+              container: true,
+              child: IconButton(
+                tooltip: '키보드 내리기',
+                onPressed: widget.onKeyboardDismiss,
+                constraints: const BoxConstraints.tightFor(
+                  width: 48,
+                  height: 48,
+                ),
+                icon: const Icon(
+                  CupertinoIcons.keyboard_chevron_compact_down,
+                  size: 22,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class PaperSelectionMenu extends StatefulWidget {
+  const PaperSelectionMenu({
+    super.key,
+    required this.anchors,
+    required this.editActions,
+    required this.writingActions,
+    required this.otherActions,
+    this.onTapOutside,
+    this.dock,
+    this.keyboardActive = false,
+  });
+
+  final TextSelectionToolbarAnchors anchors;
+  final TapRegionCallback? onTapOutside;
+  final List<ContextMenuButtonItem> editActions, writingActions, otherActions;
+  final PaperSelectionDock? dock;
+  final bool keyboardActive;
+
+  @override
+  State<PaperSelectionMenu> createState() => _PaperSelectionMenuState();
+}
+
+class _PaperSelectionMenuState extends State<PaperSelectionMenu> {
+  PaperSelectionMenu? _lastWidget;
+  PaperSelectionDock? _publishedDock;
+  bool _lastDocked = false;
+  int _publication = 0;
+
+  void _publish(PaperSelectionActions actions, bool docked) {
+    if (identical(_lastWidget, widget) && _lastDocked == docked) return;
+    _lastWidget = widget;
+    _lastDocked = docked;
+    final nextDock = docked ? widget.dock : null;
+    final version = ++_publication;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || version != _publication) return;
+      if (!identical(_publishedDock, nextDock)) _publishedDock?.hide(this);
+      _publishedDock = nextDock;
+      nextDock?.show(this, actions);
+    });
+  }
+
+  @override
+  void dispose() {
+    _publication++;
+    final dock = _publishedDock;
+    WidgetsBinding.instance.addPostFrameCallback((_) => dock?.hide(this));
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final view = MediaQuery.viewPaddingOf(context);
     final inset = MediaQuery.viewInsetsOf(context);
+    final actions = PaperSelectionActions(
+      widget.editActions,
+      widget.writingActions,
+      widget.otherActions,
+    );
+    final docked =
+        widget.dock != null && (inset.bottom > 0 || widget.keyboardActive);
+    _publish(actions, docked);
+    if (docked) return const SizedBox.shrink();
     final padding = EdgeInsets.fromLTRB(
       view.left + 8,
       view.top + 8,
@@ -94,63 +263,18 @@ class _PaperSelectionMenuState extends State<PaperSelectionMenu> {
             id: _SlipPart.menu,
             child: TapRegion(
               onTapOutside: widget.onTapOutside,
-              child: TextFieldTapRegion(
-                child: Material(
-                  key: const ValueKey('paper-selection-menu'),
-                  color: _slip,
-                  elevation: 3,
-                  shadowColor: const Color(0x48493117),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(7),
-                    side: const BorderSide(color: _edge),
-                  ),
-                  child: SingleChildScrollView(
-                    primary: false,
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            ...widget.editActions.map(_action),
-                            if (widget.editActions.isNotEmpty &&
-                                widget.writingActions.isNotEmpty)
-                              const SizedBox(
-                                height: 21,
-                                width: 1,
-                                child: ColoredBox(color: _edge),
-                              ),
-                            ...widget.writingActions.map(_action),
-                            if (widget.otherActions.isNotEmpty)
-                              IconButton(
-                                tooltip: expanded ? '편집 메뉴 접기' : '편집 메뉴 더 보기',
-                                onPressed: () =>
-                                    setState(() => expanded = !expanded),
-                                constraints: const BoxConstraints.tightFor(
-                                  width: kMinInteractiveDimension,
-                                  height: kMinInteractiveDimension,
-                                ),
-                                visualDensity: VisualDensity.standard,
-                                color: brandInk,
-                                icon: Icon(
-                                  expanded
-                                      ? Icons.expand_less
-                                      : Icons.more_horiz,
-                                  size: 19,
-                                ),
-                              ),
-                          ],
-                        ),
-                        if (expanded && widget.otherActions.isNotEmpty)
-                          Wrap(
-                            alignment: WrapAlignment.center,
-                            children: widget.otherActions.map(_action).toList(),
-                          ),
-                      ],
-                    ),
-                  ),
+              child: Material(
+                key: const ValueKey('paper-selection-menu'),
+                color: _slip,
+                elevation: 3,
+                shadowColor: const Color(0x48493117),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(7),
+                  side: const BorderSide(color: _edge),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: PaperSelectionActionRow(actions: actions),
                 ),
               ),
             ),

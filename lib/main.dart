@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -64,6 +65,12 @@ class _WritingHumanAppState extends State<WritingHumanApp> {
         fontFamily: appFontFamily,
         fontFamilyFallback: appFontFallback,
         useMaterial3: true,
+        cupertinoOverrideTheme: const NoDefaultCupertinoThemeData(
+          selectionHandleColor: brandInk,
+        ),
+        textSelectionTheme: const TextSelectionThemeData(
+          selectionHandleColor: brandInk,
+        ),
         colorScheme: ColorScheme.fromSeed(
           seedColor: brandInk,
           surface: paper,

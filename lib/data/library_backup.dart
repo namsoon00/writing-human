@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../cafe/cafe_checkpoint.dart';
 import '../cafe/cafe_space.dart';
 import '../source/catalog_bookmark.dart';
+import 'backup_format.dart';
 import 'model.dart';
 import 'original_removals.dart';
 import 'original_photo_store.dart';
@@ -37,7 +38,7 @@ class LibraryBackup {
   bool get hasAppState => bookmarks != null || cafeSpace != null;
 
   Set<String> get omittedPhotoIds =>
-      photoIds(library).difference(photos.keys.toSet());
+      photoIds(library, cafeSpace: cafeSpace).difference(photos.keys.toSet());
 
   Future<Set<String>> unavailablePhotoIds() async {
     final missing = <String>{};
@@ -50,7 +51,8 @@ class LibraryBackup {
     return missing;
   }
 
-  static Set<String> photoIds(Library library) => {
+  static Set<String> photoIds(Library library, {CafeSpace? cafeSpace}) => {
+    ?cafeSpace?.home.lineBookmark?.original.photoId,
     for (final book in library.books)
       for (final original in book.originals) ?original.photoId,
     for (final record in library.records)
@@ -68,9 +70,10 @@ class LibraryBackup {
     CatalogBookmarkStore? bookmarkStore,
     CafeSpaceStore? cafeStore,
   }) async {
+    final room = await cafeStore?.load();
     final photos = <String, String>{};
     var encodedBytes = 0;
-    for (final id in photoIds(library)) {
+    for (final id in photoIds(library, cafeSpace: room)) {
       final bytes = await const OriginalPhotoStore().load(id);
       if (bytes == null ||
           bytes.isEmpty ||
@@ -92,7 +95,7 @@ class LibraryBackup {
       createdAt,
       photos: photos,
       bookmarks: await bookmarkStore?.snapshot(),
-      cafeSpace: await cafeStore?.load(),
+      cafeSpace: room,
       cafeCheckpoint: cafeStore is CafeCheckpointStore
           ? await (cafeStore as CafeCheckpointStore).loadCheckpoint()
           : null,
@@ -161,8 +164,8 @@ class LibraryBackup {
   }
 
   String encode() => jsonEncode({
-    'format': 'writing-human-backup',
-    'version': 2,
+    'format': backupFormatName,
+    'version': currentBackupFormatVersion,
     'createdAt': createdAt.toUtc().toIso8601String(),
     'library': library.toJson()
       ..remove('sync')
@@ -176,17 +179,15 @@ class LibraryBackup {
 
   factory LibraryBackup.decode(String raw) {
     try {
-      final json = jsonDecode(raw) as Json;
-      if (json['format'] != 'writing-human-backup' ||
-          ![1, 2].contains(json['version'])) {
-        throw const FormatException();
-      }
+      final json = migrateBackupEnvelope(jsonDecode(raw));
       final payload = Map<String, dynamic>.of(json['library'] as Json)
         ..remove('sync')
         ..remove('lastBackupAt');
       final library = Library.decode(jsonEncode(payload));
+      final cafe = json['cafeSpace'];
+      final room = cafe == null ? null : CafeSpace.decode(jsonEncode(cafe));
       final photos = Map<String, String>.from(json['photos'] as Map? ?? {});
-      final references = photoIds(library);
+      final references = photoIds(library, cafeSpace: room);
       for (final entry in photos.entries) {
         if (!references.contains(entry.key)) throw const FormatException();
         final bytes = base64Decode(entry.value);
@@ -197,9 +198,8 @@ class LibraryBackup {
         }
       }
       final bookmarks = json['bookmarks'];
-      final cafe = json['cafeSpace'];
       final checkpoint = json['cafeCheckpoint'];
-      if (checkpoint != null && cafe == null) throw const FormatException();
+      if (checkpoint != null && room == null) throw const FormatException();
       return LibraryBackup(
         library,
         DateTime.parse(json['createdAt'] as String),
@@ -209,7 +209,7 @@ class LibraryBackup {
             : CatalogBookmarkStore.validateSnapshot(
                 Map<String, String>.from(bookmarks as Map),
               ),
-        cafeSpace: cafe == null ? null : CafeSpace.decode(jsonEncode(cafe)),
+        cafeSpace: room,
         cafeCheckpoint: checkpoint == null
             ? null
             : CafeCheckpoint.decode(jsonEncode(checkpoint)),

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'versioned_json.dart';
 import 'book_detail_style.dart';
 import 'writing_ink.dart';
 import 'note_schedule.dart';
@@ -1378,6 +1379,7 @@ List<List<Object>> originalRemovalsJson(List<OriginalRemoval> values) => [
 ];
 
 class Library {
+  static const storageVersion = 1;
   const Library({
     this.books = const [],
     this.noteSchedules = const [],
@@ -1534,7 +1536,7 @@ class Library {
     lastBackupAt: lastBackupAt ?? this.lastBackupAt,
   );
   Json toJson() => {
-    'version': 1,
+    'version': storageVersion,
     'sync': sync.toJson(),
     if (lastBackupAt != null) 'lastBackupAt': lastBackupAt!.toIso8601String(),
     'style': style.toJson(),
@@ -1564,10 +1566,11 @@ class Library {
     ..remove('worksShelfOrder');
   String encode() => jsonEncode(toJson());
   factory Library.decode(String raw) {
-    final j = jsonDecode(raw) as Json;
-    if (j['version'] != 1) {
-      throw const FormatException('지원하지 않는 저장 버전입니다.');
-    }
+    final j = migrateVersionedJson(
+      jsonDecode(raw),
+      currentVersion: storageVersion,
+      error: '지원하지 않는 저장 버전입니다.',
+    );
     final result = Library(
       books: (j['books'] as List).map((v) => Book.fromJson(v as Json)).toList(),
       noteSchedules: NoteSchedule.read(j['noteSchedules']),

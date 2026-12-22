@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import '../data/versioned_json.dart';
+
 import 'cafe_camera.dart';
 import 'cafe_home.dart';
 import 'cafe_visit.dart';
@@ -15,6 +17,7 @@ typedef CafeReadingVisit = ({String key, bool original});
 /// The last visit lives beside room settings and the library, in the same
 /// account scope. It refers to saved pages rather than duplicating their text.
 class CafeCheckpoint {
+  static const storageVersion = 1;
   const CafeCheckpoint({
     required this.camera,
     required this.bodyYaw,
@@ -43,7 +46,7 @@ class CafeCheckpoint {
   final CafeReadingVisit? reading, recentReading;
 
   String encode() => jsonEncode({
-    'version': 1,
+    'version': storageVersion,
     'camera': [
       camera.position.x,
       camera.position.y,
@@ -72,10 +75,11 @@ class CafeCheckpoint {
   });
 
   factory CafeCheckpoint.decode(String raw) {
-    final data = jsonDecode(raw);
-    if (data is! Map<String, dynamic> || data['version'] != 1) {
-      throw const FormatException('Invalid cafe checkpoint');
-    }
+    final data = migrateVersionedJson(
+      jsonDecode(raw),
+      currentVersion: storageVersion,
+      error: 'Invalid cafe checkpoint',
+    );
     final pose = data['camera'];
     if (pose is! List ||
         pose.length != 7 ||

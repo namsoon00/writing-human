@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "poses": {
+    "shared.pen": {
+      "x": 0.12,
+      "y": 0.0,
+      "z": 0.0,
+      "turn": 0.0
+    }
+  },
+  "frames": {},
+  "mats": {},
+  "art": {},
+  "brightness": 1.1,
+  "warmth": 0.72,
+  "cushion": 0,
+  "mug": 0,
+  "pot": 0,
+  "selectedBookId": "fixture-book",
+  "bookOpen": true,
+  "cupFull": true,
+  "gardenTea": false,
+  "doorOpen": true
+}

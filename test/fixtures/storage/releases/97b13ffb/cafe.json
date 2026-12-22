@@ -1,0 +1,52 @@
+{
+  "version": 7,
+  "atmosphere": {
+    "flow": true,
+    "volume": 0.2,
+    "rain": 0.0,
+    "water": 0.0,
+    "leaves": 0.0,
+    "music": 0.0,
+    "melody": "none",
+    "environment": 0.0,
+    "musicVolume": 0.35,
+    "actions": 1.0,
+    "weatherMotion": true
+  },
+  "soundEnabled": false,
+  "home": {
+    "mood": 0,
+    "topic": 0,
+    "seat": null,
+    "chair": null,
+    "pinned": "마음에 남은 한 줄"
+  },
+  "amounts": {},
+  "uses": {},
+  "finishes": {},
+  "accents": {},
+  "states": {},
+  "lights": {},
+  "poses": {
+    "shared.pen": {
+      "x": 0.12,
+      "y": 0.0,
+      "z": 0.0,
+      "turn": 0.0
+    }
+  },
+  "frames": {},
+  "mats": {},
+  "art": {},
+  "brightness": 1.1,
+  "warmth": 0.72,
+  "cushion": 0,
+  "mug": 0,
+  "pot": 0,
+  "selectedBookId": "fixture-book",
+  "hasNotebookChoice": true,
+  "bookOpen": true,
+  "cupFull": true,
+  "gardenTea": false,
+  "doorOpen": true
+}

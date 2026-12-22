@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "sync": {
+    "accountId": null,
+    "revision": 0,
+    "baseline": null,
+    "lastSyncedAt": null,
+    "legacyImported": false,
+    "positionDirty": true
+  },
+  "style": {
+    "paperIndex": 2,
+    "penIndex": 1,
+    "fontIndex": 1,
+    "guides": true,
+    "favoriteBookIds": [
+      "fixture-book"
+    ]
+  },
+  "books": [
+    {
+      "id": "fixture-book",
+      "title": "호환성 노트",
+      "author": "가상 작가"
+    }
+  ],
+  "records": [
+    {
+      "id": "fixture-record",
+      "bookId": "fixture-book",
+      "title": "오래 남길 글",
+      "source": "종이에서 만난 문장"
+    }
+  ],
+  "pages": [
+    {
+      "id": "fixture-page",
+      "recordId": "fixture-record",
+      "number": 1,
+      "text": "오래 남길 한 문장입니다.",
+      "base": 2,
+      "extent": 4,
+      "scroll": 12.5
+    }
+  ],
+  "activePageId": "fixture-page",
+  "writing": true
+}

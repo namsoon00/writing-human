@@ -3,6 +3,7 @@ import '../data/writing_ink.dart';
 import 'cafe_home.dart';
 import 'cafe_tea.dart';
 import 'cafe_atmosphere.dart';
+import 'cafe_space_migrations.dart';
 import 'dart:math' as math;
 
 class CafePose {
@@ -311,7 +312,7 @@ class CafeSpace {
       copy(selectedBookId: id, clearBook: id == null, hasNotebookChoice: true);
 
   Map<String, dynamic> toJson() => {
-    'version': 7,
+    'version': currentCafeSpaceVersion,
     'atmosphere': atmosphere.toJson(),
     'soundEnabled': soundEnabled,
     if (focusMusicEnabled) 'focusMusicEnabled': true,
@@ -345,11 +346,7 @@ class CafeSpace {
   };
   String encode() => jsonEncode(toJson());
   factory CafeSpace.decode(String raw) {
-    final j = jsonDecode(raw);
-    if (j is! Map<String, dynamic> ||
-        ![1, 2, 3, 4, 5, 6, 7].contains(j['version'])) {
-      throw const FormatException('Invalid room data');
-    }
+    final j = migrateCafeSpaceSnapshot(jsonDecode(raw));
     final stackedStones = j['stackedStones'] ?? 0;
     if (stackedStones is! int ||
         stackedStones < 0 ||
@@ -361,18 +358,7 @@ class CafeSpace {
       throw const FormatException('Invalid book reference');
     }
     Map<String, T> map<T>(String key, T Function(dynamic) read) {
-      final v =
-          j[key] ??
-          ((j['version'] < 3 && const {'amounts', 'uses'}.contains(key)) ||
-                  j['version'] == 1 &&
-                      const {
-                        'finishes',
-                        'accents',
-                        'states',
-                        'lights',
-                      }.contains(key)
-              ? <String, dynamic>{}
-              : null);
+      final v = j[key];
       if (v is! Map<String, dynamic> || v.length > 256) {
         throw const FormatException('Invalid room objects');
       }
@@ -411,10 +397,8 @@ class CafeSpace {
       soundEnabled: j.containsKey('soundEnabled') && flag('soundEnabled'),
       focusMusicEnabled:
           j.containsKey('focusMusicEnabled') && flag('focusMusicEnabled'),
-      atmosphere: j['version'] < 5
-          ? const CafeAtmosphere()
-          : CafeAtmosphere.read(j['atmosphere'], legacy: j['version'] == 5),
-      home: j['version'] < 4 ? const CafeHome() : CafeHome.read(j['home']),
+      atmosphere: CafeAtmosphere.read(j['atmosphere']),
+      home: CafeHome.read(j['home']),
       deskTea: CafeDeskTea.read(j['deskTea']),
       character: j['character'] == 'woman'
           ? CafeCharacter.woman

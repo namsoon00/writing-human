@@ -1,0 +1,128 @@
+{
+  "sqliteSchemas": {
+    "path": "sqlite-schemas.json",
+    "sha256": "a4455946f6dac72fbd39581cdac8e7d98e9e1a7abc02c70c45b297a4935c4e56"
+  },
+  "snapshots": [
+    {
+      "path": "library-initial-v1.json",
+      "kind": "library",
+      "version": 1,
+      "source": "183ea5282a0cca9cd5db87bbf6d659214a3d9295",
+      "sha256": "f5b43ed18409fc998c028bf008a4739a5c882fe7790f6955f37df491bb788541"
+    },
+    {
+      "path": "cafe-v1.json",
+      "kind": "cafe",
+      "version": 1,
+      "source": "2eb51720960a5e41351bf59cecfba3c421b7c392",
+      "sha256": "c99dc76e7e7ab0a097320e898c7bc7dcb1cea3a40d294fa8f470abe21fb00232"
+    },
+    {
+      "path": "cafe-v2.json",
+      "kind": "cafe",
+      "version": 2,
+      "source": "c2ea0db9de44241c08895954cb1dcc54fae4163a",
+      "sha256": "d1b3eb764d69cc275c6fe80c3b828c3de30ae91a6a7cb6dfa53640d2a12646f7"
+    },
+    {
+      "path": "cafe-v3.json",
+      "kind": "cafe",
+      "version": 3,
+      "source": "29ba6ab2e2d05ca8b21a8569ad018776c64bc9b8",
+      "sha256": "f16a3100d704dcd3ef24fae487f6a1474064eabe51c17855827a6c68745416fd"
+    },
+    {
+      "path": "cafe-v4.json",
+      "kind": "cafe",
+      "version": 4,
+      "source": "b6c84d876d9d2dcd9b0979fbc8d3726218f1b32a",
+      "sha256": "064370ca237d0529bd7b89ba80790e7e31afc09fc816351dab5e0d3732d2cdf4"
+    },
+    {
+      "path": "cafe-v5.json",
+      "kind": "cafe",
+      "version": 5,
+      "source": "6242927bbd20bb502bc259af4443a159a537cc3d",
+      "sha256": "c163b75bbb7e07548643d23b8bc34a2adf4eee11cd26f3e524557181510f67b2"
+    },
+    {
+      "path": "cafe-v6.json",
+      "kind": "cafe",
+      "version": 6,
+      "source": "9a9ff70a1e947cc3888ad3e09d199c803af2d134",
+      "sha256": "6820818de4e104d834456f629d726cb121b750a064724f34395d6dc655ebc3fd"
+    },
+    {
+      "path": "cafe-v7.json",
+      "kind": "cafe",
+      "version": 7,
+      "source": "c8f586987e5abba5b78ea8e83422729796cbad24",
+      "sha256": "212bd4b9f1ceb6de7ed61eda862f731855fa315fbef5a26fffd6b4e40dd2efa6"
+    },
+    {
+      "path": "releases/1.0.0-1/backup.json",
+      "kind": "backup",
+      "version": 1,
+      "source": "13ad78ce3767fdc26939f0acbac215d54bbe804f",
+      "sha256": "e5bd2f1e1dc6fa16944e7ccd71173d2b6603c794c214a6290819a62b69fd3496",
+      "release": "TestFlight 1.0.0 (1)"
+    },
+    {
+      "path": "releases/1.0.0-1/library.json",
+      "kind": "library",
+      "version": 1,
+      "source": "13ad78ce3767fdc26939f0acbac215d54bbe804f",
+      "sha256": "372e7cef531fa122d75d112ccdd399fdd31929a0ea0c751aa599b028b4c0c762",
+      "release": "TestFlight 1.0.0 (1)"
+    },
+    {
+      "path": "releases/1.0.0-1/cafe.json",
+      "kind": "cafe",
+      "version": 7,
+      "source": "13ad78ce3767fdc26939f0acbac215d54bbe804f",
+      "sha256": "27ceede5cd11009883728ac2841d730163498a1cd2b66bba4feb9eaa43aebdae",
+      "release": "TestFlight 1.0.0 (1)"
+    },
+    {
+      "path": "releases/1.0.0-1/checkpoint.json",
+      "kind": "checkpoint",
+      "version": 1,
+      "source": "13ad78ce3767fdc26939f0acbac215d54bbe804f",
+      "sha256": "c191aa576908971681f18c3aaf538662e59a67fe994a15394c50c91dfc9df4a0",
+      "release": "TestFlight 1.0.0 (1)"
+    },
+    {
+      "path": "releases/97b13ffb/backup.json",
+      "kind": "backup",
+      "version": 2,
+      "source": "97b13ffb1745c07748c566c86c20af8f9f3845c5",
+      "sha256": "25a3d124e8440af186545465bc1c230b654b1c81698fe63197fd9f821101e861",
+      "release": "V2 development baseline, before migration refactor"
+    },
+    {
+      "path": "releases/97b13ffb/library.json",
+      "kind": "library",
+      "version": 1,
+      "source": "97b13ffb1745c07748c566c86c20af8f9f3845c5",
+      "sha256": "372e7cef531fa122d75d112ccdd399fdd31929a0ea0c751aa599b028b4c0c762",
+      "release": "V2 development baseline, before migration refactor"
+    },
+    {
+      "path": "releases/97b13ffb/cafe.json",
+      "kind": "cafe",
+      "version": 7,
+      "source": "97b13ffb1745c07748c566c86c20af8f9f3845c5",
+      "sha256": "27ceede5cd11009883728ac2841d730163498a1cd2b66bba4feb9eaa43aebdae",
+      "release": "V2 development baseline, before migration refactor"
+    },
+    {
+      "path": "releases/97b13ffb/checkpoint.json",
+      "kind": "checkpoint",
+      "version": 1,
+      "source": "97b13ffb1745c07748c566c86c20af8f9f3845c5",
+      "sha256": "c191aa576908971681f18c3aaf538662e59a67fe994a15394c50c91dfc9df4a0",
+      "release": "V2 development baseline, before migration refactor"
+    }
+  ]
+}

@@ -5,8 +5,7 @@ import 'package:flutter/material.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
 
-/// The first book is a real writing book. Only its title and cover are
-/// needed before opening the selected passage.
+/// Give an existing first piece of writing a book with a title and cover.
 class FirstBookPage extends StatefulWidget {
   const FirstBookPage({super.key, required this.onSave});
 
@@ -54,7 +53,7 @@ class _FirstBookPageState extends State<FirstBookPage> {
     child: PaperPanel(
       header: PaperPanelHeader(
         '첫 책 만들기',
-        backLabel: '첫 필사',
+        backLabel: '쓰던 쪽',
         canClose: !_saving,
         allowWritingReturn: false,
       ),
@@ -177,7 +176,7 @@ class _FirstBookPageState extends State<FirstBookPage> {
                   FilledButton(
                     key: const ValueKey('first-book-confirm'),
                     onPressed: _saving ? null : _save,
-                    child: Text(_saving ? '저장 중' : '책 만들고 쓰기'),
+                    child: Text(_saving ? '저장 중' : '책 만들고 담기'),
                   ),
                 ],
               ),

@@ -2081,8 +2081,50 @@ class LibraryController extends ChangeNotifier {
     _bindRecord(recordId, book.id, newBook: book);
   }
 
+  Future<bool> saveFirstBookForRecord(
+    String recordId,
+    String title,
+    int coverIndex,
+  ) async {
+    await settled;
+    final record = library.activeRecord;
+    if (_disposed ||
+        composing ||
+        editorFocused ||
+        saving ||
+        saveError != null ||
+        library.visibleBooks.isNotEmpty ||
+        record?.id != recordId ||
+        record?.bookId != null ||
+        title.trim().isEmpty ||
+        coverIndex < 0 ||
+        coverIndex >= 3) {
+      return false;
+    }
+    final book = Book(
+      id: _id(),
+      title: title.trim(),
+      coverIndex: coverIndex,
+      modifiedAt: DateTime.now().millisecondsSinceEpoch,
+    );
+    final next = _libraryWithBoundRecord(
+      recordId,
+      book.id,
+      newBook: book,
+    ).rememberActiveBookPosition();
+    return _saveBeforePublishing(next, error: null, activeChanged: true);
+  }
+
   void _bindRecord(String recordId, String bookId, {Book? newBook}) {
     if (!library.records.any((record) => record.id == recordId)) return;
+    _publish(_libraryWithBoundRecord(recordId, bookId, newBook: newBook));
+  }
+
+  Library _libraryWithBoundRecord(
+    String recordId,
+    String bookId, {
+    Book? newBook,
+  }) {
     final origin = library.bookForRecord(recordId);
     final target =
         newBook ??
@@ -2090,17 +2132,15 @@ class LibraryController extends ChangeNotifier {
     final next = styleFor(origin).ink == styleFor(target).ink
         ? library
         : library.rememberPageInk((_) => true, recordId: recordId);
-    _publish(
-      next.copy(
-        books: newBook == null ? library.books : [...library.books, newBook],
-        records: library.records
-            .map(
-              (r) => r.id == recordId
-                  ? r.copy(bookId: bookId, keepWithoutBook: false)
-                  : r,
-            )
-            .toList(),
-      ),
+    return next.copy(
+      books: newBook == null ? library.books : [...library.books, newBook],
+      records: library.records
+          .map(
+            (r) => r.id == recordId
+                ? r.copy(bookId: bookId, keepWithoutBook: false)
+                : r,
+          )
+          .toList(),
     );
   }
 

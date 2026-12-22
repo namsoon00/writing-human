@@ -168,10 +168,16 @@ Future<void> showOriginalList(WidgetTester tester) async {
 }
 
 Future<void> openRegistration(WidgetTester tester) async {
-  await tester.tap(place);
-  await tester.pumpAndSettle();
-  expect(reading, findsOneWidget);
-  await openOriginalRegistration(tester);
+  final first = find.byKey(const ValueKey('first-example-own-original'));
+  if (first.hitTestable().evaluate().isNotEmpty) {
+    await tester.tap(first);
+    await tester.pumpAndSettle();
+  } else {
+    await tester.tap(place);
+    await tester.pumpAndSettle();
+    expect(reading, findsOneWidget);
+    await openOriginalRegistration(tester);
+  }
   expect(find.byType(SourceImportSheet), findsOneWidget);
   expect(reading, findsNothing);
 }
@@ -2859,9 +2865,7 @@ void main() {
             );
           }
           await open(tester, store, FakeIntake());
-          await tester.tap(place);
-          await tester.pumpAndSettle();
-          await openOriginalRegistration(tester);
+          await openRegistration(tester);
           if (existingText) {
             await openDirectSourceEntry(tester);
             await tester.enterText(sourceField, '새로 적던 원문');

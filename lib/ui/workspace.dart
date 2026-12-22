@@ -30,6 +30,7 @@ import 'new_book_dialog.dart';
 import 'first_book_page.dart';
 import 'paper.dart';
 import 'paper_panel.dart';
+import 'paper_word_text.dart';
 import 'paper_tool.dart';
 import 'paper_selection_menu.dart';
 import 'paper_keyboard.dart';
@@ -713,6 +714,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   void _startFirstExample() {
     if (!fresh ||
+        userFresh ||
         _guidedDraft != null ||
         c.saving ||
         c.saveError != null ||
@@ -723,133 +725,165 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     _focusTranscription(c, draft.id);
   }
 
-  Future<void> _startFirstBook() async {
+  void _startFirstBlank() {
     if (!fresh ||
-        _guidedDraft != null ||
+        userFresh ||
         c.saving ||
         c.saveError != null ||
         _accountLocked ||
         !_canLeaveInput()) {
       return;
     }
+    setState(() {
+      _prepareBlankDraft(null);
+      _paperTool = PaperTool.writing;
+    });
+    _focusTranscription(c, draft.id);
+  }
+
+  Future<void> _bindFirstBook() async {
+    if (_accountLocked || !_canLeaveInput()) return;
     final owner = c;
-    final target = draft;
+    final target = record;
+    final pageId = page.id;
+    if (target == null || target.bookId != null) return;
     _blur();
-    final saved = await Navigator.of(context).push<bool>(
+    await owner.settled;
+    bool current() =>
+        mounted &&
+        c == owner &&
+        !_accountLocked &&
+        page.id == pageId &&
+        owner.library.visibleBooks.isEmpty;
+    if (!mounted ||
+        !current() ||
+        owner.saveError != null ||
+        ModalRoute.isCurrentOf(context) == false) {
+      return;
+    }
+    await Navigator.of(context).push<bool>(
       paperPanelRoute(
         (_) => FirstBookPage(
           onSave: (title, cover) async {
-            if (!mounted ||
-                c != owner ||
-                _accountLocked ||
-                page.id != target.id ||
-                owner.library.visibleBooks.isNotEmpty ||
-                owner.library.records.isNotEmpty) {
+            if (!current() || owner.composing || editorFocus.hasFocus) {
               return false;
             }
-            return owner.saveImportedTranscription(
-              draft: target,
-              bookId: null,
-              looseRecordId: target.recordId,
-              original: _firstExampleOriginal,
-              newBook: (title: title, coverIndex: cover),
-            );
+            return owner.saveFirstBookForRecord(target.id, title, cover);
           },
         ),
       ),
     );
-    if (saved != true ||
-        !mounted ||
-        c != owner ||
-        _accountLocked ||
-        owner.library.activePageId != target.id) {
-      return;
-    }
-    _showImportedTranscription();
-    _paperTool = PaperTool.writing;
-    _focusTranscription(owner, target.id);
   }
 
   Widget _firstExamplePaper(WritingStyle style) {
-    final handwriting = writingTextStyle(
-      style.fontIndex,
-      size: 22,
-      useDevelopmentTypeface: style.useDevelopmentTypeface,
-      color: penColors[style.penIndex],
-    ).copyWith(height: 1.65);
     final ready = c.saveError == null && !c.saving && !_accountLocked;
     return LayoutBuilder(
       builder: (context, box) {
-        final compact = box.maxHeight < 520;
-        final inset = compact ? 8.0 : 16.0;
+        final compact = box.maxHeight < 440;
+        final inset = box.maxWidth < 350 ? 12.0 : 20.0;
+        final handwriting = writingTextStyle(
+          style.fontIndex,
+          size: box.maxWidth < 350 ? 18 : 20,
+          useDevelopmentTypeface: style.useDevelopmentTypeface,
+          color: penColors[style.penIndex],
+        ).copyWith(height: 1.85);
         return SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(26, inset, 26, inset),
+          padding: EdgeInsets.symmetric(horizontal: inset, vertical: 8),
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              minHeight: math.max(0, box.maxHeight - inset * 2),
+              minHeight: math.max(0, box.maxHeight - 16),
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Text(
-                  '첫 필사',
-                  style: TextStyle(color: muted, fontSize: 15),
-                ),
-                SizedBox(height: compact ? 8 : 22),
-                Text(
-                  _firstExampleOriginal.text,
-                  textAlign: TextAlign.center,
-                  style: compact
-                      ? handwriting.copyWith(fontSize: 19)
-                      : handwriting,
-                ),
-                SizedBox(height: compact ? 6 : 14),
-                const Text(
-                  '김영랑 · 돌담에 속삭이는 햇발',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: muted, fontSize: 13),
-                ),
-                SizedBox(height: compact ? 6 : 14),
-                Image.asset(
-                  'assets/images/catalog-poem-local-1.webp',
-                  width: 228,
-                  height: compact ? 70 : 164,
-                  fit: BoxFit.contain,
-                  excludeFromSemantics: true,
-                ),
-                SizedBox(height: compact ? 8 : 18),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    key: const ValueKey('first-book-start'),
-                    onPressed: ready ? _startFirstBook : null,
-                    child: const Text('첫 책 만들고 필사하기'),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                TextButton(
-                  key: const ValueKey('first-example-own-original'),
-                  onPressed: ready ? () => _source() : null,
-                  child: const Text('내 원문으로 필사'),
-                ),
-                Wrap(
-                  alignment: WrapAlignment.center,
+            child: Align(
+              alignment: const Alignment(0, -.30),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    TextButton(
-                      onPressed: ready ? _startFirstExample : null,
-                      child: const Text('책 없이 바로 필사'),
+                    PaperWordText(
+                      _firstExampleOriginal.text,
+                      key: const ValueKey('first-example-passage'),
+                      textAlign: TextAlign.center,
+                      style: handwriting,
                     ),
+                    SizedBox(height: compact ? 8 : 12),
+                    const PaperWordText(
+                      '김영랑 · 돌담에 속삭이는 햇발',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: muted, fontSize: 14),
+                    ),
+                    SizedBox(height: compact ? 8 : 14),
+                    Image.asset(
+                      'assets/images/catalog-poem-local-1.webp',
+                      key: const ValueKey('first-example-illustration'),
+                      width: compact ? 112 : 144,
+                      height: compact ? 84 : 108,
+                      fit: BoxFit.contain,
+                      excludeFromSemantics: true,
+                    ),
+                    SizedBox(height: compact ? 8 : 18),
                     TextButton(
-                      onPressed: ready ? _chooseWritingBook : null,
-                      child: const Text('새 책 만들기'),
+                      key: const ValueKey('first-example-start'),
+                      onPressed: ready ? _startFirstExample : null,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        textStyle: const TextStyle(fontSize: 18),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text('필사하기'),
+                              SizedBox(width: 6),
+                              Icon(CupertinoIcons.chevron_right, size: 13),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Container(width: 78, height: 1, color: line),
+                        ],
+                      ),
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
           ),
         );
       },
+    );
+  }
+
+  Widget _firstExampleActions() {
+    final ready = c.saveError == null && !c.saving && !_accountLocked;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextButton(
+              key: const ValueKey('first-example-own-original'),
+              onPressed: ready ? () => _source() : null,
+              child: const PaperWordText('다른 원문', textAlign: TextAlign.center),
+            ),
+          ),
+          const SizedBox(
+            height: 18,
+            child: VerticalDivider(color: line, width: 1),
+          ),
+          Expanded(
+            child: TextButton(
+              key: const ValueKey('first-example-blank'),
+              onPressed: ready ? _startFirstBlank : null,
+              child: const PaperWordText(
+                '빈 종이에 쓰기',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -974,7 +1008,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (!c.library.pages.any((p) => p.id == id)) {
       if (text.isEmpty) return;
       final example = _guidedDraft?.page.id == id ? _guidedDraft : null;
-      if (draftBookId == null && example == null) return;
+      if (draftBookId == null && example == null && !userFresh) return;
       final next = (example?.page ?? draft).edited(
         ink: ink ?? _paperStyle(book).ink,
         text: text,
@@ -990,7 +1024,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         bookId: draftBookId,
         title: example == null ? null : originalWritingTitle(example.original),
         originals: example == null ? const [] : [example.original],
-        keepWithoutBook: example != null,
+        keepWithoutBook: draftBookId == null,
         fromEditor: true,
       );
     } else {
@@ -3917,7 +3951,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         : null;
     final canAddPages = !fresh || bookId != null;
     final needsWritingBook =
-        !preview && !focus && !canAddPages && example == null;
+        !preview && !focus && !canAddPages && example == null && !userFresh;
     final showFirstExample =
         needsWritingBook &&
         !userFresh &&
@@ -4281,91 +4315,96 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   child: TextButton.icon(
                     key: const ValueKey('bind-written-paper'),
                     onPressed: !preview && navigationEnabled
-                        ? () => _pages(bindDirectly: true)
+                        ? c.library.visibleBooks.isEmpty
+                              ? _bindFirstBook
+                              : () => _pages(bindDirectly: true)
                         : null,
                     icon: const Icon(CupertinoIcons.book, size: 17),
                     label: const Text('내 책에 담기'),
                   ),
                 ),
-              Transform.translate(
-                offset: Offset(0, preview || focus ? 0 : -keyboardOverlap),
-                child: ValueListenableBuilder<PaperSelectionActions?>(
-                  valueListenable: _selectionDock,
-                  builder: (context, selection, footer) {
-                    if (selection == null ||
-                        preview ||
-                        !editorFocus.hasFocus ||
-                        !(focus ? typing : showKeyboardDismiss)) {
-                      return footer!;
-                    }
-                    return SizedBox(
-                      height: focus
-                          ? kMinInteractiveDimension
-                          : WritingFooter.heightFor(context),
-                      child: Center(
-                        child: PaperSelectionActionRow(
-                          key: const ValueKey('paper-selection-menu'),
-                          actions: selection,
-                          docked: true,
-                          onKeyboardDismiss: _editorComposing || c.composing
-                              ? null
-                              : _dismissWritingKeyboard,
+              if (showFirstExample)
+                _firstExampleActions()
+              else
+                Transform.translate(
+                  offset: Offset(0, preview || focus ? 0 : -keyboardOverlap),
+                  child: ValueListenableBuilder<PaperSelectionActions?>(
+                    valueListenable: _selectionDock,
+                    builder: (context, selection, footer) {
+                      if (selection == null ||
+                          preview ||
+                          !editorFocus.hasFocus ||
+                          !(focus ? typing : showKeyboardDismiss)) {
+                        return footer!;
+                      }
+                      return SizedBox(
+                        height: focus
+                            ? kMinInteractiveDimension
+                            : WritingFooter.heightFor(context),
+                        child: Center(
+                          child: PaperSelectionActionRow(
+                            key: const ValueKey('paper-selection-menu'),
+                            actions: selection,
+                            docked: true,
+                            onKeyboardDismiss: _editorComposing || c.composing
+                                ? null
+                                : _dismissWritingKeyboard,
+                          ),
                         ),
-                      ),
-                    );
-                  },
-                  child: focus
-                      ? CafeFocusFooter(
-                          status: status,
-                          pageLabel: '${index + 1}',
-                          typing: typing,
-                          showPageTurns: cafeBack != null || cafePreview,
-                          nextAddsPage: index + 1 >= count,
-                          onPrevious: onCafePrevious,
-                          onNext: onCafeNext,
-                          onFindOriginal: navigationEnabled
-                              ? () => _findDeskOriginal(context)
-                              : null,
-                          onTools: navigationEnabled
-                              ? () => _menu(fromCafe: cafeBack != null)
-                              : null,
-                          onPages: navigationEnabled ? _pages : null,
-                          onDismissKeyboard: _editorComposing || c.composing
-                              ? null
-                              : _dismissWritingKeyboard,
-                        )
-                      : WritingFooter(
-                          ornament: style.bookDetails.ornament,
-                          onMenu: _menu,
-                          paperTool: tool,
-                          onResumeWriting: () =>
-                              setState(() => _paperTool = PaperTool.writing),
-                          showKeyboardDismiss: showKeyboardDismiss,
-                          onKeyboardDismiss: _editorComposing || c.composing
-                              ? null
-                              : _dismissWritingKeyboard,
-                          onSource: navigationEnabled
-                              ? () => _showOriginals()
-                              : null,
-                          failed: c.saveError != null,
-                          pageLabel: '${index + 1}',
-                          pageCount: count,
-                          onPages: navigationEnabled ? _pages : null,
-                          onPrevious:
-                              navigationEnabled && (book != null || index > 0)
-                              ? () => _stepPage(-1)
-                              : null,
-                          onNext: navigationEnabled && canAddPages
-                              ? () => _stepPage(1)
-                              : null,
-                          onTurnStart: _pageTurn.start,
-                          onTurnUpdate: _pageTurn.update,
-                          onTurnEnd: _pageTurn.end,
-                          onTurnCancel: _pageTurn.cancel,
-                          status: status,
-                        ),
+                      );
+                    },
+                    child: focus
+                        ? CafeFocusFooter(
+                            status: status,
+                            pageLabel: '${index + 1}',
+                            typing: typing,
+                            showPageTurns: cafeBack != null || cafePreview,
+                            nextAddsPage: index + 1 >= count,
+                            onPrevious: onCafePrevious,
+                            onNext: onCafeNext,
+                            onFindOriginal: navigationEnabled
+                                ? () => _findDeskOriginal(context)
+                                : null,
+                            onTools: navigationEnabled
+                                ? () => _menu(fromCafe: cafeBack != null)
+                                : null,
+                            onPages: navigationEnabled ? _pages : null,
+                            onDismissKeyboard: _editorComposing || c.composing
+                                ? null
+                                : _dismissWritingKeyboard,
+                          )
+                        : WritingFooter(
+                            ornament: style.bookDetails.ornament,
+                            onMenu: _menu,
+                            paperTool: tool,
+                            onResumeWriting: () =>
+                                setState(() => _paperTool = PaperTool.writing),
+                            showKeyboardDismiss: showKeyboardDismiss,
+                            onKeyboardDismiss: _editorComposing || c.composing
+                                ? null
+                                : _dismissWritingKeyboard,
+                            onSource: navigationEnabled
+                                ? () => _showOriginals()
+                                : null,
+                            failed: c.saveError != null,
+                            pageLabel: '${index + 1}',
+                            pageCount: count,
+                            onPages: navigationEnabled ? _pages : null,
+                            onPrevious:
+                                navigationEnabled && (book != null || index > 0)
+                                ? () => _stepPage(-1)
+                                : null,
+                            onNext: navigationEnabled && canAddPages
+                                ? () => _stepPage(1)
+                                : null,
+                            onTurnStart: _pageTurn.start,
+                            onTurnUpdate: _pageTurn.update,
+                            onTurnEnd: _pageTurn.end,
+                            onTurnCancel: _pageTurn.cancel,
+                            status: status,
+                          ),
+                  ),
                 ),
-              ),
             ],
           ),
         ),

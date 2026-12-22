@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/data/model.dart';
+import 'package:writing_human/main.dart';
 import 'package:writing_human/ui/editor.dart';
 import 'package:writing_human/ui/paper.dart';
 import 'package:writing_human/ui/paper_word_text.dart';
+
+import 'widget_test.dart' show MemoryStore;
 
 void main() {
   setUpAll(() async {
@@ -12,6 +16,55 @@ void main() {
           rootBundle.load('assets/fonts/WritingHumanDevelopment-Regular.ttf'),
         ))
         .load();
+  });
+
+  testWidgets('First paper keeps the poem in two lines at phone widths', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final store = MemoryStore();
+    tester.view.physicalSize = const Size(320, 690);
+    await tester.pumpWidget(WritingHumanApp(store: store));
+    final passage = find.byKey(const ValueKey('first-example-passage'));
+    final start = find.byKey(const ValueKey('first-example-start'));
+    for (final size in [const Size(320, 690), const Size(390, 844)]) {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      final render = tester.renderObject<RenderParagraph>(
+        find.descendant(of: passage, matching: find.byType(RichText)),
+      );
+      final text = render.text.toPlainText();
+      expect(text, '내 마음 고요히 고운 봄길 위에\n오늘 하루 하늘을 우러르고 싶다.');
+      final lines = render.getBoxesForSelection(
+        TextSelection(baseOffset: 0, extentOffset: text.length),
+      );
+      expect(lines.map((box) => box.top).toSet(), hasLength(2));
+      expect(start.hitTestable(), findsOneWidget);
+      expect(tester.getSize(start).height, greaterThanOrEqualTo(48));
+      expect(
+        find.byKey(const ValueKey('first-example-own-original')).hitTestable(),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('first-example-blank')).hitTestable(),
+        findsOneWidget,
+      );
+    }
+    tester.view.physicalSize = const Size(320, 600);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.8;
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(start);
+    await tester.pumpAndSettle();
+    expect(start.hitTestable(), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('first-example-blank')).hitTestable(),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+    expect(store.writes, 0);
   });
 
   testWidgets(

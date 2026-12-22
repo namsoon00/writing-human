@@ -105,14 +105,20 @@ void main() {
 
     final editor = find.byKey(const ValueKey('page-text'));
     expect(editor, findsNothing);
-    await tester.tap(find.text('새 책 만들기'));
+    await tester.tap(find.text('책장'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('새 책'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('취소'));
     await tester.pumpAndSettle();
     expect(editor, findsNothing);
     expect(store.writes, 0);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
 
-    await tester.tap(find.text('새 책 만들기'));
+    await tester.tap(find.text('책장'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('새 책'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextFormField, '책 이름'), '첫 노트');
     await tester.tap(find.text('책 만들고 쓰기'));

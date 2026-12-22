@@ -43,8 +43,15 @@ void main() {
 
       Widget app() => MaterialApp(home: Workspace(controller: library));
       Future<void> flushEdits() async {
-        await tester.pumpAndSettle();
-        await tester.runAsync(() => library.settled);
+        // Keep pumping the widget's microtasks while SQLite's isolate returns.
+        await tester.pump();
+        for (var attempt = 0; library.saving && attempt < 200; attempt++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)),
+          );
+          await tester.pump();
+        }
+        expect(library.saving, isFalse);
         await tester.pumpAndSettle();
         expect(library.saveError, isNull);
       }
@@ -53,31 +60,18 @@ void main() {
       await tester.pumpAndSettle();
       final editor = find.byKey(const ValueKey('page-text'));
       expect(find.text('김영랑 · 돌담에 속삭이는 햇발'), findsOneWidget);
-      final start = find.byKey(const ValueKey('first-book-start'));
+      final start = find.byKey(const ValueKey('first-example-start'));
       expect(start.hitTestable(), findsOneWidget);
       await tester.tap(start);
       await tester.pumpAndSettle();
       expect(library.library.books, isEmpty);
       expect(library.library.records, isEmpty);
-      await tester.tap(find.byKey(const ValueKey('first-book-cover-2')));
-      await tester.pumpAndSettle();
-      await tester.runAsync(() async {
-        await tester.tap(find.byKey(const ValueKey('first-book-confirm')));
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-        await library.settled;
-      });
-      await flushEdits();
       expect(tester.widget<TextField>(editor).controller!.text, isEmpty);
-      expect(library.library.activeBook!.title, '하루 한 줄');
-      expect(library.library.activeBook!.coverIndex, 2);
-      expect(library.library.records, hasLength(1));
-
       const typed = '내 마음 고요히 고운 봄길 위에\n오늘 하루 하늘을 싶다.';
       final middle = '내 마음 고요히 고운 봄길 위에\n오늘 하루 하늘을 '.length;
       await tester.enterText(editor, typed);
       await flushEdits();
-      final pageId = library.library.activePageId;
-      expect(pageId, isNotNull);
+      expect(library.library.activeRecord!.bookId, isNull);
       tester.testTextInput.updateEditingValue(
         TextEditingValue(
           text: typed,
@@ -85,6 +79,21 @@ void main() {
         ),
       );
       await flushEdits();
+      expect(library.library.activePage!.extent, middle);
+      final originalPage = library.library.activePage!.toJson();
+      await tester.tap(find.byKey(const ValueKey('bind-written-paper')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('first-book-cover-2')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('first-book-confirm')));
+      await flushEdits();
+      expect(tester.widget<TextField>(editor).controller!.text, typed);
+      expect(library.library.activePage!.toJson(), originalPage);
+      expect(library.library.activeBook!.title, '하루 한 줄');
+      expect(library.library.activeBook!.coverIndex, 2);
+      expect(library.library.records, hasLength(1));
+      final pageId = library.library.activePageId;
+      expect(pageId, isNotNull);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
@@ -106,7 +115,7 @@ void main() {
       expect(library.library.activeBook!.title, '하루 한 줄');
       expect(library.library.activeBook!.coverIndex, 2);
       expect(library.library.activePageId, pageId);
-      final original = library.library.activeBook!.originals.single;
+      final original = library.library.activeRecord!.originals.single;
       expect(library.library.activePage!.guidedOriginalId, original.id);
       expect(original.citation, startsWith('돌담에 속삭이는 햇발 · 김영랑'));
       const complete = '내 마음 고요히 고운 봄길 위에\n오늘 하루 하늘을 우러르고 싶다.';

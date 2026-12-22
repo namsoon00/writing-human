@@ -937,6 +937,30 @@ extension _CafeInterior on CafeWorld {
     for (final face in faces.skip(start)) {
       face.part = 'drink';
     }
+    if (writingDesk && amount > 0 && id == CafeDeskTea.cupId) {
+      final liquidRadius = radius * (.70 + amount * .048);
+      final y = bottom + .040 + amount * .061 / 3 + .0003;
+      final tint = Color.lerp(_teaColor(id), const Color(0xfff7e6bc), .35)!;
+      CafePoint edge(double angle, double r) =>
+          CafePoint(x + math.cos(angle) * r, y, z + math.sin(angle) * r);
+      // A narrow reflection along the inside of the rim moves with the tea.
+      for (var i = 0; i < 7; i++) {
+        final a = -.38 + i * .20, b = a + .20;
+        faces.add(
+          CafeFace(
+            [
+              edge(a, liquidRadius * .83),
+              edge(b, liquidRadius * .83),
+              edge(b, liquidRadius * .86),
+              edge(a, liquidRadius * .86),
+            ],
+            tint,
+            part: 'drink',
+            doubleSided: true,
+          ),
+        );
+      }
+    }
   }
 
   void _pencil(double x, double y, double z) {

@@ -633,9 +633,13 @@ extension CafePersonalObjects on CafeWorld {
         'desk.window.book' => const CafePose(x: -.02),
         'desk.window.vase' => const CafePose(x: -.15, z: -.405),
         'lamp.desk.window' => const CafePose(x: -.165, z: -.19),
-        CafeDeskTea.cupId => const CafePose(x: .065, z: .71),
-        CafeDeskTea.kettleId => const CafePose(x: .555, z: .205),
-        CafeDeskTea.potId => const CafePose(x: .325, z: -.06, turn: math.pi),
+        CafeDeskTea.cupId => const CafePose(x: .120, z: .695),
+        CafeDeskTea.kettleId => const CafePose(x: .425, z: .220),
+        CafeDeskTea.potId => const CafePose(
+          x: .280,
+          z: -.050,
+          turn: math.pi / 2 + .15,
+        ),
         CafeWorld.penTrayId => const CafePose(),
         _ => space.pose(id),
       };

@@ -1,11 +1,22 @@
 part of 'cafe_world.dart';
 
-extension _CafeTeaGeometry on CafeWorld {
+extension CafeTeaGeometry on CafeWorld {
   // The lid rests on the tray beside the pot between infusions.
   static const _teaLidRest = CafePoint(.105, -.085, -.030);
+  int get _teaLeafCount => reducedDetail ? 12 : 24;
+
+  CafePoint _teaLeafInPot(int i) {
+    final a = i * 2.4;
+    final radius = .007 + (i % 4) * .004;
+    return CafePoint(radius * math.cos(a), .030, radius * math.sin(a));
+  }
 
   Iterable<CafeFace> _presentTeaLid(CafeUseFrame use, CafeObject pot) sync* {
-    final progress = CafeBody.ease((use.progress - .10) / .18);
+    final alreadyOpen =
+        space.deskTea.leaves != null && space.deskTea.remaining == 0;
+    final progress = alreadyOpen
+        ? 0.0
+        : CafeBody.ease((use.progress - .10) / .18);
     final rest = _useRotate(_teaLidRest, pot.yaw, 0);
     final movement =
         rest * progress + CafePoint(0, .079 * math.sin(progress * math.pi), 0);
@@ -64,8 +75,8 @@ extension _CafeTeaGeometry on CafeWorld {
       if (face.part == 'tea-dry-leaf') continue;
       yield _useFace(face, at, rotate);
     }
-    final color = (use.tea ?? space.deskTea.leaves ?? CafeTea.saejak).dryColor;
-    for (var i = 0; i < 11; i++) {
+    final tea = use.tea ?? space.deskTea.leaves ?? CafeTea.saejak;
+    for (var i = 0; i < _teaLeafCount; i++) {
       final angle = i * 2.4;
       final radius = .007 + (i % 4) * .006;
       final local =
@@ -75,23 +86,31 @@ extension _CafeTeaGeometry on CafeWorld {
             .014 + (i % 3) * .001,
             radius * math.sin(angle),
           );
-      final t = (p - .43 - i * .019) / .26;
+      final t = (p - .39 - i * .009) / .22;
       if (t <= 0) {
-        yield _useFace(
-          _teaLeaf(local, angle, dish.id, size: 1.25, color: color),
-          at,
-          rotate,
-        );
+        final slide = CafeBody.ease((p - .33 - i * .009) / .06);
+        final nearLip =
+            dish.pivot + toward * .035 + const CafePoint(0, .012, 0);
+        final leafPosition = CafePoint.lerp(local, nearLip, slide);
+        for (final leaf in _teaLeaf(
+          leafPosition,
+          angle,
+          dish.id,
+          tea,
+          i,
+          size: 1.1,
+        )) {
+          yield _useFace(leaf, at, rotate);
+        }
         continue;
       }
       final lip = pivot + rotate(toward * .035 + const CafePoint(0, .012, 0));
-      final destination =
-          pot + CafePoint(.018 * math.cos(angle), .030, .018 * math.sin(angle));
+      final destination = pot + _teaLeafInPot(i);
       final fall = t.clamp(0.0, 1.0);
       final center =
           CafePoint.lerp(lip, destination, fall * fall) +
           toward * (.016 * fall * (1 - fall));
-      yield _teaLeaf(center, angle + fall * 3, use.id, color: color);
+      yield* _teaLeaf(center, angle + fall * 3, use.id, tea, i, size: 1.1);
     }
   }
 
@@ -113,14 +132,22 @@ extension _CafeTeaGeometry on CafeWorld {
       final a = i * 2.4 + p * (i.isEven ? -2.5 : 2.0);
       final r = .010 + .017 * CafeBody.ease(p * 1.6) * ((i % 3 + 2) / 4);
       final leaf = pot + CafePoint(r * math.cos(a), y, r * math.sin(a));
-      yield _teaLeaf(
+      yield* _teaLeaf(
         leaf,
         a + p * 2,
         use.id,
+        tea,
+        i,
+        wet: true,
         size: .65 + .7 * CafeBody.ease(p),
       );
     }
-    yield* _teaSteam(use.id, pot + const CafePoint(0, .102, 0), p * 2.6);
+    final vessel = objects[use.id]!;
+    yield* _teaSteam(
+      use.id,
+      pot + _useRotate(_potTip, vessel.yaw, 0) + const CafePoint(0, .004, 0),
+      use.steamPhase ?? p * 2.6,
+    );
   }
 
   Iterable<CafeFace> _teaSteam(
@@ -183,25 +210,30 @@ extension _CafeTeaGeometry on CafeWorld {
     .12 + .88 * CafeBody.ease(progress),
   )!;
 
-  CafeFace _teaLeaf(
+  Iterable<CafeFace> _teaLeaf(
     CafePoint center,
     double angle,
-    String? id, {
+    String? id,
+    CafeTea tea,
+    int index, {
     double size = 1,
-    Color? color,
+    bool wet = false,
     String? part,
-  }) {
-    final length =
-        CafePoint(math.cos(angle), .13, math.sin(angle)) * (.007 * size);
-    final width =
-        CafePoint(-math.sin(angle), .23, math.cos(angle)) * (.003 * size);
-    return CafeFace(
-      [center - length, center + width, center + length, center - width],
-      color ?? space.deskTea.leaves?.dryColor ?? const Color(0xff56553e),
-      objectId: id,
-      doubleSided: true,
-      part: part,
-    );
+  }) sync* {
+    const length = .019;
+    for (final facet in cafeTeaLeafFacets(tea, index, wet: wet)) {
+      yield CafeFace(
+        facet.points
+            .map(
+              (point) => center + _useRotate(point * (length * size), angle, 0),
+            )
+            .toList(),
+        facet.color,
+        objectId: id,
+        doubleSided: true,
+        part: part,
+      );
+    }
   }
 
   static const _potTip = CafePoint(.108, .110, 0);
@@ -252,13 +284,13 @@ extension _CafeTeaGeometry on CafeWorld {
     ].any(space.poses.containsKey);
     if (customized) return;
     final x = compactWritingDesk
-        ? -3.81
+        ? -3.88
         : writingDesk
         ? -4.281
         : -4.162;
-    final side = z + (compactWritingDesk ? .42 : .365);
-    final width = compactWritingDesk ? .44 : (writingDesk ? .356 : .450);
-    final depth = compactWritingDesk ? .435 : .400;
+    final side = z + (compactWritingDesk ? .420 : .365);
+    final width = compactWritingDesk ? .560 : (writingDesk ? .356 : .450);
+    final depth = compactWritingDesk ? .450 : .400;
     _object(
       CafeWorld.teaTrayId,
       '차 받침',
@@ -269,6 +301,7 @@ extension _CafeTeaGeometry on CafeWorld {
           CafeModel.teaTray,
           CafePoint(x, .749, side),
           CafePoint(width, .028, depth),
+          tint: const Color(0xffbba88f),
         )) {
           final start = faces.length;
           _roundedSlab(
@@ -310,6 +343,32 @@ extension _CafeTeaGeometry on CafeWorld {
             face.materialTint = const Color(0xff89705a);
           }
         }
+        if (compactWritingDesk) {
+          for (final id in [
+            CafeDeskTea.kettleId,
+            CafeDeskTea.potId,
+            CafeDeskTea.wasteId,
+            CafeDeskTea.leafDishId,
+          ]) {
+            final prop = objects[id];
+            if (prop == null ||
+                reducedDetail &&
+                    (id == CafeDeskTea.wasteId ||
+                        id == CafeDeskTea.leafDishId)) {
+              continue;
+            }
+            final radius = id == CafeDeskTea.leafDishId ? .043 : .062;
+            shadow(
+              prop.pivot.x,
+              prop.pivot.z,
+              radius,
+              radius,
+              y: .767,
+              strength: .12,
+              layer: 2,
+            );
+          }
+        }
       },
     );
   }
@@ -333,9 +392,9 @@ extension _CafeTeaGeometry on CafeWorld {
       kettle: true,
     );
     final leafDish = CafePoint(
-      compactWritingDesk ? -4.01 : -4.347,
+      compactWritingDesk ? -4.105 : -4.347,
       y,
-      z + (compactWritingDesk ? .225 : .484),
+      z + (compactWritingDesk ? .245 : .484),
     );
     _object(
       CafeDeskTea.leafDishId,
@@ -364,10 +423,14 @@ extension _CafeTeaGeometry on CafeWorld {
             sides: reducedDetail ? 12 : 22,
           );
         }
-        for (var i = 0; i < (space.deskTea.leaves == null ? 11 : 0); i++) {
+        for (
+          var i = 0;
+          i < (space.deskTea.leaves == null ? _teaLeafCount : 0);
+          i++
+        ) {
           final angle = i * 2.4;
           final radius = .007 + (i % 4) * .006;
-          faces.add(
+          faces.addAll(
             _teaLeaf(
               leafDish +
                   CafePoint(
@@ -377,12 +440,22 @@ extension _CafeTeaGeometry on CafeWorld {
                   ),
               angle,
               CafeDeskTea.leafDishId,
-              size: 1.25,
+              CafeTea.saejak,
+              i,
+              size: 1.1,
               part: 'tea-dry-leaf',
             ),
           );
         }
       },
+      support: compactWritingDesk ? support : null,
+      footprint: compactWritingDesk
+          ? Rect.fromCenter(
+              center: Offset(leafDish.x, leafDish.z),
+              width: .091,
+              height: .083,
+            )
+          : null,
       type: CafeItemType.fixture,
     );
     if (writingDesk) _wasteBowl(z, support);
@@ -390,7 +463,7 @@ extension _CafeTeaGeometry on CafeWorld {
   }
 
   void _wasteBowl(double deskZ, Rect support) {
-    final x = compactWritingDesk ? -3.67 : -4.199;
+    final x = compactWritingDesk ? -3.680 : -4.199;
     const y = .767, radius = .066;
     final z = deskZ + (compactWritingDesk ? .52 : .233);
     _object(
@@ -428,6 +501,7 @@ extension _CafeTeaGeometry on CafeWorld {
         }
         final amount = space.amount(CafeDeskTea.wasteId, fallback: 0);
         if (amount > 0) {
+          final start = faces.length;
           cylinder(
             x,
             y + _wasteLevel(amount.toDouble()),
@@ -437,6 +511,9 @@ extension _CafeTeaGeometry on CafeWorld {
             const Color(0xff7f6247),
             sides: reducedDetail ? 12 : 20,
           );
+          for (final face in faces.skip(start)) {
+            face.part = 'tea-waste.liquid';
+          }
         }
       },
       footprint: Rect.fromCenter(
@@ -573,10 +650,19 @@ extension _CafeTeaGeometry on CafeWorld {
               sides: 14,
             );
             if (tea.leaves != null) {
-              for (var i = 0; i < 7; i++) {
-                final angle = i * 2.4;
-                final dx = .021 * math.cos(angle), dz = .021 * math.sin(angle);
-                faces.add(_teaLeaf(CafePoint(dx, .028, dz), angle, id));
+              for (var i = 0; i < _teaLeafCount; i++) {
+                faces.addAll(
+                  _teaLeaf(
+                    _teaLeafInPot(i),
+                    i * 2.4 + 3,
+                    id,
+                    tea.leaves!,
+                    i,
+                    size: 1.1,
+                    wet: tea.readyAt != null,
+                    part: 'tea-pot-leaf',
+                  ),
+                );
               }
             }
           }
@@ -670,11 +756,12 @@ extension _CafeTeaGeometry on CafeWorld {
         (discard ? -1.04 : -.76) *
         CafeBody.ease((p - .30) / .13) *
         (1 - CafeBody.ease((p - .72) / .10));
-    // Bring the teapot in from the open side of the saucer, where the
-    // person sitting at the desk can see both the vessel and its spout.
-    final bearing = water || discard
-        ? destination.pivot - source.pivot
-        : camera.right * -1;
+    // Approach from the pot's side of the tray with enough lateral angle
+    // to see the spout, rather than carrying the pot above the notebook.
+    final bearing =
+        destination.pivot -
+        source.pivot +
+        (water || discard ? const CafePoint(0, 0, 0) : camera.right * .10);
     final angle = math.atan2(bearing.z, bearing.x);
     final difference = (angle - source.yaw + math.pi) % (2 * math.pi) - math.pi;
     final yaw = source.yaw + difference * approach;
@@ -695,7 +782,7 @@ extension _CafeTeaGeometry on CafeWorld {
               : .159,
           0,
         ) +
-        (water || discard ? const CafePoint(0, 0, 0) : camera.right * .038);
+        (water || discard ? const CafePoint(0, 0, 0) : camera.right * .012);
     final base =
         CafePoint.lerp(source.pivot, high - rotate(tip), approach) +
         CafePoint(0, .046 * math.sin(math.pi * approach), 0);
@@ -709,6 +796,37 @@ extension _CafeTeaGeometry on CafeWorld {
       tip: tip,
       rotate: rotate,
       at: at,
+    );
+  }
+
+  /// The camera follows both ends of the real operation, instead of pointing
+  /// only at the stationary cup while the pot moves out to the side.
+  CafePoint? teaActionFocus(CafeUseFrame use, CafeCamera actor) {
+    final destinationId = switch (use.kind) {
+      CafeUseKind.addTeaLeaves || CafeUseKind.fillTeapot => CafeDeskTea.potId,
+      CafeUseKind.pourDeskTea => CafeDeskTea.cupId,
+      CafeUseKind.emptyDeskCup ||
+      CafeUseKind.emptyTeapot => CafeDeskTea.wasteId,
+      _ => null,
+    };
+    if (destinationId == null) return null;
+    final destination = objects[destinationId]!;
+    if (use.kind == CafeUseKind.addTeaLeaves) {
+      final dish = objects[CafeDeskTea.leafDishId]!;
+      final movement = _teaLeavesMovement(use, destination.pivot, dish);
+      return CafePoint.lerp(
+        destination.pivot + const CafePoint(0, .080, 0),
+        movement.pivot + const CafePoint(0, .032, 0),
+        .38,
+      );
+    }
+    final source = objects[use.id]!;
+    final movement = _teaPourMovement(actor, use, source, destination);
+    final upper = use.kind == CafeUseKind.fillTeapot ? .145 : .092;
+    return CafePoint.lerp(
+      destination.pivot + const CafePoint(0, .065, 0),
+      movement.base + CafePoint(0, upper, 0),
+      .52,
     );
   }
 
@@ -744,10 +862,27 @@ extension _CafeTeaGeometry on CafeWorld {
     final fill = CafeBody.ease(
       (p - _teaStreamStart) / (_teaStreamStop - _teaStreamStart),
     );
+    final cupAmount = space.amount(CafeDeskTea.cupId, fallback: 0);
+    final opensAfter =
+        !water &&
+        !emptyCup &&
+        (discard || tea.remaining <= CafeDeskTea.cupCapacity - cupAmount);
     for (final face in facesForObject(use.id)) {
       if (emptyCup && (face.part == null || face.part == 'vessel.saucer')) {
         // The saucer stays on the tray.
         yield face;
+        continue;
+      }
+      if (face.part == 'tea-lid.closed' && opensAfter) {
+        final lift = CafeBody.ease((p - .90) / .10);
+        final rest = _useRotate(_teaLidRest, source.yaw, 0);
+        final movement =
+            rest * lift + CafePoint(0, .052 * math.sin(math.pi * lift), 0);
+        yield _useFace(
+          face,
+          (point) => at(point + movement),
+          (n) => rotate(_useRotate(n, -source.yaw, 0)),
+        );
         continue;
       }
       if (face.part == 'tea-lid.rest') {
@@ -766,7 +901,6 @@ extension _CafeTeaGeometry on CafeWorld {
       final drains =
           (emptyCup && face.part == 'drink') ||
           (!water && !emptyCup && face.part == 'infusion');
-      final cupAmount = space.amount(CafeDeskTea.cupId, fallback: 0);
       final drop = drains
           ? fill *
                 (emptyCup
@@ -785,7 +919,24 @@ extension _CafeTeaGeometry on CafeWorld {
             : null,
       );
     }
-    final current = space.amount(CafeDeskTea.cupId, fallback: 0);
+    for (final face in facesForObject(destination.id)) {
+      if (water && face.part == 'tea-lid.rest') {
+        final closing = CafeBody.ease((p - .83) / .17);
+        final offset = _useRotate(_teaLidRest, destination.yaw, 0);
+        final motion =
+            offset * -closing +
+            CafePoint(0, .054 * math.sin(closing * math.pi), 0);
+        yield _useFace(face, (point) => point + motion, (normal) => normal);
+      } else if (fill > 0 &&
+          (water && (face.part == 'tea-pot-leaf' || face.part == 'infusion') ||
+              !water && !discard && face.part == 'drink' ||
+              discard && face.part == 'tea-waste.liquid')) {
+        continue;
+      } else {
+        yield face;
+      }
+    }
+    final current = cupAmount;
     final add = math.min(
       CafeDeskTea.cupCapacity - current,
       space.deskTea.remaining,
@@ -823,12 +974,43 @@ extension _CafeTeaGeometry on CafeWorld {
             CafePoint(radius * math.cos(angle), 0, radius * math.sin(angle));
       }
 
+      Color edgeShade(int i) => Color.lerp(
+        shade,
+        const Color(0xff5f4d32),
+        .09 + .055 * math.cos(2 * math.pi * i / 20),
+      )!;
       for (var i = 0; i < 20; i++) {
         yield CafeFace(
           [landing, edge(i + 1), edge(i)],
           shade,
+          vertexColors: [
+            Color.lerp(shade, CafeWorld.cream, .09)!,
+            edgeShade(i + 1),
+            edgeShade(i),
+          ],
+          litVertexColors: true,
           objectId: use.id,
           part: 'tea-liquid',
+        );
+      }
+    }
+    if (water && fill > 0 && tea.leaves != null && p < .96) {
+      for (var i = 0; i < 9; i++) {
+        final angle = i * 2.4 + fill * .8;
+        final radius = .009 + fill * .016 * ((i % 3 + 2) / 4);
+        yield* _teaLeaf(
+          landing +
+              CafePoint(
+                radius * math.cos(angle),
+                .0007,
+                radius * math.sin(angle),
+              ),
+          angle,
+          destination.id,
+          tea.leaves!,
+          i,
+          wet: true,
+          size: .40 + .60 * fill,
         );
       }
     }
@@ -870,9 +1052,17 @@ extension _CafeTeaGeometry on CafeWorld {
     final direction = CafePoint(math.cos(yaw), 0, math.sin(yaw));
     final reach = ((p - _teaStreamStart) / .045).clamp(0.0, 1.0);
     final tail = ((p - _teaStreamStop) / .028).clamp(0.0, 1.0);
-    final streamColor = water
-        ? const Color(0xffbfcfca)
-        : Color.lerp(color, CafeWorld.cream, .25)!;
+    final streamColor =
+        (water
+                ? const Color(0xffd4e8e0)
+                : Color.lerp(color, CafeWorld.cream, .14)!)
+            .withValues(alpha: .88);
+    final highlight = Color.lerp(
+      streamColor,
+      const Color(0xfffff5d8),
+      .42,
+    )!.withValues(alpha: .90);
+    final edgeTint = streamColor.withValues(alpha: .58);
     CafePoint stream(double t) =>
         CafePoint.lerp(lip, landing, t) +
         direction * (.017 * t * (1 - t)) +
@@ -884,9 +1074,9 @@ extension _CafeTeaGeometry on CafeWorld {
           CafePoint(radius * math.cos(a), 0, radius * math.sin(a));
     }
 
-    for (var i = 0; i < 4; i++) {
-      final t = tail + (reach - tail) * i / 4;
-      final next = tail + (reach - tail) * (i + 1) / 4;
+    for (var i = 0; i < 8; i++) {
+      final t = tail + (reach - tail) * i / 8;
+      final next = tail + (reach - tail) * (i + 1) / 8;
       for (var side = 0; side < 6; side++) {
         yield CafeFace(
           [
@@ -896,6 +1086,13 @@ extension _CafeTeaGeometry on CafeWorld {
             rim(next, side),
           ],
           streamColor,
+          doubleSided: true,
+          vertexColors: [
+            side.isEven ? highlight : edgeTint,
+            side.isEven ? edgeTint : highlight,
+            side.isEven ? edgeTint : highlight,
+            side.isEven ? highlight : edgeTint,
+          ],
           objectId: use.id,
           part: 'tea-stream',
         );

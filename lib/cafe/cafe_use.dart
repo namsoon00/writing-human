@@ -32,15 +32,22 @@ class CafeUseFrame {
     this.held = false,
     this.open = false,
     this.tea,
+    this.steamPhase,
   });
   final String id;
   final CafeUseKind kind;
   final double progress;
   final bool held, open;
   final CafeTea? tea;
+  final double? steamPhase;
 
-  String? get secondaryObjectId =>
-      kind == CafeUseKind.addTeaLeaves ? CafeDeskTea.leafDishId : null;
+  String? get secondaryObjectId => switch (kind) {
+    CafeUseKind.addTeaLeaves => CafeDeskTea.leafDishId,
+    CafeUseKind.fillTeapot => CafeDeskTea.potId,
+    CafeUseKind.pourDeskTea => CafeDeskTea.cupId,
+    CafeUseKind.emptyDeskCup || CafeUseKind.emptyTeapot => CafeDeskTea.wasteId,
+    _ => null,
+  };
 
   bool replaces(String? objectId) =>
       objectId != null && (objectId == id || objectId == secondaryObjectId);
@@ -250,8 +257,11 @@ extension CafeUseGeometry on CafeWorld {
     final sip = _sipTilt(use);
     final forward = CafePoint(math.sin(camera.yaw), 0, -math.cos(camera.yaw));
     // Bring the rim toward the seated eye when taking a sip.
-    return held + CafePoint(0, .085 * sip, 0) - forward * (.065 * sip);
+    return held + CafePoint(0, .145 * sip, 0) - forward * (.045 * sip);
   }
+
+  CafePoint teaSipDisplayPoint(CafeCamera camera, CafeUseFrame use) =>
+      _deskSipPoint(camera, use, thirdPerson: true);
 
   Iterable<CafeFace> presentedObjectFaces(
     CafeCamera camera,
@@ -277,8 +287,13 @@ extension CafeUseGeometry on CafeWorld {
         yield* facesForObject(use.id);
         yield* _teaSteam(
           use.id,
-          obj.pivot + const CafePoint(0, .077, 0),
-          use.progress,
+          obj.pivot +
+              CafePoint(
+                0,
+                .044 + space.amount(obj.id, fallback: 0) * .061 / 3,
+                0,
+              ),
+          use.steamPhase ?? use.progress,
         );
       } else {
         yield* _presentInfusion(use, obj.pivot);

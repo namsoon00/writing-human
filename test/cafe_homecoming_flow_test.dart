@@ -22,6 +22,7 @@ import 'package:writing_human/source/cafe_recommended_books.dart';
 import 'package:writing_human/source/wikisource_preview.dart';
 import 'package:writing_human/ui/cafe_desk.dart';
 import 'package:writing_human/ui/cafe_tea.dart';
+import 'package:writing_human/ui/cafe_product_mesh.dart';
 import 'package:writing_human/ui/cafe_screen.dart';
 import 'package:writing_human/ui/cafe_recommendation_shelf.dart';
 import 'package:writing_human/ui/cafe_scene.dart';
@@ -250,12 +251,84 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('cafe-tea-info')));
     await tester.pumpAndSettle();
     expect(find.text('남아프리카공화국 세더버그'), findsOneWidget);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('cafe-tea-select')));
+    expect(find.byType(CafeTeaLeafPreview), findsNWidgets(2));
+    expect(find.byType(CafeTeaCupPreview), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('cafe-tea-info-choose')));
     await tester.pumpAndSettle();
     expect(result, CafeTea.rooibos);
     expect(find.byType(CafeTeaCounter), findsNothing);
+  });
+
+  testWidgets('Writing directly from tea returns to the existing desk path', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 690);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final room = MemoryCafeSpaceStore();
+    final prepared = const CafeDeskTea()
+        .withLeaves(CafeTea.hojicha)
+        .addWater(DateTime(2026, 12, 21))
+        .pour(3);
+    await room.save(
+      const CafeSpace()
+          .copy(deskTea: prepared)
+          .withAmount(CafeDeskTea.cupId, 3),
+    );
+    var writing = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CafeScreen(
+          books: const [],
+          initialSeat: CafeSeat.window,
+          deskOnly: true,
+          spaceStore: room,
+          moment: DateTime(2026, 12, 21),
+          onWrite: (seat, _) async {
+            expect(seat, CafeSeat.window);
+            writing++;
+            return true;
+          },
+          onTranscribe: (seat, _, _) async {
+            expect(seat, CafeSeat.window);
+            writing++;
+            return true;
+          },
+          onLeave: () {},
+          onRetry: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final scene = find.byType(CafeScene);
+    final view = tester.widget<CafeScene>(scene).controller;
+    final size = tester.getSize(scene);
+    final cup = view.world
+        .facesForObject(CafeDeskTea.cupId)
+        .map((face) => CafeRenderer.project(face.center, view.viewCamera, size))
+        .nonNulls
+        .firstWhere(
+          (point) =>
+              (Offset.zero & size).contains(point) &&
+              CafeRenderer.pick(
+                    point,
+                    view.viewCamera,
+                    size,
+                    view.world,
+                  )?.objectId ==
+                  CafeDeskTea.cupId,
+        );
+    await tester.tapAt(tester.getTopLeft(scene) + cup);
+    await tester.pumpAndSettle();
+    final button = find.byKey(const ValueKey('cafe-tea-return-to-writing'));
+    expect(button, findsOneWidget);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(writing, 1);
+    expect((await room.load()).deskTea.cupTea, CafeTea.hojicha);
+    expect((await room.load()).amount(CafeDeskTea.cupId), 3);
+    expect(find.byKey(const ValueKey('cafe-tea-closeup')), findsNothing);
   });
 
   testWidgets('Cafe spines fit upright titles at phone and large text sizes', (

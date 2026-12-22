@@ -1652,7 +1652,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       return;
     }
     view.inspect(null);
-    final route = paperPanelRoute<void>(
+    final route = paperPanelRoute<bool>(
       (_) => CafeTeaDetail(
         atDesk: view,
         moment: widget.moment,
@@ -1667,8 +1667,9 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       _readingAtCafe = true;
       calmHint = null;
     });
+    bool? writing;
     try {
-      await Navigator.of(context).push(route);
+      writing = await Navigator.of(context).push(route);
       await route.completed;
     } finally {
       if (mounted) {
@@ -1678,6 +1679,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         });
       }
     }
+    if (writing == true && mounted) await _write();
   }
 
   /// Both the close-up and the desk shortcuts use the same action, animation,

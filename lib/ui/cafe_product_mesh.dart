@@ -8,6 +8,7 @@ import '../cafe/cafe_camera.dart';
 import '../cafe/cafe_models.dart';
 import '../cafe/cafe_space.dart';
 import '../cafe/cafe_tea.dart';
+import '../cafe/cafe_tea_leaf.dart';
 
 typedef _ProjectedPoint = ({Offset point, double depth});
 
@@ -328,9 +329,11 @@ class CafeTeaLeafPreview extends StatefulWidget {
     super.key,
     required this.tea,
     required this.teaSetIndex,
+    this.wet = false,
   });
   final CafeTea tea;
   final int teaSetIndex;
+  final bool wet;
 
   @override
   State<CafeTeaLeafPreview> createState() => _CafeTeaLeafPreviewState();
@@ -352,6 +355,7 @@ class _CafeTeaLeafPreviewState extends State<CafeTeaLeafPreview> {
           snapshot.data,
           widget.tea,
           widget.teaSetIndex,
+          widget.wet,
         ),
       ),
     ),
@@ -359,10 +363,11 @@ class _CafeTeaLeafPreviewState extends State<CafeTeaLeafPreview> {
 }
 
 class _TeaLeafPreviewPainter extends CustomPainter {
-  const _TeaLeafPreviewPainter(this.models, this.tea, this.setIndex);
+  const _TeaLeafPreviewPainter(this.models, this.tea, this.setIndex, this.wet);
   final CafeModels? models;
   final CafeTea tea;
   final int setIndex;
+  final bool wet;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -394,49 +399,197 @@ class _TeaLeafPreviewPainter extends CustomPainter {
         (n) => .82 + .17 * n.y.abs(),
       );
     }
-    for (var i = 0; i < 76; i++) {
-      final angle = i * 2.399963;
-      final radius = math.sqrt((i + 1) / 76) * 25;
-      final origin =
-          center +
-          Offset(math.cos(angle) * radius, math.sin(angle) * radius * .58 - 3);
-      final length = switch (tea.family) {
-        CafeTeaFamily.roasted => 7.0 + i % 5,
-        CafeTeaFamily.herbal => 3.5 + i % 4,
-        CafeTeaFamily.oolong when tea == CafeTea.dongDing => 3.0,
-        _ => 5.0 + i % 4,
-      };
-      final leafWidth = switch (tea.family) {
-        CafeTeaFamily.roasted || CafeTeaFamily.herbal => 1.25,
-        CafeTeaFamily.white => 2.8,
-        _ => 1.8,
-      };
-      canvas.save();
-      canvas.translate(origin.dx, origin.dy);
-      canvas.rotate(i * 1.17 + math.sin(i * 5.17) * .7);
-      final leaf = Path()
-        ..moveTo(-length / 2, 0)
-        ..quadraticBezierTo(0, -leafWidth * 1.2, length / 2, -.5)
-        ..quadraticBezierTo(0, leafWidth, -length / 2, 0);
-      final color = Color.lerp(
-        tea.dryColor,
-        const Color(0xffc5aa7c),
-        (i % 5) * .065,
-      )!;
-      canvas.drawPath(leaf, Paint()..color = color);
-      canvas.drawLine(
-        Offset(-length * .36, 0),
-        Offset(length * .35, -.3),
-        Paint()
-          ..color = color.withValues(alpha: .72)
-          ..strokeWidth = .6,
-      );
-      canvas.restore();
-    }
+    _paintLeafPile(canvas, tea, center - const Offset(0, 2), wet: wet);
   }
 
   @override
   bool shouldRepaint(_TeaLeafPreviewPainter oldDelegate) =>
+      oldDelegate.models != models ||
+      oldDelegate.tea != tea ||
+      oldDelegate.setIndex != setIndex ||
+      oldDelegate.wet != wet;
+}
+
+void _paintLeafPile(
+  Canvas canvas,
+  CafeTea tea,
+  Offset center, {
+  bool wet = false,
+}) {
+  final count = wet ? 17 : 44;
+  for (var i = 0; i < count; i++) {
+    final angle = i * 2.399963;
+    final radius = math.sqrt((i + 1) / count) * 25;
+    final origin =
+        center +
+        Offset(math.cos(angle) * radius, math.sin(angle) * radius * .55);
+    final turn = i * 1.17 + math.sin(i * 5.17) * .7;
+    final sin = math.sin(turn), cos = math.cos(turn);
+    Offset project(CafePoint point) =>
+        origin +
+        Offset(
+          (point.x * cos - point.z * sin) * 12,
+          (point.x * sin + point.z * cos) * 6.8 - point.y * 12,
+        );
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: origin + const Offset(0, .7),
+        width: 6,
+        height: 2.5,
+      ),
+      Paint()..color = const Color(0x203b2b1d),
+    );
+    final facets = cafeTeaLeafFacets(tea, i, wet: wet).toList()
+      ..sort(
+        (a, b) => a.points
+            .map((p) => p.y)
+            .reduce((x, y) => x + y)
+            .compareTo(b.points.map((p) => p.y).reduce((x, y) => x + y)),
+      );
+    for (final face in facets) {
+      canvas.drawPath(
+        Path()..addPolygon(face.points.map(project).toList(), true),
+        Paint()..color = face.color,
+      );
+    }
+  }
+}
+
+/// A small still-life of the same modeled cup and actual tea color. The
+/// saucer and vessel are independently projected as in the physical cafe.
+class CafeTeaCupPreview extends StatefulWidget {
+  const CafeTeaCupPreview({
+    super.key,
+    required this.tea,
+    required this.teaSetIndex,
+  });
+  final CafeTea tea;
+  final int teaSetIndex;
+
+  @override
+  State<CafeTeaCupPreview> createState() => _CafeTeaCupPreviewState();
+}
+
+class _CafeTeaCupPreviewState extends State<CafeTeaCupPreview> {
+  late final _models = CafeModels.load(includeAvatars: false);
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 112,
+    height: 100,
+    child: FutureBuilder<CafeModels>(
+      future: _models,
+      builder: (context, snapshot) => CustomPaint(
+        painter: _TeaCupPreviewPainter(
+          snapshot.data,
+          widget.tea,
+          widget.teaSetIndex,
+        ),
+      ),
+    ),
+  );
+}
+
+class _TeaCupPreviewPainter extends CustomPainter {
+  const _TeaCupPreviewPainter(this.models, this.tea, this.setIndex);
+  final CafeModels? models;
+  final CafeTea tea;
+  final int setIndex;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height * .70);
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: center + const Offset(0, 5),
+        width: 102,
+        height: 43,
+      ),
+      Paint()
+        ..color = const Color(0x304b3726)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+    );
+    final available = models;
+    if (available == null) {
+      canvas.drawOval(
+        Rect.fromCenter(center: center, width: 96, height: 48),
+        Paint()..color = const Color(0xffded2b6),
+      );
+      final body = RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: center - const Offset(0, 22),
+          width: 63,
+          height: 56,
+        ),
+        const Radius.circular(19),
+      );
+      canvas.drawRRect(body, Paint()..color = const Color(0xffcabc9f));
+    } else {
+      final variant = setIndex.clamp(0, 2);
+      final saucer = const [
+        CafeModel.saucer,
+        CafeModel.saucerCeladon,
+        CafeModel.saucerChestnut,
+      ][variant];
+      final cup = const [
+        CafeModel.teaCup,
+        CafeModel.teaCupCeladon,
+        CafeModel.teaCupChestnut,
+      ][variant];
+      double light(CafePoint n) => .81 + .15 * n.y.abs() + .04 * n.x;
+      _paintModels(
+        canvas,
+        available,
+        [saucer],
+        (p) => (
+          point: center + Offset(p.x * 100, p.z * 48 - p.y * 8),
+          depth: p.y * 6 + p.z,
+        ),
+        light,
+      );
+      _paintModels(
+        canvas,
+        available,
+        [cup],
+        (p) => (
+          point: center + Offset(p.x * 69, p.z * 34 - p.y * 49 - 4),
+          depth: p.y * .69 + p.z,
+        ),
+        light,
+      );
+    }
+    final surface = Rect.fromCenter(
+      center: center - const Offset(0, 49),
+      width: 57,
+      height: 24,
+    );
+    canvas.drawOval(
+      surface,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          surface.topLeft,
+          surface.bottomRight,
+          [
+            Color.lerp(tea.color, const Color(0xfff4e8bd), .22)!,
+            tea.color,
+            Color.lerp(tea.color, const Color(0xff5f4d32), .28)!,
+          ],
+          [0.0, .5, 1.0],
+        ),
+    );
+    canvas.drawArc(
+      surface.deflate(2),
+      math.pi * 1.03,
+      math.pi * .63,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = .85
+        ..color = const Color(0x99fff6d9),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_TeaCupPreviewPainter oldDelegate) =>
       oldDelegate.models != models ||
       oldDelegate.tea != tea ||
       oldDelegate.setIndex != setIndex;

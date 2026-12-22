@@ -11,6 +11,7 @@ import 'package:writing_human/cafe/cafe_models.dart';
 import 'package:writing_human/cafe/cafe_renderer.dart';
 import 'package:writing_human/cafe/cafe_space.dart';
 import 'package:writing_human/cafe/cafe_tea.dart';
+import 'package:writing_human/cafe/cafe_tea_leaf.dart';
 import 'package:writing_human/cafe/cafe_view_controller.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/cafe/cafe_world.dart';
@@ -331,6 +332,136 @@ void main() {
       });
     },
   );
+  testWidgets(
+    'Tea tray props stay selectable and the camera follows the pour',
+    (tester) async {
+      await tester.runAsync(() async {
+        final models = await CafeModels.load(includeAvatars: false);
+        final ready = const CafeDeskTea()
+            .withLeaves(CafeTea.dongDing)
+            .addWater(DateTime(2026, 12, 21));
+        final ids = [
+          CafeDeskTea.kettleId,
+          CafeDeskTea.potId,
+          CafeDeskTea.cupId,
+          CafeDeskTea.wasteId,
+          CafeDeskTea.leafDishId,
+        ];
+        final size = const Size(320, 510);
+        for (var material = 0; material < 3; material++) {
+          final view = CafeViewController(
+            seat: CafeSeat.window,
+            focusWindowDesk: true,
+            writingDesk: true,
+            preparingDeskTea: true,
+            reducedDetail: true,
+            space: const CafeSpace().withTeaSet(material),
+          );
+          addTearDown(view.dispose);
+          view.useModels(models);
+          final room = view.world;
+          final camera = view.viewCamera;
+          expect(room.validateLayout(), isNull);
+          for (final id in ids) {
+            final faces = room.facesForObject(id).where((f) => f.modelMaterial);
+            final pixels = faces
+                .expand((f) => f.points)
+                .map((p) => CafeRenderer.project(p, camera, size));
+            expect(
+              pixels.every(
+                (p) => p != null && (Offset.zero & size).contains(p),
+              ),
+              isTrue,
+              reason: '$id material $material',
+            );
+            expect(
+              faces.any((f) {
+                final p = CafeRenderer.project(f.center, camera, size);
+                return p != null &&
+                    CafeRenderer.pick(p, camera, size, room)?.objectId == id;
+              }),
+              isTrue,
+              reason: '$id is independently selectable',
+            );
+          }
+          view.applySpace(
+            view.space.copy(deskTea: ready),
+            validate: false,
+            preserveCamera: true,
+          );
+          final before = view.viewCamera;
+          final pouring = view.performUse(
+            CafeDeskTea.potId,
+            CafeUseKind.pourDeskTea,
+          );
+          for (final p in [.30, .52, .78]) {
+            view.advanceUse(p);
+            expect(view.viewCamera.yaw, isNot(before.yaw));
+            final dynamic = view.world.presentedObjectFaces(
+              view.actorCamera,
+              view.useFrame!,
+              thirdPerson: true,
+            );
+            final vessel = dynamic.where(
+              (f) =>
+                  f.modelMaterial &&
+                  (f.objectId == CafeDeskTea.potId ||
+                      f.objectId == CafeDeskTea.cupId),
+            );
+            expect(vessel, isNotEmpty);
+            final pixels = vessel
+                .expand((f) => f.points)
+                .map(
+                  (point) => CafeRenderer.project(point, view.viewCamera, size),
+                );
+            expect(
+              pixels.every(
+                (point) =>
+                    point != null && (Offset.zero & size).contains(point),
+              ),
+              isTrue,
+              reason: 'Both vessels fit the close-up at $p',
+            );
+          }
+          view.advanceUse(1);
+          view.finishUse();
+          expect(await pouring, isTrue);
+          expect(view.viewCamera, same(before));
+        }
+      });
+    },
+  );
+
+  test('Tea leaves have distinct dry shapes and keep their form when brewed', () {
+    final profiles = <String>{};
+    for (final tea in CafeTea.values) {
+      final facets = cafeTeaLeafFacets(tea, 1);
+      expect(facets.every((f) => f.points.every((p) => p.isFinite)), isTrue);
+      profiles.add(
+        facets
+            .expand((f) => f.points)
+            .map(
+              (p) =>
+                  '${p.x.toStringAsFixed(3)},${p.y.toStringAsFixed(3)},${p.z.toStringAsFixed(3)}',
+            )
+            .join(';'),
+      );
+    }
+    expect(profiles.length, CafeTea.values.length);
+    final dry = cafeTeaLeafFacets(CafeTea.dongDing, 0);
+    final wet = cafeTeaLeafFacets(CafeTea.dongDing, 0, wet: true);
+    double length(List<CafeTeaLeafFacet> facets) {
+      final x = facets.expand((f) => f.points).map((p) => p.x);
+      return x.reduce(math.max) - x.reduce(math.min);
+    }
+
+    expect(length(wet), greaterThan(length(dry) * 2));
+    expect(
+      length(cafeTeaLeafFacets(CafeTea.rooibos, 0, wet: true)),
+      lessThan(length(wet) / 2),
+    );
+  });
+
   testWidgets('Every spare desk pen stays visible and clears the holder', (
     tester,
   ) async {

@@ -432,7 +432,7 @@ class CafeViewController extends ChangeNotifier {
         world.objects[id]!.pivot,
     ];
     final center = items.reduce((a, b) => a + b) * (1 / items.length);
-    return _gazeAt(_deskEye, center + const CafePoint(0, .07, 0), .93);
+    return _gazeAt(_deskEye, center + const CafePoint(0, .045, .020), .99);
   }
 
   CafeCamera get teaRestCamera {
@@ -444,17 +444,20 @@ class CafeViewController extends ChangeNotifier {
 
   CafeCamera _teaActionCamera(CafeUseFrame? frame) {
     final close = _teaPreparationCamera;
-    if (frame?.kind != CafeUseKind.sipDeskTea) return close;
-    final p = frame!.progress;
+    if (frame == null) return close;
+    final p = frame.progress;
+    final focus = world.teaActionFocus(frame, actorCamera);
+    if (focus != null) {
+      final detail = _gazeAt(_deskEye, focus, 1.05);
+      final blend =
+          CafeBody.ease(p / .23) * (1 - CafeBody.ease((p - .77) / .23));
+      return CafeCamera.interpolate(close, detail, blend);
+    }
+    if (frame.kind != CafeUseKind.sipDeskTea) return close;
     final glance =
         CafeBody.ease((p - .12) / .22) * (1 - CafeBody.ease((p - .64) / .27));
-    final eye = actorCamera;
-    final forward = CafePoint(math.sin(eye.yaw), 0, -math.cos(eye.yaw));
-    final sipGaze = _gazeAt(
-      _deskEye,
-      eye.position + forward * .25 + const CafePoint(0, -.10, 0),
-      .62,
-    );
+    final cup = world.teaSipDisplayPoint(actorCamera, frame);
+    final sipGaze = _gazeAt(_deskEye, cup + const CafePoint(0, .105, 0), .70);
     return CafeCamera.interpolate(close, sipGaze, glance);
   }
 

@@ -251,7 +251,13 @@ class _CafeTeaDetailState extends State<CafeTeaDetail> {
       canPop: enabled,
       child: PaperPanel(
         header: PaperPanelHeader(
-          '차 우리기',
+          switch (_activeAction) {
+            CafeTeaAction.leaves => '찻잎 담기',
+            CafeTeaAction.water => '물 붓기',
+            CafeTeaAction.pour => '잔에 따르기',
+            CafeTeaAction.sip => '차 마시기',
+            _ => '차 우리기',
+          },
           backLabel: '카페 책상으로',
           canClose: enabled,
           allowWritingReturn: false,
@@ -259,7 +265,13 @@ class _CafeTeaDetailState extends State<CafeTeaDetail> {
             label: '차 정보',
             icon: Icons.info_outline,
             key: const ValueKey('cafe-tea-info'),
-            onPressed: enabled ? () => showCafeTeaInfo(context, shown) : null,
+            onPressed: enabled
+                ? () => showCafeTeaInfo(
+                    context,
+                    shown,
+                    teaSetIndex: space.teaSetIndex,
+                  )
+                : null,
           ),
         ),
         child: LayoutBuilder(
@@ -281,7 +293,7 @@ class _CafeTeaDetailState extends State<CafeTeaDetail> {
               ),
               ConstrainedBox(
                 constraints: BoxConstraints(
-                  minHeight: math.min(106.0, bounds.maxHeight * .50),
+                  minHeight: math.min(152.0, bounds.maxHeight * .50),
                   maxHeight: bounds.maxHeight * .50,
                 ),
                 child: SingleChildScrollView(
@@ -359,8 +371,9 @@ class _CafeTeaDetailState extends State<CafeTeaDetail> {
                             ),
                           ),
                         if (tea.leaves != null || amount > 0)
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               if (amount > 0 || steeping)
                                 TextButton(
@@ -368,6 +381,16 @@ class _CafeTeaDetailState extends State<CafeTeaDetail> {
                                       ? () => setState(() => _resting = true)
                                       : null,
                                   child: const Text('잠시 쉬기'),
+                                ),
+                              if (amount > 0 || steeping)
+                                TextButton(
+                                  key: const ValueKey(
+                                    'cafe-tea-return-to-writing',
+                                  ),
+                                  onPressed: enabled
+                                      ? () => Navigator.of(context).pop(true)
+                                      : null,
+                                  child: const Text('필사하기'),
                                 ),
                               PopupMenuButton<CafeTeaAction>(
                                 key: const ValueKey('cafe-tea-tools'),

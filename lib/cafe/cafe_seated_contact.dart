@@ -124,7 +124,7 @@ extension CafeDeskContacts on CafeWorld {
                 pose.base +
                     pose.rotate(
                       const CafePoint(0, .116, 0) +
-                          _CafeTeaGeometry._teaLidRest * (1 - pose.lidClose) +
+                          CafeTeaGeometry._teaLidRest * (1 - pose.lidClose) +
                           CafePoint(
                             0,
                             .05 * math.sin(math.pi * pose.lidClose),
@@ -167,7 +167,7 @@ extension CafeDeskContacts on CafeWorld {
         final lid =
             object.pivot +
             const CafePoint(0, .116, 0) +
-            _useRotate(_CafeTeaGeometry._teaLidRest, object.yaw, 0) *
+            _useRotate(CafeTeaGeometry._teaLidRest, object.yaw, 0) *
                 pose.lidProgress +
             CafePoint(0, .079 * math.sin(math.pi * pose.lidProgress), 0);
         return hands(

@@ -34,3 +34,15 @@
 사용자가 승인한 귀여운 A안의 실제 남녀 Meshy GLB 및 Mixamo 골격을 연결한다. 원본은 `output/cafe-avatar-meshy-cute-concept-20261221`에 보관한다. `python3 tool/pack_cafe_avatars.py <원본 폴더> assets/cafe_models`로 스킨 가중치·관절·재질을 변환한다. `node tool/pack_cafe_avatar_lod.mjs assets/cafe_models <meshoptimizer 1.3.0 패키지 디렉터리>`로 얼굴·손을 보존하는 경량 인덱스를 붙인다. 원본 남성 8,712·여성 8,936 삼각형, 모바일 인덱스는 남성 5,612·여성 4,200 삼각형이다. 실제 GLB 텍스처는 기기 메모리를 위해 1024px WebP로 변환한다.
 
 승인 당시의 손동작은 찻잎과 다관, 주전자, 찻잔, 펜의 사용 경로에 연결했다. 2026-12-22에는 사용자 요청으로 창가와 차·펜 상세에서 캐릭터와 손을 제거했다. 착석자의 눈높이와 소품의 이동 경로를 유지하며 실사용 책상에는 가구와 소품 모델만 불러온다. 읽기와 필사는 기존 전체 화면으로 전환한다. 기존 둘러보기 공간의 보행은 기존 보행 모델을 유지한다.
+
+
+## 2026-12-22 · 차 세트 가까이 보기와 차 도감
+
+[준비](../output/cafe-tea-ritual-concepts-20261222/01-preparation.png),
+[우리기와 마시기](../output/cafe-tea-ritual-concepts-20261222/02-brew-and-drink.png),
+[차 정보](../output/cafe-tea-ritual-concepts-20261222/03-tea-info.png)에서 승인한
+구도를 기존 3종 실제 Meshy 다구로 적용한다. 독립 메시의 크기·받침·간격·빛을 조절하고
+차 정보에서도 동일 접시와 잔 메시를 불러온다. 찻잎과 찻물·물줄기·김은 선택 상태와 움직임에
+따라 앱의 가벼운 면으로 그린다. 12개 산지를 나타내는 수채 삽화는 생성한 그림을
+`assets/images/cafe-tea-origin-atlas.webp`에 순서대로 묶었다. 산지를 직접 촬영한 사진이
+아니며 실제 제품의 마른 찻잎과 우린 잎은 유형별 모습의 시각적 표현이다.

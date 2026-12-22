@@ -60,6 +60,7 @@ class CafeScene extends StatefulWidget {
     this.onReadDeskSource,
     this.showWritingMarker = true,
     this.teaRest = false,
+    this.teaPreview,
     this.onRenderTiming,
     this.cacheGeometry = true,
     this.detailCulling = true,
@@ -77,6 +78,7 @@ class CafeScene extends StatefulWidget {
   final Widget? deskAction;
   final VoidCallback? onReadDeskSource;
   final bool showWritingMarker, teaRest;
+  final CafeTea? teaPreview;
   final CafeViewController controller;
   final bool interactive, deskOnly;
   final bool editing;
@@ -406,6 +408,7 @@ class _CafeSceneState extends State<CafeScene>
 
   CafeUseFrame? _visibleInfusion(CafeViewController controller, bool preview) {
     if (!controller.atWindowDesk ||
+        widget.teaPreview != null ||
         preview ||
         widget.editing ||
         (!widget.interactive &&
@@ -416,11 +419,13 @@ class _CafeSceneState extends State<CafeScene>
     }
     final tea = controller.space.deskTea;
     final now = widget.clock();
+    final phase = (controller.effectTime / 4.6) % 1;
     if (tea.steeping(now)) {
       return CafeUseFrame(
         CafeDeskTea.potId,
         CafeUseKind.watchInfusion,
         progress: tea.infusionProgress(now),
+        steamPhase: phase,
       );
     }
     final ready = tea.readyAt;
@@ -432,7 +437,19 @@ class _CafeSceneState extends State<CafeScene>
       return CafeUseFrame(
         CafeDeskTea.cupId,
         CafeUseKind.watchInfusion,
-        progress: (now.difference(ready).inMilliseconds / 4600) % 1,
+        progress: 1,
+        steamPhase: phase,
+      );
+    }
+    if ((controller.preparingDeskTea || widget.teaRest) &&
+        tea.remaining > 0 &&
+        ready != null &&
+        now.difference(ready) < const Duration(minutes: 2)) {
+      return CafeUseFrame(
+        CafeDeskTea.potId,
+        CafeUseKind.watchInfusion,
+        progress: 1,
+        steamPhase: phase,
       );
     }
     return null;
@@ -1273,10 +1290,10 @@ class _CafeSceneState extends State<CafeScene>
         useAnimation.duration = Duration(
           milliseconds: switch (frame?.kind) {
             CafeUseKind.sip => 3100,
-            CafeUseKind.sipDeskTea => 6100,
-            CafeUseKind.addTeaLeaves => 2900,
-            CafeUseKind.fillTeapot || CafeUseKind.pourDeskTea => 5500,
-            CafeUseKind.emptyDeskCup || CafeUseKind.emptyTeapot => 4400,
+            CafeUseKind.sipDeskTea => 6900,
+            CafeUseKind.addTeaLeaves => 4200,
+            CafeUseKind.fillTeapot || CafeUseKind.pourDeskTea => 6500,
+            CafeUseKind.emptyDeskCup || CafeUseKind.emptyTeapot => 5200,
             CafeUseKind.refill => 4800,
             CafeUseKind.water => 3900,
             CafeUseKind.putDown => cup ? 2200 : 1700,
@@ -2061,7 +2078,15 @@ class _CafeSceneState extends State<CafeScene>
         final camera =
             preview ??
             (widget.teaRest ? c.teaRestCamera : _teaView(c, c.viewCamera));
-        final infusion = c.useFrame ?? _visibleInfusion(c, preview != null);
+        final infusion =
+            c.useFrame ??
+            (widget.teaPreview == null
+                ? _visibleInfusion(c, preview != null)
+                : CafeUseFrame(
+                    CafeDeskTea.potId,
+                    CafeUseKind.addTeaLeaves,
+                    tea: widget.teaPreview,
+                  ));
         final firstPerson = preview != null || c.firstPerson;
         final canLook =
             widget.interactive &&

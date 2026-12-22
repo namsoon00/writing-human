@@ -1,5 +1,14 @@
 # 검증 기록
 
+## 2026-12-22 · 창가 차 경험의 구도·찻잎·차 도감
+
+- 사용자가 [차 준비](../output/cafe-tea-ritual-concepts-20261222/01-preparation.png), [우리기와 마시기](../output/cafe-tea-ritual-concepts-20261222/02-brew-and-drink.png), [차 정보](../output/cafe-tea-ritual-concepts-20261222/03-tea-info.png)의 시안을 승인했다. 기존 3종 Meshy 차 도구의 위치를 조정하고 12가지 마른 잎과 우린 잎을 공유한 입체 면, 산지 삽화 아틀라스, 찻잎을 담고 물을 붓는 동작과 다관 뚜껑의 복귀, 두 물건을 따라가는 착석 카메라를 적용했다. 새로운 Meshy 메시 생성은 없었다. 기본 차 도구의 기존 사용·저장·다시 우리기를 유지하고 정보의 선택 및 차 화면에서 바로 필사를 시작하는 경로를 검사했다.
+- 실제 Meshy 모델 3종의 320px 상세 화면 투영·각 물건 레이 선택, 차를 따르는 중 다관과 잔이 함께 화면 안에 있는지 검사했다. 12가지 잎의 형태가 다르고 우롱이 펼쳐지는 모습, 차액·물이 도착하는 높이와 이전 저장 상태를 대조했다. [차 따르기 중간 프레임](../output/cafe-tea-ritual-concepts-20261222/local-verified-geometry/pourDeskTea-0.53.png).
+- 첫 공개판 `52b797fc`의 [CI 및 Pages 배포](https://github.com/namsoon00/writing-human/actions/runs/51022816349) 8개 작업 성공. 실제 공개 Chrome 390×844 번들 `95ecabf844d870ef`에서 호지차 고르기·정보에서 확정·담기·물 붓기·따르기·마시기·휴식·재진입과 저장, 0쪽·실행 오류 0건을 대조했다. [공개 결과](../output/cafe-tea-ritual-concepts-20261222/public-390/browser-result.json).
+- 첫 공개판과 같은 커밋에서 `build_published_ios.py --simulator`로 빌드·설치·실행을 확인했다. 새 iPhone 17 Pro iOS 26.2 시뮬레이터에서 XCTest 터치로 같은 전체 순서를 통과했다. SQLite에 잔의 호지차 2모금, 다관 3모금, 창가 자리, 0 책·기록·쪽을 확인했다. [잔에 따르기](../output/cafe-tea-ritual-concepts-20261222/native-screens/07-pour.png) · [차 정보](../output/cafe-tea-ritual-concepts-20261222/native-screens/03-tea-info.png) · [iOS 검사](../output/cafe-tea-ritual-concepts-20261222/native-summary.json) · [저장 결과](../output/cafe-tea-ritual-concepts-20261222/native-sqlite.json).
+- 첫 공개판 320×690 터치에서 차 준비·마시기·휴식까지 성공했지만 늦게 처리되는 찻잔 터치가 꾸미기로 연결되는 현상을 확인했다. 착석 책상에서 길게 누르기는 손을 뗀 포인터 시간으로 확인하게 하고 타이머가 이미 지난 짧은 접촉이 물건 사용을 한 번만 실행하도록 수정했다. 지연된 120ms 접촉과 실제 800ms 접촉으로 대조하는 검사 및 종전 길게 누르기 검사 통과.
+- 최종 `581e3c75` Dart 포맷·Flutter 정적 분석 정상, 전체 Flutter 검사 845개 통과·조건부 제외 7개, [CI 및 Pages 배포](https://github.com/namsoon00/writing-human/actions/runs/51027419892) 8개 작업 성공. 실제 공개 Chrome 320×690의 새 프로필과 번들 `50ca766e436eff89`에서 터치 시각을 140ms 간격으로 보내 차 만들기·마시기·휴식 후 책상 찻잔에 직접 짧게 터치·재진입·저장(호지차 2모금)과 런타임 오류 0건을 확인했다. [최종 재진입](../output/cafe-tea-ritual-concepts-20261222/public-corrected-320/09-restored-tea.png) · [최종 공개 결과](../output/cafe-tea-ritual-concepts-20261222/public-corrected-320/browser-result.json). iOS 시뮬레이터는 후속 터치 보정 이전 차 동선을 확인한 버전이며, 설치형 iOS·Android 실기기와 저사양 기기의 프레임 성능은 미검증이다.
+
 ## 2026-12-22 · 검토한 필사 구절과 오늘의 필사 적용
 
 - 산문·고전 291개를 검토 결과에 맞춰 우선 추천 171개, 장면형 84개, 선정 종료 36개로 적용했다. 검토 대상의 고정 한국 소설 판본 10편과 내장 세계문학에 실제 앱 로더 및 선택 함수를 실행했다. 발췌 291개를 모두 대조해 255개가 표시되고, 53개 본문 범위는 기존 발췌의 정확한 연속 문자열이며, 9개는 상황을 보완했음을 확인했다. 새 발췌의 출처·상황과 기존에 있었던 삽화, 선정 종료한 원문 기록의 연결을 검사했다. 오늘의 필사는 한국 소설 10개, 세계문학 145개와 진달래꽃으로 156개 후보를 갖는다.

@@ -9,6 +9,7 @@
 
 - 기존 책장의 앞 선반에 자리가 남고 마지막 선반이 찬 상태를 재현했다. 390px에서 읽는 작품과 쓰는 책 세 권을 차례로 추가해 실제 책의 아랫변 좌표와 저장 배치를 대조했다. 기존 선반에 표지와 책등이 들어가고 모두 찬 뒤 새 선반이 생겼다. 320px에서는 기존 한 선반의 책등 여섯 권이 두 줄로 접힌 상태에서 새 노트를 만들어 두 번째 줄의 빈자리를 사용함을 확인했다. 기존 책 배치와 직렬화·복원 결과를 검사했다.
 - 변경 파일 Dart 포맷과 Flutter 정적 분석 정상. 책장·SQLite 저장 검사 47개 통과. 설치형 iOS·Android 실기기는 미검증이다.
+- Chrome의 두 신규 검사도 통과했다. [공개판 `defd71ee`의 전체 CI 및 Pages 배포](https://github.com/namsoon00/writing-human/actions/runs/51056239007) 8개 작업 성공. 390×844 독립 Chrome에서 동일한 합성 책장으로 ‘새 책’ → 책 이름 입력 → ‘책 만들고 쓰기’ → 책장 복귀를 수정 전 번들 `b56f9afde6abc179`, 수정 후 `d3ffaf738214248f`에서 비교했다. 새 책은 수정 후 기존 앞 선반의 책등 자리(row 1, order 1)에 저장되고 아래 선반의 화면 높이와 기존 책 배치·글이 그대로 유지됐다. 화면 전환 완료를 기다린 뒤 재검사했으며 실행 오류는 0건이다. [수정 전](../output/bookshelf-fill-20261222/baseline/result.json) · [수정 후](../output/bookshelf-fill-20261222/public-final/result.json) · [공개 화면](../output/bookshelf-fill-20261222/public-final/after.png).
 
 
 ## 2026-12-22 · TestFlight API 키를 이용한 iOS 베타 업로드

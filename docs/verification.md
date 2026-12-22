@@ -1,5 +1,12 @@
 # 검증 기록
 
+## 2026-12-22 · TestFlight API 키를 이용한 iOS 베타 업로드
+
+- 이전에 공개 웹과 같은 `7d56d794` 소스로 준비한 iOS `1.0.0 (2)`를 업로드했다. 현재 원격의 이후 커밋 변경은 이 빌드에 포함되지 않는다. Xcode 아카이브와 App Store 서명 IPA를 내보냈고 앱 및 공유 확장의 `codesign --verify --deep --strict`, 이전 TestFlight 배포판과 번들 ID·팀·App Group 일치 여부를 확인했다. IPA SHA-256 `85222fa9d5c7c5793023da8ec3c4eb914c5be59c4ecb187cfdb28b3678d44321`.
+- Xcode 계정 인증 오류로 이전 업로드가 중단되어 사용자의 요청에 따라 App Store Connect API 접근 승인을 받고 App Manager 역할의 팀 키를 발급했다. 개인 키를 Mac의 `~/.appstoreconnect/private_keys`에 소유자만 접근하도록 보관하고 설정·키의 내용은 Git에 넣지 않았다. 로컬 도구 `~/.codex/local-tools/writing-app-testflight.py`에서 `upload <서명된 IPA>`, `status` 명령을 사용할 수 있다. 실제 API 키 인증으로 앱·빌드·테스트 그룹 조회를 검증했고 `altool`이 87,506,831바이트 업로드 성공을 반환했다.
+- Apple 업로드 식별자로 서버의 처리 상태를 확인했다. 기존 1.0.0 (1)의 내부·외부 테스트가 진행 중이고 기존 공개 링크 제한은 100명이다. 신규 빌드의 서버 처리, 그룹 배정과 실기기 설치·데이터 복원 검수는 별도로 확인한다. SDK 26.4 사용에 대한 2027년 4월 이후 SDK 27 요구 경고가 있다.
+
+
 ## 2026-12-22 · 창가 차 경험의 구도·찻잎·차 도감
 
 - 사용자가 [차 준비](../output/cafe-tea-ritual-concepts-20261222/01-preparation.png), [우리기와 마시기](../output/cafe-tea-ritual-concepts-20261222/02-brew-and-drink.png), [차 정보](../output/cafe-tea-ritual-concepts-20261222/03-tea-info.png)의 시안을 승인했다. 기존 3종 Meshy 차 도구의 위치를 조정하고 12가지 마른 잎과 우린 잎을 공유한 입체 면, 산지 삽화 아틀라스, 찻잎을 담고 물을 붓는 동작과 다관 뚜껑의 복귀, 두 물건을 따라가는 착석 카메라를 적용했다. 새로운 Meshy 메시 생성은 없었다. 기본 차 도구의 기존 사용·저장·다시 우리기를 유지하고 정보의 선택 및 차 화면에서 바로 필사를 시작하는 경로를 검사했다.

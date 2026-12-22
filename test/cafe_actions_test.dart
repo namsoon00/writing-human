@@ -470,7 +470,29 @@ void main() {
     expect(water(begin).color, isNot(water(finish).color));
     expect(water(finish).color, CafeTea.hojicha.color);
     expect(water(begin).points, water(finish).points);
-    expect(sample(.25).where((face) => face.part == 'tea-steam'), hasLength(2));
+    final steam = sample(.25).where((face) => face.part == 'tea-steam');
+    expect(steam, isNotEmpty);
+    expect(
+      steam.any(
+        (face) =>
+            face.vertexColors!.any((color) => color.a == 0) &&
+            face.vertexColors!.any((color) => color.a > 0),
+      ),
+      isTrue,
+    );
+    final cupWorld = CafeWorld(
+      space: CafeSpace(deskTea: tea.pour(3)).withAmount(CafeDeskTea.cupId, 3),
+    );
+    final cupSteam = cupWorld.presentedObjectFaces(
+      camera,
+      const CafeUseFrame(
+        CafeDeskTea.cupId,
+        CafeUseKind.watchInfusion,
+        progress: .5,
+      ),
+    );
+    expect(cupSteam.where((face) => face.part == 'tea-steam'), isNotEmpty);
+    expect(cupSteam.where((face) => face.part == 'drink'), isNotEmpty);
     expect(tea.infusionProgress(now), 0);
     expect(
       tea.infusionProgress(now.add(const Duration(seconds: 3))),

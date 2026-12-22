@@ -107,7 +107,7 @@ SQLite 18의 `pages.ink_runs`와 웹·백업 JSON의 `inkRuns`가 이 범위를 
 
 150×75cm 기본 창가 책상은 A안의 물리 배치를 사용한다. 중앙 노트의 폭과 깊이는 모델·종이·책갈피·지지면·쓰기 버튼의 투영 기준에 함께 적용한다. 가까이 보는 차·펜 카메라는 각 소품의 실제 기준 위치를 따른다. 사용자가 직접 옮긴 책상 소품의 좌표는 기존 배치와 함께 유지한다.
 
-창가의 차 상세 화면은 `CafeTeaDetail`에서 별도 `CafeViewController`를 만들어 실제 모델을 가까이 보인다. 책상과 상세 화면은 같은 `_prepareTea` 동작 및 공간 저장을 사용한다. 담기·물 붓기·따르기·마시기·비우기가 끝난 뒤 양과 완료 시각을 반영한다. 상세의 시점 변경은 책상 카메라를 움직이지 않는다. 저장에 실패하면 같은 화면에서 재시도한다.
+창가의 차 상세 화면은 `CafeTeaDetail`에서 별도 `CafeViewController`를 만들어 실제 모델을 가까이 보인다. 찻잎 고르기의 접시는 같은 Meshy 세트의 선택한 재질 메시와 찻잎 색·형태를 쓰고, 차 정보는 별도 읽기 화면에서 연다. 액면·물줄기·닫힌 다관과 잔의 김은 기존 지오메트리와 일시적인 `CafeUseFrame`을 사용한다. 김은 꼭짓점 알파를 가진 작은 곡면 띠로 표시하고 동작 줄이기·비활성화에서 멈춘다. 잠시 쉬는 카메라는 착석한 눈 위치와 책상 좌표를 참조하고 기존 저장 카메라를 변경하지 않는다. 책상과 상세 화면은 같은 `_prepareTea` 동작 및 공간 저장을 사용한다. 담기·물 붓기·따르기·마시기·비우기가 끝난 뒤 양과 완료 시각을 반영한다. 상세의 시점 변경은 책상 카메라를 움직이지 않는다. 저장에 실패하면 같은 화면에서 재시도한다.
 
 차를 고르는 화면은 산지, 향과 맛, 찻잎 이야기, 첫 잔의 온도·시간, 맛보는 법, 카페인을 담는다. 집에서 우리는 조건은 차와 제품별 출처를 따른다. 카페에서는 7~13초로 줄이며, 우리기를 기다리는 동안 원문을 읽을 수 있다. [TeaSource 우리기 안내](https://www.teasource.com/pages/preparing-tea) · [보이차 종류와 향](https://www.teasource.com/pages/preparing-puer-tea) · [스리랑카 녹차](https://www.teasource.com/collections/shop-all-tea/products/ceylon-rainforest-green-tea) · [윈난 홍차](https://www.teasource.com/products/high-noon-yunnan-black-tea)
 추가 출처는 [제주 세작](https://www.osulloc.com/kr/ko/shop/item/teashop/16359),

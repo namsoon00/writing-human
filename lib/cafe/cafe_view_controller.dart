@@ -432,7 +432,14 @@ class CafeViewController extends ChangeNotifier {
         world.objects[id]!.pivot,
     ];
     final center = items.reduce((a, b) => a + b) * (1 / items.length);
-    return _gazeAt(_deskEye, center + const CafePoint(0, .07, 0), .71);
+    return _gazeAt(_deskEye, center + const CafePoint(0, .07, 0), .93);
+  }
+
+  CafeCamera get teaRestCamera {
+    final notebook = world.targetDesk(CafeSeat.window);
+    final cup = world.objects[CafeDeskTea.cupId]?.pivot ?? notebook;
+    final focus = CafePoint.lerp(notebook, cup, .55);
+    return _gazeAt(_deskEye, focus + const CafePoint(0, .30, 0), .69);
   }
 
   CafeCamera _teaActionCamera(CafeUseFrame? frame) {

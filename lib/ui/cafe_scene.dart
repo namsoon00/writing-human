@@ -59,6 +59,7 @@ class CafeScene extends StatefulWidget {
     this.deskAction,
     this.onReadDeskSource,
     this.showWritingMarker = true,
+    this.teaRest = false,
     this.onRenderTiming,
     this.cacheGeometry = true,
     this.detailCulling = true,
@@ -75,7 +76,7 @@ class CafeScene extends StatefulWidget {
   final String deskWriting;
   final Widget? deskAction;
   final VoidCallback? onReadDeskSource;
-  final bool showWritingMarker;
+  final bool showWritingMarker, teaRest;
   final CafeViewController controller;
   final bool interactive, deskOnly;
   final bool editing;
@@ -407,19 +408,34 @@ class _CafeSceneState extends State<CafeScene>
     if (!controller.atWindowDesk ||
         preview ||
         widget.editing ||
-        (!widget.interactive && !controller.preparingDeskTea) ||
+        (!widget.interactive &&
+            !controller.preparingDeskTea &&
+            !widget.teaRest) ||
         MediaQuery.disableAnimationsOf(context)) {
       return null;
     }
     final tea = controller.space.deskTea;
     final now = widget.clock();
-    return tea.steeping(now)
-        ? CafeUseFrame(
-            CafeDeskTea.potId,
-            CafeUseKind.watchInfusion,
-            progress: tea.infusionProgress(now),
-          )
-        : null;
+    if (tea.steeping(now)) {
+      return CafeUseFrame(
+        CafeDeskTea.potId,
+        CafeUseKind.watchInfusion,
+        progress: tea.infusionProgress(now),
+      );
+    }
+    final ready = tea.readyAt;
+    if ((controller.preparingDeskTea || widget.teaRest) &&
+        controller.space.amount(CafeDeskTea.cupId, fallback: 0) > 0 &&
+        tea.cupTea == tea.leaves &&
+        ready != null &&
+        now.difference(ready) < const Duration(minutes: 2)) {
+      return CafeUseFrame(
+        CafeDeskTea.cupId,
+        CafeUseKind.watchInfusion,
+        progress: (now.difference(ready).inMilliseconds / 4600) % 1,
+      );
+    }
+    return null;
   }
 
   CafeCamera _teaView(CafeViewController controller, CafeCamera normal) {
@@ -2037,7 +2053,9 @@ class _CafeSceneState extends State<CafeScene>
       builder: (context, constraints) {
         final size = constraints.biggest, c = widget.controller;
         final preview = _previewCamera(c, size);
-        final camera = preview ?? _teaView(c, c.viewCamera);
+        final camera =
+            preview ??
+            (widget.teaRest ? c.teaRestCamera : _teaView(c, c.viewCamera));
         final infusion = c.useFrame ?? _visibleInfusion(c, preview != null);
         final firstPerson = preview != null || c.firstPerson;
         final canLook =

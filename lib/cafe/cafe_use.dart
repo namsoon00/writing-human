@@ -273,7 +273,16 @@ extension CafeUseGeometry on CafeWorld {
       return;
     }
     if (use.kind == CafeUseKind.watchInfusion) {
-      yield* _presentInfusion(use, obj.pivot);
+      if (obj.id == CafeDeskTea.cupId) {
+        yield* facesForObject(use.id);
+        yield* _teaSteam(
+          use.id,
+          obj.pivot + const CafePoint(0, .077, 0),
+          use.progress,
+        );
+      } else {
+        yield* _presentInfusion(use, obj.pivot);
+      }
       return;
     }
     if (use.kind == CafeUseKind.addTeaLeaves) {

@@ -120,27 +120,60 @@ extension _CafeTeaGeometry on CafeWorld {
         size: .65 + .7 * CafeBody.ease(p),
       );
     }
-    for (var i = 0; i < 2; i++) {
-      final t = (p * 2.6 + i * .42) % 1;
-      final center =
-          pot +
+    yield* _teaSteam(use.id, pot + const CafePoint(0, .102, 0), p * 2.6);
+  }
+
+  Iterable<CafeFace> _teaSteam(
+    String id,
+    CafePoint origin,
+    double phase,
+  ) sync* {
+    const mist = Color(0xfff6ead1);
+    final transparent = mist.withValues(alpha: 0);
+    // Two slowly curling plumes have faded edges and tips. Vertex alpha is
+    // shared by the Canvas and GPU renderers, so no opaque cards are visible.
+    for (var plume = 0; plume < 2; plume++) {
+      CafePoint center(double t) =>
+          origin +
           CafePoint(
-            math.sin(t * 5 + i) * .026,
-            y + .028 + t * .105,
-            (i - .5) * .029,
+            .018 * t * math.sin(t * 6.5 - phase * math.pi * 2 + plume * 1.5),
+            .143 * t,
+            (plume - .5) * .018 +
+                .012 * t * math.sin(t * 5 + phase * math.pi * 2),
           );
-      final softness = math.sin(t * math.pi) * (1 - p * .45);
-      final shade = const Color(0xfff6ead1).withValues(alpha: .16 * softness);
-      final base = CafePoint(.014 + .012 * t, 0, .007);
-      final top = center + CafePoint(.009 * math.sin(t * 6), .036, 0);
-      yield CafeFace(
-        [center - base, center + base, top + base, top - base],
-        shade,
-        objectId: use.id,
-        doubleSided: true,
-        unlit: true,
-        part: 'tea-steam',
+      double radius(double t) => .004 + .013 * math.sin(t * math.pi / 2);
+      Color shade(double t) => mist.withValues(
+        alpha:
+            .21 *
+            math.sin(t * math.pi) *
+            (.85 + .15 * math.cos(phase * math.pi * 2 + plume)),
       );
+      for (var segment = 0; segment < 7; segment++) {
+        final a = segment / 7, b = (segment + 1) / 7;
+        final low = center(a), high = center(b);
+        final c0 = shade(a), c1 = shade(b);
+        for (final axis in [
+          const CafePoint(1, 0, 0),
+          const CafePoint(0, 0, 1),
+        ]) {
+          for (final side in [-1, 1]) {
+            yield CafeFace(
+              [
+                low,
+                low + axis * (side * radius(a)),
+                high + axis * (side * radius(b)),
+                high,
+              ],
+              mist.withValues(alpha: .21),
+              vertexColors: [c0, transparent, transparent, c1],
+              objectId: id,
+              doubleSided: true,
+              unlit: true,
+              part: 'tea-steam',
+            );
+          }
+        }
+      }
     }
   }
 
@@ -478,7 +511,7 @@ extension _CafeTeaGeometry on CafeWorld {
           }
           final tea = space.deskTea;
           if (writingDesk) {
-            final closed = tea.leaves == null;
+            final closed = tea.leaves == null || tea.remaining > 0;
             final lid =
                 const CafePoint(0, .092, 0) +
                 (closed ? const CafePoint(0, 0, 0) : _teaLidRest);

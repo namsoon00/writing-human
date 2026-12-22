@@ -394,24 +394,34 @@ class _TeaLeafPreviewPainter extends CustomPainter {
         (n) => .82 + .17 * n.y.abs(),
       );
     }
-    for (var i = 0; i < 28; i++) {
+    for (var i = 0; i < 76; i++) {
       final angle = i * 2.399963;
-      final radius = math.sqrt((i + 1) / 28) * 23;
+      final radius = math.sqrt((i + 1) / 76) * 25;
       final origin =
           center +
           Offset(math.cos(angle) * radius, math.sin(angle) * radius * .58 - 3);
-      final length = tea == CafeTea.dongDing ? 3.0 : 5.0 + (i % 4);
+      final length = switch (tea.family) {
+        CafeTeaFamily.roasted => 7.0 + i % 5,
+        CafeTeaFamily.herbal => 3.5 + i % 4,
+        CafeTeaFamily.oolong when tea == CafeTea.dongDing => 3.0,
+        _ => 5.0 + i % 4,
+      };
+      final leafWidth = switch (tea.family) {
+        CafeTeaFamily.roasted || CafeTeaFamily.herbal => 1.25,
+        CafeTeaFamily.white => 2.8,
+        _ => 1.8,
+      };
       canvas.save();
       canvas.translate(origin.dx, origin.dy);
       canvas.rotate(i * 1.17 + math.sin(i * 5.17) * .7);
       final leaf = Path()
         ..moveTo(-length / 2, 0)
-        ..quadraticBezierTo(0, -2.4, length / 2, -.5)
-        ..quadraticBezierTo(0, 1.8, -length / 2, 0);
+        ..quadraticBezierTo(0, -leafWidth * 1.2, length / 2, -.5)
+        ..quadraticBezierTo(0, leafWidth, -length / 2, 0);
       final color = Color.lerp(
         tea.dryColor,
         const Color(0xffc5aa7c),
-        (i % 5) * .10,
+        (i % 5) * .065,
       )!;
       canvas.drawPath(leaf, Paint()..color = color);
       canvas.drawLine(

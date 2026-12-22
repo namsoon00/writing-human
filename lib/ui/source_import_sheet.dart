@@ -14,6 +14,7 @@ import '../source/photo_line_review.dart';
 import '../source/photo_text_layout.dart';
 import '../source/source_intake.dart';
 import '../source/source_scan.dart';
+import '../source/screenshot_text_region.dart';
 import '../source/source_recommendations.dart';
 import 'book_details.dart';
 import 'paper.dart';
@@ -61,6 +62,7 @@ enum _PhotoAction {
   textKinds,
   exerciseKinds,
   textSelection,
+  entireScreenshot,
 }
 
 class SourceImportSheet extends StatefulWidget {
@@ -144,8 +146,15 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
   late SourcePhoto? _originalPhoto = widget.initialPhoto;
   late List<double>? _photoRegion = widget.initialPhotoRegion;
   Rect? _scanRegion;
+  bool _smartScreenshot = false;
+  String? _smartCitation, _priorSmartCitation;
   CameraPage? _cameraPage;
-  ({SourceScan scan, CameraPage? page, PhotoContentAnalysis? analysis})?
+  ({
+    SourceScan scan,
+    CameraPage? page,
+    PhotoContentAnalysis? analysis,
+    bool printedLines,
+  })?
   _beforeAdjustment;
   bool _savingPhoto = false;
   bool _showPhotoText = false;
@@ -260,6 +269,8 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
         _scan = null;
         _cameraPage = null;
         _scanRegion = null;
+        _smartScreenshot = false;
+        _smartCitation = _priorSmartCitation = null;
         _beforeAdjustment = null;
         _bookId = widget.bookId;
         _error = null;
@@ -521,7 +532,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
 
   Future<void> _importScreenshot(SourcePhoto photo, String? citation) async {
     final hasDraft = _text.text.trim().isNotEmpty || _originalPhoto != null;
-    final scan = hasDraft ? await _recognize(photo) : null;
+    final scan = hasDraft ? await _recognizeInitialPhoto(photo) : null;
     if (!mounted || (hasDraft && scan == null)) return;
     setState(() => _setPickedPhoto(photo));
     if (_bodyScroll.hasClients) _bodyScroll.jumpTo(0);
@@ -530,7 +541,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       await _extractPhoto();
     } else {
       _text.clear();
-      _reviewScan(scan);
+      _reviewInitialPhoto(scan);
     }
   }
 
@@ -605,15 +616,15 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     try {
       final photo = await widget.intake.pickPhoto(camera: camera);
       if (!mounted || photo == null) return;
-      SourceScan? replacement;
+      ScreenshotReading? replacement;
       if (replacing) {
-        replacement = await _recognize(photo);
+        replacement = await _recognizeInitialPhoto(photo);
         if (!mounted || replacement == null) return;
       }
       setState(() => _setPickedPhoto(photo));
       if (_bodyScroll.hasClients) _bodyScroll.jumpTo(0);
       if (replacement != null) {
-        _reviewScan(replacement);
+        _reviewInitialPhoto(replacement);
         return;
       }
     } on SourceIntakeException catch (error) {
@@ -631,6 +642,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
   }
 
   void _setPickedPhoto(SourcePhoto photo) {
+    _clearSmartScreenshot();
     _clearWholeEditor();
     _draftEntry = true;
     _originalPhoto = photo;
@@ -762,6 +774,116 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     }
   }
 
+  Future<ScreenshotReading?> _recognizeInitialPhoto(
+    SourcePhoto photo, {
+    Rect? region,
+  }) async {
+    if (region != null) {
+      final scan = await _recognize(photo, region: region);
+      return scan == null ? null : ScreenshotReading(scan, region: region);
+    }
+    // Detect only high-confidence panels before asking the platform OCR to read
+    // them. The full photograph and the ordinary recognition path remain available.
+    final version = ++_recognitionVersion;
+    bool current() => mounted && version == _recognitionVersion;
+    setState(() {
+      _busy = true;
+      _readingPhoto = true;
+      _error = null;
+    });
+    Rect? panel;
+    try {
+      panel = await screenshotPanel(photo.bytes);
+    } catch (_) {
+      // A failed thumbnail analysis must not prevent ordinary photo recognition.
+    } finally {
+      if (current()) {
+        setState(() {
+          _busy = false;
+          _readingPhoto = false;
+        });
+      }
+    }
+    if (!current()) return null;
+    if (panel != null) {
+      final cropped = await _recognize(photo, region: panel);
+      if (!mounted || _recognitionVersion != version + 1) return null;
+      if (cropped != null && hasScreenshotText(cropped)) {
+        return readScreenshotPanel(cropped, panel);
+      }
+    }
+    final scan = await _recognize(photo);
+    if (scan == null || !mounted) return null;
+    return readScreenshotChrome(scan);
+  }
+
+  void _reviewInitialPhoto(ScreenshotReading reading) {
+    _scanRegion = reading.region;
+    _smartScreenshot = reading.automatic;
+    var scan = reading.scan;
+    final citation = reading.citation;
+    if (citation != null && !_citation.text.contains(citation)) {
+      final existing = _citation.text.trim();
+      final suggested = existing.isEmpty ? citation : '$citation · $existing';
+      if (suggested.length <= 500) {
+        _priorSmartCitation = _citation.text;
+        _smartCitation = suggested;
+        _citation.text = suggested;
+      } else {
+        scan = reading.unseparatedScan ?? scan;
+      }
+    }
+    _reviewScan(
+      scan,
+      selectAll: reading.automatic,
+      printedLines: reading.printedLines,
+    );
+    _updateSmartPhotoRegion();
+  }
+
+  void _updateSmartPhotoRegion() {
+    if (!_smartScreenshot) return;
+    setState(() {
+      final region = _scanRegion;
+      _photoRegion =
+          photoExcerptRegion([
+            for (final row in _photoLayout.rows)
+              if (row.line.bounds case final bounds?) _onOriginalPhoto(bounds),
+          ]) ??
+          (region == null
+              ? null
+              : [region.left, region.top, region.right, region.bottom]);
+    });
+  }
+
+  void _clearSmartScreenshot() {
+    if (_smartCitation != null && _citation.text == _smartCitation) {
+      _citation.text = _priorSmartCitation ?? '';
+    }
+    _smartCitation = _priorSmartCitation = null;
+    _smartScreenshot = false;
+  }
+
+  Future<void> _readEntireScreenshot() async {
+    final photo = _originalPhoto;
+    final editor = _wholeEditor;
+    if (photo == null ||
+        editor == null ||
+        !await _confirmWholeReplacement('사진 전체의 글을 읽을까요?') ||
+        !mounted ||
+        editor != _wholeEditor ||
+        !_editable) {
+      return;
+    }
+    final scan = await _recognize(photo, excludePageNumbers: false);
+    if (scan == null || !mounted || editor != _wholeEditor) return;
+    _clearSmartScreenshot();
+    _scanRegion = null;
+    _photoRegion = null;
+    _beforeAdjustment = null;
+    _reviewScan(scan);
+  }
+
   Future<void> _extractPhoto() async {
     final photo = _originalPhoto;
     if (photo == null || !_editable || !_photoReady) return;
@@ -786,11 +908,9 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       if (!mounted || replace != true || !_editable) return;
     }
     FocusScope.of(context).unfocus();
-    final region = _cropRegion;
-    final scan = await _recognize(photo, region: region);
-    if (scan == null || !mounted) return;
-    _scanRegion = region;
-    _reviewScan(scan);
+    final reading = await _recognizeInitialPhoto(photo, region: _cropRegion);
+    if (reading == null || !mounted) return;
+    _reviewInitialPhoto(reading);
   }
 
   Iterable<ScanParagraph> get _wholeParagraphs => (_selectedScan ?? _scan!)
@@ -868,6 +988,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     SourceScan scan, {
     CameraPage? cameraPage,
     bool selectAll = false,
+    bool printedLines = false,
     PhotoContentAnalysis? analysis,
   }) {
     FocusScope.of(context).unfocus();
@@ -890,7 +1011,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       }
       _printedLayout = PhotoTextLayout.fromScan(scan, joinWraps: false);
       _readingLayout = PhotoTextLayout.fromScan(scan);
-      _showPrintedLines = false;
+      _showPrintedLines = printedLines;
       _cameraPage = cameraPage ?? scan.projection;
       _error = null;
       final text = _wholeText;
@@ -925,6 +1046,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       scan: scan,
       page: _cameraPage,
       analysis: _contentAnalysis,
+      printedLines: _showPrintedLines,
     );
     CameraPage? projection;
     final adjusted = await _recognize(
@@ -946,7 +1068,18 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     );
     if (!mounted || adjusted == null) return;
     _beforeAdjustment = baseline;
-    _reviewScan(adjusted, cameraPage: projection);
+    final screenshot = _smartScreenshot
+        ? (_scanRegion == null
+              ? readScreenshotChrome(adjusted)
+              : readScreenshotPanel(adjusted, _scanRegion))
+        : null;
+    _reviewScan(
+      screenshot?.scan ?? adjusted,
+      cameraPage: projection,
+      selectAll: _smartScreenshot,
+      printedLines: screenshot?.printedLines ?? false,
+    );
+    _updateSmartPhotoRegion();
   }
 
   void _restoreUnadjusted() {
@@ -957,7 +1090,10 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       before.scan,
       cameraPage: before.page,
       analysis: before.analysis,
+      selectAll: _smartScreenshot,
+      printedLines: before.printedLines,
     );
+    _updateSmartPhotoRegion();
   }
 
   ScanLine? get _lineToReview {
@@ -1714,6 +1850,7 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
         : Rect.fromLTRB(region[0], region[1], region[2], region[3]);
     final scan = await _recognize(photo, region: box, outline: chosen.outline);
     if (scan == null || !mounted || _wholeEditor != editor) return;
+    _clearSmartScreenshot();
     _photoRegion = region;
     _scanRegion = box;
     _beforeAdjustment = null;
@@ -1761,6 +1898,8 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
         } else {
           _restoreUnadjusted();
         }
+      case _PhotoAction.entireScreenshot:
+        await _readEntireScreenshot();
       case _PhotoAction.reviewLine:
         await _reviewPhotoLine();
       case _PhotoAction.lineLayout:
@@ -1790,6 +1929,11 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     color: originalPanelColor,
     surfaceTintColor: Colors.transparent,
     itemBuilder: (_) => [
+      if (_smartScreenshot)
+        const PopupMenuItem(
+          value: _PhotoAction.entireScreenshot,
+          child: Text('사진 전체 다시 읽기'),
+        ),
       PopupMenuItem(
         value: _PhotoAction.adjust,
         child: Text(_beforeAdjustment == null ? '보정해 다시 읽기' : '보정 전 결과 보기'),
@@ -2131,9 +2275,13 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
         IndexedStack(
           index: _photoTapAnchor == null ? 0 : 1,
           alignment: AlignmentDirectional.centerStart,
-          children: const [
-            Text('글줄을 긋거나 첫 문장을 눌러 보세요.'),
-            Text('더 담으려면 마지막 문장을 눌러 보세요.'),
+          children: [
+            Text(
+              _smartScreenshot
+                  ? '본문을 골랐어요. 사진에서 다시 고를 수 있어요.'
+                  : '글줄을 긋거나 첫 문장을 눌러 보세요.',
+            ),
+            const Text('더 담으려면 마지막 문장을 눌러 보세요.'),
           ],
         ),
         PaperActionBar(

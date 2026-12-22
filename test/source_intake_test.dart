@@ -195,6 +195,7 @@ class FakeIntake extends SourceIntake {
   bool? pickedWithCamera;
   SourcePhoto? recovered;
   SourceScan? positioned;
+  SourceScan? croppedPositioned;
   Rect? recognizedRegion;
   List<Offset> recognizedOutline = const [];
   final SourcePhoto photo;
@@ -234,6 +235,7 @@ class FakeIntake extends SourceIntake {
     recognizedRegion = region;
     recognizedOutline = outline;
     if (region == null && positioned != null) return positioned!;
+    if (region != null && croppedPositioned != null) return croppedPositioned!;
     return SourceScan.fromText(
       photo.bytes,
       reading == null ? blocks : await reading!.future,
@@ -3966,6 +3968,106 @@ void main() {
         [first, last],
       );
       expect(store.data.activePage!.text, existing().activePage!.text);
+    },
+  );
+
+  testWidgets(
+    'A screenshot suggests the poem, preserves the image and can read the whole screen',
+    (tester) async {
+      await preparePhotoStorage(tester);
+      final store = MemoryStore()..data = existing();
+      final frame = image.Image(width: 300, height: 660);
+      image.fill(frame, color: image.ColorRgb8(24, 24, 24));
+      image.fillRect(
+        frame,
+        x1: 0,
+        y1: 264,
+        x2: 299,
+        y2: 434,
+        color: image.ColorRgb8(248, 248, 248),
+      );
+      final bytes = image.encodePng(frame, level: 0);
+      ScanLine centered(String text, double y, double width) =>
+          ScanLine(text, bounds: Rect.fromLTWH(.5 - width / 2, y, width, .04));
+      final crop = SourceScan(
+        bytes,
+        [
+          ScanParagraph([centered('고요한 저녁', .1, .16)]),
+          ScanParagraph([centered('길을 따라 천천히 걷는다', .23, .52)]),
+          ScanParagraph([centered('작은 바람이 지나간다', .34, .49)]),
+          ScanParagraph([centered('마음에 빛이 남는다', .45, .43)]),
+          ScanParagraph([centered('김가람', .77, .10)]),
+        ],
+        width: 300,
+        height: 170,
+      );
+      final intake = FakeIntake(photo: SourcePhoto('screenshot.png', bytes))
+        ..croppedPositioned = crop
+        ..positioned = SourceScan(
+          bytes,
+          [
+            ScanParagraph([centered('m.example.com', .1, .5)]),
+            ScanParagraph([centered('길을 따라 천천히 걷는다', .48, .52)]),
+          ],
+          width: 300,
+          height: 660,
+        );
+      await open(tester, store, intake);
+      await openRegistration(tester);
+      await tester.tap(find.byKey(const ValueKey('source-camera-direct')));
+      await tester.pump();
+      for (
+        var attempt = 0;
+        attempt < 120 && find.byType(PhotoExcerptPaper).evaluate().isEmpty;
+        attempt++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+        );
+        await tester.pump(const Duration(milliseconds: 25));
+      }
+      await tester.pumpAndSettle();
+      expect(intake.recognizedRegion!.top, closeTo(.4, .015));
+      expect(photoDraft(tester), '길을 따라 천천히 걷는다\n작은 바람이 지나간다\n마음에 빛이 남는다');
+      expect(find.text('고요한 저녁 · 김가람'), findsOneWidget);
+      Future<void> waitForReading(String text) async {
+        for (
+          var attempt = 0;
+          attempt < 120 && !photoDraft(tester).contains(text);
+          attempt++
+        ) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)),
+          );
+          await tester.pump(const Duration(milliseconds: 25));
+        }
+        await tester.pumpAndSettle();
+        expect(photoDraft(tester), contains(text));
+      }
+
+      await openPhotoMenu(tester);
+      await tester.tap(find.text('사진 전체 다시 읽기'));
+      await tester.pump();
+      await waitForReading('m.example.com');
+      expect(intake.recognizedRegion, isNull);
+      expect(find.text('고요한 저녁 · 김가람'), findsNothing);
+      await openPhotoMenu(tester);
+      await tester.tap(find.text('사진 바꾸기'));
+      await tester.pump();
+      await waitForReading('마음에 빛이 남는다');
+      expect(intake.recognizedRegion, isNotNull);
+      await saveWithPhoto(tester);
+      final saved = store.data.activeRecord!.originals.single;
+      expect(saved.text, '길을 따라 천천히 걷는다\n작은 바람이 지나간다\n마음에 빛이 남는다');
+      expect(saved.citation, '고요한 저녁 · 김가람');
+      expect(saved.photoLines, hasLength(3));
+      expect(saved.photoRegion![1], greaterThan(.4));
+      expect(
+        await tester.runAsync(
+          () => const OriginalPhotoStore().load(saved.photoId!),
+        ),
+        bytes,
+      );
     },
   );
 

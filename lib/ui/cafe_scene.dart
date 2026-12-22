@@ -651,8 +651,9 @@ class _CafeSceneState extends State<CafeScene>
               }
               _lastSeatedUseFrame = elapsed;
             }
-            final kind = c.useFrame?.kind;
-            // Tea movements ease their own lift, pour and contact phases.
+            final frame = c.useFrame;
+            final kind = frame?.kind;
+            // Both tea and desk pens ease their own lift and contact phases.
             final tea = switch (kind) {
               CafeUseKind.sip ||
               CafeUseKind.refill ||
@@ -664,8 +665,12 @@ class _CafeSceneState extends State<CafeScene>
               CafeUseKind.sipDeskTea => true,
               _ => false,
             };
-            widget.controller.advanceUse(
-              tea
+            final deskPen =
+                c.writingDesk &&
+                (kind == CafeUseKind.pickUp || kind == CafeUseKind.putDown) &&
+                c.world.objects[frame?.id]?.parent == CafeWorld.penTrayId;
+            c.advanceUse(
+              tea || deskPen
                   ? useAnimation.value
                   : Curves.easeInOutCubic.transform(useAnimation.value),
             );
@@ -1769,10 +1774,10 @@ class _CafeSceneState extends State<CafeScene>
       if (edge.action case final String id
           when id != 'ritual.window.today' || widget.onReadDeskSource == null)
         Positioned(
-          left: edge.anchor.dx - 20,
-          top: edge.anchor.dy - 20,
-          width: 40,
-          height: 40,
+          left: edge.anchor.dx - 24,
+          top: edge.anchor.dy - 24,
+          width: 48,
+          height: 48,
           child: Semantics(
             key: ValueKey('cafe-item-action-$id'),
             identifier: 'cafe-geometry-action-$id',

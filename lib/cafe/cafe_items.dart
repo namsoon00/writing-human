@@ -130,12 +130,12 @@ extension _IndividualCafeItems on CafeWorld {
           ? CafeWorld.dailyBookId
           : CafeWorld.sourceBookId;
       final index = recentBookIndex ?? daily;
-      final width = compactWritingDesk ? .155 : .197;
-      final length = compactWritingDesk ? .210 : .215;
+      final width = compactWritingDesk ? .180 : .197;
+      final length = compactWritingDesk ? .240 : .215;
       final position = space.poses.containsKey(id)
           ? null
           : [
-                  if (compactWritingDesk) Offset(-3.965, z - .285),
+                  if (compactWritingDesk) Offset(-4.09, z - .16),
                   if (compactWritingDesk) Offset(-3.80, z - .45),
                   Offset(-3.966, z + .273),
                   Offset(-4.055, z + .273),
@@ -620,24 +620,21 @@ extension _IndividualCafeItems on CafeWorld {
         for (final (index, pen) in spares.indexed) {
           final turn = index * 2.4;
           final dx = math.cos(turn), dz = math.sin(turn);
-          // The approved pens cluster at the bottom and lean irregularly.
-          // The same positions are used at the writing desk and in the close-up.
-          final (width, depth, leanWidth, leanDepth) = switch (pen) {
-            CafeDeskPen.ballpoint => (-.025, .010, -.16, .13),
-            CafeDeskPen.gel => (-.016, -.011, .08, -.055),
-            CafeDeskPen.fountain => (.001, -.009, .16, -.035),
-            CafeDeskPen.pencil => (-.003, .015, .14, .115),
-            CafeDeskPen.smooth => (.018, -.009, .24, -.05),
-            CafeDeskPen.light => (.016, .008, .27, .105),
-          };
+          // Fixed slots keep the other pens in place when one is taken out.
+          // Stagger the feet in depth and fan the caps across the long axis
+          // of the holder so a front-facing view exposes every barrel.
+          final slot = CafeDeskPen.displayOrder.indexOf(pen);
+          final side = slot - 2.5;
+          final depth = slot.isEven ? .011 : -.011;
+          final leanDepth = slot.isEven ? .065 : -.065;
           final foot =
               center +
               (writingDesk
-                  ? CafePoint(depth, .010, width)
+                  ? CafePoint(depth, .010, side * .009)
                   : CafePoint(dx * .010, .019, dz * .010));
           final cap = writingDesk
               ? foot +
-                    CafePoint(leanDepth, 1, leanWidth).normalized *
+                    CafePoint(leanDepth, 1, side * .095).normalized *
                         _deskPenLength(pen)
               : center +
                     CafePoint(dx * .028, .181 + (index % 3) * .009, dz * .028);

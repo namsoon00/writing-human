@@ -1,9 +1,11 @@
+import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:writing_human/ui/cafe_product_mesh.dart';
 import 'package:writing_human/ui/paper.dart';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:writing_human/cafe/cafe_camera.dart';
 import 'package:writing_human/cafe/cafe_atmosphere.dart';
 import 'package:writing_human/cafe/cafe_models.dart';
 import 'package:writing_human/cafe/cafe_renderer.dart';
@@ -329,4 +331,163 @@ void main() {
       });
     },
   );
+  testWidgets('Every spare desk pen stays visible and clears the holder', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      final models = await CafeModels.load(includeAvatars: false);
+      const size = Size(320, 690);
+      final slots = <CafeDeskPen, CafePoint>{};
+      for (final (variant, selected) in CafeDeskPen.displayOrder.indexed) {
+        final space = const CafeSpace()
+            .withDeskPen(selected)
+            .withPenHolder(variant % 3);
+        final closeup = CafeViewController(
+          seat: CafeSeat.window,
+          focusWindowDesk: true,
+          writingDesk: true,
+          selectingDeskPen: true,
+          reducedDetail: true,
+          space: space,
+        );
+        addTearDown(closeup.dispose);
+        closeup.useModels(models);
+        final world = closeup.world;
+        final camera = closeup.viewCamera;
+        final ids = [
+          for (final pen in CafeDeskPen.displayOrder)
+            if (pen != selected) CafeWorld.deskPenId(pen),
+        ];
+        final counts = {for (final id in ids) id: 0};
+        Rect? scanBounds;
+        for (final pen in CafeDeskPen.displayOrder.where(
+          (p) => p != selected,
+        )) {
+          final id = CafeWorld.deskPenId(pen);
+          final pivot = world.objects[id]!.pivot;
+          final old = slots.putIfAbsent(pen, () => pivot);
+          expect((old - pivot).length, lessThan(1e-9));
+          for (final point
+              in world.facesForObject(id).expand((f) => f.points)) {
+            final pixel = CafeRenderer.project(point, camera, size);
+            expect(pixel, isNotNull);
+            expect((Offset.zero & size).deflate(4).contains(pixel!), isTrue);
+            final edge = Rect.fromPoints(pixel, pixel);
+            scanBounds = scanBounds?.expandToInclude(edge) ?? edge;
+          }
+        }
+        // Count actual unobscured hits instead of just finding one triangle
+        // behind a neighbouring pen. At 320px even the narrowest visible
+        // barrel must have appreciable selectable surface.
+        final scan = scanBounds!;
+        for (var y = scan.top; y <= scan.bottom; y += 6) {
+          for (var x = scan.left; x <= scan.right; x += 6) {
+            final id = CafeRenderer.pick(
+              Offset(x, y),
+              camera,
+              size,
+              world,
+            )?.objectId;
+            if (counts.containsKey(id)) counts[id!] = counts[id]! + 1;
+          }
+        }
+        for (final entry in counts.entries) {
+          expect(
+            entry.value,
+            greaterThanOrEqualTo(22),
+            reason: '${entry.key} with ${selected.name} on the desk',
+          );
+        }
+
+        final id = ids.last;
+        final others = [
+          for (final other in ids.where((item) => item != id))
+            ...world.facesForObject(other).expand((face) => face.points),
+        ];
+        final tallest = others.map((point) => point.y).reduce(math.max);
+        final lifted = world
+            .presentedObjectFaces(
+              closeup.actorCamera,
+              CafeUseFrame(id, CafeUseKind.pickUp, progress: .43),
+              thirdPerson: true,
+            )
+            .expand((face) => face.points);
+        expect(
+          lifted.map((point) => point.y).reduce(math.min),
+          greaterThan(tallest),
+          reason: 'The pen clears the other pen tips before moving sideways',
+        );
+        final pick = closeup.performUse(id, CafeUseKind.pickUp);
+        for (final progress in [.16, .30, .43, .65, 1.0]) {
+          closeup.advanceUse(progress);
+          final presented = world.presentedObjectFaces(
+            closeup.actorCamera,
+            closeup.useFrame!,
+            thirdPerson: true,
+          );
+          final pixels = presented
+              .expand((face) => face.points)
+              .map(
+                (point) =>
+                    CafeRenderer.project(point, closeup.viewCamera, size),
+              )
+              .toList();
+          expect(
+            pixels.every(
+              (point) =>
+                  point != null &&
+                  (Offset.zero & size).deflate(12).contains(point),
+            ),
+            isTrue,
+            reason: '$id stays within the close-up at $progress',
+          );
+          if (progress == 1.0) {
+            expect(
+              pixels.nonNulls.map((point) => point.dy).reduce(math.max),
+              lessThan(size.height * .52),
+              reason: 'The trial paper does not hide the displayed pen',
+            );
+          }
+        }
+        closeup.finishUse();
+        expect(await pick, isTrue);
+        final put = closeup.performUse(id, CafeUseKind.putDown);
+        closeup.advanceUse(1);
+        closeup.finishUse();
+        expect(await put, isTrue);
+
+        // The note, book, current pen and holder have separate tabletop
+        // footprints. The book cover is also clear of the holder in the
+        // ordinary seated view.
+        final desk = CafeViewController(
+          seat: CafeSeat.window,
+          focusWindowDesk: true,
+          writingDesk: true,
+          reducedDetail: true,
+          space: space,
+          recentBookIndex: 2,
+        );
+        addTearDown(desk.dispose);
+        desk.useModels(models);
+        final items = [
+          for (final item in [
+            CafeWorld.sourceBookId,
+            CafeWorld.activeDeskPenId,
+            CafeWorld.penTrayId,
+            'desk.window.book',
+          ])
+            desk.world.objects[item]!,
+        ];
+        for (var i = 0; i < items.length; i++) {
+          for (final other in items.skip(i + 1)) {
+            expect(
+              items[i].footprint!.overlaps(other.footprint!),
+              isFalse,
+              reason: '${items[i].id} and ${other.id}',
+            );
+          }
+        }
+      }
+    });
+  });
 }

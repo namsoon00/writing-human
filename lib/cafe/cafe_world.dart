@@ -2279,26 +2279,31 @@ class CafeWorld {
             if (seat == CafeSeat.window) {
               _deskPenHolder(z, support);
               if (writingDesk) {
+                final penX = compactWritingDesk ? -3.695 : -3.972;
+                final penZ = z - (compactWritingDesk ? .245 : 0);
+                final angle = compactWritingDesk ? -.08 : math.pi / 2;
+                final length = _deskPenLength(space.deskPen);
+                final width = _deskPenDiameter(space.deskPen) * 1.12;
                 _object(
                   activeDeskPenId,
                   space.deskPen.label,
                   CafeObjectKind.prop,
-                  CafePoint(
-                    compactWritingDesk ? -3.73 : -3.972,
-                    .767,
-                    z - (compactWritingDesk ? .245 : 0),
-                  ),
+                  CafePoint(penX, .767, penZ),
                   () {
                     final start = faces.length;
-                    final penX = compactWritingDesk ? -3.73 : -3.972;
-                    final penZ = z - (compactWritingDesk ? .245 : 0);
                     _deskPenShape(space.deskPen, penX, .770, penZ);
-                    _rotateItemFaces(
-                      start,
-                      CafePoint(penX, .770, penZ),
-                      compactWritingDesk ? -.08 : math.pi / 2,
-                    );
+                    _rotateItemFaces(start, CafePoint(penX, .770, penZ), angle);
                   },
+                  support: support,
+                  footprint: Rect.fromCenter(
+                    center: Offset(penX, penZ),
+                    width:
+                        math.cos(angle).abs() * length +
+                        math.sin(angle).abs() * width,
+                    height:
+                        math.sin(angle).abs() * length +
+                        math.cos(angle).abs() * width,
+                  ),
                   type: CafeItemType.pencil,
                 );
               }

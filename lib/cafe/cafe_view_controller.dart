@@ -406,7 +406,7 @@ class CafeViewController extends ChangeNotifier {
     final holder = world.objects[CafeWorld.penTrayId]!;
     final yaw = -math.pi / 2 + holder.yaw;
     final forward = CafePoint(math.sin(yaw), 0, -math.cos(yaw));
-    const distance = .225, rise = .175;
+    const distance = .245, rise = .205;
     return CafeCamera(
       position:
           holder.pivot -
@@ -414,7 +414,7 @@ class CafeViewController extends ChangeNotifier {
           const CafePoint(0, .115 + rise, 0),
       yaw: yaw,
       pitch: -math.atan2(rise, distance),
-      lens: .83,
+      lens: 1.04,
     );
   }
 
@@ -463,23 +463,27 @@ class CafeViewController extends ChangeNotifier {
     if (selectingDeskPen) {
       final frame = useFrame;
       if (!writingDesk || frame == null) return _penPickerCamera;
-      final p = frame.progress;
-      final blend = frame.kind == CafeUseKind.putDown
-          ? 1 - CafeBody.ease((p - .82) / .18)
-          : frame.kind == CafeUseKind.pickUp
-          ? CafeBody.ease(p / .22)
-          : 1.0;
-      final eye = actorCamera;
-      final forward = CafePoint(math.sin(eye.yaw), 0, -math.cos(eye.yaw));
+      final progress = switch (frame.kind) {
+        CafeUseKind.pickUp => frame.progress,
+        CafeUseKind.putDown => 1 - frame.progress,
+        _ => 1.0,
+      };
+      final raised = CafeBody.ease((progress - .02) / .41);
+      final blend = CafeBody.ease((progress - .40) / .44);
+      final holder = world.objects[CafeWorld.penTrayId]!;
+      // Follow the vertical extraction before looking over the lifted pen.
+      // Leave the lower part of the portrait viewport for the trial paper.
+      final close = _gazeAt(
+        _penPickerCamera.position + CafePoint(0, .025 * raised, 0),
+        holder.pivot + CafePoint(0, .115 + .105 * raised, 0),
+        _penPickerCamera.lens - .20 * raised,
+      );
       final penView = _gazeAt(
         _deskEye,
-        eye.position +
-            forward * .37 +
-            eye.right * .11 +
-            const CafePoint(0, -.24, 0),
-        .62,
+        world.deskPenDisplayPoint(actorCamera) - const CafePoint(0, .095, 0),
+        1.05,
       );
-      return CafeCamera.interpolate(_penPickerCamera, penView, blend);
+      return CafeCamera.interpolate(close, penView, blend);
     }
     if (preparingDeskTea) return _teaPreparationCamera;
     if (atWindowDesk) return writingDesk ? _seatedCamera : _windowDeskCamera;

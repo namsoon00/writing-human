@@ -433,6 +433,17 @@ extension CafeUseGeometry on CafeWorld {
     }
   }
 
+  CafePoint deskPenDisplayPoint(CafeCamera camera) {
+    final forward = CafePoint(math.sin(camera.yaw), 0, -math.cos(camera.yaw));
+    return CafePoint(
+          camera.position.x,
+          writingDesk ? 1.03 : .90,
+          camera.position.z,
+        ) +
+        forward * (writingDesk ? .25 : .29) +
+        camera.right * (writingDesk ? .025 : .12);
+  }
+
   ({CafePoint pivot, double moved, CafePoint Function(CafePoint) rotate})
   _deskPenMovement(
     CafeCamera camera,
@@ -446,17 +457,33 @@ extension CafeUseGeometry on CafeWorld {
       _ => 1.0,
     };
     final raised = CafeBody.ease(
-      thirdPerson ? (progress - .24) / .24 : progress / .42,
+      writingDesk
+          ? (progress - .02) / .41
+          : thirdPerson
+          ? (progress - .24) / .24
+          : progress / .42,
     );
     final moved = CafeBody.ease(
-      thirdPerson ? (progress - .48) / .52 : (progress - .38) / .62,
+      writingDesk
+          ? (progress - .43) / .57
+          : thirdPerson
+          ? (progress - .48) / .52
+          : (progress - .38) / .62,
     );
     final lifted =
-        pen.pivot + CafePoint(0, (thirdPerson ? .112 : .155) * raised, 0);
+        pen.pivot +
+        CafePoint(
+          0,
+          (writingDesk
+                  ? .174
+                  : thirdPerson
+                  ? .112
+                  : .155) *
+              raised,
+          0,
+        );
     final display = thirdPerson
-        ? CafePoint(camera.position.x, .90, camera.position.z) +
-              CafePoint(math.sin(camera.yaw), 0, -math.cos(camera.yaw)) * .29 +
-              camera.right * .12
+        ? deskPenDisplayPoint(camera)
         : camera.position +
               camera.forward * .23 -
               camera.right * .048 +

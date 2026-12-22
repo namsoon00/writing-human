@@ -11,6 +11,10 @@
 - [찻잎 고르기·담기·물 붓기 시안](../output/cafe-visual-tea-20261222/concept-1.png)과 [우리기·따르기·마시기 시안](../output/cafe-visual-tea-20261222/concept-2.png)을 승인받았다. 기존 차 세트의 실제 메시와 컵 수면, 다관 뚜껑과 물줄기를 크게 보여 준다. 12가지 찻잎을 실제 모델 접시에서 고르고 산지·향·우리는 법·카페인은 ‘차 정보’ 전체 화면에서 본다. 차 도구의 부차 조작은 메뉴에서 접근할 수 있다. 기존 차와 필사 저장 구조를 사용한다.
 - 첫 로컬 390×844 Chrome에서 실제 입장부터 찻잎 선택·정보 열기·담기·물 붓기·우리는 시간·따르기·마시기·잠시 쉬기까지 조작했다. 장면에서 김의 사각 면이 보이는 문제를 발견해 부드러운 꼭짓점 알파와 굽은 면으로 바꾸고, 잔의 상태와 휴식 동작을 간결하게 정리했다. 실제 카페 착석 좌표에서 차 세트를 가까이 보는 휴식 카메라와 기존 책상 복귀를 연결했다. [첫 렌더](../output/cafe-visual-tea-20261222/local-390/05a-steeping.png)
 - 최종 변경 파일 Dart 포맷, Flutter 정적 분석, 차 정보·물빛/김·실제 차 도구를 선택해 담고 따르고 비우며 같은 자리로 돌아가는 회귀 검사 3개를 통과했다. 변화한 차 상태는 저장 직전·직후와 휴식 후 대조했다. 소리 자산 및 설정은 이번에 추가하지 않았다.
+- 동시 원격의 첫 책 이름 변경과 합류할 때 진행 중이던 로컬 전체 검사를 중단한 뒤 합류한 `7d56d794`에서 다시 실행했다. Flutter 전체 검사 829개 통과, 조건부 제외 7개. [Pages 실행](https://github.com/namsoon00/writing-human/actions/runs/50940052345)에서 포맷·정적 분석·이전 저장 형식 호환 검사·전체 Flutter 검사·Chrome 여섯 묶음·음성 DSP·빌드·배포를 모두 통과했다.
+- 공개 커밋 `7d56d794`, 앱 스크립트 `2601e9f7f8474b99`를 확인했다. 독립 Chrome 320×690·390×844에서 모두 책장에서 입장, 실제 찻잎 선택, 차 정보, 담기, 물 붓기, 기다리기, 따르기, 마시기, 잠시 쉬기, 책상 복귀와 실제 찻잔 다시 열기를 조작했다. 마지막 호지차 두 모금·다관 잔량 3·준비 시각을 대조했으며 새 필사 쪽과 실행 오류는 0건이었다. [320px](../output/cafe-visual-tea-20261222/public-320/browser-result.json) · [390px](../output/cafe-visual-tea-20261222/public-390/browser-result.json) · [공개 여섯 단계 화면](../output/cafe-visual-tea-20261222/public-six-steps.png) · [공개 번들](../output/cafe-visual-tea-20261222/published-bundle.json).
+- 프로젝트의 공개판 빌드 도구로 같은 커밋을 iPhone 17 Pro iOS 26.2(402×874pt) 신규 검수 시뮬레이터에 설치·실행했다. XCUITest에서 찻잎 고르기부터 6단계와 차 정보, 휴식, 책상 복귀, 실제 찻잔 터치·재확인까지 통과했다(1개 검사, 실패 0). 실제 SQLite의 호지차, 잔 2모금, 다관 3, 창가 자리, 책·기록·쪽 0개를 대조했다. [시뮬레이터 결과](../output/cafe-visual-tea-20261222/native-summary.json) · [저장 대조](../output/cafe-visual-tea-20261222/native-sqlite.json) · [차 우리는 장면](../output/cafe-visual-tea-20261222/native-screens/06-steep.png) · [잠시 쉬기](../output/cafe-visual-tea-20261222/native-screens/10-rest.png). 연결된 iPhone·Android 실기기는 없었고 실기기 프레임 성능·사운드 검수는 남아 있다.
+
 
 ## 2026-12-22 · 첫 작품과 첫 책 만들기
 

@@ -1,5 +1,11 @@
 # 검증 기록
 
+
+## 2026-12-22 · 유튜브 자동 등록 연결
+
+- 사용자가 쇼츠 제작 이후 유튜브 등록까지 자동화하기를 원했다. Google 개인 모드에서 데스크톱 OAuth 클라이언트를 등록하고 YouTube Data API v3을 활성화했다. 계정 소유자의 동의로 접근 권한을 연결하고, 쓰는인간 채널의 채널 정보를 실제 API에서 조회했다. 클라이언트 설정과 갱신 토큰, 등록 기록은 사용자 로컬 비공개 디렉터리에 보관했다.
+- 논어와 톨스토이 등록 정보의 10개 파일을 검수 기록과 대조했다. 기존 채널과 제목이 같은 논어 첫 편은 중복 등록을 건너뛰었다. 아직 등록되지 않은 논어 세 번째 편을 비공개로 업로드한 뒤 영상 처리 완료, 제목·설명·태그 일치, 9:16 쇼츠 썸네일 등록을 API에서 확인했다.
+- `python3 -m unittest discover -s tool -p test_youtube_publish.py` 4개 테스트가 통과했다. 검사 범위는 변경된 영상 거부, 비공개 기본값, 예약 시간 검증 및 공개용 크레디트 주소 포함이다. 실제 공개 예약은 운영자가 공개 일정을 지정할 때 검증한다. [등록 도구](youtube-publishing.md) · [API 문서](https://developers.google.com/youtube/data/reference/rest/v3/videos/insert)
 ## 2026-12-22 · Google Play API 내부 테스트 업데이트
 
 - 사용자 요청으로 작업 시작 시 원격 `main`의 `e3d705df`를 추출하여 Android `1.0.0 (2)` AAB를 빌드했다. 빌드 도중 이후 원격 커밋과 공개 웹이 갱신됐다. 이 배포본의 내장 소스 파일은 `e3d705df88d54671ee8b194a06552e17f6a8fec5`, 앱 패키지는 `com.writinghuman.writing_human`이다. 세 ABI의 음성 네이티브 라이브러리, ZIP 무결성, JAR 서명 검증 및 이전 배포용 AAB의 업로드 인증서 SHA-256 일치를 확인했다. AAB SHA-256 `c3615ebc915edf9430902beda93a670d435cc8fb128cae10f85631ee6f47b27b`.

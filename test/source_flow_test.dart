@@ -296,6 +296,8 @@ void main() {
       final store = MemoryStore();
       await open(tester, store, FakeIntake());
       expect(find.byKey(const ValueKey('writing-thought')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('first-example-blank')));
+      await tester.pumpAndSettle();
       await tester.tap(place);
       await tester.pumpAndSettle();
       expect(reading, findsOneWidget);
@@ -466,7 +468,11 @@ void main() {
     expect(find.text('직접 쓰기').hitTestable(), findsOneWidget);
     await tester.tap(closeIn(find.byType(SourceImportSheet)));
     await settleSourceSheets(tester);
-    expect(reading, findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('first-example-own-original')).hitTestable(),
+      findsOneWidget,
+    );
+    expect(reading, findsNothing);
     expect(store.writes, 0);
   });
 

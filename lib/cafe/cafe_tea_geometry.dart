@@ -790,15 +790,17 @@ extension CafeTeaGeometry on CafeWorld {
     final discard = emptyCup || use.kind == CafeUseKind.emptyTeapot;
     final p = use.progress.clamp(0.0, 1.0);
     final lidded = !water && !emptyCup;
-    final approach =
-        CafeBody.ease(lidded ? (p - .22) / .12 : (p - .18) / .16) *
-        (1 - CafeBody.ease((p - .78) / .12));
+    final stagedPour = compactWritingDesk && !discard;
+    final approach = stagedPour
+        ? CafeBody.ease((p - .24) / .12) * (1 - CafeBody.ease((p - .78) / .10))
+        : CafeBody.ease(lidded ? (p - .22) / .12 : (p - .18) / .16) *
+              (1 - CafeBody.ease((p - .78) / .12));
     final lidClose = lidded
         ? CafeBody.ease((p - .12) / .10) * (1 - CafeBody.ease((p - .90) / .06))
         : 0.0;
     final tilt =
         (discard ? -1.04 : -.76) *
-        CafeBody.ease((p - .30) / .13) *
+        CafeBody.ease(stagedPour ? (p - .32) / .11 : (p - .30) / .13) *
         (1 - CafeBody.ease((p - .72) / .10));
     // Approach from the pot's side of the tray with enough lateral angle
     // to see the spout, rather than carrying the pot above the notebook.
@@ -827,9 +829,20 @@ extension CafeTeaGeometry on CafeWorld {
           0,
         ) +
         (water || discard ? const CafePoint(0, 0, 0) : camera.right * .012);
-    final base =
-        CafePoint.lerp(source.pivot, high - rotate(tip), approach) +
-        CafePoint(0, .046 * math.sin(math.pi * approach), 0);
+    final target = high - rotate(tip);
+    // Lift clear of the other ceramic rims before moving sideways. Keep the
+    // source above that clearance until its spout is tilted into position.
+    final lift =
+        CafeBody.ease((p - .12) / .12) * (1 - CafeBody.ease((p - .88) / .10));
+    final stage = source.pivot + CafePoint(0, .135 * lift, 0);
+    final base = stagedPour
+        ? CafePoint.lerp(
+            stage,
+            CafePoint(target.x, math.max(target.y, stage.y), target.z),
+            approach,
+          )
+        : CafePoint.lerp(source.pivot, target, approach) +
+              CafePoint(0, .046 * math.sin(math.pi * approach), 0);
     CafePoint at(CafePoint q) =>
         base + rotate(_useRotate(q - source.pivot, -source.yaw, 0));
 

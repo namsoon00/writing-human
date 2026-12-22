@@ -260,8 +260,39 @@ extension CafeUseGeometry on CafeWorld {
     return held + CafePoint(0, .145 * sip, 0) - forward * (.045 * sip);
   }
 
-  CafePoint teaSipDisplayPoint(CafeCamera camera, CafeUseFrame use) =>
-      _deskSipPoint(camera, use, thirdPerson: true);
+  ({CafePoint position, double raised, double travel, double tilt})
+  _deskSipPose(CafeCamera camera, CafeUseFrame use, CafeObject cup) {
+    final p = use.progress;
+    final raised =
+        CafeBody.ease((p - .12) / .14) * (1 - CafeBody.ease((p - .82) / .14));
+    final travel =
+        CafeBody.ease((p - .26) / .15) * (1 - CafeBody.ease((p - .66) / .16));
+    final tilt =
+        CafeBody.ease((p - .39) / .10) * (1 - CafeBody.ease((p - .58) / .10));
+    final forward = CafePoint(math.sin(camera.yaw), 0, -math.cos(camera.yaw));
+    final eye =
+        CafePoint(camera.position.x, 1.32, camera.position.z) + forward * .06;
+    final stage = cup.pivot + CafePoint(0, .14 * raised, 0);
+    final nearMouth =
+        eye +
+        forward * (.34 - .11 * tilt) +
+        camera.right * .035 +
+        CafePoint(0, -.23 + .06 * tilt, 0);
+    return (
+      position: CafePoint.lerp(stage, nearMouth, travel),
+      raised: raised,
+      travel: travel,
+      tilt: tilt,
+    );
+  }
+
+  CafePoint teaSipDisplayPoint(CafeCamera camera, CafeUseFrame use) {
+    final cup = objects[use.id];
+    if (compactWritingDesk && cup != null) {
+      return _deskSipPose(camera, use, cup).position;
+    }
+    return _deskSipPoint(camera, use, thirdPerson: true);
+  }
 
   Iterable<CafeFace> presentedObjectFaces(
     CafeCamera camera,
@@ -314,11 +345,15 @@ extension CafeUseGeometry on CafeWorld {
     }
     final p = use.progress.clamp(0.0, 1.0);
     final wave = math.sin(p * math.pi);
-    final lift = cafePropLift(use);
+    final deskSip =
+        use.kind == CafeUseKind.sipDeskTea && compactWritingDesk && thirdPerson
+        ? _deskSipPose(camera, use, obj)
+        : null;
+    final lift = deskSip?.raised ?? cafePropLift(use);
     final cup = obj.type == CafeItemType.cup;
     final volume = obj.type == CafeItemType.volume;
     final pen = obj.type == CafeItemType.pencil;
-    final sip = _sipTilt(use);
+    final sip = deskSip?.tilt ?? _sipTilt(use);
     final held = use.kind == CafeUseKind.sipDeskTea
         ? _deskSipPoint(camera, use, thirdPerson: thirdPerson)
         : cafeHeldPoint(camera, obj.type, use, thirdPerson: thirdPerson);
@@ -326,11 +361,15 @@ extension CafeUseGeometry on CafeWorld {
     final pitch = _propPitch(camera, use, volume, pen, sip, thirdPerson);
     final roll = pen ? 1.9 : 0.0;
     final rotation = (yaw - obj.yaw + math.pi) % (2 * math.pi) - math.pi;
-    CafePoint n(CafePoint d) =>
-        _useRotate(d, rotation * lift, pitch * lift, roll * lift);
+    CafePoint n(CafePoint d) => _useRotate(
+      d,
+      rotation * (deskSip?.travel ?? lift),
+      pitch * lift,
+      roll * lift,
+    );
     CafePoint at(CafePoint q) {
       final d = q - obj.pivot;
-      var target = CafePoint.lerp(obj.pivot, held, lift);
+      var target = deskSip?.position ?? CafePoint.lerp(obj.pivot, held, lift);
       if (use.kind == CafeUseKind.pull || use.kind == CafeUseKind.push) {
         target +=
             _useRotate(const CafePoint(0, 0, .06), obj.yaw, 0) *
@@ -353,7 +392,9 @@ extension CafeUseGeometry on CafeWorld {
             use.kind == CafeUseKind.open ||
             use.kind == CafeUseKind.close);
     final sipping = use.kind == CafeUseKind.sipDeskTea;
-    final emptying = sipping ? CafeBody.ease((p - .37) / .17) : 0.0;
+    final emptying = sipping
+        ? CafeBody.ease(deskSip != null ? (p - .49) / .12 : (p - .37) / .17)
+        : 0.0;
     final amount = sipping ? space.amount(use.id, fallback: 0) : 0;
     final lastSip = sipping && amount == 1;
     final drop = (lastSip ? .038 + .061 / 3 - .034 : .061 / 3) * emptying;

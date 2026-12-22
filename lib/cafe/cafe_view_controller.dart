@@ -462,9 +462,9 @@ class CafeViewController extends ChangeNotifier {
     }
     if (frame.kind != CafeUseKind.sipDeskTea) return close;
     final glance =
-        CafeBody.ease((p - .12) / .22) * (1 - CafeBody.ease((p - .64) / .27));
+        CafeBody.ease((p - .14) / .24) * (1 - CafeBody.ease((p - .74) / .22));
     final cup = world.teaSipDisplayPoint(actorCamera, frame);
-    final sipGaze = _gazeAt(_deskEye, cup + const CafePoint(0, .105, 0), .70);
+    final sipGaze = _gazeAt(_deskEye, cup + const CafePoint(0, .06, 0), .70);
     return CafeCamera.interpolate(close, sipGaze, glance);
   }
 

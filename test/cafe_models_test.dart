@@ -531,6 +531,40 @@ void main() {
             preserveCamera: true,
           );
           final before = view.viewCamera;
+          for (final (id, action) in [
+            (CafeDeskTea.kettleId, CafeUseKind.fillTeapot),
+            (CafeDeskTea.potId, CafeUseKind.pourDeskTea),
+          ]) {
+            final original = view.world
+                .facesForObject(id)
+                .where(
+                  (face) =>
+                      face.modelMaterial && !face.part!.startsWith('tea-lid'),
+                )
+                .toList();
+            for (final progress in [.24, .88]) {
+              final raised = view.world
+                  .presentedObjectFaces(
+                    view.actorCamera,
+                    CafeUseFrame(id, action, progress: progress),
+                    thirdPerson: true,
+                  )
+                  .where(
+                    (face) =>
+                        face.objectId == id &&
+                        face.modelMaterial &&
+                        !face.part!.startsWith('tea-lid'),
+                  )
+                  .toList();
+              expect(raised.length, original.length);
+              for (var i = 0; i < raised.length; i++) {
+                final shift = raised[i].center - original[i].center;
+                expect(shift.x, closeTo(0, 1e-8));
+                expect(shift.z, closeTo(0, 1e-8));
+                expect(shift.y, closeTo(.135, 1e-8));
+              }
+            }
+          }
           final pouring = view.performUse(
             CafeDeskTea.potId,
             CafeUseKind.pourDeskTea,
@@ -569,6 +603,108 @@ void main() {
           expect(await pouring, isTrue);
           expect(view.viewCamera, same(before));
         }
+      });
+    },
+  );
+
+  testWidgets(
+    'Desk cup clears other vessels before travelling and returns level',
+    (tester) async {
+      await tester.runAsync(() async {
+        final models = await CafeModels.load(includeAvatars: false);
+        final ready = const CafeDeskTea()
+            .withLeaves(CafeTea.genmaicha)
+            .addWater(DateTime(2026, 12, 21))
+            .pour(3);
+        final view = CafeViewController(
+          seat: CafeSeat.window,
+          focusWindowDesk: true,
+          writingDesk: true,
+          preparingDeskTea: true,
+          reducedDetail: true,
+          space: const CafeSpace()
+              .copy(deskTea: ready)
+              .withAmount(CafeDeskTea.cupId, 3),
+        );
+        addTearDown(view.dispose);
+        view.useModels(models);
+        final world = view.world;
+        final cup = world.objects[CafeDeskTea.cupId]!;
+        final original = world
+            .facesForObject(cup.id)
+            .where((face) => face.part == 'vessel')
+            .toList();
+        final saucer = world
+            .facesForObject(cup.id)
+            .where((face) => face.part == 'vessel.saucer')
+            .toList();
+        final done = view.performUse(cup.id, CafeUseKind.sipDeskTea);
+        for (final progress in [
+          0.0,
+          .20,
+          .26,
+          .32,
+          .41,
+          .50,
+          .60,
+          .72,
+          .82,
+          .90,
+          1.0,
+        ]) {
+          view.advanceUse(progress);
+          final moving = world
+              .presentedObjectFaces(
+                view.actorCamera,
+                view.useFrame!,
+                thirdPerson: true,
+              )
+              .toList();
+          final vessel = moving.where((face) => face.part == 'vessel').toList();
+          expect(
+            moving.where((face) => face.part == 'vessel.saucer'),
+            orderedEquals(saucer),
+          );
+          if (progress <= .26 || progress >= .82) {
+            for (var i = 0; i < vessel.length; i++) {
+              expect(vessel[i].center.x, closeTo(original[i].center.x, 1e-8));
+              expect(vessel[i].center.z, closeTo(original[i].center.z, 1e-8));
+            }
+          }
+          if (progress >= .26 && progress <= .82) {
+            expect(
+              vessel
+                  .expand((face) => face.points)
+                  .map((point) => point.y)
+                  .reduce(math.min),
+              greaterThan(cup.pivot.y + .12),
+            );
+          }
+          for (final size in [const Size(320, 510), const Size(390, 530)]) {
+            expect(
+              vessel.expand((face) => face.points).every((point) {
+                final pixel = CafeRenderer.project(
+                  point,
+                  view.viewCamera,
+                  size,
+                );
+                return pixel != null && (Offset.zero & size).contains(pixel);
+              }),
+              isTrue,
+              reason: 'Cup remains in view at $progress / $size',
+            );
+          }
+          if (progress == 1) {
+            for (var i = 0; i < vessel.length; i++) {
+              expect(
+                (vessel[i].center - original[i].center).length,
+                lessThan(1e-8),
+              );
+            }
+          }
+        }
+        view.finishUse();
+        expect(await done, isTrue);
       });
     },
   );

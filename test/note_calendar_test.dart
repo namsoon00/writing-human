@@ -114,6 +114,41 @@ void main() {
     expect(multiple.map((entry) => entry.title), ['내 생일', '친구 약속']);
   });
 
+  test('Numeric quantities and numbered lists do not suggest appointments', () {
+    final anchor = DateTime(2026, 12, 22);
+    for (final text in [
+      '원주율 3.14',
+      '원주율은 3.14',
+      '3.14 원주율',
+      '버전 1.21',
+      '평균 점수 9. 5점',
+      '오늘 기온은 1.5도',
+      '오늘 평균 점수 9.5점',
+      '1. 21세기의 문학',
+      '1. 21쪽 읽기',
+      '2. 3가지 목표',
+      '1.21배 성장',
+      '2.5 kg',
+      '성장률 3.14%',
+    ]) {
+      expect(discoverNoteSchedules('p', text, anchor), isEmpty, reason: text);
+    }
+    for (final text in [
+      '1.21 점심 약속',
+      '1.21 도서관',
+      '1.21 배 타기',
+      '1.21 원고 마감',
+      '1.21 체중 측정',
+      '1.21 치과',
+      '내 생일 1.21',
+    ]) {
+      final entry = discoverNoteSchedules('p', text, anchor).single;
+      expect(entry.date, '2027-01-21', reason: text);
+    }
+    final entries = discoverNoteSchedules('p', '버전 1.21. 2. 3. 친구 약속', anchor);
+    expect(entries.single.title, '친구 약속');
+  });
+
   test(
     'Confirmed anniversary fields round-trip and legacy birthdays keep their repetition',
     () {

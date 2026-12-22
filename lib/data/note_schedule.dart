@@ -253,6 +253,33 @@ bool _isPast(String text) =>
 final _separator = RegExp(r'[\r\n;。!?]+');
 final _periodSeparator = RegExp(r'[.．]\s+');
 
+// Month/day notation is also used for decimals and numbered lists. A unit
+// immediately after the number or an explicit quantity label makes it a value.
+final _numericValueLabel = RegExp(
+  r'(?:^|[\s(])(?:원주율|버전|version|ver\.?|(?:평균\s*)?점수|평균|기온|온도|체중|몸무게|키|거리|길이|높이|비율|가격|수치)'
+  r'(?:은|는|이|가)?\s*[:=]?\s*$',
+  caseSensitive: false,
+);
+final _attachedNumericUnit = RegExp(
+  r'^(?:세기|가지|페이지|쪽|점|배|도|원|그램|킬로그램|미터|퍼센트)'
+  r'(?=$|[\s.,!?은는이가을를의에로만과와])',
+);
+final _numericSymbolUnit = RegExp(
+  r'^\s*(?:[%％°℃℉]|(?:kg|g|km|cm|mm|m|ml|l|kcal|gb|mb|hz)(?![a-z]))',
+  caseSensitive: false,
+);
+
+bool _isNumericValue(String line, RegExpMatch match) {
+  if (match[5] == null && match[7] == null) return false;
+  final before = line.substring(0, match.start);
+  final after = line.substring(match.end);
+  final afterLabel = after.replaceFirst(RegExp(r'^[.．]'), '').trim();
+  return _numericValueLabel.hasMatch(before) ||
+      _numericValueLabel.firstMatch(afterLabel)?.start == 0 ||
+      _attachedNumericUnit.hasMatch(after) ||
+      _numericSymbolUnit.hasMatch(after);
+}
+
 Iterable<String> _scheduleSentences(String text) sync* {
   for (final segment in text.split(_separator)) {
     final numericDates = _datePattern
@@ -314,12 +341,24 @@ List<NoteSchedule> discoverNoteSchedules(
       continue;
     }
     final matches = _datePattern.allMatches(line).toList();
+    final values = matches
+        .where((match) => _isNumericValue(line, match))
+        .toSet();
     for (var i = 0; i < matches.length; i++) {
       final match = matches[i];
+      if (values.contains(match)) continue;
       final start = match.start;
       final end = i + 1 < matches.length ? matches[i + 1].start : line.length;
       final prefix = i == 0 ? line.substring(0, start).trim() : '';
       var detail = line.substring(match.end, end).trim();
+      // A relative date in a quantity statement (e.g. 오늘 기온은 1.5도)
+      // should not independently produce an appointment with the label.
+      if (match[11] != null &&
+          i + 1 < matches.length &&
+          values.contains(matches[i + 1]) &&
+          _numericValueLabel.firstMatch(detail)?.start == 0) {
+        continue;
+      }
       if (match[5] != null || match[7] != null) {
         detail = detail.replaceFirst(RegExp(r'^[.．]'), '').trimLeft();
       }

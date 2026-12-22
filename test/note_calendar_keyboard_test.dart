@@ -39,6 +39,14 @@ void main() {
       final action = find.byKey(const ValueKey('review-note-schedules'));
       tester.view.viewInsets = const FakeViewPadding(bottom: 280);
       await tester.pumpAndSettle();
+      await tester.enterText(field, '원주율 3.14');
+      await tester.pumpAndSettle();
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      expect(action, findsNothing);
+      expect(store.data.noteSchedules, isEmpty);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+      await tester.pumpAndSettle();
       await tester.enterText(field, '내 생일 ');
       for (final text in ['내 생일 1', '내 생일 1.', '내 생일 1.2', '내 생일 1.21']) {
         tester.testTextInput.updateEditingValue(

@@ -434,140 +434,161 @@ void main() {
     expect(tester.getRect(body).left, greaterThanOrEqualTo(44));
   });
 
-  testWidgets('Paper menu follows the selection and opens a unique original', (
-    tester,
-  ) async {
-    const original = '아침이다. 책장에 새 빛이 닿았다. 아침이다.';
-    const prose = '다시 보는 책장에 메모\n\n아침이다';
-    final store = MemoryStore()
-      ..data = const Library(
-        books: [
-          Book(
-            id: 'b',
-            title: '책',
-            originals: [RegisteredOriginal('o', original)],
-          ),
-        ],
-        records: [WritingRecord(id: 'r', bookId: 'b', title: '필사')],
-        pages: [WritingPage(id: 'p', recordId: 'r', number: 1, text: prose)],
-        activePageId: 'p',
-        writing: true,
+  testWidgets(
+    'Paper menu follows the selection and opens a unique original',
+    (tester) async {
+      const original = '아침이다. 책장에 새 빛이 닿았다. 아침이다.';
+      const prose = '다시 보는 책장에 메모\n\n아침이다';
+      final store = MemoryStore()
+        ..data = const Library(
+          books: [
+            Book(
+              id: 'b',
+              title: '책',
+              originals: [RegisteredOriginal('o', original)],
+            ),
+          ],
+          records: [WritingRecord(id: 'r', bookId: 'b', title: '필사')],
+          pages: [WritingPage(id: 'p', recordId: 'r', number: 1, text: prose)],
+          activePageId: 'p',
+          writing: true,
+        );
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 290);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      final messenger = tester.binding.defaultBinaryMessenger;
+      String clipboard = '붙일 글';
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        switch (call.method) {
+          case 'Clipboard.hasStrings':
+            return {'value': clipboard.isNotEmpty};
+          case 'Clipboard.getData':
+            return {'text': clipboard};
+          case 'Clipboard.setData':
+            clipboard = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
       );
-    tester.view.physicalSize = const Size(320, 640);
-    tester.view.devicePixelRatio = 1;
-    tester.view.viewInsets = const FakeViewPadding(bottom: 290);
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetViewInsets);
-    final messenger = tester.binding.defaultBinaryMessenger;
-    String clipboard = '붙일 글';
-    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-      switch (call.method) {
-        case 'Clipboard.hasStrings':
-          return {'value': clipboard.isNotEmpty};
-        case 'Clipboard.getData':
-          return {'text': clipboard};
-        case 'Clipboard.setData':
-          clipboard = (call.arguments as Map)['text'] as String;
+      await tester.pumpWidget(WritingHumanApp(store: store));
+      await tester.pumpAndSettle();
+      final editor = find.byKey(const ValueKey('page-text'));
+      final menu = find.byKey(const ValueKey('paper-selection-menu'));
+      Finder action(String label) => find.descendant(
+        of: menu,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Text && (widget.semanticsLabel ?? widget.data) == label,
+        ),
+      );
+      await tester.tap(editor);
+      await tester.pumpAndSettle();
+      final state = tester.state<EditableTextState>(find.byType(EditableText));
+      final controller = tester.widget<TextField>(editor).controller!;
+      Future<void> showMenu(TextSelection selection) async {
+        state.hideToolbar();
+        tester.testTextInput.updateEditingValue(
+          TextEditingValue(text: prose, selection: selection),
+        );
+        await tester.pumpAndSettle();
+        expect(state.showToolbar(), isTrue);
+        await tester.pumpAndSettle();
       }
-      return null;
-    });
-    addTearDown(
-      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
-    );
-    await tester.pumpWidget(WritingHumanApp(store: store));
-    await tester.pumpAndSettle();
-    final editor = find.byKey(const ValueKey('page-text'));
-    final menu = find.byKey(const ValueKey('paper-selection-menu'));
-    Finder action(String label) => find.descendant(
-      of: menu,
-      matching: find.byWidgetPredicate(
-        (widget) =>
-            widget is Text && (widget.semanticsLabel ?? widget.data) == label,
-      ),
-    );
-    await tester.tap(editor);
-    await tester.pumpAndSettle();
-    final state = tester.state<EditableTextState>(find.byType(EditableText));
-    final controller = tester.widget<TextField>(editor).controller!;
-    Future<void> showMenu(TextSelection selection) async {
-      state.hideToolbar();
-      tester.testTextInput.updateEditingValue(
-        TextEditingValue(text: prose, selection: selection),
-      );
-      await tester.pumpAndSettle();
-      expect(state.showToolbar(), isTrue);
-      await tester.pumpAndSettle();
-    }
 
-    final editorRect = tester.getRect(editor);
-    final repeated = prose.indexOf('아침이다');
-    await showMenu(
-      TextSelection(baseOffset: repeated, extentOffset: prose.length),
-    );
-    expect(action('느낀 점'), findsNothing);
-    for (final label in ['복사', '잘라내기', '밑칠하기']) {
-      final target = find.ancestor(
-        of: action(label),
-        matching: find.byType(TextButton),
+      final editorRect = tester.getRect(editor);
+      final repeated = prose.indexOf('아침이다');
+      await showMenu(
+        TextSelection(baseOffset: repeated, extentOffset: prose.length),
       );
-      expect(target.hitTestable(), findsOneWidget);
-      final size = tester.getSize(target);
-      expect(size.width, greaterThanOrEqualTo(48));
-      expect(size.height, greaterThanOrEqualTo(48));
+      expect(action('느낀 점'), findsNothing);
+      for (final label in ['복사', '잘라내기', '밑칠하기']) {
+        final target = find.ancestor(
+          of: action(label),
+          matching: find.byType(TextButton),
+        );
+        expect(target.hitTestable(), findsOneWidget);
+        final size = tester.getSize(target);
+        expect(size.width, greaterThanOrEqualTo(48));
+        expect(size.height, greaterThanOrEqualTo(48));
+        expect(
+          tester
+              .widget<TextButton>(target)
+              .style!
+              .textStyle!
+              .resolve({})!
+              .fontSize,
+          14,
+        );
+      }
+      expect(tester.getRect(menu).bottom, lessThanOrEqualTo(350));
+      final menuRect = tester.getRect(menu);
+      final keyboardRect = tester.getRect(find.byTooltip('키보드 내리기'));
+      final moreRect = tester.getRect(find.byTooltip('편집 메뉴 더 보기'));
+      expect(find.byKey(const ValueKey('page-number-swipe')), findsNothing);
+      expect(find.byTooltip('키보드 내리기'), findsOneWidget);
+      await tester.tap(find.byTooltip('편집 메뉴 더 보기'));
+      await tester.pumpAndSettle();
+      expect(action('붙여넣기'), findsOneWidget);
+      expect(action('전체 선택'), findsOneWidget);
+      expect(action('복사'), findsNothing);
+      expect(tester.getRect(find.byTooltip('키보드 내리기')), keyboardRect);
+      expect(tester.getRect(find.byTooltip('편집 메뉴 접기')), moreRect);
+      expect(tester.getRect(menu), menuRect);
       expect(
-        tester
-            .widget<TextButton>(target)
-            .style!
-            .textStyle!
-            .resolve({})!
-            .fontSize,
-        14,
+        controller.selection,
+        TextSelection(baseOffset: repeated, extentOffset: prose.length),
       );
-    }
-    expect(tester.getRect(menu).bottom, lessThanOrEqualTo(350));
-    final menuRect = tester.getRect(menu);
-    expect(find.byKey(const ValueKey('page-number-swipe')), findsNothing);
-    expect(find.byTooltip('키보드 내리기'), findsOneWidget);
-    await tester.tap(find.byTooltip('편집 메뉴 더 보기'));
-    await tester.pumpAndSettle();
-    expect(action('붙여넣기'), findsOneWidget);
-    expect(action('복사'), findsNothing);
-    expect(tester.getRect(menu), menuRect);
-    expect(
-      controller.selection,
-      TextSelection(baseOffset: repeated, extentOffset: prose.length),
-    );
-    await tester.tap(find.byTooltip('편집 메뉴 접기'));
-    await tester.pumpAndSettle();
-    await tester.tap(action('복사'));
-    await tester.pumpAndSettle();
-    expect(clipboard, '아침이다');
+      await tester.tap(action('전체 선택'));
+      await tester.pumpAndSettle();
+      expect(
+        controller.selection,
+        TextSelection(baseOffset: 0, extentOffset: prose.length),
+      );
+      await showMenu(
+        TextSelection(baseOffset: repeated, extentOffset: prose.length),
+      );
+      if (find.byTooltip('편집 메뉴 접기').evaluate().isNotEmpty) {
+        await tester.tap(find.byTooltip('편집 메뉴 접기'));
+      }
+      await tester.pumpAndSettle();
+      await tester.tap(action('복사'));
+      await tester.pumpAndSettle();
+      expect(clipboard, '아침이다');
 
-    await showMenu(TextSelection.collapsed(offset: prose.indexOf('\n') + 1));
-    expect(action('붙여넣기'), findsOneWidget);
-    expect(
-      find.descendant(of: menu, matching: find.byType(TextButton)),
-      findsOneWidget,
-    );
+      await showMenu(TextSelection.collapsed(offset: prose.indexOf('\n') + 1));
+      expect(action('붙여넣기'), findsOneWidget);
+      expect(
+        find.descendant(of: menu, matching: find.byType(TextButton)),
+        findsOneWidget,
+      );
 
-    final unique = prose.indexOf('책장에');
-    final selection = TextSelection(
-      baseOffset: unique,
-      extentOffset: unique + 3,
-    );
-    await showMenu(selection);
-    expect(tester.getRect(editor), editorRect);
-    expect(tester.getRect(menu).right, lessThanOrEqualTo(320));
-    expect(action('느낀 점'), findsNothing);
-    expect(action('밑칠하기'), findsOneWidget);
-    expect(controller.text, prose);
-    expect(controller.selection, selection);
-    state.hideToolbar();
-    await tester.pumpAndSettle();
-    expect(menu, findsNothing);
-    expect(find.byKey(const ValueKey('page-number-swipe')), findsOneWidget);
-  });
+      final unique = prose.indexOf('책장에');
+      final selection = TextSelection(
+        baseOffset: unique,
+        extentOffset: unique + 3,
+      );
+      await showMenu(selection);
+      expect(tester.getRect(editor), editorRect);
+      expect(tester.getRect(menu).right, lessThanOrEqualTo(320));
+      expect(action('느낀 점'), findsNothing);
+      expect(action('밑칠하기'), findsOneWidget);
+      expect(controller.text, prose);
+      expect(controller.selection, selection);
+      state.hideToolbar();
+      await tester.pumpAndSettle();
+      expect(menu, findsNothing);
+      expect(find.byKey(const ValueKey('page-number-swipe')), findsOneWidget);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    }),
+  );
 
   testWidgets(
     'Create book, compose Korean, reopen and restore text and selection',

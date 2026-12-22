@@ -108,26 +108,31 @@ class _PaperSelectionActionRowState extends State<PaperSelectionActionRow> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Flexible(
-            child: SingleChildScrollView(
-              key: ValueKey(expanded),
-              scrollDirection: Axis.horizontal,
-              primary: false,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: expanded
-                    ? actions.other.map(_action).toList()
-                    : [
-                        ...actions.edit.map(_action),
-                        if (actions.edit.isNotEmpty &&
-                            actions.writing.isNotEmpty &&
-                            !widget.docked)
-                          const SizedBox(
-                            height: 21,
-                            width: 1,
-                            child: ColoredBox(color: _edge),
-                          ),
-                        ...actions.writing.map(_action),
-                      ],
+            fit: widget.docked ? FlexFit.tight : FlexFit.loose,
+            child: Align(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: SingleChildScrollView(
+                key: ValueKey(expanded),
+                scrollDirection: Axis.horizontal,
+                primary: false,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: expanded
+                      ? actions.other.map(_action).toList()
+                      : [
+                          ...actions.edit.map(_action),
+                          if (actions.edit.isNotEmpty &&
+                              actions.writing.isNotEmpty &&
+                              !widget.docked)
+                            const SizedBox(
+                              height: 21,
+                              width: 1,
+                              child: ColoredBox(color: _edge),
+                            ),
+                          ...actions.writing.map(_action),
+                        ],
+                ),
               ),
             ),
           ),

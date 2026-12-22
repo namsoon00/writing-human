@@ -627,7 +627,18 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
       for (final item in state.contextMenuButtonItems) item.type: item,
     };
     final paste = native[ContextMenuButtonType.paste];
-    final selectAll = native[ContextMenuButtonType.selectAll];
+    final selectAll =
+        native[ContextMenuButtonType.selectAll] ??
+        (!selection.isCollapsed &&
+                (selection.start != 0 || selection.end != value.text.length)
+            ? ContextMenuButtonItem(
+                type: ContextMenuButtonType.selectAll,
+                onPressed: () {
+                  if (text.value != value) return;
+                  state.selectAll(SelectionChangedCause.toolbar);
+                },
+              )
+            : null);
     final editActions = <ContextMenuButtonItem>[];
     final writingActions = <ContextMenuButtonItem>[];
     final otherActions = <ContextMenuButtonItem>[];

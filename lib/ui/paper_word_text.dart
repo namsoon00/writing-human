@@ -89,38 +89,79 @@ String wrapReadingWords(
   String text,
   TextStyle? style,
   double width,
-) {
+) => wrapPaperWords(
+  text,
+  style: DefaultTextStyle.of(context).style.merge(style),
+  direction: Directionality.of(context),
+  scaler: MediaQuery.textScalerOf(context),
+  locale: Localizations.maybeLocaleOf(context),
+  width: width,
+);
+
+/// Use the same display offsets in the editor, its previews and the guide.
+/// [firstLineOccupied] accounts for the part of a guide line already written.
+String wrapPaperWords(
+  String text, {
+  required TextStyle style,
+  required TextDirection direction,
+  required TextScaler scaler,
+  Locale? locale,
+  required double width,
+  double firstLineOccupied = 0,
+}) {
   if (!width.isFinite || width <= 0 || !_hangul.hasMatch(text)) return text;
-  final effectiveStyle = DefaultTextStyle.of(context).style.merge(style);
   final painter = TextPainter(
-    textDirection: Directionality.of(context),
-    textScaler: MediaQuery.textScalerOf(context),
-    locale: Localizations.maybeLocaleOf(context),
+    textDirection: direction,
+    textScaler: scaler,
+    locale: locale,
   );
-  void layout(String value, {double maxWidth = double.infinity}) {
-    painter.text = TextSpan(text: value, style: effectiveStyle);
+  void layout(
+    String value, {
+    double maxWidth = double.infinity,
+    double occupied = 0,
+  }) {
+    painter.text = TextSpan(
+      style: style,
+      children: [
+        if (occupied > 0) const WidgetSpan(child: SizedBox.shrink()),
+        TextSpan(text: value),
+      ],
+    );
+    painter.setPlaceholderDimensions([
+      if (occupied > 0)
+        PlaceholderDimensions(
+          size: Size(occupied, 0),
+          alignment: PlaceholderAlignment.bottom,
+        ),
+    ]);
     painter.layout(maxWidth: maxWidth);
   }
 
-  String wrapLine(String line) {
+  String wrapLine(String line, double occupied) {
     final words = _readingWord.allMatches(line).toList();
-    if (words.length < 2) return line;
-    layout(line, maxWidth: width);
+    if (words.isEmpty || (words.length == 1 && occupied == 0)) return line;
+    layout(line, maxWidth: width, occupied: occupied);
+    final shift = occupied > 0 ? 1 : 0;
     final splitsWord = words.any((word) {
       final boundary = painter.getLineBoundary(
-        TextPosition(offset: word.start),
+        TextPosition(offset: word.start + shift),
       );
-      return boundary.end < word.end && _hangul.hasMatch(word.group(0)!);
+      return boundary.end < word.end + shift &&
+          _hangul.hasMatch(word.group(0)!);
     });
     if (!splitsWord) return line;
 
     final breaks = <int>[];
     var start = 0;
-    for (final word in words.skip(1)) {
+    // The first word may be the continuation of a partially typed word.
+    // Move it only if there is an existing separating space before it.
+    final first = occupied > 0 && words.first.start > 0 ? 0 : 1;
+    for (final word in words.skip(first)) {
       layout(line.substring(start, word.end));
-      if (painter.width > width) {
+      if (painter.width + occupied > width) {
         breaks.add(word.start - 1);
         start = word.start;
+        occupied = 0;
       }
     }
     final result = StringBuffer();
@@ -135,7 +176,11 @@ String wrapReadingWords(
   }
 
   try {
-    return text.split('\n').map(wrapLine).join('\n');
+    final lines = text.split('\n');
+    return [
+      for (final (index, line) in lines.indexed)
+        wrapLine(line, index == 0 ? firstLineOccupied.clamp(0.0, width) : 0),
+    ].join('\n');
   } finally {
     painter.dispose();
   }

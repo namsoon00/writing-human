@@ -7,6 +7,7 @@ import '../data/model.dart';
 import '../source/original_readings.dart';
 import '../source/transcription_comparison.dart';
 import 'paper.dart';
+import 'paper_word_text.dart';
 
 /// Scrolls the selected original independently of the editable paper.
 class TranscriptionReference extends StatefulWidget {
@@ -48,7 +49,18 @@ class TranscriptionReference extends StatefulWidget {
   }) {
     if (availableHeight < minimumHeight) return 0;
     final measure = TextPainter(
-      text: TextSpan(text: text, style: style),
+      text: TextSpan(
+        text: text != null && width != null
+            ? wrapPaperWords(
+                text,
+                style: style,
+                direction: TextDirection.ltr,
+                scaler: scaler,
+                width: width,
+              )
+            : text,
+        style: style,
+      ),
       textDirection: TextDirection.ltr,
       textScaler: scaler,
       strutStyle: _strut(style),
@@ -76,6 +88,8 @@ class _TranscriptionReferenceState extends State<TranscriptionReference> {
   final _scroll = ScrollController(keepScrollOffset: false);
   final _paragraph = GlobalKey();
   Object? _lastPosition;
+  (String, TextStyle, double, TextScaler, TextDirection, Locale?)? _wrapKey;
+  String _displayText = '';
 
   @override
   void dispose() {
@@ -181,6 +195,24 @@ class _TranscriptionReferenceState extends State<TranscriptionReference> {
             widget.onDesk,
           ));
         }
+        final wrapKey = (
+          passage,
+          widget.style,
+          constraints.maxWidth,
+          scaler,
+          Directionality.of(context),
+          Localizations.maybeLocaleOf(context),
+        );
+        if (_wrapKey != wrapKey) {
+          _wrapKey = wrapKey;
+          _displayText = wrapReadingWords(
+            context,
+            passage,
+            widget.style,
+            constraints.maxWidth,
+          );
+        }
+        final display = _displayText;
         return SingleChildScrollView(
           controller: _scroll,
           primary: false,
@@ -192,10 +224,18 @@ class _TranscriptionReferenceState extends State<TranscriptionReference> {
               style: widget.style,
               children: [
                 TextSpan(
-                  text: passage.substring(0, offset),
+                  text: display.substring(0, offset),
+                  semanticsLabel: display == passage
+                      ? null
+                      : passage.substring(0, offset),
                   style: const TextStyle(color: muted),
                 ),
-                TextSpan(text: passage.substring(offset)),
+                TextSpan(
+                  text: display.substring(offset),
+                  semanticsLabel: display == passage
+                      ? null
+                      : passage.substring(offset),
+                ),
               ],
             ),
           ),

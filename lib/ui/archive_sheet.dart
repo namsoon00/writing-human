@@ -14,6 +14,7 @@ import '../data/model.dart';
 import '../data/writing_title.dart';
 import '../data/writing_export.dart';
 import 'paper.dart';
+import 'paper_word_text.dart';
 import 'paper_panel.dart';
 import 'page_trash.dart';
 
@@ -187,31 +188,51 @@ class _ArchiveSheetState extends State<ArchiveSheet> {
     final date = MaterialLocalizations.of(
       context,
     ).formatMediumDate(backup.createdAt.toLocal());
+    final message =
+        '$date\n${library.visibleBooks.length}권 · ${library.records.length}편 · ${library.pages.length}쪽'
+        '${backup.photos.isEmpty ? '' : ' · 사진 ${backup.photos.length}장'}'
+        '${library.trashedPages.isEmpty ? '' : '\n휴지통 ${library.trashedPages.length}쪽'}\n\n'
+        '지금 기록에 합칩니다. 내용이 다른 기록은 따로 보관합니다.'
+        '${backup.hasAppState ? '\n\n읽는 책 ${library.sourceBooks.length}권과 독서 위치·카페 설정도 가져와요. 이 기기에 이미 있는 독서 위치와 카페 설정은 유지해요.' : ''}'
+        '${retained == 0 ? '' : '\n\n이 기기에 있는 사진 $retained장은 그대로 사용해요.'}'
+        '${missing == 0 ? '' : '\n\n원본 사진 $missing장은 파일과 이 기기에 없어요.\n글과 있는 사진을 먼저 가져와요.\n사진이 포함된 백업을 다시 가져오면 이어서 복구할 수 있어요.'}';
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        title: const Text('백업에서 가져오기'),
-        content: Text(
-          '$date\n${library.visibleBooks.length}권 · ${library.records.length}편 · ${library.pages.length}쪽'
-          '${backup.photos.isEmpty ? '' : ' · 사진 ${backup.photos.length}장'}'
-          '${library.trashedPages.isEmpty ? '' : '\n휴지통 ${library.trashedPages.length}쪽'}\n\n'
-          '지금 기록에 합칩니다. 내용이 다른 기록은 따로 보관합니다.'
-          '${backup.hasAppState ? '\n\n읽는 책 ${library.sourceBooks.length}권과 독서 위치·카페 설정도 가져와요. 이 기기에 이미 있는 독서 위치와 카페 설정은 유지해요.' : ''}'
-          '${retained == 0 ? '' : '\n\n이 기기에 있는 사진 $retained장은 그대로 사용해요.'}'
-          '${missing == 0 ? '' : '\n\n원본 사진 $missing장은 파일과 이 기기에 없어요.\n글과 있는 사진을 먼저 가져와요.\n사진이 포함된 백업을 다시 가져오면 이어서 복구할 수 있어요.'}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('취소'),
+      builder: (context) {
+        const inset = EdgeInsets.symmetric(horizontal: 40, vertical: 24);
+        const padding = EdgeInsets.fromLTRB(24, 20, 24, 24);
+        final width =
+            (MediaQuery.sizeOf(context).width -
+                    MediaQuery.paddingOf(context).horizontal -
+                    inset.horizontal -
+                    padding.horizontal)
+                .clamp(1.0, 320.0);
+        return AlertDialog(
+          scrollable: true,
+          insetPadding: inset,
+          contentPadding: padding,
+          title: const Text('백업에서 가져오기'),
+          content: SizedBox(
+            width: width,
+            child: Builder(
+              builder: (context) => Text(
+                wrapReadingWords(context, message, null, width),
+                semanticsLabel: message,
+              ),
+            ),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(missing == 0 ? '가져오기' : '있는 기록 가져오기'),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('취소'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(missing == 0 ? '가져오기' : '있는 기록 가져오기'),
+            ),
+          ],
+        );
+      },
     );
     if (confirmed != true || !_available) return null;
     try {

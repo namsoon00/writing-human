@@ -2122,6 +2122,8 @@ void main() {
       expect(afterSip.heldId, isNull);
       expect(afterSip.viewCamera, same(beforeSip));
 
+      tester.view.physicalSize = const Size(320, 690);
+      await tester.pumpAndSettle();
       final deskView = tester.widget<CafeScene>(cafe).controller;
       final beforePick = deskView.viewCamera;
       final savedInk = (await store.load()).style.penIndex;
@@ -2184,6 +2186,8 @@ void main() {
         isTrue,
       );
 
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
       expect(deskView.world.objects[CafeWorld.sourceBookId], isNull);
       expect(deskView.world.objects[CafeWorld.dailyBookId], isNotNull);
       await tester.tap(find.byTooltip('책상 메뉴'));

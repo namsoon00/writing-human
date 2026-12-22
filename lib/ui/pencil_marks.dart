@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../data/model.dart';
 import 'book_detail_design.dart';
 import 'paper.dart' show writingInkDecoration;
+import 'paper_word_text.dart';
 
 /// Paints the saved range behind the glyphs using Flutter's text layout.
 TextStyle passageWashStyle(BookDetailChoice choice) => TextStyle(
@@ -19,6 +20,7 @@ TextStyle passageWashStyle(BookDetailChoice choice) => TextStyle(
 /// span tree. It only reads TextEditingValue; no listener rewrites IME state.
 TextSpan pencilTextSpan({
   required TextEditingValue value,
+  String? displayText,
   required List<PencilMark> marks,
   TextStyle? style,
   List<WritingInkRun> inkRuns = const [],
@@ -26,6 +28,7 @@ TextSpan pencilTextSpan({
   bool withComposing = false,
   BookDetailChoice choice = const BookDetailChoice(),
 }) {
+  assert(displayText == null || displayText.length == value.text.length);
   final composing =
       withComposing &&
       value.isComposingRangeValid &&
@@ -67,7 +70,15 @@ TextSpan pencilTextSpan({
       final wash = passageWashStyle(choice);
       paint = paint?.merge(wash) ?? wash;
     }
-    spans.add(TextSpan(text: value.text.substring(start, end), style: paint));
+    final original = value.text.substring(start, end);
+    final display = displayText?.substring(start, end) ?? original;
+    spans.add(
+      TextSpan(
+        text: display,
+        style: paint,
+        semanticsLabel: display == original ? null : original,
+      ),
+    );
   }
   return TextSpan(style: style, children: spans);
 }
@@ -90,6 +101,26 @@ class PencilTextController extends TextEditingController {
   List<WritingInkRun> inkRuns;
   WritingInk ink;
   TextSelection annotatedSelection;
+  double wrapWidth = 0;
+  (String, TextStyle?, double, TextScaler, TextDirection, Locale?)? _wrapKey;
+  String? _displayText;
+
+  String displayText(BuildContext context, TextStyle? style) {
+    final key = (
+      text,
+      style,
+      wrapWidth,
+      MediaQuery.textScalerOf(context),
+      Directionality.of(context),
+      Localizations.maybeLocaleOf(context),
+    );
+    if (key != _wrapKey) {
+      _wrapKey = key;
+      _displayText = wrapReadingWords(context, text, style, wrapWidth);
+    }
+    return _displayText!;
+  }
+
   @override
   TextSpan buildTextSpan({
     required BuildContext context,
@@ -97,6 +128,7 @@ class PencilTextController extends TextEditingController {
     required bool withComposing,
   }) => pencilTextSpan(
     value: value,
+    displayText: displayText(context, style),
     marks: PencilMark.afterEdit(annotatedText, text, marks),
     style: style,
     inkRuns: WritingInkRun.afterEdit(

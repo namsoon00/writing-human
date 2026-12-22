@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart' show RenderEditable;
 
 import '../source/transcription_comparison.dart';
 import 'editable_geometry.dart';
+import 'paper_word_text.dart';
 
 /// Paint the remaining source after the actual input, without modifying it.
 class TranscriptionGuidePainter extends CustomPainter {
@@ -32,6 +33,8 @@ class TranscriptionGuidePainter extends CustomPainter {
 
   TextEditingValue? _lastValue;
   String _lastRemainder = '';
+  (String, double, double, TextScaler, TextDirection, Locale?)? _wrapKey;
+  String _displayText = '';
 
   String remainderFor(TextEditingValue value) {
     if (_lastValue == value) return _lastRemainder;
@@ -82,12 +85,37 @@ class TranscriptionGuidePainter extends CustomPainter {
         !value.text.endsWith('\n') &&
         occupied > 0 &&
         !_leadingLineBreak.hasMatch(remainder);
+    final source = atManualBreak ? '\n$remainder' : remainder;
+    final wrapKey = (
+      source,
+      width,
+      occupied,
+      editable.textScaler,
+      editable.textDirection,
+      editable.locale,
+    );
+    if (_wrapKey != wrapKey) {
+      _wrapKey = wrapKey;
+      _displayText = wrapPaperWords(
+        source,
+        style: style,
+        direction: editable.textDirection,
+        scaler: editable.textScaler,
+        locale: editable.locale,
+        width: width,
+        firstLineOccupied: occupied,
+      );
+    }
+    final display = _displayText;
     layout
       ..text = TextSpan(
         style: style,
         children: [
           if (occupied > 0) const WidgetSpan(child: SizedBox.shrink()),
-          TextSpan(text: atManualBreak ? '\n$remainder' : remainder),
+          TextSpan(
+            text: display,
+            semanticsLabel: display == source ? null : source,
+          ),
         ],
       )
       ..textDirection = editable.textDirection

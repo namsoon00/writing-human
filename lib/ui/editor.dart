@@ -857,6 +857,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
         final lineHeight = scaler.scale(style.fontSize) * 1.8;
         const minimumReferenceHeight = kMinInteractiveDimension;
         final sourceWidth = constraints.maxWidth - writingMargins.horizontal;
+        text.wrapWidth = math.max(0, sourceWidth - writingCaretGutter);
         final quote = source == null
             ? null
             : originalHangulReading(
@@ -1259,11 +1260,14 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
           final available = math.max(0.0, paperHeight - reservedSourceHeight);
           final lines = math.max(1, (available / lineHeight).ceil());
           final painter = TextPainter(
-            text: TextSpan(text: text.text, style: bodyStyle),
+            text: TextSpan(
+              text: text.displayText(context, bodyStyle),
+              style: bodyStyle,
+            ),
             textDirection: Directionality.of(context),
             textScaler: scaler,
             maxLines: lines,
-          )..layout(maxWidth: math.max(1.0, sourceWidth - 2));
+          )..layout(maxWidth: math.max(1.0, text.wrapWidth));
           // Preserve a broad writing area on the full-page notebook even
           // before the first line, and keep the original visible below it.
           final afterText = lineHeight;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../data/model.dart';
 import 'paper.dart';
+import 'paper_word_text.dart';
 import 'pencil_marks.dart';
 import 'notebook_photo_panel.dart';
 
@@ -69,6 +70,14 @@ class _PageReadPreviewState extends State<PageReadPreview> {
                     Text.rich(
                       pencilTextSpan(
                         value: TextEditingValue(text: widget.page.text),
+                        displayText: wrapReadingWords(
+                          context,
+                          widget.page.text,
+                          bodyStyle,
+                          constraints.maxWidth -
+                              padding.horizontal -
+                              writingCaretGutter,
+                        ),
                         marks: widget.page.pencilMarks,
                         inkRuns: widget.page.inkRuns,
                         inkSize: style.fontSize,

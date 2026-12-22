@@ -18,6 +18,7 @@ extension CafeModelGeometry on CafeWorld {
     bool doubleSided = false,
     int layer = 2,
     Color tint = const Color(0xffffffff),
+    Color Function(CafePoint center, CafePoint normal)? tintAt,
     double Function(double)? heightAt,
     bool Function(CafePoint center, CafePoint normal)? include,
   }) {
@@ -67,7 +68,7 @@ extension CafeModelGeometry on CafeWorld {
       output.add(
         CafeFace(
           [p, q, r],
-          tint,
+          tintAt?.call((p + q + r) * (1 / 3) - base, normal.normalized) ?? tint,
           layer: layer,
           part: part,
           modelMaterial: true,

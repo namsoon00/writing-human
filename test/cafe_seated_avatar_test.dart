@@ -164,7 +164,7 @@ void main() {
           expect(tea.visibleAvatarFaces(), isEmpty);
           expect(
             (tea.viewCamera.position - view.viewCamera.position).length,
-            lessThan(.001),
+            lessThan(.22),
           );
           await capture('tea-${action.name}', detail: tea);
           tea.advanceUse(1);

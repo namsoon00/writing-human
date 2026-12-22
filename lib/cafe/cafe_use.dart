@@ -391,6 +391,13 @@ extension CafeUseGeometry on CafeWorld {
       // Contact shadows belong on their support, never in mid-air.
       if (f.color.a < .99 && lift > 0) continue;
       final drinking = sipping && f.part == 'drink';
+      if (drinking &&
+          lastSip &&
+          emptying >= .999 &&
+          writingDesk &&
+          models.meshes.containsKey(CafeModel.teaCup)) {
+        continue;
+      }
       yield _useFace(
         f,
         drinking ? lower : at,

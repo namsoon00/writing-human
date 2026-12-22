@@ -432,7 +432,14 @@ class CafeViewController extends ChangeNotifier {
         world.objects[id]!.pivot,
     ];
     final center = items.reduce((a, b) => a + b) * (1 / items.length);
-    return _gazeAt(_deskEye, center + const CafePoint(0, .045, .020), .99);
+    final eye = _deskEye;
+    final towardTray = CafePoint(
+      center.x - eye.x,
+      0,
+      center.z - eye.z,
+    ).normalized;
+    final leaningEye = eye + towardTray * .20 + const CafePoint(0, .08, 0);
+    return _gazeAt(leaningEye, center + const CafePoint(0, .040, .015), .80);
   }
 
   CafeCamera get teaRestCamera {
@@ -448,7 +455,7 @@ class CafeViewController extends ChangeNotifier {
     final p = frame.progress;
     final focus = world.teaActionFocus(frame, actorCamera);
     if (focus != null) {
-      final detail = _gazeAt(_deskEye, focus, 1.05);
+      final detail = _gazeAt(close.position, focus, close.lens * 1.04);
       final blend =
           CafeBody.ease(p / .23) * (1 - CafeBody.ease((p - .77) / .23));
       return CafeCamera.interpolate(close, detail, blend);

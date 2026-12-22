@@ -208,11 +208,30 @@ void main() {
           );
         }
 
-        final stationarySaucer = room
+        expect(
+          room
+              .facesForObject(CafeDeskTea.cupId)
+              .where((face) => face.part == 'drink'),
+          isEmpty,
+        );
+        final filled = CafeWorld(
+          models: models,
+          reducedDetail: true,
+          writingDesk: true,
+          space: const CafeSpace()
+              .copy(
+                deskTea: const CafeDeskTea()
+                    .withLeaves(CafeTea.saejak)
+                    .addWater(DateTime(2026, 12, 21))
+                    .pour(3),
+              )
+              .withAmount(CafeDeskTea.cupId, 3),
+        );
+        final stationarySaucer = filled
             .facesForObject(CafeDeskTea.cupId)
             .where((face) => face.part == 'vessel.saucer');
         expect(stationarySaucer, isNotEmpty);
-        final lifted = room
+        final lifted = filled
             .presentedObjectFaces(
               initialCamera,
               const CafeUseFrame(
@@ -332,6 +351,128 @@ void main() {
       });
     },
   );
+  testWidgets('Tea vessels sit inside the tray rim and have open interiors', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      final models = await CafeModels.load(includeAvatars: false);
+      for (var material = 0; material < 3; material++) {
+        final view = CafeViewController(
+          seat: CafeSeat.window,
+          focusWindowDesk: true,
+          writingDesk: true,
+          preparingDeskTea: true,
+          reducedDetail: true,
+          space: const CafeSpace()
+              .withTeaSet(material)
+              .copy(deskTea: const CafeDeskTea().withLeaves(CafeTea.genmaicha)),
+        );
+        addTearDown(view.dispose);
+        view.useModels(models);
+        final room = view.world;
+        Rect bounds(Iterable<CafeFace> source) {
+          final points = source.expand((face) => face.points);
+          return Rect.fromLTRB(
+            points.map((p) => p.x).reduce(math.min),
+            points.map((p) => p.z).reduce(math.min),
+            points.map((p) => p.x).reduce(math.max),
+            points.map((p) => p.z).reduce(math.max),
+          );
+        }
+
+        final tray = bounds(
+          room
+              .facesForObject(CafeWorld.teaTrayId)
+              .where((face) => face.modelMaterial),
+        );
+        final inside = Rect.fromLTRB(
+          tray.left + tray.width * .071,
+          tray.top + tray.height * .071,
+          tray.right - tray.width * .071,
+          tray.bottom - tray.height * .071,
+        );
+        for (final id in [
+          CafeDeskTea.potId,
+          CafeDeskTea.kettleId,
+          CafeDeskTea.cupId,
+          CafeDeskTea.wasteId,
+          CafeDeskTea.leafDishId,
+        ]) {
+          final prop = room
+              .facesForObject(id)
+              .where((face) => face.modelMaterial);
+          final actual = bounds(prop);
+          expect(
+            inside.contains(actual.topLeft) &&
+                inside.contains(actual.bottomRight),
+            isTrue,
+            reason: '$id clears the physical rim for material $material',
+          );
+          final lowest = prop
+              .expand((face) => face.points)
+              .map((point) => point.y)
+              .reduce(math.min);
+          expect(
+            lowest,
+            closeTo(.759, .001),
+            reason: '$id contacts the tray floor',
+          );
+        }
+        final pot = room.facesForObject(CafeDeskTea.potId);
+        final lid = bounds(pot.where((face) => face.part == 'tea-lid.rest'));
+        final cup = bounds(
+          room
+              .facesForObject(CafeDeskTea.cupId)
+              .where((face) => face.part == 'vessel.saucer'),
+        );
+        final waste = bounds(
+          room
+              .facesForObject(CafeDeskTea.wasteId)
+              .where((face) => face.modelMaterial),
+        );
+        for (final other in [cup, waste]) {
+          expect(
+            (lid.center - other.center).distance,
+            greaterThan(lid.longestSide / 2 + other.longestSide / 2),
+          );
+        }
+        final leaves = pot.where((face) => face.part == 'tea-pot-leaf');
+        expect(leaves, isNotEmpty);
+        const size = Size(390, 530);
+        expect(
+          leaves.any((face) {
+            final pixel = CafeRenderer.project(
+              face.center,
+              view.viewCamera,
+              size,
+            );
+            if (pixel == null) return false;
+            final hit = CafeRenderer.pick(pixel, view.viewCamera, size, room);
+            return hit != null && (hit.position - face.center).length < .003;
+          }),
+          isTrue,
+          reason: 'Dry leaves remain visible inside the open pot',
+        );
+        expect(
+          pot.where(
+            (face) =>
+                face.modelMaterial &&
+                face.part != 'tea-lid.rest' &&
+                face.color != const Color(0xffffffff),
+          ),
+          isNotEmpty,
+        );
+        expect(
+          room
+              .facesForObject(CafeDeskTea.cupId)
+              .where((face) => face.part == 'drink'),
+          isEmpty,
+        );
+        expect(room.validateLayout(), isNull);
+      }
+    });
+  });
+
   testWidgets(
     'Tea tray props stay selectable and the camera follows the pour',
     (tester) async {

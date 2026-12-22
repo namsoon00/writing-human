@@ -2249,7 +2249,7 @@ class CafeWorld {
               '$group.cup',
               '${seat.label} 찻잔',
               -3.80,
-              .767,
+              seat == CafeSeat.window && compactWritingDesk ? .759 : .767,
               z - .40,
               support: support,
               radius: seat == CafeSeat.window ? .049 : .052,

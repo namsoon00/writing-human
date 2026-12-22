@@ -785,6 +785,10 @@ extension _CafeInterior on CafeWorld {
           ? const Color(0xffffffff)
           : Color.lerp(const Color(0xffffffff), saucer, .64)!,
       component: 'vessel',
+      tintAt: writingDesk && id == CafeDeskTea.cupId
+          ? (point, normal) =>
+                _teaWellTint(point, normal, radius: radius * .96, height: .089)
+          : null,
     )) {
       _model(
         _teaSetModel(CafeModel.saucer),
@@ -795,7 +799,9 @@ extension _CafeInterior on CafeWorld {
             : Color.lerp(const Color(0xffffffff), saucer, .55)!,
         component: 'vessel.saucer',
       );
-      _cupLiquid(x, bottom, z, radius, amount, id);
+      if (amount > 0 || !writingDesk || id != CafeDeskTea.cupId) {
+        _cupLiquid(x, bottom, z, radius, amount, id);
+      }
       return;
     }
     // Only the exposed annulus is opaque: a full cap under the cup can sort

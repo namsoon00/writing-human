@@ -236,7 +236,10 @@ List<NoteSchedule> mergeNoteSchedules(
 }
 
 final _datePattern = RegExp(
-  r'(?:(\d{4})년\s*)?(\d{1,2})월\s*(\d{1,2})일|(?<!\d)(\d{4})[-./](\d{1,2})[-./](\d{1,2})(?!\d)|(?<!\d)(\d{1,2})[./](\d{1,2})(?!\d)|((?:다음\s*주|이번\s*주|매주)\s*)?([월화수목금토일])요일|(오늘|내일|모레)|(?<!\d)(\d{1,2})일',
+  r'(?:(\d{4})년\s*)?(\d{1,2})월\s*(\d{1,2})일|'
+  r'(?<!\d)(\d{4})\s*[-./．／]\s*(\d{1,2})\s*[-./．／]\s*(\d{1,2})(?!\d)|'
+  r'(?<!\d)(\d{1,2})\s*[./．／]\s*(\d{1,2})(?!\d)|'
+  r'((?:다음\s*주|이번\s*주|매주)\s*)?([월화수목금토일])요일|(오늘|내일|모레)|(?<!\d)(\d{1,2})일',
 );
 final _timePattern = RegExp(
   r'(오전|오후|아침|저녁|밤)?\s*(\d{1,2})(?:\s*시(?:\s*(\d{1,2})\s*분|\s*(반))?|:(\d{2}))',
@@ -247,7 +250,34 @@ final _past = RegExp(
 bool _isPast(String text) =>
     _past.hasMatch(text) && !RegExp(r'(기로\s*했다|예약|약속|예정)').hasMatch(text);
 
-final _separator = RegExp(r'[\n;。!?]+|\.\s+');
+final _separator = RegExp(r'[\r\n;。!?]+');
+final _periodSeparator = RegExp(r'[.．]\s+');
+
+Iterable<String> _scheduleSentences(String text) sync* {
+  for (final segment in text.split(_separator)) {
+    final numericDates = _datePattern
+        .allMatches(segment)
+        .where((match) => match[5] != null || match[7] != null)
+        .toList();
+    var start = 0;
+    for (final separator in _periodSeparator.allMatches(segment)) {
+      // Preserve internal date separators and a conventional final dot when
+      // the date introduces the memo (e.g. 1. 21. 생일).
+      final datePeriod = numericDates.any(
+        (date) =>
+            date.start <= separator.start &&
+            (separator.start < date.end ||
+                (separator.start == date.end &&
+                    date.start >= start &&
+                    segment.substring(start, date.start).trim().isEmpty)),
+      );
+      if (datePeriod) continue;
+      yield segment.substring(start, separator.start);
+      start = separator.end;
+    }
+    yield segment.substring(start);
+  }
+}
 
 DateTime? _exactDate(int year, int month, int day) {
   final date = DateTime(year, month, day);
@@ -274,7 +304,7 @@ List<NoteSchedule> discoverNoteSchedules(
 ) {
   final result = <String, NoteSchedule>{};
   anchor = DateTime(anchor.year, anchor.month, anchor.day);
-  for (final raw in text.split(_separator)) {
+  for (final raw in _scheduleSentences(text)) {
     final line = raw.trim();
     if (line.isEmpty ||
         _isPast(line) ||
@@ -290,6 +320,9 @@ List<NoteSchedule> discoverNoteSchedules(
       final end = i + 1 < matches.length ? matches[i + 1].start : line.length;
       final prefix = i == 0 ? line.substring(0, start).trim() : '';
       var detail = line.substring(match.end, end).trim();
+      if (match[5] != null || match[7] != null) {
+        detail = detail.replaceFirst(RegExp(r'^[.．]'), '').trimLeft();
+      }
       if (RegExp(r'^(동안|전[에 ]|후[에 ])').hasMatch(detail)) continue;
       DateTime? date;
       DateTime? endDate;

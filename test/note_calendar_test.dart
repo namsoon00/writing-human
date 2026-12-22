@@ -79,6 +79,41 @@ void main() {
     },
   );
 
+  test('Numeric dates preserve memo titles, sentence boundaries and IDs', () {
+    final anchor = DateTime(2026, 12, 22);
+    List<NoteSchedule> discover(String text) =>
+        discoverNoteSchedules('p', text, anchor);
+    final expected = discover('1월 21일 내 생일').single;
+    for (final text in [
+      '내 생일 1.21',
+      '1.21 내 생일',
+      '내 생일 1. 21',
+      '1. 21. 내 생일',
+      '1.21.내 생일',
+      '내 생일 1.21.',
+      '내 생일 1．21',
+      '1．21． 내 생일',
+      '내 생일 1 / 21',
+      '내 생일 1／21',
+      '2027. 1. 21. 내 생일',
+      '2027-1-21 내 생일',
+      '내 생일 1.21. 오늘은 글을 썼다.',
+      '1.21. 내 생일. 오늘은 글을 썼다.',
+    ]) {
+      final entry = discover(text).single;
+      expect(entry.id, expected.id, reason: text);
+      expect(entry.date, '2027-01-21', reason: text);
+      expect(entry.title, '내 생일', reason: text);
+      expect(entry.yearly, isTrue, reason: text);
+    }
+    expect(discover('1. 21'), isEmpty);
+    expect(discover('1.21.'), isEmpty);
+    expect(discover('2. 30. 생일'), isEmpty);
+    expect(discover('13. 1 생일'), isEmpty);
+    final multiple = discover('내 생일 1.21. 2. 3. 친구 약속');
+    expect(multiple.map((entry) => entry.title), ['내 생일', '친구 약속']);
+  });
+
   test(
     'Confirmed anniversary fields round-trip and legacy birthdays keep their repetition',
     () {

@@ -22,6 +22,65 @@ const library = Library(
 
 void main() {
   testWidgets(
+    'An ordinary note discovers typed and spaced numeric dates',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      final blank = note
+          .edited(text: '', base: 0, extent: 0, scroll: 0)
+          .withDetails(writtenOn: '2026-12-22');
+      final store = MemoryStore()..data = library.copy(pages: [blank]);
+      await tester.pumpWidget(WritingHumanApp(store: store));
+      await tester.pumpAndSettle();
+      final field = find.byKey(const ValueKey('page-text'));
+      final action = find.byKey(const ValueKey('review-note-schedules'));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+      await tester.pumpAndSettle();
+      await tester.enterText(field, '내 생일 ');
+      for (final text in ['내 생일 1', '내 생일 1.', '내 생일 1.2', '내 생일 1.21']) {
+        tester.testTextInput.updateEditingValue(
+          TextEditingValue(
+            text: text,
+            selection: TextSelection.collapsed(offset: text.length),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+      expect(action, findsNothing);
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      expect(action, findsOneWidget);
+
+      tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+      await tester.pumpAndSettle();
+      await tester.enterText(field, '내 생일 1. 21');
+      await tester.pumpAndSettle();
+      expect(action, findsNothing);
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      expect(action, findsOneWidget);
+      expect(find.text('일정 1개 발견'), findsOneWidget);
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      expect(find.text('내 생일'), findsOneWidget);
+      await tester.tap(find.text('달력에 담기'));
+      await tester.pumpAndSettle();
+      expect(store.data.noteSchedules.single.date, '2027-01-21');
+      expect(store.data.noteSchedules.single.title, '내 생일');
+      expect(store.data.pages.single.text, '내 생일 1. 21');
+      expect(store.data.noteSchedules.single.yearly, isTrue);
+      expect(tester.takeException(), isNull);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    }),
+  );
+
+  testWidgets(
     'Closing the mobile keyboard reveals the written birthday while the cursor retains focus',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -25,6 +26,16 @@ class MemoryStore implements LibraryStore {
 
   @override
   Future<void> close() async {}
+}
+
+class _PausedMemoryStore extends MemoryStore {
+  final release = Completer<void>();
+
+  @override
+  Future<void> save(Library library) async {
+    await release.future;
+    await super.save(library);
+  }
 }
 
 const blankBookLibrary = Library(
@@ -436,6 +447,127 @@ void main() {
     expect(tester.getCenter(number).dx, 422);
     expect(tester.getRect(body).left, greaterThanOrEqualTo(44));
   });
+
+  testWidgets(
+    'iOS can repeatedly select individual words using real double taps',
+    (tester) async {
+      const prose = '잊고 있던 문장이 평범한 날의 한가운데 떠올랐어';
+      final store = _PausedMemoryStore()
+        ..data = const Library(
+          books: [Book(id: 'b', title: '메모장')],
+          records: [WritingRecord(id: 'r', bookId: 'b', title: '필사')],
+          pages: [WritingPage(id: 'p', recordId: 'r', number: 1, text: prose)],
+          activePageId: 'p',
+          writing: true,
+        );
+      addTearDown(() {
+        if (!store.release.isCompleted) store.release.complete();
+      });
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      final messenger = tester.binding.defaultBinaryMessenger;
+      String clipboard = '';
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.hasStrings') {
+          return {'value': clipboard.isNotEmpty};
+        }
+        if (call.method == 'Clipboard.setData') {
+          clipboard = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await tester.pumpWidget(WritingHumanApp(store: store));
+      await tester.pumpAndSettle();
+      final field = find.byKey(const ValueKey('page-text'));
+      final state = tester.state<EditableTextState>(find.byType(EditableText));
+      final controller = tester.widget<TextField>(field).controller!;
+      final menu = find.byKey(const ValueKey('paper-selection-menu'));
+      Offset wordPoint(String word) {
+        final start = prose.indexOf(word);
+        final render = state.renderEditable;
+        final rect = render
+            .getBoxesForSelection(
+              TextSelection(baseOffset: start, extentOffset: start + 1),
+            )
+            .single
+            .toRect();
+        return render.localToGlobal(rect.center);
+      }
+
+      Future<void> selectWord(String word) async {
+        final point = wordPoint(word);
+        await tester.tapAt(point);
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.tapAt(point);
+        await tester.pumpAndSettle();
+        expect(controller.selection.textInside(prose), word);
+        expect(menu, findsOneWidget);
+      }
+
+      await tester.tapAt(wordPoint('잊고'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 350));
+      await selectWord('문장이');
+      final initialSelection = controller.selection;
+      final targetSelection = TextSelection(
+        baseOffset: initialSelection.start,
+        extentOffset: prose.indexOf('한가운데') + '한가운데'.length,
+      );
+      final render = state.renderEditable;
+      Offset endHandle(TextSelection selection) => render.localToGlobal(
+        render.getEndpointsForSelection(selection).last.point +
+            const Offset(0, 6),
+      );
+      final startHandle = endHandle(initialSelection);
+      final nextLineHandle = endHandle(targetSelection);
+      // Flutter snaps iOS handles by the nominal line height, which can
+      // differ slightly from the test font's actual glyph line spacing.
+      final targetHandle = Offset(
+        nextLineHandle.dx,
+        startHandle.dy + render.preferredLineHeight + 2,
+      );
+      final drag = await tester.startGesture(startHandle);
+      for (var step = 1; step <= 8; step++) {
+        await drag.moveTo(Offset.lerp(startHandle, targetHandle, step / 8)!);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(controller.selection.textInside(prose), '문장이 평범한 날의 한가운데');
+      await tester.tap(find.descendant(of: menu, matching: find.text('복사')));
+      await tester.pumpAndSettle();
+      expect(clipboard, '문장이 평범한 날의 한가운데');
+      await tester.pump(const Duration(milliseconds: 350));
+      await selectWord('평범한');
+      expect(controller.text, prose);
+      await tester.tap(find.descendant(of: menu, matching: find.text('밑칠')));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 350));
+      await selectWord('떠올랐어');
+      final selection = controller.selection;
+      // Release a backlog of position and highlight writes while a new
+      // selection is visible. Neither the controller nor its range may reset.
+      store.release.complete();
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(field).controller, same(controller));
+      expect(controller.selection, selection);
+      expect(menu, findsOneWidget);
+      await tester.tap(find.descendant(of: menu, matching: find.text('복사')));
+      await tester.pumpAndSettle();
+      expect(clipboard, '떠올랐어');
+      expect(store.data.activePage!.text, prose);
+      final mark = store.data.activePage!.pencilMarks.single;
+      expect(prose.substring(mark.start, mark.end), '평범한');
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
 
   testWidgets(
     'Paper menu follows the selection and opens a unique original',

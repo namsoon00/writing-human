@@ -12,6 +12,14 @@ import '../source/photo_lines.dart';
 import '../source/page_originals.dart';
 import '../source/transcription_comparison.dart';
 
+// A pending caret/selection snapshot may absorb newer position-only edits
+// until its write starts. Content and other operations retain their order.
+class _PositionWrite {
+  _PositionWrite(this.snapshot, this.revision);
+  Library snapshot;
+  int revision;
+}
+
 class LibraryController extends ChangeNotifier {
   static const legacyNotebookId = '43f5a710-9efc-4a38-bb13-cec175a96266';
   static const _archiveTitle = '이전 필사';
@@ -88,6 +96,7 @@ class LibraryController extends ChangeNotifier {
   bool editorFocused = false, composing = false;
   double shelfViewportWidth = 390;
   Future<void> _tail = Future.value();
+  _PositionWrite? _pendingPositionWrite;
   String _id() => const Uuid().v4();
   String _today() => DateTime.now().toIso8601String().substring(0, 10);
   Future<void> get settled => _tail;
@@ -122,6 +131,7 @@ class LibraryController extends ChangeNotifier {
     bool fromSync = false,
     bool positionChanged = false,
     bool placeNewBooks = true,
+    bool positionOnly = false,
   }) {
     if (!fromSync && placeNewBooks) next = _placeNewWritingBooks(next);
     next = _preserveShelfBeforeBookChange(next);
@@ -144,12 +154,24 @@ class LibraryController extends ChangeNotifier {
         );
       }
     }
-    final snapshot = next;
     library = next;
     final revision = ++_revision;
     saving = true;
-    notifyListeners();
+    final pending = _pendingPositionWrite;
+    if (positionOnly && pending != null) {
+      pending.snapshot = next;
+      pending.revision = revision;
+      notifyListeners();
+      return;
+    }
+    final write = _PositionWrite(next, revision);
+    _pendingPositionWrite = positionOnly ? write : null;
     _tail = _tail.then((_) async {
+      if (identical(_pendingPositionWrite, write)) {
+        _pendingPositionWrite = null;
+      }
+      final snapshot = write.snapshot;
+      final revision = write.revision;
       try {
         await store.save(snapshot);
         _savedFirstTranscriptionPageId = snapshot.firstTranscriptionPageId;
@@ -158,13 +180,16 @@ class LibraryController extends ChangeNotifier {
           saveError = null;
         }
       } catch (_) {
-        saving = false;
-        saveError = '저장하지 못했습니다. 앱을 닫지 말고 다시 시도해 주세요.';
+        if (revision == _revision) {
+          saving = false;
+          saveError = '저장하지 못했습니다. 앱을 닫지 말고 다시 시도해 주세요.';
+        }
       }
       if (!_disposed) {
         notifyListeners();
       }
     });
+    notifyListeners();
   }
 
   void setEditorState({required bool focused, required bool isComposing}) {
@@ -1329,7 +1354,14 @@ class LibraryController extends ChangeNotifier {
       next = _touchBooks(next, [library.bookForRecord(old.recordId)?.id]);
     }
     if (identical(next, library)) return;
-    _publish(next, positionChanged: !unchanged && id == library.activePageId);
+    _publish(
+      next,
+      positionChanged: !unchanged && id == library.activePageId,
+      positionOnly:
+          old.text == text &&
+          !unchanged &&
+          next.firstTranscriptionPageId == library.firstTranscriptionPageId,
+    );
   }
 
   Future<bool> saveNoteSchedules(List<NoteSchedule> entries) async {
@@ -1913,6 +1945,7 @@ class LibraryController extends ChangeNotifier {
   }) async {
     next = _placeNewWritingBooks(next);
     next = _preserveShelfBeforeBookChange(next);
+    _pendingPositionWrite = null;
     final revision = ++_revision;
     var committed = false;
     saving = true;

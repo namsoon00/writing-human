@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:writing_human/data/library_controller.dart';
 import 'package:writing_human/data/model.dart';
+import 'package:writing_human/data/store.dart';
 import 'package:writing_human/ui/paper.dart';
 import 'package:writing_human/data/sqlite_store.dart';
 import 'package:writing_human/ui/workspace.dart';
@@ -11,8 +13,108 @@ import 'package:writing_human/ui/collection_sheet.dart';
 import 'package:writing_human/ui/source_reading.dart';
 import 'package:writing_human/ui/paper_swipe.dart';
 
+class _HeldPositionStore implements LibraryStore {
+  _HeldPositionStore(this.inner);
+  final LibraryStore inner;
+  final started = Completer<void>();
+  final release = Completer<void>();
+  final writes = <Library>[];
+  bool failNext = false;
+
+  @override
+  Future<Library> load() => inner.load();
+
+  @override
+  Future<void> save(Library value) async {
+    writes.add(value);
+    if (writes.length == 1) {
+      started.complete();
+      await release.future;
+    }
+    if (failNext) {
+      failNext = false;
+      throw StateError('disk full');
+    }
+    await inner.save(value);
+  }
+
+  @override
+  Future<void> close() => inner.close();
+}
+
 void main() {
   sqfliteFfiInit();
+  test(
+    'Queued selection moves persist only their latest positions around a text edit',
+    () async {
+      final dir = await Directory.systemTemp.createTemp(
+        'writing-position-writes-',
+      );
+      final disk = await SqliteLibraryStore.open(
+        '${dir.path}/library.db',
+        factory: databaseFactoryFfi,
+      );
+      const prose = '잊고 있던 문장이 평범한 날의 한가운데 떠올랐어';
+      const initial = Library(
+        records: [WritingRecord(id: 'r', title: '메모')],
+        pages: [WritingPage(id: 'p', recordId: 'r', number: 1, text: prose)],
+        activePageId: 'p',
+        writing: true,
+      );
+      await disk.save(initial);
+      final gated = _HeldPositionStore(disk);
+      final controller = LibraryController(gated, initial);
+      addTearDown(() async {
+        if (!gated.release.isCompleted) gated.release.complete();
+        await controller.settled;
+        controller.dispose();
+        await gated.close();
+        await dir.delete(recursive: true);
+      });
+      controller.editPage('p', prose, 0, 1, 0, fromEditor: true);
+      await gated.started.future;
+      for (var i = 2; i <= 9; i++) {
+        controller.editPage('p', prose, 0, i, 0, fromEditor: true);
+      }
+      const edited = '$prose!';
+      controller.editPage(
+        'p',
+        edited,
+        edited.length,
+        edited.length,
+        0,
+        fromEditor: true,
+      );
+      for (var i = 2; i <= 12; i++) {
+        controller.editPage('p', edited, 1, i, 0, fromEditor: true);
+      }
+      expect(controller.library.activePage!.extent, 12);
+      expect(controller.saving, isTrue);
+      gated.release.complete();
+      await controller.settled;
+      expect(gated.writes.map((l) => l.activePage!.extent), [
+        1,
+        9,
+        edited.length,
+        12,
+      ]);
+      final restored = (await disk.load()).activePage!;
+      expect(restored.text, edited);
+      expect(restored.base, 1);
+      expect(restored.extent, 12);
+      expect(controller.saving, isFalse);
+      gated.failNext = true;
+      controller.editPage('p', edited, 1, 14, 0, fromEditor: true);
+      await controller.settled;
+      expect(controller.saveError, isNotNull);
+      expect(controller.library.activePage!.extent, 14);
+      controller.retrySave();
+      await controller.settled;
+      expect(controller.saveError, isNull);
+      expect((await disk.load()).activePage!.extent, 14);
+    },
+  );
+
   testWidgets('Paper editor writes to SQLite and restores after reopening', (
     tester,
   ) async {

@@ -740,26 +740,64 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
     return result;
   }
 
-  void _placeCaret(TapUpDetails details) {
+  Offset? _touchCaretPoint;
+
+  void _trackCaretPoint(PointerDownEvent event) {
+    _touchCaretPoint = event.kind == PointerDeviceKind.touch
+        ? event.position
+        : null;
+  }
+
+  // TextField calls onTap only for a successful single tap. Its own gesture
+  // recognizers remain responsible for double taps, long presses and handles.
+  void _placeCaret() {
+    final point = _touchCaretPoint;
+    _touchCaretPoint = null;
+    final editor = _editable;
+    if (point == null ||
+        editor == null ||
+        _composing ||
+        !text.selection.isCollapsed ||
+        widget.paperTool != PaperTool.writing) {
+      return;
+    }
+    final render = editor.renderEditable;
+    final position = render.getPositionForPoint(point);
+    if (text.selection ==
+        TextSelection.collapsed(
+          offset: position.offset,
+          affinity: position.affinity,
+        )) {
+      return;
+    }
+    editor.hideToolbar(false);
+    render.selectPositionAt(from: point, cause: SelectionChangedCause.tap);
+  }
+
+  bool _isBlankPaperTap(PointerDownEvent event) {
+    if (_composing) return true;
+    final render = _editable?.renderEditable;
+    if (render == null || !render.hasSize) return false;
+    final lastLine = render.getLocalRectForCaret(
+      TextPosition(offset: text.text.length),
+    );
+    return render.globalToLocal(event.position).dy >
+        lastLine.bottom +
+            math.max(4.0, (render.preferredLineHeight - lastLine.height) / 2);
+  }
+
+  void _placeBlankCaret(TapUpDetails details) {
     final editor = _editable;
     if (editor == null || _composing) return;
     final render = editor.renderEditable;
     final lastLine = render.getLocalRectForCaret(
       TextPosition(offset: text.text.length),
     );
-    final belowLastLine =
-        render.globalToLocal(details.globalPosition).dy >
-        lastLine.bottom +
-            math.max(4.0, (render.preferredLineHeight - lastLine.height) / 2);
     editor.hideToolbar();
-    editor.renderEditable.selectPositionAt(
-      from: belowLastLine
-          ? render.localToGlobal(lastLine.center)
-          : details.globalPosition,
+    render.selectPositionAt(
+      from: render.localToGlobal(lastLine.center),
       cause: SelectionChangedCause.tap,
     );
-    // A tap at the same caret can leave selection unchanged while the
-    // software keyboard is hidden.
     editor.requestKeyboard();
   }
 
@@ -796,7 +834,6 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
     final stroke = tool == PaperTool.eraser
         ? widget.onEraseHighlight
         : widget.onHighlight;
-    final preciseSelection = defaultTargetPlatform == TargetPlatform.iOS;
     return LayoutBuilder(
       builder: (context, constraints) {
         final deskPadding = widget.cafeFocus
@@ -1065,92 +1102,96 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                       tabletop: widget.cafeFocus,
                       penKind: widget.cafeFocus ? widget.deskPen : null,
                       strokeStyle: showCafeStrokes ? bodyStyle : null,
-                      child: TextField(
-                        key: const ValueKey('page-text'),
-                        controller: text,
-                        scrollController: scroll,
-                        scrollPadding: widget.cafeFocus
-                            ? EdgeInsets.zero
-                            : const EdgeInsets.all(20),
-                        focusNode: focus,
-                        showCursor: widget.cafeFocus && !marking,
-                        readOnly: marking,
-                        canRequestFocus: !marking,
-                        enableInteractiveSelection: !marking,
-                        maxLines: null,
-                        minLines: null,
-                        expands: savedThought == null,
-                        textAlignVertical: TextAlignVertical.top,
-                        keyboardType: TextInputType.multiline,
-                        textInputAction: TextInputAction.newline,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        contextMenuBuilder: _selectionMenu,
-                        style: bodyStyle,
-                        strutStyle: writingStrutStyle(bodyStyle),
-                        cursorColor: widget.cafeFocus
-                            ? penColors[style.penIndex]
-                            : brandInk,
-                        cursorWidth: writingCaretWidth,
-                        // Keep the native scroll viewport the height of the
-                        // paper, including when the editable has no text.
-                        decoration: widget.cafeFocus
-                            ? const InputDecoration(
-                                isCollapsed: true,
-                                contentPadding: EdgeInsets.zero,
-                                border: InputBorder.none,
-                                enabledBorder: InputBorder.none,
-                                focusedBorder: InputBorder.none,
-                                filled: false,
-                              )
-                            : hasChosenGuide
-                            ? null
-                            : InputDecoration(
-                                hintText:
-                                    widget.showFirstWritingHint &&
-                                        !focus.hasFocus &&
-                                        !marking
-                                    ? '여기를 눌러 첫 문장을 써 보세요'
-                                    : null,
-                                hintMaxLines: 3,
-                                hintStyle: writingTextStyle(
-                                  style.fontIndex,
-                                  size: math.max(16.0, style.fontSize - 3),
-                                  color: muted,
-                                  useDevelopmentTypeface:
-                                      style.useDevelopmentTypeface,
+                      child: Listener(
+                        onPointerDown: _trackCaretPoint,
+                        onPointerCancel: (_) => _touchCaretPoint = null,
+                        child: TextField(
+                          key: const ValueKey('page-text'),
+                          onTap: _placeCaret,
+                          dragStartBehavior: DragStartBehavior.down,
+                          controller: text,
+                          scrollController: scroll,
+                          scrollPadding: widget.cafeFocus
+                              ? EdgeInsets.zero
+                              : const EdgeInsets.all(20),
+                          focusNode: focus,
+                          showCursor: widget.cafeFocus && !marking,
+                          readOnly: marking,
+                          canRequestFocus: !marking,
+                          enableInteractiveSelection: !marking,
+                          maxLines: null,
+                          minLines: null,
+                          expands: savedThought == null,
+                          textAlignVertical: TextAlignVertical.top,
+                          keyboardType: TextInputType.multiline,
+                          textInputAction: TextInputAction.newline,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          contextMenuBuilder: _selectionMenu,
+                          style: bodyStyle,
+                          strutStyle: writingStrutStyle(bodyStyle),
+                          cursorColor: widget.cafeFocus
+                              ? penColors[style.penIndex]
+                              : brandInk,
+                          cursorWidth: writingCaretWidth,
+                          // Keep the native scroll viewport the height of the
+                          // paper, including when the editable has no text.
+                          decoration: widget.cafeFocus
+                              ? const InputDecoration(
+                                  isCollapsed: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  filled: false,
+                                )
+                              : hasChosenGuide
+                              ? null
+                              : InputDecoration(
+                                  hintText:
+                                      widget.showFirstWritingHint &&
+                                          !focus.hasFocus &&
+                                          !marking
+                                      ? '여기를 눌러 첫 문장을 써 보세요'
+                                      : null,
+                                  hintMaxLines: 3,
+                                  hintStyle: writingTextStyle(
+                                    style.fontIndex,
+                                    size: math.max(16.0, style.fontSize - 3),
+                                    color: muted,
+                                    useDevelopmentTypeface:
+                                        style.useDevelopmentTypeface,
+                                  ),
+                                  // The paper margins also position the read-only
+                                  // neighbour. Desktop density shifts this input
+                                  // four pixels above those margins by default.
+                                  visualDensity: VisualDensity.standard,
+                                  contentPadding: EdgeInsets.only(
+                                    top: visiblePadding.top,
+                                    bottom: visiblePadding.bottom,
+                                  ),
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  filled: false,
                                 ),
-                                // The paper margins also position the read-only
-                                // neighbour. Desktop density shifts this input
-                                // four pixels above those margins by default.
-                                visualDensity: VisualDensity.standard,
-                                contentPadding: EdgeInsets.only(
-                                  top: visiblePadding.top,
-                                  bottom: visiblePadding.bottom,
-                                ),
-                                border: InputBorder.none,
-                                enabledBorder: InputBorder.none,
-                                focusedBorder: InputBorder.none,
-                                filled: false,
-                              ),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-            Positioned.fill(
-              left: writingMargins.left,
-              right: writingMargins.right,
-              child: _WritingTouchRegion(
-                scroll: kIsWeb && !marking && savedThought == null
-                    ? scroll
-                    : null,
-                onTapUp: preciseSelection || focus.hasFocus
-                    ? _placeCaret
-                    : null,
+            if (!marking)
+              Positioned.fill(
+                left: writingMargins.left,
+                right: writingMargins.right,
+                child: _WritingTouchRegion(
+                  scroll: kIsWeb && savedThought == null ? scroll : null,
+                  acceptsTap: _isBlankPaperTap,
+                  onTapUp: _placeBlankCaret,
+                ),
               ),
-            ),
             if (marking && stroke != null)
               Positioned.fill(
                 key: ValueKey(tool),
@@ -1509,10 +1550,15 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
 // treat it as range selection. Taps, mouse selection and long presses
 // still compete through Flutter's usual gesture arena.
 class _WritingTouchRegion extends StatefulWidget {
-  const _WritingTouchRegion({required this.scroll, required this.onTapUp});
+  const _WritingTouchRegion({
+    required this.scroll,
+    required this.acceptsTap,
+    required this.onTapUp,
+  });
 
   final ScrollController? scroll;
-  final GestureTapUpCallback? onTapUp;
+  final bool Function(PointerDownEvent) acceptsTap;
+  final GestureTapUpCallback onTapUp;
 
   @override
   State<_WritingTouchRegion> createState() => _WritingTouchRegionState();
@@ -1540,14 +1586,13 @@ class _WritingTouchRegionState extends State<_WritingTouchRegion> {
     behavior: HitTestBehavior.translucent,
     excludeFromSemantics: true,
     gestures: {
-      if (widget.onTapUp != null)
-        TapGestureRecognizer:
-            GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
-              () => TapGestureRecognizer(
-                supportedDevices: const {PointerDeviceKind.touch},
-              ),
-              (recognizer) => recognizer.onTapUp = widget.onTapUp,
-            ),
+      _BlankPaperTapRecognizer:
+          GestureRecognizerFactoryWithHandlers<_BlankPaperTapRecognizer>(
+            _BlankPaperTapRecognizer.new,
+            (recognizer) => recognizer
+              ..acceptsTap = widget.acceptsTap
+              ..onTapUp = widget.onTapUp,
+          ),
       if (widget.scroll != null)
         _WritingVerticalDrag:
             GestureRecognizerFactoryWithHandlers<_WritingVerticalDrag>(
@@ -1568,6 +1613,19 @@ class _WritingTouchRegionState extends State<_WritingTouchRegion> {
             ),
     },
   );
+}
+
+// Leave taps on printed words to TextField, including consecutive taps.
+// Empty paper and an unfinished composition only need the single-tap behavior.
+class _BlankPaperTapRecognizer extends TapGestureRecognizer {
+  _BlankPaperTapRecognizer()
+    : super(supportedDevices: const {PointerDeviceKind.touch});
+
+  late bool Function(PointerDownEvent) acceptsTap;
+
+  @override
+  bool isPointerAllowed(PointerDownEvent event) =>
+      super.isPointerAllowed(event) && acceptsTap(event);
 }
 
 class _WritingVerticalDrag extends VerticalDragGestureRecognizer {

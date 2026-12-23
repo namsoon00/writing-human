@@ -9,18 +9,22 @@ import 'package:flutter/services.dart';
 bool dismissPaperKeyboard({
   FocusNode? focusNode,
   TextEditingController? controller,
+  bool dismissUnfocused = false,
 }) {
-  final primary = FocusManager.instance.primaryFocus;
-  final focus = focusNode ?? primary;
-  // A tap on a navigation control may release focus before its action runs.
-  // Still dismiss the lingering keyboard unless another editable owns it.
-  if (focusNode != null &&
-      !focusNode.hasFocus &&
-      primary?.context?.findAncestorStateOfType<EditableTextState>() != null) {
-    return true;
-  }
-  final editable = focus?.context?.findAncestorStateOfType<EditableTextState>();
-  final value = (controller ?? editable?.widget.controller)?.value;
+  final focus = focusNode ?? FocusManager.instance.primaryFocus;
+  final focused = focus?.hasFocus == true;
+  // A notebook navigation tap can release focus before its action runs.
+  // Other callers may have an inactive field while a new input is open.
+  if (focusNode != null && !focused && !dismissUnfocused) return true;
+  final value =
+      controller?.value ??
+      (focused
+          ? focus?.context
+                ?.findAncestorStateOfType<EditableTextState>()
+                ?.widget
+                .controller
+                .value
+          : null);
   if (value != null &&
       value.isComposingRangeValid &&
       !value.composing.isCollapsed) {

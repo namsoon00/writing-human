@@ -260,7 +260,11 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
 
   Future<void> _showPageOriginals() async {
     if (_composing) return;
-    dismissPaperKeyboard(focusNode: focus, controller: text);
+    dismissPaperKeyboard(
+      focusNode: focus,
+      controller: text,
+      dismissUnfocused: true,
+    );
     await Navigator.of(context).push<void>(
       paperSheetRoute(
         (_) => PageOriginalsPanel(
@@ -306,7 +310,11 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
               widget.keyboardActive ||
               widget.keyboardOverlap > 0);
       _editable?.hideToolbar();
-      dismissPaperKeyboard(focusNode: focus, controller: text);
+      dismissPaperKeyboard(
+        focusNode: focus,
+        controller: text,
+        dismissUnfocused: true,
+      );
       await showOriginalPhoto(
         context,
         photoId,
@@ -698,7 +706,11 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
 
   void _dismissKeyboard() {
     if (_composing) return;
-    dismissPaperKeyboard(focusNode: focus, controller: text);
+    dismissPaperKeyboard(
+      focusNode: focus,
+      controller: text,
+      dismissUnfocused: true,
+    );
   }
 
   void _startWritingOnBlankPaper() {
@@ -715,7 +727,11 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
 
   Future<void> _readCafeReference(RegisteredOriginal source) async {
     if (_composing || ModalRoute.isCurrentOf(context) != true) return;
-    dismissPaperKeyboard(focusNode: focus, controller: text);
+    dismissPaperKeyboard(
+      focusNode: focus,
+      controller: text,
+      dismissUnfocused: true,
+    );
     await showCafeOriginal(
       context,
       title: '원문',

@@ -591,7 +591,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   void _blur() {
     if (_editorComposing || c.composing) return;
-    dismissPaperKeyboard(focusNode: editorFocus);
+    dismissPaperKeyboard(focusNode: editorFocus, dismissUnfocused: true);
     c.setEditorState(focused: false, isComposing: _editorComposing);
   }
 

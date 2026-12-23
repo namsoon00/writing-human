@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'dart:ui' show PointerDeviceKind;
+import 'dart:ui' show BoxHeightStyle, BoxWidthStyle, PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:writing_human/ui/paper_swipe.dart';
@@ -1088,8 +1088,9 @@ void main() {
               paragraph
                   .getBoxesForSelection(
                     TextSelection(baseOffset: i, extentOffset: i + 1),
-                    boxHeightStyle: EditableText.defaultSelectionHeightStyle,
-                    boxWidthStyle: EditableText.defaultSelectionWidthStyle,
+                    // Compare the same glyph bounds used by the live paper.
+                    boxHeightStyle: BoxHeightStyle.tight,
+                    boxWidthStyle: BoxWidthStyle.tight,
                   )
                   .map((box) => box.toRect())
                   .reduce((first, second) => first.expandToInclude(second))

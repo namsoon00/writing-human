@@ -1626,6 +1626,13 @@ class _BlankPaperTapRecognizer extends TapGestureRecognizer {
   @override
   bool isPointerAllowed(PointerDownEvent event) =>
       super.isPointerAllowed(event) && acceptsTap(event);
+
+  @override
+  void handleNonAllowedPointer(PointerDownEvent event) {
+    // Text touches are outside this recognizer's gesture region. Do not
+    // resolve a previous blank tap's arena when a pointer ID is reused.
+    if (acceptsTap(event)) super.handleNonAllowedPointer(event);
+  }
 }
 
 class _WritingVerticalDrag extends VerticalDragGestureRecognizer {

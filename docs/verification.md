@@ -6,7 +6,9 @@
 - 오전 검수의 iOS 쪽 목록 미리보기 위로 밀림(2/2)과 공개 Chrome 402×540→874에서 첫 행 31.17px 잘림을 대조했다. [iOS 비교](../output/user-review-20261223/page-list-keyboard-comparison.jpg) · [공개 비교](../output/prelaunch-review-20261223/page-list-resize/result.json). 초기 목록 높이로 고정되던 시작 위치를 자판/화면 크기 변경 뒤 다시 맞추며, 실제 스크롤이 시작된 이후에는 사용자가 움직인 위치를 유지한다.
 - 수정 전 신규 위젯 검사에서 자판 해제 뒤 목록 오프셋 31.1667(기대 0)을 재현했다. 수정 후 자판 높이 334→220→100→0에서 메뉴 위치가 닫힌 자판으로 진입할 때와 일치하고 두 쪽 본문이 보존됐다. 26쪽의 현재 쪽 진입 및 사용자가 직접 스크롤한 뒤 높이 전환 검사도 통과했다.
 - 원문 담기의 작품 둘러보기 접근성 이름이 다음 제목과 합쳐지는 문제는 수정 전 정확한 접근성 이름을 찾는 회귀 검사 실패로 확인했다. 작품 행과 다음 제목을 별도 의미 노드로 구분한 뒤 실제 행 높이, 접근성 활성화와 원문 찾기 진입, 글이 생성되지 않음을 확인했다.
-- 실기기 확인 및 공개 배포 결과는 별도 기록한다.
+- Dart 포맷·Flutter 정적 분석 정상. 관련 쪽 이동·원문 담기 검사 122개 통과·조건부 제외 6개. 병렬 로컬 전체 검사 중 카페 이미지 수명 검사가 시간 초과되어 전체 실행을 중단했으나, 최종 소스 `9f75c478`의 [전체 CI 및 Pages 배포](https://github.com/namsoon00/writing-human/actions/runs/51205739422)에서 Flutter 전체 검사 868개 통과·조건부 제외 7개, Chrome 여섯 그룹을 포함한 8개 작업 모두 성공했다.
+- 실제 공개 번들 `020e0947fbc276d0`과 로컬 JS 파일 SHA-256 전체 64자리가 일치했다. 공개 402px Chrome에서 540→874px의 높이 전환 뒤와 874px에서 직접 연 쪽 목록의 첫 행과 이전 쪽·현재 쪽 메뉴의 좌표가 일치했다. 1쪽 메뉴의 높이 48px, 두 쪽의 글과 선택 위치 보존. [높이 전환 후](../output/page-list-fix-20261223/public-page-list-retry/03-expanded-list.png) · [직접 진입](../output/page-list-fix-20261223/public-page-list-retry/04-full-list.png) · [좌표와 저장](../output/page-list-fix-20261223/public-page-list-retry/result.json).
+- 공개 320×690 별도 Chrome에서 작품 둘러보기의 의미 요소가 280×66px 행과 일치하고 별도 접근성 이름을 가진 것을 확인했다. 해당 영역의 중심 터치로 작품 찾기가 열리며 저장 쪽은 0개였다. 첫 공개 검사에서는 새 브라우저의 로딩이 제한 시간을 넘겼고 더 긴 대기로 두 경로 모두 재검사하여 실행 오류·네트워크 오류 0건을 확인했다. [원문 찾기](../output/page-list-fix-20261223/public-intake-retry/02-catalog.png) · [결과](../output/page-list-fix-20261223/public-intake-retry/result.json). 실제 iOS·Android 설치형 기기 및 VoiceOver/TalkBack은 이번 변경으로 재검증하지 않았다.
 
 ## 2026-12-23 · 일일 실사용 검수
 

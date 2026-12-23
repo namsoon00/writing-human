@@ -39,9 +39,9 @@ void main() {
   }
 
   testWidgets(
-    'Small illustrated dark linen covers keep artwork legible on paper',
+    'Dark linen covers outline the original artwork without a paper panel',
     (tester) async {
-      const paperBacking = ValueKey('cover-illustration-paper');
+      const outlineKey = ValueKey('cover-illustration-outline');
       Widget book(int variant, {bool artwork = true, String title = ''}) =>
           BookCover(
             key: ValueKey('cover-$variant-$title-$artwork'),
@@ -73,33 +73,41 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byKey(paperBacking), findsNWidgets(3));
+      expect(find.byKey(outlineKey), findsNWidgets(3));
+      expect(
+        find.byKey(const ValueKey('cover-illustration-paper')),
+        findsNothing,
+      );
       for (final variant in [0, 2]) {
         final cover = find.byKey(ValueKey('cover-$variant--true'));
-        final label = find.descendant(
+        final outline = find.descendant(
           of: cover,
-          matching: find.byKey(paperBacking),
+          matching: find.byKey(outlineKey),
         );
+        final art = find.byKey(ValueKey('artwork-$variant-'));
         expect(
-          tester.getCenter(label).dy,
+          tester.getCenter(art).dy,
           closeTo(tester.getCenter(cover).dy, 2),
         );
-        final decoration =
-            tester.widget<DecoratedBox>(label).decoration as BoxDecoration;
-        expect(decoration.color!.computeLuminance(), greaterThan(.65));
-        expect(tester.getSize(label).width, greaterThan(26));
+        final original = tester.widget<Image>(art);
+        final underlay = tester.widget<Image>(outline);
+        expect(underlay.image, original.image);
+        expect(original.color, isNull);
+        expect(underlay.colorBlendMode, BlendMode.srcIn);
+        expect(underlay.color!.computeLuminance(), greaterThan(.55));
+        expect(tester.getSize(art).width, greaterThan(26));
       }
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('cover-1--true')),
-          matching: find.byKey(paperBacking),
+          matching: find.byKey(outlineKey),
         ),
         findsNothing,
       );
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('cover-0--false')),
-          matching: find.byKey(paperBacking),
+          matching: find.byKey(outlineKey),
         ),
         findsNothing,
       );

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'book_details.dart';
 import 'reading_details.dart';
@@ -533,23 +534,7 @@ class BookCover extends StatelessWidget {
             face.right - face.width * (title.isEmpty ? .12 : .14),
             face.bottom - face.height * (title.isEmpty ? .27 : .10),
           ),
-          child: light
-              ? illustration!
-              : DecoratedBox(
-                  key: const ValueKey('cover-illustration-paper'),
-                  decoration: BoxDecoration(
-                    color: const Color(0xffeee4d0),
-                    borderRadius: BorderRadius.circular(width * .025),
-                    border: Border.all(
-                      color: const Color(0xffd1bea0),
-                      width: (width * .008).clamp(.4, 1.0),
-                    ),
-                  ),
-                  child: Padding(
-                    padding: EdgeInsets.all((width * .04).clamp(1.5, 5.0)),
-                    child: illustration!,
-                  ),
-                ),
+          child: _coverIllustration(width, light),
         )
       else if (!back && details.pressedFlower.enabled)
         Positioned.fromRect(
@@ -567,6 +552,42 @@ class BookCover extends StatelessWidget {
         ),
     ],
   );
+
+  Widget _coverIllustration(double width, bool light) {
+    final art = illustration!;
+    if (light || art is! Image) return art;
+    // Reuse the image's alpha contour underneath the original artwork. The
+    // cloth remains visible outside the contour and the foreground is unfiltered.
+    final blur = (width * .012).clamp(.45, .75);
+    return Stack(
+      fit: StackFit.expand,
+      clipBehavior: Clip.none,
+      children: [
+        ExcludeSemantics(
+          child: ImageFiltered(
+            imageFilter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+            child: Transform.scale(
+              scale: 1 + 2 / width,
+              child: Image(
+                key: const ValueKey('cover-illustration-outline'),
+                image: art.image,
+                fit: art.fit,
+                alignment: art.alignment,
+                repeat: art.repeat,
+                centerSlice: art.centerSlice,
+                matchTextDirection: art.matchTextDirection,
+                filterQuality: art.filterQuality,
+                color: const Color(0xffddcba6),
+                colorBlendMode: BlendMode.srcIn,
+                excludeFromSemantics: true,
+              ),
+            ),
+          ),
+        ),
+        art,
+      ],
+    );
+  }
 }
 
 class _BookPageEdges extends StatelessWidget {

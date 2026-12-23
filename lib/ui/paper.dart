@@ -14,6 +14,21 @@ export 'ink_mark.dart';
 
 const writingSurfaceMaxWidth = 760.0;
 const writingCaretWidth = 1.2;
+
+/// The default writing size grows on a tablet, without persisting a device's
+/// presentation choice into the book or overriding an explicitly chosen size.
+WritingStyle writingStyleForViewport(
+  WritingStyle style,
+  Size viewport, {
+  required bool inheritsFontSize,
+}) =>
+    viewport.shortestSide >= 600 &&
+        inheritsFontSize &&
+        style.fontSize == const WritingStyle().fontSize &&
+        !style.fontSizeExplicit
+    ? style.copy(fontSize: 23)
+    : style;
+
 // RenderEditable reserves the cursor width plus a logical pixel for its gap.
 const writingCaretGutter = writingCaretWidth + 1;
 

@@ -219,6 +219,19 @@ void main() {
                     'color': 1,
                   },
                 ]),
+                'handwriting': jsonEncode([
+                  const HandwritingSample(
+                    id: 'fixture-ink',
+                    text: '오래 남길',
+                    color: 1,
+                    strokes: [
+                      [
+                        HandwritingPoint(10, 20, 0),
+                        HandwritingPoint(30, 40, 50),
+                      ],
+                    ],
+                  ),
+                ]),
                 'notebook_photo': jsonEncode({
                   'photoId': 'a' * 64,
                   'clips': [
@@ -305,6 +318,14 @@ void main() {
           expect(
             data.activePage!.notebookPhoto?.photoId,
             version >= 20 ? 'a' * 64 : null,
+          );
+          expect(
+            data.activePage!.handwriting.firstOrNull?.id,
+            version >= 21 ? 'fixture-ink' : null,
+          );
+          expect(
+            data.activePage!.handwriting.firstOrNull?.strokes.single.last.time,
+            version >= 21 ? 50 : null,
           );
           final room = await migrated.openSpaceStore('local');
           expect(

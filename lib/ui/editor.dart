@@ -1531,6 +1531,31 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                 paperHeight * (value.text.trim().isEmpty ? .67 : .38),
                 math.max(0.0, spaceBelowWriting - reservedSourceHeight),
               );
+        final tablet = MediaQuery.sizeOf(context).shortestSide >= 600;
+        final canOpenHandwriting =
+            widget.onHandwriting != null &&
+            !keyboardVisible &&
+            !marking &&
+            savedThought == null &&
+            (tablet || widget.page.handwriting.isNotEmpty);
+        final handwritingControls = Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            if (widget.page.handwriting.isNotEmpty)
+              TextButton.icon(
+                onPressed: () => _openHandwriting(saved: true),
+                icon: const Icon(Icons.history_edu_outlined, size: 18),
+                label: const Text('내 손글씨'),
+              ),
+            if (tablet)
+              TextButton.icon(
+                key: const ValueKey('tablet-handwriting'),
+                onPressed: () => _openHandwriting(),
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: const Text('손글씨 쓰기'),
+              ),
+          ],
+        );
         final paper = Padding(
           padding: EdgeInsets.only(
             bottom: math.min(overlap, constraints.maxHeight),
@@ -1538,35 +1563,10 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (widget.onHandwriting != null &&
-                  !keyboardVisible &&
-                  !marking &&
-                  savedThought == null &&
-                  (MediaQuery.sizeOf(context).shortestSide >= 600 ||
-                      widget.page.handwriting.isNotEmpty))
+              if (canOpenHandwriting && padding.top < 48)
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: padding.left),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      if (widget.page.handwriting.isNotEmpty)
-                        TextButton.icon(
-                          onPressed: () => _openHandwriting(saved: true),
-                          icon: const Icon(
-                            Icons.history_edu_outlined,
-                            size: 18,
-                          ),
-                          label: const Text('내 손글씨'),
-                        ),
-                      if (MediaQuery.sizeOf(context).shortestSide >= 600)
-                        TextButton.icon(
-                          key: const ValueKey('tablet-handwriting'),
-                          onPressed: () => _openHandwriting(),
-                          icon: const Icon(Icons.edit_outlined, size: 18),
-                          label: const Text('손글씨 쓰기'),
-                        ),
-                    ],
-                  ),
+                  child: handwritingControls,
                 ),
               Flexible(
                 fit: compactWritingHeight == null
@@ -1693,7 +1693,21 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
               : HitTestBehavior.deferToChild,
           excludeFromSemantics: true,
           onTap: startOnBlankPaper ? _startWritingOnBlankPaper : null,
-          child: paper,
+          child: canOpenHandwriting && padding.top >= 48
+              ? Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    paper,
+                    Positioned(
+                      top: padding.top - 48,
+                      left: padding.left,
+                      right: padding.right,
+                      height: 48,
+                      child: handwritingControls,
+                    ),
+                  ],
+                )
+              : paper,
         );
       },
     );

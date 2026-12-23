@@ -68,6 +68,7 @@ class HandwritingPaper extends StatelessWidget {
     this.onPointerMove,
     this.onPointerUp,
     this.onPointerCancel,
+    this.repaint,
   });
 
   final List<List<HandwritingPoint>> strokes;
@@ -76,6 +77,7 @@ class HandwritingPaper extends StatelessWidget {
   final void Function(PointerMoveEvent, Size)? onPointerMove;
   final PointerUpEventListener? onPointerUp;
   final PointerCancelEventListener? onPointerCancel;
+  final Listenable? repaint;
 
   @override
   Widget build(BuildContext context) => AspectRatio(
@@ -93,7 +95,7 @@ class HandwritingPaper extends StatelessWidget {
         onPointerCancel: onPointerCancel,
         child: RepaintBoundary(
           child: CustomPaint(
-            painter: _HandwritingPainter(strokes, penColors[color]),
+            painter: _HandwritingPainter(strokes, penColors[color], repaint),
             child: const SizedBox.expand(),
           ),
         ),
@@ -103,7 +105,8 @@ class HandwritingPaper extends StatelessWidget {
 }
 
 class _HandwritingPainter extends CustomPainter {
-  const _HandwritingPainter(this.strokes, this.color);
+  _HandwritingPainter(this.strokes, this.color, Listenable? repaint)
+    : super(repaint: repaint);
   final List<List<HandwritingPoint>> strokes;
   final Color color;
 
@@ -178,6 +181,7 @@ class TabletHandwritingPanel extends StatefulWidget {
 class _TabletHandwritingPanelState extends State<TabletHandwritingPanel> {
   final _text = TextEditingController();
   final _watch = Stopwatch()..start();
+  final _strokeRevision = ValueNotifier(0);
   List<List<HandwritingPoint>> _strokes = [];
   int? _pointer;
   bool _busy = false;
@@ -189,8 +193,7 @@ class _TabletHandwritingPanelState extends State<TabletHandwritingPanel> {
     if (_busy ||
         _pointer != null ||
         (event.kind != PointerDeviceKind.stylus &&
-            event.kind != PointerDeviceKind.mouse &&
-            !(kIsWeb && event.kind == PointerDeviceKind.touch))) {
+            event.kind != PointerDeviceKind.mouse)) {
       return;
     }
     FocusScope.of(context).unfocus();
@@ -220,12 +223,8 @@ class _TabletHandwritingPanelState extends State<TabletHandwritingPanel> {
   void _move(PointerMoveEvent event, Size size) {
     if (_pointer != event.pointer) return;
     final point = _point(event, size);
-    setState(() {
-      _strokes = [
-        ..._strokes.take(_strokes.length - 1),
-        [..._strokes.last, point],
-      ];
-    });
+    _strokes.last.add(point);
+    _strokeRevision.value++;
   }
 
   void _end(PointerEvent event) {
@@ -332,6 +331,7 @@ class _TabletHandwritingPanelState extends State<TabletHandwritingPanel> {
 
   @override
   void dispose() {
+    _strokeRevision.dispose();
     _text.removeListener(_textChanged);
     _text.dispose();
     super.dispose();
@@ -404,6 +404,7 @@ class _TabletHandwritingPanelState extends State<TabletHandwritingPanel> {
                       onPointerMove: _move,
                       onPointerUp: _end,
                       onPointerCancel: _end,
+                      repaint: _strokeRevision,
                     ),
                   ),
                   Row(

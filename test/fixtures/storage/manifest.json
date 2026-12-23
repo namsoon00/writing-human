@@ -1,7 +1,7 @@
 {
   "sqliteSchemas": {
     "path": "sqlite-schemas.json",
-    "sha256": "a4455946f6dac72fbd39581cdac8e7d98e9e1a7abc02c70c45b297a4935c4e56"
+    "sha256": "d0d48581dc57bb59a56c8936bc098b0156790005ad43f258c60c4a4b580d54a1"
   },
   "snapshots": [
     {
@@ -123,6 +123,38 @@
       "source": "97b13ffb1745c07748c566c86c20af8f9f3845c5",
       "sha256": "c191aa576908971681f18c3aaf538662e59a67fe994a15394c50c91dfc9df4a0",
       "release": "V2 development baseline, before migration refactor"
+    },
+    {
+      "path": "releases/tablet-handwriting-schema21/backup.json",
+      "kind": "backup",
+      "version": 2,
+      "source": "4cafff6b9c6f0fc023ceae7b55a813858fb967b2",
+      "sha256": "25a3d124e8440af186545465bc1c230b654b1c81698fe63197fd9f821101e861",
+      "release": "tablet-handwriting-schema21"
+    },
+    {
+      "path": "releases/tablet-handwriting-schema21/library.json",
+      "kind": "library",
+      "version": 1,
+      "source": "4cafff6b9c6f0fc023ceae7b55a813858fb967b2",
+      "sha256": "372e7cef531fa122d75d112ccdd399fdd31929a0ea0c751aa599b028b4c0c762",
+      "release": "tablet-handwriting-schema21"
+    },
+    {
+      "path": "releases/tablet-handwriting-schema21/cafe.json",
+      "kind": "cafe",
+      "version": 7,
+      "source": "4cafff6b9c6f0fc023ceae7b55a813858fb967b2",
+      "sha256": "27ceede5cd11009883728ac2841d730163498a1cd2b66bba4feb9eaa43aebdae",
+      "release": "tablet-handwriting-schema21"
+    },
+    {
+      "path": "releases/tablet-handwriting-schema21/checkpoint.json",
+      "kind": "checkpoint",
+      "version": 1,
+      "source": "4cafff6b9c6f0fc023ceae7b55a813858fb967b2",
+      "sha256": "c191aa576908971681f18c3aaf538662e59a67fe994a15394c50c91dfc9df4a0",
+      "release": "tablet-handwriting-schema21"
     }
   ]
 }

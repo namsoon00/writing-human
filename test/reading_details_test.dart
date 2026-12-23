@@ -6,6 +6,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:writing_human/data/library_controller.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/data/sqlite_store.dart';
+import 'package:writing_human/data/sqlite_schema.dart';
 import 'package:writing_human/sync/merge.dart';
 import 'package:writing_human/ui/book_detail_tools.dart';
 import 'package:writing_human/ui/book_details.dart';
@@ -183,7 +184,7 @@ void main() {
       LibraryController? c;
       try {
         final migrated = await store.load();
-        expect(await store.db.getVersion(), 20);
+        expect(await store.db.getVersion(), currentSqliteSchemaVersion);
         expect(migrated.encode(), original.encode());
         expect(migrated.style.writingSoundVolume, 40);
         expect(migrated.pages.single.passages, isEmpty);

@@ -496,7 +496,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   int get _coverVariant => c.coverIndexFor(book);
 
-  WritingStyle _paperStyle(Book? book) => c.styleFor(book);
+  WritingStyle _paperStyle(Book? book) => writingStyleForViewport(
+    c.styleFor(book),
+    MediaQuery.maybeSizeOf(context) ?? Size.zero,
+    inheritsFontSize: book?.writingTools.fontSize == null,
+  );
 
   PaperTool _toolFor(WritingStyle style) =>
       style.bookDetails.pencil.enabled ? _paperTool : PaperTool.writing;
@@ -4137,13 +4141,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final book =
         previewBook ??
         c.library.visibleBooks.where((b) => b.id == bookId).firstOrNull;
-    final inheritedStyle = _paperStyle(book);
-    final style =
-        MediaQuery.sizeOf(context).shortestSide >= 600 &&
-            inheritedStyle.fontSize == const WritingStyle().fontSize &&
-            book?.writingTools.fontSize == null
-        ? inheritedStyle.copy(fontSize: 23)
-        : inheritedStyle;
+    final style = _paperStyle(book);
     final safePadding = MediaQuery.paddingOf(context);
     final sideInset = math.max(safePadding.left, safePadding.right);
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;

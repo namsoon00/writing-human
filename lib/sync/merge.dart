@@ -695,6 +695,8 @@ MergeResult mergeLibraries(Library base, Library local, Library remote) {
       local.style.fontSize,
       remote.style.fontSize,
     ),
+    fontSizeExplicit:
+        local.style.fontSizeExplicit || remote.style.fontSizeExplicit,
     useDevelopmentTypeface: fontStyle.useDevelopmentTypeface,
     guides: _field(base.style.guides, local.style.guides, remote.style.guides),
     penMotion: _field(

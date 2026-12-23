@@ -1282,6 +1282,7 @@ class WritingStyle {
     this.penPreset = WritingPenPreset.hexagonal,
     this.fontIndex = 0,
     this.fontSize = 20,
+    this.fontSizeExplicit = false,
     this.useDevelopmentTypeface = true,
     this.guides = false,
     this.penMotion = true,
@@ -1296,6 +1297,7 @@ class WritingStyle {
   final WritingPenPreset penPreset;
   WritingInk get ink => (pen: penPreset, color: penIndex);
   final double fontSize;
+  final bool fontSizeExplicit;
   static const minFontSize = 16.0;
   static const maxFontSize = 30.0;
   final bool guides, penMotion, useDevelopmentTypeface;
@@ -1310,6 +1312,7 @@ class WritingStyle {
     WritingPenPreset? penPreset,
     int? fontIndex,
     double? fontSize,
+    bool? fontSizeExplicit,
     bool? useDevelopmentTypeface,
     bool? guides,
     bool? penMotion,
@@ -1325,6 +1328,7 @@ class WritingStyle {
     penPreset: penPreset ?? this.penPreset,
     fontIndex: fontIndex ?? this.fontIndex,
     fontSize: fontSize ?? this.fontSize,
+    fontSizeExplicit: fontSizeExplicit ?? this.fontSizeExplicit,
     useDevelopmentTypeface:
         useDevelopmentTypeface ?? this.useDevelopmentTypeface,
     guides: guides ?? this.guides,
@@ -1342,6 +1346,7 @@ class WritingStyle {
     'penPreset': penPreset.name,
     'fontIndex': fontIndex,
     'fontSize': fontSize,
+    if (fontSizeExplicit) 'fontSizeExplicit': true,
     'useDevelopmentTypeface': useDevelopmentTypeface,
     'typefaceDefaultsVersion': 1,
     'guides': guides,
@@ -1372,6 +1377,7 @@ class WritingStyle {
       penPreset: WritingPenPreset.read(j['penPreset']),
       fontIndex: j['fontIndex'] as int? ?? 1,
       fontSize: (j['fontSize'] as num?)?.toDouble() ?? 20,
+      fontSizeExplicit: j['fontSizeExplicit'] as bool? ?? false,
       // Apply the requested app-wide font once to existing settings. Later
       // explicit alternatives carry version 1 and survive save/reopen/sync.
       useDevelopmentTypeface: defaultsVersion == 1

@@ -157,6 +157,16 @@ void main() {
             )),
           ],
           originalSlip: original,
+          handwriting: const [
+            HandwritingSample(
+              id: 'fixture-ink',
+              text: '오래 남길',
+              color: 1,
+              strokes: [
+                [HandwritingPoint(10, 20, 0), HandwritingPoint(30, 40, 50)],
+              ],
+            ),
+          ],
         ),
         WritingPage(
           id: 'fixture-photo-page',

@@ -61,6 +61,7 @@ void main() {
       await previous.save(fixture);
       await previous.db.execute('ALTER TABLE books DROP COLUMN writing_tools');
       await previous.db.execute('ALTER TABLE pages DROP COLUMN notebook_photo');
+      await previous.db.execute('ALTER TABLE pages DROP COLUMN handwriting');
       await previous.db.setVersion(18);
       await previous.close();
 

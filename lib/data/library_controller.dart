@@ -805,7 +805,14 @@ class LibraryController extends ChangeNotifier {
       return;
     }
     if (bookId == null) {
-      setStyle(changes.applyTo(library.style));
+      setStyle(
+        changes
+            .applyTo(library.style)
+            .copy(
+              fontSizeExplicit:
+                  changes.fontSize != null || library.style.fontSizeExplicit,
+            ),
+      );
     } else {
       final book = library.visibleBooks
           .where((b) => b.id == bookId)

@@ -76,7 +76,11 @@ class _ToolsScreenState extends State<ToolsScreen> {
           book == null || controller.saveError != null
           ? null
           : () => showBookAppearance(context, controller, book.id);
-      final effectiveStyle = controller.styleFor(book);
+      final effectiveStyle = writingStyleForViewport(
+        controller.styleFor(book),
+        MediaQuery.sizeOf(context),
+        inheritsFontSize: book?.writingTools.fontSize == null,
+      );
       final wash = effectiveStyle.bookDetails.pencil;
       void setTools(BookWritingTools changes) =>
           controller.setWritingTools(widget.bookId, changes);

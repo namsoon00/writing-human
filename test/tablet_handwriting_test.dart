@@ -9,7 +9,10 @@ import 'package:writing_human/data/library_controller.dart';
 import 'package:writing_human/data/library_backup.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/data/sqlite_store.dart';
+import 'package:writing_human/main.dart';
+import 'package:writing_human/ui/workspace.dart';
 import 'package:writing_human/ui/editor.dart';
+import 'widget_test.dart' show MemoryStore;
 import 'package:writing_human/ui/tablet_handwriting.dart';
 
 const _existing = WritingPage(
@@ -85,6 +88,49 @@ void main() {
       await directory.delete(recursive: true);
     }
   });
+
+  testWidgets(
+    'Tablet default size respects an explicit global size and phone layout',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(768, 1024);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final store = MemoryStore()
+        ..data = const Library(
+          records: [
+            WritingRecord(id: 'record', title: '필사', keepWithoutBook: true),
+          ],
+          pages: [_existing],
+          activePageId: 'page',
+          writing: true,
+        );
+      await tester.pumpWidget(WritingHumanApp(store: store));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<PageEditor>(find.byType(PageEditor)).style.fontSize,
+        23,
+      );
+      final controller = tester
+          .widget<Workspace>(find.byType(Workspace))
+          .controller;
+      controller.setWritingTools(null, const BookWritingTools(fontSize: 20));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<PageEditor>(find.byType(PageEditor)).style.fontSize,
+        20,
+      );
+      await controller.settled;
+      expect(store.data.style.fontSizeExplicit, isTrue);
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<PageEditor>(find.byType(PageEditor)).style.fontSize,
+        20,
+      );
+      expect(find.byKey(const ValueKey('tablet-handwriting')), findsNothing);
+    },
+  );
 
   for (final size in [const Size(768, 1024), const Size(1024, 768)]) {
     testWidgets(

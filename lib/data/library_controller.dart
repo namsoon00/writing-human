@@ -1322,6 +1322,7 @@ class LibraryController extends ChangeNotifier {
     bool fromEditor = false,
     WritingInk? ink,
     RegisteredOriginal? initialOriginal,
+    HandwritingSample? handwriting,
   }) {
     final old = library.pages.firstWhere((p) => p.id == id);
     final initial =
@@ -1329,6 +1330,7 @@ class LibraryController extends ChangeNotifier {
         ? attachedPage(old, initialOriginal)
         : old;
     final unchanged =
+        handwriting == null &&
         old.text == text &&
         old.base == base &&
         old.extent == extent &&
@@ -1342,13 +1344,18 @@ class LibraryController extends ChangeNotifier {
             extent: extent,
             scroll: scroll,
           );
+    final updatedPage = handwriting == null
+        ? page
+        : page.withDetails(handwriting: [...page.handwriting, handwriting]);
     var next = unchanged
         ? library
         : library.copy(
-            pages: library.pages.map((p) => p.id == id ? page : p).toList(),
+            pages: library.pages
+                .map((p) => p.id == id ? updatedPage : p)
+                .toList(),
           );
-    if (fromEditor) next = _rememberFirstTranscription(next, page);
-    if (old.text != text) {
+    if (fromEditor) next = _rememberFirstTranscription(next, updatedPage);
+    if (old.text != text || handwriting != null) {
       if (page.writtenOn == null) {
         next = next.copy(
           pages: next.pages
@@ -1363,6 +1370,7 @@ class LibraryController extends ChangeNotifier {
       next,
       positionChanged: !unchanged && id == library.activePageId,
       positionOnly:
+          handwriting == null &&
           old.text == text &&
           !unchanged &&
           next.firstTranscriptionPageId == library.firstTranscriptionPageId,

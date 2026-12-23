@@ -111,6 +111,9 @@ class SqliteLibraryStore implements LibraryStore, CafeSpaceStoreProvider {
               writtenOn: j['written_on'] as String?,
               guidedOriginalId: j['guided_original_id'] as String?,
               referenceOnly: j['reference_only'] == 1,
+              handwriting: (jsonDecode(j['handwriting'] as String) as List)
+                  .map((sample) => HandwritingSample.fromJson(sample as Json))
+                  .toList(),
               notebookPhoto: j['notebook_photo'] == null
                   ? null
                   : NotebookPhoto.fromJson(
@@ -224,6 +227,7 @@ class SqliteLibraryStore implements LibraryStore, CafeSpaceStoreProvider {
           'written_on': p.writtenOn,
           'guided_original_id': p.guidedOriginalId,
           'reference_only': p.referenceOnly ? 1 : 0,
+          'handwriting': jsonEncode(p.handwriting),
           'notebook_photo': p.notebookPhoto == null
               ? null
               : jsonEncode(p.notebookPhoto),

@@ -938,6 +938,79 @@ class NotebookPhoto {
   );
 }
 
+/// A preserved pen input and the text accepted by the writer at that time.
+/// The manuscript remains editable independently of this original.
+class HandwritingSample {
+  const HandwritingSample({
+    required this.id,
+    required this.text,
+    required this.strokes,
+    required this.color,
+  });
+
+  static const width = 680.0;
+  static const height = 240.0;
+  final String id, text;
+  final int color;
+  final List<List<HandwritingPoint>> strokes;
+
+  bool get isValid =>
+      id.isNotEmpty &&
+      id.length <= 250 &&
+      text.isNotEmpty &&
+      text.length <= 50000 &&
+      color >= 0 &&
+      color <= 2 &&
+      strokes.isNotEmpty &&
+      strokes.every(
+        (stroke) => stroke.isNotEmpty && stroke.every((point) => point.isValid),
+      );
+
+  Json toJson() => {
+    'id': id,
+    'text': text,
+    'color': color,
+    'strokes': strokes
+        .map((stroke) => stroke.map((point) => point.toJson()).toList())
+        .toList(),
+  };
+
+  factory HandwritingSample.fromJson(Json json) => HandwritingSample(
+    id: json['id'] as String,
+    text: json['text'] as String,
+    color: json['color'] as int,
+    strokes: (json['strokes'] as List)
+        .map(
+          (stroke) => (stroke as List)
+              .map((point) => HandwritingPoint.fromJson(point as List))
+              .toList(),
+        )
+        .toList(),
+  );
+}
+
+class HandwritingPoint {
+  const HandwritingPoint(this.x, this.y, this.time);
+  final double x, y;
+  final int time;
+
+  bool get isValid =>
+      x.isFinite &&
+      y.isFinite &&
+      x >= 0 &&
+      x <= HandwritingSample.width &&
+      y >= 0 &&
+      y <= HandwritingSample.height &&
+      time >= 0;
+
+  List<num> toJson() => [x, y, time];
+  factory HandwritingPoint.fromJson(List point) => HandwritingPoint(
+    (point[0] as num).toDouble(),
+    (point[1] as num).toDouble(),
+    point[2] as int,
+  );
+}
+
 class WritingPage {
   const WritingPage({
     required this.id,
@@ -956,6 +1029,7 @@ class WritingPage {
     this.originalCitations = const [],
     this.originalSlip,
     this.notebookPhoto,
+    this.handwriting = const [],
   });
   final String id, recordId, text;
   final int number, base, extent;
@@ -969,7 +1043,9 @@ class WritingPage {
   final List<String> originalCitations;
   final RegisteredOriginal? originalSlip;
   final NotebookPhoto? notebookPhoto;
-  bool get hasContent => text.trim().isNotEmpty || notebookPhoto != null;
+  final List<HandwritingSample> handwriting;
+  bool get hasContent =>
+      text.trim().isNotEmpty || notebookPhoto != null || handwriting.isNotEmpty;
 
   WritingPage rememberOriginalCitation(String citation) =>
       citation.trim().isEmpty || originalCitations.contains(citation)
@@ -1001,6 +1077,7 @@ class WritingPage {
     RegisteredOriginal? originalSlip,
     bool clearOriginalSlip = false,
     NotebookPhoto? notebookPhoto,
+    List<HandwritingSample>? handwriting,
   }) => WritingPage(
     id: id,
     recordId: recordId ?? this.recordId,
@@ -1020,6 +1097,7 @@ class WritingPage {
     originalCitations: originalCitations ?? this.originalCitations,
     originalSlip: clearOriginalSlip ? null : originalSlip ?? this.originalSlip,
     notebookPhoto: notebookPhoto ?? this.notebookPhoto,
+    handwriting: handwriting ?? this.handwriting,
   );
   WritingPage rememberInk(WritingInk ink) => text.isEmpty || inkRuns.isNotEmpty
       ? this
@@ -1065,6 +1143,7 @@ class WritingPage {
     originalCitations: originalCitations,
     originalSlip: originalSlip,
     notebookPhoto: notebookPhoto,
+    handwriting: handwriting,
   );
   Json toJson() => {
     'id': id,
@@ -1083,6 +1162,8 @@ class WritingPage {
     if (originalCitations.isNotEmpty) 'originalCitations': originalCitations,
     if (originalSlip != null) 'originalSlip': originalSlip!.toJson(),
     if (notebookPhoto != null) 'notebookPhoto': notebookPhoto!.toJson(),
+    if (handwriting.isNotEmpty)
+      'handwriting': handwriting.map((sample) => sample.toJson()).toList(),
     if (passages.isNotEmpty)
       'passages': passages.map((entry) => entry.toJson()).toList(),
   };
@@ -1098,6 +1179,9 @@ class WritingPage {
     guidedOriginalId: j['guidedOriginalId'] as String?,
     referenceOnly: j['referenceOnly'] as bool? ?? false,
     originalCitations: List<String>.from(j['originalCitations'] as List? ?? []),
+    handwriting: (j['handwriting'] as List? ?? [])
+        .map((sample) => HandwritingSample.fromJson(sample as Json))
+        .toList(),
     notebookPhoto: j['notebookPhoto'] == null
         ? null
         : NotebookPhoto.fromJson(j['notebookPhoto'] as Json),
@@ -1738,6 +1822,9 @@ class Library {
               (p.originalSlip != null &&
                   !RegisteredOriginal.validList([p.originalSlip!])) ||
               (p.notebookPhoto != null && !p.notebookPhoto!.isValid) ||
+              p.handwriting.any((sample) => !sample.isValid) ||
+              p.handwriting.map((sample) => sample.id).toSet().length !=
+                  p.handwriting.length ||
               p.originalCitations.any(
                 (item) => item.trim().isEmpty || item.length > 500,
               ) ||

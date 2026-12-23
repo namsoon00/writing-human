@@ -694,6 +694,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   bool _canUseBlankPage(WritingPage target) =>
       target.text.isEmpty &&
       target.notebookPhoto == null &&
+      target.handwriting.isEmpty &&
       target.guidedOriginalId == null &&
       target.originalSlip == null &&
       !target.passages.any((passage) => passageOriginal(passage) != null);
@@ -1065,6 +1066,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     int extent,
     double scroll, {
     WritingInk? ink,
+    HandwritingSample? handwriting,
   }) {
     final existing = c.library.pages.any((p) => p.id == id);
     final example = fresh && _guidedDraft?.page.id == id ? _guidedDraft : null;
@@ -1081,19 +1083,25 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         fromEditor: true,
         ink: ink,
         initialOriginal: example.original,
+        handwriting: handwriting,
       );
       return;
     }
     if (!existing) {
       if (text.isEmpty) return;
       if (draftBookId == null && example == null && !userFresh) return;
-      final next = (example?.page ?? draft).edited(
+      var next = (example?.page ?? draft).edited(
         ink: ink ?? _paperStyle(book).ink,
         text: text,
         base: base,
         extent: extent,
         scroll: scroll,
       );
+      if (handwriting != null) {
+        next = next.withDetails(
+          handwriting: [...next.handwriting, handwriting],
+        );
+      }
       // Same page ID/key on both sides of this first save: keep the live IME.
       fresh = false;
       _guidedDraft = null;
@@ -1107,7 +1115,16 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       );
     } else {
       if (c.library.activePageId != id || !c.library.writing) c.openPage(id);
-      c.editPage(id, text, base, extent, scroll, fromEditor: true, ink: ink);
+      c.editPage(
+        id,
+        text,
+        base,
+        extent,
+        scroll,
+        fromEditor: true,
+        ink: ink,
+        handwriting: handwriting,
+      );
     }
   }
 
@@ -4120,7 +4137,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final book =
         previewBook ??
         c.library.visibleBooks.where((b) => b.id == bookId).firstOrNull;
-    final style = _paperStyle(book);
+    final inheritedStyle = _paperStyle(book);
+    final style =
+        MediaQuery.sizeOf(context).shortestSide >= 600 &&
+            inheritedStyle.fontSize == const WritingStyle().fontSize &&
+            book?.writingTools.fontSize == null
+        ? inheritedStyle.copy(fontSize: 23)
+        : inheritedStyle;
     final safePadding = MediaQuery.paddingOf(context);
     final sideInset = math.max(safePadding.left, safePadding.right);
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
@@ -4336,6 +4359,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 ? (offset: _reveal!.offset, request: _reveal!.request)
                 : null,
             onChanged: _edit,
+            onHandwriting: (id, text, base, extent, scroll, sample) =>
+                _edit(id, text, base, extent, scroll, handwriting: sample),
             onFontSizeChanged: (value) {
               if (!_editorComposing && !c.composing) {
                 c.setWritingTools(bookId, BookWritingTools(fontSize: value));

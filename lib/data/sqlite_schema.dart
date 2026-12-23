@@ -1,6 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 
-const currentSqliteSchemaVersion = 20;
+const currentSqliteSchemaVersion = 21;
 
 // The earliest database is immutable. New databases and upgrades share the
 // same ordered migrations, so their schema cannot drift apart.
@@ -57,6 +57,7 @@ const _schemaMigrations = <int, List<String>>{
   18: ["ALTER TABLE pages ADD COLUMN ink_runs TEXT NOT NULL DEFAULT '[]'"],
   19: ["ALTER TABLE books ADD COLUMN writing_tools TEXT NOT NULL DEFAULT '{}'"],
   20: ["ALTER TABLE pages ADD COLUMN notebook_photo TEXT"],
+  21: ["ALTER TABLE pages ADD COLUMN handwriting TEXT NOT NULL DEFAULT '[]'"],
 };
 
 Future<void> createSqliteSchema(Database db, int version) async {

@@ -34,5 +34,6 @@ String writingTitle(WritingRecord record, List<WritingPage> pages) {
     if (text.isNotEmpty) return text.split('\n').first.trim();
   }
   if (pages.any((page) => page.notebookPhoto != null)) return '사진 기록';
+  if (pages.any((page) => page.handwriting.isNotEmpty)) return '손글씨';
   return '제목 없는 글';
 }

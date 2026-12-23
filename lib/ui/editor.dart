@@ -37,12 +37,14 @@ import 'page_originals_panel.dart';
 import 'paper_panel.dart';
 import 'original_photo.dart';
 import 'notebook_photo_panel.dart';
+import 'tablet_handwriting.dart';
 
 class PageEditor extends StatefulWidget {
   const PageEditor({
     super.key,
     required this.page,
     required this.onChanged,
+    this.onHandwriting,
     this.style = const WritingStyle(),
     this.focusNode,
     this.onEditingState,
@@ -77,6 +79,8 @@ class PageEditor extends StatefulWidget {
   final WritingPage page;
   final WritingStyle style;
   final void Function(String, String, int, int, double) onChanged;
+  final void Function(String, String, int, int, double, HandwritingSample)?
+  onHandwriting;
   final void Function(String, int, int)? onEraseHighlight, onHighlight;
   final PaperTool paperTool;
   final List<RegisteredOriginal> originals;
@@ -109,6 +113,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
   (String, String, int?, int?)? _sceneKey;
   OriginalScene? _scene;
   bool _openingPhoto = false;
+  HandwritingSample? _pendingHandwriting;
   List<TranscriptionSeal> _seals = const [];
 
   void _updateSeals(
@@ -326,6 +331,85 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
       if (mounted && resumeInput && ModalRoute.isCurrentOf(context) == true) {
         _editable?.requestKeyboard();
       }
+    } finally {
+      _openingPhoto = false;
+    }
+  }
+
+  Future<void> _openHandwriting({bool saved = false}) async {
+    if (_openingPhoto ||
+        _composing ||
+        ModalRoute.isCurrentOf(context) != true) {
+      return;
+    }
+    _openingPhoto = true;
+    try {
+      if (await widget.canReviewPhoto?.call() == false ||
+          !mounted ||
+          _composing ||
+          ModalRoute.isCurrentOf(context) != true) {
+        return;
+      }
+      final value = text.value;
+      final selection =
+          value.selection.isValid && value.selection.end <= value.text.length
+          ? value.selection
+          : TextSelection.collapsed(offset: value.text.length);
+      _editable?.hideToolbar();
+      dismissPaperKeyboard(
+        focusNode: focus,
+        controller: text,
+        dismissUnfocused: true,
+      );
+      if (saved) {
+        await Navigator.of(context).push<void>(
+          paperPanelRoute(
+            (_) => SavedHandwritingPanel(samples: widget.page.handwriting),
+          ),
+        );
+        return;
+      }
+      final contextStart = math.max(0, selection.start - 40);
+      final passage = passageAt(_passages, selection.start);
+      final source = passage == null ? null : passageOriginal(passage);
+      final point = passage?.comparisonStartAt(selection.start);
+      final remainder = source == null || !source.canTranscribe || point == null
+          ? null
+          : TranscriptionComparison(
+              source,
+              sourceOffset: point.source,
+            ).remainderFor(
+              value.text.substring(point.writing, selection.start),
+            );
+      final sample = await Navigator.of(context).push<HandwritingSample>(
+        paperPanelRoute(
+          (_) => TabletHandwritingPanel(
+            color: widget.style.penIndex,
+            preContext: value.text.substring(contextStart, selection.start),
+            original: remainder,
+          ),
+        ),
+      );
+      if (!mounted ||
+          sample == null ||
+          _composing ||
+          text.text != value.text ||
+          ModalRoute.isCurrentOf(context) != true) {
+        return;
+      }
+      final updated = value.text.replaceRange(
+        selection.start,
+        selection.end,
+        sample.text,
+      );
+      _pendingHandwriting = sample;
+      text.value = TextEditingValue(
+        text: updated,
+        selection: TextSelection.collapsed(
+          offset: selection.start + sample.text.length,
+        ),
+      );
+      if (_pendingHandwriting != null) _save();
     } finally {
       _openingPhoto = false;
     }
@@ -611,18 +695,29 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
     _emitEditingState();
     // Observe IME text, selection and scroll without rewriting the controller.
     final value = text.value;
-    widget.onChanged(
-      widget.page.id,
-      value.text,
-      value.selection.baseOffset,
-      value.selection.extentOffset,
-      _paperScroll.hasClients
-          ? _paperScroll.offset.clamp(
-              0.0,
-              _paperScroll.position.maxScrollExtent,
-            )
-          : 0,
-    );
+    final offset = _paperScroll.hasClients
+        ? _paperScroll.offset.clamp(0.0, _paperScroll.position.maxScrollExtent)
+        : 0.0;
+    final sample = _pendingHandwriting;
+    _pendingHandwriting = null;
+    if (sample != null && widget.onHandwriting != null) {
+      widget.onHandwriting!(
+        widget.page.id,
+        value.text,
+        value.selection.baseOffset,
+        value.selection.extentOffset,
+        offset,
+        sample,
+      );
+    } else {
+      widget.onChanged(
+        widget.page.id,
+        value.text,
+        value.selection.baseOffset,
+        value.selection.extentOffset,
+        offset,
+      );
+    }
   }
 
   Widget _selectionMenu(BuildContext context, EditableTextState state) {
@@ -1443,6 +1538,36 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (widget.onHandwriting != null &&
+                  !keyboardVisible &&
+                  !marking &&
+                  savedThought == null &&
+                  (MediaQuery.sizeOf(context).shortestSide >= 600 ||
+                      widget.page.handwriting.isNotEmpty))
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: padding.left),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      if (widget.page.handwriting.isNotEmpty)
+                        TextButton.icon(
+                          onPressed: () => _openHandwriting(saved: true),
+                          icon: const Icon(
+                            Icons.history_edu_outlined,
+                            size: 18,
+                          ),
+                          label: const Text('내 손글씨'),
+                        ),
+                      if (MediaQuery.sizeOf(context).shortestSide >= 600)
+                        TextButton.icon(
+                          key: const ValueKey('tablet-handwriting'),
+                          onPressed: () => _openHandwriting(),
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          label: const Text('손글씨 쓰기'),
+                        ),
+                    ],
+                  ),
+                ),
               Flexible(
                 fit: compactWritingHeight == null
                     ? FlexFit.tight

@@ -8,6 +8,7 @@ iOS·Android는 출시 대상이며 웹은 같은 Flutter/Dart 코드의 미리�
 | --- | --- | --- |
 | 기록 저장 | SQLite | 브라우저 localStorage |
 | 사진 문자 인식 | iOS Vision, Android ML Kit | Tesseract |
+| 펜 손글씨 인식 | ML Kit Digital Ink 한국어 모델 (최초 내려받기, 이후 기기 내 인식) | 획 저장·직접 교정 미리보기 |
 | 카페 3D 표시 | Flutter Canvas | WebGL, Canvas 대체 경로 |
 | 오디오 출력 | 설치형 오디오 플레이어·세션 | Web Audio·브라우저 세션 |
 | 다른 앱 원문 공유 수신 | iOS 공유 확장, Android 공유 인텐트 | 사진 선택·붙여넣기 |
@@ -17,7 +18,7 @@ iOS·Android는 출시 대상이며 웹은 같은 Flutter/Dart 코드의 미리�
 
 ## 저장 형식의 버전과 하위 호환성
 
-설치형 저장소의 SQLite 코어 스키마는 `sqlite_schema.dart`의 1~20번 순차 변환으로 관리한다.
+설치형 저장소의 SQLite 코어 스키마는 `sqlite_schema.dart`의 1~21번 순차 변환으로 관리한다.
 최초 스키마와 추가된 변환 단계를 같은 코드로 새 데이터베이스와 이전 데이터베이스에 적용한다.
 변환은 SQLite 버전 변경 트랜잭션에서 수행하며 중간 실패 시 이전 버전과 본문을 보존한다.
 별도 카페 테이블은 기존 코어 버전에서 없을 수 있어 `IF NOT EXISTS`로 연결한다.
@@ -34,7 +35,9 @@ JSON의 공통 버전 검사는 `versioned_json.dart`에 둔다. 라이브러리
 추가한다. 기존 변환 단계와 배포한 고정 자료를 변경하지 않는다. 현재 지원 버전은
 `storage_compatibility_test.dart`에서 독립적인 과거 형식과 대조한다.
 [호환성 자료와 출시 시 생성 방법](../test/fixtures/storage/README.md)에 첫 TestFlight 빌드,
-현재 백업 기준, SQLite 1~20 스키마와 카페 1~7 형식의 출처를 보존한다.
+현재 백업 기준, SQLite 1~21 스키마와 카페 1~7 형식의 출처를 보존한다.
+
+태블릿 손글씨는 쪽의 선택 필드 `handwriting`에 보관한다. 각 항목에 고유 ID, 사용자가 확인한 당시의 텍스트, 잉크 색, 680×240 고정 좌표계의 획과 상대 시간을 저장한다. 쪽 본문 편집과 별개로 원본을 유지하고, 같은 쪽 이동·휴지통·백업에서도 함께 보존한다. SQLite 21은 비어 있는 배열을 기본값으로 추가한다.
 
 ## 전체 앱 백업과 복원
 

@@ -56,6 +56,7 @@ dependencies:
   hooks: 2.0.2
   code_assets: 1.2.1
   native_toolchain_c: 0.19.2
+  google_mlkit_digital_ink_recognition: 0.15.0
 
 dev_dependencies:
   flutter_test:

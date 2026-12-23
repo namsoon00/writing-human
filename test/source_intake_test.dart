@@ -1211,6 +1211,31 @@ void main() {
     },
   );
 
+  testWidgets('The works row has its own accessible name and tap area', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      final store = MemoryStore();
+      await open(tester, store, FakeIntake());
+      tester.view.physicalSize = const Size(320, 690);
+      await openRegistration(tester);
+      final row = find.byKey(const ValueKey('source-search-direct'));
+      final accessibleRow = find.bySemanticsLabel('작품 둘러보기\n시와 소설, 고전의 구절');
+      expect(accessibleRow, findsOneWidget);
+      final node = tester.getSemantics(accessibleRow);
+      expect(node.getSemanticsData().hasAction(ui.SemanticsAction.tap), isTrue);
+      expect(node.rect.height, tester.getSize(row).height);
+      expect(find.bySemanticsLabel('내 글이나 사진 가져오기'), findsOneWidget);
+      node.owner!.performAction(node.id, ui.SemanticsAction.tap);
+      await tester.pumpAndSettle();
+      expect(find.text('작품 제목이나 작가'), findsOneWidget);
+      expect(store.data.pages, isEmpty);
+    } finally {
+      semantics.dispose();
+    }
+  });
+
   testWidgets(
     'The capture sheet exposes search, camera, paste and explicit save actions',
     (tester) async {

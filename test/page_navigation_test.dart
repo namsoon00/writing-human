@@ -129,6 +129,79 @@ void main() {
     expect(store.data.activePageId, 'page-24');
   });
 
+  testWidgets(
+    'A page list opened at keyboard height settles at its full height',
+    (tester) async {
+      final store = MemoryStore()
+        ..data = twoPages(bound: true).copy(activePageId: 'two');
+      await open(tester, store);
+      tester.view.physicalSize = const Size(402, 874);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 334);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      final pageNumber = find.byKey(const ValueKey('page-number'));
+      await tester.tap(pageNumber);
+      await tester.pumpAndSettle();
+      final grid = find.byKey(const PageStorageKey('page-overview'));
+      expect(tester.widget<GridView>(grid).controller!.offset, greaterThan(0));
+
+      for (final inset in [220.0, 100.0]) {
+        tester.view.viewInsets = FakeViewPadding(bottom: inset);
+        await tester.pumpAndSettle();
+      }
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      final controller = tester.widget<GridView>(grid).controller!;
+      expect(controller.offset, 0);
+      final previousMenu = find.byTooltip('1쪽 메뉴');
+      expect(previousMenu.hitTestable(), findsOneWidget);
+      final afterKeyboard = tester.getRect(previousMenu);
+
+      await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
+      await tester.pumpAndSettle();
+      await tester.tap(pageNumber);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(previousMenu), afterKeyboard);
+      expect(store.data.activePageId, 'two');
+      expect(
+        store.data.pages.map((page) => page.text),
+        twoPages().pages.map((page) => page.text),
+      );
+    },
+  );
+
+  testWidgets('Resizing a long page list keeps a deliberate scroll position', (
+    tester,
+  ) async {
+    final store = MemoryStore()
+      ..data = twoPages(bound: true).copy(
+        pages: [
+          for (var i = 1; i <= 26; i++)
+            WritingPage(id: 'page-$i', recordId: 'r', number: i, text: '쪽 $i'),
+        ],
+        activePageId: 'page-24',
+      );
+    await open(tester, store);
+    tester.view.physicalSize = const Size(402, 540);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('page-number')));
+    await tester.pumpAndSettle();
+    expect(find.text('24쪽 현재').hitTestable(), findsOneWidget);
+    final grid = find.byKey(const PageStorageKey('page-overview'));
+    final controller = tester.widget<GridView>(grid).controller!;
+    await tester.drag(grid, const Offset(0, 300));
+    await tester.pumpAndSettle();
+    final userOffset = controller.offset;
+    tester.view.physicalSize = const Size(402, 874);
+    await tester.pumpAndSettle();
+    expect(
+      controller.offset,
+      userOffset.clamp(0, controller.position.maxScrollExtent),
+    );
+    expect(store.data.activePageId, 'page-24');
+  });
+
   testWidgets('A page menu moves only that page and retries a failed save', (
     tester,
   ) async {

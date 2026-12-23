@@ -357,6 +357,32 @@ class _PageOverviewGrid extends StatefulWidget {
 
 class _PageOverviewGridState extends State<_PageOverviewGrid> {
   ScrollController? _scroll;
+  Size? _viewport;
+  bool _userScrolled = false;
+  bool _settling = false;
+
+  void _settleInitialOffset(Size viewport, double offset) {
+    if (_scroll == null) {
+      _scroll = ScrollController(initialScrollOffset: offset);
+    } else if (!_userScrolled && _viewport != viewport) {
+      // The keyboard may still be closing when the list is first laid out.
+      // Settle against the new dimensions once the scroll extent is available.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _userScrolled || _viewport != viewport) return;
+        final scroll = _scroll!;
+        if (!scroll.hasClients) return;
+        final position = scroll.position;
+        final target = offset
+            .clamp(position.minScrollExtent, position.maxScrollExtent)
+            .toDouble();
+        if ((position.pixels - target).abs() < .01) return;
+        _settling = true;
+        scroll.jumpTo(target);
+        _settling = false;
+      });
+    }
+    _viewport = viewport;
+  }
 
   @override
   void dispose() {
@@ -381,24 +407,29 @@ class _PageOverviewGridState extends State<_PageOverviewGrid> {
       );
       final currentTop =
           math.max(0, widget.currentIndex) ~/ columns * rowStride;
-      _scroll ??= ScrollController(
-        initialScrollOffset:
-            (currentTop + tileHeight <= box.maxHeight ? 0.0 : currentTop)
-                .clamp(0.0, maxOffset)
-                .toDouble(),
-      );
-      return GridView.builder(
-        key: const PageStorageKey('page-overview'),
-        controller: _scroll,
-        padding: padding,
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: columns,
-          childAspectRatio: aspect,
-          mainAxisSpacing: rowGap,
-          crossAxisSpacing: gap,
+      final initialOffset =
+          (currentTop + tileHeight <= box.maxHeight ? 0.0 : currentTop)
+              .clamp(0.0, maxOffset)
+              .toDouble();
+      _settleInitialOffset(box.biggest, initialOffset);
+      return NotificationListener<ScrollStartNotification>(
+        onNotification: (notification) {
+          if (notification.depth == 0 && !_settling) _userScrolled = true;
+          return false;
+        },
+        child: GridView.builder(
+          key: const PageStorageKey('page-overview'),
+          controller: _scroll,
+          padding: padding,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
+            childAspectRatio: aspect,
+            mainAxisSpacing: rowGap,
+            crossAxisSpacing: gap,
+          ),
+          itemCount: widget.itemCount,
+          itemBuilder: widget.itemBuilder,
         ),
-        itemCount: widget.itemCount,
-        itemBuilder: widget.itemBuilder,
       );
     },
   );

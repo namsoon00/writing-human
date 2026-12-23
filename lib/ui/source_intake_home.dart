@@ -85,21 +85,25 @@ class SourceIntakeHome extends StatelessWidget {
               );
             },
           ),
-        ListTile(
-          key: const ValueKey('source-search-direct'),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-          tileColor: const Color(0xfff4ebdc),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(7),
-            side: const BorderSide(color: line),
+        Semantics(
+          container: true,
+          child: ListTile(
+            key: const ValueKey('source-search-direct'),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+            tileColor: const Color(0xfff4ebdc),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(7),
+              side: const BorderSide(color: line),
+            ),
+            title: Text('작품 둘러보기', style: titleStyle),
+            subtitle: const Text('시와 소설, 고전의 구절'),
+            trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
+            onTap: enabled ? onBrowse : null,
           ),
-          title: Text('작품 둘러보기', style: titleStyle),
-          subtitle: const Text('시와 소설, 고전의 구절'),
-          trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
-          onTap: enabled ? onBrowse : null,
         ),
         const SizedBox(height: 16),
         Semantics(
+          container: true,
           header: true,
           child: Text('내 글이나 사진 가져오기', style: titleStyle),
         ),

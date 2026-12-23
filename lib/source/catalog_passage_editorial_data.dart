@@ -560,6 +560,7 @@ const _catalogEditorial = <(String, String), _PassageEditorial>{
   ),
   ("wikisource-2584", "장터가 가까워질 때"): _PassageEditorial(
     CatalogPassageKind.recommended,
+    illustration: 'assets/images/passage-buckwheat-market-road.webp',
     text:
         "장에서 장으로 가는 길의 아름다운 강산이 그대로 그에게는 그리운 고향이었다. 반날 동안이나 뚜벅뚜벅 걷고 장터 있는 마을에 거지 반 가까왔을 때, 거친 나귀가 한바탕 우렁차게 울면, 더구나 그것이 저녁녘이어서 등불들이 어둠 속에 깜박거릴 무렵이면, 늘 당하는 것이건만 허 생원은 변치 않고 언제든지 가슴이 뛰놀았다.",
   ),

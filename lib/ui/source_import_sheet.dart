@@ -28,6 +28,7 @@ import 'original_text_cleanup.dart';
 import 'long_source_text.dart';
 import 'source_search.dart';
 import 'source_intake_home.dart';
+import 'daily_transcription_preview.dart';
 import 'writing_pen.dart';
 
 /// Experimental photo classification and notebook ingestion are suspended in
@@ -424,7 +425,10 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
     }
   }
 
-  Future<void> _searchSources({SourceRecommendation? work}) async {
+  Future<void> _searchSources({
+    SourceRecommendation? work,
+    RegisteredOriginal? passage,
+  }) async {
     if (!_editable) return;
     FocusScope.of(context).unfocus();
     SourceImportResult? catalogResult;
@@ -471,22 +475,36 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       return true;
     }
 
-    final choice = await showSourceSearch(
-      context,
-      widget.style,
-      widget.intake,
-      shelfLibrary: widget.shelfLibrary,
-      recommendations: widget.recommendations,
-      initialWork: work?.korean,
-      initialWorldWork: work?.world,
-      onCatalogSave: browseWorks && saveOriginal != null
-          ? (text, citation) => saveWork(text, citation, false, saveOriginal)
-          : null,
-      onCatalogTranscription: saveTranscription == null
-          ? null
-          : (text, citation) =>
-                saveWork(text, citation, true, saveTranscription),
-    );
+    final SourceSearchChoice? choice;
+    if (passage != null) {
+      choice = await _previewRecommendedPassage(
+        passage,
+        onCollect: saveOriginal == null
+            ? null
+            : (text, citation) => saveWork(text, citation, false, saveOriginal),
+        onWrite: saveTranscription == null
+            ? null
+            : (text, citation) =>
+                  saveWork(text, citation, true, saveTranscription),
+      );
+    } else {
+      choice = await showSourceSearch(
+        context,
+        widget.style,
+        widget.intake,
+        shelfLibrary: widget.shelfLibrary,
+        recommendations: widget.recommendations,
+        initialWork: work?.korean,
+        initialWorldWork: work?.world,
+        onCatalogSave: browseWorks && saveOriginal != null
+            ? (text, citation) => saveWork(text, citation, false, saveOriginal)
+            : null,
+        onCatalogTranscription: saveTranscription == null
+            ? null
+            : (text, citation) =>
+                  saveWork(text, citation, true, saveTranscription),
+      );
+    }
     if (!mounted) return;
     if (catalogResult case final result?) {
       _finish(result);
@@ -528,6 +546,70 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
       }
     }
     if (citation != null) _citation.text = citation;
+  }
+
+  Future<SourceSearchChoice?> _previewRecommendedPassage(
+    RegisteredOriginal original, {
+    CatalogTranscription? onCollect,
+    CatalogTranscription? onWrite,
+  }) async {
+    var busy = false;
+    String? error;
+    final route = paperPanelRoute<SourceSearchChoice>(
+      (context) => StatefulBuilder(
+        builder: (context, update) {
+          Future<void> choose(CatalogTranscription? save) async {
+            if (busy) return;
+            if (save == null) {
+              Navigator.of(context).pop(
+                SourceSearchChoice(
+                  text: original.text,
+                  citation: original.citation,
+                ),
+              );
+              return;
+            }
+            update(() {
+              busy = true;
+              error = null;
+            });
+            bool? saved;
+            try {
+              saved = await save(original.text, original.citation);
+            } on Exception {
+              saved = false;
+            }
+            if (!context.mounted) return;
+            update(() {
+              busy = false;
+              if (saved == false) error = '원문을 저장하지 못했어요. 다시 시도해 주세요.';
+            });
+            if (saved == true && ModalRoute.isCurrentOf(context) == true) {
+              Navigator.of(context).pop();
+            }
+          }
+
+          return TranscriptionPassagePreview(
+            key: const ValueKey('intake-passage-preview'),
+            original: original,
+            attribution: original.citation.split(' · ').take(2).join(' · '),
+            title: '원문',
+            backLabel: '원문 담기',
+            keyPrefix: 'intake-preview',
+            secondaryLabel: '원문 담기',
+            secondaryKey: const ValueKey('intake-preview-collect'),
+            busy: busy,
+            error: error,
+            onSecondary: () => choose(onCollect),
+            onWrite: onWrite == null ? null : () => choose(onWrite),
+          );
+        },
+      ),
+      color: originalPanelColor,
+    );
+    final choice = await Navigator.of(context).push(route);
+    await route.completed;
+    return choice;
   }
 
   Future<void> _importScreenshot(SourcePhoto photo, String? citation) async {
@@ -2701,6 +2783,8 @@ class _SourceImportSheetState extends State<SourceImportSheet> {
                             shelfLibrary: widget.shelfLibrary,
                             onBrowse: _searchSources,
                             onWork: (work) => _searchSources(work: work),
+                            onPassage: (passage) =>
+                                _searchSources(passage: passage),
                             onCamera: widget.intake.canUseCamera
                                 ? () => _choosePhoto(camera: true)
                                 : null,

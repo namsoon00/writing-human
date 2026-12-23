@@ -38,6 +38,35 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets(
+    'The first book cover invites creation and the calendar is centered',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final store = MemoryStore();
+      await tester.pumpWidget(WritingHumanApp(store: store));
+      await tester.pumpAndSettle();
+      await shelf(tester);
+      final invitation = find.byKey(const ValueKey('shelf-first-book'));
+      expect(invitation.hitTestable(), findsOneWidget);
+      expect(find.text('아직 책이 없어요.'), findsNothing);
+      expect(
+        tester.getCenter(find.byKey(const ValueKey('open-note-calendar'))).dx,
+        closeTo(195, 1),
+      );
+      expect(store.writes, 0);
+      await tester.tap(invitation);
+      await tester.pumpAndSettle();
+      expect(find.text('새 책 만들기'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(invitation.hitTestable(), findsOneWidget);
+      expect(store.data.books, isEmpty);
+    },
+  );
+
   testWidgets('New books fill an earlier physical shelf before adding one', (
     tester,
   ) async {

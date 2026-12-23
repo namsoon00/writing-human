@@ -43,6 +43,113 @@ final _worksByShelfKey = {
     koreanShelfSourceKey(work.pageId): SourceRecommendation.korean(work),
 };
 
+/// A scene illustration takes precedence. A representative illustration of
+/// the same work can accompany a preview while scene artwork is prepared.
+({String asset, bool matchesPassage})? previewPassageArtwork(
+  RegisteredOriginal original,
+) {
+  if (original.photoId != null) return null;
+  if (originalIllustration(original) case final asset?) {
+    return (asset: asset, matchesPassage: true);
+  }
+  final title = originalWritingTitle(original);
+  final work = _worksByShelfKey.values
+      .where(
+        (work) =>
+            work.title == title &&
+            original.citation.startsWith('${work.title} · ${work.author}'),
+      )
+      .firstOrNull;
+  if (work == null) return null;
+  final asset = sourceBookArtwork(work.shelfKey, cover: true);
+  return asset == null ? null : (asset: asset, matchesPassage: false);
+}
+
+List<RegisteredOriginal> _interleavePassageWorks(
+  List<RegisteredOriginal> passages,
+) {
+  final works = <String, List<RegisteredOriginal>>{};
+  for (final passage in passages) {
+    works.putIfAbsent(originalWritingTitle(passage), () => []).add(passage);
+  }
+  return [
+    for (var index = 0; index < passages.length; index++)
+      for (final entries in works.values)
+        if (index < entries.length) entries[index],
+  ];
+}
+
+final _intakePassageGroups = <List<RegisteredOriginal>>[
+  [
+    RegisteredOriginal(
+      'intake-poem-$featuredSourcePageId',
+      featuredSourceStanzas.join('\n\n'),
+      citation: WikisourceWork.reviewed[featuredSourcePageId]!.citation,
+    ),
+    for (final work in koreanCatalogWorks)
+      if (work.bundledStanzas case final stanzas?
+          when !work.prose && stanzas.join('\n\n').length <= 300)
+        RegisteredOriginal(
+          'intake-poem-${work.pageId}',
+          stanzas.join('\n\n'),
+          citation: work.citation,
+        ),
+  ],
+  [
+    for (final (index, passage) in recommendedKoreanDailyPassages.indexed)
+      RegisteredOriginal(
+        'intake-fiction-$index',
+        passage.text,
+        citation: passage.citation,
+      ),
+  ],
+  [
+    for (final work in representativeWorldWorks.where(
+      (work) => !work.readingNote,
+    ))
+      for (final (index, passage) in recommendedWorldPassages(work).indexed)
+        if (passage.text.length <= 200)
+          RegisteredOriginal(
+            'intake-${work.key}-$index',
+            passage.text,
+            citation: shelfPassageCitation(work.citation, passage),
+          ),
+  ],
+].map(_interleavePassageWorks).toList();
+
+/// One complete, bundled passage from each genre. The weekly rotation is
+/// independent of shelf size and excludes passages already transcribed.
+List<RegisteredOriginal> recommendedIntakePassages(
+  Library library, {
+  required DateTime today,
+}) {
+  final written = _writtenSources(library);
+  final texts = written.map((source) => source.text).toSet();
+  final citations = written
+      .map((source) => editorialPassageCitation(source.citation))
+      .toSet();
+  final day = DateTime.utc(today.year, today.month, today.day);
+  final monday = day.subtract(Duration(days: today.weekday - DateTime.monday));
+  final week = monday.difference(DateTime.utc(2026, 11, 30)).inDays ~/ 7;
+  return [
+    for (final group in _intakePassageGroups)
+      if (group.isNotEmpty)
+        ?List.generate(
+              group.length,
+              (index) => group[(week + index) % group.length],
+            )
+            .where(
+              (source) =>
+                  !texts.contains(source.text) &&
+                  !citations.contains(
+                    editorialPassageCitation(source.citation),
+                  ) &&
+                  previewPassageArtwork(source) != null,
+            )
+            .firstOrNull,
+  ];
+}
+
 List<SourceRecommendation> worksOnShelf(Library library) {
   if (library.sourceBooks.isEmpty) return const [];
   final positions = resolveShelfPlacements(library);
@@ -146,8 +253,13 @@ final _recommendationGroups = [
   ]),
 ];
 
-Set<String> _writtenTitles(Library library) {
-  final titles = <String>{};
+Set<String> _writtenTitles(Library library) => {
+  for (final original in _writtenSources(library)) original.title,
+};
+
+Iterable<({String text, String citation, String title})> _writtenSources(
+  Library library,
+) sync* {
   final records = {for (final record in library.records) record.id: record};
   final legacySources = <(String?, String?), List<RegisteredOriginal>>{};
   for (final page in library.pages) {
@@ -165,7 +277,7 @@ Set<String> _writtenTitles(Library library) {
           );
     final passages = pageOriginals(page, legacy);
     if (passages.isEmpty && record != null && record.source.trim().isNotEmpty) {
-      titles.add(record.title);
+      yield (text: record.source, citation: record.title, title: record.title);
     }
     for (final (index, passage) in passages.indexed) {
       if (passage.referenceOnly) continue;
@@ -176,9 +288,12 @@ Set<String> _writtenTitles(Library library) {
           ? page.text.length
           : passages[index + 1].start.clamp(start, page.text.length);
       if (page.text.substring(start, end).trim().isNotEmpty) {
-        titles.add(originalWritingTitle(source));
+        yield (
+          text: source.text,
+          citation: source.citation,
+          title: originalWritingTitle(source),
+        );
       }
     }
   }
-  return titles;
 }

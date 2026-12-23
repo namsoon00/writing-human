@@ -1221,7 +1221,7 @@ void main() {
       tester.view.physicalSize = const Size(320, 690);
       await openRegistration(tester);
       final row = find.byKey(const ValueKey('source-search-direct'));
-      final accessibleRow = find.bySemanticsLabel('작품 둘러보기\n시와 소설, 고전의 구절');
+      final accessibleRow = find.bySemanticsLabel('작품 둘러보기');
       expect(accessibleRow, findsOneWidget);
       final node = tester.getSemantics(accessibleRow);
       expect(node.getSemanticsData().hasAction(ui.SemanticsAction.tap), isTrue);
@@ -1270,6 +1270,57 @@ void main() {
       expect(store.data.activeRecord!.originals.single.canTranscribe, isFalse);
       expect(reading, findsOneWidget);
       expect(store.data.activePage!.guidedOriginalId, isNull);
+    },
+  );
+
+  testWidgets(
+    'Recommended passages can be read, canceled and then transcribed',
+    (tester) async {
+      final store = MemoryStore()..data = existing();
+      await open(tester, store, FakeIntake());
+      tester.view.physicalSize = const Size(390, 740);
+      await openRegistration(tester);
+      final before = store.data.activePage!;
+      final writes = store.writes;
+      final passages = find.byWidgetPredicate(
+        (widget) =>
+            widget is CatalogWorkRow &&
+            widget.key is ValueKey<String> &&
+            (widget.key! as ValueKey<String>).value.startsWith(
+              'intake-passage-',
+            ),
+      );
+      expect(passages, findsNWidgets(3));
+      final first = passages.first;
+      final quote = tester.widget<CatalogWorkRow>(first).title;
+      final photo = find.byKey(const ValueKey('source-photo-direct'));
+      expect(
+        tester.getTopLeft(photo).dy,
+        lessThan(tester.getTopLeft(first).dy),
+      );
+      await tester.ensureVisible(first);
+      await tester.tap(first);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('intake-passage-preview')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('intake-preview-artwork')),
+        findsOneWidget,
+      );
+      expect(store.writes, writes);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(first.hitTestable(), findsOneWidget);
+      expect(store.writes, writes);
+      await tester.tap(first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('intake-preview-write')));
+      await settleSourceSheets(tester);
+      expect(store.data.pages.first.toJson(), before.toJson());
+      expect(store.data.activePage!.text, isEmpty);
+      expect(store.data.activeRecord!.originals.single.text, quote);
     },
   );
 
@@ -1345,6 +1396,40 @@ void main() {
       expect(store.data.activePage!.toJson(), before);
     },
   );
+
+  testWidgets('Recommended passage collection retries from the same preview', (
+    tester,
+  ) async {
+    final store = MemoryStore()..data = existing();
+    await open(tester, store, FakeIntake());
+    final before = store.data.activePage!;
+    await openRegistration(tester);
+    final row = find
+        .byWidgetPredicate(
+          (widget) =>
+              widget is CatalogWorkRow &&
+              widget.key is ValueKey<String> &&
+              (widget.key! as ValueKey<String>).value.startsWith(
+                'intake-passage-',
+              ),
+        )
+        .first;
+    final quote = tester.widget<CatalogWorkRow>(row).title;
+    await tester.ensureVisible(row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    final collect = find.byKey(const ValueKey('intake-preview-collect'));
+    store.fail = true;
+    await tester.tap(collect);
+    await tester.pumpAndSettle();
+    expect(find.text('원문을 저장하지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+    expect(store.data.activePage!.toJson(), before.toJson());
+    store.fail = false;
+    await tester.tap(collect);
+    await settleSourceSheets(tester);
+    expect(store.data.activeRecord!.originals.single.text, quote);
+    expect(store.data.activePage!.toJson(), before.toJson());
+  });
 
   testWidgets('Featured poem is readable before saving or opening a new page', (
     tester,

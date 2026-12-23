@@ -676,36 +676,58 @@ class _CollectionSheetState extends State<CollectionSheet> {
               padding: const EdgeInsets.symmetric(
                 horizontal: PaperLayout.pageGutter,
               ),
-              child: PaperActionBar(
-                primary: TextButton.icon(
-                  onPressed: widget.onNewBook,
-                  icon: const Icon(CupertinoIcons.plus, size: 15),
-                  label: const Text('새 책'),
-                ),
-                children: [
-                  if (widget.onCafe != null)
-                    TextButton.icon(
-                      key: const ValueKey('open-cafe'),
-                      onPressed: openingCafe ? null : _openCafe,
-                      icon: Icon(
-                        openingCafe
-                            ? Icons.hourglass_empty
-                            : Icons.local_cafe_outlined,
-                        size: 17,
-                      ),
-                      label: Text(
-                        openingCafe ? '카페 여는 중' : '필사 카페',
-                        semanticsLabel: openingCafe ? '필사 카페 여는 중' : null,
-                      ),
+              child: LayoutBuilder(
+                builder: (context, bounds) {
+                  final actionStyle = TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 8,
                     ),
-                  if (widget.onCalendar != null)
-                    TextButton.icon(
-                      key: const ValueKey('open-note-calendar'),
-                      onPressed: () => widget.onCalendar!(context),
-                      icon: const Icon(CupertinoIcons.calendar, size: 17),
-                      label: const Text('달력'),
-                    ),
-                ],
+                  );
+                  final newBook = TextButton.icon(
+                    style: actionStyle,
+                    onPressed: widget.onNewBook,
+                    icon: const Icon(CupertinoIcons.plus, size: 15),
+                    label: const Text('새 책'),
+                  );
+                  final actions = <Widget>[
+                    if (widget.onCafe != null)
+                      TextButton.icon(
+                        style: actionStyle,
+                        key: const ValueKey('open-cafe'),
+                        onPressed: openingCafe ? null : _openCafe,
+                        icon: Icon(
+                          openingCafe
+                              ? Icons.hourglass_empty
+                              : Icons.local_cafe_outlined,
+                          size: 17,
+                        ),
+                        label: Text(
+                          openingCafe ? '카페 여는 중' : '필사 카페',
+                          semanticsLabel: openingCafe ? '필사 카페 여는 중' : null,
+                        ),
+                      ),
+                    if (widget.onCalendar != null)
+                      TextButton.icon(
+                        style: actionStyle,
+                        key: const ValueKey('open-note-calendar'),
+                        onPressed: () => widget.onCalendar!(context),
+                        icon: const Icon(CupertinoIcons.calendar, size: 17),
+                        label: const Text('달력'),
+                      ),
+                  ];
+                  if (actions.length == 2 &&
+                      bounds.maxWidth >= 280 &&
+                      MediaQuery.textScalerOf(context).scale(14) <= 18) {
+                    return Row(
+                      children: [
+                        for (final action in [...actions, newBook])
+                          Expanded(child: action),
+                      ],
+                    );
+                  }
+                  return PaperActionBar(primary: newBook, children: actions);
+                },
               ),
             ),
           if (canSearch && showSearch)
@@ -792,6 +814,7 @@ class _CollectionSheetState extends State<CollectionSheet> {
                       animateOpening: !showSearch,
                       allowPlacement: !showSearch,
                       dailySlip: showSearch ? null : widget.dailySlip,
+                      onNewBook: showSearch ? null : widget.onNewBook,
                       writingMatches: results.isEmpty
                           ? null
                           : (

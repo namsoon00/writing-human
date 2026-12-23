@@ -17,6 +17,18 @@ void main() {
     expect(scene?.hasContext, isTrue);
     expect(scene?.illustration, firstExampleIllustration);
   });
+  test('The market road passage has its own matching illustration', () {
+    final passage = recommendedKoreanDailyPassages.singleWhere(
+      (p) => p.citation.endsWith('장터가 가까워질 때'),
+    );
+    final scene = OriginalScene.forOriginal(
+      RegisteredOriginal('market', passage.text, citation: passage.citation),
+    );
+    expect(
+      scene?.illustration,
+      'assets/images/passage-buckwheat-market-road.webp',
+    );
+  });
   test(
     'progress counts matched graphemes and leaves skipped source uncovered',
     () {

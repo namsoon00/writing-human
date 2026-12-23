@@ -38,6 +38,7 @@ class Bookshelf extends StatefulWidget {
     this.writingMatches,
     this.filter = ShelfFilter.all,
     this.dailySlip,
+    this.onNewBook,
     this.selectedBookId,
     this.organizing = false,
     this.animateOpening = true,
@@ -65,6 +66,7 @@ class Bookshelf extends StatefulWidget {
        scrollController = null,
        writingMatches = null,
        dailySlip = null,
+       onNewBook = null,
        organizing = false,
        animateOpening = false,
        onOpenSourceBook = null,
@@ -74,6 +76,7 @@ class Bookshelf extends StatefulWidget {
        onPlaced = null;
 
   final LibraryController? controller;
+  final VoidCallback? onNewBook;
   final List<Book> fallbackBooks;
   final int Function(Book?)? fallbackCoverIndex;
   final ValueChanged<Book> onOpen;
@@ -329,7 +332,14 @@ class _BookshelfState extends State<Bookshelf>
         });
     final writingMatches = widget.writingMatches;
     final dailySlip = term.isEmpty ? widget.dailySlip : null;
-    if (ids.isEmpty && writingMatches == null && dailySlip == null) {
+    final firstBook =
+        term.isEmpty && !widget.selecting && !widget.organizing && books.isEmpty
+        ? widget.onNewBook
+        : null;
+    if (ids.isEmpty &&
+        writingMatches == null &&
+        dailySlip == null &&
+        firstBook == null) {
       return Center(child: Text(term.isEmpty ? '아직 책이 없어요.' : '검색 결과가 없어요.'));
     }
     final groups = <int, List<String>>{};
@@ -397,7 +407,13 @@ class _BookshelfState extends State<Bookshelf>
             first != null &&
             firstWidth + slipWidth <= inside + .01;
         final slipShelfCount = dailySlip != null && !shareShelf ? 1 : 0;
-        final emptyRowCount = dailySlip != null && rows.isEmpty ? 1 : 0;
+        final firstBookBesideSlip = firstBook != null && slipBesideCover;
+        final emptyRowCount =
+            rows.isEmpty &&
+                !firstBookBesideSlip &&
+                (dailySlip != null || firstBook != null)
+            ? 1
+            : 0;
         final shelfCount = slipShelfCount + rows.length + emptyRowCount;
         final activeBook = library.activeBook;
 
@@ -615,6 +631,42 @@ class _BookshelfState extends State<Bookshelf>
         final featuredWithSlip =
             slipShelfCount == 1 && featuredBook != null && slipBesideCover;
         final featuredWidth = math.min(158.0, inside - slipWidth - gap);
+        Widget createBookCover(double width) => Semantics(
+          button: true,
+          label: '첫 책 만들기',
+          onTap: firstBook,
+          child: InkWell(
+            key: const ValueKey('shelf-first-book'),
+            onTap: firstBook,
+            excludeFromSemantics: true,
+            child: ExcludeSemantics(
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  BookCover(title: '', width: width, variant: 1),
+                  SizedBox(
+                    width: width * .8,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.add, color: brandInk, size: 22),
+                        const SizedBox(height: 6),
+                        Text(
+                          '첫 책 만들기',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: brandInk,
+                            fontSize: width < 110 ? 12 : 14,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
         final shelf = Stack(
           key: shelfDragStage,
           fit: StackFit.expand,
@@ -641,17 +693,20 @@ class _BookshelfState extends State<Bookshelf>
                         child: WalnutShelf(
                           minimumHeight: 0,
                           inCabinet: false,
-                          child: featuredWithSlip
+                          child: featuredWithSlip || firstBookBesideSlip
                               ? Row(
                                   spacing: gap,
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
-                                    labeledCover((
-                                      ids: [featuredBook.id],
-                                      display: ShelfDisplay.cover,
-                                      width: featuredWidth,
-                                    ), featuredCopy: true),
+                                    if (firstBookBesideSlip)
+                                      createBookCover(featuredWidth)
+                                    else
+                                      labeledCover((
+                                        ids: [featuredBook!.id],
+                                        display: ShelfDisplay.cover,
+                                        width: featuredWidth,
+                                      ), featuredCopy: true),
                                     note(),
                                   ],
                                 )
@@ -665,6 +720,18 @@ class _BookshelfState extends State<Bookshelf>
                   }
                   final rowIndex = index - slipShelfCount;
                   if (emptyRowCount == 1 && rowIndex == 0) {
+                    if (firstBook != null) {
+                      return Center(
+                        child: SizedBox(
+                          width: width,
+                          child: WalnutShelf(
+                            minimumHeight: 0,
+                            inCabinet: false,
+                            child: createBookCover(math.min(158, inside)),
+                          ),
+                        ),
+                      );
+                    }
                     return const Padding(
                       padding: EdgeInsets.all(24),
                       child: Center(child: Text('아직 책이 없어요.')),

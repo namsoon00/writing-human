@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/data/model.dart';
+import 'package:writing_human/source/daily_transcription.dart';
 import 'package:writing_human/source/representative_shelf.dart';
 import 'package:writing_human/source/source_recommendations.dart';
 import 'package:writing_human/ui/source_import_sheet.dart';
@@ -8,6 +9,69 @@ import 'package:writing_human/ui/source_import_sheet.dart';
 import 'source_intake_test.dart' show FakeIntake;
 
 void main() {
+  test('Daily passage previews have a scene or artwork of the same work', () {
+    final day = DateTime(2026, 12, 23);
+    final seen = <String>{};
+    final missing = <String>[];
+    for (var choice = 0; ; choice++) {
+      final original = DailyTranscription.forDay(
+        const Library(),
+        day,
+        choice,
+      ).original;
+      if (!seen.add('${original.text}\n${original.citation}')) break;
+      if (previewPassageArtwork(original) == null) {
+        missing.add(original.citation);
+      }
+    }
+    expect(seen.length, greaterThan(20));
+    expect(missing, isEmpty);
+  });
+  test(
+    'Intake recommendations offer three illustrated bundled passages and rotate',
+    () {
+      final date = DateTime(2026, 12, 21);
+      final passages = recommendedIntakePassages(const Library(), today: date);
+      expect(passages, hasLength(3));
+      expect(
+        passages.every((passage) => previewPassageArtwork(passage) != null),
+        isTrue,
+      );
+      expect(
+        recommendedIntakePassages(
+          const Library(),
+          today: date.add(const Duration(days: 6)),
+        ).map((p) => p.id),
+        passages.map((p) => p.id),
+      );
+      expect(
+        recommendedIntakePassages(
+          const Library(),
+          today: date.add(const Duration(days: 7)),
+        ).map((p) => p.id),
+        isNot(passages.map((p) => p.id)),
+      );
+      final written = passages.first;
+      final library = Library(
+        records: [
+          WritingRecord(id: 'r', title: '필사', originals: [written]),
+        ],
+        pages: [
+          WritingPage(
+            id: 'p',
+            recordId: 'r',
+            number: 1,
+            guidedOriginalId: written.id,
+            text: '쓴 글',
+          ),
+        ],
+      );
+      expect(
+        recommendedIntakePassages(library, today: date).map((p) => p.text),
+        isNot(contains(written.text)),
+      );
+    },
+  );
   final monday = DateTime(2026, 11, 30);
   List<String> titles(Library library, DateTime day) =>
       recommendedOriginalWorks(

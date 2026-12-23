@@ -56,11 +56,15 @@ class CafeScreen extends StatefulWidget {
     this.onSavePassage,
     this.hasDailyWriting = false,
     this.preparedOriginal,
+    this.dailySentence,
     this.deskBookmark = false,
     this.deskWriting = '',
     this.onChooseDeskBook,
+    this.onOpenCalendar,
+    this.onBrowseWorks,
     this.onSavedOriginals,
     this.onChooseDeskPen,
+    this.onDeskPenChanged,
     this.showWritingReturn = true,
     this.coverIndexFor,
     this.notebookLibrary,
@@ -101,12 +105,18 @@ class CafeScreen extends StatefulWidget {
   final CafeSeat? initialSeat;
   final bool saveFailed, hasDailyWriting;
   final ({String title, String text, String citation})? preparedOriginal;
+  final CafeSentence? dailySentence;
   final bool deskBookmark;
   final String deskWriting;
   final Future<CafeSentence?> Function(BuildContext)? onChooseDeskBook;
+  final Future<void> Function(BuildContext)? onOpenCalendar;
+  final Future<CafeBookChoice?> Function(BuildContext, String? bookId)?
+  onBrowseWorks;
   final Future<void> Function(CafeSeat, String?)? onSavedOriginals;
   final Future<CafeDeskPen?> Function(BuildContext, CafeDeskPen, String?)?
   onChooseDeskPen;
+  final Future<bool> Function(String? bookId, CafeDeskPen pen)?
+  onDeskPenChanged;
   final bool showWritingReturn;
   final Future<bool> Function(CafeSeat seat, String? bookId) onWrite;
   final VoidCallback onLeave, onRetry;
@@ -323,7 +333,8 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   bool showIntro = true;
   bool ritualOpening = false;
   CafeSeat? _dailySeat;
-  late final _daily = CafeEditorial.daily(moment);
+  CafeSentence get _daily =>
+      widget.dailySentence ?? CafeEditorial.daily(moment);
   CafeSentence? retrySentence;
   CafeSentence? _deskSentence;
   bool _showPreparedDeskSource = false;
@@ -479,6 +490,24 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
             '\uC800\uC7A5\uD55C \uBC30\uCE58\uB97C \uBD88\uB7EC\uC654\uC5B4\uC694. \uAFB8\uBBF8\uAE30\uC5D0\uC11C \uC0C1\uD310 \uB05D\uACFC \uD1B5\uB85C\uB97C \uD655\uC778\uD574 \uC8FC\uC138\uC694.';
       }
       savedRoom = saved;
+      if (widget.onDeskPenChanged != null) {
+        final library = widget.notebookLibrary;
+        final selected = library?.library.visibleBooks
+            .where((b) => b.id == bookId)
+            .firstOrNull;
+        final preset = library?.styleFor(selected).penPreset;
+        final pen = CafeDeskPen.values
+            .where((p) => p.writingPreset == preset)
+            .firstOrNull;
+        if (pen != null && pen != view.space.deskPen) {
+          view.applySpace(
+            view.space.withDeskPen(pen),
+            validate: false,
+            preserveCamera: true,
+          );
+          savedRoom = savedRoom.withDeskPen(pen);
+        }
+      }
       _refreshDeskInk();
       if (bookId != null || value.hasNotebookChoice) {
         widget.onNotebookChanged?.call(bookId);
@@ -659,8 +688,20 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _requestClose({bool leaving = false}) async {
-    if (view.using || !await _putDown() || !mounted) return;
-    if (opening || widget.saveFailed || roomSaving) return;
+    if ((!leaving && !editing) ||
+        ModalRoute.isCurrentOf(context) != true ||
+        view.using ||
+        !await _putDown() ||
+        !mounted) {
+      return;
+    }
+    if (ModalRoute.isCurrentOf(context) != true ||
+        opening ||
+        widget.saveFailed ||
+        roomSaving ||
+        dialogOpen) {
+      return;
+    }
     if (editing &&
         !leaving &&
         (placing || _previewDecoration || selectedObject != null)) {
@@ -717,11 +758,9 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       _closeRoomEditor();
       return;
     }
-    _saveVisitNow();
-    if (leaving) {
+    if (leaving && ModalRoute.isCurrentOf(context) == true) {
+      _saveVisitNow();
       widget.onLeave();
-    } else {
-      Navigator.pop(context);
     }
   }
 
@@ -1245,7 +1284,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
           );
         }
         if (mounted && chosen != null && chosen != view.space.deskPen) {
-          await _storeUse(view.space.withDeskPen(chosen));
+          await _selectDeskPen(chosen);
         }
       }
     } finally {
@@ -1273,6 +1312,10 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     final object = view.world.objects[id];
     if (object == null || (widget.deskOnly && !object.isWindowDeskProp)) {
       return false;
+    }
+    if (id == CafeWorld.diaryId && widget.onOpenCalendar != null) {
+      unawaited(_openDiary());
+      return true;
     }
     if (id == CafeWorld.lineBookmarkId &&
         view.atWindowDesk &&
@@ -1445,7 +1488,13 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
     }
     if (!mounted || !view.atWindowDesk) return;
     view.inspect(null);
-    await _storeUse(view.space.withDeskPen(pen));
+    await _selectDeskPen(pen);
+  }
+
+  Future<void> _selectDeskPen(CafeDeskPen pen) async {
+    final update = widget.onDeskPenChanged;
+    if (update != null && !await update(bookId, pen)) return;
+    if (mounted) await _storeUse(view.space.withDeskPen(pen));
   }
 
   Future<bool> _storeUse(CafeSpace next) async {
@@ -3010,17 +3059,30 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         ? latest.selectedBookId
         : null;
     final enabled = latest.focusMusicEnabled;
+    final library = widget.notebookLibrary;
+    final selectedBook = library?.library.visibleBooks
+        .where((b) => b.id == selected)
+        .firstOrNull;
+    final preset = library?.styleFor(selectedBook).penPreset;
+    final pen =
+        CafeDeskPen.values
+            .where((p) => p.writingPreset == preset)
+            .firstOrNull ??
+        latest.deskPen;
     if (selected == bookId &&
         enabled == view.space.focusMusicEnabled &&
+        pen == view.space.deskPen &&
         latest.hasNotebookChoice == view.space.hasNotebookChoice) {
       return;
     }
-    CafeSpace updated(CafeSpace value) => value.copy(
-      selectedBookId: selected,
-      clearBook: selected == null,
-      hasNotebookChoice: latest.hasNotebookChoice,
-      focusMusicEnabled: enabled,
-    );
+    CafeSpace updated(CafeSpace value) => value
+        .copy(
+          selectedBookId: selected,
+          clearBook: selected == null,
+          hasNotebookChoice: latest.hasNotebookChoice,
+          focusMusicEnabled: enabled,
+        )
+        .withDeskPen(pen);
     view.applySpace(updated(view.space), validate: false, preserveCamera: true);
     savedRoom = updated(savedRoom);
     setState(() => bookId = selected);
@@ -3066,6 +3128,28 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       if (mounted) setState(() => error = '글을 열지 못했어요. 다시 눌러 주세요.');
     } finally {
       if (mounted) setState(() => opening = false);
+    }
+  }
+
+  Future<void> _openDiary() async {
+    final open = widget.onOpenCalendar;
+    final route = ModalRoute.of(context);
+    if (open == null ||
+        dialogOpen ||
+        opening ||
+        route?.isCurrent != true ||
+        !await _putDown() ||
+        !mounted ||
+        dialogOpen ||
+        route?.isCurrent != true) {
+      return;
+    }
+    setState(() => dialogOpen = true);
+    try {
+      await open(context);
+      if (mounted && route?.isCurrent == true) await _reloadWritingSettings();
+    } finally {
+      if (mounted) setState(() => dialogOpen = false);
     }
   }
 
@@ -3184,7 +3268,9 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
       final onSavePassage = save == null
           ? null
           : (String text, String citation) => save(bookId, text, citation);
-      final reading = book == null
+      final reading = book == null && widget.onBrowseWorks != null
+          ? widget.onBrowseWorks!(roomContext, bookId)
+          : book == null
           ? showCafeRecommendationShelf(
               roomContext,
               dailyBook: _dailyBook,
@@ -3203,6 +3289,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                   : '카페로 돌아가기',
               forWindow: fromReadingChair,
               preferOriginal: preferOriginal,
+              sharedReader: widget.onBrowseWorks != null,
               onSavePassage: onSavePassage,
               onReading: _rememberReading,
               shelfLibrary: widget.notebookLibrary,
@@ -3500,24 +3587,29 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     PaperNavigationScope.maybeOf(context)?.name(context, '카페');
+    PaperNavigationScope.maybeOf(context)?.markCafeReturnDestination(context);
     if (_view == null) {
-      return PaperPanel(
-        child: Column(
-          children: [
-            PaperPanelHeader(
-              '필사 카페',
-              onBack: widget.onLeave,
-              allowWritingReturn: false,
-            ),
-            Expanded(
-              child: Center(
-                child: Semantics(
-                  liveRegion: true,
-                  child: const Text('카페 여는 중'),
+      return PopScope<void>(
+        canPop: false,
+        child: PaperPanel(
+          child: Column(
+            children: [
+              PaperPanelHeader(
+                '필사 카페',
+                backLabel: '카페 나가기',
+                onBack: widget.onLeave,
+                allowWritingReturn: false,
+              ),
+              Expanded(
+                child: Center(
+                  child: Semantics(
+                    liveRegion: true,
+                    child: const Text('카페 여는 중'),
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     }
@@ -3561,15 +3653,9 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
         : null;
     final quickActions = _arrivalActions();
     return PopScope<void>(
-      canPop:
-          !opening &&
-          !widget.saveFailed &&
-          !roomSaving &&
-          !roomDirty &&
-          !view.using &&
-          !editing,
+      canPop: false,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop) unawaited(_requestClose());
+        if (!didPop && editing) unawaited(_requestClose());
       },
       child: ColoredBox(
         color: const Color(0xff392e25),
@@ -3649,6 +3735,12 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                         if (compactDesk)
                           _CafeDeskHeader(
                             deskOnly: widget.deskOnly,
+                            onCalendar:
+                                !dialogOpen &&
+                                    _deskReady &&
+                                    widget.onOpenCalendar != null
+                                ? _openDiary
+                                : null,
                             onCharacter:
                                 _canChooseCharacter && _deskReady && !view.using
                                 ? _chooseCharacter
@@ -3667,7 +3759,7 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                                 : null,
                             onBack: opening || widget.saveFailed
                                 ? null
-                                : _requestClose,
+                                : () => _requestClose(leaving: true),
                             onGuide: canGuide ? _guide : null,
                             onBrowse: showStand && !opening ? _standUp : null,
                             savedOriginals: savedOriginals,
@@ -3749,29 +3841,19 @@ class _CafeScreenState extends State<CafeScreen> with WidgetsBindingObserver {
                                     PaperLayout.minTarget * (editing ? 1 : 2),
                                 children: [
                                   IconButton(
-                                    tooltip: editing
-                                        ? '꾸미기에서 뒤로'
-                                        : PaperNavigationScope.maybeOf(
-                                                context,
-                                              )?.parentLabel(context) ??
-                                              '뒤로',
+                                    tooltip: editing ? '꾸미기에서 뒤로' : '카페 나가기',
                                     key: const ValueKey('paper-back'),
                                     onPressed: opening || widget.saveFailed
                                         ? null
-                                        : _requestClose,
-                                    icon: const Icon(
-                                      Icons.arrow_back,
+                                        : () =>
+                                              _requestClose(leaving: !editing),
+                                    icon: Icon(
+                                      editing
+                                          ? Icons.arrow_back
+                                          : Icons.exit_to_app,
                                       color: brandInk,
                                     ),
                                   ),
-                                  if (widget.showWritingReturn &&
-                                      !editing &&
-                                      !roomSaving &&
-                                      !widget.saveFailed)
-                                    PaperWritingReturn(
-                                      enabled:
-                                          !opening && !roomDirty && !view.using,
-                                    ),
                                   Expanded(
                                     child: Text(
                                       editing
@@ -4122,6 +4204,7 @@ class _CafeDeskHeader extends StatelessWidget {
     required this.onGuide,
     required this.onBrowse,
     this.onCharacter,
+    this.onCalendar,
     this.onTeaSet,
     this.onPenHolder,
     this.onTryPen,
@@ -4136,7 +4219,7 @@ class _CafeDeskHeader extends StatelessWidget {
   final bool deskOnly;
   final VoidCallback? onBack, onGuide, onBrowse, searchWorks, readDesk;
   final VoidCallback? readBookmark;
-  final VoidCallback? onTeaSet, onPenHolder, onTryPen, onCharacter;
+  final VoidCallback? onTeaSet, onPenHolder, onTryPen, onCharacter, onCalendar;
   final TextButton? savedOriginals, openShelf;
   final TextButton chooseNotebook;
 
@@ -4159,7 +4242,12 @@ class _CafeDeskHeader extends StatelessWidget {
           child: PaperHeaderRow(
             actionExtent: 2 * PaperLayout.minTarget,
             children: [
-              PaperBackButton(onPressed: onBack, enabled: onBack != null),
+              IconButton(
+                key: const ValueKey('paper-back'),
+                tooltip: '카페 나가기',
+                onPressed: onBack,
+                icon: const Icon(Icons.exit_to_app, color: brandInk),
+              ),
               if (deskOnly)
                 PopupMenuButton<VoidCallback>(
                   tooltip: '책상 메뉴',
@@ -4179,6 +4267,8 @@ class _CafeDeskHeader extends StatelessWidget {
                       PopupMenuItem(value: open, child: const Text('담은 원문')),
                     if (chooseNotebook.onPressed case final open?)
                       PopupMenuItem(value: open, child: const Text('쓰는 책 고르기')),
+                    if (onCalendar case final open?)
+                      PopupMenuItem(value: open, child: const Text('달력')),
                     if (onCharacter case final open?)
                       PopupMenuItem(value: open, child: const Text('캐릭터 고르기')),
                     if (onTeaSet case final open?)

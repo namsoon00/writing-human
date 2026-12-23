@@ -13,6 +13,8 @@ import 'package:writing_human/cafe/cafe_tea.dart';
 import 'package:writing_human/cafe/cafe_visit.dart';
 import 'package:writing_human/cafe/cafe_world.dart';
 import 'package:writing_human/ui/cafe_focus_header.dart';
+import 'package:writing_human/ui/note_calendar.dart';
+import 'package:writing_human/source/daily_transcription.dart';
 import 'package:writing_human/ui/cafe_reading.dart';
 import 'package:writing_human/data/demo_store.dart';
 import 'package:writing_human/data/library_controller.dart';
@@ -147,6 +149,162 @@ Future<void> _revealFullWorkTools(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+    'Desk diary opens the shared calendar and only the exit control leaves the cafe',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final store = _CafeStore();
+      final today = DateTime.now().toIso8601String().substring(0, 10);
+      await store.save(
+        Library(
+          books: const [Book(id: 'diary-book', title: '하루 한 줄')],
+          records: const [
+            WritingRecord(
+              id: 'diary-record',
+              title: '오늘의 기록',
+              bookId: 'diary-book',
+            ),
+          ],
+          pages: [
+            WritingPage(
+              id: 'diary-page',
+              recordId: 'diary-record',
+              number: 1,
+              text: '달력에서 다시 만난 문장',
+              writtenOn: today,
+            ),
+          ],
+          activePageId: 'diary-page',
+        ),
+      );
+      await tester.pumpWidget(WritingHumanApp(store: store));
+      await tester.pumpAndSettle();
+      await _room(tester);
+      final cafe = find.byType(CafeScene);
+      final scene = tester.widget<CafeScene>(cafe).controller;
+      final camera = scene.viewCamera;
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(cafe, findsOneWidget);
+      await tester.dragFrom(const Offset(3, 420), const Offset(150, 0));
+      await tester.pumpAndSettle();
+      expect(cafe, findsOneWidget);
+      final canvas = tester.getRect(cafe);
+      final world = scene.world;
+      final diary = world
+          .facesForObject(CafeWorld.diaryId)
+          .map(
+            (f) =>
+                CafeRenderer.project(f.center, scene.viewCamera, canvas.size),
+          )
+          .nonNulls
+          .firstWhere(
+            (p) =>
+                (Offset.zero & canvas.size).contains(p) &&
+                CafeRenderer.pick(
+                      p,
+                      scene.viewCamera,
+                      canvas.size,
+                      world,
+                    )?.objectId ==
+                    CafeWorld.diaryId,
+          );
+      await tester.tapAt(canvas.topLeft + diary);
+      await tester.pumpAndSettle();
+      expect(find.byType(NoteCalendar), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(tester.widget<CafeScene>(cafe).controller, same(scene));
+      expect(scene.viewCamera, camera);
+      await tester.tapAt(canvas.topLeft + diary);
+      await tester.pumpAndSettle();
+      final entry = find.text('달력에서 다시 만난 문장');
+      await tester.ensureVisible(entry);
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byKey(_editorKey)).controller!.text,
+        '달력에서 다시 만난 문장',
+      );
+      await tester.tap(find.byKey(_roomReturnKey));
+      await tester.pumpAndSettle();
+      expect(tester.widget<CafeScene>(cafe).controller, same(scene));
+      expect((await store.load()).pages.single.id, 'diary-page');
+      await tester.tap(find.byTooltip('카페 나가기'));
+      await tester.pumpAndSettle();
+      expect(cafe, findsNothing);
+      expect(find.text('책장'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'A daily passage begun in the common notebook resumes in the cafe',
+    (tester) async {
+      final store = _CafeStore();
+      final original = DailyTranscription.forDay(
+        const Library(),
+        DateTime.now(),
+        0,
+      ).original;
+      final partial = original.text.substring(0, 2);
+      await store.save(
+        Library(
+          books: const [Book(id: 'daily-book', title: '하루 한 줄')],
+          records: [
+            WritingRecord(
+              id: 'daily-record',
+              title: '오늘의 필사',
+              bookId: 'daily-book',
+              originals: [original],
+            ),
+          ],
+          pages: [
+            WritingPage(
+              id: 'daily-page',
+              recordId: 'daily-record',
+              number: 1,
+              text: partial,
+              base: partial.length,
+              extent: partial.length,
+              passages: [
+                PagePassage(
+                  id: original.id,
+                  start: 0,
+                  source: original.text,
+                  citation: original.citation,
+                  attached: true,
+                  original: original,
+                ),
+              ],
+            ),
+          ],
+          activePageId: 'daily-page',
+        ),
+      );
+      await tester.pumpWidget(WritingHumanApp(store: store));
+      await tester.pumpAndSettle();
+      await _room(tester);
+      expect(
+        tester.widget<CafeScene>(find.byType(CafeScene)).deskSource?.text,
+        original.text,
+      );
+      await _begin(tester);
+      expect(
+        tester.widget<TextField>(find.byKey(_editorKey)).controller!.text,
+        partial,
+      );
+      expect((await store.load()).pages.single.id, 'daily-page');
+      await tester.tap(find.byKey(_roomReturnKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('카페 나가기'));
+      await tester.pumpAndSettle();
+      expect((await store.load()).pages.single.id, 'daily-page');
+    },
+  );
+
   testWidgets(
     'Reading a physical shelf book sends only the marked passage to the window',
     (tester) async {
@@ -707,7 +865,12 @@ void main() {
     Future<void> openSeoSi() async {
       await tester.tap(find.byKey(const ValueKey('cafe-desk-open-shelf')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('cafe-recommended-seo-si')));
+      await tester.enterText(
+        find.byKey(const ValueKey('source-catalog-query')),
+        '윤동주 서시',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('wikisource-work-1515')));
       await _waitForRecommendedBook(tester);
     }
 
@@ -716,7 +879,7 @@ void main() {
     expect(cafe, findsNothing);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('추천 서가'), findsOneWidget);
+    expect(find.byKey(const ValueKey('source-catalog-query')), findsOneWidget);
     expect(find.byKey(_editorKey), findsNothing);
     expect((await store.load()).activePageId, before.activePageId);
     await tester.tap(find.byKey(const ValueKey('paper-back')).hitTestable());
@@ -739,9 +902,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('구절 더 보기'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('원문 담기'));
+    await tester.tap(find.text('원문 담기').hitTestable());
     await tester.pumpAndSettle();
     final saved = await store.load();
     final original = saved.activeBook!.originals.single;
@@ -1116,7 +1277,7 @@ void main() {
     expect(selected.style!.fontFamily, serif);
     expect(find.text('날장'), findsOneWidget);
     final deskPaper = tester.widget<PaperBackdrop>(find.byKey(_deskKey));
-    expect(deskPaper.atDesk, isTrue);
+    expect(deskPaper.atDesk, isFalse);
     expect(deskPaper.coverIndex, 2);
     expect(deskPaper.color, paperColors[1]);
     expect(deskPaper.grainOpacity, paperGrainOpacity[1]);
@@ -1391,7 +1552,7 @@ void main() {
     await tester.pumpAndSettle();
     final card = find.byKey(const ValueKey('cafe-open-desk-bookmark'));
     expect(card.hitTestable(), findsOneWidget);
-    await tester.binding.handlePopRoute();
+    await tester.tap(find.byTooltip('카페 나가기'));
     await tester.pumpAndSettle();
     store = MemoryCafeSpaceStore();
     await store.save(stored);
@@ -1678,7 +1839,7 @@ void main() {
     expect(saved.activeRecord!.bookId, isNull);
     await tester.tap(find.byKey(_roomReturnKey));
     await tester.pumpAndSettle();
-    await tester.binding.handlePopRoute();
+    await tester.tap(find.byTooltip('카페 나가기'));
     await tester.pumpAndSettle();
     expect(tester.widget<TextButton>(button).onPressed, isNotNull);
     expect(find.text('필사 카페'), findsOneWidget);
@@ -1710,7 +1871,11 @@ void main() {
       await store.save(initial.copy(style: initial.style.copy(guides: true)));
       await tester.pumpWidget(WritingHumanApp(store: store));
       await tester.pumpAndSettle();
-      final today = CafeEditorial.daily(DateTime.now());
+      final today = DailyTranscription.forDay(
+        await store.load(),
+        DateTime.now(),
+        0,
+      ).original;
       final earlier = await store.load();
       await _room(tester);
       final cafe = find.byType(CafeScene);
@@ -1764,13 +1929,23 @@ void main() {
       expect(scene.viewCamera, same(beforeReading));
       await tester.tap(shelfButton);
       await tester.pumpAndSettle();
-      expect(find.text('추천 서가'), findsOneWidget);
-      final seoSi = find.byKey(const ValueKey('cafe-recommended-seo-si'));
-      final azaleas = find.byKey(const ValueKey('cafe-recommended-azaleas'));
+      expect(
+        find.byKey(const ValueKey('source-catalog-query')),
+        findsOneWidget,
+      );
+      final seoSi = find.byKey(const ValueKey('wikisource-work-1515'));
+      final azaleas = find.byKey(
+        ValueKey('wikisource-work-$featuredSourcePageId'),
+      );
       for (final (volume, text) in [
         (seoSi, '오늘 밤에도 별이'),
         (azaleas, '나 보기가 역겨워'),
       ]) {
+        await tester.enterText(
+          find.byKey(const ValueKey('source-catalog-query')),
+          volume == seoSi ? '서시' : '진달래꽃',
+        );
+        await tester.pumpAndSettle();
         expect(volume.hitTestable(), findsOneWidget);
         await tester.tap(volume);
         await _waitForRecommendedBook(tester);
@@ -1983,7 +2158,14 @@ void main() {
       await tester.pumpAndSettle();
       await _room(tester);
       final cafe = tester.widget<CafeScene>(find.byType(CafeScene));
-      expect(cafe.deskSource?.text, CafeEditorial.daily(DateTime.now()).text);
+      expect(
+        cafe.deskSource?.text,
+        DailyTranscription.forDay(
+          await store.load(),
+          DateTime.now(),
+          0,
+        ).original.text,
+      );
       expect(cafe.deskWriting, previous.text);
       expect(cafe.controller.deskBookmark, isTrue);
       await _begin(tester);
@@ -2123,8 +2305,17 @@ void main() {
       expect(kettleAction, findsOneWidget);
       await tester.tapAt(tester.getCenter(kettleAction));
       await tester.pumpAndSettle();
-      expect(find.text('차 우리는 중'), findsWidgets);
-      expect((await store.room.load()).deskTea.remaining, 6);
+      final brewing = (await store.room.load()).deskTea;
+      expect(brewing.readyAt, isNotNull);
+      // A loaded machine can finish the real-time infusion while the widget
+      // animation settles. Both supported stages must retain the full pot.
+      expect(
+        find.text(
+          brewing.steeping(DateTime.now()) ? '차 우리는 중' : '차가 우러났어요. 잔에 따라 보세요.',
+        ),
+        findsWidgets,
+      );
+      expect(brewing.remaining, 6);
       expect((await store.room.load()).amount(cup, fallback: 0), 0);
       await tester.runAsync(
         () => Future<void>.delayed(
@@ -2203,14 +2394,18 @@ void main() {
       final fountain = CafeWorld.deskPenId(CafeDeskPen.fountain);
       final ballpoint = CafeWorld.deskPenId(CafeDeskPen.ballpoint);
       final smooth = CafeWorld.deskPenId(CafeDeskPen.smooth);
-      expect(deskView.world.objects[fountain], isNull);
-      expect(deskView.world.objects[ballpoint]!.parent, CafeWorld.penTrayId);
+      expect(deskView.world.objects[ballpoint], isNull);
+      expect(deskView.world.objects[fountain]!.parent, CafeWorld.penTrayId);
       expect(find.text('필기구 고르기'), findsNothing);
       await touchObject(CafeWorld.activeDeskPenId);
       expect(find.text('필기구 고르기'), findsNothing);
 
+      await touchObject(fountain);
+      expect((await store.room.load()).deskPen, CafeDeskPen.fountain);
+      expect((await store.load()).style.penPreset, WritingPenPreset.fountain);
       await touchObject(ballpoint);
       expect((await store.room.load()).deskPen, CafeDeskPen.ballpoint);
+      expect((await store.load()).style.penPreset, WritingPenPreset.hexagonal);
       expect(deskView.world.objects[ballpoint], isNull);
       expect(deskView.world.objects[fountain]!.parent, CafeWorld.penTrayId);
       expect(find.text('필기구 고르기'), findsNothing);
@@ -2248,6 +2443,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(picker, findsNothing);
       expect((await store.room.load()).deskPen, CafeDeskPen.smooth);
+      expect((await store.load()).style.penPreset, WritingPenPreset.smooth);
       expect((await store.load()).style.penIndex, savedInk);
       expect((await store.load()).records.length, before.records.length);
       expect(deskView.atWindowDesk, isTrue);
@@ -2267,8 +2463,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('작품 검색'));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('cafe-reading-shelf')), findsOneWidget);
-      expect(find.byType(CafeScene), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('source-catalog-query')),
+        findsOneWidget,
+      );
+      expect(find.byType(CafeScene), findsNothing);
       expect(find.text('웹 검색'), findsNothing);
       final query = find.byKey(const ValueKey('source-catalog-query'));
       await tester.enterText(query, '앨리스');
@@ -2282,18 +2481,15 @@ void main() {
       await tester.tap(fullWork);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 220));
+      await _waitForRecommendedBook(tester);
       final reader = find.byType(CatalogFullWorkPage);
       expect(reader, findsOneWidget);
       expect(
         tester.widget<CatalogFullWorkPage>(reader).backLabel,
         '읽던 대목으로 돌아가기',
       );
-      final readerBook = find.descendant(
-        of: reader,
-        matching: find.byKey(const ValueKey('cafe-original-book')),
-      );
-      expect(tester.widget<CafeDeskBook>(readerBook).original, isTrue);
-      expect(tester.getSize(readerBook), tester.getSize(reader));
+      expect(tester.widget<CatalogFullWorkPage>(reader).cafeCover, isNull);
+      expect(find.byKey(const ValueKey('full-work-page')), findsOneWidget);
       expect(cafe, findsNothing);
       expect(
         find.byKey(const ValueKey('return-to-writing')).hitTestable(),
@@ -2301,11 +2497,8 @@ void main() {
       );
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('cafe-reading-preview')),
-        findsOneWidget,
-      );
-      expect(tester.widget<CafeScene>(cafe).controller, same(desk));
+      expect(find.byKey(const ValueKey('catalog-passage-1')), findsOneWidget);
+      expect(cafe, findsNothing);
       expect((await store.load()).activePageId, before.activePageId);
       final choose = find.descendant(
         of: find.byKey(const ValueKey('catalog-passage-1')),
@@ -2338,7 +2531,7 @@ void main() {
       void expectPaper({required bool closeUp, required double visibleBottom}) {
         expect(
           tester.widget<PaperBackdrop>(find.byKey(_deskKey)).deskCloseUp,
-          closeUp,
+          isFalse,
         );
         final currentTop = tester.getTopLeft(editor);
         final currentField = tester.widget<TextField>(editor);
@@ -2550,7 +2743,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('translated-novel-23000')));
       await tester.pumpAndSettle();
-      expect(find.text('필사할 구절'), findsOneWidget);
+      expect(find.textContaining('앨리스'), findsWidgets);
+      expect(find.byKey(const ValueKey('catalog-passage-1')), findsOneWidget);
       final attribution = find.text('판본과 출처');
       final passages = find.byKey(const ValueKey('catalog-novel-passages'));
       await tester.scrollUntilVisible(

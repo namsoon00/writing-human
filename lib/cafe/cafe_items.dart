@@ -223,6 +223,97 @@ extension _IndividualCafeItems on CafeWorld {
     }
   }
 
+  void _deskDiary(double z, Rect support) {
+    const id = CafeWorld.diaryId;
+    // A small linen-bound diary rests alongside the writing notebook.
+    // Place it only on a clear part of the existing personalised desk.
+    const width = .105, depth = .146;
+    final positions = <Offset>[
+      Offset(-3.98, z + .11),
+      Offset(-4.10, z + .15),
+      Offset(-4.21, z + .18),
+      Offset(-3.67, z - .47),
+      Offset(-3.68, z + .39),
+      Offset(-3.81, z - .58),
+      Offset(-3.76, z + .57),
+      for (var x = support.right - .08; x > support.left + .08; x -= .045)
+        for (var dz = .14; dz < support.height / 2 - .07; dz += .045) ...[
+          Offset(x, z - dz),
+          Offset(x, z + dz),
+        ],
+    ];
+    final position = positions
+        .where((p) => _deskBookFits(id, p, depth + .018, width, support))
+        .firstOrNull;
+    if (position == null) return;
+    final x = position.dx, zz = position.dy;
+    final y = .759;
+    _object(
+      id,
+      '다이어리 · 달력',
+      CafeObjectKind.prop,
+      CafePoint(x, y, zz),
+      () {
+        const cover = Color(0xff71685b);
+        const edge = Color(0xffb6a690);
+        box(x, y + .002, zz, depth, .004, width, cover);
+        box(
+          x,
+          y + .011,
+          zz,
+          depth - .008,
+          .014,
+          width - .009,
+          const Color(0xffe7dac3),
+          surface: CafeSurface.paper,
+        );
+        box(x, y + .020, zz, depth, .004, width, cover);
+        box(
+          x,
+          y + .011,
+          zz + width / 2 - .004,
+          depth,
+          .022,
+          .008,
+          const Color(0xff52483e),
+        );
+        // An inset foil calendar mark, two ruled rows and a ribbon bookmark.
+        final top = y + .0222;
+        box(x - .008, top, zz, .056, .0007, .047, edge);
+        box(x - .008, top + .0006, zz, .051, .0006, .041, cover);
+        for (var row = 0; row < 3; row++) {
+          for (var column = 0; column < 4; column++) {
+            box(
+              x - .027 + row * .014,
+              top + .0013,
+              zz - .013 + column * .0087,
+              .005,
+              .0005,
+              .005,
+              edge,
+            );
+          }
+        }
+        box(
+          x + .074,
+          y + .008,
+          zz - .024,
+          .018,
+          .002,
+          .008,
+          const Color(0xff9a695e),
+        );
+      },
+      support: support,
+      footprint: Rect.fromCenter(
+        center: position,
+        width: depth + .018,
+        height: width,
+      ),
+      type: CafeItemType.fixture,
+    );
+  }
+
   bool _deskBookFits(
     String id,
     Offset center,

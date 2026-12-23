@@ -1632,6 +1632,7 @@ class _CafeSceneState extends State<CafeScene>
           : '돌 쌓기';
     }
     if (action == CafeWorld.stoneLanternId) return object.useLabel(c.space);
+    if (action == CafeWorld.diaryId) return '달력 펼치기';
     if (action == 'sound.musicbox') return '음악 상자 열기';
     if (action.startsWith('ritual.')) return '쪽지 읽기';
     return switch (object.type) {

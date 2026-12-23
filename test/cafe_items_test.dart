@@ -37,6 +37,7 @@ void main() {
       for (final size in [const Size(320, 690), const Size(390, 844)]) {
         for (final id in [
           book.id,
+          CafeWorld.diaryId,
           CafeWorld.penTrayId,
           CafeDeskTea.kettleId,
           CafeDeskTea.potId,

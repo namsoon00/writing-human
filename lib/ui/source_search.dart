@@ -291,6 +291,7 @@ Future<SourceSearchChoice?> showSourceSearch(
   ShelfWorldWork? initialWorldWork,
   bool forDesk = false,
   bool showCafeRoom = false,
+  bool stayInApp = false,
   bool readOnlyShelf = false,
   WorksShelfPosition? worksPosition,
   CatalogTranscription? onShelfPassage,
@@ -312,6 +313,7 @@ Future<SourceSearchChoice?> showSourceSearch(
       initialWorldWork: initialWorldWork,
       forDesk: forDesk,
       showCafeRoom: forDesk && showCafeRoom,
+      stayInApp: forDesk || stayInApp,
       readOnlyShelf: readOnlyShelf || worksPosition != null,
       worksPosition: worksPosition,
       catalogSelectionLabel: catalogSelectionLabel,
@@ -415,6 +417,7 @@ class _SourceSearch extends StatefulWidget {
     this.initialWorldWork,
     required this.forDesk,
     required this.showCafeRoom,
+    required this.stayInApp,
     required this.readOnlyShelf,
     this.worksPosition,
     this.catalogSelectionLabel,
@@ -427,7 +430,7 @@ class _SourceSearch extends StatefulWidget {
       onShelfPassage;
   final WikisourceWork? initialWork;
   final ShelfWorldWork? initialWorldWork;
-  final bool forDesk, showCafeRoom, readOnlyShelf;
+  final bool forDesk, showCafeRoom, stayInApp, readOnlyShelf;
   final WorksShelfPosition? worksPosition;
   final LibraryController? shelfLibrary;
   final List<SourceRecommendation> recommendations;
@@ -904,7 +907,7 @@ class _SourceSearchState extends State<_SourceSearch>
 
   Widget _outsideFullTextButton(Uri url) => TextButton(
     onPressed: _importing ? null : () => _openEditionLink(url),
-    child: Text(widget.forDesk ? '전문 링크 복사' : '공유마당에서 전문 보기'),
+    child: Text(widget.stayInApp ? '전문 링크 복사' : '공유마당에서 전문 보기'),
   );
 
   Widget _novelReading(
@@ -970,7 +973,16 @@ class _SourceSearchState extends State<_SourceSearch>
                       text: passage.text,
                       readingLines: passage.readingLines,
                       illustration: artwork,
-                      attribution: _editionDisclosure(citation),
+                      attribution: _editionDisclosure(
+                        citation,
+                        copyLink: widget.stayInApp
+                            ? citation
+                                  .split(' · ')
+                                  .map(RegisteredOriginal.webLink)
+                                  .nonNulls
+                                  .firstOrNull
+                            : null,
+                      ),
                     )
                   : ListView(
                       key: const ValueKey('catalog-novel-passages'),
@@ -1112,6 +1124,7 @@ class _SourceSearchState extends State<_SourceSearch>
       initialWork: korean,
       initialWorldWork: world,
       readOnlyShelf: true,
+      stayInApp: widget.stayInApp,
       onShelfPassage: widget.onShelfPassage,
       shelfLibrary: widget.shelfLibrary,
     );
@@ -1130,7 +1143,7 @@ class _SourceSearchState extends State<_SourceSearch>
       const SizedBox(height: 16),
       for (final link in editions.links)
         CatalogWorkRow(
-          title: widget.forDesk
+          title: widget.stayInApp
               ? link.copyLabel ?? '${link.label} 링크 복사'
               : link.label,
           subtitle: link.credit,
@@ -1293,7 +1306,7 @@ class _SourceSearchState extends State<_SourceSearch>
   Future<void> _openEdition(WikisourceWork work) => _openEditionLink(work.url);
 
   Future<void> _openEditionLink(Uri url) async {
-    if (widget.forDesk) {
+    if (widget.stayInApp) {
       await copyCafeReadingLink(context, url);
       return;
     }
@@ -1356,12 +1369,12 @@ class _SourceSearchState extends State<_SourceSearch>
                   child: TextButton.icon(
                     onPressed: _importing ? null : () => _openEdition(work),
                     icon: Icon(
-                      widget.forDesk
+                      widget.stayInApp
                           ? Icons.link
                           : CupertinoIcons.arrow_up_right,
                       size: 14,
                     ),
-                    label: Text(widget.forDesk ? '출처 링크 복사' : '판본과 출처'),
+                    label: Text(widget.stayInApp ? '출처 링크 복사' : '판본과 출처'),
                   ),
                 ),
               ),
@@ -1450,7 +1463,10 @@ class _SourceSearchState extends State<_SourceSearch>
                   text: stanzas.join('\n\n'),
                 ),
               ),
-              child: Text(widget.forDesk ? '책상에 펼치기' : '원문 가져오기'),
+              child: Text(
+                widget.catalogSelectionLabel ??
+                    (widget.forDesk ? '책상에 펼치기' : '원문 가져오기'),
+              ),
             ),
           ),
         ],

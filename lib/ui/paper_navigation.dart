@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 class PaperNavigation extends NavigatorObserver with ChangeNotifier {
   final _routes = <Route<dynamic>>[];
   final _titles = <Route<dynamic>, String>{};
+  final _cafeReturnRoutes = <Route<dynamic>>{};
   bool _notifying = false, _returning = false, _disposed = false;
   String? Function()? currentWritingPageId;
   Future<bool> Function()? canReturnToWriting;
@@ -41,6 +42,7 @@ class PaperNavigation extends NavigatorObserver with ChangeNotifier {
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     _routes.remove(route);
     _titles.remove(route);
+    _cafeReturnRoutes.remove(route);
     _changed();
   }
 
@@ -48,6 +50,7 @@ class PaperNavigation extends NavigatorObserver with ChangeNotifier {
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
     _routes.remove(route);
     _titles.remove(route);
+    _cafeReturnRoutes.remove(route);
     _changed();
   }
 
@@ -62,6 +65,7 @@ class PaperNavigation extends NavigatorObserver with ChangeNotifier {
       }
     }
     _titles.remove(oldRoute);
+    _cafeReturnRoutes.remove(oldRoute);
     _changed();
   }
 
@@ -84,6 +88,24 @@ class PaperNavigation extends NavigatorObserver with ChangeNotifier {
     return route != null && _routes.indexOf(route) > 1;
   }
 
+  /// A cafe room and its open notebook are valid writing-return destinations.
+  /// The room itself may only be dismissed by its explicit exit control.
+  void markCafeReturnDestination(BuildContext context) {
+    final route = ModalRoute.of(context);
+    if (route != null) _cafeReturnRoutes.add(route);
+  }
+
+  String get writingReturnLabel {
+    final route = _routes.reversed
+        .where(_cafeReturnRoutes.contains)
+        .firstOrNull;
+    return route == null
+        ? '쓰던 쪽'
+        : _titles[route] == '카페'
+        ? '카페 책상'
+        : '필사 노트';
+  }
+
   /// maybePop respects every form's PopScope, including intermediate screens.
   /// A refused pop must never be bypassed by popUntil or by an origin shortcut.
   Future<bool> returnToWriting() async {
@@ -91,7 +113,11 @@ class PaperNavigation extends NavigatorObserver with ChangeNotifier {
     _returning = true;
     try {
       if (await canReturnToWriting?.call() == false) return false;
+      final destination =
+          _routes.reversed.where(_cafeReturnRoutes.contains).firstOrNull ??
+          _routes.firstOrNull;
       for (var count = 0; count < 64 && _routes.length > 1; count++) {
+        if (identical(_routes.last, destination)) return true;
         final top = _routes.last;
         final handled = await navigator!.maybePop();
         await WidgetsBinding.instance.endOfFrame;
@@ -104,7 +130,7 @@ class PaperNavigation extends NavigatorObserver with ChangeNotifier {
           return false;
         }
       }
-      return _routes.length <= 1;
+      return _routes.isEmpty || identical(_routes.last, destination);
     } finally {
       _returning = false;
     }
@@ -175,7 +201,7 @@ class PaperWritingReturn extends StatelessWidget {
     }
     return IconButton(
       key: const ValueKey('return-to-writing'),
-      tooltip: '쓰던 쪽',
+      tooltip: navigation.writingReturnLabel,
       onPressed: enabled ? navigation.returnToWriting : null,
       style: IconButton.styleFrom(
         minimumSize: const Size(48, 48),

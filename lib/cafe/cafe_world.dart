@@ -232,6 +232,7 @@ class CafeWorld {
   static const activeDeskPenId = 'desk.window.activePen';
   static const teaTrayId = 'desk.window.teaTray';
   static const sourceBookId = 'desk.window.sourceBook';
+  static const diaryId = 'desk.window.diary';
   static const lineBookmarkId = 'desk.window.lineBookmark';
   static const _sparePenIds = [
     'desk.window.sparePen.0',
@@ -418,7 +419,7 @@ class CafeWorld {
       writingDesk &&
       !space.poses.keys.any(
         (id) =>
-            id.startsWith('desk.window') ||
+            (id.startsWith('desk.window') && id != diaryId) ||
             id == 'lamp.desk.window' ||
             id == 'ritual.window.today',
       );
@@ -2311,6 +2312,7 @@ class CafeWorld {
               _windowTeaService(z, support);
               _windowTeaTray(z);
               _deskBooks(z, support);
+              if (writingDesk) _deskDiary(z, support);
             }
           });
           _target = CafeTarget.forSeat(seat);

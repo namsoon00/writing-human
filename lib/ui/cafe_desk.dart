@@ -4,7 +4,6 @@ import '../cafe/cafe_space.dart';
 import '../data/library_controller.dart';
 import '../data/model.dart';
 import 'bookshelf.dart';
-import 'cafe_shelf.dart';
 import 'cafe_product_mesh.dart';
 import 'new_book_dialog.dart';
 import 'paper.dart';
@@ -50,7 +49,7 @@ Future<String?> chooseCafeNotebook(
   required int Function(Book?) coverIndexFor,
   LibraryController? library,
 }) async {
-  final route = cafeDeskRoute<String>(
+  final route = paperPanelRoute<String>(
     (_) => _CafeNotebookChoice(
       books: books,
       selectedId: selectedId,
@@ -136,7 +135,7 @@ class _CafeNotebookChoiceState extends State<_CafeNotebookChoice> {
     final books = library?.library.visibleBooks ?? widget.books;
     final blocked =
         _creating || library?.saving == true || library?.saveError != null;
-    return SafeArea(
+    return PaperPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -145,29 +144,24 @@ class _CafeNotebookChoiceState extends State<_CafeNotebookChoice> {
             child: const PaperPanelHeader('내 책장', allowWritingReturn: false),
           ),
           Expanded(
-            child: CafeShelfCabinet(
-              child: books.isEmpty && library != null
-                  ? const Center(
-                      child: Text(
-                        '필사를 담을 책을 만들어 주세요.',
-                        style: TextStyle(color: paper),
-                      ),
-                    )
-                  : Bookshelf.forSelection(
-                      controller: library,
-                      fallbackBooks: books,
-                      fallbackCoverIndex: widget.coverIndexFor,
-                      selectedBookId: widget.selectedId,
-                      selectionDisplay: (context, cover, title) =>
-                          CafeShelfDisplay(cover: cover, label: title),
-                      onOpen: (book) {
-                        if (!blocked &&
-                            ModalRoute.isCurrentOf(context) == true) {
-                          Navigator.of(context).pop(book.id);
-                        }
-                      },
+            child: books.isEmpty && library != null
+                ? const Center(
+                    child: Text(
+                      '필사를 담을 책을 만들어 주세요.',
+                      style: TextStyle(color: muted),
                     ),
-            ),
+                  )
+                : Bookshelf.forSelection(
+                    controller: library,
+                    fallbackBooks: books,
+                    fallbackCoverIndex: widget.coverIndexFor,
+                    selectedBookId: widget.selectedId,
+                    onOpen: (book) {
+                      if (!blocked && ModalRoute.isCurrentOf(context) == true) {
+                        Navigator.of(context).pop(book.id);
+                      }
+                    },
+                  ),
           ),
           if ((books.isEmpty && library != null) || library?.saveError != null)
             PaperActionFooter(

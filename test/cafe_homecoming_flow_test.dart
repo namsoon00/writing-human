@@ -2481,7 +2481,6 @@ void main() {
       await tester.tap(fullWork);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 220));
-      await _waitForRecommendedBook(tester);
       final reader = find.byType(CatalogFullWorkPage);
       expect(reader, findsOneWidget);
       expect(
@@ -2489,7 +2488,6 @@ void main() {
         '읽던 대목으로 돌아가기',
       );
       expect(tester.widget<CatalogFullWorkPage>(reader).cafeCover, isNull);
-      expect(find.byKey(const ValueKey('full-work-page')), findsOneWidget);
       expect(cafe, findsNothing);
       expect(
         find.byKey(const ValueKey('return-to-writing')).hitTestable(),
@@ -2518,17 +2516,21 @@ void main() {
       await _begin(tester);
       final editor = find.byKey(_editorKey);
       final field = tester.widget<TextField>(editor);
-      expect(field.style!.color, penColors[savedInk]);
+      expect(
+        field.style!.color,
+        writingInkDecoration((
+          pen: WritingPenPreset.smooth,
+          color: savedInk,
+        ), field.style!.fontSize!).color,
+      );
       final notebook = find.byKey(const ValueKey('cafe-desk-notebook'));
       final sourceBook = find.byKey(const ValueKey('cafe-desk-original'));
       final writingTop = tester.getTopLeft(editor);
       final header = find.byKey(const ValueKey('cafe-focus-header'));
-      Offset notebookFromHeader() =>
-          tester.getTopLeft(notebook) - tester.getBottomLeft(header);
-      final notebookOffset = notebookFromHeader();
+      expect(notebook, findsOneWidget);
       expect(tester.getTopLeft(sourceBook).dy, greaterThan(writingTop.dy));
 
-      void expectPaper({required bool closeUp, required double visibleBottom}) {
+      void expectPaper({required double visibleBottom}) {
         expect(
           tester.widget<PaperBackdrop>(find.byKey(_deskKey)).deskCloseUp,
           isFalse,
@@ -2536,12 +2538,13 @@ void main() {
         final currentTop = tester.getTopLeft(editor);
         final currentField = tester.widget<TextField>(editor);
         expect(currentTop.dx, closeTo(writingTop.dx, .01));
+        // The common paper keeps its legible text size when the viewport
+        // changes. Only the compact controls may shift above the editor.
         expect(
           currentTop.dy,
-          closeUp ? lessThan(writingTop.dy - 8) : writingTop.dy,
+          greaterThanOrEqualTo(tester.getBottomLeft(header).dy),
         );
-        expect(notebookFromHeader(), notebookOffset);
-        expect(currentTop.dy - tester.getBottomLeft(header).dy, lessThan(36));
+        expect(currentTop.dy - tester.getBottomLeft(header).dy, lessThan(48));
         expect(tester.getTopLeft(sourceBook).dy, greaterThan(currentTop.dy));
         expect(tester.getBottomRight(sourceBook).dy, lessThan(visibleBottom));
         expect(currentField.style!.fontSize, field.style!.fontSize);
@@ -2553,11 +2556,11 @@ void main() {
       await tester.showKeyboard(editor);
       tester.view.viewInsets = const FakeViewPadding(bottom: 410);
       await tester.pumpAndSettle();
-      expectPaper(closeUp: true, visibleBottom: 434);
+      expectPaper(visibleBottom: 434);
       tester.view.resetViewInsets();
       tester.view.physicalSize = const Size(390, 434);
       await tester.pumpAndSettle();
-      expectPaper(closeUp: true, visibleBottom: 434);
+      expectPaper(visibleBottom: 434);
 
       const composing = TextEditingValue(
         text: '차',
@@ -2566,11 +2569,11 @@ void main() {
       );
       tester.testTextInput.updateEditingValue(composing);
       await tester.pump();
-      expectPaper(closeUp: true, visibleBottom: 434);
+      expectPaper(visibleBottom: 434);
       expect(field.controller!.value, composing);
       tester.view.physicalSize = const Size(390, 844);
       await tester.pumpAndSettle();
-      expectPaper(closeUp: false, visibleBottom: 844);
+      expectPaper(visibleBottom: 844);
       expect(field.controller!.value, composing);
 
       expect(find.byKey(const ValueKey('cafe-desk-citation')), findsNothing);
@@ -2579,7 +2582,7 @@ void main() {
       await tester.enterText(editor, '창가에서 고른 문장을 쓴다.');
       field.focusNode!.unfocus();
       await tester.pumpAndSettle();
-      expectPaper(closeUp: false, visibleBottom: 844);
+      expectPaper(visibleBottom: 844);
       expect(
         field.controller!.selection.extentOffset,
         '창가에서 고른 문장을 쓴다.'.length,

@@ -4,7 +4,9 @@
 
 - 첫 책 만들기 표지와 상단 세 동작의 가운데 달력, 원문 담기 첫 화면의 가져오기 도구·가로 서가·추천 구절을 승인 시안에 맞춰 공통 Flutter 화면에 적용했다.
 - 관련 Flutter 검사 134개 통과, 6개 건너뜀. 추천 구절의 취소와 필사, 담기 저장 실패 후 재시도, 날짜별 순환·이미 필사한 구절 제외, 오늘의 필사 후보의 삽화와 첫 책 만들기 취소를 다시 다룬 검사 5개 통과.
+- 전체 Flutter 테스트 882개 통과, 7개 건너뜀. 정적 분석 오류 없음. [GitHub Pages 배포](https://github.com/namsoon00/writing-human/actions/runs/51275462098)의 빌드·Chrome 검사 6개 작업·배포 모두 성공.
 - 메밀꽃 필 무렵의 ‘장터가 가까워질 때’ 구절 그림은 사용자가 선택한 문학 펜 드로잉 기준에 맞춰 허 생원과 나귀, 저녁 마을 등불을 ImageGen으로 그렸다. 원본 1536×1024 투명 PNG에서 768×512 투명 WebP를 만들고 해당 구절과 판본에 정확히 연결했다. [시안](../output/daily-passage-illustration-concept-20261223/오늘의필사_장면삽화.png) · [생성 지시](../output/daily-passage-illustration-concept-20261223/prompt.txt). 다른 구절에 장면 삽화가 준비되지 않은 경우 해당 작품의 대표 삽화로 표시한다.
+- 실제 공개 웹 번들 `01cd7744acda0f8a`의 Chrome 390×844 터치 환경에서 첫 책 만들기 취소, 달력 중앙 좌표, 오늘의 필사 장터 삽화, 추천 구절 미리보기 취소와 필사 진입을 확인했다. 책장에 읽는 작품이 0권과 5권일 때 사진 고르기의 화면 좌표는 모두 (20, 61), 크기는 171×48px이었다. 실행 오류 0건. [빈 책장](../output/intake-first-book-20261223/public-verified/empty-shelf.png) · [오늘의 필사](../output/intake-first-book-20261223/public-verified/daily-preview.png) · [원문 담기와 책](../output/intake-first-book-20261223/public-verified/intake-with-books.png) · [구절 미리보기](../output/intake-first-book-20261223/public-verified/recommended-preview.png) · [검사 결과](../output/intake-first-book-20261223/public-verified/result.json). 모바일 실기기 설치 및 카메라 촬영 검수는 수행하지 않았다.
 
 ## 2026-12-23 · 첫 필사의 상황과 오늘의 필사 미리보기
 

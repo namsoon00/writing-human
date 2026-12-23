@@ -1035,7 +1035,7 @@ void main() {
         expect(store.data.style.paperIndex, index);
       }
       expect(store.data.style.fontIndex, 2);
-      expect(store.data.style.penIndex, 0);
+      expect(store.data.style.penIndex, 1);
       expect(find.text('글씨 쓰는 소리'), findsNothing);
       final effects = find.text('소리와 효과');
       expect(effects.hitTestable(), findsOneWidget);
@@ -1147,6 +1147,8 @@ void main() {
       expect(store.data.activeRecord?.bookId, isNull);
       expect(store.data.records.length, 1);
       expect(store.data.pages.single.text, 'ㅎ');
+      expect(store.data.style.penIndex, 1);
+      expect(store.data.pages.single.inkRuns.single.ink.color, 1);
       await tester.enterText(editor, '한 문장 🌿');
       await tester.pumpAndSettle();
       final id = store.data.activePageId;
@@ -1156,6 +1158,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(editor).controller!.text, '한 문장 🌿');
       expect(store.data.activePageId, id);
+      expect(
+        find.byKey(const ValueKey('notebook-passage-scene')),
+        findsOneWidget,
+      );
+      expect(find.text('글의 상황'), findsOneWidget);
       final bind = find.byKey(const ValueKey('bind-written-paper'));
       await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
       await tester.pumpAndSettle();

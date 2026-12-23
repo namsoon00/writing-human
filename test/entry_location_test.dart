@@ -72,6 +72,8 @@ void main() {
       expect(field, findsNothing);
       await tester.tap(find.byKey(const ValueKey('daily-transcription-write')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('daily-preview-write')));
+      await tester.pumpAndSettle();
       final input = tester.widget<TextField>(field).controller!;
       expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
       expect(find.byKey(const ValueKey('transcription-guide')), findsOneWidget);

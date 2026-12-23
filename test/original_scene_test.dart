@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/source/original_scene.dart';
+import 'package:writing_human/source/first_transcription.dart';
 import 'package:writing_human/source/novel_passages.dart';
 import 'package:writing_human/source/representative_shelf.dart';
 import 'package:writing_human/source/transcription_comparison.dart';
@@ -11,6 +12,11 @@ import 'package:writing_human/ui/source_reading.dart';
 import 'package:writing_human/ui/transcription_scene_note.dart';
 
 void main() {
+  test('The first poem has its own scene and illustration', () {
+    final scene = OriginalScene.forOriginal(firstExampleOriginal);
+    expect(scene?.hasContext, isTrue);
+    expect(scene?.illustration, firstExampleIllustration);
+  });
   test(
     'progress counts matched graphemes and leaves skipped source uncovered',
     () {

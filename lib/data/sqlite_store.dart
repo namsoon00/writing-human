@@ -152,7 +152,9 @@ class SqliteLibraryStore implements LibraryStore, CafeSpaceStoreProvider {
         settings['bookPositions'] as Json? ?? {},
       ),
       writing: state?['writing'] == 1,
-      style: WritingStyle.fromJson(settings),
+      style: state == null && books.isEmpty && records.isEmpty && pages.isEmpty
+          ? const WritingStyle()
+          : WritingStyle.fromJson(settings),
       lastBackupAt: DateTime.tryParse(
         settings['lastBackupAt'] as String? ?? '',
       ),

@@ -14,6 +14,7 @@ import '../data/original_photo_store.dart';
 import '../sync/coordinator.dart';
 import '../source/source_recommendations.dart';
 import '../source/daily_transcription.dart';
+import '../source/first_transcription.dart';
 import '../source/source_intake.dart';
 import '../source/originals.dart';
 import '../source/source_platform.dart';
@@ -26,6 +27,7 @@ import 'collection_sheet.dart';
 import 'note_calendar.dart';
 import 'editor.dart';
 import 'daily_transcription_slip.dart';
+import 'daily_transcription_preview.dart';
 import 'writing_sound.dart';
 import 'new_book_dialog.dart';
 import 'first_book_page.dart';
@@ -55,13 +57,6 @@ import 'cafe_focus_header.dart';
 import 'cafe_stroke_review.dart';
 
 const _deskRecordPrefix = 'cafe-desk-';
-const _firstExampleOriginal = RegisteredOriginal(
-  'writing-human-first-passage-kim-yeongrang',
-  '내 마음 고요히 고운 봄길 위에\n오늘 하루 하늘을 우러르고 싶다.',
-  citation:
-      '돌담에 속삭이는 햇발 · 김영랑 · 영랑시집(1935) · 현대 표기 · '
-      'https://ko.wikisource.org/w/index.php?oldid=389080',
-);
 
 typedef _SavedOriginal = ({
   String? bookId,
@@ -308,6 +303,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (inCafe && _cafeNotebookRoute?.isCurrent != true) return;
     final samePage = page.id == id;
     if (samePage &&
+        !fresh &&
         _visibleLeaf == null &&
         _firstPageView == null &&
         !startAtTop) {
@@ -317,6 +313,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       _bookLeaf = null;
       fresh = false;
       userFresh = false;
+      _guidedDraft = null;
       _firstPageView = startAtTop
           ? (pageId: id, request: ++_firstPageRequest)
           : null;
@@ -342,6 +339,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           _bookLeaf = null;
           fresh = false;
           userFresh = false;
+          _guidedDraft = null;
           _firstPageView = null;
           _reveal = offset != null && target.text == passage.page.text
               ? (pageId: id, offset: offset, request: ++_revealRequest)
@@ -612,12 +610,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   DailyTranscription get _todayTranscription {
     final date = _localDay();
     final selection = _dailyChoice.value;
-    final pending = _guidedDraft;
-    if (fresh &&
-        pending != null &&
-        DailyTranscription.isForDay(pending.original.id, date)) {
-      return DailyTranscription(pending.original, pageId: pending.page.id);
-    }
     return DailyTranscription.forDay(
       c.library,
       date,
@@ -730,7 +722,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         !_canLeaveInput()) {
       return;
     }
-    setState(() => _prepareGuidedDraft(draft, _firstExampleOriginal));
+    setState(() => _prepareGuidedDraft(draft, firstExampleOriginal));
     _focusTranscription(c, draft.id);
   }
 
@@ -810,7 +802,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     PaperWordText(
-                      _firstExampleOriginal.text,
+                      firstExampleOriginal.text,
                       key: const ValueKey('first-example-passage'),
                       textAlign: TextAlign.center,
                       style: handwriting,
@@ -823,7 +815,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                     ),
                     SizedBox(height: compact ? 8 : 14),
                     Image.asset(
-                      'assets/images/catalog-poem-local-1.webp',
+                      firstExampleIllustration,
                       key: const ValueKey('first-example-illustration'),
                       width: compact ? 112 : 144,
                       height: compact ? 84 : 108,
@@ -915,7 +907,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             ? null
             : destination?.title ?? '책에 담기 전의 글',
         entry: entry,
-        onWrite: enabled ? () => unawaited(_startDailyTranscription()) : null,
+        onWrite: enabled ? () => unawaited(_openDailyPreview(context)) : null,
         onAnother: enabled && entry.hasAnother ? _anotherDaily : null,
         onBrowse: enabled && entry.pageId == null
             ? () => unawaited(_browseDailyCatalog(context))
@@ -923,6 +915,70 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       );
     },
   );
+
+  Future<void> _openDailyPreview(BuildContext shelfContext) async {
+    if (_startingDaily || _accountLocked || !_canLeaveInput()) return;
+    _refreshDaily();
+    final owner = c;
+    final shelf = ModalRoute.of(shelfContext);
+    if (shelf?.isCurrent != true || owner.saveError != null || owner.saving) {
+      return;
+    }
+    if (_todayTranscription.pageId != null) {
+      await _startDailyTranscription();
+      return;
+    }
+    final date = _localDay();
+    final origin = page.id;
+    var choice = _dailyChoice.value;
+    var entry = _todayTranscription;
+    final route = paperPanelRoute<bool>(
+      (context) => StatefulBuilder(
+        builder: (context, update) => DailyTranscriptionPreview(
+          entry: entry,
+          onWrite: () => Navigator.of(context).pop(true),
+          onAnother: entry.hasAnother
+              ? () => update(() {
+                  choice = (
+                    date: date,
+                    choice: choice.choice + 1,
+                    picked: null,
+                  );
+                  entry = DailyTranscription.forDay(
+                    owner.library,
+                    date,
+                    choice.choice,
+                  );
+                })
+              : null,
+        ),
+      ),
+    );
+    final confirmed = await Navigator.of(shelfContext).push(route);
+    await route.completed;
+    if (confirmed != true ||
+        !mounted ||
+        c != owner ||
+        _accountLocked ||
+        shelf?.isCurrent != true ||
+        page.id != origin ||
+        _localDay() != date ||
+        owner.saveError != null) {
+      return;
+    }
+    final current = DailyTranscription.forDay(
+      owner.library,
+      date,
+      choice.choice,
+      picked: choice.picked,
+    );
+    if (current.pageId != null ||
+        !sameOriginalCopy(current.original, entry.original)) {
+      return;
+    }
+    _dailyChoice.value = choice;
+    await _startDailyTranscription();
+  }
 
   Future<void> _startDailyTranscription() async {
     if (_startingDaily || _accountLocked || !_canLeaveInput()) return;
@@ -941,9 +997,16 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     _startingDaily = true;
     try {
       final entry = _todayTranscription;
+      final pending = _guidedDraft;
       final canReuse =
           _visibleLeaf == null &&
-          _guidedDraft == null &&
+          (pending == null ||
+              (fresh &&
+                  pending.page.id == origin.id &&
+                  DailyTranscription.isForDay(
+                    pending.original.id,
+                    _localDay(),
+                  ))) &&
           _canUseBlankPage(origin);
       final selectedBook =
           book ??
@@ -964,25 +1027,15 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             owner.openPage(existing);
           }
           opened = existing;
-        } else if (selectedBook == null && (fresh || !canReuse)) {
-          final next = canReuse && fresh ? draft : _blank();
-          setState(() => _prepareGuidedDraft(next, entry.original));
-          opened = next.id;
-        } else if (canReuse && !fresh) {
-          if (owner.attachOriginal(origin.id, entry.original)) {
-            opened = origin.id;
-          }
         } else {
-          final next = canReuse && fresh ? draft : _blank();
-          fresh = false;
-          userFresh = false;
-          _guidedDraft = null;
-          owner.saveDraft(
-            owner.attachedPage(next, entry.original),
-            bookId: selectedBook?.id,
-            title: originalWritingTitle(entry.original),
-            originals: [entry.original],
-            keepBlank: true,
+          final next = canReuse ? origin : _blank();
+          final destination =
+              canReuse && owner.library.pages.any((p) => p.id == origin.id)
+              ? record?.bookId
+              : selectedBook?.id;
+          setState(
+            () =>
+                _prepareGuidedDraft(next, entry.original, bookId: destination),
           );
           opened = next.id;
         }
@@ -1013,9 +1066,26 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     double scroll, {
     WritingInk? ink,
   }) {
-    if (!c.library.pages.any((p) => p.id == id)) {
+    final existing = c.library.pages.any((p) => p.id == id);
+    final example = fresh && _guidedDraft?.page.id == id ? _guidedDraft : null;
+    if (existing && example != null) {
       if (text.isEmpty) return;
-      final example = _guidedDraft?.page.id == id ? _guidedDraft : null;
+      fresh = false;
+      _guidedDraft = null;
+      c.editPage(
+        id,
+        text,
+        base,
+        extent,
+        scroll,
+        fromEditor: true,
+        ink: ink,
+        initialOriginal: example.original,
+      );
+      return;
+    }
+    if (!existing) {
+      if (text.isEmpty) return;
       if (draftBookId == null && example == null && !userFresh) return;
       final next = (example?.page ?? draft).edited(
         ink: ink ?? _paperStyle(book).ink,

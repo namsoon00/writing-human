@@ -108,7 +108,7 @@ class DailyTranscriptionSlip extends StatelessWidget {
                 minimumSize: const Size(48, 48),
               ),
               label: Text(
-                entry.pageId == null ? '필사하기' : '이어서 쓰기',
+                entry.pageId == null ? '살펴보기' : '이어서 쓰기',
                 style: const TextStyle(fontSize: 13),
               ),
             ),

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 
 import '../data/model.dart';
+import 'first_transcription.dart';
 import 'representative_shelf.dart';
 import 'shorts_excerpts.dart';
 import 'wikisource_preview.dart';
@@ -94,6 +95,7 @@ String? _bundledPoemIllustration(String text, String citation) {
 
 /// Only attach art when the excerpt identifies the illustrated scene.
 String? passageIllustration(String text, String citation) {
+  if (isFirstExamplePassage(text, citation)) return firstExampleIllustration;
   if (curatedPassageIllustration(text, citation) case final artwork?) {
     return artwork;
   }

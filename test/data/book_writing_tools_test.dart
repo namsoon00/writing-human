@@ -13,6 +13,7 @@ const bookB = Book(id: 'b', title: '다른 책');
 const oldInk = (pen: WritingPenPreset.hexagonal, color: 0);
 const newInk = (pen: WritingPenPreset.fountain, color: 2);
 const fixture = Library(
+  style: WritingStyle(penIndex: 0),
   books: [bookA, bookB],
   records: [
     WritingRecord(id: 'ra', title: '한 권의 글', bookId: 'a'),
@@ -29,6 +30,24 @@ const fixture = Library(
 
 void main() {
   sqfliteFfiInit();
+
+  test(
+    'A new database starts with brown ink and reopening keeps the selected ink',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('writing-default-ink-');
+      addTearDown(() => dir.delete(recursive: true));
+      final file = '${dir.path}/library.db';
+      Future<SqliteLibraryStore> open() =>
+          SqliteLibraryStore.open(file, factory: databaseFactoryFfi);
+      final initial = await open();
+      expect((await initial.load()).style.penIndex, 1);
+      await initial.save(const Library(style: WritingStyle(penIndex: 0)));
+      await initial.close();
+      final reopened = await open();
+      addTearDown(reopened.close);
+      expect((await reopened.load()).style.penIndex, 0);
+    },
+  );
 
   test(
     'A v18 library keeps its ink and persists book tools through SQLite and backup',

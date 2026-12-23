@@ -13,6 +13,9 @@ import 'widget_test.dart' show MemoryStore, blankBookLibrary;
 const note = ValueKey('daily-transcription-note');
 const tab = ValueKey('daily-transcription-tab');
 const write = ValueKey('daily-transcription-write');
+const previewWrite = ValueKey('daily-preview-write');
+const previewAnother = ValueKey('daily-preview-another');
+const previewPassage = ValueKey('daily-preview-passage');
 const options = ValueKey('daily-transcription-options');
 const shelfCard = ValueKey('daily-transcription-shelf');
 const openShelf = ValueKey('open-bookshelf');
@@ -326,18 +329,23 @@ void main() {
       expect(store.writes, 0);
       await tester.tap(find.byKey(write).hitTestable());
       await tester.pumpAndSettle();
+      expect(find.byKey(previewWrite), findsOneWidget);
+      await tester.tap(find.byKey(previewWrite));
+      await tester.pumpAndSettle();
       expect(find.byKey(shelfPassage), findsNothing);
       expect(
         tester.widget<TextField>(find.byKey(body)).controller!.text,
         isEmpty,
       );
       expect(store.data.activePageId, 'p');
+      expect(store.data.activePage!.passages, isEmpty);
+      expect(store.writes, 0);
+      await tester.enterText(find.byKey(body), '오늘 적은 글');
+      await tester.pumpAndSettle();
       expect(
         passageOriginal(store.data.activePage!.passages.single)!.text,
         another,
       );
-      await tester.enterText(find.byKey(body), '오늘 적은 글');
-      await tester.pumpAndSettle();
 
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
@@ -363,16 +371,25 @@ void main() {
       await tester.pumpAndSettle();
       final next = tester.widget<Text>(find.byKey(shelfPassage)).data;
       expect(next, isNot(another));
-      expect(find.text('필사하기').hitTestable(), findsOneWidget);
+      expect(find.text('살펴보기').hitTestable(), findsOneWidget);
       expect(store.data.pages, hasLength(1));
       expect(store.data.activePage!.text, full);
       await tester.tap(find.byKey(write).hitTestable());
       await tester.pumpAndSettle();
 
+      await tester.tap(find.byKey(previewWrite));
+      await tester.pumpAndSettle();
+      expect(store.data.pages, hasLength(1));
+      expect(
+        tester.widget<TextField>(find.byKey(body)).controller!.text,
+        isEmpty,
+      );
+      await tester.enterText(find.byKey(body), '다음 구절');
+      await tester.pumpAndSettle();
       expect(store.data.pages, hasLength(2));
       expect(store.data.pages.first.id, 'p');
       expect(store.data.pages.first.text, full);
-      expect(store.data.activePage!.text, isEmpty);
+      expect(store.data.activePage!.text, '다음 구절');
       final nextOriginal = passageOriginal(
         store.data.activePage!.passages.single,
       )!;
@@ -420,6 +437,11 @@ void main() {
       await tester.tap(find.byKey(write).hitTestable());
       await tester.pumpAndSettle();
 
+      await tester.tap(find.byKey(previewWrite));
+      await tester.pumpAndSettle();
+      expect(store.writes, 0);
+      await tester.enterText(find.byKey(body), '나 보기가');
+      await tester.pumpAndSettle();
       final original = passageOriginal(store.data.activePage!.passages.single)!;
       expect(original.text, stanzas);
       expect(
@@ -449,9 +471,28 @@ void main() {
     await tester.tap(find.byKey(write).hitTestable());
     await tester.pumpAndSettle();
 
+    final original = tester
+        .widget<Text>(find.byKey(shelfPassage, skipOffstage: false))
+        .data;
+    expect(find.byKey(previewPassage), findsOneWidget);
+    await tester.tap(find.byKey(previewAnother));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(shelfPassage)).data, original);
+    expect(store.writes, 0);
+    expect(store.data.activePage!.text, '쓰던 글');
+    await tester.tap(find.byKey(write).hitTestable());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(previewWrite));
+    await tester.pumpAndSettle();
+    expect(store.data.pages, hasLength(1));
+    expect(store.writes, 0);
+    await tester.enterText(find.byKey(body), '새 필사');
+    await tester.pumpAndSettle();
     expect(store.data.pages, hasLength(2));
     expect(store.data.pages.first.text, '쓰던 글');
-    expect(store.data.activePage!.text, isEmpty);
+    expect(store.data.activePage!.text, '새 필사');
     expect(store.data.activePage!.id, isNot(originalPage.id));
     expect(store.data.activeRecord!.bookId, 'b');
     expect(store.data.activePage!.passages.single.original, isNotNull);

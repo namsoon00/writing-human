@@ -1321,8 +1321,13 @@ class LibraryController extends ChangeNotifier {
     double scroll, {
     bool fromEditor = false,
     WritingInk? ink,
+    RegisteredOriginal? initialOriginal,
   }) {
     final old = library.pages.firstWhere((p) => p.id == id);
+    final initial =
+        initialOriginal != null && old.text.isEmpty && text.isNotEmpty
+        ? attachedPage(old, initialOriginal)
+        : old;
     final unchanged =
         old.text == text &&
         old.base == base &&
@@ -1330,7 +1335,7 @@ class LibraryController extends ChangeNotifier {
         old.scroll == scroll;
     final page = unchanged
         ? old
-        : old.edited(
+        : initial.edited(
             ink: ink ?? library.inkForRecord(old.recordId),
             text: text,
             base: base,

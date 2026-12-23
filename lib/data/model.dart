@@ -1194,7 +1194,7 @@ class BookWritingTools {
 class WritingStyle {
   const WritingStyle({
     this.paperIndex = 0,
-    this.penIndex = 0,
+    this.penIndex = 1,
     this.penPreset = WritingPenPreset.hexagonal,
     this.fontIndex = 0,
     this.fontSize = 20,

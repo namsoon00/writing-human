@@ -1,5 +1,6 @@
 import '../data/model.dart';
 import '../data/writing_title.dart';
+import 'first_transcription.dart';
 import 'representative_shelf.dart';
 import 'shorts_excerpts.dart';
 import 'work_illustrations.dart';
@@ -29,6 +30,13 @@ class OriginalScene {
       writingRange?.start ?? 0,
       writingRange?.end,
     );
+    if (isFirstExamplePassage(passage, original.citation)) {
+      return const OriginalScene(
+        '돌담에 속삭이는 햇발',
+        '햇살과 샘물에 마음을 빗대며 고요한 봄날의 하늘을 바라봐요.',
+        firstExampleIllustration,
+      );
+    }
     final curated = ShortsExcerpt.forOriginal(passage, original.citation);
     if (curated != null) {
       return OriginalScene(

@@ -2930,6 +2930,88 @@ void main() {
     },
   );
 
+  testWidgets('A selected excerpt offers copy without an overflow menu', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 690);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const passage = '마음에 남은 문장을 그대로 옮겨 씁니다.';
+    final work = CatalogFullWork(
+      '판본',
+      Uri.https('example.org', '/copy'),
+      () async => const [
+        FullWorkChapter('작품', [passage]),
+      ],
+    );
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    Future<void> verify({required bool cafe}) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CatalogFullWorkPage(
+              key: ValueKey(cafe),
+              title: '작품',
+              author: '작가',
+              work: work,
+              bookmarks: _Bookmarks(),
+              collectLabel: '원문 담기',
+              onCollect: (_, _) async => true,
+              onTranscribe: (_, _) async => true,
+              onPlaceOnDesk: cafe ? (_, _) async => true : null,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.text(passage),
+      );
+      final firstGlyph = paragraph
+          .getBoxesForSelection(
+            const TextSelection(baseOffset: 0, extentOffset: 1),
+          )
+          .single;
+      final touch = await tester.startGesture(
+        paragraph.localToGlobal(firstGlyph.toRect().center),
+      );
+      const held = Duration(milliseconds: 700);
+      await tester.pump(held);
+      await touch.up(timeStamp: held);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('구절 더 보기'), findsNothing);
+      for (final label in ['원문 담기', '필사하기', '복사', if (cafe) '책상에 펼치기']) {
+        final button = find.widgetWithText(TextButton, label).hitTestable();
+        expect(button, findsOneWidget);
+        expect(tester.getSize(button).width, greaterThanOrEqualTo(48));
+        expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+      }
+      await tester.tap(find.widgetWithText(TextButton, '복사'));
+      await tester.pumpAndSettle();
+      expect(copied, passage);
+      expect(tester.takeException(), isNull);
+    }
+
+    await verify(cafe: false);
+    await verify(cafe: true);
+  });
+
   testWidgets(
     'Saving a stroked excerpt preserves its underline without keeping it selected',
     (tester) async {

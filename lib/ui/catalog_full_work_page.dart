@@ -780,8 +780,6 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
     double controlsHeight,
   ) {
     final total = layout.pages.length;
-    final collectable = widget.onCollect != null;
-    final canPlace = widget.onPlaceOnDesk != null;
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: SizedBox(
@@ -823,114 +821,7 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
                         ),
                       ],
                     )
-                  : Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        if (widget.onTranscribe == null)
-                          TextButton(
-                            onPressed: _saving
-                                ? null
-                                : () => unawaited(_copy(selected.text)),
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                              ),
-                            ),
-                            child: const Text('복사', maxLines: 1),
-                          ),
-                        if (collectable && !canPlace)
-                          Flexible(
-                            child: TextButton(
-                              onPressed: _saving
-                                  ? null
-                                  : () =>
-                                        unawaited(_collect(chapter, selected)),
-                              style: TextButton.styleFrom(
-                                backgroundColor: widget.onTranscribe == null
-                                    ? panelSelectedColor(paper)
-                                    : null,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                ),
-                              ),
-                              child: Text(
-                                widget.collectLabel,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                          ),
-                        if (canPlace)
-                          Flexible(
-                            flex: 2,
-                            child: TextButton(
-                              onPressed: _saving
-                                  ? null
-                                  : () => unawaited(
-                                      _collect(
-                                        chapter,
-                                        selected,
-                                        action: _PassageAction.placeOnDesk,
-                                      ),
-                                    ),
-                              style: TextButton.styleFrom(
-                                backgroundColor: panelSelectedColor(paper),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                ),
-                              ),
-                              child: Text(
-                                widget.placeOnDeskLabel,
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                          ),
-                        if (widget.onTranscribe != null) ...[
-                          Flexible(
-                            child: TextButton(
-                              onPressed: _saving
-                                  ? null
-                                  : () => unawaited(
-                                      _collect(
-                                        chapter,
-                                        selected,
-                                        action: _PassageAction.transcribe,
-                                      ),
-                                    ),
-                              style: TextButton.styleFrom(
-                                backgroundColor: canPlace
-                                    ? null
-                                    : panelSelectedColor(paper),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                ),
-                              ),
-                              child: const Text(
-                                '필사하기',
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                          ),
-                          PopupMenuButton<void>(
-                            tooltip: '구절 더 보기',
-                            enabled: !_saving,
-                            itemBuilder: (_) => [
-                              if (canPlace && collectable)
-                                PopupMenuItem(
-                                  onTap: () =>
-                                      unawaited(_collect(chapter, selected)),
-                                  child: Text(widget.collectLabel),
-                                ),
-                              PopupMenuItem(
-                                onTap: () => unawaited(_copy(selected.text)),
-                                child: const Text('복사'),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
+                  : _selectedPassageActions(chapter, selected),
             ),
             IconButton(
               tooltip: '다음 쪽',
@@ -944,6 +835,76 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
           ],
         ),
       ),
+    );
+  }
+
+  bool get _separateDeskActions =>
+      widget.onPlaceOnDesk != null && widget.onCollect != null;
+
+  Widget _selectedPassageActions(
+    FullWorkChapter chapter,
+    _SelectedExcerpt selected,
+  ) {
+    final canPlace = widget.onPlaceOnDesk != null;
+    final canTranscribe = widget.onTranscribe != null;
+    Widget action(
+      String label,
+      VoidCallback invoke, {
+      bool primary = false,
+      int flex = 1,
+    }) => Expanded(
+      flex: flex,
+      child: TextButton(
+        key: ValueKey(label),
+        onPressed: _saving ? null : invoke,
+        style: TextButton.styleFrom(
+          minimumSize: const Size.square(PaperLayout.minTarget),
+          backgroundColor: primary ? panelSelectedColor(paper) : null,
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+        ),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 14, height: 1.2),
+        ),
+      ),
+    );
+    final copy = action('복사', () => unawaited(_copy(selected.text)));
+    final collect = action(
+      widget.collectLabel,
+      () => unawaited(_collect(chapter, selected)),
+      primary: !canTranscribe && !canPlace,
+    );
+    final place = action(
+      widget.placeOnDeskLabel,
+      () => unawaited(
+        _collect(chapter, selected, action: _PassageAction.placeOnDesk),
+      ),
+      primary: true,
+      flex: 2,
+    );
+    final transcribe = action(
+      '필사하기',
+      () => unawaited(
+        _collect(chapter, selected, action: _PassageAction.transcribe),
+      ),
+      primary: !canPlace,
+    );
+    if (_separateDeskActions) {
+      return Column(
+        children: [
+          Expanded(child: Row(children: [collect, place])),
+          Expanded(child: Row(children: [if (canTranscribe) transcribe, copy])),
+        ],
+      );
+    }
+    return Row(
+      children: [
+        if (widget.onCollect != null) collect,
+        if (canPlace) place,
+        if (canTranscribe) transcribe,
+        copy,
+      ],
     );
   }
 
@@ -1388,10 +1349,12 @@ class _CatalogFullWorkPageState extends State<CatalogFullWorkPage> {
       builder: (context, box) {
         const pagePadding = EdgeInsets.only(top: 8, bottom: 4);
         final scaler = MediaQuery.textScalerOf(context);
-        final controlsHeight = math.max(
-          PaperLayout.minTarget,
-          math.max(scaler.scale(12) * 3.6, scaler.scale(14) * 2.4 + 8),
-        );
+        final controlsHeight =
+            math.max(
+              PaperLayout.minTarget,
+              math.max(scaler.scale(12) * 3.6, scaler.scale(14) * 2.4 + 8),
+            ) *
+            (_separateDeskActions ? 2 : 1);
         final footerHeight = controlsHeight + 4;
         // Reserve the same paper margins with the controls open or closed.
         final height = math.max(

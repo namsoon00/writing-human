@@ -10,8 +10,15 @@ bool dismissPaperKeyboard({
   FocusNode? focusNode,
   TextEditingController? controller,
 }) {
-  final focus = focusNode ?? FocusManager.instance.primaryFocus;
-  if (focusNode != null && !focusNode.hasFocus) return true;
+  final primary = FocusManager.instance.primaryFocus;
+  final focus = focusNode ?? primary;
+  // A tap on a navigation control may release focus before its action runs.
+  // Still dismiss the lingering keyboard unless another editable owns it.
+  if (focusNode != null &&
+      !focusNode.hasFocus &&
+      primary?.context?.findAncestorStateOfType<EditableTextState>() != null) {
+    return true;
+  }
   final editable = focus?.context?.findAncestorStateOfType<EditableTextState>();
   final value = (controller ?? editable?.widget.controller)?.value;
   if (value != null &&
@@ -20,9 +27,8 @@ bool dismissPaperKeyboard({
     return false;
   }
   focus?.unfocus();
-  if (!kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.iOS ||
-          defaultTargetPlatform == TargetPlatform.android)) {
+  if (defaultTargetPlatform == TargetPlatform.iOS ||
+      defaultTargetPlatform == TargetPlatform.android) {
     unawaited(SystemChannels.textInput.invokeMethod<void>('TextInput.hide'));
   }
   return true;

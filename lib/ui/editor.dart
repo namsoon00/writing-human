@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -20,6 +21,7 @@ import 'paper_highlighter.dart';
 import 'paper_tool.dart';
 import 'paper_text_zoom.dart';
 import 'paper_selection_menu.dart';
+import 'paper_selection_highlight.dart';
 import 'paper_keyboard.dart';
 import 'writing_pen.dart';
 import 'handwriting_strokes.dart';
@@ -258,7 +260,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
 
   Future<void> _showPageOriginals() async {
     if (_composing) return;
-    focus.unfocus();
+    dismissPaperKeyboard(focusNode: focus, controller: text);
     await Navigator.of(context).push<void>(
       paperSheetRoute(
         (_) => PageOriginalsPanel(
@@ -304,7 +306,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
               widget.keyboardActive ||
               widget.keyboardOverlap > 0);
       _editable?.hideToolbar();
-      focus.unfocus();
+      dismissPaperKeyboard(focusNode: focus, controller: text);
       await showOriginalPhoto(
         context,
         photoId,
@@ -713,7 +715,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
 
   Future<void> _readCafeReference(RegisteredOriginal source) async {
     if (_composing || ModalRoute.isCurrentOf(context) != true) return;
-    focus.unfocus();
+    dismissPaperKeyboard(focusNode: focus, controller: text);
     await showCafeOriginal(
       context,
       title: '원문',
@@ -1078,6 +1080,15 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                   ),
                 ),
               ),
+            if (!marking)
+              Positioned.fill(
+                child: PaperSelectionHighlight(
+                  controller: text,
+                  scroll: scroll,
+                  focus: focus,
+                  fieldKey: fieldRenderKey,
+                ),
+              ),
             RepaintBoundary(
               key: fieldRenderKey,
               child: Padding(
@@ -1090,9 +1101,7 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                       : 'writing-page-body',
                   child: TextSelectionTheme(
                     data: TextSelectionThemeData(
-                      selectionColor: const Color(
-                        0xffaa833c,
-                      ).withValues(alpha: .25),
+                      selectionColor: Colors.transparent,
                       selectionHandleColor: brandInk,
                     ),
                     child: InkReveal(
@@ -1109,6 +1118,10 @@ class _PageEditorState extends State<PageEditor> with WidgetsBindingObserver {
                           key: const ValueKey('page-text'),
                           onTap: _placeCaret,
                           dragStartBehavior: DragStartBehavior.down,
+                          selectionWidthStyle: ui.BoxWidthStyle.tight,
+                          selectionHeightStyle: ui.BoxHeightStyle.tight,
+                          magnifierConfiguration:
+                              TextMagnifierConfiguration.disabled,
                           controller: text,
                           scrollController: scroll,
                           scrollPadding: widget.cafeFocus

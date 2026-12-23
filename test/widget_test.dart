@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:writing_human/main.dart';
 import 'package:writing_human/ui/paper.dart';
+import 'package:writing_human/ui/collection_sheet.dart';
 import 'package:writing_human/ui/tools_screen.dart';
 import 'package:writing_human/data/model.dart';
 import 'package:writing_human/data/store.dart';
@@ -565,6 +567,134 @@ void main() {
       expect(store.data.activePage!.text, prose);
       final mark = store.data.activePage!.pencilMarks.single;
       expect(prose.substring(mark.start, mark.end), '평범한');
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  testWidgets(
+    'Selection wash hugs unequal lines and follows a scrolled editable',
+    (tester) async {
+      const first = '잊고 있던 문장이 평범한 날의';
+      const second = '한가운데 떠올랐어';
+      final prose =
+          '$first\n$second\n${List.filled(18, '다른 문장을 이어 씁니다.').join('\n')}';
+      final store = MemoryStore()
+        ..data = Library(
+          books: const [Book(id: 'b', title: '메모장')],
+          records: const [WritingRecord(id: 'r', bookId: 'b', title: '메모')],
+          pages: [WritingPage(id: 'p', recordId: 'r', number: 1, text: prose)],
+          activePageId: 'p',
+          writing: true,
+        );
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpWidget(WritingHumanApp(store: store));
+      await tester.pumpAndSettle();
+      final field = find.byKey(const ValueKey('page-text'));
+      final input = tester.widget<TextField>(field);
+      expect(input.magnifierConfiguration, TextMagnifierConfiguration.disabled);
+      final editable = tester.state<EditableTextState>(
+        find.byType(EditableText),
+      );
+      final render = editable.renderEditable;
+      final scroll = input.scrollController!;
+      expect(render.selectionWidthStyle, ui.BoxWidthStyle.tight);
+      expect(render.selectionHeightStyle, ui.BoxHeightStyle.tight);
+      final selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: first.length + 1 + second.length,
+      );
+      await tester.tapAt(
+        render.localToGlobal(
+          render.getLocalRectForCaret(const TextPosition(offset: 0)).center,
+        ),
+      );
+      await tester.pumpAndSettle();
+      tester.testTextInput.updateEditingValue(
+        TextEditingValue(text: prose, selection: selection),
+      );
+      await tester.pumpAndSettle();
+      final highlight = find.byKey(
+        const ValueKey('writing-selection-highlight'),
+      );
+      final surface = tester.renderObject<RenderBox>(highlight);
+      final color = const Color(0xffaa833c).withValues(alpha: .25);
+      List<Rect> checkWash() {
+        final transform = render.getTransformTo(surface);
+        final viewport = MatrixUtils.transformRect(
+          transform,
+          Offset.zero & render.size,
+        ).intersect(Offset.zero & surface.size);
+        final visible = render
+            .getBoxesForSelection(selection)
+            .map(
+              (box) => MatrixUtils.transformRect(
+                transform,
+                box.toRect(),
+              ).intersect(viewport),
+            )
+            .where((rect) => !rect.isEmpty)
+            .toList();
+        final pattern = paints;
+        for (final rect in visible) {
+          pattern.rect(rect: rect, color: color);
+        }
+        expect(surface, pattern);
+        expect(surface, paintsExactlyCountTimes(#drawRect, visible.length));
+        expect(input.controller!.selection, selection);
+        return visible;
+      }
+
+      final before = checkWash();
+      expect(before.length, greaterThanOrEqualTo(2));
+      expect(before.last.right, lessThan(before.first.right));
+      // A drag in either direction must not leave a stale wash on the paper.
+      scroll.jumpTo(24);
+      await tester.pump();
+      final moved = checkWash();
+      expect(moved.last.bottom, closeTo(before.last.bottom - 24, 1));
+      scroll.jumpTo(-48);
+      await tester.pump();
+      expect(scroll.offset, lessThan(0));
+      final bounced = checkWash();
+      expect(bounced.last.bottom, greaterThan(before.last.bottom));
+      await tester.pumpAndSettle();
+      checkWash();
+      expect(store.data.activePage!.text, prose);
+      expect(store.data.activePage!.base, selection.baseOffset);
+      expect(store.data.activePage!.extent, selection.extentOffset);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  testWidgets(
+    'Leaving the notebook dismisses lingering input after focus has gone',
+    (tester) async {
+      final store = MemoryStore()..data = blankBookLibrary;
+      await tester.pumpWidget(WritingHumanApp(store: store));
+      await tester.pumpAndSettle();
+      final field = find.byKey(const ValueKey('page-text'));
+      await tester.enterText(field, '남겨 둘 문장');
+      await tester.pumpAndSettle();
+      final input = tester.widget<TextField>(field);
+      expect(input.focusNode!.hasFocus, isTrue);
+      input.focusNode!.unfocus();
+      await tester.pumpAndSettle();
+      expect(input.focusNode!.hasFocus, isFalse);
+      tester.testTextInput.log.clear();
+      await tester.tap(find.byKey(const ValueKey('open-bookshelf')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.testTextInput.log.any((call) => call.method == 'TextInput.hide'),
+        isTrue,
+      );
+      expect(tester.testTextInput.isVisible, isFalse);
+      expect(store.data.activePage!.text, '남겨 둘 문장');
+      expect(find.byType(CollectionSheet), findsOneWidget);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),
   );

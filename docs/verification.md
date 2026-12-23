@@ -1,5 +1,13 @@
 # 검증 기록
 
+## 2026-12-23 · 글자 선택·직접 복사 개선 포함 iOS·Android 테스트 빌드 6 배포
+
+- 사용자 설치 오류 제보 뒤 최신 공개 Pages 소스 `76663db018383b5af41ddde3bc27cf4ba44e4f10`을 두 플랫폼의 `1.0.0 (6)`으로 빌드했다. 공개판과 작업 시작 main `05990b17`의 차이는 검증 문서뿐이다. 글자 선택 표시·스크롤·자판 복귀·작품 구절 직접 복사 개선이 포함된다. [기존 소스 CI 및 Pages](https://github.com/namsoon00/writing-human/actions/runs/51333182219) 전체 Flutter 검사 886개 통과·7개 조건부 제외, Chrome 6그룹·배포 성공 기록을 대조했다. 배포 과정에서 앱 기능 소스 수정과 전체 검사를 재실행하지 않았다.
+- Android AAB ZIP·JAR 서명 무결성, 이전 빌드 5와 동일한 업로드 인증서, 3개 ABI의 Flutter·낭독 네이티브 라이브러리, 앱 관리 채널·내장 소스 식별자 확인. AAB SHA-256 `c2aa263c6a0433b621fcdc689dae72cad00c27fc45f3c97de11597e8d1326546`. Google Play API 응답의 체크섬·버전 코드 6 일치 및 내부 테스트 Edit 커밋 후 독립 조회에서 `completed` 확인. Google Play generated APKs API로 빌드 5와 6 모두 서명된 split APK 171개 및 universal APK 메타데이터가 반환되는 것을 확인했다.
+- Play Console에서 내부 테스트 이메일 목록을 새로고침한 뒤 사용자가 추가 요청한 계정이 등록된 4명 목록에 실제 남아 있고 해당 목록이 선택된 상태임을 대조했다. 설치 전 오류 화면은 Google Play의 일반 오류였다. 해당 사용자의 실기기·로그인 계정·개별 참여 여부와 설치 오류 상세 원인은 아직 확인할 수 없었다. [Google Play 내부 테스트 참여 안내](https://support.google.com/googleplay/android-developer/answer/9845334?hl=ko).
+- iOS 서명된 아카이브 내보내기, IPA ZIP·`codesign --verify --deep --strict`, 앱·공유 확장의 버전 6·번들 ID·App ID 접두사·실제 서명 App Group이 이전 빌드 5와 일치함, 앱 관리 채널·내장 소스 식별자 확인. IPA SHA-256 `a984b642de697a7cad506cc13ea969dab9873e2646bbca39c37ab388076e0745`. Apple API 업로드 오류 0건, 처리 완료·`VALID`, 이전 iOS 네이티브 의존성과 암호화 관련 소스 불변으로 기존 분류 적용. 별도 조회에서 내부·외부 그룹 빌드 6 배정·양쪽 `IN_BETA_TESTING`·자동 알림·공개 링크 활성 및 100명 제한을 확인했다. SDK 26.4의 2027년 4월 이후 SDK 27 요구와 Flutter 기본 시작 이미지 경고가 있었다.
+- 최종 AAB·IPA와 내보내기 설정을 로컬 배포 보관 폴더에 보존하고 작업의 임시 소스·빌드·검수·Xcode 파생 데이터·배포 중간 로그를 정리했다. 실제 전화기에서의 설치 및 기존 기록 복원은 미검증이다.
+
 ## 2026-12-23 · 원본 표지 삽화 개선 포함 iOS·Android 테스트 빌드 5 배포
 
 - 작업 시작 시 최신 공개 Pages 소스 `e155cf6a6c0b9c5c17ad42702152eab0bfd9f321`을 두 플랫폼의 `1.0.0 (5)`로 빌드했다. 원본 삽화와 짙은 리넨 표지의 가는 윤곽선을 포함한다. [기존 소스 CI 및 Pages](https://github.com/namsoon00/writing-human/actions/runs/51311285830) 전체 Flutter 검사 883개 통과·7개 조건부 제외, Chrome 6개 그룹·배포 성공 기록을 대조했다. 이번 배포에서는 앱 기능 소스 수정 및 전체 검사를 재실행하지 않았다. 빌드 후 원격 main에 글자 선택 관련 후속 변경이 올라왔으므로 이 배포본에는 그 변경이 포함되지 않는다.

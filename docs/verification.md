@@ -4,7 +4,9 @@
 
 - 승인한 두 화면 시안의 구절·삽화·상황, 글을 쓰기 전 다른 구절 선택과 책장 복귀, 갈색 기본 잉크를 공통 Flutter 코드에 적용했다.
 - `flutter analyze` 오류 없음. 관련 위젯·원문·SQLite 검사 50개 통과. 미리보기 취소 및 저장 전·후, 기존 빈 쪽 재사용, 작성 도중 재실행과 기존 잉크 보존을 검사했다.
-- 첫 필사 기록의 상황 표시 및 새 SQLite 저장소 초기 잉크 검사를 추가했다. 모바일 실기기 설치·입력 검수는 수행하지 않았다.
+- 추가한 첫 필사 기록의 상황 표시 및 새 SQLite 저장소 초기 잉크 검사를 포함해 전체 Flutter 테스트 876개 통과, 7개 건너뜀. [GitHub Pages 배포](https://github.com/namsoon00/writing-human/actions/runs/51261998836)의 빌드·Chrome 검사 6개 작업·배포 모두 성공했다.
+- 실제 공개 웹 번들 `f1f4b4d547c63789`의 Chrome 390×844 터치 환경에서 첫 필사 입력과 재실행 후 갈색 획 및 하단 상황·삽화, 오늘의 필사 미리보기의 다른 구절과 취소, 필사하기 뒤 첫 입력 전 미저장 및 입력 후 기존 글 보존을 확인했다. 실행 오류 0건. 해당 구절에 맞는 삽화가 준비된 경우 미리보기에도 표시한다. [첫 필사](../output/daily-preview-brown-20261223/public/restored-first-scene.png) · [오늘의 필사](../output/daily-preview-brown-20261223/public/daily-preview.png) · [브라우저 확인 결과](../output/daily-preview-brown-20261223/public/result.json).
+- 모바일 실기기 설치·입력 검수는 수행하지 않았다.
 
 ## 2026-12-23 · 노트 글자 범위 선택과 반복 편집
 

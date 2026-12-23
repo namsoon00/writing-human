@@ -245,11 +245,76 @@ final _timePattern = RegExp(
   r'(오전|오후|아침|저녁|밤)?\s*(\d{1,2})(?:\s*시(?:\s*(\d{1,2})\s*분|\s*(반))?|:(\d{2}))',
 );
 final _past = RegExp(
-  r'(만났다|다녀왔다|했었다|있었다|갔다|끝났다|마쳤다|썼다|읽었다|먹었다|했다|봤다|보았다|취소[됐되]|취소했다)\s*[.!。]?$',
+  r'(만났다|다녀왔다|했었다|있었다|갔다|끝났다|마쳤다|썼다|읽었다|먹었다|했다|봤다|보았다|열렸다|치렀다|이었다|였다)\s*[.!。]?$',
+);
+final _cancelled = RegExp(
+  r'(취소했다|취소됐다|취소되었다|취소되다|취소한다|없다|없어졌다|안\s*간다|가지\s*않는다|하지\s*않는다)\s*[.!。]?$',
 );
 bool _isPast(String text) =>
     _past.hasMatch(text) && !RegExp(r'(기로\s*했다|예약|약속|예정)').hasMatch(text);
 
+// A date may be the predicate of a sentence ("첫 시합은 1월 2일이다")
+// or introduce the event ("1월 2일에 첫 시합이 있다"). Keep compact memo
+// titles as written and only remove recognizable grammatical endings.
+final _dateParticle = RegExp(r'^(?:에는|에도|에|은|는|이|가|을|를|의|까지)(?=\s|$)\s*');
+final _predicateOnly = RegExp(
+  r'^(?:이다|입니다|이에요|예요|이야|일이다|일정이다|예정이다|있다|있습니다|있어요|열린다|열립니다|열려요|진행된다|진행됩니다|한다|합니다|할\s*예정이다|할\s*예정입니다|간다|갑니다|갈\s*예정이다)$',
+);
+final _subjectPredicate = RegExp(
+  r'[은는이가]\s+(?:있다|있습니다|있어요|열린다|열립니다|열려요|진행된다|진행됩니다|예정이다|예정입니다|예정되어\s*있다|예정돼\s*있다|잡혀\s*있다)$',
+);
+final _actionPredicate = RegExp(
+  r'[을를]\s+(?:한다|합니다|해요|할\s*예정이다|할\s*예정입니다|하기로\s*했다|하기로\s*했어요|해야\s*한다)$',
+);
+final _copula = RegExp(r'(?:이다|입니다|이에요|예요)$');
+final _visitPredicate = RegExp(r'에\s+(?:간다|갑니다|가요|갈\s*예정이다|가기로\s*했다|가야\s*한다)$');
+final _meetingPredicate = RegExp(r'(?:^|\s)(?:만난다|만나요|만나기로\s*했다|만날\s*예정이다)$');
+final _nonEventTitle = RegExp(
+  r'^(?:이다|입니다|이에요|예요|은|는|이|가|에|에는|에도|일|날|날짜|일자|시간|그날|오늘|내일|모레|(?:[월화수목금토일])요일|일정|예정)$',
+);
+final _descriptiveSentence = RegExp(
+  r'(?:날씨|기온|기분|마음|생각)[은는이가]\s+.+(?:다|요)$|'
+  r'(?:기대된다|좋겠다|것\s*같다|어떤\s*날일까|기억한다|기억이\s*난다|떠올린다)$',
+);
+
+String _trimScheduleTitle(String text) =>
+    text.replaceAll(RegExp(r'^[\s,/·:：\-]+|[\s,./·:：\-]+$'), '').trim();
+
+String? _scheduleTitle(String prefix, String detail) {
+  final after = _trimScheduleTitle(detail).replaceFirst(_dateParticle, '');
+  final before = _trimScheduleTitle(prefix);
+  if (_cancelled.hasMatch(after) || _descriptiveSentence.hasMatch(after)) {
+    return null;
+  }
+  String name;
+  if (after.isEmpty) {
+    name = before;
+  } else if (_predicateOnly.hasMatch(after)) {
+    // The subject before the date is the event name. Remove its case marker
+    // only in this sentence form; a memo title may legitimately end in 은/이.
+    name = before.replaceFirst(RegExp(r'[은는이가]$'), '');
+  } else if (_visitPredicate.hasMatch(after)) {
+    name = '${after.replaceFirst(_visitPredicate, '')} 방문';
+  } else if (_meetingPredicate.hasMatch(after)) {
+    final subject = after.replaceFirst(_meetingPredicate, '').trim();
+    name = subject.isEmpty ? '약속' : '$subject 만남';
+  } else {
+    name = after
+        .replaceFirst(_subjectPredicate, '')
+        .replaceFirst(_actionPredicate, '')
+        .replaceFirst(_copula, '')
+        .trim();
+  }
+  final normalized = _trimScheduleTitle(name);
+  return normalized.isEmpty || _nonEventTitle.hasMatch(normalized)
+      ? null
+      : normalized;
+}
+
+final _dateCopulaConjunction = RegExp(
+  '(?:${_datePattern.pattern})(?:이고|이며)(?:[,，]\\s*|\\s+)',
+);
+final _copulaConjunctionEnding = RegExp(r'(?:이고|이며)(?:[,，]\s*|\s+)$');
 final _separator = RegExp(r'[\r\n;。!?]+');
 final _periodSeparator = RegExp(r'[.．]\s+');
 const _rangeMarks = '~～∼〜‐‑‒–—−-';
@@ -297,7 +362,11 @@ bool _isNumericValue(String line, RegExpMatch match) {
 }
 
 Iterable<String> _scheduleSentences(String text) sync* {
-  for (final segment in text.split(_separator)) {
+  final separated = text.replaceAllMapped(
+    _dateCopulaConjunction,
+    (match) => '${match[0]!.replaceFirst(_copulaConjunctionEnding, "")}이다. ',
+  );
+  for (final segment in separated.split(_separator)) {
     final dates = _datePattern.allMatches(segment).toList();
     bool joinedRange(int left, int right) => _isRangeLink(
       _dateSuffix(
@@ -415,6 +484,7 @@ List<NoteSchedule> discoverNoteSchedules(
     );
     if (line.isEmpty ||
         _isPast(line) ||
+        _cancelled.hasMatch(line) ||
         line.startsWith('“') ||
         line.startsWith('"') ||
         line.contains('음력')) {
@@ -429,7 +499,7 @@ List<NoteSchedule> discoverNoteSchedules(
       final start = match.start;
       final next = i + 1 < matches.length ? matches[i + 1] : null;
       final end = next?.start ?? line.length;
-      final prefix = i == 0 ? line.substring(0, start).trim() : '';
+      var prefix = i == 0 ? line.substring(0, start).trim() : '';
       var detail = _dateSuffix(line.substring(match.end, end).trim(), match);
       final after = next == null
           ? ''
@@ -478,7 +548,8 @@ List<NoteSchedule> discoverNoteSchedules(
         detail = detail.replaceFirst(RegExp(r'^[\s,/·:：\-]+'), '');
       }
       int? minute;
-      final time = _timePattern.firstMatch(detail);
+      final detailTime = _timePattern.firstMatch(detail);
+      final time = detailTime ?? _timePattern.firstMatch(prefix);
       if (time != null) {
         var hour = int.parse(time[2]!);
         final min = time[4] == null
@@ -489,14 +560,17 @@ List<NoteSchedule> discoverNoteSchedules(
           hour = hour % 12 + (pm ? 12 : 0);
         }
         if (hour < 24 && min < 60) minute = hour * 60 + min;
-        detail =
-            '${detail.substring(0, time.start)} ${detail.substring(time.end)}';
+        if (detailTime != null) {
+          detail =
+              '${detail.substring(0, time.start)} ${detail.substring(time.end)}';
+        } else {
+          prefix =
+              '${prefix.substring(0, time.start)} ${prefix.substring(time.end)}'
+                  .trim();
+        }
       }
-      final title = detail
-          .replaceAll(RegExp(r'^[\s,/·:\-]*(?:에|까지)?\s+|[\s,./·:\-]+$'), '')
-          .trim();
-      final name = title.isEmpty ? prefix : title;
-      if (name.isEmpty ||
+      final name = _scheduleTitle(prefix, detail);
+      if (name == null ||
           name.length > 5000 ||
           !RegExp(r'[가-힣A-Za-z]').hasMatch(name) ||
           _isPast(name)) {

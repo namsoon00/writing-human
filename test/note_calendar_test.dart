@@ -523,6 +523,99 @@ void main() {
     },
   );
 
+  test(
+    'Sentence dates use the event before or after the date as the title',
+    () {
+      final anchor = DateTime(2026, 12, 23);
+      final examples = {
+        '태오의 첫 축구 시합은 1월 2일이다. 어떤 모습이든 기대된다.': '태오의 첫 축구 시합',
+        '태오의 첫 축구 시합은 1월 2일입니다.': '태오의 첫 축구 시합',
+        '1월 2일은 태오의 첫 축구 시합이다.': '태오의 첫 축구 시합',
+        '1월 2일에 축구 시합이 열린다.': '축구 시합',
+        '1월 2일에는 축구 시합이 있다.': '축구 시합',
+        '1월 2일에는 축구 시합이 예정되어 있다.': '축구 시합',
+        '1월 2일에 축구 시합이 잡혀 있다.': '축구 시합',
+        '1월 2일에 치과에 간다.': '치과 방문',
+        '1월 2일에 치과에 가기로 했다.': '치과 방문',
+        '1월 2일에 친구와 만나기로 했다.': '친구와 만남',
+        '2월 12일부터 15일까지 동계 훈련을 한다.': '동계 훈련',
+        '2월 12일 ~ 15일 동계 훈련을 할 예정이다.': '동계 훈련',
+        '동계 훈련은 2월 12일부터 15일까지이다.': '동계 훈련',
+        '내 생일은 1월 21일이다.': '내 생일',
+        '1월 2일 은하수 관측': '은하수 관측',
+        '1월 2일 이다희 선생님 면담': '이다희 선생님 면담',
+        '1월 2일 친구와 약속': '친구와 약속',
+      };
+      for (final example in examples.entries) {
+        final entry = discoverNoteSchedules('p', example.key, anchor).single;
+        expect(entry.title, example.value, reason: example.key);
+      }
+      final sentence = discoverNoteSchedules(
+        'p',
+        '태오의 첫 축구 시합은 1월 2일 오전 10시이다.',
+        anchor,
+      ).single;
+      final memo = discoverNoteSchedules(
+        'p',
+        '1월 2일 오전 10시 태오의 첫 축구 시합',
+        anchor,
+      ).single;
+      expect(sentence.id, memo.id);
+      expect(
+        discoverNoteSchedules(
+          'p',
+          '태오의 첫 축구 시합은 오전 10시 1월 2일이다.',
+          anchor,
+        ).single.id,
+        memo.id,
+      );
+      final multiple = discoverNoteSchedules(
+        'p',
+        '첫 시합은 1월 2일이고, 다음 시합은 1월 5일이다.',
+        anchor,
+      );
+      expect(multiple.map((entry) => [entry.title, entry.date]), [
+        ['첫 시합', '2027-01-02'],
+        ['다음 시합', '2027-01-05'],
+      ]);
+      expect(sentence.date, '2027-01-02');
+      expect(sentence.minute, 600);
+      final range = discoverNoteSchedules(
+        'p',
+        '동계 훈련은 2월 12일부터 15일까지이다.',
+        anchor,
+      ).single;
+      expect(range.date, '2027-02-12');
+      expect(range.endDate, '2027-02-15');
+      expect(
+        range.id,
+        discoverNoteSchedules('p', '2월 12일 ~ 15일 동계 훈련', anchor).single.id,
+      );
+    },
+  );
+
+  test(
+    'Date-only predicates, past events and non-event descriptions are excluded',
+    () {
+      final anchor = DateTime(2026, 12, 23);
+      for (final text in [
+        '1월 2일이다.',
+        '날짜는 1월 2일이다.',
+        '오늘은 1월 2일이다.',
+        '1월 2일은 토요일이다.',
+        '1월 5일에 축구를 했다.',
+        '1월 5일에 시합이 열렸다.',
+        '1월 2일 약속을 취소했다.',
+        '1월 2일은 기분이 좋다.',
+        '1월 2일을 기억한다.',
+        '1월 2일인 것 같다.',
+        '1월 2일에 시합이 없다.',
+      ]) {
+        expect(discoverNoteSchedules('p', text, anchor), isEmpty, reason: text);
+      }
+    },
+  );
+
   test('Memo date-range symbols inherit the start month and calendar year', () {
     final anchor = DateTime(2026, 12, 22);
     final expected = discoverNoteSchedules(

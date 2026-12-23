@@ -4,6 +4,8 @@
 
 - 사용자가 미색 사각 라벨을 보고 표지가 어색하다고 판단하고 원본 삽화는 그대로 두고 테두리만 다듬어 달라고 요청했다. [원본 삽화·외곽선 비교 시안](../output/cover-original-ink-outline-20261223/원본삽화_테두리_시안.png).
 - 공용 `BookCover`의 짙은 리넨에는 원본 그림의 투명 외곽을 따라 가는 미색 윤곽을 더한다. 원본 이미지 위젯의 색 필터와 이미지 자산은 바꾸지 않는다. 위젯 검사에서 작은 녹색·푸른 표지의 윤곽이 원본 이미지 제공자를 사용하고 원본 색상 값이 없는 상태인지, 밝은 표지와 그림 없는 표지에는 윤곽이 생기지 않는지 확인했다. 정적 분석 오류 없음.
+- 관련 Flutter 검사 120개 통과(6개 건너뜀), 전체 883개 통과(7개 건너뜀). [GitHub Pages 배포](https://github.com/namsoon00/writing-human/actions/runs/51311285830)의 빌드·Chrome 6개 작업·배포 성공.
+- 실제 공개 웹 Chrome 390×844에서 배포 번들 `98e6e3960f4e9cc9`의 동백꽃·날개·운수 좋은 날·초혼을 검색해 사각 라벨 제거, 원본 삽화와 가는 외곽, 작은 표지의 배치를 확인했다. 실행 오류 0건. [동백꽃](../output/cover-original-ink-outline-20261223/after/동백꽃.png) · [날개](../output/cover-original-ink-outline-20261223/after/날개.png) · [운수 좋은 날](../output/cover-original-ink-outline-20261223/after/운수%20좋은%20날.png) · [검사 결과](../output/cover-original-ink-outline-20261223/after/result.json). 모바일 실기기 설치 검수는 수행하지 않았다.
 
 ## 2026-12-23 · 짙은 리넨 표지의 삽화 대비
 

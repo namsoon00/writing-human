@@ -39,6 +39,75 @@ void main() {
   }
 
   testWidgets(
+    'Small illustrated dark linen covers keep artwork legible on paper',
+    (tester) async {
+      const paperBacking = ValueKey('cover-illustration-paper');
+      Widget book(int variant, {bool artwork = true, String title = ''}) =>
+          BookCover(
+            key: ValueKey('cover-$variant-$title-$artwork'),
+            title: title,
+            width: 44,
+            variant: variant,
+            materialPreview: true,
+            illustration: artwork
+                ? Image.asset(
+                    'assets/images/catalog-work-465103.webp',
+                    key: ValueKey('artwork-$variant-$title'),
+                    fit: BoxFit.contain,
+                  )
+                : null,
+          );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Row(
+              children: [
+                book(0),
+                book(1),
+                book(2),
+                book(0, title: '동백꽃'),
+                book(0, artwork: false),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(paperBacking), findsNWidgets(3));
+      for (final variant in [0, 2]) {
+        final cover = find.byKey(ValueKey('cover-$variant--true'));
+        final label = find.descendant(
+          of: cover,
+          matching: find.byKey(paperBacking),
+        );
+        expect(
+          tester.getCenter(label).dy,
+          closeTo(tester.getCenter(cover).dy, 2),
+        );
+        final decoration =
+            tester.widget<DecoratedBox>(label).decoration as BoxDecoration;
+        expect(decoration.color!.computeLuminance(), greaterThan(.65));
+        expect(tester.getSize(label).width, greaterThan(26));
+      }
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('cover-1--true')),
+          matching: find.byKey(paperBacking),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('cover-0--false')),
+          matching: find.byKey(paperBacking),
+        ),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'The first book cover invites creation and the calendar is centered',
     (tester) async {
       tester.view.devicePixelRatio = 1;

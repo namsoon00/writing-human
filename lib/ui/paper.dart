@@ -528,12 +528,28 @@ class BookCover extends StatelessWidget {
       if (!back && illustration != null)
         Positioned.fromRect(
           rect: Rect.fromLTRB(
-            face.left + face.width * .17,
-            face.top + face.height * .51,
-            face.right - face.width * .14,
-            face.bottom - face.height * .10,
+            face.left + face.width * (title.isEmpty ? .12 : .17),
+            face.top + face.height * (title.isEmpty ? .27 : .51),
+            face.right - face.width * (title.isEmpty ? .12 : .14),
+            face.bottom - face.height * (title.isEmpty ? .27 : .10),
           ),
-          child: illustration!,
+          child: light
+              ? illustration!
+              : DecoratedBox(
+                  key: const ValueKey('cover-illustration-paper'),
+                  decoration: BoxDecoration(
+                    color: const Color(0xffeee4d0),
+                    borderRadius: BorderRadius.circular(width * .025),
+                    border: Border.all(
+                      color: const Color(0xffd1bea0),
+                      width: (width * .008).clamp(.4, 1.0),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.all((width * .04).clamp(1.5, 5.0)),
+                    child: illustration!,
+                  ),
+                ),
         )
       else if (!back && details.pressedFlower.enabled)
         Positioned.fromRect(

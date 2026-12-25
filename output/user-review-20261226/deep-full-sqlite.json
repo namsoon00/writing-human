@@ -1,0 +1,1386 @@
+{
+  "before": {
+    "active": "daily-page",
+    "books": [
+      {
+        "id": "daily-book",
+        "detail_overrides": {
+          "ribbon": {
+            "enabled": true,
+            "variant": 1,
+            "tone": 1
+          }
+        },
+        "originals": [
+          {
+            "id": "6b1c7aba-ac45-4ad9-a70b-7ea1ad1699b4",
+            "text": "Snow on the shelf.",
+            "citation": "",
+            "registeredAt": 1798240489133
+          }
+        ]
+      },
+      {
+        "id": "long-book",
+        "detail_overrides": {},
+        "originals": []
+      },
+      {
+        "id": "old-book",
+        "detail_overrides": {},
+        "originals": []
+      },
+      {
+        "id": "other-book",
+        "detail_overrides": {},
+        "originals": []
+      }
+    ],
+    "pages": [
+      {
+        "id": "2e9c4df3-23c7-4c56-8a92-81fe78a2b46d",
+        "record_id": "d8ebddcf-3630-4f85-9e7f-946c719a2726",
+        "selection_base": 0,
+        "selection_extent": 0,
+        "scroll": 0.0,
+        "guided_original_id": "6b1c7aba-ac45-4ad9-a70b-7ea1ad1699b4",
+        "original_citations": [],
+        "passages": [
+          {
+            "id": "link-1798240497999734-967a1fc5-5575-4b7e-8ac3-a8e7bcf744f1",
+            "start": 0,
+            "source": "Snow on the shelf.",
+            "citation": "",
+            "paragraph": 0,
+            "sourceOffset": 0,
+            "attached": true,
+            "original": {
+              "id": "6b1c7aba-ac45-4ad9-a70b-7ea1ad1699b4",
+              "text": "Snow on the shelf.",
+              "citation": ""
+            }
+          }
+        ],
+        "textHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "textLength": 0
+      },
+      {
+        "id": "daily-page",
+        "record_id": "daily-record",
+        "selection_base": 7,
+        "selection_extent": 7,
+        "scroll": 0.0,
+        "guided_original_id": "daily-original",
+        "original_citations": [],
+        "passages": [],
+        "textHash": "e299a0ec021c95d94521d202b2566465e4752f53aeed59f7d03229c1d9e7d672",
+        "textLength": 19
+      },
+      {
+        "id": "long-page",
+        "record_id": "long-record",
+        "selection_base": 0,
+        "selection_extent": 0,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "67aa81db116c5fce93ff9a1b61ab356c4caabb591fbd7cf72e181dbe2c83db1b",
+        "textLength": 1852
+      },
+      {
+        "id": "old-1",
+        "record_id": "old-record",
+        "selection_base": 3,
+        "selection_extent": 3,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "061b0b0224ee1d543bd71730d52e9d049925398566af89b6154d8764e65d54a0",
+        "textLength": 16
+      },
+      {
+        "id": "old-2",
+        "record_id": "old-record",
+        "selection_base": 5,
+        "selection_extent": 5,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "5b823033019e93f736af62190890479e8463f4562a91aa1c6162dc16d19654eb",
+        "textLength": 19
+      },
+      {
+        "id": "old-3",
+        "record_id": "old-record",
+        "selection_base": 4,
+        "selection_extent": 4,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "27109e76ced73b71763e1a81f7bb57160ae7786774331e2a9e78b14dba0682f8",
+        "textLength": 14
+      },
+      {
+        "id": "other-1",
+        "record_id": "other-record",
+        "selection_base": 2,
+        "selection_extent": 2,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "92b4bf06b128f73dccb21aa4a0082064544d20ccc68aa3a1fd6b441f632a92ba",
+        "textLength": 16
+      }
+    ],
+    "records": [
+      {
+        "id": "d8ebddcf-3630-4f85-9e7f-946c719a2726",
+        "originals": []
+      },
+      {
+        "id": "daily-record",
+        "originals": [
+          {
+            "id": "daily-original",
+            "text": "아침에 책을 펼쳤습니다.\n\n기억하고 싶은 말을 옮깁니다.",
+            "citation": "아침에 읽은 글"
+          }
+        ]
+      },
+      {
+        "id": "long-record",
+        "originals": [
+          {
+            "id": "long-original",
+            "text": "1번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 1번째 대목을 기억합니다.\n\n2번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 2번째 대목을 기억합니다.\n\n3번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 3번째 대목을 기억합니다.\n\n4번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 4번째 대목을 기억합니다.\n\n5번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 5번째 대목을 기억합니다.\n\n6번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 6번째 대목을 기억합니다.\n\n7번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 7번째 대목을 기억합니다.\n\n8번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 8번째 대목을 기억합니다.\n\n9번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 9번째 대목을 기억합니다.\n\n10번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 10번째 대목을 기억합니다.\n\n11번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 11번째 대목을 기억합니다.\n\n12번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 12번째 대목을 기억합니다.\n\n13번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 13번째 대목을 기억합니다.\n\n14번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 14번째 대목을 기억합니다.\n\n15번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 15번째 대목을 기억합니다.\n\n16번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 16번째 대목을 기억합니다.\n\n17번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 17번째 대목을 기억합니다.\n\n18번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 18번째 대목을 기억합니다.\n\n19번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 19번째 대목을 기억합니다.\n\n20번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 20번째 대목을 기억합니다.\n\n21번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 21번째 대목을 기억합니다.\n\n22번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 22번째 대목을 기억합니다.\n\n23번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 23번째 대목을 기억합니다.\n\n24번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 24번째 대목을 기억합니다.\n\n25번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 25번째 대목을 기억합니다.\n\n26번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 26번째 대목을 기억합니다.",
+            "citation": "합성 산문 · 긴 원문"
+          }
+        ]
+      },
+      {
+        "id": "old-record",
+        "originals": []
+      },
+      {
+        "id": "other-record",
+        "originals": []
+      }
+    ]
+  },
+  "DAILY_LONG_BASE": {
+    "active": "long-page",
+    "books": [
+      {
+        "id": "daily-book",
+        "detail_overrides": {
+          "ribbon": {
+            "enabled": true,
+            "variant": 1,
+            "tone": 1
+          }
+        },
+        "originals": [
+          {
+            "id": "6b1c7aba-ac45-4ad9-a70b-7ea1ad1699b4",
+            "text": "Snow on the shelf.",
+            "citation": "",
+            "registeredAt": 1798240489133
+          }
+        ]
+      },
+      {
+        "id": "long-book",
+        "detail_overrides": {},
+        "originals": []
+      },
+      {
+        "id": "old-book",
+        "detail_overrides": {},
+        "originals": []
+      },
+      {
+        "id": "other-book",
+        "detail_overrides": {},
+        "originals": []
+      }
+    ],
+    "pages": [
+      {
+        "id": "2e9c4df3-23c7-4c56-8a92-81fe78a2b46d",
+        "record_id": "d8ebddcf-3630-4f85-9e7f-946c719a2726",
+        "selection_base": 0,
+        "selection_extent": 0,
+        "scroll": 0.0,
+        "guided_original_id": "6b1c7aba-ac45-4ad9-a70b-7ea1ad1699b4",
+        "original_citations": [],
+        "passages": [
+          {
+            "id": "link-1798240497999734-967a1fc5-5575-4b7e-8ac3-a8e7bcf744f1",
+            "start": 0,
+            "source": "Snow on the shelf.",
+            "citation": "",
+            "paragraph": 0,
+            "sourceOffset": 0,
+            "attached": true,
+            "original": {
+              "id": "6b1c7aba-ac45-4ad9-a70b-7ea1ad1699b4",
+              "text": "Snow on the shelf.",
+              "citation": ""
+            }
+          }
+        ],
+        "textHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "textLength": 0
+      },
+      {
+        "id": "daily-page",
+        "record_id": "daily-record",
+        "selection_base": 7,
+        "selection_extent": 7,
+        "scroll": 0.0,
+        "guided_original_id": "daily-original",
+        "original_citations": [],
+        "passages": [],
+        "textHash": "e299a0ec021c95d94521d202b2566465e4752f53aeed59f7d03229c1d9e7d672",
+        "textLength": 19
+      },
+      {
+        "id": "long-page",
+        "record_id": "long-record",
+        "selection_base": 0,
+        "selection_extent": 0,
+        "scroll": 295.83333333333354,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "67aa81db116c5fce93ff9a1b61ab356c4caabb591fbd7cf72e181dbe2c83db1b",
+        "textLength": 1852
+      },
+      {
+        "id": "old-1",
+        "record_id": "old-record",
+        "selection_base": 3,
+        "selection_extent": 3,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "061b0b0224ee1d543bd71730d52e9d049925398566af89b6154d8764e65d54a0",
+        "textLength": 16
+      },
+      {
+        "id": "old-2",
+        "record_id": "old-record",
+        "selection_base": 5,
+        "selection_extent": 5,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "5b823033019e93f736af62190890479e8463f4562a91aa1c6162dc16d19654eb",
+        "textLength": 19
+      },
+      {
+        "id": "old-3",
+        "record_id": "old-record",
+        "selection_base": 4,
+        "selection_extent": 4,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "27109e76ced73b71763e1a81f7bb57160ae7786774331e2a9e78b14dba0682f8",
+        "textLength": 14
+      },
+      {
+        "id": "other-1",
+        "record_id": "other-record",
+        "selection_base": 2,
+        "selection_extent": 2,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "92b4bf06b128f73dccb21aa4a0082064544d20ccc68aa3a1fd6b441f632a92ba",
+        "textLength": 16
+      }
+    ],
+    "records": [
+      {
+        "id": "d8ebddcf-3630-4f85-9e7f-946c719a2726",
+        "originals": []
+      },
+      {
+        "id": "daily-record",
+        "originals": [
+          {
+            "id": "daily-original",
+            "text": "아침에 책을 펼쳤습니다.\n\n기억하고 싶은 말을 옮깁니다.",
+            "citation": "아침에 읽은 글"
+          }
+        ]
+      },
+      {
+        "id": "long-record",
+        "originals": [
+          {
+            "id": "long-original",
+            "text": "1번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 1번째 대목을 기억합니다.\n\n2번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 2번째 대목을 기억합니다.\n\n3번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 3번째 대목을 기억합니다.\n\n4번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 4번째 대목을 기억합니다.\n\n5번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 5번째 대목을 기억합니다.\n\n6번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 6번째 대목을 기억합니다.\n\n7번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 7번째 대목을 기억합니다.\n\n8번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 8번째 대목을 기억합니다.\n\n9번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 9번째 대목을 기억합니다.\n\n10번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 10번째 대목을 기억합니다.\n\n11번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 11번째 대목을 기억합니다.\n\n12번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 12번째 대목을 기억합니다.\n\n13번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 13번째 대목을 기억합니다.\n\n14번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 14번째 대목을 기억합니다.\n\n15번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 15번째 대목을 기억합니다.\n\n16번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 16번째 대목을 기억합니다.\n\n17번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 17번째 대목을 기억합니다.\n\n18번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 18번째 대목을 기억합니다.\n\n19번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 19번째 대목을 기억합니다.\n\n20번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 20번째 대목을 기억합니다.\n\n21번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 21번째 대목을 기억합니다.\n\n22번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 22번째 대목을 기억합니다.\n\n23번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 23번째 대목을 기억합니다.\n\n24번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 24번째 대목을 기억합니다.\n\n25번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 25번째 대목을 기억합니다.\n\n26번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 26번째 대목을 기억합니다.",
+            "citation": "합성 산문 · 긴 원문"
+          }
+        ]
+      },
+      {
+        "id": "old-record",
+        "originals": []
+      },
+      {
+        "id": "other-record",
+        "originals": []
+      }
+    ]
+  },
+  "DAILY_LONG_FIRST": {
+    "active": "long-page",
+    "books": [
+      {
+        "id": "daily-book",
+        "detail_overrides": {
+          "ribbon": {
+            "enabled": true,
+            "variant": 1,
+            "tone": 1
+          }
+        },
+        "originals": [
+          {
+            "id": "6b1c7aba-ac45-4ad9-a70b-7ea1ad1699b4",
+            "text": "Snow on the shelf.",
+            "citation": "",
+            "registeredAt": 1798240489133
+          }
+        ]
+      },
+      {
+        "id": "long-book",
+        "detail_overrides": {},
+        "originals": []
+      },
+      {
+        "id": "old-book",
+        "detail_overrides": {},
+        "originals": []
+      },
+      {
+        "id": "other-book",
+        "detail_overrides": {},
+        "originals": []
+      }
+    ],
+    "pages": [
+      {
+        "id": "2e9c4df3-23c7-4c56-8a92-81fe78a2b46d",
+        "record_id": "d8ebddcf-3630-4f85-9e7f-946c719a2726",
+        "selection_base": 0,
+        "selection_extent": 0,
+        "scroll": 0.0,
+        "guided_original_id": "6b1c7aba-ac45-4ad9-a70b-7ea1ad1699b4",
+        "original_citations": [],
+        "passages": [
+          {
+            "id": "link-1798240497999734-967a1fc5-5575-4b7e-8ac3-a8e7bcf744f1",
+            "start": 0,
+            "source": "Snow on the shelf.",
+            "citation": "",
+            "paragraph": 0,
+            "sourceOffset": 0,
+            "attached": true,
+            "original": {
+              "id": "6b1c7aba-ac45-4ad9-a70b-7ea1ad1699b4",
+              "text": "Snow on the shelf.",
+              "citation": ""
+            }
+          }
+        ],
+        "textHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "textLength": 0
+      },
+      {
+        "id": "daily-page",
+        "record_id": "daily-record",
+        "selection_base": 7,
+        "selection_extent": 7,
+        "scroll": 0.0,
+        "guided_original_id": "daily-original",
+        "original_citations": [],
+        "passages": [],
+        "textHash": "e299a0ec021c95d94521d202b2566465e4752f53aeed59f7d03229c1d9e7d672",
+        "textLength": 19
+      },
+      {
+        "id": "long-page",
+        "record_id": "long-record",
+        "selection_base": 141,
+        "selection_extent": 141,
+        "scroll": 295.83333333333354,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "0af6b412f8560953adffefd9237ac72dbb39ed39d5d075b68a37aa961d20b7fd",
+        "textLength": 1854
+      },
+      {
+        "id": "old-1",
+        "record_id": "old-record",
+        "selection_base": 3,
+        "selection_extent": 3,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "061b0b0224ee1d543bd71730d52e9d049925398566af89b6154d8764e65d54a0",
+        "textLength": 16
+      },
+      {
+        "id": "old-2",
+        "record_id": "old-record",
+        "selection_base": 5,
+        "selection_extent": 5,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "5b823033019e93f736af62190890479e8463f4562a91aa1c6162dc16d19654eb",
+        "textLength": 19
+      },
+      {
+        "id": "old-3",
+        "record_id": "old-record",
+        "selection_base": 4,
+        "selection_extent": 4,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "27109e76ced73b71763e1a81f7bb57160ae7786774331e2a9e78b14dba0682f8",
+        "textLength": 14
+      },
+      {
+        "id": "other-1",
+        "record_id": "other-record",
+        "selection_base": 2,
+        "selection_extent": 2,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "92b4bf06b128f73dccb21aa4a0082064544d20ccc68aa3a1fd6b441f632a92ba",
+        "textLength": 16
+      }
+    ],
+    "records": [
+      {
+        "id": "d8ebddcf-3630-4f85-9e7f-946c719a2726",
+        "originals": []
+      },
+      {
+        "id": "daily-record",
+        "originals": [
+          {
+            "id": "daily-original",
+            "text": "아침에 책을 펼쳤습니다.\n\n기억하고 싶은 말을 옮깁니다.",
+            "citation": "아침에 읽은 글"
+          }
+        ]
+      },
+      {
+        "id": "long-record",
+        "originals": [
+          {
+            "id": "long-original",
+            "text": "1번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 1번째 대목을 기억합니다.\n\n2번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 2번째 대목을 기억합니다.\n\n3번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 3번째 대목을 기억합니다.\n\n4번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 4번째 대목을 기억합니다.\n\n5번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 5번째 대목을 기억합니다.\n\n6번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 6번째 대목을 기억합니다.\n\n7번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 7번째 대목을 기억합니다.\n\n8번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 8번째 대목을 기억합니다.\n\n9번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 9번째 대목을 기억합니다.\n\n10번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 10번째 대목을 기억합니다.\n\n11번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 11번째 대목을 기억합니다.\n\n12번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 12번째 대목을 기억합니다.\n\n13번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 13번째 대목을 기억합니다.\n\n14번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 14번째 대목을 기억합니다.\n\n15번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 15번째 대목을 기억합니다.\n\n16번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 16번째 대목을 기억합니다.\n\n17번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 17번째 대목을 기억합니다.\n\n18번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 18번째 대목을 기억합니다.\n\n19번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 19번째 대목을 기억합니다.\n\n20번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 20번째 대목을 기억합니다.\n\n21번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 21번째 대목을 기억합니다.\n\n22번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 22번째 대목을 기억합니다.\n\n23번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 23번째 대목을 기억합니다.\n\n24번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 24번째 대목을 기억합니다.\n\n25번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 25번째 대목을 기억합니다.\n\n26번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 26번째 대목을 기억합니다.",
+            "citation": "합성 산문 · 긴 원문"
+          }
+        ]
+      },
+      {
+        "id": "old-record",
+        "originals": []
+      },
+      {
+        "id": "other-record",
+        "originals": []
+      }
+    ]
+  },
+  "DAILY_LONG_SAVED": {
+    "active": "long-page",
+    "books": [
+      {
+        "id": "daily-book",
+        "detail_overrides": {
+          "ribbon": {
+            "enabled": true,
+            "variant": 1,
+            "tone": 1
+          }
+        },
+        "originals": [
+          {
+            "id": "6b1c7aba-ac45-4ad9-a70b-7ea1ad1699b4",
+            "text": "Snow on the shelf.",
+            "citation": "",
+            "registeredAt": 1798240489133
+          }
+        ]
+      },
+      {
+        "id": "long-book",
+        "detail_overrides": {},
+        "originals": []
+      },
+      {
+        "id": "old-book",
+        "detail_overrides": {},
+        "originals": []
+      },
+      {
+        "id": "other-book",
+        "detail_overrides": {},
+        "originals": []
+      }
+    ],
+    "pages": [
+      {
+        "id": "2e9c4df3-23c7-4c56-8a92-81fe78a2b46d",
+        "record_id": "d8ebddcf-3630-4f85-9e7f-946c719a2726",
+        "selection_base": 0,
+        "selection_extent": 0,
+        "scroll": 0.0,
+        "guided_original_id": "6b1c7aba-ac45-4ad9-a70b-7ea1ad1699b4",
+        "original_citations": [],
+        "passages": [
+          {
+            "id": "link-1798240497999734-967a1fc5-5575-4b7e-8ac3-a8e7bcf744f1",
+            "start": 0,
+            "source": "Snow on the shelf.",
+            "citation": "",
+            "paragraph": 0,
+            "sourceOffset": 0,
+            "attached": true,
+            "original": {
+              "id": "6b1c7aba-ac45-4ad9-a70b-7ea1ad1699b4",
+              "text": "Snow on the shelf.",
+              "citation": ""
+            }
+          }
+        ],
+        "textHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "textLength": 0
+      },
+      {
+        "id": "daily-page",
+        "record_id": "daily-record",
+        "selection_base": 7,
+        "selection_extent": 7,
+        "scroll": 0.0,
+        "guided_original_id": "daily-original",
+        "original_citations": [],
+        "passages": [],
+        "textHash": "e299a0ec021c95d94521d202b2566465e4752f53aeed59f7d03229c1d9e7d672",
+        "textLength": 19
+      },
+      {
+        "id": "long-page",
+        "record_id": "long-record",
+        "selection_base": 141,
+        "selection_extent": 141,
+        "scroll": 295.83333333333354,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "0af6b412f8560953adffefd9237ac72dbb39ed39d5d075b68a37aa961d20b7fd",
+        "textLength": 1854
+      },
+      {
+        "id": "old-1",
+        "record_id": "old-record",
+        "selection_base": 3,
+        "selection_extent": 3,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "061b0b0224ee1d543bd71730d52e9d049925398566af89b6154d8764e65d54a0",
+        "textLength": 16
+      },
+      {
+        "id": "old-2",
+        "record_id": "old-record",
+        "selection_base": 5,
+        "selection_extent": 5,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "5b823033019e93f736af62190890479e8463f4562a91aa1c6162dc16d19654eb",
+        "textLength": 19
+      },
+      {
+        "id": "old-3",
+        "record_id": "old-record",
+        "selection_base": 4,
+        "selection_extent": 4,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "27109e76ced73b71763e1a81f7bb57160ae7786774331e2a9e78b14dba0682f8",
+        "textLength": 14
+      },
+      {
+        "id": "other-1",
+        "record_id": "other-record",
+        "selection_base": 2,
+        "selection_extent": 2,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "92b4bf06b128f73dccb21aa4a0082064544d20ccc68aa3a1fd6b441f632a92ba",
+        "textLength": 16
+      }
+    ],
+    "records": [
+      {
+        "id": "d8ebddcf-3630-4f85-9e7f-946c719a2726",
+        "originals": []
+      },
+      {
+        "id": "daily-record",
+        "originals": [
+          {
+            "id": "daily-original",
+            "text": "아침에 책을 펼쳤습니다.\n\n기억하고 싶은 말을 옮깁니다.",
+            "citation": "아침에 읽은 글"
+          }
+        ]
+      },
+      {
+        "id": "long-record",
+        "originals": [
+          {
+            "id": "long-original",
+            "text": "1번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 1번째 대목을 기억합니다.\n\n2번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 2번째 대목을 기억합니다.\n\n3번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 3번째 대목을 기억합니다.\n\n4번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 4번째 대목을 기억합니다.\n\n5번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 5번째 대목을 기억합니다.\n\n6번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 6번째 대목을 기억합니다.\n\n7번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 7번째 대목을 기억합니다.\n\n8번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 8번째 대목을 기억합니다.\n\n9번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 9번째 대목을 기억합니다.\n\n10번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 10번째 대목을 기억합니다.\n\n11번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 11번째 대목을 기억합니다.\n\n12번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 12번째 대목을 기억합니다.\n\n13번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 13번째 대목을 기억합니다.\n\n14번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 14번째 대목을 기억합니다.\n\n15번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 15번째 대목을 기억합니다.\n\n16번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 16번째 대목을 기억합니다.\n\n17번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 17번째 대목을 기억합니다.\n\n18번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 18번째 대목을 기억합니다.\n\n19번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 19번째 대목을 기억합니다.\n\n20번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 20번째 대목을 기억합니다.\n\n21번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 21번째 대목을 기억합니다.\n\n22번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 22번째 대목을 기억합니다.\n\n23번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 23번째 대목을 기억합니다.\n\n24번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 24번째 대목을 기억합니다.\n\n25번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 25번째 대목을 기억합니다.\n\n26번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 26번째 대목을 기억합니다.",
+            "citation": "합성 산문 · 긴 원문"
+          }
+        ]
+      },
+      {
+        "id": "old-record",
+        "originals": []
+      },
+      {
+        "id": "other-record",
+        "originals": []
+      }
+    ]
+  },
+  "DAILY_LONG_RESTORED": {
+    "active": "long-page",
+    "books": [
+      {
+        "id": "daily-book",
+        "detail_overrides": {
+          "ribbon": {
+            "enabled": true,
+            "variant": 1,
+            "tone": 1
+          }
+        },
+        "originals": [
+          {
+            "id": "6b1c7aba-ac45-4ad9-a70b-7ea1ad1699b4",
+            "text": "Snow on the shelf.",
+            "citation": "",
+            "registeredAt": 1798240489133
+          }
+        ]
+      },
+      {
+        "id": "long-book",
+        "detail_overrides": {},
+        "originals": []
+      },
+      {
+        "id": "old-book",
+        "detail_overrides": {},
+        "originals": []
+      },
+      {
+        "id": "other-book",
+        "detail_overrides": {},
+        "originals": []
+      }
+    ],
+    "pages": [
+      {
+        "id": "2e9c4df3-23c7-4c56-8a92-81fe78a2b46d",
+        "record_id": "d8ebddcf-3630-4f85-9e7f-946c719a2726",
+        "selection_base": 0,
+        "selection_extent": 0,
+        "scroll": 0.0,
+        "guided_original_id": "6b1c7aba-ac45-4ad9-a70b-7ea1ad1699b4",
+        "original_citations": [],
+        "passages": [
+          {
+            "id": "link-1798240497999734-967a1fc5-5575-4b7e-8ac3-a8e7bcf744f1",
+            "start": 0,
+            "source": "Snow on the shelf.",
+            "citation": "",
+            "paragraph": 0,
+            "sourceOffset": 0,
+            "attached": true,
+            "original": {
+              "id": "6b1c7aba-ac45-4ad9-a70b-7ea1ad1699b4",
+              "text": "Snow on the shelf.",
+              "citation": ""
+            }
+          }
+        ],
+        "textHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "textLength": 0
+      },
+      {
+        "id": "daily-page",
+        "record_id": "daily-record",
+        "selection_base": 7,
+        "selection_extent": 7,
+        "scroll": 0.0,
+        "guided_original_id": "daily-original",
+        "original_citations": [],
+        "passages": [],
+        "textHash": "e299a0ec021c95d94521d202b2566465e4752f53aeed59f7d03229c1d9e7d672",
+        "textLength": 19
+      },
+      {
+        "id": "long-page",
+        "record_id": "long-record",
+        "selection_base": 141,
+        "selection_extent": 141,
+        "scroll": 295.83333333333354,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "0af6b412f8560953adffefd9237ac72dbb39ed39d5d075b68a37aa961d20b7fd",
+        "textLength": 1854
+      },
+      {
+        "id": "old-1",
+        "record_id": "old-record",
+        "selection_base": 3,
+        "selection_extent": 3,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "061b0b0224ee1d543bd71730d52e9d049925398566af89b6154d8764e65d54a0",
+        "textLength": 16
+      },
+      {
+        "id": "old-2",
+        "record_id": "old-record",
+        "selection_base": 5,
+        "selection_extent": 5,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "5b823033019e93f736af62190890479e8463f4562a91aa1c6162dc16d19654eb",
+        "textLength": 19
+      },
+      {
+        "id": "old-3",
+        "record_id": "old-record",
+        "selection_base": 4,
+        "selection_extent": 4,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "27109e76ced73b71763e1a81f7bb57160ae7786774331e2a9e78b14dba0682f8",
+        "textLength": 14
+      },
+      {
+        "id": "other-1",
+        "record_id": "other-record",
+        "selection_base": 2,
+        "selection_extent": 2,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "92b4bf06b128f73dccb21aa4a0082064544d20ccc68aa3a1fd6b441f632a92ba",
+        "textLength": 16
+      }
+    ],
+    "records": [
+      {
+        "id": "d8ebddcf-3630-4f85-9e7f-946c719a2726",
+        "originals": []
+      },
+      {
+        "id": "daily-record",
+        "originals": [
+          {
+            "id": "daily-original",
+            "text": "아침에 책을 펼쳤습니다.\n\n기억하고 싶은 말을 옮깁니다.",
+            "citation": "아침에 읽은 글"
+          }
+        ]
+      },
+      {
+        "id": "long-record",
+        "originals": [
+          {
+            "id": "long-original",
+            "text": "1번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 1번째 대목을 기억합니다.\n\n2번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 2번째 대목을 기억합니다.\n\n3번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 3번째 대목을 기억합니다.\n\n4번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 4번째 대목을 기억합니다.\n\n5번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 5번째 대목을 기억합니다.\n\n6번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 6번째 대목을 기억합니다.\n\n7번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 7번째 대목을 기억합니다.\n\n8번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 8번째 대목을 기억합니다.\n\n9번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 9번째 대목을 기억합니다.\n\n10번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 10번째 대목을 기억합니다.\n\n11번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 11번째 대목을 기억합니다.\n\n12번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 12번째 대목을 기억합니다.\n\n13번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 13번째 대목을 기억합니다.\n\n14번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 14번째 대목을 기억합니다.\n\n15번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 15번째 대목을 기억합니다.\n\n16번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 16번째 대목을 기억합니다.\n\n17번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 17번째 대목을 기억합니다.\n\n18번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 18번째 대목을 기억합니다.\n\n19번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 19번째 대목을 기억합니다.\n\n20번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 20번째 대목을 기억합니다.\n\n21번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 21번째 대목을 기억합니다.\n\n22번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 22번째 대목을 기억합니다.\n\n23번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 23번째 대목을 기억합니다.\n\n24번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 24번째 대목을 기억합니다.\n\n25번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 25번째 대목을 기억합니다.\n\n26번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 26번째 대목을 기억합니다.",
+            "citation": "합성 산문 · 긴 원문"
+          }
+        ]
+      },
+      {
+        "id": "old-record",
+        "originals": []
+      },
+      {
+        "id": "other-record",
+        "originals": []
+      }
+    ]
+  },
+  "DAILY_LONG_INTERRUPTED": {
+    "active": "long-page",
+    "books": [
+      {
+        "id": "daily-book",
+        "detail_overrides": {
+          "ribbon": {
+            "enabled": true,
+            "variant": 1,
+            "tone": 1
+          }
+        },
+        "originals": [
+          {
+            "id": "6b1c7aba-ac45-4ad9-a70b-7ea1ad1699b4",
+            "text": "Snow on the shelf.",
+            "citation": "",
+            "registeredAt": 1798240489133
+          }
+        ]
+      },
+      {
+        "id": "long-book",
+        "detail_overrides": {},
+        "originals": []
+      },
+      {
+        "id": "old-book",
+        "detail_overrides": {},
+        "originals": []
+      },
+      {
+        "id": "other-book",
+        "detail_overrides": {},
+        "originals": []
+      }
+    ],
+    "pages": [
+      {
+        "id": "2e9c4df3-23c7-4c56-8a92-81fe78a2b46d",
+        "record_id": "d8ebddcf-3630-4f85-9e7f-946c719a2726",
+        "selection_base": 0,
+        "selection_extent": 0,
+        "scroll": 0.0,
+        "guided_original_id": "6b1c7aba-ac45-4ad9-a70b-7ea1ad1699b4",
+        "original_citations": [],
+        "passages": [
+          {
+            "id": "link-1798240497999734-967a1fc5-5575-4b7e-8ac3-a8e7bcf744f1",
+            "start": 0,
+            "source": "Snow on the shelf.",
+            "citation": "",
+            "paragraph": 0,
+            "sourceOffset": 0,
+            "attached": true,
+            "original": {
+              "id": "6b1c7aba-ac45-4ad9-a70b-7ea1ad1699b4",
+              "text": "Snow on the shelf.",
+              "citation": ""
+            }
+          }
+        ],
+        "textHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "textLength": 0
+      },
+      {
+        "id": "daily-page",
+        "record_id": "daily-record",
+        "selection_base": 7,
+        "selection_extent": 7,
+        "scroll": 0.0,
+        "guided_original_id": "daily-original",
+        "original_citations": [],
+        "passages": [],
+        "textHash": "e299a0ec021c95d94521d202b2566465e4752f53aeed59f7d03229c1d9e7d672",
+        "textLength": 19
+      },
+      {
+        "id": "long-page",
+        "record_id": "long-record",
+        "selection_base": 221,
+        "selection_extent": 221,
+        "scroll": 574.0000000000005,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "0f5334f1efe7474c6e24804d146ae741d73cad0ebf1fd32d8e997b6bb1d7c9dc",
+        "textLength": 1856
+      },
+      {
+        "id": "old-1",
+        "record_id": "old-record",
+        "selection_base": 3,
+        "selection_extent": 3,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "061b0b0224ee1d543bd71730d52e9d049925398566af89b6154d8764e65d54a0",
+        "textLength": 16
+      },
+      {
+        "id": "old-2",
+        "record_id": "old-record",
+        "selection_base": 5,
+        "selection_extent": 5,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "5b823033019e93f736af62190890479e8463f4562a91aa1c6162dc16d19654eb",
+        "textLength": 19
+      },
+      {
+        "id": "old-3",
+        "record_id": "old-record",
+        "selection_base": 4,
+        "selection_extent": 4,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "27109e76ced73b71763e1a81f7bb57160ae7786774331e2a9e78b14dba0682f8",
+        "textLength": 14
+      },
+      {
+        "id": "other-1",
+        "record_id": "other-record",
+        "selection_base": 2,
+        "selection_extent": 2,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "92b4bf06b128f73dccb21aa4a0082064544d20ccc68aa3a1fd6b441f632a92ba",
+        "textLength": 16
+      }
+    ],
+    "records": [
+      {
+        "id": "d8ebddcf-3630-4f85-9e7f-946c719a2726",
+        "originals": []
+      },
+      {
+        "id": "daily-record",
+        "originals": [
+          {
+            "id": "daily-original",
+            "text": "아침에 책을 펼쳤습니다.\n\n기억하고 싶은 말을 옮깁니다.",
+            "citation": "아침에 읽은 글"
+          }
+        ]
+      },
+      {
+        "id": "long-record",
+        "originals": [
+          {
+            "id": "long-original",
+            "text": "1번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 1번째 대목을 기억합니다.\n\n2번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 2번째 대목을 기억합니다.\n\n3번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 3번째 대목을 기억합니다.\n\n4번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 4번째 대목을 기억합니다.\n\n5번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 5번째 대목을 기억합니다.\n\n6번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 6번째 대목을 기억합니다.\n\n7번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 7번째 대목을 기억합니다.\n\n8번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 8번째 대목을 기억합니다.\n\n9번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 9번째 대목을 기억합니다.\n\n10번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 10번째 대목을 기억합니다.\n\n11번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 11번째 대목을 기억합니다.\n\n12번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 12번째 대목을 기억합니다.\n\n13번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 13번째 대목을 기억합니다.\n\n14번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 14번째 대목을 기억합니다.\n\n15번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 15번째 대목을 기억합니다.\n\n16번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 16번째 대목을 기억합니다.\n\n17번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 17번째 대목을 기억합니다.\n\n18번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 18번째 대목을 기억합니다.\n\n19번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 19번째 대목을 기억합니다.\n\n20번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 20번째 대목을 기억합니다.\n\n21번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 21번째 대목을 기억합니다.\n\n22번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 22번째 대목을 기억합니다.\n\n23번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 23번째 대목을 기억합니다.\n\n24번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 24번째 대목을 기억합니다.\n\n25번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 25번째 대목을 기억합니다.\n\n26번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 26번째 대목을 기억합니다.",
+            "citation": "합성 산문 · 긴 원문"
+          }
+        ]
+      },
+      {
+        "id": "old-record",
+        "originals": []
+      },
+      {
+        "id": "other-record",
+        "originals": []
+      }
+    ]
+  },
+  "DAILY_LONG_RECOVERED": {
+    "active": "long-page",
+    "books": [
+      {
+        "id": "daily-book",
+        "detail_overrides": {
+          "ribbon": {
+            "enabled": true,
+            "variant": 1,
+            "tone": 1
+          }
+        },
+        "originals": [
+          {
+            "id": "6b1c7aba-ac45-4ad9-a70b-7ea1ad1699b4",
+            "text": "Snow on the shelf.",
+            "citation": "",
+            "registeredAt": 1798240489133
+          }
+        ]
+      },
+      {
+        "id": "long-book",
+        "detail_overrides": {},
+        "originals": []
+      },
+      {
+        "id": "old-book",
+        "detail_overrides": {},
+        "originals": []
+      },
+      {
+        "id": "other-book",
+        "detail_overrides": {},
+        "originals": []
+      }
+    ],
+    "pages": [
+      {
+        "id": "2e9c4df3-23c7-4c56-8a92-81fe78a2b46d",
+        "record_id": "d8ebddcf-3630-4f85-9e7f-946c719a2726",
+        "selection_base": 0,
+        "selection_extent": 0,
+        "scroll": 0.0,
+        "guided_original_id": "6b1c7aba-ac45-4ad9-a70b-7ea1ad1699b4",
+        "original_citations": [],
+        "passages": [
+          {
+            "id": "link-1798240497999734-967a1fc5-5575-4b7e-8ac3-a8e7bcf744f1",
+            "start": 0,
+            "source": "Snow on the shelf.",
+            "citation": "",
+            "paragraph": 0,
+            "sourceOffset": 0,
+            "attached": true,
+            "original": {
+              "id": "6b1c7aba-ac45-4ad9-a70b-7ea1ad1699b4",
+              "text": "Snow on the shelf.",
+              "citation": ""
+            }
+          }
+        ],
+        "textHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "textLength": 0
+      },
+      {
+        "id": "daily-page",
+        "record_id": "daily-record",
+        "selection_base": 7,
+        "selection_extent": 7,
+        "scroll": 0.0,
+        "guided_original_id": "daily-original",
+        "original_citations": [],
+        "passages": [],
+        "textHash": "e299a0ec021c95d94521d202b2566465e4752f53aeed59f7d03229c1d9e7d672",
+        "textLength": 19
+      },
+      {
+        "id": "long-page",
+        "record_id": "long-record",
+        "selection_base": 221,
+        "selection_extent": 221,
+        "scroll": 574.0000000000005,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "0f5334f1efe7474c6e24804d146ae741d73cad0ebf1fd32d8e997b6bb1d7c9dc",
+        "textLength": 1856
+      },
+      {
+        "id": "old-1",
+        "record_id": "old-record",
+        "selection_base": 3,
+        "selection_extent": 3,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "061b0b0224ee1d543bd71730d52e9d049925398566af89b6154d8764e65d54a0",
+        "textLength": 16
+      },
+      {
+        "id": "old-2",
+        "record_id": "old-record",
+        "selection_base": 5,
+        "selection_extent": 5,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "5b823033019e93f736af62190890479e8463f4562a91aa1c6162dc16d19654eb",
+        "textLength": 19
+      },
+      {
+        "id": "old-3",
+        "record_id": "old-record",
+        "selection_base": 4,
+        "selection_extent": 4,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "27109e76ced73b71763e1a81f7bb57160ae7786774331e2a9e78b14dba0682f8",
+        "textLength": 14
+      },
+      {
+        "id": "other-1",
+        "record_id": "other-record",
+        "selection_base": 2,
+        "selection_extent": 2,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "92b4bf06b128f73dccb21aa4a0082064544d20ccc68aa3a1fd6b441f632a92ba",
+        "textLength": 16
+      }
+    ],
+    "records": [
+      {
+        "id": "d8ebddcf-3630-4f85-9e7f-946c719a2726",
+        "originals": []
+      },
+      {
+        "id": "daily-record",
+        "originals": [
+          {
+            "id": "daily-original",
+            "text": "아침에 책을 펼쳤습니다.\n\n기억하고 싶은 말을 옮깁니다.",
+            "citation": "아침에 읽은 글"
+          }
+        ]
+      },
+      {
+        "id": "long-record",
+        "originals": [
+          {
+            "id": "long-original",
+            "text": "1번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 1번째 대목을 기억합니다.\n\n2번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 2번째 대목을 기억합니다.\n\n3번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 3번째 대목을 기억합니다.\n\n4번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 4번째 대목을 기억합니다.\n\n5번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 5번째 대목을 기억합니다.\n\n6번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 6번째 대목을 기억합니다.\n\n7번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 7번째 대목을 기억합니다.\n\n8번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 8번째 대목을 기억합니다.\n\n9번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 9번째 대목을 기억합니다.\n\n10번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 10번째 대목을 기억합니다.\n\n11번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 11번째 대목을 기억합니다.\n\n12번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 12번째 대목을 기억합니다.\n\n13번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 13번째 대목을 기억합니다.\n\n14번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 14번째 대목을 기억합니다.\n\n15번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 15번째 대목을 기억합니다.\n\n16번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 16번째 대목을 기억합니다.\n\n17번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 17번째 대목을 기억합니다.\n\n18번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 18번째 대목을 기억합니다.\n\n19번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 19번째 대목을 기억합니다.\n\n20번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 20번째 대목을 기억합니다.\n\n21번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 21번째 대목을 기억합니다.\n\n22번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 22번째 대목을 기억합니다.\n\n23번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 23번째 대목을 기억합니다.\n\n24번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 24번째 대목을 기억합니다.\n\n25번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 25번째 대목을 기억합니다.\n\n26번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 26번째 대목을 기억합니다.",
+            "citation": "합성 산문 · 긴 원문"
+          }
+        ]
+      },
+      {
+        "id": "old-record",
+        "originals": []
+      },
+      {
+        "id": "other-record",
+        "originals": []
+      }
+    ]
+  },
+  "after": {
+    "active": "long-page",
+    "books": [
+      {
+        "id": "daily-book",
+        "detail_overrides": {
+          "ribbon": {
+            "enabled": true,
+            "variant": 1,
+            "tone": 1
+          }
+        },
+        "originals": [
+          {
+            "id": "6b1c7aba-ac45-4ad9-a70b-7ea1ad1699b4",
+            "text": "Snow on the shelf.",
+            "citation": "",
+            "registeredAt": 1798240489133
+          }
+        ]
+      },
+      {
+        "id": "long-book",
+        "detail_overrides": {},
+        "originals": []
+      },
+      {
+        "id": "old-book",
+        "detail_overrides": {},
+        "originals": []
+      },
+      {
+        "id": "other-book",
+        "detail_overrides": {},
+        "originals": []
+      }
+    ],
+    "pages": [
+      {
+        "id": "2e9c4df3-23c7-4c56-8a92-81fe78a2b46d",
+        "record_id": "d8ebddcf-3630-4f85-9e7f-946c719a2726",
+        "selection_base": 0,
+        "selection_extent": 0,
+        "scroll": 0.0,
+        "guided_original_id": "6b1c7aba-ac45-4ad9-a70b-7ea1ad1699b4",
+        "original_citations": [],
+        "passages": [
+          {
+            "id": "link-1798240497999734-967a1fc5-5575-4b7e-8ac3-a8e7bcf744f1",
+            "start": 0,
+            "source": "Snow on the shelf.",
+            "citation": "",
+            "paragraph": 0,
+            "sourceOffset": 0,
+            "attached": true,
+            "original": {
+              "id": "6b1c7aba-ac45-4ad9-a70b-7ea1ad1699b4",
+              "text": "Snow on the shelf.",
+              "citation": ""
+            }
+          }
+        ],
+        "textHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "textLength": 0
+      },
+      {
+        "id": "daily-page",
+        "record_id": "daily-record",
+        "selection_base": 7,
+        "selection_extent": 7,
+        "scroll": 0.0,
+        "guided_original_id": "daily-original",
+        "original_citations": [],
+        "passages": [],
+        "textHash": "e299a0ec021c95d94521d202b2566465e4752f53aeed59f7d03229c1d9e7d672",
+        "textLength": 19
+      },
+      {
+        "id": "long-page",
+        "record_id": "long-record",
+        "selection_base": 221,
+        "selection_extent": 221,
+        "scroll": 574.0000000000005,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "0f5334f1efe7474c6e24804d146ae741d73cad0ebf1fd32d8e997b6bb1d7c9dc",
+        "textLength": 1856
+      },
+      {
+        "id": "old-1",
+        "record_id": "old-record",
+        "selection_base": 3,
+        "selection_extent": 3,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "061b0b0224ee1d543bd71730d52e9d049925398566af89b6154d8764e65d54a0",
+        "textLength": 16
+      },
+      {
+        "id": "old-2",
+        "record_id": "old-record",
+        "selection_base": 5,
+        "selection_extent": 5,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "5b823033019e93f736af62190890479e8463f4562a91aa1c6162dc16d19654eb",
+        "textLength": 19
+      },
+      {
+        "id": "old-3",
+        "record_id": "old-record",
+        "selection_base": 4,
+        "selection_extent": 4,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "27109e76ced73b71763e1a81f7bb57160ae7786774331e2a9e78b14dba0682f8",
+        "textLength": 14
+      },
+      {
+        "id": "other-1",
+        "record_id": "other-record",
+        "selection_base": 2,
+        "selection_extent": 2,
+        "scroll": 0.0,
+        "guided_original_id": null,
+        "original_citations": [],
+        "passages": [],
+        "textHash": "92b4bf06b128f73dccb21aa4a0082064544d20ccc68aa3a1fd6b441f632a92ba",
+        "textLength": 16
+      }
+    ],
+    "records": [
+      {
+        "id": "d8ebddcf-3630-4f85-9e7f-946c719a2726",
+        "originals": []
+      },
+      {
+        "id": "daily-record",
+        "originals": [
+          {
+            "id": "daily-original",
+            "text": "아침에 책을 펼쳤습니다.\n\n기억하고 싶은 말을 옮깁니다.",
+            "citation": "아침에 읽은 글"
+          }
+        ]
+      },
+      {
+        "id": "long-record",
+        "originals": [
+          {
+            "id": "long-original",
+            "text": "1번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 1번째 대목을 기억합니다.\n\n2번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 2번째 대목을 기억합니다.\n\n3번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 3번째 대목을 기억합니다.\n\n4번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 4번째 대목을 기억합니다.\n\n5번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 5번째 대목을 기억합니다.\n\n6번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 6번째 대목을 기억합니다.\n\n7번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 7번째 대목을 기억합니다.\n\n8번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 8번째 대목을 기억합니다.\n\n9번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 9번째 대목을 기억합니다.\n\n10번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 10번째 대목을 기억합니다.\n\n11번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 11번째 대목을 기억합니다.\n\n12번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 12번째 대목을 기억합니다.\n\n13번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 13번째 대목을 기억합니다.\n\n14번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 14번째 대목을 기억합니다.\n\n15번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 15번째 대목을 기억합니다.\n\n16번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 16번째 대목을 기억합니다.\n\n17번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 17번째 대목을 기억합니다.\n\n18번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 18번째 대목을 기억합니다.\n\n19번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 19번째 대목을 기억합니다.\n\n20번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 20번째 대목을 기억합니다.\n\n21번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 21번째 대목을 기억합니다.\n\n22번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 22번째 대목을 기억합니다.\n\n23번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 23번째 대목을 기억합니다.\n\n24번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 24번째 대목을 기억합니다.\n\n25번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 25번째 대목을 기억합니다.\n\n26번째 기록. 창가에 놓인 종이를 펼쳐 오늘 붙잡아 두고 싶은 문장을 읽습니다.\n조용한 마음으로 26번째 대목을 기억합니다.",
+            "citation": "합성 산문 · 긴 원문"
+          }
+        ]
+      },
+      {
+        "id": "old-record",
+        "originals": []
+      },
+      {
+        "id": "other-record",
+        "originals": []
+      }
+    ]
+  }
+}

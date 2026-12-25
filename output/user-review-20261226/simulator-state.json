@@ -1,0 +1,30 @@
+{
+  "personaSession": "completed",
+  "initialDeviceState": "Shutdown",
+  "terminate": {
+    "exit": 0,
+    "error": ""
+  },
+  "uninstall": {
+    "exit": 0,
+    "error": ""
+  },
+  "uninstallRunner": {
+    "exit": 0,
+    "error": ""
+  },
+  "contentSize": {
+    "original": "large",
+    "last": "large",
+    "same": true
+  },
+  "shutdown": {
+    "exit": 0,
+    "error": ""
+  },
+  "status": {
+    "udid": "6CED7385-A22B-48C6-8FC5-222D74AE0521",
+    "state": "Shutdown",
+    "name": "Writing Human Review iOS26.2"
+  }
+}

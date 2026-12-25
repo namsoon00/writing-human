@@ -1,0 +1,166 @@
+{
+  "version": "4bfe188865473dde2b88e6d2e47bae67f67f6e88",
+  "baseline": {
+    "before": [
+      true,
+      13,
+      0,
+      0,
+      0.0,
+      "3388b1fadbd3"
+    ],
+    "DAILY_BEFORE_QUIT": [
+      true,
+      19,
+      9,
+      9,
+      0.0,
+      "e299a0ec021c"
+    ],
+    "DAILY_AFTER_REOPEN": [
+      true,
+      19,
+      9,
+      9,
+      0.0,
+      "e299a0ec021c"
+    ],
+    "DAILY_DECOR_BROWSE": [
+      true,
+      19,
+      7,
+      7,
+      0.0,
+      "e299a0ec021c"
+    ],
+    "DAILY_DECOR_APPLIED": [
+      true,
+      19,
+      7,
+      7,
+      0.0,
+      "e299a0ec021c"
+    ],
+    "DAILY_DECOR_REOPENED": [
+      true,
+      19,
+      7,
+      7,
+      0.0,
+      "e299a0ec021c"
+    ],
+    "after": [
+      true,
+      19,
+      7,
+      7,
+      0.0,
+      "e299a0ec021c"
+    ]
+  },
+  "deep": {
+    "before": [
+      false,
+      1852,
+      0,
+      0,
+      0.0,
+      "67aa81db116c"
+    ],
+    "DAILY_LONG_BASE": [
+      true,
+      1852,
+      0,
+      0,
+      295.83333333333354,
+      "67aa81db116c"
+    ],
+    "DAILY_LONG_FIRST": [
+      true,
+      1854,
+      141,
+      141,
+      295.83333333333354,
+      "0af6b412f856"
+    ],
+    "DAILY_LONG_SAVED": [
+      true,
+      1854,
+      141,
+      141,
+      295.83333333333354,
+      "0af6b412f856"
+    ],
+    "DAILY_LONG_RESTORED": [
+      true,
+      1854,
+      141,
+      141,
+      295.83333333333354,
+      "0af6b412f856"
+    ],
+    "DAILY_LONG_INTERRUPTED": [
+      true,
+      1856,
+      221,
+      221,
+      574.0000000000005,
+      "0f5334f1efe7"
+    ],
+    "DAILY_LONG_RECOVERED": [
+      true,
+      1856,
+      221,
+      221,
+      574.0000000000005,
+      "0f5334f1efe7"
+    ],
+    "after": [
+      true,
+      1856,
+      221,
+      221,
+      574.0000000000005,
+      "0f5334f1efe7"
+    ]
+  },
+  "ribbon": {
+    "ribbon": {
+      "enabled": true,
+      "variant": 1,
+      "tone": 1
+    }
+  },
+  "testStatus": {
+    "baseline": 3,
+    "deep": 1
+  },
+  "auxiliary": {
+    "public": {
+      "completed": true,
+      "viewport": [
+        320,
+        690
+      ],
+      "restoredScroll": [
+        322.535563409462,
+        322.535563409462
+      ],
+      "errors": []
+    },
+    "local": {
+      "completed": true,
+      "viewport": [
+        320,
+        690
+      ],
+      "restoredScroll": [
+        340.47824598605376,
+        340.47824598605376
+      ],
+      "errors": []
+    }
+  },
+  "device": "Shutdown",
+  "confirmedEvents": 0
+}

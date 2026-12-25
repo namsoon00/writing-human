@@ -1,0 +1,8 @@
+{
+  "source": "4bfe188865473dde2b88e6d2e47bae67f67f6e88",
+  "workflow": "https://github.com/namsoon00/writing-human/actions/runs/51347801777",
+  "CI": "success",
+  "bundle": "https://namsoon00.github.io/writing-human/main.dart.js?v=beb570be415a77e1",
+  "sha256": "beb570be415a77e1c2766e73c0fd08a22c727c96556cd2e864cfaa1a898c6569",
+  "matches": true
+}

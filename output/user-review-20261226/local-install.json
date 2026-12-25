@@ -1,0 +1,18 @@
+{
+  "device": "6CED7385-A22B-48C6-8FC5-222D74AE0521",
+  "bundle": "com.writinghuman.writingHuman.dailyreview20261226",
+  "revision": "4bfe188865473dde2b88e6d2e47bae67f67f6e88",
+  "initialTextSize": "large",
+  "kernelSha256": "ce3656600e777f69205226a3a05116273e2b9193331864aa8ec72ceeb9fe6526",
+  "installed": true,
+  "attempts": [
+    {
+      "method": "app identifier",
+      "waitSeconds": 3.5,
+      "connected": true,
+      "shelfContentsResume": true,
+      "error": ""
+    }
+  ],
+  "flutterDriverShelfAndContents": true
+}

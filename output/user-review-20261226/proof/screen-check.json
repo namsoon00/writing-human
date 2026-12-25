@@ -1,0 +1,59 @@
+{
+  "deep-full/24-first-closed": {
+    "vs": "deep-full/25-first-reopened",
+    "reviewArea": [
+      120,
+      600,
+      1060,
+      2000
+    ],
+    "rgbMeanAbsoluteDifference": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "maxima": [
+      0,
+      0,
+      0
+    ]
+  },
+  "open1-list": {
+    "vs": "closed-list",
+    "reviewArea": [
+      80,
+      630,
+      1125,
+      2020
+    ],
+    "rgbMeanAbsoluteDifference": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "maxima": [
+      0,
+      0,
+      0
+    ]
+  },
+  "open2-list": {
+    "vs": "closed-list",
+    "reviewArea": [
+      80,
+      630,
+      1125,
+      2020
+    ],
+    "rgbMeanAbsoluteDifference": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "maxima": [
+      0,
+      0,
+      0
+    ]
+  }
+}

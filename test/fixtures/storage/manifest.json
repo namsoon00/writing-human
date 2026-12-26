@@ -155,6 +155,38 @@
       "source": "4cafff6b9c6f0fc023ceae7b55a813858fb967b2",
       "sha256": "c191aa576908971681f18c3aaf538662e59a67fe994a15394c50c91dfc9df4a0",
       "release": "tablet-handwriting-schema21"
+    },
+    {
+      "path": "releases/1.0.0-7/backup.json",
+      "kind": "backup",
+      "version": 2,
+      "source": "4bfe188865473dde2b88e6d2e47bae67f67f6e88",
+      "sha256": "9bc0ec48f7c3fe792ede70771ad8dc9f3088b75c34519b9a09386747fd2e4e0f",
+      "release": "1.0.0-7"
+    },
+    {
+      "path": "releases/1.0.0-7/library.json",
+      "kind": "library",
+      "version": 1,
+      "source": "4bfe188865473dde2b88e6d2e47bae67f67f6e88",
+      "sha256": "987fd868870d8a4d22b5053c22cc8e7287ee5dcde39d39b17a52e68efd3ce7cf",
+      "release": "1.0.0-7"
+    },
+    {
+      "path": "releases/1.0.0-7/cafe.json",
+      "kind": "cafe",
+      "version": 7,
+      "source": "4bfe188865473dde2b88e6d2e47bae67f67f6e88",
+      "sha256": "27ceede5cd11009883728ac2841d730163498a1cd2b66bba4feb9eaa43aebdae",
+      "release": "1.0.0-7"
+    },
+    {
+      "path": "releases/1.0.0-7/checkpoint.json",
+      "kind": "checkpoint",
+      "version": 1,
+      "source": "4bfe188865473dde2b88e6d2e47bae67f67f6e88",
+      "sha256": "c191aa576908971681f18c3aaf538662e59a67fe994a15394c50c91dfc9df4a0",
+      "release": "1.0.0-7"
     }
   ]
 }

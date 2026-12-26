@@ -96,6 +96,18 @@ void _expectReleaseLibrary(Library library, {required bool readingShelf}) {
   }
 }
 
+void _expectReleasedHandwriting(Library library, String release) {
+  if (release != '1.0.0-7') return;
+  final original = library.activePage!.handwriting.single;
+  expect(original.id, 'fixture-ink');
+  expect(original.text, '오래 남길');
+  expect(original.color, 1);
+  expect(original.strokes.single.map((p) => (p.x, p.y, p.time)), [
+    (10.0, 20.0, 0),
+    (30.0, 40.0, 50),
+  ]);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
@@ -359,6 +371,7 @@ void main() {
 
   for (final fixture in snapshots) {
     final file = fixture['path'] as String;
+    final release = fixture['release'] as String? ?? '';
     final version = fixture['version'] as int;
     switch (fixture['kind']) {
       case 'library':
@@ -368,6 +381,7 @@ void main() {
             _expectCore(library);
           } else {
             _expectReleaseLibrary(library, readingShelf: true);
+            _expectReleasedHandwriting(library, release);
           }
           expect(Library.decode(library.encode()).encode(), library.encode());
         });
@@ -398,6 +412,7 @@ void main() {
         test('Restore released $file into fresh storage and retry', () async {
           final backup = LibraryBackup.decode(_fixture(file));
           _expectReleaseLibrary(backup.library, readingShelf: version >= 2);
+          _expectReleasedHandwriting(backup.library, release);
           expect(backup.hasAppState, version >= 2);
           expect(backup.omittedPhotoIds, isEmpty);
           await backup.restorePhotos();
@@ -443,10 +458,9 @@ void main() {
             factory: databaseFactoryFfi,
           );
           try {
-            _expectReleaseLibrary(
-              await reopened.load(),
-              readingShelf: version >= 2,
-            );
+            final restored = await reopened.load();
+            _expectReleaseLibrary(restored, readingShelf: version >= 2);
+            _expectReleasedHandwriting(restored, release);
             final savedRoom = await reopened.openSpaceStore('local');
             expect((await savedRoom.load()).warmth, version >= 2 ? .72 : .5);
             final position = await bookmarks.load(Uri.parse(_edition));
